@@ -1,0 +1,669 @@
+// =============================================
+// GIRL FIT - Servidor Express (API Completa)
+// =============================================
+const express = require('express');
+const path = require('path');
+const session = require('express-session');
+const bcrypt = require('bcryptjs');
+const nodemailer = require('nodemailer');
+const {
+  generateRegistrationOptions,
+  verifyRegistrationResponse,
+  generateAuthenticationOptions,
+  verifyAuthenticationResponse,
+} = require('@simplewebauthn/server');
+require('dotenv').config();
+
+const { pool, testConnection } = require('./db');
+// ID de confianza (RP ID) - en producción debe ser tu dominio real
+const rpName = 'GIRL FIT';
+const rpID = 'localhost';
+const PORT = 3000;
+const origin = `http://${rpID}:${PORT}`;
+
+const app = express();
+
+// =============================================
+// MIDDLEWARE
+// =============================================
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+app.use(session({
+  secret: process.env.SESSION_SECRET || 'girlfit_secret',
+  resave: false,
+  saveUninitialized: false,
+  cookie: { maxAge: 1000 * 60 * 60 * 2 } // 2 horas
+}));
+
+// =============================================
+// CONFIGURACIÓN DE NODEMAILER (Gmail)
+// =============================================
+const transporter = nodemailer.createTransport({
+  service: 'gmail',
+  auth: {
+    user: process.env.GMAIL_USER,
+    pass: process.env.GMAIL_APP_PASSWORD
+  }
+});
+
+// =============================================
+// MIDDLEWARE DE PROTECCIÓN DE RUTAS
+// =============================================
+const publicPages = ['/login.html', '/recuperar.html', '/registro.html', '/', '/favicon.ico'];
+const publicPaths = ['/css', '/js', '/img', '/api'];
+
+app.use((req, res, next) => {
+  // Permitir archivos estáticos, APIs y páginas públicas
+  const isPublicPage = publicPages.includes(req.path);
+  const isPublicPath = publicPaths.some(p => req.path.startsWith(p));
+
+  if (isPublicPage || isPublicPath) {
+    return next();
+  }
+
+  // Si es un HTML y no hay sesión, redirigir al login
+  if (req.path.endsWith('.html') && !req.session.userId) {
+    return res.redirect('/login.html');
+  }
+
+  next();
+});
+
+// Archivos estáticos
+app.use(express.static(__dirname));
+
+// Ruta raíz → Login
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'login.html'));
+});
+
+// =============================================
+// API: LOGIN
+// =============================================
+app.post('/api/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Correo y contraseña son obligatorios' });
+    }
+
+    // Buscar usuario por correo O nombre
+    const [rows] = await pool.execute(
+      'SELECT * FROM usuarios WHERE correo = ? OR nombre = ?',
+      [email, email]
+    );
+
+    if (rows.length === 0) {
+      return res.status(401).json({ error: 'Usuario o correo no encontrado' });
+    }
+
+    const user = rows[0];
+
+    // Verificar que el usuario esté activo
+    if (user.estado !== 'Activo') {
+      return res.status(403).json({ error: 'Tu cuenta está inactiva. Contacta al administrador.' });
+    }
+
+    // Verificar contraseña
+    const passwordMatch = await bcrypt.compare(password, user.password_hash);
+    if (!passwordMatch) {
+      return res.status(401).json({ error: 'Contraseña incorrecta' });
+    }
+
+    // Registrar ingreso en log_ingresos
+    await pool.execute(
+      'INSERT INTO log_ingresos (usuario_id, fecha_ingreso) VALUES (?, NOW())',
+      [user.id]
+    );
+
+    // Crear sesión
+    req.session.userId = user.id;
+    req.session.userName = user.nombre;
+    req.session.userEmail = user.correo;
+    req.session.userPerfil = user.perfil;
+
+    res.json({
+      success: true,
+      message: 'Login exitoso',
+      user: {
+        id: user.id,
+        nombre: user.nombre,
+        correo: user.correo,
+        perfil: user.perfil
+      }
+    });
+
+  } catch (error) {
+    console.error('Error en login:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+});
+
+// =============================================
+// API: WEBAUTHN (BIOMETRÍA)
+// =============================================
+
+// 1. Iniciar registro de dispositivo (Huella/Rostro)
+app.get('/api/webauthn/registro/opciones', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  
+  try {
+    const [users] = await pool.execute('SELECT * FROM usuarios WHERE id = ?', [req.session.userId]);
+    const user = users[0];
+
+    const [creds] = await pool.execute('SELECT credential_id, transports FROM credenciales_biometricas WHERE usuario_id = ?', [user.id]);
+    
+    const options = await generateRegistrationOptions({
+      rpName,
+      rpID,
+      userID: user.id.toString(),
+      userName: user.correo,
+      userDisplayName: user.nombre,
+      attestationType: 'none',
+      excludeCredentials: creds.map(cred => ({
+        id: Buffer.from(cred.credential_id, 'base64'),
+        type: 'public-key',
+        transports: cred.transports ? cred.transports.split(',') : ['internal'],
+      })),
+      authenticatorSelection: {
+        residentKey: 'preferred',
+        userVerification: 'preferred',
+      },
+    });
+
+    req.session.currentChallenge = options.challenge;
+    res.json(options);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Error al generar opciones' });
+  }
+});
+
+// 2. Verificar registro
+app.post('/api/webauthn/registro/verificar', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+
+  try {
+    const body = req.body;
+    const expectedChallenge = req.session.currentChallenge;
+
+    let verification;
+    try {
+      verification = await verifyRegistrationResponse({
+        response: body,
+        expectedChallenge,
+        expectedOrigin: origin,
+        expectedRPID: rpID,
+      });
+    } catch (error) {
+      console.error(error);
+      return res.status(400).json({ error: error.message });
+    }
+
+    const { verified, registrationInfo } = verification;
+    
+    if (verified && registrationInfo) {
+      const { credentialID, credentialPublicKey, counter } = registrationInfo;
+      const base64CredentialID = Buffer.from(credentialID).toString('base64');
+      const base64PublicKey = Buffer.from(credentialPublicKey).toString('base64');
+
+      await pool.execute(
+        'INSERT INTO credenciales_biometricas (usuario_id, credential_id, public_key, counter) VALUES (?, ?, ?, ?)',
+        [req.session.userId, base64CredentialID, base64PublicKey, counter]
+      );
+      
+      req.session.currentChallenge = undefined;
+      return res.json({ success: true, verified });
+    }
+    res.status(400).json({ error: 'Verificación fallida' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Error del servidor' });
+  }
+});
+
+// 3. Iniciar Login Biométrico (Pide correo primero)
+app.post('/api/webauthn/login/opciones', async (req, res) => {
+  const { correo } = req.body;
+  if (!correo) return res.status(400).json({ error: 'Correo es requerido para login biométrico' });
+
+  try {
+    const [users] = await pool.execute('SELECT id FROM usuarios WHERE correo = ?', [correo]);
+    if (users.length === 0) return res.status(404).json({ error: 'Usuario no encontrado' });
+    const user = users[0];
+
+    const [creds] = await pool.execute('SELECT credential_id, transports FROM credenciales_biometricas WHERE usuario_id = ?', [user.id]);
+    
+    if (creds.length === 0) {
+      return res.status(400).json({ error: 'No tienes biometría vinculada. Ingresa con contraseña y vincúlala en el dashboard.' });
+    }
+
+    const options = await generateAuthenticationOptions({
+      rpID,
+      allowCredentials: creds.map(cred => ({
+        id: Buffer.from(cred.credential_id, 'base64'),
+        type: 'public-key',
+        transports: cred.transports ? cred.transports.split(',') : ['internal'],
+      })),
+      userVerification: 'preferred',
+    });
+
+    // Guardamos challenge y userId temporal en sesión
+    req.session.currentChallenge = options.challenge;
+    req.session.pendingAuthUserId = user.id;
+
+    res.json(options);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Error generando opciones de login' });
+  }
+});
+
+// 4. Verificar Login Biométrico
+app.post('/api/webauthn/login/verificar', async (req, res) => {
+  try {
+    const body = req.body;
+    const expectedChallenge = req.session.currentChallenge;
+    const pendingUserId = req.session.pendingAuthUserId;
+
+    if (!expectedChallenge || !pendingUserId) {
+      return res.status(400).json({ error: 'Falta challenge o usuario pendiente' });
+    }
+
+    // Traer todas las credenciales del usuario
+    const [creds] = await pool.execute('SELECT * FROM credenciales_biometricas WHERE usuario_id = ?', [pendingUserId]);
+      
+    // Encontrar la credencial correcta comparando los buffers (para evitar error entre Base64 y Base64URL)
+    const authenticator = creds.find(c => {
+      const dbBuffer = Buffer.from(c.credential_id, 'base64');
+      const bodyBuffer = Buffer.from(body.id, 'base64url');
+      return dbBuffer.equals(bodyBuffer);
+    });
+
+    if (!authenticator) return res.status(400).json({ error: 'Credencial no encontrada' });
+
+    let verification;
+    try {
+      verification = await verifyAuthenticationResponse({
+        response: body,
+        expectedChallenge,
+        expectedOrigin: origin,
+        expectedRPID: rpID,
+        authenticator: {
+          credentialID: Buffer.from(authenticator.credential_id, 'base64'),
+          credentialPublicKey: Buffer.from(authenticator.public_key, 'base64'),
+          counter: authenticator.counter,
+        },
+      });
+    } catch (error) {
+      console.error(error);
+      return res.status(400).json({ error: error.message });
+    }
+
+    const { verified, authenticationInfo } = verification;
+
+    if (verified) {
+      // Actualizar contador
+      await pool.execute('UPDATE credenciales_biometricas SET counter = ? WHERE id = ?', [authenticationInfo.newCounter, authenticator.id]);
+      
+      // Iniciar sesión real
+      const [users] = await pool.execute('SELECT * FROM usuarios WHERE id = ?', [pendingUserId]);
+      const user = users[0];
+      
+      req.session.userId = user.id;
+      req.session.userName = user.nombre;
+      req.session.userEmail = user.correo;
+      req.session.userPerfil = user.perfil;
+      req.session.currentChallenge = undefined;
+      req.session.pendingAuthUserId = undefined;
+
+      // Registrar el ingreso (igual que el login normal)
+      await pool.execute('INSERT INTO log_ingresos (usuario_id) VALUES (?)', [user.id]);
+
+      return res.json({ success: true, message: 'Autenticación biométrica exitosa', user: { nombre: user.nombre, perfil: user.perfil }});
+    }
+    
+    res.status(400).json({ error: 'No verificado' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Error en servidor' });
+  }
+});
+
+// =============================================
+// API: REGISTRO
+// =============================================
+app.post('/api/registro', async (req, res) => {
+  try {
+    const { nombre, correo, password, perfil } = req.body;
+
+    if (!nombre || !correo || !password) {
+      return res.status(400).json({ error: 'Nombre, correo y contraseña son obligatorios' });
+    }
+
+    if (password.length < 6 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
+      return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres, una mayúscula y un número' });
+    }
+
+    // Verificar que el correo no esté registrado
+    const [existing] = await pool.execute(
+      'SELECT id FROM usuarios WHERE correo = ?',
+      [correo]
+    );
+
+    if (existing.length > 0) {
+      return res.status(409).json({ error: 'Ya existe una cuenta con ese correo' });
+    }
+
+    // Hashear contraseña
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    // Insertar usuario
+    const validPerfil = ['Cliente', 'Entrenadora'].includes(perfil) ? perfil : 'Cliente';
+    await pool.execute(
+      'INSERT INTO usuarios (nombre, correo, password_hash, perfil, estado) VALUES (?, ?, ?, ?, "Activo")',
+      [nombre, correo, passwordHash, validPerfil]
+    );
+
+    console.log(`🆕 Nuevo usuario registrado: ${correo} (${validPerfil})`);
+
+    res.json({ success: true, message: 'Cuenta creada exitosamente' });
+
+  } catch (error) {
+    console.error('Error en registro:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+});
+
+// =============================================
+// API: LOGOUT
+// =============================================
+app.post('/api/logout', (req, res) => {
+  req.session.destroy((err) => {
+    if (err) {
+      return res.status(500).json({ error: 'Error al cerrar sesión' });
+    }
+    res.json({ success: true, message: 'Sesión cerrada' });
+  });
+});
+
+// =============================================
+// API: SOLICITAR CÓDIGO DE RECUPERACIÓN
+// =============================================
+app.post('/api/recuperar', async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ error: 'El correo es obligatorio' });
+    }
+
+    // Buscar usuario
+    const [rows] = await pool.execute(
+      'SELECT * FROM usuarios WHERE correo = ?',
+      [email]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'No existe una cuenta con ese correo' });
+    }
+
+    const user = rows[0];
+
+    // Generar código de 6 dígitos
+    const codigo = Math.floor(100000 + Math.random() * 900000).toString();
+
+    // Invalidar códigos anteriores del mismo usuario
+    await pool.execute(
+      'UPDATE codigos_recuperacion SET usado = 1 WHERE usuario_id = ? AND usado = 0',
+      [user.id]
+    );
+
+    // Guardar código en BD (expira en 15 minutos)
+    await pool.execute(
+      'INSERT INTO codigos_recuperacion (usuario_id, codigo, expira_en) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 15 MINUTE))',
+      [user.id, codigo]
+    );
+
+    // Enviar correo real con Nodemailer
+    const mailOptions = {
+      from: `"GIRL FIT 💪" <${process.env.GMAIL_USER}>`,
+      to: email,
+      subject: '🔐 Código de Recuperación - GIRL FIT',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 30px; background: #fff; border-radius: 15px; border: 2px solid #f192b9;">
+          <div style="text-align: center; margin-bottom: 20px;">
+            <h1 style="color: #434547; margin: 0;">GIRL FIT</h1>
+            <p style="color: #f192b9; font-size: 14px; margin: 5px 0 0 0;">Sistema de Gestión</p>
+          </div>
+          <hr style="border: 1px solid #ebe5d9;">
+          <h2 style="color: #434547; text-align: center;">Recuperación de Contraseña</h2>
+          <p style="color: #666; text-align: center;">Hola <strong>${user.nombre}</strong>, recibimos una solicitud para restablecer tu contraseña.</p>
+          <div style="background: #f192b9; color: #434547; text-align: center; padding: 20px; border-radius: 10px; margin: 20px 0;">
+            <p style="margin: 0; font-size: 14px; font-weight: bold;">Tu código de verificación es:</p>
+            <h1 style="margin: 10px 0 0 0; font-size: 42px; letter-spacing: 8px;">${codigo}</h1>
+          </div>
+          <p style="color: #999; font-size: 12px; text-align: center;">Este código expira en <strong>15 minutos</strong>.<br>Si no solicitaste este cambio, ignora este correo.</p>
+        </div>
+      `
+    };
+
+    await transporter.sendMail(mailOptions);
+    console.log(`📧 Código de recuperación enviado a: ${email}`);
+
+    res.json({
+      success: true,
+      message: 'Se ha enviado un código de verificación a tu correo'
+    });
+
+  } catch (error) {
+    console.error('Error al enviar código:', error);
+    if (error.code === 'EAUTH') {
+      return res.status(500).json({
+        error: 'Error de autenticación del correo. Verifica GMAIL_USER y GMAIL_APP_PASSWORD en el archivo .env'
+      });
+    }
+    res.status(500).json({ error: 'Error al enviar el correo. Intenta de nuevo.' });
+  }
+});
+
+// =============================================
+// API: VERIFICAR CÓDIGO
+// =============================================
+app.post('/api/verificar-codigo', async (req, res) => {
+  try {
+    const { email, codigo } = req.body;
+
+    if (!email || !codigo) {
+      return res.status(400).json({ error: 'Correo y código son obligatorios' });
+    }
+
+    // Buscar código válido (no usado y no expirado)
+    const [rows] = await pool.execute(
+      `SELECT cr.*, u.correo FROM codigos_recuperacion cr
+       JOIN usuarios u ON cr.usuario_id = u.id
+       WHERE u.correo = ? AND cr.codigo = ? AND cr.usado = 0 AND cr.expira_en > NOW()
+       ORDER BY cr.creado_en DESC LIMIT 1`,
+      [email, codigo]
+    );
+
+    if (rows.length === 0) {
+      return res.status(400).json({ error: 'Código inválido o expirado. Solicita uno nuevo.' });
+    }
+
+    res.json({ success: true, message: 'Código verificado correctamente' });
+
+  } catch (error) {
+    console.error('Error al verificar código:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+});
+
+// =============================================
+// API: RESTABLECER CONTRASEÑA
+// =============================================
+app.post('/api/reset-password', async (req, res) => {
+  try {
+    const { email, codigo, newPassword } = req.body;
+
+    if (!email || !codigo || !newPassword) {
+      return res.status(400).json({ error: 'Todos los campos son obligatorios' });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres' });
+    }
+
+    // Verificar código una vez más
+    const [rows] = await pool.execute(
+      `SELECT cr.*, u.id as uid FROM codigos_recuperacion cr
+       JOIN usuarios u ON cr.usuario_id = u.id
+       WHERE u.correo = ? AND cr.codigo = ? AND cr.usado = 0 AND cr.expira_en > NOW()
+       ORDER BY cr.creado_en DESC LIMIT 1`,
+      [email, codigo]
+    );
+
+    if (rows.length === 0) {
+      return res.status(400).json({ error: 'Código inválido o expirado' });
+    }
+
+    // Hashear nueva contraseña
+    const newHash = await bcrypt.hash(newPassword, 10);
+
+    // Actualizar contraseña
+    await pool.execute(
+      'UPDATE usuarios SET password_hash = ? WHERE id = ?',
+      [newHash, rows[0].uid]
+    );
+
+    // Marcar código como usado
+    await pool.execute(
+      'UPDATE codigos_recuperacion SET usado = 1 WHERE id = ?',
+      [rows[0].id]
+    );
+
+    console.log(`✅ Contraseña actualizada para: ${email}`);
+
+    res.json({ success: true, message: 'Contraseña actualizada exitosamente' });
+
+  } catch (error) {
+    console.error('Error al restablecer contraseña:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+});
+
+// =============================================
+// API: ESTADÍSTICAS DEL DASHBOARD
+// =============================================
+app.get('/api/dashboard-stats', async (req, res) => {
+  try {
+    // 1. Usuarios activos
+    const [activeUsers] = await pool.execute(
+      'SELECT COUNT(*) as total FROM usuarios WHERE estado = "Activo"'
+    );
+
+    // 2. Ingresos de hoy
+    const [todayLogins] = await pool.execute(
+      'SELECT COUNT(*) as total FROM log_ingresos WHERE DATE(fecha_ingreso) = CURDATE()'
+    );
+
+    // 3. Total de perfiles (usuarios registrados)
+    const [totalProfiles] = await pool.execute(
+      'SELECT COUNT(*) as total FROM usuarios'
+    );
+
+    // 4. Distribución por perfil (para gráfico de dona)
+    const [profileDist] = await pool.execute(
+      'SELECT perfil, COUNT(*) as total FROM usuarios GROUP BY perfil'
+    );
+
+    // 5. Ingresos por día de la semana (últimos 7 días, para gráfico de barras)
+    const [weeklyLogins] = await pool.execute(
+      `SELECT
+         DATE(fecha_ingreso) as fecha,
+         DAYNAME(fecha_ingreso) as dia,
+         COUNT(*) as total
+       FROM log_ingresos
+       WHERE fecha_ingreso >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+       GROUP BY DATE(fecha_ingreso), DAYNAME(fecha_ingreso)
+       ORDER BY DATE(fecha_ingreso) ASC`
+    );
+
+    // Mapear días al español
+    const daysMap = {
+      'Monday': 'Lunes', 'Tuesday': 'Martes', 'Wednesday': 'Miércoles',
+      'Thursday': 'Jueves', 'Friday': 'Viernes', 'Saturday': 'Sábado', 'Sunday': 'Domingo'
+    };
+
+    const weeklyData = weeklyLogins.map(row => ({
+      dia: daysMap[row.dia] || row.dia,
+      total: row.total
+    }));
+
+    // Sesión del usuario actual
+    const userName = req.session.userName || 'Usuario';
+
+    res.json({
+      success: true,
+      stats: {
+        usuariosActivos: activeUsers[0].total,
+        ingresosHoy: todayLogins[0].total,
+        perfilesCreados: totalProfiles[0].total,
+        productosBajos: 8, // Placeholder - se conectará cuando exista tabla productos
+        distribucionPerfiles: profileDist.map(r => ({ perfil: r.perfil, total: r.total })),
+        ingresosSemana: weeklyData
+      },
+      userName
+    });
+
+  } catch (error) {
+    console.error('Error al obtener estadísticas:', error);
+    res.status(500).json({ error: 'Error al cargar estadísticas' });
+  }
+});
+
+// =============================================
+// API: SESIÓN ACTUAL
+// =============================================
+app.get('/api/session', (req, res) => {
+  if (req.session.userId) {
+    res.json({
+      loggedIn: true,
+      user: {
+        id: req.session.userId,
+        nombre: req.session.userName,
+        correo: req.session.userEmail,
+        perfil: req.session.userPerfil
+      }
+    });
+  } else {
+    res.json({ loggedIn: false });
+  }
+});
+
+// =============================================
+// INICIAR SERVIDOR
+// =============================================
+async function startServer() {
+  const dbConnected = await testConnection();
+
+  if (!dbConnected) {
+    console.error('\n⚠️  No se pudo conectar a MySQL.');
+    console.error('   1. Abre XAMPP y enciende MySQL');
+    console.error('   2. Ejecuta database.sql en phpMyAdmin');
+    console.error('   3. Vuelve a ejecutar: node server.js\n');
+    process.exit(1);
+  }
+
+  app.listen(PORT, () => {
+    console.log('');
+    console.log('💪 ¡Servidor de GIRL FIT encendido!');
+    console.log(`🌐 Ingresa a: http://localhost:${PORT}`);
+    console.log('📧 Correo configurado:', process.env.GMAIL_USER || '⚠️  NO CONFIGURADO (edita .env)');
+    console.log('');
+  });
+}
+
+startServer();
