@@ -1,41 +1,3 @@
-// =============================================
-// GIRL FIT - Lógica Frontend (main.js)
-// =============================================
-
-// Variable global para guardar el correo durante recuperación
-let recoveryEmail = '';
-let recoveryCode = '';
-
-// =============================================
-// INICIALIZACIÓN - Se ejecuta al cargar cada página
-// =============================================
-document.addEventListener('DOMContentLoaded', () => {
-  // Si estamos en la página de login, configurar el formulario
-  const loginForm = document.getElementById('loginForm');
-  if (loginForm) {
-    loginForm.addEventListener('submit', handleLogin);
-  }
-
-  // Si estamos en la página de registro, configurar el formulario
-  const registerForm = document.getElementById('registerForm');
-  if (registerForm) {
-    registerForm.addEventListener('submit', handleRegister);
-  }
-
-  // Si estamos en el dashboard, cargar estadísticas y gráficos
-  const chartIngresos = document.getElementById('chartIngresos');
-  if (chartIngresos) {
-    loadDashboard();
-  }
-
-  // Configurar OTP inputs (auto-focus al siguiente)
-  setupOtpInputs();
-
-  // Configurar barra de seguridad de contraseña
-  setupPasswordStrength();
-});
-
-// =============================================
 // LOGIN
 // =============================================
 async function handleLogin(e) {
@@ -352,173 +314,6 @@ async function handleResetPassword() {
 }
 
 // =============================================
-// DASHBOARD - Cargar estadísticas y gráficos
-// =============================================
-async function loadDashboard() {
-  try {
-    const response = await fetch('/api/dashboard-stats');
-    const data = await response.json();
-
-    if (response.ok && data.success) {
-      const stats = data.stats;
-
-      // Actualizar tarjetas con datos reales
-      document.getElementById('stat-usuarios').textContent = stats.usuariosActivos;
-      document.getElementById('stat-ingresos').textContent = stats.ingresosHoy;
-      document.getElementById('stat-perfiles').textContent = stats.perfilesCreados;
-      document.getElementById('stat-productos').textContent = stats.productosBajos;
-
-      // Renderizar gráficos
-      renderChartIngresos(stats.ingresosSemana);
-      renderChartPerfiles(stats.distribucionPerfiles);
-
-    } else {
-      console.error('Error al cargar estadísticas:', data.error);
-    }
-
-  } catch (error) {
-    console.error('Error al cargar el dashboard:', error);
-  }
-}
-
-// =============================================
-// GRÁFICO DE BARRAS - Ingresos por Día
-// =============================================
-function renderChartIngresos(ingresosSemana) {
-  const ctx = document.getElementById('chartIngresos').getContext('2d');
-
-  // Si no hay datos, mostrar días de la semana vacíos
-  const labels = ingresosSemana.length > 0
-    ? ingresosSemana.map(d => d.dia)
-    : ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-  const valores = ingresosSemana.length > 0
-    ? ingresosSemana.map(d => d.total)
-    : [0, 0, 0, 0, 0, 0, 0];
-
-  new Chart(ctx, {
-    type: 'bar',
-    data: {
-      labels: labels,
-      datasets: [{
-        label: 'Ingresos',
-        data: valores,
-        backgroundColor: [
-          '#f192b9', '#f5d03a', '#434547', '#ebe5d9',
-          '#f192b9', '#f5d03a', '#434547'
-        ],
-        borderColor: [
-          '#e07ea6', '#e0bc2f', '#333335', '#d4cfc5',
-          '#e07ea6', '#e0bc2f', '#333335'
-        ],
-        borderWidth: 2,
-        borderRadius: 8,
-        borderSkipped: false
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: true,
-      plugins: {
-        legend: { display: false }
-      },
-      scales: {
-        y: {
-          beginAtZero: true,
-          ticks: { stepSize: 1, font: { weight: 'bold' } },
-          grid: { color: 'rgba(0,0,0,0.05)' }
-        },
-        x: {
-          ticks: { font: { weight: 'bold' } },
-          grid: { display: false }
-        }
-      }
-    }
-  });
-}
-
-// =============================================
-// GRÁFICO DE DONA - Distribución por Perfil
-// =============================================
-function renderChartPerfiles(distribucion) {
-  const ctx = document.getElementById('chartPerfiles').getContext('2d');
-
-  const labels = distribucion.map(d => d.perfil);
-  const valores = distribucion.map(d => d.total);
-
-  new Chart(ctx, {
-    type: 'doughnut',
-    data: {
-      labels: labels,
-      datasets: [{
-        data: valores,
-        backgroundColor: ['#f192b9', '#f5d03a', '#434547'],
-        borderColor: ['#fff', '#fff', '#fff'],
-        borderWidth: 3,
-        hoverOffset: 10
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: true,
-      cutout: '60%',
-      plugins: {
-        legend: {
-          position: 'bottom',
-          labels: {
-            padding: 20,
-            usePointStyle: true,
-            pointStyleWidth: 12,
-            font: { size: 14, weight: 'bold' }
-          }
-        }
-      }
-    }
-  });
-}
-
-// =============================================
-// LOGOUT
-// =============================================
-async function handleLogout() {
-  try {
-    await fetch('/api/logout', { method: 'POST' });
-  } catch (error) {
-    console.error('Error al cerrar sesión:', error);
-  }
-  window.location.href = '/login.html';
-}
-
-// =============================================
-// UTILIDADES
-// =============================================
-
-function showError(div, message) {
-  if (div) {
-    div.textContent = '⚠️ ' + message;
-    div.style.display = 'block';
-    div.classList.add('show', 'error');
-  }
-}
-
-function hideError(div) {
-  if (div) {
-    div.textContent = '';
-    div.style.display = 'none';
-    div.classList.remove('show', 'error');
-  }
-}
-
-function addInputError(inputId) {
-  const input = document.getElementById(inputId);
-  if (input) input.classList.add('input-error');
-}
-
-function removeInputError(inputId) {
-  const input = document.getElementById(inputId);
-  if (input) input.classList.remove('input-error');
-}
-
-// =============================================
 // OTP INPUTS - Auto-focus y navegación
 // =============================================
 function setupOtpInputs() {
@@ -561,69 +356,7 @@ function setupOtpInputs() {
 
 
 // =============================================
-// SEGURIDAD DE CONTRASE�A (Barra de progreso)
-// =============================================
-function setupPasswordStrength() {
-  const passInput = document.getElementById('reg-password');
-  const strengthBar = document.getElementById('password-strength-bar');
-
-  if (!passInput || !strengthBar) return;
-
-  passInput.addEventListener('input', (e) => {
-    const val = e.target.value;
-    let score = 0;
-
-    if (val.length > 0) score += 10;
-    if (val.length >= 6) score += 30;
-    if (/[A-Z]/.test(val)) score += 30;
-    if (/[0-9]/.test(val)) score += 30;
-
-    strengthBar.style.width = score + '%';
-
-    strengthBar.classList.remove('bg-danger', 'bg-warning', 'bg-success');
-    if (score <= 40) {
-      strengthBar.classList.add('bg-danger');
-    } else if (score <= 70) {
-      strengthBar.classList.add('bg-warning');
-    } else {
-      strengthBar.classList.add('bg-success');
-    }
-  });
-}
-
-
-// =============================================
-// MODO OSCURO (Dark Mode)
-// =============================================
-function initTheme() {
-  const savedTheme = localStorage.getItem('girlfit_theme');
-  if (savedTheme === 'dark') {
-    document.body.classList.add('dark-theme');
-    updateThemeButton(true);
-  }
-}
-
-function toggleTheme() {
-  const isDark = document.body.classList.toggle('dark-theme');
-  localStorage.setItem('girlfit_theme', isDark ? 'dark' : 'light');
-  updateThemeButton(isDark);
-}
-
-function updateThemeButton(isDark) {
-  const themeBtn = document.getElementById('theme-toggle-btn');
-  if (themeBtn) {
-    themeBtn.innerHTML = isDark 
-      ? '<i="fas fa-sun me-2"></i> Tema Claro' 
-      : '<i="fas fa-moon me-2"></i> Tema Oscuro';
-  }
-}
-
-// Inicializar tema al cargar la página
-document.addEventListener('DOMContentLoaded', initTheme);
-
-
-// =============================================
-// BIOMETR�A (WEBAUTHN - PASSKEYS)
+// BIOMETRÍA (WEBAUTHN - PASSKEYS)
 // =============================================
 
 const { startRegistration, startAuthentication } = window.SimpleWebAuthnBrowser || {};
@@ -730,4 +463,15 @@ async function loginBiometrico() {
   }
 }
 
+// =============================================
 
+document.addEventListener('DOMContentLoaded', () => {
+  const loginForm = document.getElementById('loginForm');
+  if (loginForm) loginForm.addEventListener('submit', handleLogin);
+
+  const registerForm = document.getElementById('registerForm');
+  if (registerForm) registerForm.addEventListener('submit', handleRegister);
+
+  setupOtpInputs();
+  if (typeof setupPasswordStrength === 'function') setupPasswordStrength();
+});

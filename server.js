@@ -23,6 +23,18 @@ const origin = `http://${rpID}:${PORT}`;
 
 const app = express();
 
+// Función auxiliar para registrar en bitácora
+async function registrarBitacora(usuario_id, accion, descripcion) {
+  try {
+    await pool.execute(
+      'INSERT INTO bitacora (usuario_id, accion, descripcion) VALUES (?, ?, ?)',
+      [usuario_id || null, accion, descripcion]
+    );
+  } catch (error) {
+    console.error('Error registrando en bitácora:', error);
+  }
+}
+
 // =============================================
 // MIDDLEWARE
 // =============================================
@@ -71,11 +83,14 @@ app.use((req, res, next) => {
 });
 
 // Archivos estáticos
-app.use(express.static(__dirname));
+app.use(express.static(path.join(__dirname, 'vistas')));
+app.use('/estilos', express.static(path.join(__dirname, 'estilos')));
+app.use('/scripts', express.static(path.join(__dirname, 'scripts')));
+app.use('/imagenes', express.static(path.join(__dirname, 'imagenes')));
 
 // Ruta raíz → Login
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'login.html'));
+  res.sendFile(path.join(__dirname, 'vistas', 'login.html'));
 });
 
 // =============================================
@@ -134,6 +149,9 @@ app.post('/api/login', async (req, res) => {
         perfil: user.perfil
       }
     });
+
+    // Bitácora
+    await registrarBitacora(user.id, 'LOGIN', `El usuario ${user.nombre} inició sesión con contraseña.`);
 
   } catch (error) {
     console.error('Error en login:', error);
@@ -321,6 +339,9 @@ app.post('/api/webauthn/login/verificar', async (req, res) => {
 
       // Registrar el ingreso (igual que el login normal)
       await pool.execute('INSERT INTO log_ingresos (usuario_id) VALUES (?)', [user.id]);
+      
+      // Bitácora
+      await registrarBitacora(user.id, 'LOGIN', `El usuario ${user.nombre} inició sesión con biometría.`);
 
       return res.json({ success: true, message: 'Autenticación biométrica exitosa', user: { nombre: user.nombre, perfil: user.perfil }});
     }
@@ -368,6 +389,11 @@ app.post('/api/registro', async (req, res) => {
     );
 
     console.log(`🆕 Nuevo usuario registrado: ${correo} (${validPerfil})`);
+    
+    // Obtener ID insertado
+    const [lastInsert] = await pool.execute('SELECT LAST_INSERT_ID() as id');
+    const newId = lastInsert[0].id;
+    await registrarBitacora(newId, 'REGISTRO', `Nuevo usuario registrado en el sistema: ${nombre} (${validPerfil}).`);
 
     res.json({ success: true, message: 'Cuenta creada exitosamente' });
 
@@ -545,12 +571,369 @@ app.post('/api/reset-password', async (req, res) => {
     );
 
     console.log(`✅ Contraseña actualizada para: ${email}`);
+    
+    // Bitácora
+    await registrarBitacora(rows[0].uid, 'RECUPERACION', 'El usuario restableció su contraseña.');
 
     res.json({ success: true, message: 'Contraseña actualizada exitosamente' });
 
   } catch (error) {
     console.error('Error al restablecer contraseña:', error);
     res.status(500).json({ error: 'Error interno del servidor' });
+  }
+});
+
+// =============================================
+// API: BITÁCORA (ACTIVIDAD RECIENTE)
+// =============================================
+app.get('/api/bitacora/reciente', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  
+  try {
+    const [actividades] = await pool.execute(`
+      SELECT b.id, b.accion, b.descripcion, b.fecha, u.nombre as usuario
+      FROM bitacora b
+      LEFT JOIN usuarios u ON b.usuario_id = u.id
+      ORDER BY b.fecha DESC
+      LIMIT 5
+    `);
+    res.json(actividades);
+  } catch (error) {
+    console.error('Error obteniendo bitácora:', error);
+    res.status(500).json({ error: 'Error interno' });
+  }
+});
+
+// =============================================
+// API: MÓDULO DE USUARIOS (CRUD)
+// =============================================
+
+// 1. Obtener todos los usuarios
+app.get('/api/usuarios', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const [usuarios] = await pool.execute(
+      'SELECT id, nombre, correo, perfil, estado, fecha_registro FROM usuarios WHERE estado != \'Eliminado\' ORDER BY id DESC'
+    );
+    res.json(usuarios);
+  } catch (error) {
+    res.status(500).json({ error: 'Error obteniendo usuarios' });
+  }
+});
+
+// 2. Crear usuario (Admin)
+app.post('/api/usuarios', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const { nombre, correo, password, perfil, estado } = req.body;
+    
+    // Verificar si existe
+    const [existing] = await pool.execute('SELECT id FROM usuarios WHERE correo = ?', [correo]);
+    if (existing.length > 0) return res.status(400).json({ error: 'El correo ya está en uso' });
+
+    const hash = await bcrypt.hash(password, 10);
+    const [result] = await pool.execute(
+      'INSERT INTO usuarios (nombre, correo, password_hash, perfil, estado) VALUES (?, ?, ?, ?, ?)',
+      [nombre, correo, hash, perfil, estado]
+    );
+
+    await registrarBitacora(req.session.userId, 'CREACION', `Creó al usuario: ${nombre}`);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Error creando usuario' });
+  }
+});
+
+// 3. Actualizar usuario
+app.put('/api/usuarios/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const { id } = req.params;
+    const { nombre, correo, perfil, estado, password } = req.body;
+
+    // Obtener datos antiguos para la bitácora
+    const [oldRows] = await pool.execute('SELECT * FROM usuarios WHERE id=?', [id]);
+    const old = oldRows[0];
+    let cambios = [];
+    if (old && old.nombre != nombre) cambios.push(`Nombre: ${old.nombre} ➔ ${nombre}`);
+    if (old && old.correo != correo) cambios.push(`Correo: ${old.correo} ➔ ${correo}`);
+    if (old && old.perfil != perfil) cambios.push(`Perfil: ${old.perfil} ➔ ${perfil}`);
+    if (old && old.estado != estado) cambios.push(`Estado: ${old.estado} ➔ ${estado}`);
+
+    if (password && password.trim() !== '') {
+      const hash = await bcrypt.hash(password, 10);
+      await pool.execute(
+        'UPDATE usuarios SET nombre=?, correo=?, perfil=?, estado=?, password_hash=? WHERE id=?',
+        [nombre, correo, perfil, estado, hash, id]
+      );
+      cambios.push(`Contraseña actualizada`);
+    } else {
+      await pool.execute(
+        'UPDATE usuarios SET nombre=?, correo=?, perfil=?, estado=? WHERE id=?',
+        [nombre, correo, perfil, estado, id]
+      );
+    }
+
+    let detalle = cambios.length > 0 ? ` (${cambios.join(', ')})` : '';
+    await registrarBitacora(req.session.userId, 'MODIFICACION', `Actualizó el usuario ${nombre}${detalle}`);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Error actualizando usuario' });
+  }
+});
+
+// 4. Eliminar (Desactivar/Borrar) usuario
+app.delete('/api/usuarios/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const { id } = req.params;
+    
+    // Podríamos hacer un UPDATE estado='Inactivo' o un DELETE real.
+    // Haremos un DELETE real aprovechando ON DELETE SET NULL de la BD.
+    await pool.execute('UPDATE usuarios SET estado=\'Eliminado\' WHERE id=?', [id]);
+    
+    await registrarBitacora(req.session.userId, 'ELIMINACION', `Eliminó permanentemente al usuario ID: ${id}`);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Error eliminando usuario. Puede que tenga registros atados.' });
+  }
+});
+
+// =============================================
+// API: MÓDULO DE PERFILES (CRUD)
+// =============================================
+
+// 1. Obtener todos los perfiles
+app.get('/api/perfiles', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const [perfiles] = await pool.execute(`
+      SELECT p.id, p.nombre, p.permisos, p.estado, COUNT(u.id) as usuarios_asignados 
+      FROM perfiles p LEFT JOIN usuarios u ON p.nombre = u.perfil WHERE p.estado != 'Eliminado' GROUP BY p.id ORDER BY p.id ASC
+    `);
+    res.json(perfiles);
+  } catch (error) {
+    res.status(500).json({ error: 'Error obteniendo perfiles' });
+  }
+});
+
+// 2. Crear perfil
+app.post('/api/perfiles', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const { nombre, permisos, estado } = req.body;
+    
+    const [existing] = await pool.execute('SELECT id FROM perfiles WHERE nombre = ?', [nombre]);
+    if (existing.length > 0) return res.status(400).json({ error: 'El nombre de perfil ya existe' });
+
+    await pool.execute(
+      'INSERT INTO perfiles (nombre, permisos, estado) VALUES (?, ?, ?)',
+      [nombre, permisos, estado]
+    );
+
+    await registrarBitacora(req.session.userId, 'CREACION', `Creó el perfil: ${nombre}`);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Error creando perfil' });
+  }
+});
+
+// 3. Actualizar perfil
+app.put('/api/perfiles/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const { id } = req.params;
+    const { nombre, permisos, estado } = req.body;
+
+    // Obtener datos antiguos
+    const [oldRows] = await pool.execute('SELECT * FROM perfiles WHERE id = ?', [id]);
+    if (oldRows.length === 0) return res.status(404).json({ error: 'Perfil no encontrado' });
+    const old = oldRows[0];
+    const oldNombre = old.nombre;
+
+    let cambios = [];
+    if (old.nombre != nombre) cambios.push(`Nombre: ${old.nombre} ➔ ${nombre}`);
+    if (old.permisos != permisos) cambios.push(`Permisos: ${old.permisos} ➔ ${permisos}`);
+    if (old.estado != estado) cambios.push(`Estado: ${old.estado} ➔ ${estado}`);
+
+    await pool.execute(
+      'UPDATE perfiles SET nombre=?, permisos=?, estado=? WHERE id=?',
+      [nombre, permisos, estado, id]
+    );
+
+    // Si el nombre cambió, actualizar los usuarios que tenían el rol anterior
+    if (oldNombre !== nombre) {
+      await pool.execute('UPDATE usuarios SET perfil = ? WHERE perfil = ?', [nombre, oldNombre]);
+    }
+
+    let detalle = cambios.length > 0 ? ` (${cambios.join(', ')})` : '';
+    await registrarBitacora(req.session.userId, 'MODIFICACION', `Actualizó el perfil ${nombre}${detalle}`);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Error actualizando perfil' });
+  }
+});
+
+// 4. Eliminar perfil
+app.delete('/api/perfiles/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const { id } = req.params;
+    
+    const [profile] = await pool.execute('SELECT nombre FROM perfiles WHERE id = ?', [id]);
+    if (profile.length === 0) return res.status(404).json({ error: 'Perfil no encontrado' });
+    
+    await pool.execute('UPDATE perfiles SET estado=\'Eliminado\' WHERE id=?', [id]);
+    
+    await registrarBitacora(req.session.userId, 'ELIMINACION', `Eliminó el perfil: ${profile[0].nombre}`);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Error eliminando perfil' });
+  }
+});
+// =============================================
+// API: MÓDULO DE PRODUCTOS (CRUD)
+// =============================================
+
+// 1. Obtener productos
+app.get('/api/productos', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const [productos] = await pool.execute('SELECT * FROM productos WHERE estado != \'Eliminado\' ORDER BY id DESC');
+    res.json(productos);
+  } catch (error) {
+    res.status(500).json({ error: 'Error obteniendo productos' });
+  }
+});
+
+// 2. Crear producto
+app.post('/api/productos', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const { nombre, presentacion, categoria, precio, stock, estado } = req.body;
+    await pool.execute(
+      'INSERT INTO productos (nombre, presentacion, categoria, precio, stock, estado) VALUES (?, ?, ?, ?, ?, ?)',
+      [nombre, presentacion, categoria, precio, stock, estado]
+    );
+    await registrarBitacora(req.session.userId, 'CREACION', `Creó el producto: ${nombre} (${presentacion})`);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Error creando producto' });
+  }
+});
+
+// 3. Actualizar producto
+app.put('/api/productos/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const { id } = req.params;
+    const { nombre, presentacion, categoria, precio, stock, estado } = req.body;
+    // Obtener datos antiguos
+    const [oldRows] = await pool.execute('SELECT * FROM productos WHERE id = ?', [id]);
+    const old = oldRows[0];
+    let cambios = [];
+    if (old && old.nombre != nombre) cambios.push(`Nombre: ${old.nombre} ➔ ${nombre}`);
+    if (old && old.presentacion != presentacion) cambios.push(`Presentación: ${old.presentacion} ➔ ${presentacion}`);
+    if (old && old.categoria != categoria) cambios.push(`Categoría: ${old.categoria} ➔ ${categoria}`);
+    if (old && old.precio != precio) cambios.push(`Precio: $${old.precio} ➔ $${precio}`);
+    if (old && old.stock != stock) cambios.push(`Stock: ${old.stock} ➔ ${stock}`);
+    if (old && old.estado != estado) cambios.push(`Estado: ${old.estado} ➔ ${estado}`);
+
+    await pool.execute(
+      'UPDATE productos SET nombre=?, presentacion=?, categoria=?, precio=?, stock=?, estado=? WHERE id=?',
+      [nombre, presentacion, categoria, precio, stock, estado, id]
+    );
+
+    let detalle = cambios.length > 0 ? ` (${cambios.join(', ')})` : '';
+    await registrarBitacora(req.session.userId, 'MODIFICACION', `Actualizó el producto ${nombre}${detalle}`);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Error actualizando producto' });
+  }
+});
+
+// 4. Eliminar producto
+app.delete('/api/productos/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const { id } = req.params;
+    await pool.execute('UPDATE productos SET estado=\'Eliminado\' WHERE id=?', [id]);
+    await registrarBitacora(req.session.userId, 'ELIMINACION', `Eliminó el producto ID: ${id}`);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Error eliminando producto' });
+  }
+});
+
+// =============================================
+// API: MÓDULO DE RUTINAS (CRUD)
+// =============================================
+
+// 1. Obtener rutinas
+app.get('/api/rutinas', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const [rutinas] = await pool.execute('SELECT * FROM rutinas WHERE estado != \'Eliminada\' ORDER BY id DESC');
+    res.json(rutinas);
+  } catch (error) {
+    res.status(500).json({ error: 'Error obteniendo rutinas' });
+  }
+});
+
+// 2. Crear rutina
+app.post('/api/rutinas', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const { nombre, dias_semana, grupos_musculares, ejercicios, estado } = req.body;
+    await pool.execute(
+      'INSERT INTO rutinas (nombre, dias_semana, grupos_musculares, ejercicios, estado) VALUES (?, ?, ?, ?, ?)',
+      [nombre, dias_semana, grupos_musculares, ejercicios, estado]
+    );
+    await registrarBitacora(req.session.userId, 'CREACION', `Creó la rutina: ${nombre}`);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Error creando rutina' });
+  }
+});
+
+// 3. Actualizar rutina
+app.put('/api/rutinas/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const { id } = req.params;
+    const { nombre, dias_semana, grupos_musculares, ejercicios, estado } = req.body;
+    // Obtener datos antiguos
+    const [oldRows] = await pool.execute('SELECT * FROM rutinas WHERE id = ?', [id]);
+    const old = oldRows[0];
+    let cambios = [];
+    if (old && old.nombre != nombre) cambios.push(`Nombre: ${old.nombre} ➔ ${nombre}`);
+    if (old && old.dias_semana != dias_semana) cambios.push(`Días: ${old.dias_semana} ➔ ${dias_semana}`);
+    if (old && old.grupos_musculares != grupos_musculares) cambios.push(`Músculos: ${old.grupos_musculares} ➔ ${grupos_musculares}`);
+    if (old && old.estado != estado) cambios.push(`Estado: ${old.estado} ➔ ${estado}`);
+
+    await pool.execute(
+      'UPDATE rutinas SET nombre=?, dias_semana=?, grupos_musculares=?, ejercicios=?, estado=? WHERE id=?',
+      [nombre, dias_semana, grupos_musculares, ejercicios, estado, id]
+    );
+
+    let detalle = cambios.length > 0 ? ` (${cambios.join(', ')})` : '';
+    await registrarBitacora(req.session.userId, 'MODIFICACION', `Actualizó la rutina ${nombre}${detalle}`);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Error actualizando rutina' });
+  }
+});
+
+// 4. Eliminar rutina
+app.delete('/api/rutinas/:id', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'No autorizado' });
+  try {
+    const { id } = req.params;
+    await pool.execute('UPDATE rutinas SET estado=\'Eliminada\' WHERE id=?', [id]);
+    await registrarBitacora(req.session.userId, 'ELIMINACION', `Eliminó la rutina ID: ${id}`);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Error eliminando rutina' });
   }
 });
 
@@ -571,7 +954,7 @@ app.get('/api/dashboard-stats', async (req, res) => {
 
     // 3. Total de perfiles (usuarios registrados)
     const [totalProfiles] = await pool.execute(
-      'SELECT COUNT(*) as total FROM usuarios'
+      'SELECT COUNT(*) as total FROM usuarios WHERE estado != \'Eliminado\''
     );
 
     // 4. Distribución por perfil (para gráfico de dona)
@@ -602,6 +985,11 @@ app.get('/api/dashboard-stats', async (req, res) => {
       total: row.total
     }));
 
+    // 6. Productos con bajo stock (<= 5)
+    const [lowStock] = await pool.execute(
+      'SELECT COUNT(*) as total FROM productos WHERE stock <= 5 AND estado = "Activo"'
+    );
+
     // Sesión del usuario actual
     const userName = req.session.userName || 'Usuario';
 
@@ -611,7 +999,7 @@ app.get('/api/dashboard-stats', async (req, res) => {
         usuariosActivos: activeUsers[0].total,
         ingresosHoy: todayLogins[0].total,
         perfilesCreados: totalProfiles[0].total,
-        productosBajos: 8, // Placeholder - se conectará cuando exista tabla productos
+        productosBajos: lowStock[0].total,
         distribucionPerfiles: profileDist.map(r => ({ perfil: r.perfil, total: r.total })),
         ingresosSemana: weeklyData
       },

@@ -1,0 +1,99 @@
+/* =========================================
+   LOGIN & AUTH (style-login.css)
+   ========================================= */
+.login-body { 
+  background: linear-gradient(135deg, var(--gf-dark) 0%, #1a1a1b 100%); 
+  min-height: 100vh; 
+  display: flex; 
+  align-items: center; 
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
+}
+
+/* Fondo con logo difuminado / borroso */
+.login-body::before {
+  content: '';
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100vw; height: 100vw;
+  max-width: 900px; max-height: 900px;
+  background-image: url('../imagenes/GirlFit🙌🏻.png');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  opacity: 0.15; /* Más visible */
+  filter: blur(12px); /* Mucho más difuminado para que el frente destaque */
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Tarjeta estilo Glassmorphism (Efecto vidrio borroso) */
+.login-card { 
+  background: rgba(25, 25, 28, 0.65) !important; 
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  padding: 40px; 
+  border-radius: 20px; 
+  box-shadow: 0 15px 35px rgba(0,0,0,0.5); 
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  width: 100%; 
+  max-width: 400px; 
+  text-align: center;
+  color: white !important;
+}
+
+.logo-login { max-width: 150px; margin-bottom: 30px; drop-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+
+/* Inputs estilo oscuro translúcido */
+.login-card input.form-control, .login-card .otp-input {
+  background: rgba(0, 0, 0, 0.35) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  color: white !important;
+}
+
+.login-card input.form-control::placeholder {
+  color: rgba(255, 255, 255, 0.5) !important;
+}
+
+.login-card input.form-control:focus, .login-card .otp-input:focus {
+  background: rgba(0, 0, 0, 0.5) !important;
+  border-color: var(--gf-pink) !important;
+  box-shadow: 0 0 0 0.2rem rgba(241, 146, 185, 0.25) !important;
+}
+
+/* Letras y utilidades */
+.login-card h2, .login-card h3, .login-card p {
+  color: white !important;
+}
+
+.link-forgot { display: inline-block; margin-top: 15px; color: var(--gf-pink); text-decoration: none; font-size: 14px; transition: 0.3s; }
+.link-forgot:hover { color: #e07ea6; text-decoration: underline; }
+.otp-container { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; }
+.otp-input { width: 50px; height: 55px; text-align: center; font-size: 24px; font-weight: bold; border-radius: 10px; outline: none; transition: 0.3s; }
+.recovery-step { transition: all 0.3s ease; }
+.step-hidden { display: none !important; }
+
+/* Evitar que en modo oscuro cambie el glassmorphism, forzar los mismos estilos */
+body.dark-theme .login-card { 
+  background: rgba(25, 25, 28, 0.65) !important;
+  box-shadow: 0 15px 35px rgba(0,0,0,0.5) !important; 
+}
+
+/* Ajustes para los íconos (input-group-text) en modo cristal */
+.login-card .input-group-text {
+  background: rgba(0, 0, 0, 0.35) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border-right: none !important;
+  color: white !important;
+}
+
+.login-card input.form-control {
+  border-left: none !important;
+}
+
+.login-card input.form-control:focus {
+  border-left: none !important;
+}
