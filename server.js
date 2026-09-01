@@ -63,9 +63,13 @@ const transporter = nodemailer.createTransport({
 // MIDDLEWARE DE PROTECCIÓN DE RUTAS
 // =============================================
 const publicPages = ['/login.html', '/recuperar.html', '/registro.html', '/', '/favicon.ico'];
-const publicPaths = ['/css', '/js', '/img', '/api'];
+const publicPaths = ['/css', '/js', '/img', '/estilos', '/scripts', '/imagenes', '/api'];
 
 app.use((req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+
   // Permitir archivos estáticos, APIs y páginas públicas
   const isPublicPage = publicPages.includes(req.path);
   const isPublicPath = publicPaths.some(p => req.path.startsWith(p));

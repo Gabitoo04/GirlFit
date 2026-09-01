@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -10,34 +10,40 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Custom CSS -->
     <link rel="stylesheet" href="estilos/style-common.css">
-    <link rel="stylesheet" href="estilos/style-login.css">
+    <link rel="stylesheet" href="estilos/style-login.css?v=1788241943977">
     <style>
         .step-hidden { display: none !important; }
     </style>
+
+  <script>
+    if (localStorage.getItem('girlfit_theme') === 'dark') {
+      document.documentElement.classList.add('dark-theme');
+    }
+  </script>
 </head>
 <body class="login-body">
     <div class="container d-flex justify-content-center align-items-center vh-100">
-        <div class="login-card p-4 shadow bg-white rounded" style="width: 100%; max-width: 400px;">
-            <div class="text-center mb-4">
-                <img src="imagenes/GirlFit🙌🏻.png" alt="Logo GIRL FIT" class="logo-login" style="max-width: 150px;">
+        <div class="login-card p-3 shadow bg-white rounded" style="width: 100%; max-width: 360px;">
+            <div class="text-center mb-2">
+                <img src="imagenes/logo.png" alt="Logo GIRL FIT" class="logo-login" style="max-width: 90px; margin-bottom: 5px;">
             </div>
             
             <!-- Step 1 -->
             <div id="step-email" class="recovery-step">
-                <h4 class="text-center fw-bold mb-3" style="color: var(--gf-dark, #434547);">Recuperar Contraseña</h4>
-                <p class="text-center mb-4 text-muted">Ingresa tu correo registrado y te enviaremos un código de verificación</p>
-                <div class="mb-3">
-                    <input type="email" class="form-control" id="recovery-email" placeholder="tu-correo@email.com" required>
+                <h4 class="text-center fw-bold mb-2" style="color: var(--gf-dark, #434547);">Recuperar Contraseña</h4>
+                <p class="text-center mb-2 text-muted">Ingresa tu correo registrado y te enviaremos un código de verificación</p>
+                <div class="mb-2">
+                    <input type="email" class="form-control form-control-sm" id="recovery-email" placeholder="tu-correo@email.com" required>
                 </div>
-                <div id="recovery-error" class="alert-message mb-3" style="display: none; color: red; text-align: center; font-size: 0.9rem;"></div>
-                <button type="button" class="btn btn-gym w-100 fw-bold" style="background-color: var(--gf-pink, #f192b9); color: white; border: none; padding: 10px;" onclick="handleEnviarCodigo()">Enviar Código</button>
+                <div id="recovery-error" class="alert-message mb-2" ></div>
+                <button type="button" class="btn btn-gym w-100 fw-bold" style="background-color: var(--gf-pink, #f192b9); color: white; border: none; padding: 8px; font-size: 0.95rem;" onclick="handleEnviarCodigo()">Enviar Código</button>
             </div>
 
             <!-- Step 2 -->
             <div id="step-code" class="recovery-step step-hidden">
-                <h4 class="text-center fw-bold mb-3" style="color: var(--gf-dark, #434547);">Ingresa el Código</h4>
-                <p class="text-center mb-4 text-muted">Hemos enviado un código de 6 dígitos a tu correo</p>
-                <div class="otp-container d-flex justify-content-center gap-2 mb-3">
+                <h4 class="text-center fw-bold mb-2" style="color: var(--gf-dark, #434547);">Ingresa el Código</h4>
+                <p class="text-center mb-2 text-muted">Hemos enviado un código de 6 dígitos a tu correo</p>
+                <div class="otp-container d-flex justify-content-center gap-2 mb-2">
                     <input type="text" class="form-control otp-input text-center" id="otp-1" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
                     <input type="text" class="form-control otp-input text-center" id="otp-2" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
                     <input type="text" class="form-control otp-input text-center" id="otp-3" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
@@ -45,26 +51,26 @@
                     <input type="text" class="form-control otp-input text-center" id="otp-5" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
                     <input type="text" class="form-control otp-input text-center" id="otp-6" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
                 </div>
-                <div id="code-error" class="alert-message mb-3" style="display: none; color: red; text-align: center; font-size: 0.9rem;"></div>
-                <button type="button" class="btn btn-gym w-100 fw-bold" style="background-color: var(--gf-pink, #f192b9); color: white; border: none; padding: 10px;" onclick="handleVerificarCodigo()">Verificar Código</button>
+                <div id="code-error" class="alert-message mb-2" ></div>
+                <button type="button" class="btn btn-gym w-100 fw-bold" style="background-color: var(--gf-pink, #f192b9); color: white; border: none; padding: 8px; font-size: 0.95rem;" onclick="handleVerificarCodigo()">Verificar Código</button>
             </div>
 
             <!-- Step 3 -->
             <div id="step-newpass" class="recovery-step step-hidden">
-                <h4 class="text-center fw-bold mb-3" style="color: var(--gf-dark, #434547);">Nueva Contraseña</h4>
-                <div class="mb-3">
-                    <input type="password" class="form-control" id="new-password" placeholder="Nueva contraseña" required>
+                <h4 class="text-center fw-bold mb-2" style="color: var(--gf-dark, #434547);">Nueva Contraseña</h4>
+                <div class="mb-2">
+                    <input type="password" class="form-control form-control-sm" id="new-password" placeholder="Nueva contraseña" required>
                 </div>
-                <div class="mb-4">
-                    <input type="password" class="form-control" id="confirm-password" placeholder="Confirmar contraseña" required>
+                <div class="mb-2">
+                    <input type="password" class="form-control form-control-sm" id="confirm-password" placeholder="Confirmar contraseña" required>
                 </div>
-                <div id="reset-error" class="alert-message mb-3" style="display: none; color: red; text-align: center; font-size: 0.9rem;"></div>
-                <div id="reset-success" class="alert-success mb-3" style="display: none; color: green; text-align: center; background-color: #d4edda; padding: 10px; border-radius: 5px; font-size: 0.9rem;"></div>
-                <button type="button" class="btn btn-gym w-100 fw-bold" style="background-color: var(--gf-pink, #f192b9); color: white; border: none; padding: 10px;" onclick="handleResetPassword()">Cambiar Contraseña</button>
+                <div id="reset-error" class="alert-message mb-2" ></div>
+                <div id="reset-success" class="alert-success mb-2" ></div>
+                <button type="button" class="btn btn-gym w-100 fw-bold" style="background-color: var(--gf-pink, #f192b9); color: white; border: none; padding: 8px; font-size: 0.95rem;" onclick="handleResetPassword()">Cambiar Contraseña</button>
             </div>
 
             <div class="text-center mt-4">
-                <a href="login.html" class="link-forgot" style="color: var(--gf-dark, #434547); text-decoration: none; font-size: 0.9rem;">← Volver al Login</a>
+                <a href="login.html" class="link-forgot" style="color: var(--gf-dark, #434547); text-decoration: none; font-size: 0.9rem;"> Volver al Login</a>
             </div>
         </div>
     </div>

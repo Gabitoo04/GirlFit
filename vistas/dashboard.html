@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -11,12 +11,18 @@
   <!-- Hoja de estilos externa -->
   <link rel="stylesheet" href="estilos/style-common.css">
     <link rel="stylesheet" href="estilos/style-dashboard.css">
+
+  <script>
+    if (localStorage.getItem('girlfit_theme') === 'dark') {
+      document.documentElement.classList.add('dark-theme');
+    }
+  </script>
 </head>
 <body class="app-body">
 
   <!-- Sidebar -->
   <div class="sidebar">
-   <a href="dashboard.html" class="logo-link" style="display:block; text-align:center;"><img src="imagenes/GirlFit🙌🏻.png" alt="Logo GIRL FIT" class="logo-sidebar"></a>
+   <a href="dashboard.html" class="logo-link" style="display:block; text-align:center;"><img src="imagenes/logo.png" alt="Logo GIRL FIT" class="logo-sidebar"></a>
     
     <a href="dashboard.html" class="active"><i class="fas fa-tachometer-alt me-2"></i> Dashboard</a>
     <a href="usuarios.html"><i class="fas fa-users me-2"></i> Usuarios</a>

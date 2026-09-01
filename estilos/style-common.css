@@ -45,3 +45,5 @@ body.dark-theme .btn-biometria:hover { background-color: var(--gf-yellow); color
 /* Ajuste del widget superior de usuario para que sea legible en modo oscuro */
 body.dark-theme #user-display-profile { color: #ccc !important; }
 body.dark-theme .user-display-name { color: #fff !important; }
+
+html.dark-theme body { background-color: #121212 !important; }
