@@ -98,8 +98,10 @@ async function handleRegister(e) {
     return;
   }
 
-  btn.classList.add('btn-loading');
-  btn.disabled = true;
+  if (btn) {
+    btn.classList.add('btn-loading');
+    btn.disabled = true;
+  }
 
   try {
     const response = await fetch('/api/registro', {
@@ -127,8 +129,10 @@ async function handleRegister(e) {
     showError(errorDiv, 'Error de conexión con el servidor');
     console.error('Error:', error);
   } finally {
-    btn.classList.remove('btn-loading');
-    btn.disabled = false;
+    if (btn) {
+      btn.classList.remove('btn-loading');
+      btn.disabled = false;
+    }
   }
 }
 
@@ -464,14 +468,28 @@ async function loginBiometrico() {
 }
 
 // =============================================
-
-document.addEventListener('DOMContentLoaded', () => {
+// INICIALIZACIÓN DIRECTA (sin DOMContentLoaded para evitar problemas de timing)
+// =============================================
+function initAuth() {
   const loginForm = document.getElementById('loginForm');
-  if (loginForm) loginForm.addEventListener('submit', handleLogin);
+  if (loginForm) {
+    // Evitar duplicar listeners
+    loginForm.removeEventListener('submit', handleLogin);
+    loginForm.addEventListener('submit', handleLogin);
+  }
 
   const registerForm = document.getElementById('registerForm');
-  if (registerForm) registerForm.addEventListener('submit', handleRegister);
+  if (registerForm) {
+    registerForm.removeEventListener('submit', handleRegister);
+    registerForm.addEventListener('submit', handleRegister);
+  }
 
   setupOtpInputs();
   if (typeof setupPasswordStrength === 'function') setupPasswordStrength();
-});
+}
+
+// Ejecutar inmediatamente
+initAuth();
+
+// Por si acaso, también intentar en DOMContentLoaded
+document.addEventListener('DOMContentLoaded', initAuth);

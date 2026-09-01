@@ -9,75 +9,82 @@
   <!-- Font Awesome 6.4 -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="estilos/style.css">
+  <link rel="stylesheet" href="estilos/style-common.css">
+  <link rel="stylesheet" href="estilos/style-login.css?v=1788241943976">
+  <script>
+    if (localStorage.getItem('girlfit_theme') === 'dark') {
+      document.documentElement.classList.add('dark-theme');
+    }
+  </script>
 </head>
 <body class="login-body">
   <div class="container d-flex justify-content-center align-items-center vh-100">
-    <div class="login-card text-center" style="max-width: 440px;">
-      <img src="imagenes/GirlFit🙌🏻.png" alt="Logo GIRL FIT" class="logo-login">
-      <p class="text-muted mb-4">Crea tu cuenta para acceder al sistema</p>
+    <div class="login-card p-3 shadow bg-white rounded" style="width: 100%; max-width: 360px;">
+      <div class="text-center mb-2">
+        <img src="imagenes/logo.png" alt="Logo GIRL FIT" class="logo-login" style="max-width: 90px; margin-bottom: 5px;">
+      </div>
 
       <form id="registerForm">
-        <div class="mb-3 text-start">
-          <label class="form-label">Nombre completo</label>
-          <div class="input-group">
+        <div class="mb-2 text-start">
+          <label class="form-label mb-1" style="font-size: 0.85rem;">Nombre completo</label>
+          <div class="input-group input-group-sm">
             <span class="input-group-text"><i class="fas fa-user"></i></span>
-            <input type="text" class="form-control" id="reg-nombre" placeholder="Tu nombre completo" required>
+            <input type="text" class="form-control form-control-sm" id="reg-nombre" placeholder="Tu nombre completo" required>
           </div>
         </div>
 
-        <div class="mb-3 text-start">
-          <label class="form-label">Correo electrónico</label>
-          <div class="input-group">
+        <div class="mb-2 text-start">
+          <label class="form-label mb-1" style="font-size: 0.85rem;">Correo electrónico</label>
+          <div class="input-group input-group-sm">
             <span class="input-group-text"><i class="fas fa-envelope"></i></span>
-            <input type="email" class="form-control" id="reg-email" placeholder="tu-correo@email.com" required>
+            <input type="email" class="form-control form-control-sm" id="reg-email" placeholder="tu-correo@email.com" required>
           </div>
         </div>
 
-        <div class="mb-3 text-start">
-          <label class="form-label">Contraseña</label>
-          <div class="input-group">
+        <div class="mb-2 text-start">
+          <label class="form-label mb-1" style="font-size: 0.85rem;">Contraseña</label>
+          <div class="input-group input-group-sm">
             <span class="input-group-text"><i class="fas fa-lock"></i></span>
-            <input type="password" class="form-control" id="reg-password" placeholder="Mínimo 6 caracteres" required>
+            <input type="password" class="form-control form-control-sm" id="reg-password" placeholder="Mínimo 6 caracteres" required>
           </div>
           <!-- Barra de seguridad de la contraseña -->
           <div class="progress mt-2" style="height: 6px; background-color: var(--gf-cream);">
             <div id="password-strength-bar" class="progress-bar bg-danger" role="progressbar" style="width: 0%; transition: width 0.3s ease, background-color 0.3s ease;"></div>
           </div>
-          <small class="text-muted mt-1 d-block" style="font-size: 0.75rem;">
+          <small class="mt-1 d-block auth-hint-text">
             Requisitos: Mínimo 6 caracteres, 1 número y 1 mayúscula.
           </small>
         </div>
 
-        <div class="mb-3 text-start">
-          <label class="form-label">Confirmar contraseña</label>
-          <div class="input-group">
+        <div class="mb-2 text-start">
+          <label class="form-label mb-1" style="font-size: 0.85rem;">Confirmar contraseña</label>
+          <div class="input-group input-group-sm">
             <span class="input-group-text"><i class="fas fa-lock"></i></span>
-            <input type="password" class="form-control" id="reg-confirm" placeholder="Repite tu contraseña" required>
+            <input type="password" class="form-control form-control-sm" id="reg-confirm" placeholder="Repite tu contraseña" required>
           </div>
         </div>
 
-        <div class="mb-3 text-start">
-          <label class="form-label">Perfil</label>
-          <select class="form-select" id="reg-perfil">
+        <div class="mb-2 text-start">
+          <label class="form-label mb-1" style="font-size: 0.85rem;">Perfil</label>
+          <select class="form-select form-select-sm" id="reg-perfil">
             <option value="Cliente">Cliente</option>
             <option value="Entrenadora">Entrenadora</option>
           </select>
         </div>
 
-        <div id="register-error" class="alert-message"></div>
-        <div id="register-success" class="alert-message"></div>
+        <div id="register-error" class="alert-message" ></div>
+        <div id="register-success" class="alert-message" ></div>
 
-        <button type="submit" class="btn btn-gym w-100 fw-bold">Crear Cuenta</button>
+        <button type="submit" class="btn btn-gym w-100 fw-bold" style="background-color: var(--gf-pink, #f192b9); color: white; border: none; padding: 8px; font-size: 0.95rem;">Crear Cuenta</button>
       </form>
 
       <div class="text-center mt-3">
-        <a href="login.html" class="link-forgot">← Ya tengo cuenta, iniciar sesión</a>
+        <a href="login.html" class="link-forgot"><i class="fa-solid fa-arrow-left"></i> Ya tengo cuenta, iniciar sesión</a>
       </div>
     </div>
   </div>
 
-  <script src="scripts/main.js"></script>
+  <script src="scripts/common.js"></script>
+  <script src="scripts/auth.js"></script>
 </body>
 </html>
-

@@ -1,8 +1,10 @@
 /* =========================================
    LOGIN & AUTH (style-login.css)
    ========================================= */
+
+/* --- TEMA CLARO (Por defecto) --- */
 .login-body { 
-  background: linear-gradient(135deg, var(--gf-dark) 0%, #1a1a1b 100%); 
+  background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%); 
   min-height: 100vh; 
   display: flex; 
   align-items: center; 
@@ -12,82 +14,56 @@
   z-index: 1;
 }
 
-/* Fondo con logo difuminado / borroso */
-.login-body::before {
-  content: '';
-  position: absolute;
-  top: 50%; left: 50%;
-  transform: translate(-50%, -50%);
-  width: 100vw; height: 100vw;
-  max-width: 900px; max-height: 900px;
-  background-image: url('../imagenes/GirlFit🙌🏻.png');
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: contain;
-  opacity: 0.15; /* Más visible */
-  filter: blur(12px); /* Mucho más difuminado para que el frente destaque */
-  z-index: -1;
-  pointer-events: none;
-}
-
-/* Tarjeta estilo Glassmorphism (Efecto vidrio borroso) */
 .login-card { 
-  background: rgba(25, 25, 28, 0.65) !important; 
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(255, 255, 255, 0.85) !important; 
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   padding: 40px; 
   border-radius: 20px; 
-  box-shadow: 0 15px 35px rgba(0,0,0,0.5); 
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 15px 35px rgba(0,0,0,0.1); 
+  border: 1px solid rgba(255, 255, 255, 0.5);
   width: 100%; 
-  max-width: 400px; 
+  max-width: 440px; 
   text-align: center;
-  color: white !important;
+  color: #333 !important;
 }
 
-.logo-login { max-width: 150px; margin-bottom: 30px; drop-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+.logo-login { 
+  max-width: 150px; 
+  margin-bottom: 25px; 
+  filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1)); 
+}
 
-/* Inputs estilo oscuro translúcido */
-.login-card input.form-control, .login-card .otp-input {
-  background: rgba(0, 0, 0, 0.35) !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
-  color: white !important;
+.login-card input.form-control, 
+.login-card select.form-select,
+.login-card .otp-input {
+  background: rgba(255, 255, 255, 0.9) !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  color: #333 !important;
 }
 
 .login-card input.form-control::placeholder {
-  color: rgba(255, 255, 255, 0.5) !important;
+  color: rgba(0, 0, 0, 0.4) !important;
 }
 
-.login-card input.form-control:focus, .login-card .otp-input:focus {
-  background: rgba(0, 0, 0, 0.5) !important;
+.login-card select.form-select option {
+  background-color: #fff;
+  color: #333;
+}
+
+.login-card input.form-control:focus, 
+.login-card select.form-select:focus,
+.login-card .otp-input:focus {
+  background: #ffffff !important;
   border-color: var(--gf-pink) !important;
   box-shadow: 0 0 0 0.2rem rgba(241, 146, 185, 0.25) !important;
 }
 
-/* Letras y utilidades */
-.login-card h2, .login-card h3, .login-card p {
-  color: white !important;
-}
-
-.link-forgot { display: inline-block; margin-top: 15px; color: var(--gf-pink); text-decoration: none; font-size: 14px; transition: 0.3s; }
-.link-forgot:hover { color: #e07ea6; text-decoration: underline; }
-.otp-container { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; }
-.otp-input { width: 50px; height: 55px; text-align: center; font-size: 24px; font-weight: bold; border-radius: 10px; outline: none; transition: 0.3s; }
-.recovery-step { transition: all 0.3s ease; }
-.step-hidden { display: none !important; }
-
-/* Evitar que en modo oscuro cambie el glassmorphism, forzar los mismos estilos */
-body.dark-theme .login-card { 
-  background: rgba(25, 25, 28, 0.65) !important;
-  box-shadow: 0 15px 35px rgba(0,0,0,0.5) !important; 
-}
-
-/* Ajustes para los íconos (input-group-text) en modo cristal */
 .login-card .input-group-text {
-  background: rgba(0, 0, 0, 0.35) !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  background: rgba(255, 255, 255, 0.9) !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
   border-right: none !important;
-  color: white !important;
+  color: rgba(0, 0, 0, 0.6) !important;
 }
 
 .login-card input.form-control {
@@ -97,3 +73,150 @@ body.dark-theme .login-card {
 .login-card input.form-control:focus {
   border-left: none !important;
 }
+
+.login-card h2, .login-card h3, .login-card p {
+  color: #333 !important;
+}
+
+.login-card .form-label {
+  color: #444 !important;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.link-forgot { 
+  display: inline-block; 
+  margin-top: 15px; 
+  color: var(--gf-pink); 
+  text-decoration: none; 
+  font-size: 14px; 
+  transition: 0.3s; 
+}
+.link-forgot:hover { 
+  color: #d86993; 
+  text-decoration: underline; 
+}
+
+.otp-container { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; }
+.otp-input { width: 50px; height: 55px; text-align: center; font-size: 24px; font-weight: bold; border-radius: 10px; outline: none; transition: 0.3s; }
+.recovery-step { transition: all 0.3s ease; }
+.step-hidden { display: none !important; }
+
+/* =========================================
+   TEMA OSCURO
+   ========================================= */
+.dark-theme .login-body {
+  background: linear-gradient(135deg, #121212 0%, #1a1a1b 100%); 
+}
+
+.dark-theme .login-card { 
+  background: rgba(25, 25, 28, 0.75) !important;
+  box-shadow: 0 15px 35px rgba(0,0,0,0.6) !important; 
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: white !important;
+}
+
+.dark-theme .logo-login {
+  filter: drop-shadow(0 4px 6px rgba(0,0,0,0.4)); 
+}
+
+.dark-theme .login-card input.form-control, 
+.dark-theme .login-card select.form-select,
+.dark-theme .login-card .otp-input {
+  background: rgba(0, 0, 0, 0.4) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: white !important;
+}
+
+.dark-theme .login-card input.form-control::placeholder {
+  color: rgba(255, 255, 255, 0.4) !important;
+}
+
+.dark-theme .login-card select.form-select option {
+  background-color: #1e1e1e;
+  color: white;
+}
+
+.dark-theme .login-card input.form-control:focus, 
+.dark-theme .login-card select.form-select:focus,
+.dark-theme .login-card .otp-input:focus {
+  background: rgba(0, 0, 0, 0.6) !important;
+  border-color: var(--gf-pink) !important;
+  box-shadow: 0 0 0 0.2rem rgba(241, 146, 185, 0.25) !important;
+}
+
+.dark-theme .login-card .input-group-text {
+  background: rgba(0, 0, 0, 0.4) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-right: none !important;
+  color: rgba(255, 255, 255, 0.7) !important;
+}
+
+.dark-theme .login-card h2, 
+.dark-theme .login-card h3, 
+.dark-theme .login-card p {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.dark-theme .login-card .form-label {
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+
+/* =========================================
+   ALERTAS Y MENSAJES (style-login.css)
+   ========================================= */
+.alert-message {
+  display: none;
+  padding: 10px 15px;
+  border-radius: 8px;
+  margin-bottom: 15px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: center;
+  animation: fadeIn 0.3s ease;
+}
+
+.alert-message.show {
+  display: block;
+}
+
+/* Alertas modo claro */
+.alert-message.error {
+  background-color: rgba(220, 53, 69, 0.1);
+  border: 1px solid rgba(220, 53, 69, 0.3);
+  color: #dc3545 !important;
+}
+
+.alert-message.success {
+  background-color: rgba(40, 167, 69, 0.1);
+  border: 1px solid rgba(40, 167, 69, 0.3);
+  color: #28a745 !important;
+}
+
+/* Alertas modo oscuro */
+.dark-theme .alert-message.error {
+  background-color: rgba(220, 53, 69, 0.2);
+  border: 1px solid rgba(220, 53, 69, 0.5);
+  color: #ff6b81 !important;
+}
+
+.dark-theme .alert-message.success {
+  background-color: rgba(40, 167, 69, 0.2);
+  border: 1px solid rgba(40, 167, 69, 0.5);
+  color: #2ed573 !important;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.auth-hint-text {
+  color: #666 !important;
+  font-size: 0.8rem;
+}
+
+.dark-theme .auth-hint-text {
+  color: rgba(255, 255, 255, 0.8) !important;
+}
+

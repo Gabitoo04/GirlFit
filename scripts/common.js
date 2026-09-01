@@ -1,14 +1,19 @@
+// =============================================
+// GIRL FIT - Lógica Común (common.js)
+// =============================================
+
+// =============================================
 // SEGURIDAD Y PERMISOS VISUALES
 // =============================================
 async function verificarYAplicarPermisos() {
-  const isLoginPage = window.location.pathname.includes('login') || window.location.pathname.includes('recuperar') || window.location.pathname === '/';
+  const isLoginPage = window.location.pathname.includes('login') || window.location.pathname.includes('recuperar') || window.location.pathname.includes('registro') || window.location.pathname === '/';
   
   try {
     const res = await fetch('/api/session');
     const data = await res.json();
     
     if (!data.loggedIn && !isLoginPage) {
-      window.location.href = 'login.html';
+      window.location.replace('login.html');
       return;
     }
     
@@ -21,7 +26,7 @@ async function verificarYAplicarPermisos() {
       // Aplicar restricciones según perfil
       const perfil = data.user.perfil.toLowerCase();
       
-      // Mostrar el nombre en algún lado si existiera la clase
+      // Mostrar el nombre del usuario logueado
       const userDisplays = document.querySelectorAll('.user-display-name');
       userDisplays.forEach(el => el.textContent = data.user.nombre);
       const profileDisplays = document.querySelectorAll('#user-display-profile');
@@ -33,35 +38,31 @@ async function verificarYAplicarPermisos() {
         if (href.includes('dashboard') || href === '#' || link.classList.contains('logo-link')) return;
 
         if (perfil === 'cliente') {
-           // Clientes solo ven Rutinas
            if (href.includes('usuarios') || href.includes('perfiles') || href.includes('productos')) {
                link.style.display = 'none';
            }
         } else if (perfil === 'entrenadora' || perfil === 'entrenador') {
-           // Entrenadores no ven Perfiles ni Productos
            if (href.includes('perfiles') || href.includes('productos')) {
                link.style.display = 'none';
            }
         } else if (perfil === 'recepcionista') {
-           // Recepcionistas solo ven Usuarios y Productos
            if (href.includes('perfiles') || href.includes('rutinas')) {
                link.style.display = 'none';
            }
         }
       });
 
-      // Si es un cliente, quitarle botones de "Crear", "Editar" y "Eliminar" en las páginas que sí ve (ej. Rutinas)
+      // Si es un cliente, quitarle botones de "Crear", "Editar" y "Eliminar"
       if (perfil === 'cliente') {
          const btnActions = document.querySelectorAll('.btn-gym, .btn-outline-primary, .btn-outline-danger');
          btnActions.forEach(btn => {
-            // No ocultar botones de tema, logout o biometría
             if(btn.id !== 'btn-biometria' && !btn.id.includes('theme') && !btn.id.includes('logout') && !btn.classList.contains('w-100')) {
                 btn.style.display = 'none';
             }
          });
       }
       
-      // Expulsar si intenta entrar a una URL no permitida escribiéndola directamente
+      // Expulsar si intenta entrar a una URL no permitida
       const currentPage = window.location.pathname.toLowerCase();
       if (perfil === 'cliente' && (currentPage.includes('usuarios') || currentPage.includes('perfiles') || currentPage.includes('productos'))) {
          window.location.href = 'dashboard.html';
@@ -72,8 +73,6 @@ async function verificarYAplicarPermisos() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', verificarYAplicarPermisos);
-
 // =============================================
 // LOGOUT
 // =============================================
@@ -83,7 +82,7 @@ async function handleLogout() {
   } catch (error) {
     console.error('Error al cerrar sesión:', error);
   }
-  window.location.href = '/login.html';
+  window.location.replace('login.html');
 }
 
 // =============================================
@@ -147,40 +146,52 @@ function setupPasswordStrength() {
   });
 }
 
-
 // =============================================
 // MODO OSCURO (Dark Mode)
 // =============================================
 function initTheme() {
   const savedTheme = localStorage.getItem('girlfit_theme');
   if (savedTheme === 'dark') {
+    document.documentElement.classList.add('dark-theme');
     document.body.classList.add('dark-theme');
     updateThemeButton(true);
   }
 }
 
 function toggleTheme() {
-  const isDark = document.body.classList.toggle('dark-theme');
-  localStorage.setItem('girlfit_theme', isDark ? 'dark' : 'light');
-  updateThemeButton(isDark);
+  const isDark = document.body.classList.contains('dark-theme');
+  if (isDark) {
+    document.documentElement.classList.remove('dark-theme');
+    document.body.classList.remove('dark-theme');
+  } else {
+    document.documentElement.classList.add('dark-theme');
+    document.body.classList.add('dark-theme');
+  }
+  localStorage.setItem('girlfit_theme', isDark ? 'light' : 'dark');
+  updateThemeButton(!isDark);
 }
 
 function updateThemeButton(isDark) {
   const themeBtn = document.getElementById('theme-toggle-btn');
   if (themeBtn) {
     themeBtn.innerHTML = isDark 
-      ? '<i="fas fa-sun me-2"></i> Tema Claro' 
-      : '<i="fas fa-moon me-2"></i> Tema Oscuro';
+      ? '<i class="fas fa-sun me-2"></i> Tema Claro' 
+      : '<i class="fas fa-moon me-2"></i> Tema Oscuro';
   }
 }
 
-// Inicializar tema al cargar la página
-document.addEventListener('DOMContentLoaded', initTheme);
-
-
 // =============================================
-
+// INICIALIZACIÓN
+// =============================================
 document.addEventListener('DOMContentLoaded', () => {
   verificarYAplicarPermisos();
   initTheme();
 });
+
+// Detectar si la pagina se cargo desde la cache (BFCache) al usar la flecha de 'Atras'
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) {
+    verificarYAplicarPermisos();
+  }
+});
+
