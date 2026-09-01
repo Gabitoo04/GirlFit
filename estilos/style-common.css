@@ -1,0 +1,47 @@
+/* =========================================
+   VARIABLES & COMMON (style-common.css)
+   ========================================= */
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&display=swap');
+
+:root {
+  --gf-pink: #f192b9;
+  --gf-dark: #333335;
+  --gf-yellow: #f5d03a;
+  --gf-cream: #ebe5d9;
+}
+body { font-family: 'Montserrat', sans-serif; background-color: #f8f9fc; }
+
+.btn-gym { background-color: var(--gf-pink); color: var(--gf-dark); border: none; font-weight: bold; }
+.btn-gym:hover { background-color: #e07ea6; color: var(--gf-dark); }
+.btn-biometria { background-color: transparent; border: 2px solid var(--gf-pink); color: var(--gf-pink); font-weight: bold; transition: all 0.3s ease; border-radius: 8px; }
+.btn-biometria:hover { background-color: var(--gf-pink); color: var(--gf-dark); box-shadow: 0 0 15px rgba(224, 126, 166, 0.4); transform: translateY(-2px); }
+
+/* Alertas */
+.alert-message { display: none; padding: 12px 16px; border-radius: 8px; font-size: 14px; margin-bottom: 15px; text-align: center; animation: fadeIn 0.3s ease; }
+.alert-message.show { display: block; }
+.alert-message.error { background-color: #ffe0e0; color: #c0392b; border: 1px solid #f5c6cb; }
+.alert-message.success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+.input-error { border-color: #c0392b !important; box-shadow: 0 0 0 0.2rem rgba(192, 57, 43, 0.25) !important; }
+
+/* Spinners & Animaciones */
+.btn-loading { position: relative; pointer-events: none; opacity: 0.75; }
+.btn-loading::after { content: ''; position: absolute; right: 15px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; border: 2px solid var(--gf-dark); border-top-color: transparent; border-radius: 50%; animation: spin 0.6s linear infinite; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes spin { to { transform: translateY(-50%) rotate(360deg); } }
+
+/* =========================================
+   DARK THEME COMMON
+   ========================================= */
+body.dark-theme { background-color: #121212 !important; color: #e0e0e0 !important; }
+body.dark-theme h2, body.dark-theme h4, body.dark-theme h5, body.dark-theme p, body.dark-theme label { color: #e0e0e0 !important; }
+body.dark-theme input, body.dark-theme select, body.dark-theme textarea, body.dark-theme .input-group-text { background-color: #2a2a2a !important; color: #e0e0e0 !important; border: 1px solid #444; }
+body.dark-theme input::placeholder, body.dark-theme textarea::placeholder { color: #888 !important; }
+body.dark-theme .modal-content { background-color: #1e1e1e !important; color: #e0e0e0 !important; border: 1px solid #333; }
+body.dark-theme .modal-header, body.dark-theme .modal-footer { border-color: #333 !important; }
+body.dark-theme .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
+body.dark-theme .btn-biometria { border-color: var(--gf-yellow); color: var(--gf-yellow); }
+body.dark-theme .btn-biometria:hover { background-color: var(--gf-yellow); color: var(--gf-dark); box-shadow: 0 0 15px rgba(245, 208, 58, 0.4); }
+
+/* Ajuste del widget superior de usuario para que sea legible en modo oscuro */
+body.dark-theme #user-display-profile { color: #ccc !important; }
+body.dark-theme .user-display-name { color: #fff !important; }
