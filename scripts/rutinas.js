@@ -73,6 +73,7 @@ async function guardarRutina(e) {
     if (res.ok) {
       bootstrap.Modal.getInstance(document.getElementById('modalRutina')).hide();
       cargarRutinas();
+      showToast('Operación exitosa', 'success');
     } else {
       const err = await res.json();
       alert(err.error || 'Error al guardar');

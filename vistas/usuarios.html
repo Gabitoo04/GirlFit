@@ -1,6 +1,7 @@
 ﻿<!DOCTYPE html>
 <html lang="es">
 <head>
+  <link rel="icon" href="imagenes/favicon.png" type="image/png">
   <meta charset="UTF-8">
   <title>Usuarios - GIRL FIT</title>
   <!-- Bootstrap y FontAwesome -->
@@ -25,6 +26,8 @@
     <a href="dashboard.html"><i class="fas fa-tachometer-alt me-2"></i> Dashboard</a>
     <a href="usuarios.html" class="active"><i class="fas fa-users me-2"></i> Usuarios</a>
     <a href="perfiles.html"><i class="fas fa-id-badge me-2"></i> Perfiles</a>
+    <a href="membresias.html"><i class="fas fa-id-card me-2"></i> Membresías</a>
+    <a href="pagos.html"><i class="fas fa-money-bill-wave me-2"></i> Pagos</a>
     <a href="productos.html"><i class="fas fa-box me-2"></i> Productos</a>
     <a href="rutinas.html"><i class="fas fa-dumbbell me-2"></i> Rutinas</a>
     
@@ -50,6 +53,14 @@
       </div>
     </div>
     
+    
+    <!-- Buscador -->
+    <div class="mb-3">
+      <div class="input-group" style="max-width: 400px;">
+        <span class="input-group-text"><i class="fas fa-search"></i></span>
+        <input type="text" class="form-control" id="buscador-usuarios" placeholder="Buscar..." oninput="filtrarTabla('buscador-usuarios','tabla-usuarios')">
+      </div>
+    </div>
     <div class="table-container">
       <table class="table table-hover align-middle">
         <thead class="table-dark">

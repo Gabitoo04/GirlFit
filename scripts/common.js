@@ -180,6 +180,56 @@ function updateThemeButton(isDark) {
   }
 }
 
+
+// =============================================
+// SISTEMA DE TOASTS (Notificaciones)
+// =============================================
+function showToast(message, type = 'success') {
+  let container = document.getElementById('toast-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'toast-container';
+    container.style.cssText = 'position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:10px;';
+    document.body.appendChild(container);
+  }
+
+  const colors = {
+    success: { bg: '#f192b9', icon: 'fa-check-circle', color: '#333' },
+    error: { bg: '#dc3545', icon: 'fa-times-circle', color: '#fff' },
+    warning: { bg: '#f5d03a', icon: 'fa-exclamation-circle', color: '#333' },
+    info: { bg: '#333335', icon: 'fa-info-circle', color: '#fff' }
+  };
+  const c = colors[type] || colors.info;
+
+  const toast = document.createElement('div');
+  toast.style.cssText = `background:${c.bg};color:${c.color};padding:12px 18px;border-radius:10px;font-weight:600;font-size:0.9rem;font-family:'Montserrat',sans-serif;box-shadow:0 4px 15px rgba(0,0,0,0.2);display:flex;align-items:center;gap:10px;min-width:250px;max-width:350px;opacity:0;transform:translateX(50px);transition:all 0.3s ease;`;
+  toast.innerHTML = `<i class="fas ${c.icon}"></i><span>${message}</span>`;
+
+  container.appendChild(toast);
+
+  requestAnimationFrame(() => {
+    toast.style.opacity = '1';
+    toast.style.transform = 'translateX(0)';
+  });
+
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(50px)';
+    setTimeout(() => toast.remove(), 350);
+  }, 3500);
+}
+
+// =============================================
+// FILTRO DE TABLA EN TIEMPO REAL
+// =============================================
+function filtrarTabla(inputId, tbodyId) {
+  const query = document.getElementById(inputId)?.value.toLowerCase() || '';
+  const rows = document.querySelectorAll(`#${tbodyId} tr`);
+  rows.forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(query) ? '' : 'none';
+  });
+}
+
 // =============================================
 // INICIALIZACIÓN
 // =============================================
@@ -195,3 +245,20 @@ window.addEventListener('pageshow', (event) => {
   }
 });
 
+
+// =============================================
+// SIDEBAR DINÁMICO
+// =============================================
+function marcarSidebarActivo() {
+  const links = document.querySelectorAll('.sidebar a[href$=".html"]');
+  const path = window.location.pathname.split('/').pop() || 'dashboard.html';
+  
+  links.forEach(link => {
+    link.classList.remove('active');
+    if (link.getAttribute('href') === path) {
+      link.classList.add('active');
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', marcarSidebarActivo);
