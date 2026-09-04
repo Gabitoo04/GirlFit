@@ -9,8 +9,15 @@ async function loadDashboard() {
       const stats = data.stats;
 
       // Actualizar tarjetas con datos reales
+      
+      // Actualizar tarjetas con datos reales y quitar skeleton
+      ['stat-usuarios', 'stat-ingresos', 'stat-perfiles', 'stat-productos'].forEach(id => {
+        const el = document.getElementById(id);
+        if(el) el.classList.remove('skeleton');
+      });
       document.getElementById('stat-usuarios').textContent = stats.usuariosActivos;
-      document.getElementById('stat-ingresos').textContent = stats.ingresosHoy;
+
+      document.getElementById('stat-ingresos').textContent = 'S/. ' + Number(stats.ingresosHoy).toFixed(2);
       document.getElementById('stat-perfiles').textContent = stats.perfilesCreados;
       document.getElementById('stat-productos').textContent = stats.productosBajos;
 
@@ -126,8 +133,10 @@ function renderChartPerfiles(distribucion) {
             padding: 20,
             usePointStyle: true,
             pointStyleWidth: 12,
-            font: { size: 14, weight: 'bold' }
+            font: { size: 14, weight: 'bold' },
+            color: document.documentElement.classList.contains('dark-theme') ? '#e0e0e0' : '#666'
           }
+        }
         }
       }
     }

@@ -49,6 +49,7 @@ async function guardarPerfil(e) {
     if (res.ok) {
       bootstrap.Modal.getInstance(document.getElementById('modalPerfil')).hide();
       cargarPerfiles();
+      showToast('Operación exitosa', 'success');
     } else {
       const err = await res.json();
       alert(err.error || 'Error al guardar');

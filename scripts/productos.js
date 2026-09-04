@@ -57,6 +57,7 @@ async function guardarProducto(e) {
     if (res.ok) {
       bootstrap.Modal.getInstance(document.getElementById('modalProducto')).hide();
       cargarProductos();
+      showToast('Operación exitosa', 'success');
     } else {
       const err = await res.json();
       alert(err.error || 'Error al guardar');
