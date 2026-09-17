@@ -1,8 +1,9 @@
--- =============================================
+﻿-- =============================================
 -- GIRL FIT - Script de Base de Datos V3.0
 -- Ejecutar en phpMyAdmin (XAMPP)
 -- =============================================
 
+DROP DATABASE IF EXISTS girlfit_db;
 CREATE DATABASE IF NOT EXISTS girlfit_db
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
@@ -32,7 +33,9 @@ CREATE TABLE IF NOT EXISTS perfiles (
 CREATE TABLE IF NOT EXISTS productos (
   id INT AUTO_INCREMENT PRIMARY KEY,
   nombre VARCHAR(150) NOT NULL,
-  presentacion VARCHAR(150),
+  presentacion ENUM('Caja', 'Unidad', 'Pote') DEFAULT 'Unidad',
+  precio_oferta DECIMAL(10,2) NULL,
+  imagen LONGTEXT,
   categoria ENUM('Suplementos', 'Ropa Deportiva', 'Accesorios', 'Bebidas', 'Snacks', 'Otro') NOT NULL DEFAULT 'Suplementos',
   precio DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   stock INT NOT NULL DEFAULT 0,
@@ -53,7 +56,7 @@ CREATE TABLE IF NOT EXISTS rutinas (
 CREATE TABLE IF NOT EXISTS membresias (
   id INT AUTO_INCREMENT PRIMARY KEY,
   usuario_id INT NOT NULL,
-  tipo ENUM('Mensual', 'Trimestral', 'Semestral', 'Anual') NOT NULL DEFAULT 'Mensual',
+  tipo ENUM('Plan interdiario', 'Mensualidad', 'Plan 2 meses', 'Plan 3 meses') NOT NULL DEFAULT 'Mensualidad',
   precio DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   fecha_inicio DATE NOT NULL,
   fecha_vencimiento DATE NOT NULL,
@@ -70,7 +73,7 @@ CREATE TABLE IF NOT EXISTS pagos (
   membresia_id INT,
   concepto VARCHAR(200) NOT NULL,
   monto DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-  metodo_pago ENUM('Efectivo', 'Yape', 'Plin', 'Transferencia', 'Tarjeta') NOT NULL DEFAULT 'Efectivo',
+  metodo_pago ENUM('Efectivo', 'Yape', 'POS') NOT NULL DEFAULT 'Efectivo',
   estado ENUM('Pagado', 'Pendiente', 'Cancelado') NOT NULL DEFAULT 'Pagado',
   comprobante VARCHAR(100),
   fecha_pago DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -127,29 +130,18 @@ INSERT IGNORE INTO perfiles (nombre, permisos, estado) VALUES
   ('Entrenadora', 'Gestionar rutinas y usuarios', 'Activo'),
   ('Recepcionista', 'Gestionar membresías y pagos', 'Activo');
 
-INSERT IGNORE INTO usuarios (nombre, correo, password_hash, perfil, estado) VALUES
-  ('Administradora GIRL FIT', 'admin@girlfit.com',
-   '$2a$10$LN4U0RIhgTnaLnSWyExgI.HSz3wrguE5Gwzqx3qf08nc4XKSsKnz2',
-   'Admin', 'Activo'),
-  ('María Fernanda López', 'maria.l@email.com',
-   '$2a$10$HNIXIKmhRZ/dh.FItqQUEe647TiFHhe4la1A0lignZkzMSwtwKoEq',
-   'Cliente', 'Activo'),
-  ('Ana García', 'ana.g@email.com',
-   '$2a$10$IdrD7Adnv2/2.i.Hd.jKleqQsPpJomlwrm2EXRzfZld8zJB5AK6cq',
-   'Entrenadora', 'Activo');
-
 -- Membresías de ejemplo
 INSERT IGNORE INTO membresias (usuario_id, tipo, precio, fecha_inicio, fecha_vencimiento, estado) VALUES
-  (2, 'Mensual', 80.00, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 'Activa'),
-  (3, 'Trimestral', 200.00, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 90 DAY), 'Activa');
+  (2, 'Mensualidad', 100.00, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 'Activa'),
+  (3, 'Plan 3 meses', 260.00, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 90 DAY), 'Activa');
 
 -- Pagos de ejemplo
 INSERT IGNORE INTO pagos (usuario_id, membresia_id, concepto, monto, metodo_pago, estado) VALUES
-  (2, 1, 'Membresía Mensual - Septiembre 2026', 80.00, 'Yape', 'Pagado'),
-  (3, 2, 'Membresía Trimestral - Sep-Nov 2026', 200.00, 'Transferencia', 'Pagado');
+  (2, 1, 'Mensualidad - Septiembre 2026', 100.00, 'Yape', 'Pagado'),
+  (3, 2, 'Plan 3 meses - Sep-Nov 2026', 260.00, 'POS', 'Pagado');
 
 -- Log de ingresos de ejemplo
-INSERT INTO log_ingresos (usuario_id, fecha_ingreso) VALUES
+INSERT IGNORE INTO log_ingresos (usuario_id, fecha_ingreso) VALUES
   (1, DATE_SUB(NOW(), INTERVAL 0 DAY)),
   (2, DATE_SUB(NOW(), INTERVAL 0 DAY)),
   (3, DATE_SUB(NOW(), INTERVAL 1 DAY)),

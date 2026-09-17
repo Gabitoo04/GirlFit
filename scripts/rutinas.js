@@ -23,7 +23,7 @@ async function cargarRutinas() {
         <td>${item.dias_semana || '-'}</td>
         <td>${item.grupos_musculares || '-'}</td>
         <td><span class="badge bg-${item.estado === 'Activa' ? 'success' : 'secondary'}">${item.estado}</span></td>
-        <td>
+        <td class="admin-action-col">
           <button class="btn btn-sm btn-outline-primary" onclick="editarRutina(${item.id})"><i class="fas fa-edit"></i></button>
           <button class="btn btn-sm btn-outline-danger" onclick="eliminarRutina(${item.id})"><i class="fas fa-trash"></i></button>
         </td>
