@@ -58,7 +58,7 @@
       </div>
     </div>
 
-    <div class="table-container">
+    <div class="table-container" id="admin-view">
       <table class="table table-hover align-middle">
         <thead class="table-dark">
           <tr>
@@ -76,6 +76,199 @@
           <tr><td colspan="8" class="text-center">Cargando pagos...</td></tr>
         </tbody>
       </table>
+    </div>
+
+    
+    
+    <!-- VISTA CLIENTE: Planes de Entrenamiento (Pricing Cards) -->
+    <div id="cliente-view" style="display:none;" class="py-2">
+      <div class="text-center mb-5">
+        <h2 class="fw-bold mb-2">Elige tu Plan Ideal</h2>
+        <p class="text-muted fs-5">Selecciona la membresía que mejor se adapte a tus metas.</p>
+      </div>
+      
+      <div class="row g-4 justify-content-center align-items-stretch">
+        
+        <!-- Tarjeta 1 -->
+        <div class="col-md-6 col-xl-3">
+          <div class="card h-100 border-0" style="background: #2a2a2a; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">
+            <div class="card-header border-0 text-center py-4" style="background: #5b9bd5; border-radius: 15px 15px 0 0;">
+              <h4 class="fw-bold mb-0 text-white">Plan Interdiario</h4>
+            </div>
+            <div class="card-body text-center py-4 d-flex flex-column">
+              <h2 class="fw-bold display-5 mb-1 text-white">S/. 70</h2>
+              <p class="text-muted mb-4">mensual</p>
+              <ul class="list-unstyled mb-4 text-start px-3 mx-auto text-light" style="max-width: 200px;">
+                <li class="mb-3"><i class="fas fa-check me-2" style="color: #5b9bd5;"></i> 3 días a la semana</li>
+                <li class="mb-3"><i class="fas fa-check me-2" style="color: #5b9bd5;"></i> Máquinas y pesas</li>
+                <li class="mb-3 opacity-50"><i class="fas fa-times me-2"></i> Clases grupales</li>
+                <li class="mb-3 opacity-50"><i class="fas fa-times me-2"></i> Congelamiento</li>
+              </ul>
+              <button class="btn w-100 fw-bold mt-auto text-white" style="background: #5b9bd5; border-radius: 8px;" onclick="abrirCheckout('Plan interdiario', 70)">COMPRAR AHORA</button>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Tarjeta 2 (POPULAR) -->
+        <div class="col-md-6 col-xl-3">
+          <!-- Highlight border and glow -->
+          <div class="card h-100" style="background: #2a2a2a; border: 2px solid #4bc0c0; border-radius: 15px; box-shadow: 0 0 20px rgba(75, 192, 192, 0.3);">
+            <div class="card-header border-0 text-center py-3 position-relative" style="background: #4bc0c0; border-radius: 12px 12px 0 0;">
+              <span class="badge bg-dark text-white mb-2 shadow-sm" style="font-size: 0.75rem; letter-spacing: 1px;">⭐ MÁS POPULAR</span>
+              <h4 class="fw-bold mb-0 text-white">Mensualidad</h4>
+            </div>
+            <div class="card-body text-center py-4 d-flex flex-column">
+              <h2 class="fw-bold display-5 mb-1 text-white">S/. 100</h2>
+              <p class="text-muted mb-4">30 días continuos</p>
+              <ul class="list-unstyled mb-4 text-start px-3 mx-auto text-light" style="max-width: 200px;">
+                <li class="mb-3"><i class="fas fa-check me-2" style="color: #4bc0c0;"></i> Acceso ilimitado</li>
+                <li class="mb-3"><i class="fas fa-check me-2" style="color: #4bc0c0;"></i> Todas las áreas</li>
+                <li class="mb-3"><i class="fas fa-check me-2" style="color: #4bc0c0;"></i> Clases grupales</li>
+                <li class="mb-3 opacity-50"><i class="fas fa-times me-2"></i> Congelamiento</li>
+              </ul>
+              <button class="btn w-100 fw-bold mt-auto text-dark shadow-sm" style="background: #4bc0c0; border-radius: 8px;" onclick="abrirCheckout('Mensualidad', 100)">COMPRAR AHORA</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tarjeta 3 -->
+        <div class="col-md-6 col-xl-3">
+          <div class="card h-100 border-0" style="background: #2a2a2a; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">
+            <div class="card-header border-0 text-center py-4" style="background: var(--gf-pink); border-radius: 15px 15px 0 0;">
+              <h4 class="fw-bold mb-0 text-white">Plan 2 Meses</h4>
+            </div>
+            <div class="card-body text-center py-4 d-flex flex-column">
+              <h2 class="fw-bold display-5 mb-1 text-white">S/. 180</h2>
+              <p class="text-muted mb-4">Ahorras S/. 20</p>
+              <ul class="list-unstyled mb-4 text-start px-3 mx-auto text-light" style="max-width: 200px;">
+                <li class="mb-3"><i class="fas fa-check me-2" style="color: var(--gf-pink);"></i> 60 días continuos</li>
+                <li class="mb-3"><i class="fas fa-check me-2" style="color: var(--gf-pink);"></i> Beneficios Full</li>
+                <li class="mb-3"><i class="fas fa-check me-2" style="color: var(--gf-pink);"></i> Congelamiento (7 d)</li>
+                <li class="mb-3"><i class="fas fa-check me-2" style="color: var(--gf-pink);"></i> Asesoría básica</li>
+              </ul>
+              <button class="btn w-100 fw-bold mt-auto text-white" style="background: var(--gf-pink); border-radius: 8px;" onclick="abrirCheckout('Plan 2 meses', 180)">COMPRAR AHORA</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tarjeta 4 -->
+        <div class="col-md-6 col-xl-3">
+          <div class="card h-100 border-0" style="background: #2a2a2a; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">
+            <div class="card-header border-0 text-center py-4" style="background: #ddb700; border-radius: 15px 15px 0 0;">
+              <h4 class="fw-bold mb-0 text-dark">Plan 3 Meses</h4>
+            </div>
+            <div class="card-body text-center py-4 d-flex flex-column">
+              <h2 class="fw-bold display-5 mb-1 text-white">S/. 260</h2>
+              <p class="text-muted mb-4">Ahorras S/. 40</p>
+              <ul class="list-unstyled mb-4 text-start px-3 mx-auto text-light" style="max-width: 200px;">
+                <li class="mb-3"><i class="fas fa-check me-2" style="color: #ddb700;"></i> 90 días continuos</li>
+                <li class="mb-3"><i class="fas fa-check me-2" style="color: #ddb700;"></i> Beneficios Full VIP</li>
+                <li class="mb-3"><i class="fas fa-check me-2" style="color: #ddb700;"></i> Congelamiento (15 d)</li>
+                <li class="mb-3"><i class="fas fa-check me-2" style="color: #ddb700;"></i> Invitado (1 x mes)</li>
+              </ul>
+              <button class="btn w-100 fw-bold mt-auto text-dark" style="background: #ddb700; border-radius: 8px;" onclick="abrirCheckout('Plan 3 meses', 260)">COMPRAR AHORA</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Modal Checkout Simulado (CLIENTE) -->
+  <div class="modal fade" id="modalCheckout" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="background: #2a2a2a; color: white; border-radius: 15px; border:none; overflow:hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+        <div class="modal-header" style="background: #1a1a1a; border-bottom: 1px solid #333;">
+          <h5 class="modal-title fw-bold text-white"><i class="fas fa-lock me-2 text-success"></i> Pago Seguro</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3 pb-3" style="border-bottom: 1px solid #444;">
+            <div>
+              <h6 class="text-uppercase mb-1" style="color: #aaa; font-size:0.8rem;">Resumen de compra</h6>
+              <h5 class="fw-bold mb-0 text-white" id="checkout-plan-name">Mensualidad</h5>
+            </div>
+            <h4 class="fw-bold mb-0" style="color: var(--gf-pink);" id="checkout-plan-price">S/. 100.00</h4>
+          </div>
+
+          
+<style>
+  .btn-pay-method {
+    border: 1px solid #555;
+    color: #999;
+    background: transparent;
+    transition: all 0.2s ease-in-out;
+  }
+  .btn-pay-method:hover {
+    border-color: #888;
+    color: #fff;
+  }
+  .btn-check:checked + .btn-pay-method {
+    background: rgba(241, 146, 185, 0.1) !important;
+    border: 2px solid var(--gf-pink) !important;
+    color: white !important;
+  }
+  .btn-check:checked + .btn-pay-method i {
+    color: var(--gf-pink) !important;
+  }
+</style>
+
+          <form id="formPagoSimulado">
+            <h6 class="fw-bold mb-3 mt-4 text-white">Selecciona el Método de Pago</h6>
+            
+            <div class="d-flex gap-2 mb-4 justify-content-center">
+              <input type="radio" class="btn-check" name="pay_method" id="pay_tarjeta" value="POS" checked onchange="togglePayMethod()">
+              <label class="btn btn-pay-method px-4 py-2" for="pay_tarjeta"><i class="fas fa-credit-card d-block mb-1 fs-4"></i> Tarjeta</label>
+              
+              <input type="radio" class="btn-check" name="pay_method" id="pay_yape" value="Yape" onchange="togglePayMethod()">
+              <label class="btn btn-pay-method px-4 py-2" for="pay_yape"><i class="fas fa-qrcode d-block mb-1 fs-4" ></i> Yape</label>
+              
+              <input type="radio" class="btn-check" name="pay_method" id="pay_efectivo" value="Efectivo" onchange="togglePayMethod()">
+              <label class="btn btn-pay-method px-4 py-2" for="pay_efectivo"><i class="fas fa-money-bill-wave d-block mb-1 fs-4 "></i> Efectivo</label>
+            </div>
+
+            <!-- Formularios Dinámicos -->
+            <div id="form-tarjeta" class="text-start">
+              <div class="mb-3">
+                <label class="form-label small" style="color: #ccc;">Número de Tarjeta</label>
+                <div class="input-group">
+                  <span class="input-group-text border-0" style="background: #444;"><i class="fab fa-cc-visa text-light"></i></span>
+                  <input type="text" class="form-control border-0 text-white" style="background: #333;" placeholder="0000 0000 0000 0000" maxlength="19" required id="req-tarjeta">
+                </div>
+              </div>
+              <div class="row">
+                <div class="col-6 mb-3">
+                  <label class="form-label small" style="color: #ccc;">Fecha Venc.</label>
+                  <input type="text" class="form-control border-0 text-white" style="background: #333;" placeholder="MM/YY" maxlength="5" required id="req-fecha">
+                </div>
+                <div class="col-6 mb-3">
+                  <label class="form-label small" style="color: #ccc;">CVV</label>
+                  <input type="password" class="form-control border-0 text-white" style="background: #333;" placeholder="***" maxlength="4" required id="req-cvv">
+                </div>
+              </div>
+            </div>
+
+            <div id="form-yape" class="text-center" style="display:none;">
+              <p class="mb-2 fw-bold text-white">Escanea con tu App Yape</p>
+              <div class="p-3 d-inline-block rounded shadow-sm mb-3" style="background:#6f42c1;">
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=Yape-GirlFit-Demo" alt="QR Yape" class="rounded bg-white p-2">
+              </div>
+              <p class="small mb-0" style="color: #ccc;">Confirma el pago en tu celular y dale clic al botón de abajo.</p>
+            </div>
+
+            <div id="form-efectivo" class="text-center" style="display:none;">
+              <div class="p-4 rounded shadow-sm" style="background: #333;">
+                <i class="fas fa-hand-holding-usd fa-3x mb-3 "></i>
+                <h5 class="fw-bold text-white">Pago en Recepción</h5>
+                <p class="small mb-0" style="color: #ccc;">Generaremos tu orden. Por favor acércate a la recepción del gimnasio para abonar tu membresía en efectivo.</p>
+              </div>
+            </div>
+
+            <button type="submit" class="btn w-100 fw-bold py-3 mt-4 text-white shadow" id="btn-procesar-simulacion" style="background: var(--gf-pink); font-size: 1.1rem; border-radius:10px;">
+              Pagar <span id="btn-total-txt">S/. 100.00</span>
+            </button>
+          </form>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -110,9 +303,7 @@
                 <select class="form-select" id="pago_metodo" required>
                   <option value="Efectivo">Efectivo</option>
                   <option value="Yape">Yape</option>
-                  <option value="Plin">Plin</option>
-                  <option value="Transferencia">Transferencia</option>
-                  <option value="Tarjeta">Tarjeta</option>
+                  <option value="POS">POS (Tarjeta)</option>
                 </select>
               </div>
             </div>
@@ -143,3 +334,4 @@
   <script src="scripts/pagos.js"></script>
 </body>
 </html>
+

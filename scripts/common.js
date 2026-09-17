@@ -21,25 +21,34 @@ async function verificarYAplicarPermisos() {
       window.location.href = 'dashboard.html';
       return;
     }
-
-    if (data.loggedIn) {
-      // Aplicar restricciones según perfil
-      const perfil = data.user.perfil.toLowerCase();
+    
+    if (data.loggedIn && data.user) {
+      const perfilRaw = data.user.perfil || data.perfil;
+      const perfil = perfilRaw.toLowerCase();
       
-      // Mostrar el nombre del usuario logueado
-      const userDisplays = document.querySelectorAll('.user-display-name');
-      userDisplays.forEach(el => el.textContent = data.user.nombre);
-      const profileDisplays = document.querySelectorAll('#user-display-profile');
+      // Export profile globally so other scripts (like membresias.js) can use it easily
+      window.userSessionProfile = (perfil === 'usuario' || perfil === 'cliente') ? 'Cliente' : perfilRaw;
+      
+      // Update UI names
+      const nameDisplays = document.querySelectorAll('.user-display-name');
+      const profileDisplays = document.querySelectorAll('#user-display-profile, .user-display-profile');
+      nameDisplays.forEach(el => el.textContent = data.user.nombre);
       profileDisplays.forEach(el => el.textContent = data.user.perfil);
 
+      // Handle Sidebar visibility
       const links = document.querySelectorAll('.sidebar a');
       links.forEach(link => {
         const href = link.getAttribute('href')?.toLowerCase() || '';
-        if (href.includes('dashboard') || href === '#' || link.classList.contains('logo-link')) return;
+        if (href === '#' || link.classList.contains('logo-link')) return;
 
-        if (perfil === 'cliente') {
-           if (href.includes('usuarios') || href.includes('perfiles') || href.includes('productos')) {
+        if (perfil === 'cliente' || perfil === 'usuario') {
+           // Ocultar admin links para clientes
+           if (href.includes('usuarios') || href.includes('perfiles') || href.includes('dashboard')) {
                link.style.display = 'none';
+           }
+           // Asegurar que productos sí se vea
+           if (href.includes('productos')) {
+               link.style.display = 'block';
            }
         } else if (perfil === 'entrenadora' || perfil === 'entrenador') {
            if (href.includes('perfiles') || href.includes('productos')) {
@@ -52,20 +61,18 @@ async function verificarYAplicarPermisos() {
         }
       });
 
-      // Si es un cliente, quitarle botones de "Crear", "Editar" y "Eliminar"
-      if (perfil === 'cliente') {
-         const btnActions = document.querySelectorAll('.btn-gym, .btn-outline-primary, .btn-outline-danger');
-         btnActions.forEach(btn => {
-            if(btn.id !== 'btn-biometria' && !btn.id.includes('theme') && !btn.id.includes('logout') && !btn.classList.contains('w-100')) {
-                btn.style.display = 'none';
-            }
-         });
-      }
-      
-      // Expulsar si intenta entrar a una URL no permitida
+      // Expulsar si intenta entrar a una URL no permitida (Dashboard o Modulos Admin)
       const currentPage = window.location.pathname.toLowerCase();
-      if (perfil === 'cliente' && (currentPage.includes('usuarios') || currentPage.includes('perfiles') || currentPage.includes('productos'))) {
-         window.location.href = 'dashboard.html';
+      if ((perfil === 'cliente' || perfil === 'usuario') && (currentPage.includes('usuarios') || currentPage.includes('perfiles') || currentPage.includes('dashboard'))) {
+         window.location.href = 'membresias.html';
+         return; // Stop execution
+      }
+
+      // Si es un cliente, inyectar reglas CSS para ocultar las columnas de "Acciones" y botones de admin
+      if (perfil === 'cliente' || perfil === 'usuario') {
+         const style = document.createElement('style');
+         style.innerHTML = '.admin-action-col { display: none !important; } .admin-only { display: none !important; }';
+         document.head.appendChild(style);
       }
     }
   } catch(e) {

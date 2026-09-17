@@ -110,6 +110,10 @@ function renderChartPerfiles(distribucion) {
   const labels = distribucion.map(d => d.perfil);
   const valores = distribucion.map(d => d.total);
 
+  if (Chart.getChart(ctx.canvas)) {
+    Chart.getChart(ctx.canvas).destroy();
+  }
+
   new Chart(ctx, {
     type: 'doughnut',
     data: {
@@ -136,7 +140,6 @@ function renderChartPerfiles(distribucion) {
             font: { size: 14, weight: 'bold' },
             color: document.documentElement.classList.contains('dark-theme') ? '#e0e0e0' : '#666'
           }
-        }
         }
       }
     }

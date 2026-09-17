@@ -44,21 +44,26 @@
           </div>
           <i class="fas fa-user-circle fa-2x" style="color: var(--gf-pink);"></i>
         </div>
-        <button class="btn btn-gym fw-bold" onclick="abrirModalCrearMembresia()">
+        <button class="btn btn-gym fw-bold" onclick="abrirCrearPlan()">
           <i class="fas fa-plus me-2"></i> Nueva Membresía
         </button>
       </div>
     </div>
 
-    <!-- Buscador -->
-    <div class="mb-3">
+    
+    <!-- Buscador y Botón Catálogo -->
+    <div class="mb-3 d-flex gap-3 align-items-center">
       <div class="input-group" style="max-width: 400px;">
         <span class="input-group-text"><i class="fas fa-search"></i></span>
         <input type="text" class="form-control" id="buscador-membresias" placeholder="Buscar membresía..." oninput="filtrarTabla('buscador-membresias','tabla-membresias')">
       </div>
+      <button class="btn btn-outline-gym fw-bold text-white border-2" style="border-color: var(--gf-pink);" onclick="abrirGestorPlanes()">
+        <i class="fas fa-tags me-2" style="color: var(--gf-pink);"></i> Gestor de Planes
+      </button>
     </div>
 
-    <div class="table-container">
+
+    <div class="table-container" id="admin-view">
       <table class="table table-hover align-middle">
         <thead class="table-dark">
           <tr>
@@ -69,13 +74,110 @@
             <th>Inicio</th>
             <th>Vencimiento</th>
             <th>Estado</th>
-            <th>Acciones</th>
+            <th class="admin-action-col">Acciones</th>
           </tr>
         </thead>
         <tbody id="tabla-membresias">
           <tr><td colspan="8" class="text-center">Cargando membresías...</td></tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- VISTA CLIENTE: VIP Card -->
+    <div id="cliente-view" style="display:none;" class="py-4">
+      <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-5">
+          <div class="card shadow-lg border-0" style="border-radius: 18px; overflow: hidden; background: #222; color: #fff;">
+            <div class="card-header border-0 text-center py-4" style="background: linear-gradient(135deg, var(--gf-pink), #ff5e9c);">
+              <h2 class="fw-bold mt-2 mb-0 text-white" id="vip-tipo" style="text-shadow: 2px 2px 4px rgba(0,0,0,0.3);">Sin Plan Activo</h2>
+              <span class="badge bg-dark mt-2 fs-6" id="vip-estado">INACTIVO</span>
+            </div>
+            <div class="card-body p-4 text-center">
+              <h4 class="fw-bold mb-4" id="vip-nombre" style="color: #ddd;">Cliente VIP</h4>
+              
+              <div class="d-flex justify-content-between border-bottom pb-3 mb-4 border-secondary text-start">
+                <div><small class="text-muted d-block text-uppercase">Vigencia</small><strong id="vip-fechas" class="fs-5">-- al --</strong></div>
+                <div class="text-end"><small class="text-muted d-block text-uppercase">Días Restantes</small><strong id="vip-dias" class="fs-4" style="color: var(--gf-yellow);">--</strong></div>
+              </div>
+              
+              <h6 class="fw-bold text-uppercase text-start" style="color: var(--gf-pink);">Tus Beneficios</h6>
+              <ul class="list-unstyled mt-3 mb-4 text-start text-light" id="vip-beneficios">
+                <li class="mb-2"><i class="fas fa-check-circle me-2 text-success"></i> Acceso total a pesas y cardio</li>
+                <li class="mb-2"><i class="fas fa-check-circle me-2 text-success"></i> Uso de duchas y lockers</li>
+                <li class="mb-2"><i class="fas fa-check-circle me-2 text-success"></i> Asesoría básica de rutina</li>
+              </ul>
+              
+              <a href="pagos.html" class="btn btn-gym w-100 fw-bold py-3 text-white shadow" style="border-radius: 12px; font-size: 1.1rem; background: var(--gf-pink); border:none;">
+                <i class="fas fa-sync-alt me-2"></i> Pagar o Renovar Plan
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- Modal Gestor de Planes -->
+  <div class="modal fade" id="modalGestorPlanes" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content" style="background-color: #1a1a1a; color: #fff; border: 1px solid #333;">
+        <div class="modal-header border-0">
+          <h5 class="modal-title fw-bold text-white"><i class="fas fa-tags" style="color: var(--gf-pink);"></i> Planes de Membresía</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row" id="grid-planes">
+            <div class="col-12 text-center text-muted">Cargando planes...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Editar Plan -->
+  <div class="modal fade" id="modalEditarPlan" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content" style="background-color: #222; color: #fff; border: 1px solid #444;">
+        <div class="modal-header border-0">
+          <h5 class="modal-title fw-bold text-white">Editar Plan</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="formPlan">
+          <div class="modal-body">
+            <input type="hidden" id="plan_id">
+            <div class="mb-3">
+              <label class="form-label text-white">Nombre del Plan</label>
+              <input type="text" class="form-control bg-dark text-white border-secondary" id="plan_nombre" required>
+            </div>
+            <div class="row">
+              <div class="col-6 mb-3">
+                <label class="form-label text-white">Precio (S/.)</label>
+                <input type="number" step="0.01" class="form-control bg-dark text-white border-secondary" id="plan_precio" required>
+              </div>
+              <div class="col-6 mb-3">
+                <label class="form-label text-white">Duración (Días)</label>
+                <input type="number" class="form-control bg-dark text-white border-secondary" id="plan_dias" required>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label text-white">Estado del Plan</label>
+              <select class="form-select bg-dark text-white border-secondary" id="plan_estado">
+                <option value="Activo">Activo (Visible para venta)</option>
+                <option value="Inactivo">Inactivo (Oculto)</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label text-white">Beneficios (Uno por línea)</label>
+              <textarea class="form-control bg-dark text-white border-secondary" id="plan_beneficios" rows="3"></textarea>
+            </div>
+          </div>
+          <div class="modal-footer border-0">
+            <button type="button" class="btn btn-secondary" onclick="volverGestorPlanes()">Cancelar</button>
+            <button type="submit" class="btn btn-gym text-white fw-bold">Guardar Cambios</button>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 
@@ -98,11 +200,11 @@
             </div>
             <div class="mb-3">
               <label class="form-label">Tipo de Membresía</label>
-              <select class="form-select" id="membresia_tipo" required onchange="calcularVencimiento()">
-                <option value="Mensual">Mensual</option>
-                <option value="Trimestral">Trimestral (3 meses)</option>
-                <option value="Semestral">Semestral (6 meses)</option>
-                <option value="Anual">Anual (12 meses)</option>
+              <select class="form-select" id="membresia_tipo" required onchange="actualizarPlan()">
+                <option value="Plan interdiario">Plan interdiario (S/. 70)</option>
+                <option value="Mensualidad">Mensualidad (S/. 100)</option>
+                <option value="Plan 2 meses">Plan 2 meses (S/. 180)</option>
+                <option value="Plan 3 meses">Plan 3 meses (S/. 260)</option>
               </select>
             </div>
             <div class="row">
@@ -122,7 +224,7 @@
             <div class="row">
               <div class="col-md-6 mb-3">
                 <label class="form-label">Fecha Inicio</label>
-                <input type="date" class="form-control" id="membresia_inicio" required onchange="calcularVencimiento()">
+                <input type="date" class="form-control" id="membresia_inicio" required onchange="actualizarPlan()">
               </div>
               <div class="col-md-6 mb-3">
                 <label class="form-label">Fecha Vencimiento</label>

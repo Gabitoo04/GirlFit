@@ -3,10 +3,14 @@
 // =============================================
 
 document.addEventListener('DOMContentLoaded', () => {
-  cargarPagos();
-  cargarUsuariosSelectPago();
-  const form = document.getElementById('formPago');
-  if (form) form.addEventListener('submit', guardarPago);
+  if (typeof cargarPagos === 'function') cargarPagos();
+  if (typeof cargarUsuariosSelectPago === 'function') cargarUsuariosSelectPago();
+  
+  const formAdmin = document.getElementById('formPago');
+  if (formAdmin) formAdmin.addEventListener('submit', guardarPago);
+  
+  const formCliente = document.getElementById('formPagoSimulado');
+  if (formCliente) formCliente.addEventListener('submit', procesarCheckoutMembresia);
 });
 
 async function cargarUsuariosSelectPago() {
@@ -26,39 +30,51 @@ async function cargarPagos() {
   try {
     const res = await fetch('/api/pagos');
     const data = await res.json();
-    const tbody = document.getElementById('tabla-pagos');
-    if (!tbody) return;
-
-    if (data.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="text-center">No hay pagos registrados</td></tr>';
-      return;
-    }
-
     window._pagosData = data;
-    tbody.innerHTML = data.map(p => {
-      const fecha = p.fecha_pago ? new Date(p.fecha_pago).toLocaleDateString('es-PE') : '-';
-      let estadoBadge = 'bg-success';
-      if (p.estado === 'Pendiente') estadoBadge = 'bg-warning text-dark';
-      if (p.estado === 'Cancelado') estadoBadge = 'bg-secondary';
+    
+    const esCliente = window.userSessionProfile === 'Usuario' || window.userSessionProfile === 'Cliente';
+    
+    if (esCliente) {
+      document.getElementById('admin-view').style.display = 'none';
+      const btnNuevo = document.querySelector('button[onclick="abrirModalCrearPago()"]');
+      if(btnNuevo) btnNuevo.style.display = 'none';
+      const buscador = document.querySelector('.input-group');
+      if(buscador) buscador.style.display = 'none';
+      
+      document.getElementById('cliente-view').style.display = 'block';
+    } else {
+      const tbody = document.getElementById('tabla-pagos');
+      if (!tbody) return;
+      if (data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center">No hay pagos registrados</td></tr>';
+        return;
+      }
+      
+      const metodoColors = { 'Efectivo': '#0dcaf0', 'Yape': '#6f42c1', 'POS': '#fd7e14' };
+      tbody.innerHTML = data.map(p => {
+        const fecha = new Date(p.fecha_pago).toLocaleDateString('es-PE', { hour: '2-digit', minute: '2-digit' });
+        let estadoBadge = 'bg-secondary';
+        if (p.estado === 'Pagado') estadoBadge = 'bg-success';
+        if (p.estado === 'Cancelado') estadoBadge = 'bg-danger';
+        if (p.estado === 'Pendiente') estadoBadge = 'bg-warning text-dark';
+        
+        const mc = metodoColors[p.metodo_pago] || '#6c757d';
 
-      let metodoBadge = '';
-      const metodoColors = { 'Yape': '#6f42c1', 'Plin': '#198754', 'Efectivo': '#0dcaf0', 'Transferencia': '#0d6efd', 'Tarjeta': '#fd7e14' };
-      const mc = metodoColors[p.metodo_pago] || '#6c757d';
-
-      return `<tr>
-        <td>${p.id}</td>
-        <td><strong>${p.usuario_nombre}</strong></td>
-        <td>${p.concepto}</td>
-        <td class="fw-bold" style="color: var(--gf-pink);">S/. ${Number(p.monto).toFixed(2)}</td>
-        <td><span class="badge" style="background-color: ${mc};">${p.metodo_pago}</span></td>
-        <td><span class="badge ${estadoBadge}">${p.estado}</span></td>
-        <td>${fecha}</td>
-        <td>
-          <button class="btn btn-sm btn-outline-primary" onclick="editarPago(${p.id})"><i class="fas fa-edit"></i></button>
-          <button class="btn btn-sm btn-outline-danger" onclick="eliminarPago(${p.id})"><i class="fas fa-trash"></i></button>
-        </td>
-      </tr>`;
-    }).join('');
+        return `<tr>
+          <td>${p.id}</td>
+          <td><strong>${p.usuario_nombre}</strong></td>
+          <td>${p.concepto}</td>
+          <td class="fw-bold" style="color: var(--gf-pink);">S/. ${Number(p.monto).toFixed(2)}</td>
+          <td><span class="badge" style="background-color: ${mc};">${p.metodo_pago}</span></td>
+          <td><span class="badge ${estadoBadge}">${p.estado}</span></td>
+          <td>${fecha}</td>
+          <td class="admin-action-col">
+            <button class="btn btn-sm btn-outline-primary" onclick="editarPago(${p.id})"><i class="fas fa-edit"></i></button>
+            <button class="btn btn-sm btn-outline-danger" onclick="eliminarPago(${p.id})"><i class="fas fa-trash"></i></button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
   } catch (err) { console.error(err); }
 }
 
@@ -131,3 +147,149 @@ window.editarPago = function(id) {
   document.getElementById('modalPagoLabel').textContent = 'Editar Pago';
   new bootstrap.Modal(document.getElementById('modalPago')).show();
 };
+
+
+
+
+// =============================================
+// LÓGICA DE CHECKOUT (CLIENTES) - PRICING CARDS
+// =============================================
+let planSeleccionado = '';
+let precioSeleccionado = 0;
+
+window.abrirCheckout = function(nombre, precio) {
+  planSeleccionado = nombre;
+  precioSeleccionado = precio;
+  
+  document.getElementById('checkout-plan-name').textContent = nombre;
+  document.getElementById('checkout-plan-price').textContent = 'S/. ' + Number(precio).toFixed(2);
+  document.getElementById('btn-total-txt').textContent = 'S/. ' + Number(precio).toFixed(2);
+  
+  // Reiniciar formulario a Tarjeta por defecto
+  document.getElementById('pay_tarjeta').checked = true;
+  togglePayMethod();
+  
+  new bootstrap.Modal(document.getElementById('modalCheckout')).show();
+};
+
+window.togglePayMethod = function() {
+  const method = document.querySelector('input[name="pay_method"]:checked').value;
+  
+  document.getElementById('form-tarjeta').style.display = 'none';
+  document.getElementById('form-yape').style.display = 'none';
+  document.getElementById('form-efectivo').style.display = 'none';
+  
+  // Quitar required si no es tarjeta
+  const reqT = document.getElementById('req-tarjeta');
+  const reqF = document.getElementById('req-fecha');
+  const reqC = document.getElementById('req-cvv');
+  reqT.required = reqF.required = reqC.required = false;
+
+  if (method === 'POS') {
+    document.getElementById('form-tarjeta').style.display = 'block';
+    reqT.required = reqF.required = reqC.required = true;
+  } else if (method === 'Yape') {
+    document.getElementById('form-yape').style.display = 'block';
+  } else if (method === 'Efectivo') {
+    document.getElementById('form-efectivo').style.display = 'block';
+  }
+};
+
+window.procesarCheckoutMembresia = async function(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btn-procesar-simulacion');
+  btn.disabled = true;
+  btn.textContent = 'Procesando Tarjeta...';
+  
+  const metodo = document.querySelector('input[name="pay_method"]:checked').value;
+  if(metodo !== 'POS') btn.textContent = 'Procesando Pago...';
+
+  // Simular delay de pasarela
+  setTimeout(async () => {
+    try {
+      // 1. Obtener datos
+      const resAuth = await fetch('/api/session');
+      const dataAuth = await resAuth.json();
+      const user = dataAuth.user;
+      
+      // 2. Registrar el Pago
+      const dataPago = {
+        usuario_id: user.id,
+        concepto: 'Renovación de Membresía: ' + planSeleccionado,
+        monto: precioSeleccionado,
+        metodo_pago: metodo,
+        estado: metodo === 'Efectivo' ? 'Pendiente' : 'Pagado',
+        comprobante: 'WEB-' + Math.floor(Math.random() * 10000)
+      };
+      
+      const resPago = await fetch('/api/pagos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dataPago) });
+      
+      if (resPago.ok) {
+        // 3. Crear Membresía
+        const hoy = new Date();
+        const fInicio = hoy.toISOString().split('T')[0];
+        let mesesSumar = 1;
+        if(planSeleccionado.includes('2')) mesesSumar = 2;
+        if(planSeleccionado.includes('3')) mesesSumar = 3;
+        
+        const fVenc = new Date();
+        fVenc.setMonth(fVenc.getMonth() + mesesSumar);
+        
+        const dataMem = {
+          usuario_id: user.id,
+          tipo: planSeleccionado,
+          precio: precioSeleccionado,
+          fecha_inicio: fInicio,
+          fecha_vencimiento: fVenc.toISOString().split('T')[0],
+          estado: 'Activa',
+          observaciones: 'Adquirido vía web (' + metodo + ')'
+        };
+        
+        await fetch('/api/membresias', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dataMem) });
+        
+        if(typeof showToast === 'function') showToast('Membresía comprada con éxito', 'success');
+        bootstrap.Modal.getInstance(document.getElementById('modalCheckout')).hide();
+        setTimeout(() => window.location.href = 'membresias.html', 1000);
+      } else {
+        if(typeof showToast === 'function') showToast('Error al procesar pago', 'error');
+      }
+    } catch (err) {
+      if(typeof showToast === 'function') showToast('Error de conexión', 'error');
+    }
+    btn.disabled = false;
+    btn.textContent = 'Pagar S/. ' + Number(precioSeleccionado).toFixed(2);
+  }, 1500); // 1.5s delay simulation
+};
+
+
+async function cargarPlanesParaPagos() {
+  try {
+    const res = await fetch('/api/catalogo');
+    if (!res.ok) return;
+    const planes = await res.json();
+    const contenedor = document.getElementById('contenedor-planes-pago');
+    if (!contenedor) return;
+    
+    const planesActivos = planes.filter(p => p.estado !== 'Inactivo');
+    
+    contenedor.innerHTML = planesActivos.map((p, index) => `
+      <div class="col-md-4 mb-3">
+        <input type="radio" name="plan" class="btn-check btn-pay-method" id="plan${p.id}" value="${p.id}" data-price="${p.precio}" data-name="${p.nombre}" ${index === 0 ? 'checked' : ''} onchange="actualizarMontoSimulado()">
+        <label class="btn btn-outline-secondary w-100 p-3 h-100 d-flex flex-column align-items-center justify-content-center" for="plan${p.id}" style="border-radius: 12px; border-width: 2px;">
+          <h6 class="fw-bold mb-1">${p.nombre}</h6>
+          <h5 class="mb-0" style="color: var(--gf-pink);">S/. ${parseFloat(p.precio).toFixed(2)}</h5>
+          <small class="text-muted">${p.duracion_dias} Días</small>
+        </label>
+      </div>
+    `).join('');
+    
+    // Disparar la suma
+    if (typeof actualizarMontoSimulado === 'function') {
+      actualizarMontoSimulado();
+    }
+  } catch (err) { console.error('Error cargando planes en pagos:', err); }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  cargarPlanesParaPagos();
+});

@@ -4,6 +4,7 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   cargarMembresias();
+  if (typeof cargarCatalogo === 'function') cargarCatalogo(); // Cargar planes al inicio
   cargarUsuariosSelect('membresia_usuario');
   const form = document.getElementById('formMembresia');
   if (form) form.addEventListener('submit', guardarMembresia);
@@ -13,7 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const inicioInput = document.getElementById('membresia_inicio');
   if (inicioInput) {
     inicioInput.value = hoy;
-    calcularVencimiento();
+    actualizarPlan();
   }
 });
 
@@ -43,6 +44,41 @@ async function cargarMembresias() {
     }
 
     window._membresiasData = data;
+
+    // Validar si es cliente o admin
+    const esCliente = (window.userSessionProfile === 'Usuario' || window.userSessionProfile === 'Cliente');
+    
+    if (esCliente) {
+      document.getElementById('admin-view').style.display = 'none';
+      const btnNuevo = document.querySelector('button[onclick="abrirModalCrearMembresia()"]');
+      if(btnNuevo) btnNuevo.style.display = 'none';
+      const buscador = document.querySelector('.input-group');
+      if(buscador) buscador.style.display = 'none';
+      
+      document.getElementById('cliente-view').style.display = 'block';
+      
+      // Buscar la membresía más reciente
+      if (data.length > 0) {
+        const m = data[0]; // La primera es la más reciente
+        document.getElementById('vip-tipo').textContent = m.tipo;
+        document.getElementById('vip-estado').textContent = m.estado.toUpperCase();
+        document.getElementById('vip-nombre').textContent = m.usuario_nombre;
+        
+        const fInicio = new Date(m.fecha_inicio).toLocaleDateString('es-PE');
+        const fFin = new Date(m.fecha_vencimiento).toLocaleDateString('es-PE');
+        document.getElementById('vip-fechas').textContent = `${fInicio} al ${fFin}`;
+        
+        const diasRestantes = Math.ceil((new Date(m.fecha_vencimiento) - new Date()) / (1000 * 60 * 60 * 24));
+        document.getElementById('vip-dias').textContent = diasRestantes > 0 ? diasRestantes : 0;
+        
+        if (diasRestantes <= 0 || m.estado === 'Vencida') {
+          document.getElementById('vip-estado').classList.replace('bg-dark', 'bg-danger');
+          document.getElementById('vip-estado').textContent = 'VENCIDA';
+        }
+      }
+    } else {
+
+    }
     tbody.innerHTML = data.map(m => {
       const inicio = m.fecha_inicio ? new Date(m.fecha_inicio).toLocaleDateString('es-PE') : '-';
       const vence = m.fecha_vencimiento ? new Date(m.fecha_vencimiento).toLocaleDateString('es-PE') : '-';
@@ -64,7 +100,7 @@ async function cargarMembresias() {
         <td>${inicio}</td>
         <td>${vence}${diasRestantes > 0 && m.estado === 'Activa' ? '<br><small class="text-muted">' + diasRestantes + ' días restantes</small>' : ''}</td>
         <td><span class="badge ${badgeClass}">${estadoLabel}</span></td>
-        <td>
+        <td class="admin-action-col">
           <button class="btn btn-sm btn-outline-primary" onclick="editarMembresia(${m.id})"><i class="fas fa-edit"></i></button>
           <button class="btn btn-sm btn-outline-danger" onclick="eliminarMembresia(${m.id})"><i class="fas fa-trash"></i></button>
         </td>
@@ -73,13 +109,30 @@ async function cargarMembresias() {
   } catch (err) { console.error(err); }
 }
 
+window.actualizarPlan = function() {
+  const precios = {
+    'Plan interdiario': 70,
+    'Mensualidad': 100,
+    'Plan 2 meses': 180,
+    'Plan 3 meses': 260
+  };
+  const tipo = document.getElementById('membresia_tipo')?.value;
+  const precioInput = document.getElementById('membresia_precio');
+  const idInput = document.getElementById('membresia_id')?.value;
+  
+  if (tipo && precios[tipo] && !idInput) {
+    precioInput.value = precios[tipo];
+  }
+  calcularVencimiento();
+};
+
 window.calcularVencimiento = function() {
   const tipo = document.getElementById('membresia_tipo')?.value;
   const inicio = document.getElementById('membresia_inicio')?.value;
   const vencInput = document.getElementById('membresia_vencimiento');
   if (!tipo || !inicio || !vencInput) return;
 
-  const meses = { 'Mensual': 1, 'Trimestral': 3, 'Semestral': 6, 'Anual': 12 };
+  const meses = { 'Plan interdiario': 1, 'Mensualidad': 1, 'Plan 2 meses': 2, 'Plan 3 meses': 3 };
   const m = meses[tipo] || 1;
   const fechaInicio = new Date(inicio);
   fechaInicio.setMonth(fechaInicio.getMonth() + m);
@@ -106,7 +159,7 @@ async function guardarMembresia(e) {
       body: JSON.stringify(data)
     });
     if (res.ok) {
-      bootstrap.Modal.getInstance(document.getElementById('modalMembresia')).hide();
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('modalMembresia')).hide();
       cargarMembresias();
       if(typeof showToast === 'function') {
         showToast(id ? 'Membresía actualizada correctamente' : 'Membresía creada correctamente', 'success');
@@ -142,7 +195,7 @@ window.abrirModalCrearMembresia = function() {
   document.getElementById('modalMembresiaLabel').textContent = 'Nueva Membresía';
   const hoy = new Date().toISOString().split('T')[0];
   document.getElementById('membresia_inicio').value = hoy;
-  calcularVencimiento();
+  actualizarPlan();
   new bootstrap.Modal(document.getElementById('modalMembresia')).show();
 };
 
@@ -159,4 +212,151 @@ window.editarMembresia = function(id) {
   document.getElementById('membresia_obs').value = m.observaciones || '';
   document.getElementById('modalMembresiaLabel').textContent = 'Editar Membresía';
   new bootstrap.Modal(document.getElementById('modalMembresia')).show();
+};
+
+
+
+// ==========================================
+// GESTOR DE PLANES (CATÁLOGO)
+// ==========================================
+let catalogoPlanes = [];
+
+window.abrirGestorPlanes = async function() {
+  await cargarCatalogo();
+  new bootstrap.Modal(document.getElementById('modalGestorPlanes')).show();
+};
+
+async function cargarCatalogo() {
+  try {
+    const res = await fetch('/api/catalogo');
+    catalogoPlanes = await res.json();
+    const grid = document.getElementById('grid-planes');
+    
+    if (catalogoPlanes.length === 0) {
+      grid.innerHTML = '<div class="col-12 text-center text-muted">No hay planes registrados.</div>';
+      return;
+    }
+    
+    grid.innerHTML = catalogoPlanes.map(plan => {
+      const beneficiosHtml = (plan.beneficios || '').split('\n').map(b => `<li class="small"><i class="fas fa-check text-success me-1"></i> ${b}</li>`).join('');
+      return `
+      <div class="col-md-6 mb-3">
+        <div class="card bg-dark border-secondary h-100 shadow-sm">
+          <div class="card-body">
+            <h5 class="card-title fw-bold text-white">
+              ${plan.nombre} 
+              ${plan.estado === 'Inactivo' ? '<span class="badge bg-danger fs-6 ms-2">Inactivo</span>' : ''}
+            </h5>
+            <h4 class="text-white mb-3" style="color: var(--gf-pink) !important;">S/. ${parseFloat(plan.precio).toFixed(2)}</h4>
+            <span class="badge bg-secondary mb-2">${plan.duracion_dias} Días</span>
+            <ul class="list-unstyled text-light mt-2 mb-3">
+              ${beneficiosHtml}
+            </ul>
+            <button class="btn btn-sm btn-gym text-white fw-bold w-100" onclick="editarPlan(${plan.id})">
+              <i class="fas fa-edit me-1"></i> Editar Precio/Detalles
+            </button>
+          </div>
+        </div>
+      </div>
+    `}).join('');
+    
+    // Actualizar también el select de "Nueva Membresía" con los planes actualizados
+    const selectTipo = document.getElementById('membresia_tipo');
+    if (selectTipo && selectTipo.options.length > 0) { // Si existe en la vista
+      const valActual = selectTipo.value;
+      selectTipo.innerHTML = catalogoPlanes.filter(p => p.estado !== 'Inactivo').map(p => `<option value="${p.nombre}" data-precio="${p.precio}" data-dias="${p.duracion_dias}">${p.nombre} (S/. ${p.precio})</option>`).join('');
+      if(valActual) selectTipo.value = valActual;
+    }
+    
+  } catch (error) { console.error('Error cargando planes:', error); }
+}
+
+window.editarPlan = function(id) {
+  const plan = catalogoPlanes.find(p => p.id === id);
+  if (!plan) return;
+  
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalGestorPlanes')).hide();
+  
+  document.getElementById('plan_id').value = plan.id;
+  document.getElementById('plan_nombre').value = plan.nombre;
+  document.getElementById('plan_precio').value = plan.precio;
+  document.getElementById('plan_dias').value = plan.duracion_dias;
+  document.getElementById('plan_beneficios').value = plan.beneficios || '';
+  document.getElementById('plan_estado').value = plan.estado || 'Activo';
+  document.querySelector('#modalEditarPlan .modal-title').textContent = 'Editar Plan';
+  
+  new bootstrap.Modal(document.getElementById('modalEditarPlan')).show();
+};
+
+window.volverGestorPlanes = function() {
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditarPlan')).hide();
+  new bootstrap.Modal(document.getElementById('modalGestorPlanes')).show();
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  const formPlan = document.getElementById('formPlan');
+  if (formPlan) {
+    formPlan.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('plan_id').value;
+      const data = {
+        nombre: document.getElementById('plan_nombre').value,
+        precio: document.getElementById('plan_precio').value,
+        duracion_dias: document.getElementById('plan_dias').value,
+        beneficios: document.getElementById('plan_beneficios').value,
+        estado: document.getElementById('plan_estado').value
+      };
+      
+      try {
+        const method = id ? 'PUT' : 'POST';
+        const url = id ? `/api/catalogo/${id}` : '/api/catalogo';
+        
+        const res = await fetch(url, {
+          method: method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        if (res.ok) {
+          volverGestorPlanes();
+          cargarCatalogo(); // Recargar grid
+          showToast('Plan actualizado', 'success');
+        } else {
+          alert('Error guardando plan');
+        }
+      } catch (err) { console.error(err); }
+    });
+  }
+});
+
+// Modificar "actualizarPlan" para leer los data-attributes dinámicos del select
+window.actualizarPlan = function() {
+  const select = document.getElementById('membresia_tipo');
+  const option = select.options[select.selectedIndex];
+  if (!option) return;
+  
+  const precio = parseFloat(option.getAttribute('data-precio') || 0);
+  const dias = parseInt(option.getAttribute('data-dias') || 30);
+  
+  document.getElementById('membresia_precio').value = precio.toFixed(2);
+  
+  const inicio = document.getElementById('membresia_inicio').value;
+  if (inicio) {
+    const fecha = new Date(inicio);
+    fecha.setDate(fecha.getDate() + dias);
+    document.getElementById('membresia_vencimiento').value = fecha.toISOString().split('T')[0];
+  }
+};
+
+
+window.abrirCrearPlan = function() {
+  document.getElementById('formPlan').reset();
+  document.getElementById('plan_id').value = '';
+  document.getElementById('plan_estado').value = 'Activo';
+  document.querySelector('#modalEditarPlan .modal-title').textContent = 'Crear Nuevo Plan';
+  
+  // Ocultar gestor si estuviera abierto y mostrar el formulario
+  const gestor = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalGestorPlanes'));
+  if (gestor) gestor.hide();
+  
+  new bootstrap.Modal(document.getElementById('modalEditarPlan')).show();
 };

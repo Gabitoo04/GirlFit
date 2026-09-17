@@ -16,6 +16,7 @@ async function cargarPerfiles() {
       return;
     }
     
+    window._perfilesData = data;
     tbody.innerHTML = data.map(item => `
       <tr>
         <td>${item.id}</td>
@@ -23,21 +24,27 @@ async function cargarPerfiles() {
         <td>${item.permisos || 'Todos'}</td>
         <td><span class="badge bg-${item.usuarios_asignados > 0 ? 'info' : 'secondary'}">${item.usuarios_asignados} Usuarios</span></td>
         <td>
-          <button class="btn btn-sm btn-outline-primary" onclick="editarPerfil(${item.id}, '${item.nombre}', '${item.permisos || ''}', '${item.estado}')"><i class="fas fa-edit"></i></button>
+          <button class="btn btn-sm btn-outline-primary" onclick="editarPerfil(${item.id})"><i class="fas fa-edit"></i></button>
           <button class="btn btn-sm btn-outline-danger" onclick="eliminarPerfil(${item.id})"><i class="fas fa-trash"></i></button>
         </td>
-      </tr>
-    `).join('');
+      </tr>`
+    ).join('');
   } catch (err) { console.error(err); }
 }
 
 async function guardarPerfil(e) {
   e.preventDefault();
   const id = document.getElementById('perfil_id').value;
+  
+  const checkboxes = document.querySelectorAll('.chk-modulo');
+  const modulosArray = [];
+  checkboxes.forEach(chk => { if (chk.checked) modulosArray.push(chk.value); });
+
   const data = {
     nombre: document.getElementById('nombrePerfil').value,
     permisos: document.getElementById('permisosPerfil').value,
-    estado: document.getElementById('estadoPerfil').value
+    estado: document.getElementById('estadoPerfil').value,
+    modulos: JSON.stringify(modulosArray)
   };
 
   try {
@@ -66,15 +73,52 @@ async function eliminarPerfil(id) {
 }
 
 window.abrirModalCrearPerfil = function() {
-  document.getElementById('formPerfil').reset();
+  const form = document.getElementById('formPerfil');
+  if(form) form.reset();
+  
   document.getElementById('perfil_id').value = '';
+  document.querySelectorAll('.chk-modulo').forEach(chk => chk.checked = false);
+  
+  const lbl = document.getElementById('modalPerfilLabel');
+  if(lbl) lbl.textContent = 'Nuevo Perfil';
+  
   new bootstrap.Modal(document.getElementById('modalPerfil')).show();
 };
 
-window.editarPerfil = function(id, nombre, permisos, estado) {
-  document.getElementById('perfil_id').value = id;
-  document.getElementById('nombrePerfil').value = nombre;
-  document.getElementById('permisosPerfil').value = permisos;
-  document.getElementById('estadoPerfil').value = estado;
+window.editarPerfil = function(id) {
+  const p = (window._perfilesData || []).find(x => x.id === id);
+  if (!p) return;
+  
+  document.getElementById('perfil_id').value = p.id;
+  document.getElementById('nombrePerfil').value = p.nombre;
+  document.getElementById('permisosPerfil').value = p.permisos || '';
+  document.getElementById('estadoPerfil').value = p.estado;
+  
+  // Limpiar checkboxes
+  document.querySelectorAll('.chk-modulo').forEach(chk => chk.checked = false);
+  
+  // Marcar los correspondientes
+  
+  let mods = [];
+  
+  if (p.nombre === 'Admin' || p.nombre === 'Administrador') {
+    mods = ['Dashboard','Usuarios','Perfiles','Membresias','Pagos','Productos','Rutinas'];
+  } else if (p.modulos) {
+    try {
+      mods = typeof p.modulos === 'string' ? JSON.parse(p.modulos) : p.modulos;
+    } catch(e) { console.error('Error parsing modulos:', e); }
+  }
+
+  if (mods && mods.length > 0) {
+    mods.forEach(m => {
+      const chk = document.querySelector(`.chk-modulo[value="${m}"]`);
+      if (chk) chk.checked = true;
+    });
+  }
+
+  
+  const lbl = document.getElementById('modalPerfilLabel');
+  if(lbl) lbl.textContent = 'Editar Perfil';
+  
   new bootstrap.Modal(document.getElementById('modalPerfil')).show();
 };
