@@ -12,9 +12,9 @@ const {
   generateAuthenticationOptions,
   verifyAuthenticationResponse,
 } = require('@simplewebauthn/server');
-require('dotenv').config();
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 
-const { pool, testConnection } = require('./db');
+const { pool, testConnection } = require('./src/config/db');
 // ID de confianza (RP ID) - en producción debe ser tu dominio real
 const rpName = 'GIRL FIT';
 const rpID = 'localhost';
@@ -63,7 +63,7 @@ const transporter = nodemailer.createTransport({
 // MIDDLEWARE DE PROTECCIÓN DE RUTAS
 // =============================================
 const publicPages = ['/login.html', '/recuperar.html', '/registro.html', '/', '/favicon.ico'];
-const publicPaths = ['/css', '/js', '/img', '/estilos', '/scripts', '/imagenes', '/api'];
+const publicPaths = ['/css', '/js', '/img', '/css', '/js', '/img', '/api'];
 
 app.use((req, res, next) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
@@ -87,10 +87,10 @@ app.use((req, res, next) => {
 });
 
 // Archivos estáticos
-app.use(express.static(path.join(__dirname, 'vistas')));
-app.use('/estilos', express.static(path.join(__dirname, 'estilos')));
-app.use('/scripts', express.static(path.join(__dirname, 'scripts')));
-app.use('/imagenes', express.static(path.join(__dirname, 'imagenes')));
+app.use(express.static(path.join(__dirname, '../frontend/views')));
+app.use('/css', express.static(path.join(__dirname, '../frontend/css')));
+app.use('/js', express.static(path.join(__dirname, '../frontend/js')));
+app.use('/img', express.static(path.join(__dirname, '../frontend/img')));
 
 // Ruta raíz → Login
 app.get('/', (req, res) => {
@@ -1430,9 +1430,9 @@ app.post('/api/catalogo', async (req, res) => {
 
 app.listen(PORT, () => {
     console.log('');
-    console.log('💪 ¡Servidor de GIRL FIT encendido!');
-    console.log(`🌐 Ingresa a: http://localhost:${PORT}`);
-    console.log('📧 Correo configurado:', process.env.GMAIL_USER || '⚠️  NO CONFIGURADO (edita .env)');
+    console.log('[ GIRLFIT ] Servidor encendido correctamente!');
+    console.log(`[ SERVER  ] http://localhost:${PORT}`);
+    console.log('[ CORREO  ] ' + (process.env.GMAIL_USER || 'NO CONFIGURADO - edita backend/.env'));
     console.log('');
   });
 }
