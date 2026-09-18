@@ -92,6 +92,7 @@ app.use(express.static(path.join(__dirname, '../frontend/views')));
 app.use('/css', express.static(path.join(__dirname, '../frontend/css')));
 app.use('/js', express.static(path.join(__dirname, '../frontend/js')));
 app.use('/img', express.static(path.join(__dirname, '../frontend/img')));
+app.use('/paginaweb', express.static(path.join(__dirname, '../paginaweb')));
 
 // Ruta raíz → Login
 app.get('/', (req, res) => {
@@ -1396,22 +1397,37 @@ app.get('/api/config_web', (req, res) => {
 });
 
 app.post('/api/config_web', (req, res) => {
-  try {
-    const { whatsapp, instagram, tiktok, facebook } = req.body;
-    let config = {};
-    if (fs.existsSync(configWebPath)) config = JSON.parse(fs.readFileSync(configWebPath, 'utf8'));
-    
-    config.whatsapp = whatsapp || '';
-    config.instagram = instagram || '';
-    config.tiktok = tiktok || '';
-    config.facebook = facebook || '';
-    
-    fs.writeFileSync(configWebPath, JSON.stringify(config, null, 2));
-    res.json({ success: true });
-  } catch (error) {
-    res.status(500).json({ error: 'Error guardando config web' });
-  }
-});
+    try {
+      const { 
+        whatsapp, instagram, tiktok, facebook,
+        gym_name, gym_ruc, gym_phone, gym_address, gym_footer
+      } = req.body;
+      
+      let config = {};
+      if (fs.existsSync(configWebPath)) {
+        config = JSON.parse(fs.readFileSync(configWebPath, 'utf8'));
+      }
+      
+      // Redes sociales
+      if(whatsapp !== undefined) config.whatsapp = whatsapp;
+      if(instagram !== undefined) config.instagram = instagram;
+      if(tiktok !== undefined) config.tiktok = tiktok;
+      if(facebook !== undefined) config.facebook = facebook;
+      
+      // Datos del Gimnasio
+      if(gym_name !== undefined) config.gym_name = gym_name;
+      if(gym_ruc !== undefined) config.gym_ruc = gym_ruc;
+      if(gym_phone !== undefined) config.gym_phone = gym_phone;
+      if(gym_address !== undefined) config.gym_address = gym_address;
+      if(gym_footer !== undefined) config.gym_footer = gym_footer;
+      
+      fs.writeFileSync(configWebPath, JSON.stringify(config, null, 2));
+      res.json({ success: true, config });
+    } catch (error) {
+      console.error("Error guardando config web", error);
+      res.status(500).json({ error: 'Error guardando config web' });
+    }
+  });
 
 app.get('/api/logos', (req, res) => {
   try {
