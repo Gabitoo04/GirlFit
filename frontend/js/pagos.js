@@ -297,14 +297,40 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 window.imprimirComprobante = async function(id) {
-  const p = (window._pagosData || []).find(x => x.id === id);
-  if (!p) return;
-
-  // Obtener config web para logo y datos si es necesario
-  let logoUrl = '/img/logo.png';
-  let empresa = 'GIRL FIT';
+    const p = (window._pagosData || []).find(x => x.id === id);
+    if (!p) return;
   
-  const ventana = window.open('', '_blank', 'width=800,height=600');
+    // Obtener config web para logo y datos
+    let logoUrl = '/img/logo.png';
+    let empresa = 'GIRL FIT';
+    let ruc = '';
+    let address = '';
+    let phone = '';
+    let footerText = '¡Gracias por tu preferencia!';
+    
+    try {
+        const res = await fetch('/api/config_web');
+        const config = await res.json();
+        if(config.gym_name) empresa = config.gym_name;
+        if(config.gym_ruc) ruc = config.gym_ruc;
+        if(config.gym_address) address = config.gym_address;
+        if(config.gym_phone) phone = config.gym_phone;
+        if(config.gym_footer) footerText = config.gym_footer;
+    } catch(e) {
+        console.error("No se pudo cargar la config web", e);
+    }
+    
+    // Si hay RUC o dirección, los agregamos debajo del nombre
+    let subtitulos = [];
+    if(ruc) subtitulos.push("RUC: " + ruc);
+    if(address) subtitulos.push(address);
+    if(phone) subtitulos.push("Cel: " + phone);
+    
+    const divSubtitulos = subtitulos.length > 0 
+        ? `<div class="subtitle">${subtitulos.join(' | ')}</div>` 
+        : '';
+    
+    const ventana = window.open('', '_blank', 'width=800,height=600');
   ventana.document.write(`
     <html>
       <head>
