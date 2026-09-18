@@ -18,11 +18,10 @@ require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 const { pool, testConnection } = require('./src/config/db');
 // ID de confianza (RP ID) - en producción debe ser tu dominio real
 const rpName = 'GIRL FIT';
-const rpID = 'localhost';
 const PORT = 3000;
-const origin = `http://${rpID}:${PORT}`;
 
 const app = express();
+app.set('trust proxy', 1); // Confiar en túneles (DevTunnels, Ngrok)
 
 // Función auxiliar para registrar en bitácora
 async function registrarBitacora(usuario_id, accion, descripcion) {
@@ -194,6 +193,36 @@ app.post('/api/login', async (req, res) => {
 });
 
 // =============================================
+
+// Función auxiliar para calcular rpID y origin dinámicamente
+function getWebAuthnConfig(req) {
+  // 1. Obtener rpID real
+  const forwardedHost = req.header('x-forwarded-host');
+  let rpID = req.hostname;
+  
+  if (forwardedHost) {
+    rpID = forwardedHost.split(':')[0];
+  } else if (req.header('host')) {
+    rpID = req.header('host').split(':')[0];
+  }
+  
+  // 2. Determinar protocolo real
+  let proto = req.header('x-forwarded-proto') || req.protocol || 'http';
+  if (rpID.includes('devtunnels.ms') || rpID.includes('ngrok-free.app')) {
+      proto = 'https';
+  }
+  
+  // 3. Determinar origen exacto ignorando la cabecera Origin reescrita por DevTunnels
+  let origin;
+  if (rpID === 'localhost' || rpID === '127.0.0.1') {
+      origin = proto + '://' + rpID + ':3000';
+  } else {
+      origin = proto + '://' + rpID;
+  }
+  
+  return { rpID, origin };
+}
+
 // API: WEBAUTHN (BIOMETRÍA)
 // =============================================
 
@@ -207,9 +236,10 @@ app.get('/api/webauthn/registro/opciones', async (req, res) => {
 
     const [creds] = await pool.execute('SELECT credential_id, transports FROM credenciales_biometricas WHERE usuario_id = ?', [user.id]);
     
-    const options = await generateRegistrationOptions({
-      rpName,
-      rpID,
+    const { rpID } = getWebAuthnConfig(req);
+      const options = await generateRegistrationOptions({
+        rpName,
+        rpID,
       userID: user.id.toString(),
       userName: user.correo,
       userDisplayName: user.nombre,
@@ -243,12 +273,13 @@ app.post('/api/webauthn/registro/verificar', async (req, res) => {
 
     let verification;
     try {
-      verification = await verifyRegistrationResponse({
-        response: body,
-        expectedChallenge,
-        expectedOrigin: origin,
-        expectedRPID: rpID,
-      });
+      const { rpID, origin } = getWebAuthnConfig(req);
+        verification = await verifyRegistrationResponse({
+          response: body,
+          expectedChallenge,
+          expectedOrigin: origin,
+          expectedRPID: rpID,
+        });
     } catch (error) {
       console.error(error);
       return res.status(400).json({ error: error.message });
@@ -292,8 +323,9 @@ app.post('/api/webauthn/login/opciones', async (req, res) => {
       return res.status(400).json({ error: 'No tienes biometría vinculada. Ingresa con contraseña y vincúlala en el dashboard.' });
     }
 
-    const options = await generateAuthenticationOptions({
-      rpID,
+    const { rpID } = getWebAuthnConfig(req);
+      const options = await generateAuthenticationOptions({
+        rpID,
       allowCredentials: creds.map(cred => ({
         id: Buffer.from(cred.credential_id, 'base64'),
         type: 'public-key',
@@ -309,7 +341,7 @@ app.post('/api/webauthn/login/opciones', async (req, res) => {
     res.json(options);
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: 'Error generando opciones de login' });
+    res.status(500).json({ error: 'Error generando opciones de login', detail: error.message, stack: error.stack });
   }
 });
 
@@ -338,6 +370,7 @@ app.post('/api/webauthn/login/verificar', async (req, res) => {
 
     let verification;
     try {
+      const { rpID, origin } = getWebAuthnConfig(req);
       verification = await verifyAuthenticationResponse({
         response: body,
         expectedChallenge,
