@@ -85,19 +85,113 @@ function abrirSelectorPlantillas() {
     modal.show();
 }
 
-function aplicarPlantilla(id) {
+
+
+
+window.aplicarPlantilla = async function(id) {
     const plantilla = window.PLANTILLAS.find(p => p.id === id);
     if (!plantilla) return;
     
-    rutinaDias = JSON.parse(JSON.stringify(plantilla.dias)); // Copia profunda
-    document.getElementById('nombreRutina').value = plantilla.nombre;
+    const mapDias = {1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo"};
     
-    renderizarArmador();
-    const modal = bootstrap.Modal.getInstance(document.getElementById('modalPlantillas'));
-    modal.hide();
+    let diasList = [];
+    let musculosSet = new Set();
     
-    if(typeof showToast === 'function') showToast('Plantilla aplicada correctamente', 'success');
+    plantilla.dias.forEach(d => {
+        diasList.push(mapDias[d.diaSemana]);
+        d.musculos.forEach(m => {
+            musculosSet.add(m.nombre);
+        });
+    });
+
+    const data = {
+        nombre: plantilla.nombre,
+        dias_semana: diasList.join(', '),
+        grupos_musculares: Array.from(musculosSet).join(', '),
+        ejercicios: JSON.stringify(plantilla.dias),
+        estado: 'Activa'
+    };
+    
+    try {
+        const res = await fetch('/api/rutinas', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        
+        if (res.ok) {
+            const modalEl = document.getElementById('modalPlantillas');
+            if (modalEl) {
+                const modal = bootstrap.Modal.getInstance(modalEl);
+                if(modal) modal.hide();
+            }
+            if(typeof cargarRutinas === 'function') cargarRutinas();
+            if(typeof showToast === 'function') showToast('Plantilla guardada como Nueva Rutina', 'success');
+        }
+    } catch(err) {
+        console.error(err);
+    }
 }
+
+
+window.guardarRutinaArmador = async function(e) {
+    if(e) e.preventDefault();
+    
+    if(!window.rutinaDias || window.rutinaDias.length === 0) {
+        if(typeof showToast === 'function') showToast('No hay días configurados', 'error');
+        return;
+    }
+    
+    const nombre = document.getElementById('armadorNombreRutina')?.value || 'Rutina Nueva';
+    const id = document.getElementById('armador_rutina_id')?.value;
+    
+    const mapDias = {1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo"};
+    let diasList = [];
+    let musculosSet = new Set();
+    
+    window.rutinaDias.forEach(d => {
+        diasList.push(mapDias[d.diaSemana]);
+        d.musculos.forEach(m => {
+            musculosSet.add(m.nombre);
+        });
+    });
+
+    const data = {
+        nombre: nombre,
+        dias_semana: diasList.join(', '),
+        grupos_musculares: Array.from(musculosSet).join(', '),
+        ejercicios: JSON.stringify(window.rutinaDias),
+        estado: 'Activa'
+    };
+    
+    try {
+        const url = id ? `/api/rutinas/${id}` : '/api/rutinas';
+        const method = id ? 'PUT' : 'POST';
+        
+        const res = await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        
+        if (res.ok) {
+            const modalEl = document.getElementById('modalArmadorRutina');
+            if (modalEl) {
+                const modal = bootstrap.Modal.getInstance(modalEl);
+                if(modal) modal.hide();
+            }
+            if(typeof cargarRutinas === 'function') cargarRutinas();
+            if(typeof showToast === 'function') showToast('Rutina guardada correctamente', 'success');
+        } else {
+            if(typeof showToast === 'function') showToast('Error al guardar la rutina', 'error');
+        }
+    } catch(err) {
+        console.error(err);
+        if(typeof showToast === 'function') showToast('Error de red', 'error');
+    }
+}
+
+
 
 function eliminarEjercicio(diaSemana, musculoNombre, ejercicioNombre) {
     const dia = rutinaDias.find(d => d.diaSemana === diaSemana);
@@ -123,9 +217,237 @@ function eliminarDia(diaSemana) {
 
 // Interceptar abrir modal para limpiar el estado
 const oldAbrir = window.abrirModalCrearRutina;
+
+window.abrirModalCrearRutinaBase = function() {
+    const form = document.getElementById('formRutina');
+    if(form) form.reset();
+    
+    const idInput = document.getElementById('rutina_id');
+    if(idInput) idInput.value = '';
+    
+    const modalEl = document.getElementById('modalRutina');
+    if(modalEl) {
+        const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+        modal.show();
+    }
+};
+
 window.abrirModalCrearRutina = function() {
+    abrirModalCrearRutinaBase();
     rutinaDias = [];
     renderizarArmador();
     if(oldAbrir) oldAbrir();
 }
 
+
+
+
+// =============================================
+// GIRL FIT - Módulo de Rutinas (Tarjetas)
+// =============================================
+
+async function cargarRutinas() {
+    try {
+        const res = await fetch('/api/rutinas');
+        const data = await res.json();
+        const container = document.getElementById('grid-rutinas');
+        if (!container) return;
+        
+        if (data.length === 0) {
+            container.innerHTML = '<div class="col-12 text-center text-muted py-5"><i class="fas fa-dumbbell fa-3x mb-3"></i><p>No hay rutinas creadas aún.</p></div>';
+            return;
+        }
+
+        window._rutinasData = data;
+        container.innerHTML = data.map(r => {
+            const estadoBadge = r.estado === 'Activa' ? '<span class="badge bg-success">Activa</span>' : '<span class="badge bg-danger">Inactiva</span>';
+            const diasArr = r.dias_semana ? r.dias_semana.split(',').map(d => d.trim().substring(0,3)) : [];
+            const musculosArr = r.grupos_musculares ? r.grupos_musculares.split(',').map(m => m.trim()) : [];
+            
+            let diasHtml = diasArr.map(d => `<span class="badge bg-dark border border-secondary me-1 mb-1">${d}</span>`).join('');
+            let musculosHtml = musculosArr.map(m => `<span class="badge text-dark me-1 mb-1" style="background-color: var(--gf-pink);">${m}</span>`).join('');
+
+            // Intentar parsear ejercicios si es JSON (para el formato del armador)
+            let ejerciciosText = r.ejercicios || 'Sin ejercicios descritos.';
+            try {
+                if (ejerciciosText.startsWith('[')) {
+                    const parsed = JSON.parse(ejerciciosText);
+                    let exerList = [];
+                    parsed.forEach(dia => {
+                        dia.musculos.forEach(m => {
+                            exerList.push(...m.ejercicios);
+                        });
+                    });
+                    ejerciciosText = exerList.join(', ');
+                }
+            } catch(e) {}
+
+            return `
+            <div class="col-md-6 mb-4">
+                <div class="card h-100 shadow-sm bg-dark text-light border-secondary" style="border-radius: 12px; overflow: hidden;">
+                    <div class="card-header bg-dark text-white border-bottom border-secondary d-flex justify-content-between align-items-center pt-3 pb-2">
+                        <h5 class="card-title fw-bold mb-0 text-truncate" title="${r.nombre}">${r.nombre}</h5>
+                        ${estadoBadge}
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <small class="text-muted text-uppercase fw-bold d-block mb-1" style="font-size: 0.7rem;">Días de Entrenamiento</small>
+                            <div>${diasHtml || '-'}</div>
+                        </div>
+                        <div class="mb-3">
+                            <small class="text-muted text-uppercase fw-bold d-block mb-1" style="font-size: 0.7rem;">Enfoque Muscular</small>
+                            <div>${musculosHtml || '-'}</div>
+                        </div>
+                        <div>
+                            <small class="text-muted text-uppercase fw-bold d-block mb-1" style="font-size: 0.7rem;">Ejercicios Principales</small>
+                            <p class="small mb-0 text-light" style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">${ejerciciosText}</p>
+                        </div>
+                    </div>
+                    <div class="card-footer bg-dark border-top border-secondary pt-2 pb-3 d-flex gap-2">
+                        <button class="btn btn-sm btn-outline-primary flex-grow-1" onclick="editarRutina(${r.id})"><i class="fas fa-edit me-1"></i> Editar</button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="eliminarRutina(${r.id})"><i class="fas fa-trash"></i></button>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    } catch(e) {
+        console.error('Error cargando rutinas', e);
+    }
+}
+
+function renderizarPlantillasSidebar() {
+    const container = document.getElementById('sidebar-plantillas');
+    if (!container || !window.PLANTILLAS) return;
+    
+    // Tomamos solo las primeras 3 plantillas para el sidebar
+    const destacadas = window.PLANTILLAS.slice(0, 3);
+    
+    container.innerHTML = destacadas.map(p => `
+        <div class="card bg-dark text-light border-secondary mb-2">
+            <div class="card-body p-2">
+                <h6 class="fw-bold mb-1 text-truncate" style="color: var(--gf-pink); font-size: 0.85rem;" title="${p.nombre}">${p.nombre}</h6>
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="badge bg-secondary" style="font-size: 0.65rem;">${p.nivel}</span>
+                    <button class="btn btn-sm btn-gym p-1 px-2" style="font-size: 0.7rem;" onclick="aplicarPlantilla('${p.id}')">Usar</button>
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+// Hook into DOMContentLoaded
+document.addEventListener('DOMContentLoaded', () => {
+    cargarRutinas();
+    // Use setTimeout to ensure window.PLANTILLAS is loaded from data/plantillas.js
+    setTimeout(renderizarPlantillasSidebar, 300);
+});
+
+
+
+// =============================================
+// CRUD RUTINAS
+// =============================================
+
+async function guardarRutinaBasica(e) {
+    if(e) e.preventDefault();
+    
+    const id = document.getElementById('rutina_id')?.value;
+    const nombre = document.getElementById('nombreRutina')?.value;
+    const estado = document.getElementById('estadoRutina')?.value;
+    const ejercicios = document.getElementById('ejerciciosRutina')?.value;
+    
+    // Recolectar checkboxes
+    const dias = Array.from(document.querySelectorAll('input[name="diaRutina"]:checked')).map(cb => cb.value).join(', ');
+    const musculos = Array.from(document.querySelectorAll('input[name="musculoRutina"]:checked')).map(cb => cb.value).join(', ');
+    
+    const data = { nombre, dias_semana: dias, grupos_musculares: musculos, ejercicios, estado };
+    
+    try {
+        const res = await fetch(id ? `/api/rutinas/${id}` : '/api/rutinas', {
+            method: id ? 'PUT' : 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        if (res.ok) {
+            const modalEl = document.getElementById('modalRutina');
+            if(modalEl) {
+                const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                modal.hide();
+            }
+            if(typeof cargarRutinas === 'function') cargarRutinas();
+            if(typeof showToast === 'function') showToast(id ? 'Rutina actualizada' : 'Rutina creada', 'success');
+        } else {
+            if(typeof showToast === 'function') showToast('Error al guardar', 'error');
+        }
+    } catch(err) {
+        console.error(err);
+        if(typeof showToast === 'function') showToast('Error de red', 'error');
+    }
+}
+
+window.editarRutina = function(id) {
+    if(!window._rutinasData) return;
+    const r = window._rutinasData.find(x => x.id === id);
+    if(!r) return;
+    
+    document.getElementById('formRutina').reset();
+    document.getElementById('rutina_id').value = r.id;
+    document.getElementById('nombreRutina').value = r.nombre;
+    document.getElementById('estadoRutina').value = r.estado;
+    
+    let ejerciciosText = r.ejercicios || '';
+    try {
+        if (ejerciciosText.startsWith('[')) {
+            const parsed = JSON.parse(ejerciciosText);
+            let lines = [];
+            const mapDias = {1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo"};
+            parsed.forEach(dia => {
+                lines.push(`--- ${mapDias[dia.diaSemana] || 'Día'} ---`);
+                dia.musculos.forEach(m => {
+                    lines.push(`${m.nombre}: ${m.ejercicios.join(', ')}`);
+                });
+                lines.push('');
+            });
+            ejerciciosText = lines.join('\n').trim();
+        }
+    } catch(e) {}
+    document.getElementById('ejerciciosRutina').value = ejerciciosText;
+
+    
+    // Marcar checkboxes
+    if(r.dias_semana) {
+        const dias = r.dias_semana.split(',').map(s=>s.trim());
+        document.querySelectorAll('input[name="diaRutina"]').forEach(cb => {
+            if(dias.includes(cb.value)) cb.checked = true;
+        });
+    }
+    if(r.grupos_musculares) {
+        const musculos = r.grupos_musculares.split(',').map(s=>s.trim());
+        document.querySelectorAll('input[name="musculoRutina"]').forEach(cb => {
+            if(musculos.includes(cb.value)) cb.checked = true;
+        });
+    }
+    
+    const modal = new bootstrap.Modal(document.getElementById('modalRutina'));
+    modal.show();
+}
+
+window.eliminarRutina = async function(id) {
+    if(!confirm('¿Estás seguro de eliminar esta rutina?')) return;
+    try {
+        const res = await fetch(`/api/rutinas/${id}`, { method: 'DELETE' });
+        if(res.ok) {
+            if(typeof cargarRutinas === 'function') cargarRutinas();
+            if(typeof showToast === 'function') showToast('Rutina eliminada', 'success');
+        } else {
+            if(typeof showToast === 'function') showToast('Error al eliminar', 'error');
+        }
+    } catch(err) {
+        console.error(err);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const formRutina = document.getElementById('formRutina');
+    if(formRutina) formRutina.addEventListener('submit', guardarRutinaBasica);
+});

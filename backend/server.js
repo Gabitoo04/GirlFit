@@ -95,7 +95,7 @@ app.use('/img', express.static(path.join(__dirname, '../frontend/img')));
 
 // Ruta raíz → Login
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'vistas', 'login.html'));
+  res.sendFile(path.join(__dirname, '../frontend/views', 'login.html'));
 });
 
 
