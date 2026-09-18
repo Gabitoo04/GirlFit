@@ -269,3 +269,14 @@ function marcarSidebarActivo() {
 }
 
 document.addEventListener('DOMContentLoaded', marcarSidebarActivo);
+
+function filtrarTarjetas(inputId, containerId) {
+  const query = document.getElementById(inputId)?.value.toLowerCase() || '';
+  // Selecciona las tarjetas (col-md-6 o similar que contengan la clase card)
+  const cards = document.querySelectorAll(`#${containerId} > div.col-md-6, #${containerId} > div.col-12`);
+  cards.forEach(card => {
+    // Si la tarjeta dice "Cargando rutinas..." no la filtramos, aunque en teoria desaparece al cargar
+    if(card.textContent.toLowerCase().includes('cargando')) return;
+    card.style.display = card.textContent.toLowerCase().includes(query) ? '' : 'none';
+  });
+}
