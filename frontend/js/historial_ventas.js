@@ -76,10 +76,10 @@ function renderizarVentas(data) {
       <thead style="background-color: rgba(255,255,255,0.02);">
         <tr>
           <th>ID</th>
-          <th>Día y Hora</th>
+          <th>Dï¿½a y Hora</th>
           <th>Cliente / Usuario</th>
           <th>Concepto</th>
-          <th>Método</th>
+          <th>Mï¿½todo</th>
           <th>Monto</th>
           <th>Comprobante</th>
           <th>Estado</th>

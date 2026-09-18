@@ -56,6 +56,12 @@ async function guardarUsuario(e) {
     perfil: document.getElementById('perfil').value,
     estado: document.getElementById('estado').value
   };
+    const nombreRegex = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/;
+  if (!nombreRegex.test(data.nombre)) {
+    showToast('El nombre solo puede contener letras y espacios', 'error');
+    return;
+  }
+
   const pwd = document.getElementById('password').value;
   if (pwd) data.password = pwd;
 

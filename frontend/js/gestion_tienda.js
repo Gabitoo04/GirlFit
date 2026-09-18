@@ -3,7 +3,93 @@ document.addEventListener('DOMContentLoaded', () => {
     cargarConfigWeb();
 });
 
+
 let base64Logo = null;
+
+async function cargarGaleria() {
+    try {
+        const res = await fetch('/api/logos');
+        const files = await res.json();
+        const container = document.getElementById('galeriaLogos');
+        
+        if (files.length === 0) {
+            container.innerHTML = '<div class="text-secondary">No hay logos en la galería.</div>';
+            return;
+        }
+
+                container.innerHTML = files.map(f => `
+            <div class="card bg-dark border-secondary p-2 text-center" style="width: 150px; position: relative;">
+                <button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1" onclick="eliminarLogo('${f}')" style="z-index: 10;"><i class="fas fa-trash"></i></button>
+                <img src="/img/logos/${f}" class="img-fluid rounded mb-2" style="max-height: 80px; object-fit: contain;">
+                <button type="button" class="btn btn-sm btn-outline-primary w-100 mt-auto" onclick="seleccionarLogo('${f}')">Usar como activo</button>
+            </div>
+        `).join('');
+    } catch (e) {
+        console.error(e);
+        document.getElementById('galeriaLogos').innerHTML = '<div class="text-danger">Error cargando galería.</div>';
+    }
+}
+
+
+async function eliminarLogo(filename) {
+    if (!confirm('¿Estás seguro de que quieres eliminar este logo de la galería?')) return;
+    try {
+        const res = await fetch('/api/logos/' + filename, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) {
+            showToast('Logo eliminado de la galería', 'success');
+            cargarGaleria();
+        } else {
+            showToast(data.error || 'Error', 'error');
+        }
+    } catch (e) {
+        showToast('Error de conexión', 'error');
+    }
+}
+
+async function seleccionarLogo(filename) {
+    try {
+        const res = await fetch('/api/logos/set_active', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filename })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast('Logotipo activo actualizado!', 'success');
+            // Refrescar imágenes
+            const logos = document.querySelectorAll('.logo-sidebar');
+            logos.forEach(img => img.src = '/img/logo.png?v=' + Date.now());
+        } else {
+            showToast(data.error || 'Error', 'error');
+        }
+    } catch (e) {
+        showToast('Error de conexión', 'error');
+    }
+}
+
+async function subirLogoALaGaleria() {
+    if (!base64Logo) return showToast('Selecciona un archivo primero', 'error');
+    
+    try {
+        const res = await fetch('/api/logos/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ base64: base64Logo })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast('Logo subido a la galería', 'success');
+            document.getElementById('inputLogo').value = '';
+            base64Logo = null;
+            cargarGaleria();
+        } else {
+            showToast(data.error || 'Error subiendo', 'error');
+        }
+    } catch (e) {
+        showToast('Error de conexión', 'error');
+    }
+}
 
 function previewImagen(event) {
     const file = event.target.files[0];
@@ -11,7 +97,6 @@ function previewImagen(event) {
         const reader = new FileReader();
         reader.onload = function(e) {
             base64Logo = e.target.result;
-            document.getElementById('previewLogo').src = base64Logo;
         };
         reader.readAsDataURL(file);
     }
@@ -22,23 +107,21 @@ async function cargarConfigWeb() {
         const res = await fetch('/api/config_web');
         const data = await res.json();
         if (data) {
-            document.getElementById('linkWhatsapp').value = data.whatsapp || '';
-            document.getElementById('linkInstagram').value = data.instagram || '';
-            document.getElementById('linkTiktok').value = data.tiktok || '';
-            document.getElementById('linkFacebook').value = data.facebook || '';
+            if(document.getElementById('linkWhatsApp')) document.getElementById('linkWhatsApp').value = data.whatsapp || '';
+            if(document.getElementById('linkInstagram')) document.getElementById('linkInstagram').value = data.instagram || '';
+            if(document.getElementById('linkTiktok')) document.getElementById('linkTiktok').value = data.tiktok || '';
+            if(document.getElementById('linkFacebook')) document.getElementById('linkFacebook').value = data.facebook || '';
         }
-    } catch (error) {
-        console.error('Error cargando config web:', error);
-    }
+    } catch (e) { console.error(e); }
 }
 
-async function guardarConfigWeb() {
+async function guardarConfiguracion(e) {
+    e.preventDefault();
     const payload = {
-        whatsapp: document.getElementById('linkWhatsapp').value,
-        instagram: document.getElementById('linkInstagram').value,
-        tiktok: document.getElementById('linkTiktok').value,
-        facebook: document.getElementById('linkFacebook').value,
-        logoBase64: base64Logo
+        whatsapp: document.getElementById('linkWhatsApp')?.value || '',
+        instagram: document.getElementById('linkInstagram')?.value || '',
+        tiktok: document.getElementById('linkTiktok')?.value || '',
+        facebook: document.getElementById('linkFacebook')?.value || ''
     };
 
     try {
@@ -49,18 +132,16 @@ async function guardarConfigWeb() {
         });
         const data = await res.json();
         if (data.success) {
-            showToast('Configuraci\u00F3n web guard\u00EDad\u00EDa correctamente', 'success');
-            // Recargar imagen global del sidebar por si acaso
-            const sidebarLogos = document.querySelectorAll('.logo-sidebar');
-            sidebarLogos.forEach(img => {
-                img.src = '/img/logo.png?v=' + new Date().getTime();
-            });
-            base64Logo = null; // reset
+            showToast('Redes sociales guardadas', 'success');
         } else {
-            showToast(data.error || 'Error al guardar', 'error');
+            showToast(data.error || 'Error', 'error');
         }
     } catch (error) {
-        showToast('Error de conexi\u00F3n al guardar configuraci�n', 'error');
+        showToast('Error de conexión', 'error');
     }
 }
 
+document.addEventListener('DOMContentLoaded', () => {
+    cargarConfigWeb();
+    cargarGaleria();
+});

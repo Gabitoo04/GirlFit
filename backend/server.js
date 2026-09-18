@@ -3,6 +3,7 @@
 // =============================================
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
 const session = require('express-session');
 const bcrypt = require('bcryptjs');
 const nodemailer = require('nodemailer');
@@ -682,6 +683,11 @@ app.put('/api/usuarios/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const { nombre, correo, perfil, estado, password } = req.body;
+    const nombreRegex = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/;
+    if (!nombreRegex.test(nombre)) {
+      return res.status(400).json({ error: 'El nombre solo puede contener letras y espacios' });
+    }
+
 
     // Obtener datos antiguos para la bitácora
     const [oldRows] = await pool.execute('SELECT * FROM usuarios WHERE id=?', [id]);
@@ -742,7 +748,7 @@ app.get('/api/perfiles', async (req, res) => {
   // bypassed
   try {
     const [perfiles] = await pool.execute(`
-      SELECT p.id, p.nombre, p.permisos, p.estado, COUNT(u.id) as usuarios_asignados 
+      SELECT p.id, p.nombre, p.permisos, p.estado, p.modulos, COUNT(u.id) as usuarios_asignados 
       FROM perfiles p LEFT JOIN usuarios u ON p.nombre = u.perfil WHERE p.estado != 'Eliminado' GROUP BY p.id ORDER BY p.id ASC
     `);
     res.json(perfiles);
@@ -788,8 +794,8 @@ app.put('/api/perfiles/:id', async (req, res) => {
     if (old.estado != estado) cambios.push(`Estado: ${old.estado} ➔ ${estado}`);
 
     await pool.execute(
-      'UPDATE perfiles SET nombre=?, permisos=?, estado=? WHERE id=?',
-      [nombre, permisos, estado, id]
+      'UPDATE perfiles SET nombre=?, permisos=?, estado=?, modulos=? WHERE id=?',
+        [nombre, permisos, estado, modulos || null, id]
     );
 
     // Si el nombre cambió, actualizar los usuarios que tenían el rol anterior
@@ -1373,6 +1379,103 @@ app.get('/api/session', (req, res) => {
 });
 
 // =============================================
+
+// =============================================
+// API: CONFIGURACION WEB Y LOGOS
+// =============================================
+const configWebPath = path.join(__dirname, 'src/config/config_web.json');
+const logosDir = path.join(__dirname, '../frontend/img/logos');
+if (!fs.existsSync(logosDir)) fs.mkdirSync(logosDir, { recursive: true });
+
+app.get('/api/config_web', (req, res) => {
+  if (fs.existsSync(configWebPath)) {
+    res.json(JSON.parse(fs.readFileSync(configWebPath, 'utf8')));
+  } else {
+    res.json({});
+  }
+});
+
+app.post('/api/config_web', (req, res) => {
+  try {
+    const { whatsapp, instagram, tiktok, facebook } = req.body;
+    let config = {};
+    if (fs.existsSync(configWebPath)) config = JSON.parse(fs.readFileSync(configWebPath, 'utf8'));
+    
+    config.whatsapp = whatsapp || '';
+    config.instagram = instagram || '';
+    config.tiktok = tiktok || '';
+    config.facebook = facebook || '';
+    
+    fs.writeFileSync(configWebPath, JSON.stringify(config, null, 2));
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Error guardando config web' });
+  }
+});
+
+app.get('/api/logos', (req, res) => {
+  try {
+    const files = fs.readdirSync(logosDir).filter(f => f.match(/.(png|jpe?g|gif)$/i));
+    res.json(files);
+  } catch (err) {
+    res.status(500).json({ error: 'Error leyendo logos' });
+  }
+});
+
+app.post('/api/logos/upload', (req, res) => {
+  try {
+    const { base64 } = req.body;
+    if (!base64) return res.status(400).json({ error: 'No image provided' });
+    
+    const matches = base64.match(/^data:([A-Za-z-+/]+);base64,(.+)$/);
+    if (!matches || matches.length !== 3) return res.status(400).json({ error: 'Formato invalido' });
+    
+    let ext = 'png';
+    if (matches[1].includes('jpeg') || matches[1].includes('jpg')) ext = 'jpg';
+    
+    const buffer = Buffer.from(matches[2], 'base64');
+    const filename = 'logo_' + Date.now() + '.' + ext;
+    fs.writeFileSync(path.join(logosDir, filename), buffer);
+    
+    res.json({ success: true, filename });
+  } catch (err) {
+    res.status(500).json({ error: 'Error subiendo logo' });
+  }
+});
+
+
+app.delete('/api/logos/:filename', (req, res) => {
+  try {
+    const { filename } = req.params;
+    const sourcePath = path.join(logosDir, filename);
+    if (!fs.existsSync(sourcePath)) return res.status(404).json({ error: 'Logo no existe' });
+    
+    fs.unlinkSync(sourcePath);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Error eliminando logo' });
+  }
+});
+
+app.post('/api/logos/set_active', (req, res) => {
+  try {
+    const { filename } = req.body;
+    const sourcePath = path.join(logosDir, filename);
+    if (!fs.existsSync(sourcePath)) return res.status(404).json({ error: 'Logo no existe' });
+    
+    // Sobrescribir logos activos
+    fs.copyFileSync(sourcePath, path.join(__dirname, '../frontend/img/logo.png'));
+    if (fs.existsSync(path.join(__dirname, '../paginaweb/assets'))) {
+      fs.copyFileSync(sourcePath, path.join(__dirname, '../paginaweb/assets/logo.png'));
+    }
+    
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Error activando logo' });
+  }
+});
+
+
 // INICIAR SERVIDOR
 // =============================================
 async function startServer() {

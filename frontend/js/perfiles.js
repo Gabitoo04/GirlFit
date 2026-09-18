@@ -102,7 +102,7 @@ window.editarPerfil = function(id) {
   let mods = [];
   
   if (p.nombre === 'Admin' || p.nombre === 'Administrador') {
-    mods = ['Dashboard','Usuarios','Perfiles','Membresias','Pagos','Productos','Rutinas'];
+    mods = ['Dashboard','Usuarios','Perfiles','Membresías','Pagos','Productos','Rutinas','Gestión de Tienda','Historial Ventas','Configuración'];
   } else if (p.modulos) {
     try {
       mods = typeof p.modulos === 'string' ? JSON.parse(p.modulos) : p.modulos;

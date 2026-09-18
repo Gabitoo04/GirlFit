@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>GIRL FIT - Gesti&oacute;n de Tienda</title>
+  <title>GIRL FIT - Gestión de Tienda</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
@@ -13,7 +13,7 @@
 <body class="app-body">
 
 <div class="d-flex">
-  <!-- SIDEBAR (A rellenar dinÃ�micamente) -->
+  <!-- SIDEBAR (A rellenar dinímicamente) -->
   <!-- Sidebar -->
   <div class="sidebar">
     <a href="dashboard.html" class="logo-link" style="display:block; text-align:center;">
@@ -27,27 +27,27 @@
     <div class="mt-4 mb-2 ms-4 text-uppercase text-light" style="font-size: 0.70rem; font-weight: 700; letter-spacing: 0.8px;">Administraci&oacute;n</div>
     <a href="usuarios.html" class=""><i class="fas fa-users me-2"></i> Usuarios</a>
     <a href="perfiles.html" class=""><i class="fas fa-id-badge me-2"></i> Perfiles</a>
-    <a href="gestion_tienda.html" class="active"><i class="fas fa-store me-2"></i> Gesti&oacute;n de Tienda</a>
+    <a href="gestion_tienda.html" class="active"><i class="fas fa-store me-2"></i> Gestión de Tienda</a>
     
     <div class="mt-4 mb-2 ms-4 text-uppercase text-light" style="font-size: 0.70rem; font-weight: 700; letter-spacing: 0.8px;">Ventas y Clientes</div>
     <a href="membresias.html" class=""><i class="fas fa-id-card me-2"></i> Membres&iacute;as</a>
     <a href="pagos.html" class=""><i class="fas fa-money-bill-wave me-2"></i> Pagos</a>
     <a href="historial_ventas.html" class=""><i class="fas fa-receipt me-2"></i> Historial Ventas</a>
     
-    <div class="mt-4 mb-2 ms-4 text-uppercase text-light" style="font-size: 0.70rem; font-weight: 700; letter-spacing: 0.8px;">Cat&aacute;logo e Inventario</div>
+    <div class="mt-4 mb-2 ms-4 text-uppercase text-light" style="font-size: 0.70rem; font-weight: 700; letter-spacing: 0.8px;">Catálogo e Inventario</div>
     <a href="productos.html" class=""><i class="fas fa-box me-2"></i> Productos</a>
     <a href="rutinas.html" class=""><i class="fas fa-dumbbell me-2"></i> Rutinas</a>
     
     <div class="mt-5 mb-2 ms-4 text-uppercase text-light" style="font-size: 0.70rem; font-weight: 700; letter-spacing: 0.8px;">Sistema</div>
     <div style="margin-top: 10px;">
-      <a href="configuracion.html" class=""><i class="fas fa-cog me-2"></i> Configuraci&oacute;n</a>
+      <a href="configuracion.html" class=""><i class="fas fa-cog me-2"></i> Configuración</a>
       <a href="javascript:void(0);" onclick="handleLogout()"><i class="fas fa-sign-out-alt me-2"></i> Cerrar Sesi&oacute;n</a>
     </div>
   </div>
 
     <div class="content p-4 w-100">
     <div class="d-flex justify-content-between align-items-center mb-4">
-      <h2 class="fw-bold mb-0 text-white"><i class="fas fa-store text-gf-pink me-2"></i> Gesti&oacute;n de Tienda (P&aacute;gina Web)</h2>
+      <h2 class="fw-bold mb-0 text-white"><i class="fas fa-store text-gf-pink me-2"></i> Gestión de Tienda (P&aacute;gina Web)</h2>
     </div>
 
     <!-- Contenedor Web Settings -->
@@ -56,52 +56,47 @@
         
         <form id="formConfigWeb" onsubmit="event.preventDefault(); guardarConfigWeb();">
           
-          <h5 class="fw-bold text-gf-pink mb-3"><i class="fas fa-image me-2"></i> Logo Principal</h5>
-          <p class="text-muted small mb-3">Este logo reemplazar&aacute;&aacute; el logotipo del sistema y el de la pÃ�gina web que ven tus clientas.</p>
-          <div class="row mb-4">
-            <div class="col-md-4">
-                <div class="text-center p-3 mb-3" style="background: rgba(255,255,255,0.05); border-radius: 8px;">
-                    <img id="previewLogo" src="/img/logo.png" alt="Logo Actual" style="max-width: 100%; max-height: 120px;">
+          <h5 class="fw-bold mb-3 text-gf-pink"><i class="fas fa-images me-2"></i> Logo Principal y Galería</h5>
+            <p class="text-secondary mb-4">Sube un nuevo logo o selecciona uno guardado en tu galería para que sea el logotipo activo del sistema y de la página web.</p>
+            
+            <div class="row mb-4">
+              <div class="col-md-12">
+                <div class="d-flex align-items-center mb-3">
+                  <input type="file" class="form-control bg-dark text-white border-secondary me-2" id="inputLogo" accept="image/*" onchange="previewImagen(event)">
+                  <button class="btn btn-gf-pink text-white text-nowrap fw-bold px-4" type="button" onclick="subirLogoALaGaleria()">Subir a Galería</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="row mb-2">
+                <div class="col-12">
+                    <h6 class="text-white mb-3">Tus Logos Guardados:</h6>
+                    <div id="galeriaLogos" class="d-flex flex-wrap gap-3">
+                        <div class="text-secondary">Cargando galería...</div>
+                    </div>
                 </div>
             </div>
-            <div class="col-md-8 d-flex align-items-center">
-                <input class="form-control bg-dark text-light border-secondary" type="file" id="logoInput" accept="image/png, image/jpeg, image/webp" onchange="previewImagen(event)">
+            <hr class="border-secondary my-4">
+            <h5 class="fw-bold text-gf-pink mb-3"><i class="fas fa-share-alt me-2"></i> Enlaces y Redes Sociales</h5>
+            <p class="text-secondary mb-4">Coloca el link completo (con https://). Si lo dejas vacío, el botón en tu página web no hará nada.</p>
+            <div class="row">
+              <div class="col-md-6 mb-3">
+                <label class="form-label text-white"><i class="fab fa-whatsapp text-success me-2"></i> Enlace WhatsApp</label>
+                <input type="url" class="form-control bg-dark text-white border-secondary" id="linkWhatsApp" placeholder="https://wa.me/...">
+              </div>
+              <div class="col-md-6 mb-3">
+                <label class="form-label text-white"><i class="fab fa-instagram text-warning me-2"></i> Enlace Instagram</label>
+                <input type="url" class="form-control bg-dark text-white border-secondary" id="linkInstagram" placeholder="https://instagram.com/...">
+              </div>
+              <div class="col-md-6 mb-3">
+                <label class="form-label text-white"><i class="fab fa-tiktok text-info me-2"></i> Enlace TikTok</label>
+                <input type="url" class="form-control bg-dark text-white border-secondary" id="linkTiktok" placeholder="https://tiktok.com/...">
+              </div>
+              <div class="col-md-6 mb-3">
+                <label class="form-label text-white"><i class="fab fa-facebook text-primary me-2"></i> Enlace Facebook</label>
+                <input type="url" class="form-control bg-dark text-white border-secondary" id="linkFacebook" placeholder="https://facebook.com/...">
+              </div>
             </div>
-          </div>
-
-          <hr class="border-secondary">
-
-          <h5 class="fw-bold text-gf-pink mb-3 mt-4"><i class="fas fa-share-alt me-2"></i> Enlaces y Redes Sociales</h5>
-          <p class="text-muted small mb-3">Coloca el link completo (con https://). Si lo dejas vac�o, el bot�n en tu pÃ�gina web no harÃ� nada.</p>
-          
-          <div class="row">
-            <div class="col-md-6 mb-3">
-              <label class="form-label text-light"><i class="fab fa-whatsapp text-success me-1"></i> Enlace WhatsApp</label>
-              <input type="url" class="form-control bg-dark text-light border-secondary" id="linkWhatsapp" placeholder="https://wa.me/51900000000">
-            </div>
-            <div class="col-md-6 mb-3">
-              <label class="form-label text-light"><i class="fab fa-instagram text-warning me-1"></i> Enlace Instagram</label>
-              <input type="url" class="form-control bg-dark text-light border-secondary" id="linkInstagram" placeholder="https://instagram.com/tu_cuenta">
-            </div>
-            <div class="col-md-6 mb-3">
-              <label class="form-label text-light"><i class="fab fa-tiktok text-info me-1"></i> Enlace TikTok</label>
-              <input type="url" class="form-control bg-dark text-light border-secondary" id="linkTiktok" placeholder="https://tiktok.com/@tu_cuenta">
-            </div>
-            <div class="col-md-6 mb-3">
-              <label class="form-label text-light"><i class="fab fa-facebook text-primary me-1"></i> Enlace Facebook</label>
-              <input type="url" class="form-control bg-dark text-light border-secondary" id="linkFacebook" placeholder="https://facebook.com/tu_cuenta">
-            </div>
-          </div>
-
-          <div class="text-end mt-4">
-            <button type="submit" class="btn btn-gf-pink text-white fw-bold px-4 py-2"><i class="fas fa-save me-2"></i> guardar Configuraci&oacute;n Web</button>
-          </div>
-
-        </form>
-
-      </div>
-    </div>
-  </div>
 </div>
 
 <!-- Toast Container -->
