@@ -2,7 +2,7 @@
    DASHBOARD & APP (style-dashboard.css)
    ========================================= */
 .app-body { display: flex; min-height: 100vh; }
-.sidebar { width: 260px; background-color: var(--gf-dark); color: white; padding-top: 20px; display: flex; flex-direction: column; }
+.sidebar { width: 260px; background-color: var(--gf-dark); color: white; padding-top: 20px; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 .logo-sidebar { max-width: 120px; margin: 0 auto 20px auto; display: block; transition: transform 0.3s ease; }
 .logo-link:hover .logo-sidebar { transform: scale(1.05); }
 .sidebar a.logo-link { padding: 0; background-color: transparent !important; }
@@ -60,3 +60,9 @@ body.dark-theme .skeleton {
 @keyframes shimmer {
   100% { background-position: right 200px top 0; }
 }
+
+/* Custom Scrollbar para Sidebar */
+.sidebar::-webkit-scrollbar { width: 5px; }
+.sidebar::-webkit-scrollbar-track { background: transparent; }
+.sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+.sidebar::-webkit-scrollbar-thumb:hover { background: var(--gf-pink); }
