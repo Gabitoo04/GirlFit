@@ -280,3 +280,23 @@ function filtrarTarjetas(inputId, containerId) {
     card.style.display = card.textContent.toLowerCase().includes(query) ? '' : 'none';
   });
 }
+
+
+// =============================================
+// SIDEBAR SCROLL PERSISTENCE
+// =============================================
+document.addEventListener('DOMContentLoaded', () => {
+  const sidebar = document.querySelector('.sidebar');
+  if (sidebar) {
+    // 1. Restaurar scroll al cargar
+    const savedScroll = sessionStorage.getItem('sidebarScrollTop');
+    if (savedScroll) {
+      sidebar.scrollTop = parseInt(savedScroll, 10);
+    }
+
+    // 2. Guardar scroll al desplazarse (throttled) o al salir de la página
+    sidebar.addEventListener('scroll', () => {
+      sessionStorage.setItem('sidebarScrollTop', sidebar.scrollTop);
+    });
+  }
+});

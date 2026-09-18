@@ -50,6 +50,17 @@
     </div>
   </div>
 
+    <!-- Anti-Flicker Script for Sidebar -->
+    <script>
+      (function(){
+        const savedScroll = sessionStorage.getItem('sidebarScrollTop');
+        const sidebar = document.querySelector('.sidebar');
+        if (sidebar && savedScroll) {
+          sidebar.scrollTop = parseInt(savedScroll, 10);
+        }
+      })();
+    </script>
+
     <!-- Contenido de Rutinas -->
   <div class="content">
     <div class="d-flex justify-content-between align-items-center mb-4">

@@ -45,7 +45,19 @@
     </div>
   </div>
 
-    <div class="content p-4 w-100">
+    
+    <!-- Anti-Flicker Script for Sidebar -->
+    <script>
+      (function(){
+        const savedScroll = sessionStorage.getItem('sidebarScrollTop');
+        const sidebar = document.querySelector('.sidebar');
+        if (sidebar && savedScroll) {
+          sidebar.scrollTop = parseInt(savedScroll, 10);
+        }
+      })();
+    </script>
+
+  <div class="content p-4 w-100">
     <div class="d-flex justify-content-between align-items-center mb-4">
       <h2 class="fw-bold mb-0 text-white"><i class="fas fa-store text-gf-pink me-2"></i> Gestión de Tienda (P&aacute;gina Web)</h2>
     </div>
