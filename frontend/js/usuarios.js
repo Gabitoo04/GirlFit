@@ -20,7 +20,8 @@ async function cargarOpcionesPerfiles() {
 async function cargarUsuarios() {
   try {
     const res = await fetch('/api/usuarios');
-    const data = await res.json();
+    let data = await res.json();
+      data = data.filter(u => u.estado !== 'Eliminado');
     const tbody = document.getElementById('tabla-usuarios');
     if (!tbody) return;
     
@@ -81,11 +82,30 @@ async function guardarUsuario(e) {
 }
 
 async function eliminarUsuario(id) {
-  if (!confirm('¿Seguro que deseas eliminar este usuario?')) return;
+  const confirmResult = await Swal.fire({
+        title: 'Confirmación',
+        text: '¿Seguro que deseas eliminar este usuario?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: 'var(--gf-pink)',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Sí, continuar',
+        cancelButtonText: 'Cancelar'
+    });
+    if (!confirmResult.isConfirmed) return;
   try {
-    await fetch(`/api/usuarios/${id}`, { method: 'DELETE' });
-    cargarUsuarios();
-  } catch (err) { console.error(err); }
+      const res = await fetch(`/api/usuarios/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const errorData = await res.json();
+        Swal.fire('Atención', errorData.error || 'No se pudo eliminar', 'warning');
+        return;
+      }
+      Swal.fire('Eliminado', 'Se ha eliminado correctamente', 'success');
+      cargarUsuarios();
+    } catch (err) { 
+      console.error(err);
+      Swal.fire('Error', 'Error de conexión', 'error');
+    }
 }
 
 window.abrirModalCrear = function() {

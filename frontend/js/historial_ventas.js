@@ -53,16 +53,30 @@ function renderizarVentas(data) {
 
   contenedor.innerHTML = '';
 
+  // Calcular total general
+  const totalGeneral = data.reduce((acc, v) => acc + (v.estado === 'Pagado' ? parseFloat(v.monto) || 0 : 0), 0);
+
   for (const [mesYear, ventas] of Object.entries(grupos)) {
+    const totalMes = ventas.filter(v => v.estado === 'Pagado').reduce((acc, v) => acc + (parseFloat(v.monto) || 0), 0);
+
     const card = document.createElement('div');
-    card.className = 'card bg-transparent text-light border-secondary mb-4';
-    card.style.boxShadow = '0 4px 6px rgba(0,0,0,0.3)';
+    card.className = 'card border-0 shadow-sm mb-4';
+    card.style.borderRadius = '12px';
+    card.style.overflow = 'hidden';
 
     const cardHeader = document.createElement('div');
-    cardHeader.className = 'card-header fw-bold d-flex align-items-center';
-    cardHeader.style.backgroundColor = 'rgba(255, 255, 255, 0.05)';
-    cardHeader.style.color = 'var(--gf-pink)';
-    cardHeader.innerHTML = `<i class="far fa-calendar-alt me-2"></i> Ventas de ${escapeHtml(mesYear)} <span class="badge bg-secondary ms-auto">${ventas.length}</span>`;
+    cardHeader.className = 'd-flex align-items-center justify-content-between px-4 py-3';
+    cardHeader.style.background = 'linear-gradient(135deg, #fff5f8 0%, #fce4ef 100%)';
+    cardHeader.style.borderBottom = '1px solid #dee2e6';
+    cardHeader.innerHTML = `
+      <div class="d-flex align-items-center gap-2">
+        <i class="far fa-calendar-alt" style="color: var(--gf-pink);"></i>
+        <span class="fw-bold" style="color: var(--gf-pink); font-size: 1rem;">${escapeHtml(mesYear)}</span>
+        <span class="badge rounded-pill ms-2" style="background-color: var(--gf-pink); color: #fff; font-size: 0.75rem;">${ventas.length} transacciones</span>
+      </div>
+      <div class="fw-bold" style="color: #28a745; font-size: 0.95rem;">
+        <i class="fas fa-check-circle me-1"></i>Total: S/. ${totalMes.toFixed(2)}
+      </div>`;
 
     const cardBody = document.createElement('div');
     cardBody.className = 'card-body p-0';
@@ -70,36 +84,40 @@ function renderizarVentas(data) {
     const tableResp = document.createElement('div');
     tableResp.className = 'table-responsive';
 
+    // Color por método de pago
+    const metodoColor = { 'Yape': '#6f42c1', 'Plin': '#198754', 'Efectivo': '#0dcaf0', 'Transferencia': '#0d6efd', 'Tarjeta': '#fd7e14' };
+
     const table = document.createElement('table');
-    table.className = 'table table-dark table-hover align-middle mb-0';
+    table.className = 'table table-hover align-middle mb-0';
     table.innerHTML = `
-      <thead style="background-color: rgba(255,255,255,0.02);">
+      <thead style="background-color: #f8f9fa; border-bottom: 1px solid #dee2e6;">
         <tr>
-          <th>ID</th>
-          <th>Día y Hora</th>
-          <th>Cliente / Usuario</th>
-          <th>Concepto</th>
-          <th>Método</th>
-          <th>Monto</th>
-          <th>Comprobante</th>
-          <th>Estado</th>
+          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; padding: 12px 16px;">ID</th>
+          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">Día y Hora</th>
+          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">Cliente</th>
+          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">Concepto</th>
+          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">Método</th>
+          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">Monto</th>
+          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">Comprobante</th>
+          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">Estado</th>
         </tr>
       </thead>
       <tbody>
         ${ventas.map(v => {
           const d = new Date(v.fecha_pago);
           const diaNombre = d.toLocaleDateString('es-ES', { weekday: 'short' });
-          const fechaHora = `${d.toLocaleDateString('es-ES')} ${d.toLocaleTimeString('es-ES', {hour: '2-digit', minute:'2-digit'})}`;
+          const fechaHora = d.toLocaleDateString('es-ES') + ' ' + d.toLocaleTimeString('es-ES', {hour: '2-digit', minute:'2-digit'});
+          const mc = metodoColor[v.metodo_pago] || '#6c757d';
           return `
-          <tr>
-            <td><span class="badge bg-light text-dark border">#${escapeHtml(v.id)}</span></td>
-            <td><span class="text-capitalize">${escapeHtml(diaNombre)}</span>, ${escapeHtml(fechaHora)}</td>
-            <td class="fw-bold">${escapeHtml(v.usuario_nombre || 'N/A')}</td>
-            <td>${escapeHtml(v.concepto)}</td>
-            <td><span class="badge bg-secondary">${escapeHtml(v.metodo_pago)}</span></td>
-            <td class="fw-bold text-success">S/. ${parseFloat(v.monto).toFixed(2)}</td>
-            <td><small class="text-light">${escapeHtml(v.comprobante || '-')}</small></td>
-            <td><span class="badge bg-${v.estado === 'Pagado' ? 'success' : 'warning'}">${escapeHtml(v.estado)}</span></td>
+          <tr style="border-bottom: 1px solid #f0f0f0;">
+            <td style="padding: 12px 16px;"><span class="badge bg-light text-dark border fw-normal">#${escapeHtml(String(v.id))}</span></td>
+            <td><span class="text-capitalize text-muted" style="font-size: 0.85rem;">${escapeHtml(diaNombre)}</span><br><span class="fw-bold" style="font-size: 0.9rem;">${escapeHtml(fechaHora)}</span></td>
+            <td><span class="fw-bold">${escapeHtml(v.cliente_nombre || (v.Cliente && v.Cliente.nombre) || v.usuario_nombre || '-')}</span></td>
+            <td style="max-width: 220px;"><span class="text-truncate d-block" title="${escapeHtml(v.concepto)}">${escapeHtml(v.concepto)}</span></td>
+            <td><span class="badge rounded-pill" style="background-color: ${mc}; color: #fff;">${escapeHtml(v.metodo_pago)}</span></td>
+            <td><span class="fw-bold" style="color: var(--gf-pink); font-size: 1rem;">S/. ${parseFloat(v.monto).toFixed(2)}</span></td>
+            <td><small class="text-muted">${escapeHtml(v.comprobante || '-')}</small></td>
+            <td><span class="badge rounded-pill ${v.estado === 'Pagado' ? 'bg-success' : v.estado === 'Pendiente' ? 'bg-warning text-dark' : 'bg-secondary'}">${escapeHtml(v.estado)}</span></td>
           </tr>
           `;
         }).join('')}
@@ -112,6 +130,7 @@ function renderizarVentas(data) {
     card.appendChild(cardBody);
     
     contenedor.appendChild(card);
+
   }
 }
 

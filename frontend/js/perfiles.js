@@ -1,13 +1,51 @@
 document.addEventListener('DOMContentLoaded', () => {
   cargarPerfiles();
+  cargarOpcionesGlobales();
   const form = document.getElementById('formPerfil');
   if (form) form.addEventListener('submit', guardarPerfil);
 });
 
+let todasLasOpciones = [];
+
+async function cargarOpcionesGlobales() {
+  try {
+    const res = await fetch('/api/perfiles/opciones');
+    todasLasOpciones = await res.json();
+  } catch (e) {
+    console.error("Error cargando opciones", e);
+  }
+}
+
+function renderizarCheckboxesOpciones(opcionesSeleccionadas = []) {
+  const container = document.getElementById('modulos-container-permisos');
+  if (!container) return;
+  
+  if (todasLasOpciones.length === 0) {
+    container.innerHTML = '<div class="col-12 text-center text-muted"><small>No hay opciones disponibles</small></div>';
+    return;
+  }
+  
+  container.innerHTML = todasLasOpciones.map(opc => {
+    // opcionesSeleccionadas es un arreglo de objetos de opciones devueltas por la BD, o un array vacio si es nuevo
+    const estaSeleccionado = opcionesSeleccionadas.some(os => os.id === opc.id);
+    return `
+      <div class="col-6 mb-2">
+        <div class="form-check">
+          <input class="form-check-input chk-modulo" type="checkbox" id="chk-opc-${opc.id}" value="${opc.id}" ${estaSeleccionado ? 'checked' : ''}>
+          <label class="form-check-label" for="chk-opc-${opc.id}">
+            <i class="${opc.icono} me-1"></i> ${opc.nombre}
+          </label>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 async function cargarPerfiles() {
   try {
     const res = await fetch('/api/perfiles');
-    const data = await res.json();
+    let data = await res.json();
+      data = data.filter(p => p.estado !== 'Eliminado');
     const tbody = document.getElementById('tabla-perfiles');
     if (!tbody) return;
     
@@ -17,18 +55,26 @@ async function cargarPerfiles() {
     }
     
     window._perfilesData = data;
-    tbody.innerHTML = data.map(item => `
+    tbody.innerHTML = data.map(item => {
+      // item.opciones is an array of Option objects
+      const tieneOpciones = item.opciones && item.opciones.length > 0;
+      const countOpciones = tieneOpciones ? item.opciones.length : 0;
+      return `
       <tr>
         <td>${item.id}</td>
         <td>${item.nombre}</td>
-        <td>${item.permisos || 'Todos'}</td>
-        <td><span class="badge bg-${item.usuarios_asignados > 0 ? 'info' : 'secondary'}">${item.usuarios_asignados} Usuarios</span></td>
+        <td>${item.descripcion || '-'}</td>
+        <td><span class="badge bg-info">${countOpciones} Accesos</span></td>
         <td>
-          <button class="btn btn-sm btn-outline-primary" onclick="editarPerfil(${item.id})"><i class="fas fa-edit"></i></button>
-          <button class="btn btn-sm btn-outline-danger" onclick="eliminarPerfil(${item.id})"><i class="fas fa-trash"></i></button>
+          <button class="btn btn-sm btn-outline-warning" title="Permisos" onclick="abrirModalPermisos(${item.id})"><i class="fas fa-key"></i></button>
+          <button class="btn btn-sm btn-outline-primary" title="Editar" onclick="editarPerfil(${item.id})"><i class="fas fa-edit"></i></button>
+          ${item.nombre === 'Admin'
+            ? `<button class="btn btn-sm btn-outline-secondary" title="El perfil Admin no puede eliminarse" disabled><i class="fas fa-lock"></i></button>`
+            : `<button class="btn btn-sm btn-outline-danger" title="Eliminar" onclick="eliminarPerfil(${item.id})"><i class="fas fa-trash"></i></button>`
+          }
         </td>
-      </tr>`
-    ).join('');
+      </tr>`;
+    }).join('');
   } catch (err) { console.error(err); }
 }
 
@@ -36,15 +82,10 @@ async function guardarPerfil(e) {
   e.preventDefault();
   const id = document.getElementById('perfil_id').value;
   
-  const checkboxes = document.querySelectorAll('.chk-modulo');
-  const modulosArray = [];
-  checkboxes.forEach(chk => { if (chk.checked) modulosArray.push(chk.value); });
-
   const data = {
     nombre: document.getElementById('nombrePerfil').value,
-    permisos: document.getElementById('permisosPerfil').value,
-    estado: document.getElementById('estadoPerfil').value,
-    modulos: JSON.stringify(modulosArray)
+    descripcion: document.getElementById('permisosPerfil').value,
+    estado: document.getElementById('estadoPerfil').value
   };
 
   try {
@@ -59,17 +100,36 @@ async function guardarPerfil(e) {
       showToast('Operación exitosa', 'success');
     } else {
       const err = await res.json();
-      alert(err.error || 'Error al guardar');
+      Swal.fire('Atención', err.error || 'Error al guardar', 'info');
     }
   } catch (err) { console.error(err); }
 }
 
 async function eliminarPerfil(id) {
-  if (!confirm('¿Seguro que deseas eliminar este perfil?')) return;
+  const confirmResult = await Swal.fire({
+        title: 'Confirmación',
+        text: '¿Seguro que deseas eliminar este perfil?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: 'var(--gf-pink)',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Sí, continuar',
+        cancelButtonText: 'Cancelar'
+    });
+    if (!confirmResult.isConfirmed) return;
   try {
-    await fetch(`/api/perfiles/${id}`, { method: 'DELETE' });
-    cargarPerfiles();
-  } catch (err) { console.error(err); }
+      const res = await fetch(`/api/perfiles/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const errorData = await res.json();
+        Swal.fire('Atención', errorData.error || 'No se pudo eliminar', 'warning');
+        return;
+      }
+      Swal.fire('Eliminado', 'Se ha eliminado correctamente', 'success');
+      cargarPerfiles();
+    } catch (err) { 
+      console.error(err);
+      Swal.fire('Error', 'Error de conexión', 'error');
+    }
 }
 
 window.abrirModalCrearPerfil = function() {
@@ -77,12 +137,14 @@ window.abrirModalCrearPerfil = function() {
   if(form) form.reset();
   
   document.getElementById('perfil_id').value = '';
-  document.querySelectorAll('.chk-modulo').forEach(chk => chk.checked = false);
+  
+  // Renderizar checkboxes vacíos
+  
   
   const lbl = document.getElementById('modalPerfilLabel');
   if(lbl) lbl.textContent = 'Nuevo Perfil';
   
-  new bootstrap.Modal(document.getElementById('modalPerfil')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPerfil')).show();
 };
 
 window.editarPerfil = function(id) {
@@ -91,34 +153,84 @@ window.editarPerfil = function(id) {
   
   document.getElementById('perfil_id').value = p.id;
   document.getElementById('nombrePerfil').value = p.nombre;
-  document.getElementById('permisosPerfil').value = p.permisos || '';
+  document.getElementById('permisosPerfil').value = p.descripcion || '';
   document.getElementById('estadoPerfil').value = p.estado;
   
-  // Limpiar checkboxes
-  document.querySelectorAll('.chk-modulo').forEach(chk => chk.checked = false);
+  // Renderizar checkboxes con las opciones marcadas del perfil
   
-  // Marcar los correspondientes
-  
-  let mods = [];
-  
-  if (p.nombre === 'Admin' || p.nombre === 'Administrador') {
-    mods = ['Dashboard','Usuarios','Perfiles','Membresías','Pagos','Productos','Rutinas','Gestión de Tienda','Historial Ventas','Configuración'];
-  } else if (p.modulos) {
-    try {
-      mods = typeof p.modulos === 'string' ? JSON.parse(p.modulos) : p.modulos;
-    } catch(e) { console.error('Error parsing modulos:', e); }
-  }
-
-  if (mods && mods.length > 0) {
-    mods.forEach(m => {
-      const chk = document.querySelector(`.chk-modulo[value="${m}"]`);
-      if (chk) chk.checked = true;
-    });
-  }
-
   
   const lbl = document.getElementById('modalPerfilLabel');
   if(lbl) lbl.textContent = 'Editar Perfil';
   
-  new bootstrap.Modal(document.getElementById('modalPerfil')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPerfil')).show();
 };
+
+// =====================================
+// MANEJO DE PERMISOS
+// =====================================
+window.abrirModalPermisos = function(id) {
+  try {
+    
+  const perfil = window._perfilesData.find(p => p.id == id);
+  if (!perfil) {
+  Swal.fire({ icon: 'info', title: 'El perfil no se encuentra en memoria.', confirmButtonColor: '#f192b9' });
+  return;
+}
+  
+  document.getElementById('permisos_perfil_id').value = id;
+  document.getElementById('modalPermisosLabel').innerHTML = `<i class="fas fa-key text-warning me-2"></i> Permisos: ${perfil.nombre}`;
+  
+  renderizarCheckboxesOpciones(perfil.opciones || []);
+  
+  const myModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPermisos'));
+  
+    myModal.show();
+  } catch (err) {
+    Swal.fire({ icon: 'error', title: 'Error al abrir modal', text: err.message, confirmButtonColor: '#f192b9' });
+  }
+
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  const f = document.getElementById('formPermisos');
+  if(f) {
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('permisos_perfil_id').value;
+      
+      const checkboxes = document.querySelectorAll('.chk-modulo');
+      const opcionesArray = [];
+      checkboxes.forEach(chk => { 
+        if (chk.checked) opcionesArray.push(parseInt(chk.value)); 
+      });
+      
+      const perfil = window._perfilesData.find(p => p.id === parseInt(id));
+      
+      const data = {
+        nombre: perfil.nombre,
+        descripcion: perfil.descripcion,
+        estado: perfil.estado,
+        opciones: opcionesArray
+      };
+      
+      try {
+        const res = await fetch(`/api/perfiles/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        const result = await res.json();
+        if (result.success) {
+          Swal.fire('Atención', 'Permisos guardados correctamente', 'success');
+          bootstrap.Modal.getInstance(document.getElementById('modalPermisos')).hide();
+          cargarPerfiles();
+        } else {
+          Swal.fire('Atención', result.error || 'Error al guardar permisos', 'error');
+        }
+      } catch (err) {
+        console.error(err);
+        Swal.fire('Error', 'Hubo un error al guardar los permisos', 'error');
+      }
+    });
+  }
+});

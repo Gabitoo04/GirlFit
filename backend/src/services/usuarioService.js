@@ -1,0 +1,72 @@
+const usuarioRepository = require('../repositories/usuarioRepository');
+const bcrypt = require('bcryptjs');
+
+class UsuarioService {
+  async obtenerUsuarios() {
+    return await usuarioRepository.findAll();
+  }
+
+  async crearUsuario(data, usuarioSesionId) {
+    // Validar correo
+    const existe = await usuarioRepository.findByEmail(data.correo);
+    if (existe) {
+      throw new Error('El correo ya está registrado.');
+    }
+
+    // Hashear contraseña si se envía, de lo contrario hash vacío (poco probable pero seguro)
+    const salt = await bcrypt.genSalt(10);
+    const password_hash = data.password ? await bcrypt.hash(data.password, salt) : '';
+
+    const nuevoUsuario = await usuarioRepository.create({
+      nombre: data.nombre,
+      correo: data.correo,
+      password_hash: password_hash,
+      perfil: data.perfil || 'Recepcionista',
+      estado: data.estado || 'Activo'
+    });
+
+    return nuevoUsuario;
+  }
+
+  async actualizarUsuario(id, data, usuarioSesionId) {
+    const existe = await usuarioRepository.findByEmail(data.correo);
+    if (existe && existe.id !== parseInt(id)) {
+      throw new Error('El correo ya pertenece a otro usuario.');
+    }
+
+    const payload = {
+      nombre: data.nombre,
+      correo: data.correo,
+      perfil: data.perfil,
+      estado: data.estado
+    };
+
+    // Actualizar contraseña solo si el admin escribe una nueva
+    if (data.password && data.password.trim() !== '') {
+      const salt = await bcrypt.genSalt(10);
+      payload.password_hash = await bcrypt.hash(data.password, salt);
+    }
+
+    const actualizado = await usuarioRepository.update(id, payload);
+    if (!actualizado) throw new Error('Usuario no encontrado.');
+    
+    return actualizado;
+  }
+
+  async eliminarUsuario(id, usuarioSesionId) {
+    if (parseInt(id) === parseInt(usuarioSesionId)) {
+      throw new Error('No puedes eliminar tu propia cuenta mientras la usas.');
+    }
+    
+    const target = await usuarioRepository.findById(id);
+    if (target && target.perfil === 'Admin') {
+      throw new Error('No puedes eliminar a un Administrador del sistema.');
+    }
+
+    const eliminado = await usuarioRepository.logicalDelete(id);
+    if (!eliminado) throw new Error('Usuario no encontrado.');
+    return eliminado;
+  }
+}
+
+module.exports = new UsuarioService();

@@ -32,9 +32,13 @@ async function handleLogin(e) {
     const data = await response.json();
 
     if (response.ok && data.success) {
-      // Login exitoso → redirigir al dashboard
       window.location.href = '/dashboard.html';
-    } else {
+    } else if (response.ok && data.requires2FA) {
+      // Pedir 2FA
+      mostrarModal2FA();
+    } else if (response.ok && data.requires2FASetup) {
+        vincular2FA();
+      } else {
       // Mostrar error
       showError(errorDiv, data.error || 'Error al iniciar sesión');
 
@@ -367,7 +371,7 @@ const { startRegistration, startAuthentication } = window.SimpleWebAuthnBrowser 
 
 async function vincularBiometria() {
   if (!startRegistration) {
-    alert('Librería WebAuthn no cargada');
+    Swal.fire('Atención', 'Librería WebAuthn no cargada', 'info');
     return;
   }
 
@@ -383,9 +387,9 @@ async function vincularBiometria() {
       asseResp = await startRegistration(opciones);
     } catch (error) {
       if (error.name === 'NotAllowedError') {
-        alert('Registro biométrico cancelado por el usuario.');
+        Swal.fire('Atención', 'Registro biométrico cancelado por el usuario.', 'info');
       } else {
-        alert('Error en registro biométrico: ' + error.message);
+        Swal.fire('Atención', 'Error en registro biométrico: ' + error.message, 'info');
       }
       return;
     }
@@ -399,19 +403,19 @@ async function vincularBiometria() {
     const resultado = await respVerificacion.json();
 
     if (resultado.verified) {
-      alert('Biometría vinculada con éxito! Ya puedes iniciar sesión con tu huella/rostro.');
+      Swal.fire('Atención', 'Biometría vinculada con éxito! Ya puedes iniciar sesión con tu huella/rostro.', 'info');
     } else {
-      alert('No se pudo verificar la biometría: ' + resultado.error);
+      Swal.fire('Atención', 'No se pudo verificar la biometría: ' + resultado.error, 'info');
     }
   } catch (error) {
     console.error(error);
-    alert('Hubo un error al intentar vincular la biometría.');
+    Swal.fire('Atención', 'Hubo un error al intentar vincular la biometría.', 'info');
   }
 }
 
 async function loginBiometrico() {
   if (!startAuthentication) {
-    alert('Librería WebAuthn no cargada');
+    Swal.fire('Atención', 'Librería WebAuthn no cargada', 'info');
     return;
   }
 
@@ -422,7 +426,7 @@ async function loginBiometrico() {
       errorDiv.textContent = 'Por favor, ingresa tu correo primero para usar la biometría.';
       errorDiv.style.display = 'block';
     } else {
-      alert('Ingresa tu correo primero');
+      Swal.fire('Atención', 'Ingresa tu correo primero', 'info');
     }
     return;
   }
@@ -459,11 +463,11 @@ async function loginBiometrico() {
       // Login exitoso, redirigir al dashboard
       window.location.href = '/dashboard.html';
     } else {
-      alert('Verificación biométrica fallida: ' + resultado.error);
+      Swal.fire('Atención', 'Verificación biométrica fallida: ' + resultado.error, 'info');
     }
   } catch (error) {
     console.error(error);
-    alert(error.message);
+    Swal.fire('Atención', error.message, 'info');
   }
 }
 
@@ -493,3 +497,113 @@ initAuth();
 
 // Por si acaso, también intentar en DOMContentLoaded
 document.addEventListener('DOMContentLoaded', initAuth);
+
+// LOGICA DE 2FA
+function mostrarModal2FA() {
+  Swal.fire({
+    title: 'Autenticación de 2 Pasos',
+    text: 'Abre tu app Google Authenticator e ingresa el código de 6 dígitos.',
+    input: 'text',
+    inputAttributes: {
+      maxlength: 6,
+      autocapitalize: 'off',
+      autocorrect: 'off'
+    },
+    showCancelButton: true,
+    confirmButtonText: 'Verificar',
+    confirmButtonColor: 'var(--gf-pink)',
+    showLoaderOnConfirm: true,
+    preConfirm: (code) => {
+      return fetch('/api/login/2fa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: code })
+      })
+      .then(response => {
+        if (!response.ok) {
+          throw new Error('Código inválido');
+        }
+        return response.json();
+      })
+      .catch(error => {
+        Swal.showValidationMessage(error.message);
+      });
+    },
+    allowOutsideClick: () => !Swal.isLoading()
+  }).then((result) => {
+    if (result.isConfirmed) {
+      window.location.href = '/dashboard.html';
+    } else {
+      // Revertir loading
+      const btn = document.querySelector('#loginForm button[type="submit"]');
+      if (btn) {
+        btn.classList.remove('btn-loading');
+        btn.disabled = false;
+      }
+    }
+  });
+}
+
+// =============================================
+// 2FA SETUP
+// =============================================
+async function vincular2FA() {
+  try {
+    const resp = await fetch('/api/2fa/setup');
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || 'Error al solicitar 2FA');
+    
+    const { value: code } = await Swal.fire({
+      title: 'Seguridad Obligatoria (2FA)',
+      html: `
+        <div style="font-size: 0.9rem;">
+          <p>1. Abre <strong>Google Authenticator</strong> (o Authy).</p>
+          <p>2. Escanea este código QR:</p>
+          <img src="${data.qrCode}" alt="QR Code" class="img-fluid mb-3 border rounded shadow-sm" style="max-width: 200px;">
+          <p>3. Ingresa el código de 6 dígitos para confirmar:</p>
+        </div>
+      `,
+      input: 'text',
+      inputAttributes: {
+        maxlength: 6,
+        autocapitalize: 'off',
+        autocorrect: 'off',
+        style: 'text-align: center; font-size: 1.5rem; letter-spacing: 5px;'
+      },
+      showCancelButton: true,
+      confirmButtonText: 'Vincular y Entrar',
+      confirmButtonColor: 'var(--gf-pink)',
+      cancelButtonText: 'Cancelar',
+      showLoaderOnConfirm: true,
+      preConfirm: (code) => {
+        if (!code || code.length < 6) {
+           Swal.showValidationMessage('Ingresa los 6 dígitos');
+           return false;
+        }
+        return fetch('/api/2fa/verify-setup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: code })
+        })
+        .then(response => {
+          if (!response.ok) throw new Error('Código inválido o incorrecto');
+          return response.json();
+        })
+        .catch(error => {
+          Swal.showValidationMessage(error.message);
+        });
+      },
+      allowOutsideClick: () => !Swal.isLoading()
+    });
+
+    if (code) {
+      Swal.fire('¡Seguridad Activada!', 'Se ha vinculado tu dispositivo. Ingresando al sistema...', 'success').then(() => { window.location.href = '/dashboard.html'; });
+    }
+  } catch (e) {
+    if (typeof Swal !== 'undefined') {
+      Swal.fire('Error', e.message, 'error');
+    } else {
+      Swal.fire('Atención', e.message, 'info');
+    }
+  }
+}

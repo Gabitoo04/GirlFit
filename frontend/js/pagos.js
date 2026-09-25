@@ -42,6 +42,7 @@ async function cargarPagos() {
       if(buscador) buscador.style.display = 'none';
       
       document.getElementById('cliente-view').style.display = 'block';
+      cargarPlanesParaCliente();
     } else {
       const tbody = document.getElementById('tabla-pagos');
       if (!tbody) return;
@@ -62,7 +63,7 @@ async function cargarPagos() {
 
         return `<tr>
           <td>${p.id}</td>
-          <td><strong>${p.usuario_nombre}</strong></td>
+          <td><strong>${(p.Cliente ? p.Cliente.nombre : (p.usuario_nombre || 'Desconocido'))}</strong></td>
           <td>${p.concepto}</td>
           <td class="fw-bold" style="color: var(--gf-pink);">S/. ${Number(p.monto).toFixed(2)}</td>
           <td><span class="badge" style="background-color: ${mc};">${p.metodo_pago}</span></td>
@@ -103,12 +104,12 @@ async function guardarPago(e) {
       if (typeof showToast === 'function') {
         showToast(id ? 'Pago actualizado correctamente' : 'Pago registrado correctamente', 'success');
       } else {
-         alert('Pago guardado correctamente');
+         Swal.fire('Atención', 'Pago guardado correctamente', 'info');
       }
     } else {
       const err = await res.json();
       if (typeof showToast === 'function') { showToast(err.error || 'Error al guardar', 'error'); }
-      else { alert(err.error || 'Error al guardar'); }
+      else { Swal.fire('Atención', err.error || 'Error al guardar', 'info'); }
     }
   } catch (err) { 
      if(typeof showToast === 'function') { showToast('Error de conexión', 'error'); } 
@@ -116,7 +117,17 @@ async function guardarPago(e) {
 }
 
 async function eliminarPago(id) {
-  if (!confirm('¿Eliminar este pago?')) return;
+  const confirmResult = await Swal.fire({
+        title: 'Confirmación',
+        text: '¿Eliminar este pago?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: 'var(--gf-pink)',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Sí, continuar',
+        cancelButtonText: 'Cancelar'
+    });
+    if (!confirmResult.isConfirmed) return;
   try {
     const res = await fetch(`/api/pagos/${id}`, { method: 'DELETE' });
     if (res.ok) {
@@ -372,7 +383,7 @@ window.imprimirComprobante = async function(id) {
           </div>
           <div class="row">
             <span class="label">Cliente:</span>
-            <span class="value">${p.usuario_nombre}</span>
+            <span class="value">${(p.Cliente ? p.Cliente.nombre : (p.usuario_nombre || 'Desconocido'))}</span>
           </div>
           <div class="row">
             <span class="label">Concepto:</span>
@@ -406,3 +417,46 @@ window.imprimirComprobante = async function(id) {
   `);
   ventana.document.close();
 };
+
+
+async function cargarPlanesParaCliente() {
+    try {
+        const res = await fetch('/api/catalogo');
+        const planes = await res.json();
+        const activos = planes.filter(p => p.estado === 'Activo');
+        const grid = document.getElementById('grid-planes-cliente');
+        if (!grid) return;
+        
+        if (activos.length === 0) {
+            grid.innerHTML = '<div class="col-12 text-center text-muted">No hay planes disponibles por el momento.</div>';
+            return;
+        }
+
+        const colors = ['#5b9bd5', 'var(--gf-pink)', '#ddb700', '#28a745'];
+        
+        grid.innerHTML = activos.map((p, index) => {
+            const color = colors[index % colors.length];
+            const textClass = color === '#ddb700' ? 'text-dark' : 'text-white';
+            const beneficios = (p.beneficios || '').split('\n').map(b => 
+                `<li class="mb-3"><i class="fas fa-check me-2" style="color: ${color};"></i> ${b}</li>`
+            ).join('');
+
+            return `<div class="col-md-6 col-xl-3">
+            <div class="card h-100 border-0" style="background: #2a2a2a; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">
+              <div class="card-header border-0 text-center py-4" style="background: ${color}; border-radius: 15px 15px 0 0;">
+                <h4 class="fw-bold mb-0 ${textClass}">${p.nombre}</h4>
+              </div>
+              <div class="card-body text-center py-4 d-flex flex-column">
+                <h2 class="fw-bold display-5 mb-1 text-white">S/. ${parseFloat(p.precio).toFixed(2)}</h2>
+                <ul class="list-unstyled text-start mx-auto mt-4 mb-4" style="color: #bbb;">
+                  ${beneficios}
+                </ul>
+                <button class="btn w-100 fw-bold mt-auto ${textClass}" style="background: ${color}; border-radius: 8px;" onclick="abrirCheckout('${p.nombre}', ${p.precio})">COMPRAR AHORA</button>
+              </div>
+            </div>
+          </div>`;
+        }).join('');
+    } catch(e) {
+        console.error(e);
+    }
+}

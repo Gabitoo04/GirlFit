@@ -1,0 +1,48 @@
+const { pool } = require('../config/db');
+
+class DashboardService {
+  async getStats() {
+    // 1. Usuarios activos
+    const [activos] = await pool.execute('SELECT COUNT(*) as total FROM usuarios WHERE estado = "Activo"');
+    
+    // 2. Ingresos de hoy
+    const [ingresosHoy] = await pool.execute('SELECT COALESCE(SUM(monto), 0) as total FROM pagos WHERE DATE(fecha_pago) = CURDATE() AND estado = "Pagado"');
+    
+    // 3. Perfiles creados
+    const [perfiles] = await pool.execute('SELECT COUNT(*) as total FROM perfiles WHERE estado = "Activo"');
+    
+    // 4. Productos con bajo stock
+    const [bajoStock] = await pool.execute('SELECT COUNT(*) as total FROM productos WHERE stock <= 5 AND estado = "Activo"');
+
+    // 5. Membresías activas
+    const [membresias] = await pool.execute('SELECT COUNT(*) as total FROM membresias WHERE estado = "Activa"');
+
+    // 6. Gráfico: Ingresos de la semana
+    const [ingresosSemana] = await pool.execute(`
+      SELECT DATE(fecha_pago) as fecha, SUM(monto) as total
+      FROM pagos
+      WHERE fecha_pago >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) AND estado = 'Pagado'
+      GROUP BY DATE(fecha_pago)
+      ORDER BY fecha ASC
+    `);
+
+    // 7. Gráfico: Distribución de Perfiles
+    const [distribucionPerfiles] = await pool.execute(`
+      SELECT perfil, COUNT(*) as total
+      FROM usuarios
+      WHERE estado = 'Activo'
+      GROUP BY perfil
+    `);
+
+    return {
+      usuariosActivos: activos[0].total,
+      ingresosHoy: ingresosHoy[0].total,
+      perfilesCreados: perfiles[0].total,
+      productosBajos: bajoStock[0].total,
+      membresiasActivas: membresias[0].total,
+      ingresosSemana: ingresosSemana,
+      distribucionPerfiles: distribucionPerfiles
+    };
+  }
+}
+module.exports = new DashboardService();

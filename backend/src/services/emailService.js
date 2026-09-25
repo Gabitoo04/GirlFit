@@ -1,0 +1,62 @@
+const nodemailer = require('nodemailer');
+require('dotenv').config();
+
+class EmailService {
+  constructor() {
+    this.transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST || 'smtp.gmail.com',
+      port: process.env.SMTP_PORT || 465,
+      secure: true, 
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
+      },
+    });
+  }
+
+  async enviarBienvenida(clienteNombre, clienteCorreo, membresiaTipo, montoPago) {
+    if (!clienteCorreo || !process.env.SMTP_USER || process.env.SMTP_USER === 'tu_correo@gmail.com') {
+      console.log('Envio de correo omitido');
+      return false;
+    }
+
+    const htmlContent = '<div style="font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #ddd; border-radius: 10px; overflow: hidden;">' +
+      '<div style="background-color: #f192b9; padding: 20px; text-align: center;">' +
+        '<h1 style="color: #fff; margin: 0;">¡Bienvenida a GIRL FIT! 💪🏻</h1>' +
+      '</div>' +
+      '<div style="padding: 20px;">' +
+        '<h2 style="color: #333335;">Hola, ' + clienteNombre + '</h2>' +
+        '<p>¡Qué emoción tenerte con nosotras! Te confirmamos que tu inscripción ha sido un éxito.</p>' +
+        '<div style="background-color: #ebe5d9; padding: 15px; border-radius: 8px; margin: 20px 0;">' +
+          '<h3 style="margin-top: 0; color: #333335;">Detalles de tu Plan:</h3>' +
+          '<ul style="list-style-type: none; padding-left: 0;">' +
+            '<li style="margin-bottom: 10px;"><strong>🏆 Membresía:</strong> ' + membresiaTipo + '</li>' +
+            '<li style="margin-bottom: 10px;"><strong>💰 Monto abonado:</strong> S/. ' + montoPago.toFixed(2) + '</li>' +
+          '</ul>' +
+        '</div>' +
+        '<p>Ya puedes acercarte a nuestras instalaciones para empezar tu rutina y registrar tu asistencia con huella dactilar (Biometría).</p>' +
+        '<p>Si tienes alguna consulta, no dudes en escribirnos.</p>' +
+        '<p style="margin-top: 30px;">Con cariño,<br><strong>El equipo de GIRL FIT</strong></p>' +
+      '</div>' +
+      '<div style="background-color: #333335; color: #fff; text-align: center; padding: 10px; font-size: 12px;">' +
+        '© ' + new Date().getFullYear() + ' GIRL FIT - Todos los derechos reservados.' +
+      '</div>' +
+    '</div>';
+
+    try {
+      const info = await this.transporter.sendMail({
+        from: '"GIRL FIT Gym" <' + process.env.SMTP_USER + '>',
+        to: clienteCorreo,
+        subject: "¡Bienvenida a GIRL FIT! Confirmación de inscripción 🎉",
+        html: htmlContent,
+      });
+      console.log("Correo enviado: %s", info.messageId);
+      return true;
+    } catch (error) {
+      console.error("Error al enviar el correo:", error);
+      return false;
+    }
+  }
+}
+
+module.exports = new EmailService();
