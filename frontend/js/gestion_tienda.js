@@ -18,7 +18,7 @@ async function cargarGaleria() {
         }
 
                 container.innerHTML = files.map(f => `
-            <div class="card bg-dark border-secondary p-2 text-center" style="width: 150px; position: relative;">
+            <div class="card border p-2 text-center" style="width: 150px; position: relative;">
                 <button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1" onclick="eliminarLogo('${f}')" style="z-index: 10;"><i class="fas fa-trash"></i></button>
                 <img src="/img/logos/${f}" class="img-fluid rounded mb-2" style="max-height: 80px; object-fit: contain;">
                 <button type="button" class="btn btn-sm btn-outline-primary w-100 mt-auto" onclick="seleccionarLogo('${f}')">Usar como activo</button>
@@ -32,7 +32,17 @@ async function cargarGaleria() {
 
 
 async function eliminarLogo(filename) {
-    if (!confirm('¿Estás seguro de que quieres eliminar este logo de la galería?')) return;
+    const confirmResult = await Swal.fire({
+        title: 'Confirmación',
+        text: '¿Estás seguro de que quieres eliminar este logo de la galería?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: 'var(--gf-pink)',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Sí, continuar',
+        cancelButtonText: 'Cancelar'
+    });
+    if (!confirmResult.isConfirmed) return;
     try {
         const res = await fetch('/api/logos/' + filename, { method: 'DELETE' });
         const data = await res.json();

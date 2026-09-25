@@ -69,7 +69,8 @@ document.addEventListener('DOMContentLoaded', () => {
 async function cargarProductos() {
   try {
     const res = await fetch('/api/productos');
-    const data = await res.json();
+    let data = await res.json();
+      data = data.filter(p => p.estado !== 'Eliminado');
     
     // Si hay error de sesión, intentar de nuevo en medio segundo
     if (data.error === 'No autorizado') {
@@ -153,6 +154,7 @@ function renderizarTiendaCliente(data) {
           <div class="p-3 d-flex flex-column flex-grow-1">
             <span class="badge bg-dark mb-2 align-self-start">${p.presentacion}</span>
             <h5 class="fw-bold mb-1">${p.nombre}</h5>
+              <p class="text-muted mb-0" style="font-size:0.85em;">Stock: ${p.stock} unid.</p>
             <div class="mt-auto pt-3 d-flex justify-content-between align-items-center">
               <div>
                 ${tachado}
@@ -252,19 +254,16 @@ window.procesarPagoCarrito = async function() {
     const sessionData = await resAuth.json();
     const user = sessionData.user;
     
-    const dataPago = {
-      usuario_id: user.id,
-      concepto: 'Compra Tienda: ' + detalle.substring(0, 40),
-      monto: total,
-      metodo_pago: metodo,
-      estado: 'Pagado',
-      comprobante: 'WEB-' + Math.floor(Math.random() * 10000)
-    };
-    
-    const resPago = await fetch('/api/pagos', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(dataPago)
+    const payloadVenta = {
+        usuario_id: user.id,
+        carrito: carrito,
+        metodo_pago: metodo
+      };
+      
+      const resPago = await fetch('/api/ventas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payloadVenta)
     });
     
     if (resPago.ok) {
@@ -330,7 +329,17 @@ async function guardarProducto(e) {
 }
 
 async function eliminarProducto(id) {
-  if (!confirm('¿Eliminar este producto?')) return;
+  const confirmResult = await Swal.fire({
+        title: 'Confirmación',
+        text: '¿Eliminar este producto?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: 'var(--gf-pink)',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Sí, continuar',
+        cancelButtonText: 'Cancelar'
+    });
+    if (!confirmResult.isConfirmed) return;
   try {
     const res = await fetch(`/api/productos/${id}`, { method: 'DELETE' });
     if (res.ok) {
@@ -368,7 +377,13 @@ window.editarProducto = function(id) {
   document.getElementById('prod_estado').value = p.estado;
   
   document.getElementById('prod_imagen_file').value = '';
-  fotosSeleccionadas = [...(p.imagenes || [])];
+  // Parsear correctamente: puede llegar como string JSON o como array
+  let imagenesArr = p.imagenes || [];
+  if (typeof imagenesArr === 'string') {
+    try { imagenesArr = JSON.parse(imagenesArr); } catch(e) { imagenesArr = []; }
+  }
+  if (!Array.isArray(imagenesArr)) imagenesArr = [];
+  fotosSeleccionadas = [...imagenesArr];
   renderizarMiniaturas();
   document.getElementById('modalProductoLabel').textContent = 'Editar Producto';
   new bootstrap.Modal(document.getElementById('modalProducto')).show();

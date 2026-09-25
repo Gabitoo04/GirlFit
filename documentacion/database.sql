@@ -16,7 +16,20 @@ CREATE TABLE IF NOT EXISTS usuarios (
   nombre VARCHAR(100) NOT NULL,
   correo VARCHAR(150) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
-  perfil ENUM('Admin', 'Cliente', 'Entrenadora', 'Recepcionista') NOT NULL DEFAULT 'Cliente',
+  perfil ENUM('Admin', 'Entrenadora', 'Recepcionista') NOT NULL DEFAULT 'Recepcionista',
+  estado ENUM('Activo', 'Inactivo', 'Eliminado') NOT NULL DEFAULT 'Activo',
+  fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+
+-- TABLA: clientes (Módulo CRM)
+CREATE TABLE IF NOT EXISTS clientes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  documento VARCHAR(20) UNIQUE,
+  nombre VARCHAR(150) NOT NULL,
+  telefono VARCHAR(20),
+  correo VARCHAR(150) UNIQUE,
+  direccion VARCHAR(255),
   estado ENUM('Activo', 'Inactivo', 'Eliminado') NOT NULL DEFAULT 'Activo',
   fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
@@ -55,7 +68,7 @@ CREATE TABLE IF NOT EXISTS rutinas (
 -- TABLA: membresias
 CREATE TABLE IF NOT EXISTS membresias (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  usuario_id INT NOT NULL,
+  cliente_id INT NOT NULL,
   tipo ENUM('Plan interdiario', 'Mensualidad', 'Plan 2 meses', 'Plan 3 meses') NOT NULL DEFAULT 'Mensualidad',
   precio DECIMAL(10,2) NOT NULL DEFAULT 0.00,
   fecha_inicio DATE NOT NULL,
@@ -63,13 +76,13 @@ CREATE TABLE IF NOT EXISTS membresias (
   estado ENUM('Activa', 'Vencida', 'Cancelada') NOT NULL DEFAULT 'Activa',
   observaciones TEXT,
   fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- TABLA: pagos
 CREATE TABLE IF NOT EXISTS pagos (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  usuario_id INT NOT NULL,
+  cliente_id INT NOT NULL,
   membresia_id INT,
   concepto VARCHAR(200) NOT NULL,
   monto DECIMAL(10,2) NOT NULL DEFAULT 0.00,
@@ -77,48 +90,83 @@ CREATE TABLE IF NOT EXISTS pagos (
   estado ENUM('Pagado', 'Pendiente', 'Cancelado') NOT NULL DEFAULT 'Pagado',
   comprobante VARCHAR(100),
   fecha_pago DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE,
   FOREIGN KEY (membresia_id) REFERENCES membresias(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+
+-- TABLA: ventas
+CREATE TABLE IF NOT EXISTS ventas (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  cliente_id INT NOT NULL,
+  pago_id INT,
+  total DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  fecha_venta DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE,
+  FOREIGN KEY (pago_id) REFERENCES pagos(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- TABLA: ventas_detalle
+CREATE TABLE IF NOT EXISTS ventas_detalle (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  venta_id INT NOT NULL,
+  producto_id INT NOT NULL,
+  cantidad INT NOT NULL,
+  precio_unitario DECIMAL(10,2) NOT NULL,
+  subtotal DECIMAL(10,2) NOT NULL,
+  FOREIGN KEY (venta_id) REFERENCES ventas(id) ON DELETE CASCADE,
+  FOREIGN KEY (producto_id) REFERENCES productos(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- TABLA: asistencias
+CREATE TABLE IF NOT EXISTS asistencias (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  cliente_id INT NOT NULL,
+  fecha_hora DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  metodo_ingreso ENUM('Manual', 'Biometrico') NOT NULL DEFAULT 'Biometrico',
+  estado ENUM('Aprobado', 'Denegado') NOT NULL DEFAULT 'Aprobado',
+  notas VARCHAR(255),
+  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- TABLA: codigos_recuperacion
 CREATE TABLE IF NOT EXISTS codigos_recuperacion (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  usuario_id INT NOT NULL,
+  cliente_id INT NOT NULL,
   codigo VARCHAR(6) NOT NULL,
   expira_en DATETIME NOT NULL,
   usado TINYINT(1) NOT NULL DEFAULT 0,
   creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- TABLA: log_ingresos
 CREATE TABLE IF NOT EXISTS log_ingresos (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  usuario_id INT NOT NULL,
+  cliente_id INT NOT NULL,
   fecha_ingreso DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- TABLA: credenciales_biometricas
 CREATE TABLE IF NOT EXISTS credenciales_biometricas (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  usuario_id INT NOT NULL,
+  cliente_id INT NOT NULL,
   credential_id TEXT NOT NULL,
   public_key TEXT NOT NULL,
   counter INT NOT NULL DEFAULT 0,
   transports VARCHAR(100),
-  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- TABLA: bitacora
 CREATE TABLE IF NOT EXISTS bitacora (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  usuario_id INT,
+  cliente_id INT,
   accion VARCHAR(50) NOT NULL,
   descripcion TEXT,
   fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
+  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- =============================================

@@ -35,31 +35,46 @@ async function verificarYAplicarPermisos() {
       nameDisplays.forEach(el => el.textContent = data.user.nombre);
       profileDisplays.forEach(el => el.textContent = data.user.perfil);
 
-      // Handle Sidebar visibility
-      const links = document.querySelectorAll('.sidebar a');
-      links.forEach(link => {
-        const href = link.getAttribute('href')?.toLowerCase() || '';
-        if (href === '#' || link.classList.contains('logo-link')) return;
-
-        if (perfil === 'cliente' || perfil === 'usuario') {
-           // Ocultar admin links para clientes
-           if (href.includes('usuarios') || href.includes('perfiles') || href.includes('dashboard')) {
-               link.style.display = 'none';
+      // Handle Sidebar visibility using Database Opciones
+      if (perfil === 'admin') {
+        // Admin ve todo
+      } else if (data.user.opciones && Array.isArray(data.user.opciones)) {
+        const links = document.querySelectorAll('.sidebar a');
+        
+        // Let's also hide the category headers (Administración, Ventas, etc) if they have no visible links
+        const headers = document.querySelectorAll('.sidebar .text-uppercase');
+        
+        links.forEach(link => {
+          const href = link.getAttribute('href');
+          if (!href) return;
+          
+          // Always allow these
+          if (href === '#' || href.includes('index.html') || href === 'login.html' || link.classList.contains('logo-link')) return;
+          
+          // Check against allowed routes
+          const isAllowed = data.user.opciones.some(ruta => href.includes(ruta));
+          if (!isAllowed) {
+            link.style.display = 'none';
+          } else {
+            link.style.display = 'block';
+          }
+        });
+        
+        headers.forEach(header => {
+           let next = header.nextElementSibling;
+           let hasVisibleLink = false;
+           while(next && !next.classList.contains('text-uppercase')) {
+             if (next.tagName === 'A' && next.style.display !== 'none') {
+                hasVisibleLink = true;
+                break;
+             }
+             next = next.nextElementSibling;
            }
-           // Asegurar que productos sí se vea
-           if (href.includes('productos')) {
-               link.style.display = 'block';
+           if (!hasVisibleLink) {
+             header.style.display = 'none';
            }
-        } else if (perfil === 'entrenadora' || perfil === 'entrenador') {
-           if (href.includes('perfiles') || href.includes('productos')) {
-               link.style.display = 'none';
-           }
-        } else if (perfil === 'recepcionista') {
-           if (href.includes('perfiles') || href.includes('rutinas')) {
-               link.style.display = 'none';
-           }
-        }
-      });
+        });
+      }
 
       // Expulsar si intenta entrar a una URL no permitida (Dashboard o Modulos Admin)
       const currentPage = window.location.pathname.toLowerCase();
@@ -188,43 +203,6 @@ function updateThemeButton(isDark) {
 }
 
 
-// =============================================
-// SISTEMA DE TOASTS (Notificaciones)
-// =============================================
-function showToast(message, type = 'success') {
-  let container = document.getElementById('toast-container');
-  if (!container) {
-    container = document.createElement('div');
-    container.id = 'toast-container';
-    container.style.cssText = 'position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:10px;';
-    document.body.appendChild(container);
-  }
-
-  const colors = {
-    success: { bg: '#f192b9', icon: 'fa-check-circle', color: '#333' },
-    error: { bg: '#dc3545', icon: 'fa-times-circle', color: '#fff' },
-    warning: { bg: '#f5d03a', icon: 'fa-exclamation-circle', color: '#333' },
-    info: { bg: '#333335', icon: 'fa-info-circle', color: '#fff' }
-  };
-  const c = colors[type] || colors.info;
-
-  const toast = document.createElement('div');
-  toast.style.cssText = `background:${c.bg};color:${c.color};padding:12px 18px;border-radius:10px;font-weight:600;font-size:0.9rem;font-family:'Montserrat',sans-serif;box-shadow:0 4px 15px rgba(0,0,0,0.2);display:flex;align-items:center;gap:10px;min-width:250px;max-width:350px;opacity:0;transform:translateX(50px);transition:all 0.3s ease;`;
-  toast.innerHTML = `<i class="fas ${c.icon}"></i><span>${message}</span>`;
-
-  container.appendChild(toast);
-
-  requestAnimationFrame(() => {
-    toast.style.opacity = '1';
-    toast.style.transform = 'translateX(0)';
-  });
-
-  setTimeout(() => {
-    toast.style.opacity = '0';
-    toast.style.transform = 'translateX(50px)';
-    setTimeout(() => toast.remove(), 350);
-  }, 3500);
-}
 
 // =============================================
 // FILTRO DE TABLA EN TIEMPO REAL
@@ -300,3 +278,36 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
+
+function toggleSidebar() {
+  const sb = document.querySelector('.sidebar');
+  if(sb) {
+    sb.classList.toggle('collapsed');
+    localStorage.setItem('girlfit_sidebar_collapsed', sb.classList.contains('collapsed'));
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  if(localStorage.getItem('girlfit_sidebar_collapsed') === 'true') {
+    const sb = document.querySelector('.sidebar');
+    if(sb) sb.classList.add('collapsed');
+  }
+});
+
+
+// =============================================
+// SWEETALERT2 TOAST WRAPPER
+// =============================================
+function showToast(message, type) {
+  const iconMap = { success: 'success', error: 'error', warning: 'warning', info: 'info' };
+  Swal.fire({
+    toast: true,
+    position: 'top-end',
+    icon: iconMap[type] || 'info',
+    title: message,
+    showConfirmButton: false,
+    timer: 3000,
+    timerProgressBar: true,
+    customClass: { popup: 'swal2-girlfit-toast' }
+  });
+}

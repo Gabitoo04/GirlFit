@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function cargarUsuariosSelect(selectId) {
   try {
-    const res = await fetch('/api/usuarios');
+    const res = await fetch('/api/clientes');
     const data = await res.json();
     const select = document.getElementById(selectId);
     if (!select) return;
@@ -62,7 +62,7 @@ async function cargarMembresias() {
         const m = data[0]; // La primera es la más reciente
         document.getElementById('vip-tipo').textContent = m.tipo;
         document.getElementById('vip-estado').textContent = m.estado.toUpperCase();
-        document.getElementById('vip-nombre').textContent = m.usuario_nombre;
+        document.getElementById('vip-nombre').textContent = (m.Cliente ? m.Cliente.nombre : (m.usuario_nombre || 'Desconocido'));
         
         const fInicio = new Date(m.fecha_inicio).toLocaleDateString('es-PE');
         const fFin = new Date(m.fecha_vencimiento).toLocaleDateString('es-PE');
@@ -94,7 +94,7 @@ async function cargarMembresias() {
 
       return `<tr>
         <td>${m.id}</td>
-        <td><strong>${m.usuario_nombre}</strong><br><small class="text-muted">${m.usuario_correo || ''}</small></td>
+        <td><strong>${(m.Cliente ? m.Cliente.nombre : (m.usuario_nombre || 'Desconocido'))}</strong><br><small class="text-muted">${(m.Cliente ? m.Cliente.correo : (m.usuario_correo || '')) || ''}</small></td>
         <td><span class="badge" style="background-color: var(--gf-pink); color: #333;">${m.tipo}</span></td>
         <td>S/. ${Number(m.precio).toFixed(2)}</td>
         <td>${inicio}</td>
@@ -164,12 +164,12 @@ async function guardarMembresia(e) {
       if(typeof showToast === 'function') {
         showToast(id ? 'Membresía actualizada correctamente' : 'Membresía creada correctamente', 'success');
       } else {
-        alert('Membresía guardada correctamente');
+        Swal.fire('Atención', 'Membresía guardada correctamente', 'info');
       }
     } else {
       const err = await res.json();
       if(typeof showToast === 'function') { showToast(err.error || 'Error al guardar', 'error'); }
-      else { alert(err.error || 'Error al guardar'); }
+      else { Swal.fire('Atención', err.error || 'Error al guardar', 'info'); }
     }
   } catch (err) { 
     if(typeof showToast === 'function') { showToast('Error de conexión', 'error'); }
@@ -177,7 +177,17 @@ async function guardarMembresia(e) {
 }
 
 async function eliminarMembresia(id) {
-  if (!confirm('¿Eliminar esta membresía?')) return;
+  const confirmResult = await Swal.fire({
+        title: 'Confirmación',
+        text: '¿Eliminar esta membresía?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: 'var(--gf-pink)',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Sí, continuar',
+        cancelButtonText: 'Cancelar'
+    });
+    if (!confirmResult.isConfirmed) return;
   try {
     const res = await fetch(`/api/membresias/${id}`, { method: 'DELETE' });
     if (res.ok) {
@@ -241,15 +251,15 @@ async function cargarCatalogo() {
       const beneficiosHtml = (plan.beneficios || '').split('\n').map(b => `<li class="small"><i class="fas fa-check text-success me-1"></i> ${b}</li>`).join('');
       return `
       <div class="col-md-6 mb-3">
-        <div class="card bg-dark border-secondary h-100 shadow-sm">
+        <div class="card h-100 shadow-sm border">
           <div class="card-body">
-            <h5 class="card-title fw-bold text-white">
+            <h5 class="card-title fw-bold text-dark">
               ${plan.nombre} 
               ${plan.estado === 'Inactivo' ? '<span class="badge bg-danger fs-6 ms-2">Inactivo</span>' : ''}
             </h5>
-            <h4 class="text-white mb-3" style="color: var(--gf-pink) !important;">S/. ${parseFloat(plan.precio).toFixed(2)}</h4>
+            <h4 class="mb-3" style="color: var(--gf-pink) !important; font-weight: bold;">S/. ${parseFloat(plan.precio).toFixed(2)}</h4>
             <span class="badge bg-secondary mb-2">${plan.duracion_dias} Días</span>
-            <ul class="list-unstyled text-light mt-2 mb-3">
+            <ul class="list-unstyled text-dark mt-2 mb-3">
               ${beneficiosHtml}
             </ul>
             <button class="btn btn-sm btn-gym text-white fw-bold w-100" onclick="editarPlan(${plan.id})">
@@ -321,7 +331,7 @@ document.addEventListener('DOMContentLoaded', () => {
           cargarCatalogo(); // Recargar grid
           showToast('Plan actualizado', 'success');
         } else {
-          alert('Error guardando plan');
+          Swal.fire('Atención', 'Error guardando plan', 'info');
         }
       } catch (err) { console.error(err); }
     });

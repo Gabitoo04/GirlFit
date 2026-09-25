@@ -2,7 +2,7 @@
 // =============================================
 async function loadDashboard() {
   try {
-    const response = await fetch('/api/dashboard-stats');
+    const response = await fetch('/api/dashboard/stats');
     const data = await response.json();
 
     if (response.ok && data.success) {
@@ -40,65 +40,84 @@ async function loadDashboard() {
 function renderChartIngresos(ingresosSemana) {
   const ctx = document.getElementById('chartIngresos').getContext('2d');
 
-  // Si no hay datos, mostrar días de la semana vacíos
-  const labels = ingresosSemana.length > 0
-    ? ingresosSemana.map(d => d.dia)
-    : ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-  const valores = ingresosSemana.length > 0
-    ? ingresosSemana.map(d => d.total)
-    : [0, 0, 0, 0, 0, 0, 0];
+  // El backend devuelve { fecha: "2026-09-25", total: 402 }
+  // Generamos los últimos 7 días y cruzamos con los datos reales
+  const ultimos7 = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const isoDate = d.toISOString().split('T')[0];
+    const label = d.toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric' });
+    ultimos7.push({ isoDate, label });
+  }
+
+  // Mapear datos del backend por fecha
+  const dataMap = {};
+  (ingresosSemana || []).forEach(row => {
+    const fecha = row.fecha instanceof Date
+      ? row.fecha.toISOString().split('T')[0]
+      : String(row.fecha).split('T')[0];
+    dataMap[fecha] = parseFloat(row.total) || 0;
+  });
+
+  const labels = ultimos7.map(d => d.label);
+  const valores = ultimos7.map(d => dataMap[d.isoDate] || 0);
 
   // Crear un gradiente sutil para el fondo de la línea
   const gradient = ctx.createLinearGradient(0, 0, 0, 300);
-  gradient.addColorStop(0, 'rgba(241, 146, 185, 0.5)'); // Rosa GirlFit
+  gradient.addColorStop(0, 'rgba(241, 146, 185, 0.4)');
   gradient.addColorStop(1, 'rgba(241, 146, 185, 0.0)');
 
-  if (!Chart.getChart(ctx.canvas)) {
-    new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: labels,
-        datasets: [{
-          label: 'Ingresos ($)',
-          data: valores,
-          backgroundColor: gradient,
-          borderColor: '#f192b9',
-          borderWidth: 3,
-          pointBackgroundColor: '#ffffff',
-          pointBorderColor: '#f192b9',
-          pointBorderWidth: 2,
-          pointRadius: 4,
-          pointHoverRadius: 6,
-          fill: true,
-          tension: 0.4 // Hace la línea curva/suave
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false }
-        },
-        scales: {
-          y: {
-            beginAtZero: true,
-            ticks: { stepSize: 1, font: { weight: 'bold' } },
-            grid: { color: 'rgba(255,255,255,0.1)' }
-          },
-          x: {
-            ticks: { font: { weight: 'bold' } },
-            grid: { display: false }
+  if (Chart.getChart(ctx.canvas)) {
+    Chart.getChart(ctx.canvas).destroy();
+  }
+
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'S/. Ingresos',
+        data: valores,
+        backgroundColor: gradient,
+        borderColor: '#f192b9',
+        borderWidth: 3,
+        pointBackgroundColor: '#ffffff',
+        pointBorderColor: '#f192b9',
+        pointBorderWidth: 2,
+        pointRadius: 5,
+        pointHoverRadius: 7,
+        fill: true,
+        tension: 0.4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => 'S/. ' + ctx.parsed.y.toFixed(2)
           }
         }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            font: { weight: 'bold' },
+            callback: v => 'S/.' + v
+          },
+          grid: { color: 'rgba(0,0,0,0.06)' }
+        },
+        x: {
+          ticks: { font: { weight: 'bold', size: 11 } },
+          grid: { display: false }
+        }
       }
-    });
-  } else {
-    // Actualizar datos
-    const chart = Chart.getChart(ctx.canvas);
-    chart.data.labels = labels;
-    chart.data.datasets[0].data = valores;
-    chart.update();
-  }
+    }
+  });
 }
 
 // =============================================

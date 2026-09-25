@@ -1,0 +1,16 @@
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/database');
+
+const Producto = sequelize.define('Producto', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  nombre: { type: DataTypes.STRING(150), allowNull: false },
+  presentacion: { type: DataTypes.STRING(150) },
+  categoria: { type: DataTypes.ENUM('Suplementos', 'Ropa Deportiva', 'Accesorios', 'Bebidas', 'Snacks', 'Otro'), defaultValue: 'Suplementos' },
+  precio: { type: DataTypes.DECIMAL(10, 2), defaultValue: 0.00 },
+  stock: { type: DataTypes.INTEGER, defaultValue: 0 },
+  estado: { type: DataTypes.ENUM('Activo', 'Inactivo', 'Eliminado'), defaultValue: 'Activo' },
+  imagen: { type: DataTypes.TEXT, allowNull: true },
+  imagenes: { type: DataTypes.JSON, allowNull: true }
+}, { tableName: 'productos', timestamps: false });
+
+module.exports = Producto;

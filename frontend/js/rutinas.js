@@ -249,7 +249,8 @@ window.abrirModalCrearRutina = function() {
 async function cargarRutinas() {
     try {
         const res = await fetch('/api/rutinas');
-        const data = await res.json();
+        let data = await res.json();
+      data = data.filter(r => r.estado !== 'Eliminada');
         const container = document.getElementById('grid-rutinas');
         if (!container) return;
         
@@ -433,7 +434,17 @@ window.editarRutina = function(id) {
 }
 
 window.eliminarRutina = async function(id) {
-    if(!confirm('¿Estás seguro de eliminar esta rutina?')) return;
+    const confirmResult = await Swal.fire({
+        title: 'Confirmación',
+        text: '¿Estás seguro de eliminar esta rutina?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: 'var(--gf-pink)',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Sí, continuar',
+        cancelButtonText: 'Cancelar'
+    });
+    if (!confirmResult.isConfirmed) return;
     try {
         const res = await fetch(`/api/rutinas/${id}`, { method: 'DELETE' });
         if(res.ok) {
