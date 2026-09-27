@@ -2,7 +2,16 @@ const clienteRepository = require('../repositories/clienteRepository');
 
 class ClienteService {
   async obtenerClientes() {
-    return await clienteRepository.findAll();
+    const clientes = await clienteRepository.findAll();
+    const { pool } = require('../config/db');
+    const [counts] = await pool.execute('SELECT cliente_id, COUNT(*) as c FROM patrones_faciales GROUP BY cliente_id');
+    const map = {};
+    counts.forEach(r => map[r.cliente_id] = r.c);
+    return clientes.map(c => {
+      const cl = c.toJSON();
+      cl.patrones_count = map[cl.id] || 0;
+      return cl;
+    });
   }
 
   async crearCliente(data, usuarioSesionId) {

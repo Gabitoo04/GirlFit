@@ -24,17 +24,19 @@
     <a href="/paginaweb/pages/index.html" target="_blank" class="text-info fw-bold mb-2"><i class="fas fa-globe me-2"></i> Ver Web</a>
     
     <a href="dashboard.html" class=""><i class="fas fa-tachometer-alt me-2"></i> Dashboard</a>
+    <a href="asistencia_live.html" class=""><i class="fas fa-camera me-2"></i> Asistencia Facial</a>
     
-    <div class="mt-4 mb-2 ms-4 text-uppercase text-light" style="font-size: 0.70rem; font-weight: 700; letter-spacing: 0.8px;">Administraci&oacute;n</div>
+    <div class="mt-4 mb-2 ms-4 text-uppercase text-light" style="font-size: 0.70rem; font-weight: 700; letter-spacing: 0.8px;">Administración</div>
     <a href="usuarios.html" class=""><i class="fas fa-users me-2"></i> Usuarios</a>
-      <a href="clientes.html"><i class="fas fa-user-friends me-2"></i> Clientes</a>
-      <a href="inscripcion.html"><i class="fas fa-file-signature me-2"></i> Inscripci&oacute;n R&aacute;pida</a>
-      <a href="asistencias.html"><i class="fas fa-clipboard-check me-2"></i> Asistencias</a>
+    <a href="clientes.html" class=""><i class="fas fa-user-friends me-2"></i> Clientes</a>
+    <a href="inscripcion.html" class=""><i class="fas fa-file-signature me-2"></i> Inscripción</a>
+    <a href="asistencias.html" class=""><i class="fas fa-clipboard-check me-2"></i> Asistencias</a>
+
     <a href="perfiles.html" class=""><i class="fas fa-id-badge me-2"></i> Perfiles</a>
     <a href="gestion_tienda.html" class="active"><i class="fas fa-store me-2"></i> Gestión de Tienda</a>
     
     <div class="mt-4 mb-2 ms-4 text-uppercase text-light" style="font-size: 0.70rem; font-weight: 700; letter-spacing: 0.8px;">Ventas y Clientes</div>
-    <a href="membresias.html" class=""><i class="fas fa-id-card me-2"></i> Membres&iacute;as</a>
+    <a href="membresias.html" class=""><i class="fas fa-id-card me-2"></i> Membresías</a>
     <a href="pagos.html" class=""><i class="fas fa-money-bill-wave me-2"></i> Pagos</a>
     <a href="historial_ventas.html" class=""><i class="fas fa-receipt me-2"></i> Historial Ventas</a>
     
@@ -45,21 +47,9 @@
     <div class="mt-5 mb-2 ms-4 text-uppercase text-light" style="font-size: 0.70rem; font-weight: 700; letter-spacing: 0.8px;">Sistema</div>
     <div style="margin-top: 10px;">
       <a href="configuracion.html" class=""><i class="fas fa-cog me-2"></i> Configuración</a>
-      <a href="javascript:void(0);" onclick="handleLogout()"><i class="fas fa-sign-out-alt me-2"></i> Cerrar Sesi&oacute;n</a>
+      <a href="#" onclick="handleLogout(); return false;"><i class="fas fa-sign-out-alt me-2"></i> Cerrar Sesión</a>
     </div>
   </div>
-
-    
-    <!-- Anti-Flicker Script for Sidebar -->
-    <script>
-      (function(){
-        const savedScroll = sessionStorage.getItem('sidebarScrollTop');
-        const sidebar = document.querySelector('.sidebar');
-        if (sidebar && savedScroll) {
-          sidebar.scrollTop = parseInt(savedScroll, 10);
-        }
-      })();
-    </script>
 
   <div class="content p-4 w-100">
     <div class="d-flex justify-content-between align-items-center mb-4">

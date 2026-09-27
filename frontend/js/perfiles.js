@@ -16,7 +16,7 @@ async function cargarOpcionesGlobales() {
   }
 }
 
-function renderizarCheckboxesOpciones(opcionesSeleccionadas = []) {
+function renderizarCheckboxesOpciones(opcionesSeleccionadas = [], isAdmin = false) {
   const container = document.getElementById('modulos-container-permisos');
   if (!container) return;
   
@@ -28,10 +28,11 @@ function renderizarCheckboxesOpciones(opcionesSeleccionadas = []) {
   container.innerHTML = todasLasOpciones.map(opc => {
     // opcionesSeleccionadas es un arreglo de objetos de opciones devueltas por la BD, o un array vacio si es nuevo
     const estaSeleccionado = opcionesSeleccionadas.some(os => os.id === opc.id);
+    const disableAttr = isAdmin ? 'disabled' : '';
     return `
       <div class="col-6 mb-2">
         <div class="form-check">
-          <input class="form-check-input chk-modulo" type="checkbox" id="chk-opc-${opc.id}" value="${opc.id}" ${estaSeleccionado ? 'checked' : ''}>
+          <input class="form-check-input chk-modulo" type="checkbox" id="chk-opc-${opc.id}" value="${opc.id}" ${estaSeleccionado ? 'checked' : ''} ${disableAttr}>
           <label class="form-check-label" for="chk-opc-${opc.id}">
             <i class="${opc.icono} me-1"></i> ${opc.nombre}
           </label>
@@ -180,8 +181,20 @@ window.abrirModalPermisos = function(id) {
   document.getElementById('permisos_perfil_id').value = id;
   document.getElementById('modalPermisosLabel').innerHTML = `<i class="fas fa-key text-warning me-2"></i> Permisos: ${perfil.nombre}`;
   
-  renderizarCheckboxesOpciones(perfil.opciones || []);
+  const isAdmin = perfil.nombre === 'Admin';
+  renderizarCheckboxesOpciones(perfil.opciones || [], isAdmin);
   
+  // Bloquear botón de guardar si es Admin
+  const btnGuardar = document.querySelector('#formPermisos button[type="submit"]');
+  if(btnGuardar) {
+    btnGuardar.disabled = isAdmin;
+    if(isAdmin) {
+      btnGuardar.textContent = "Bloqueado";
+    } else {
+      btnGuardar.textContent = "Guardar Permisos";
+    }
+  }
+
   const myModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPermisos'));
   
     myModal.show();

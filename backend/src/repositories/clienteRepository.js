@@ -2,7 +2,11 @@ const { Cliente } = require('../models');
 
 class ClienteRepository {
   async findAll() {
+    const { Op } = require('sequelize');
     return await Cliente.findAll({
+      where: {
+        estado: { [Op.ne]: 'Eliminado' }
+      },
       order: [['id', 'DESC']]
     });
   }

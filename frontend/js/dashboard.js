@@ -11,19 +11,33 @@ async function loadDashboard() {
       // Actualizar tarjetas con datos reales
       
       // Actualizar tarjetas con datos reales y quitar skeleton
-      ['stat-usuarios', 'stat-ingresos', 'stat-perfiles', 'stat-productos'].forEach(id => {
+      ['stat-usuarios', 'stat-ingresos', 'stat-clientes', 'stat-productos'].forEach(id => {
         const el = document.getElementById(id);
         if(el) el.classList.remove('skeleton');
       });
       document.getElementById('stat-usuarios').textContent = stats.usuariosActivos;
 
       document.getElementById('stat-ingresos').textContent = 'S/. ' + Number(stats.ingresosHoy).toFixed(2);
-      document.getElementById('stat-perfiles').textContent = stats.perfilesCreados;
+      document.getElementById('stat-clientes').textContent = stats.clientesActivos;
       document.getElementById('stat-productos').textContent = stats.productosBajos;
 
       // Renderizar gráficos
       renderChartIngresos(stats.ingresosSemana);
-      renderChartPerfiles(stats.distribucionPerfiles);
+      // Llenar tabla de nuevos clientes
+      const tbody = document.getElementById('tabla-nuevos-clientes');
+      if(stats.nuevosClientes && stats.nuevosClientes.length > 0) {
+        tbody.innerHTML = stats.nuevosClientes.map(c => {
+          const fecha = new Date(c.fecha_registro).toLocaleDateString('es-PE');
+          const badgeClass = c.estado === 'Activo' ? 'bg-success' : 'bg-danger';
+          return `<tr>
+            <td class="fw-bold">${c.nombre}</td>
+            <td class="text-muted" style="font-size:0.85rem">${fecha}</td>
+            <td><span class="badge ${badgeClass}">${c.estado}</span></td>
+          </tr>`;
+        }).join('');
+      } else {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">No hay clientes recientes</td></tr>';
+      }
 
     } else {
       console.error('Error al cargar estadísticas:', data.error);

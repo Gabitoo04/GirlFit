@@ -169,6 +169,26 @@ CREATE TABLE IF NOT EXISTS bitacora (
   FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+
+-- TABLA: patrones_faciales
+CREATE TABLE IF NOT EXISTS patrones_faciales (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  usuario_id INT NOT NULL,
+  descriptor_json TEXT NOT NULL,
+  fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- TABLA: asistencias
+CREATE TABLE IF NOT EXISTS asistencias (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  usuario_id INT NOT NULL,
+  fecha_hora DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  estado ENUM('Ingreso Exitoso', 'Denegado por Membresia') NOT NULL DEFAULT 'Ingreso Exitoso',
+  observaciones VARCHAR(255),
+  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 -- =============================================
 -- DATOS INICIALES
 -- =============================================
