@@ -75,9 +75,7 @@ async function guardarUsuario(e) {
     if (res.ok) {
       bootstrap.Modal.getInstance(document.getElementById('modalUsuario')).hide();
       cargarUsuarios();
-    } else {
-      showToast('Error al guardar', 'error');
-    }
+    } else { const responseData = await res.json(); showToast(responseData.error || 'Error al guardar', 'error'); }
   } catch (err) { console.error(err); }
 }
 

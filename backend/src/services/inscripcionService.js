@@ -69,7 +69,22 @@ class InscripcionService {
         estado: 'Pagado'
       }, { transaction: t });
 
+      
+      // --- IA FACIAL: Guardar Patrones ---
+      if (data.patrones_faciales && data.patrones_faciales.length > 0) {
+        for (const descriptor of data.patrones_faciales) {
+           await sequelize.query(
+             'INSERT INTO patrones_faciales (cliente_id, descriptor_json) VALUES (?, ?)',
+             {
+               replacements: [nuevoCliente.id, JSON.stringify(descriptor)],
+               transaction: t
+             }
+           );
+        }
+      }
+      // -----------------------------------
       await t.commit();
+
       
       emailService.enviarBienvenida(
         nuevoCliente.nombre, 

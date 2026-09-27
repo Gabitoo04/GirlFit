@@ -125,11 +125,11 @@ async function cargarAsistenciasHoy() {
             return `
                 <tr class="align-middle">
                     <td>${a.id || '-'}</td>
-                    <td>${a.Cliente ? a.Cliente.nombre : (a.cliente || a.nombre_cliente || '-')}</td>
-                    <td>${a.metodo_ingreso || a.metodo || '-'}</td>
+                    <td>${a.Cliente ? a.Cliente.nombre : (a.nombre || a.cliente || a.nombre_cliente || '-')}</td>
+                    <td>${a.metodo_ingreso || a.metodo || 'Facial / Automático'}</td>
                     <td><span class="badge ${badgeClase}">${a.estado || '-'}</span></td>
                     <td>${fechaFormateada || '-'}</td>
-                    <td>${a.notas || ''}</td>
+                    <td>${a.notas || a.observaciones || ''}</td>
                 </tr>
             `;
         }).join('');

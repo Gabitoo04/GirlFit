@@ -9,7 +9,7 @@ class DashboardService {
     const [ingresosHoy] = await pool.execute('SELECT COALESCE(SUM(monto), 0) as total FROM pagos WHERE DATE(fecha_pago) = CURDATE() AND estado = "Pagado"');
     
     // 3. Perfiles creados
-    const [perfiles] = await pool.execute('SELECT COUNT(*) as total FROM perfiles WHERE estado = "Activo"');
+    const [clientes] = await pool.execute('SELECT COUNT(*) as total FROM clientes WHERE estado = "Activo"');
     
     // 4. Productos con bajo stock
     const [bajoStock] = await pool.execute('SELECT COUNT(*) as total FROM productos WHERE stock <= 5 AND estado = "Activo"');
@@ -26,6 +26,14 @@ class DashboardService {
       ORDER BY fecha ASC
     `);
 
+    // 8. Nuevos Clientes
+    const [nuevosClientes] = await pool.execute(`
+      SELECT id, nombre, fecha_registro, estado
+      FROM clientes
+      ORDER BY id DESC
+      LIMIT 5
+    `);
+
     // 7. Gráfico: Distribución de Perfiles
     const [distribucionPerfiles] = await pool.execute(`
       SELECT perfil, COUNT(*) as total
@@ -37,7 +45,8 @@ class DashboardService {
     return {
       usuariosActivos: activos[0].total,
       ingresosHoy: ingresosHoy[0].total,
-      perfilesCreados: perfiles[0].total,
+      clientesActivos: clientes[0].total,
+      nuevosClientes: nuevosClientes,
       productosBajos: bajoStock[0].total,
       membresiasActivas: membresias[0].total,
       ingresosSemana: ingresosSemana,

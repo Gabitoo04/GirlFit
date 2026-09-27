@@ -13,7 +13,7 @@ async function verificarYAplicarPermisos() {
     const data = await res.json();
     
     if (!data.loggedIn && !isLoginPage) {
-      window.location.replace('login.html');
+      window.location.href = '/login.html';
       return;
     }
     

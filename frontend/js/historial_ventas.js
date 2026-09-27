@@ -66,13 +66,13 @@ function renderizarVentas(data) {
 
     const cardHeader = document.createElement('div');
     cardHeader.className = 'd-flex align-items-center justify-content-between px-4 py-3';
-    cardHeader.style.background = 'linear-gradient(135deg, #fff5f8 0%, #fce4ef 100%)';
+    cardHeader.style.background = 'linear-gradient(135deg, #dee2e6 0%, #d1d4d7 100%)';
     cardHeader.style.borderBottom = '1px solid #dee2e6';
     cardHeader.innerHTML = `
       <div class="d-flex align-items-center gap-2">
-        <i class="far fa-calendar-alt" style="color: var(--gf-pink);"></i>
-        <span class="fw-bold" style="color: var(--gf-pink); font-size: 1rem;">${escapeHtml(mesYear)}</span>
-        <span class="badge rounded-pill ms-2" style="background-color: var(--gf-pink); color: #fff; font-size: 0.75rem;">${ventas.length} transacciones</span>
+        <i class="far fa-calendar-alt" style="color: #495057;"></i>
+        <span class="fw-bold" style="color: #495057; font-size: 1rem;">${escapeHtml(mesYear)}</span>
+        <span class="badge rounded-pill ms-2" style="background-color: #6c757d; color: #fff; font-size: 0.75rem;">${ventas.length} transacciones</span>
       </div>
       <div class="fw-bold" style="color: #28a745; font-size: 0.95rem;">
         <i class="fas fa-check-circle me-1"></i>Total: S/. ${totalMes.toFixed(2)}
@@ -90,16 +90,16 @@ function renderizarVentas(data) {
     const table = document.createElement('table');
     table.className = 'table table-hover align-middle mb-0';
     table.innerHTML = `
-      <thead style="background-color: #f8f9fa; border-bottom: 1px solid #dee2e6;">
+      <thead class="table-active">
         <tr>
-          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; padding: 12px 16px;">ID</th>
-          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">Día y Hora</th>
-          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">Cliente</th>
-          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">Concepto</th>
-          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">Método</th>
-          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">Monto</th>
-          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">Comprobante</th>
-          <th class="text-muted" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">Estado</th>
+          <th>ID</th>
+          <th>Día y Hora</th>
+          <th>Cliente</th>
+          <th>Concepto</th>
+          <th>Método</th>
+          <th>Monto</th>
+          <th>Comprobante</th>
+          <th>Estado</th>
         </tr>
       </thead>
       <tbody>
@@ -115,7 +115,7 @@ function renderizarVentas(data) {
             <td><span class="fw-bold">${escapeHtml(v.cliente_nombre || (v.Cliente && v.Cliente.nombre) || v.usuario_nombre || '-')}</span></td>
             <td style="max-width: 220px;"><span class="text-truncate d-block" title="${escapeHtml(v.concepto)}">${escapeHtml(v.concepto)}</span></td>
             <td><span class="badge rounded-pill" style="background-color: ${mc}; color: #fff;">${escapeHtml(v.metodo_pago)}</span></td>
-            <td><span class="fw-bold" style="color: var(--gf-pink); font-size: 1rem;">S/. ${parseFloat(v.monto).toFixed(2)}</span></td>
+            <td><span class="fw-bold" style="color: #495057; font-size: 1rem;">S/. ${parseFloat(v.monto).toFixed(2)}</span></td>
             <td><small class="text-muted">${escapeHtml(v.comprobante || '-')}</small></td>
             <td><span class="badge rounded-pill ${v.estado === 'Pagado' ? 'bg-success' : v.estado === 'Pendiente' ? 'bg-warning text-dark' : 'bg-secondary'}">${escapeHtml(v.estado)}</span></td>
           </tr>

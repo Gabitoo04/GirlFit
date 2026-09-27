@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
 const express = require('express');
 const session = require('express-session');
 const path = require('path');
@@ -26,6 +26,12 @@ app.use('/vistas', express.static(path.join(__dirname, '../../vistas')));
 app.use('/estilos', express.static(path.join(__dirname, '../../estilos')));
 app.use('/scripts', express.static(path.join(__dirname, '../../scripts')));
 app.use('/imagenes', express.static(path.join(__dirname, '../../imagenes')));
+app.use('/models', express.static(path.join(__dirname, '../../frontend/models')));
+
+// Redireccionar al login si entra a la raíz directamente (como en túneles del celular)
+app.get('/', (req, res) => {
+  res.redirect('/login.html');
+});
 
 // =============================================
 // NUEVAS RUTAS (Arquitectura Limpia Total)

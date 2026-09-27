@@ -55,6 +55,33 @@ class ClienteController {
       res.status(500).json({ error: 'Error interno al eliminar cliente' });
     }
   }
+
+  async agregarPatrones(req, res) {
+    try {
+      const { id } = req.params;
+      const { patrones } = req.body;
+      const { pool } = require('../config/db');
+      for (const desc of patrones) {
+        await pool.execute('INSERT INTO patrones_faciales (cliente_id, descriptor_json) VALUES (?, ?)', [id, JSON.stringify(desc)]);
+      }
+      res.json({ success: true });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Error guardando patrones' });
+    }
+  }
+
+  async borrarPatrones(req, res) {
+    try {
+      const { id } = req.params;
+      const { pool } = require('../config/db');
+      await pool.execute('DELETE FROM patrones_faciales WHERE cliente_id = ?', [id]);
+      res.json({ success: true });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Error borrando patrones' });
+    }
+  }
 }
 
 module.exports = new ClienteController();

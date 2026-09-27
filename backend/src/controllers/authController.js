@@ -58,6 +58,7 @@ class AuthController {
       // Registrar ingreso
       try {
         await pool.execute('INSERT INTO log_ingresos (usuario_id) VALUES (?)', [tempUser.id]);
+        await bitacoraService.registrar(tempUser.id, 'LOGIN', 'Inicio de sesión exitoso');
       } catch (e) { }
 
       res.json({ success: true, redirect: 'dashboard.html' });
@@ -113,6 +114,7 @@ class AuthController {
         
         try {
           await pool.execute('INSERT INTO log_ingresos (usuario_id) VALUES (?)', [userId]);
+          await bitacoraService.registrar(userId, 'LOGIN', 'Inicio de sesión exitoso (2FA)');
         } catch(e) {}
       }
 
