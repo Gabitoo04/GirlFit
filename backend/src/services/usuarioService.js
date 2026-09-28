@@ -22,6 +22,8 @@ class UsuarioService {
       correo: data.correo,
       password_hash: password_hash,
       perfil: data.perfil || 'Recepcionista',
+      dni: data.dni || null,
+      celular: data.celular || null,
       estado: data.estado || 'Activo'
     });
 
@@ -38,6 +40,8 @@ class UsuarioService {
       nombre: data.nombre,
       correo: data.correo,
       perfil: data.perfil,
+      dni: data.dni || null,
+      celular: data.celular || null,
       estado: data.estado
     };
 

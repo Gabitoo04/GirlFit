@@ -1,4 +1,4 @@
-const { sequelize, Cliente, Membresia, Pago, Plan } = require('../models');
+const { sequelize, Cliente, ClienteMembresia, Pago, Membresia } = require('../models');
 const emailService = require('./emailService');
 const { Op } = require('sequelize');
 
@@ -44,14 +44,14 @@ class InscripcionService {
         }, { transaction: t });
       }
 
-      const plan = await Plan.findOne({ where: { nombre: data.membresia_tipo }, transaction: t });
+      const plan = await Membresia.findOne({ where: { nombre: data.membresia_tipo }, transaction: t });
       const dias = plan ? plan.duracion_dias : 30; // fallback to 30 days
       
       const fechaInicio = new Date();
       const fechaFin = new Date();
       fechaFin.setDate(fechaFin.getDate() + dias);
 
-      const nuevaMembresia = await Membresia.create({
+      const nuevaMembresia = await ClienteMembresia.create({
         cliente_id: nuevoCliente.id,
         tipo: data.membresia_tipo,
         precio: data.monto_pago,
@@ -60,7 +60,7 @@ class InscripcionService {
         estado: 'Activa'
       }, { transaction: t });
 
-      await Pago.create({
+      const nuevoPago = await Pago.create({
         cliente_id: nuevoCliente.id,
         membresia_id: nuevaMembresia.id,
         concepto: "Inscripcion - " + data.membresia_tipo,
@@ -68,6 +68,8 @@ class InscripcionService {
         metodo_pago: data.metodo_pago,
         estado: 'Pagado'
       }, { transaction: t });
+      
+      await nuevoPago.update({ comprobante: 'NV-' + String(nuevoPago.id).padStart(6, '0') }, { transaction: t });
 
       
       // --- IA FACIAL: Guardar Patrones ---
@@ -81,6 +83,19 @@ class InscripcionService {
              }
            );
         }
+      }
+      // -----------------------------------
+      
+      // --- HUELLA SIMULADA ---
+      if (data.huella_capturada) {
+         // Insertar un registro falso de huella para que el módulo de clientes lo reconozca
+         await sequelize.query(
+             'INSERT INTO credenciales_huella_clientes (cliente_id, credential_id, public_key, transports) VALUES (?, ?, ?, ?)',
+             {
+               replacements: [nuevoCliente.id, 'HUELLA_MANUAL_' + Date.now(), 'simulated_key_not_webauthn', 'usb'],
+               transaction: t
+             }
+         );
       }
       // -----------------------------------
       await t.commit();

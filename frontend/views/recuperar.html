@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GIRLFIT - Recuperar Contraseña</title>
+  <link rel="icon" href="/img/favicon.png" type="image/png">
     <!-- Bootstrap 5.3 -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Font Awesome 6.4 -->
@@ -21,6 +22,12 @@
     }
   </script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <script>
+    if (localStorage.getItem('girlfit_sidebar_collapsed') === 'true') {
+      document.documentElement.classList.add('force-collapsed');
+    }
+  </script>
 </head>
 <body class="login-body">
     <div class="container d-flex justify-content-center align-items-center vh-100">
@@ -71,12 +78,12 @@
             </div>
 
             <div class="text-center mt-4">
-                <a href="login.html" class="link-forgot" style="color: var(--gf-dark, #434547); text-decoration: none; font-size: 0.9rem;"> Volver al Login</a>
+                <a href="login" class="link-forgot" style="color: var(--gf-dark, #434547); text-decoration: none; font-size: 0.9rem;"> Volver al Login</a>
             </div>
         </div>
     </div>
     
-    <script src="/js/common.js?v=1790329685739"></script>
+    <script src="/js/common.js?v=1790569419929"></script>
 <script src="/js/auth.js"></script>
     <script>
         // Funcionalidad básica para los inputs de OTP

@@ -5,11 +5,20 @@ class ClienteService {
     const clientes = await clienteRepository.findAll();
     const { pool } = require('../config/db');
     const [counts] = await pool.execute('SELECT cliente_id, COUNT(*) as c FROM patrones_faciales GROUP BY cliente_id');
+    const [countsHuella1] = await pool.execute('SELECT cliente_id, COUNT(*) as c FROM credenciales_huella_clientes GROUP BY cliente_id');
+    const [countsHuella2] = await pool.execute('SELECT cliente_id, COUNT(*) as c FROM credenciales_biometricas GROUP BY cliente_id');
+
     const map = {};
     counts.forEach(r => map[r.cliente_id] = r.c);
+    
+    const mapHuella = {};
+    countsHuella1.forEach(r => mapHuella[r.cliente_id] = r.c);
+    countsHuella2.forEach(r => mapHuella[r.cliente_id] = (mapHuella[r.cliente_id] || 0) + r.c);
+
     return clientes.map(c => {
       const cl = c.toJSON();
       cl.patrones_count = map[cl.id] || 0;
+      cl.huella_count = mapHuella[cl.id] || 0;
       return cl;
     });
   }

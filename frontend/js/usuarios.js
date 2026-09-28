@@ -35,10 +35,12 @@ async function cargarUsuarios() {
         <td>${item.nombre}</td>
         <td>${item.correo}</td>
         <td>${item.perfil}</td>
+        <td>${item.dni || '-'}</td>
+        <td>${item.celular || '-'}</td>
         <td><span class="badge bg-${item.estado === 'Activo' ? 'success' : 'secondary'}">${item.estado}</span></td>
         <td>${item.fecha_registro ? new Date(item.fecha_registro).toLocaleDateString() : 'N/A'}</td>
         <td>
-          <button class="btn btn-sm btn-outline-primary" onclick="editarUsuario(${item.id}, '${item.nombre}', '${item.correo}', '${item.perfil}', '${item.estado}')"><i class="fas fa-edit"></i></button>
+          <button class="btn btn-sm btn-outline-primary" onclick="editarUsuario(${item.id}, '${item.nombre}', '${item.correo}', '${item.perfil}', '${item.estado}', '${item.dni || ''}', '${item.celular || ''}')"><i class="fas fa-edit"></i></button>
           <button class="btn btn-sm btn-outline-danger" onclick="eliminarUsuario(${item.id})"><i class="fas fa-trash"></i></button>
         </td>
       </tr>
@@ -55,6 +57,8 @@ async function guardarUsuario(e) {
     nombre: document.getElementById('nombre').value,
     correo: document.getElementById('correo').value,
     perfil: document.getElementById('perfil').value,
+      dni: document.getElementById('usuario_dni').value,
+      celular: document.getElementById('usuario_celular').value,
     estado: document.getElementById('estado').value
   };
     const nombreRegex = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/;
@@ -113,11 +117,13 @@ window.abrirModalCrear = function() {
   new bootstrap.Modal(document.getElementById('modalUsuario')).show();
 };
 
-window.editarUsuario = function(id, nombre, correo, perfil, estado) {
+window.editarUsuario = function(id, nombre, correo, perfil, estado, dni, celular) {
   document.getElementById('usuario_id').value = id;
   document.getElementById('nombre').value = nombre;
   document.getElementById('correo').value = correo;
   document.getElementById('perfil').value = perfil;
+    document.getElementById('usuario_dni').value = dni;
+    document.getElementById('usuario_celular').value = celular;
   document.getElementById('estado').value = estado;
   document.getElementById('pwd-help').style.display = 'block';
   new bootstrap.Modal(document.getElementById('modalUsuario')).show();

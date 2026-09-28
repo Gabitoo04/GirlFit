@@ -1,5 +1,5 @@
 let dbEjercicios = [];
-window.rutinaDias = []; // Array de días con sus ejercicios
+window.rutinaDias = []; // Array de dï¿½as con sus ejercicios
 
 document.addEventListener('DOMContentLoaded', async () => {
     try {
@@ -10,21 +10,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 });
 
-// Renderizar el armador de días en el modal
+// Renderizar el armador de dï¿½as en el modal
 function renderizarArmador() {
     const container = document.getElementById('armador-dias');
     if (!container) return;
     
     if (window.rutinaDias.length === 0) {
-        container.innerHTML = '<div class="text-center text-muted my-4"><i class="fas fa-dumbbell fa-3x mb-3"></i><p>No hay días configurados. Puedes añadir un día manualmente o usar una plantilla científica.</p></div>';
+        container.innerHTML = '<div class="text-center text-muted my-4"><i class="fas fa-dumbbell fa-3x mb-3"></i><p>No hay dï¿½as configurados. Puedes aï¿½adir un dï¿½a manualmente o usar una plantilla cientï¿½fica.</p></div>';
         return;
     }
 
-    const mapDias = {1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo"};
+    const mapDias = {1: "Lunes", 2: "Martes", 3: "Miï¿½rcoles", 4: "Jueves", 5: "Viernes", 6: "Sï¿½bado", 7: "Domingo"};
 
     let html = '<div class="accordion" id="accordionDias">';
     window.rutinaDias.sort((a,b) => a.diaSemana - b.diaSemana).forEach((dia, index) => {
-        const nombreDia = mapDias[dia.diaSemana] || 'Día ' + dia.diaSemana;
+        const nombreDia = mapDias[dia.diaSemana] || 'Dï¿½a ' + dia.diaSemana;
         const musculos = dia.musculos.map(m => `<span class="badge bg-second\u00EDary me-1">${m.nombre}</span>`).join('');
         
         let ejerHtml = '<div class="accordion accordion-flush mt-3" id="ejerciciosDay${dia.diaSemana}">';
@@ -36,11 +36,11 @@ function renderizarArmador() {
                 
                 // Buscar informacion enriquecid\u00EDa del ejercicio en dbEjercicios
                 const dbInfo = dbEjercicios.find(x => x.nombre === e) || {};
-                const equipo = dbInfo.equipo || 'Equipamiento estánd\u00EDar';
+                const equipo = dbInfo.equipo || 'Equipamiento estï¿½nd\u00EDar';
                 const secund\u00EDarios = (dbInfo.secund\u00EDarios && dbInfo.secund\u00EDarios.length > 0) ? dbInfo.secund\u00EDarios.join(', ') : 'Ninguno';
                 
-                // Generar guías básicas automáticas
-                const guia = `Mantén la postura firme y controlad\u00EDa. Enfócate en la contracción de <strong>${m.nombre}</strong> durante la fase concéntrica y resiste el peso en la fase excéntrica. Evita balanceos innecesarios para prevenir lesiones.`;
+                // Generar guï¿½as bï¿½sicas automï¿½ticas
+                const guia = `Mantï¿½n la postura firme y controlad\u00EDa. Enfï¿½cate en la contracciï¿½n de <strong>${m.nombre}</strong> durante la fase concï¿½ntrica y resiste el peso en la fase excï¿½ntrica. Evita balanceos innecesarios para prevenir lesiones.`;
                 
                 ejerHtml += `
                 <div class="accordion-item bg-transparent border-second\u00EDary" style="border: 1px solid #333; border-radius: 8px; margin-bottom: 8px; overflow: hidden;">
@@ -62,7 +62,7 @@ function renderizarArmador() {
                                 <div class="col-12 mt-1"><i class="fas fa-dumbbell text-warning me-1"></i> <strong>Equipo:</strong> ${equipo}</div>
                             </div>
                             <div class="p-2 mt-2" style="background: rgba(255,255,255,0.05); border-left: 3px solid var(--gf-pink); border-radius: 4px;">
-                                <span class="d-block fw-bold mb-1 text-light"><i class="fas fa-info-circle me-1"></i> Guía de Ejecución:</span>
+                                <span class="d-block fw-bold mb-1 text-light"><i class="fas fa-info-circle me-1"></i> Guï¿½a de Ejecuciï¿½n:</span>
                                 <span class="text-light small" style="line-height: 1.4; opacity: 0.85;">${guia}</span>
                             </div>
                         </div>
@@ -85,15 +85,15 @@ function renderizarArmador() {
             <div id="collapse${index}" class="accordion-collapse collapse" data-bs-parent="#accordionDias">
                 <div class="accordion-body text-light">
                     <div class="mb-3 d-flex justify-content-between align-items-center">
-                        <h6 class="fw-bold mb-0">Ejercicios del día</h6>
+                        <h6 class="fw-bold mb-0">Ejercicios del dï¿½a</h6>
                         <button type="button" class="btn btn-sm btn-outline-gym" onclick="abrirSelectorEjercicios(${dia.diaSemana})">
-                            <i class="fas fa-plus"></i> Añadir Ejercicio
+                            <i class="fas fa-plus"></i> Aï¿½adir Ejercicio
                         </button>
                     </div>
                     ${ejerHtml}
                     <div class="text-end mt-3">
                         <button type="button" class="btn btn-sm btn-outline-d\u00EDanger" onclick="eliminarDia(${dia.diaSemana})">
-                            <i class="fas fa-trash me-1"></i> Eliminar Día Completo
+                            <i class="fas fa-trash me-1"></i> Eliminar Dï¿½a Completo
                         </button>
                     </div>
                 </div>

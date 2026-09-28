@@ -1,9 +1,10 @@
 const sequelize = require('../config/database');
 const Usuario = require('./Usuario');
 const Cliente = require('./Cliente');
-const Plan = require('./Plan');
+
 const Producto = require('./Producto');
 const Membresia = require('./Membresia');
+const ClienteMembresia = require('./ClienteMembresia');
 const Pago = require('./Pago');
 const Asistencia = require('./Asistencia');
 const Perfil = require('./Perfil');
@@ -12,8 +13,8 @@ const PerfilOpcion = require('./PerfilOpcion');
 let Rutina;
 try { Rutina = require('./Rutina'); } catch(e) {}
 
-Cliente.hasMany(Membresia, { foreignKey: 'cliente_id' });
-Membresia.belongsTo(Cliente, { foreignKey: 'cliente_id' });
+Cliente.hasMany(ClienteMembresia, { foreignKey: 'cliente_id' });
+ClienteMembresia.belongsTo(Cliente, { foreignKey: 'cliente_id' });
 
 Cliente.hasMany(Pago, { foreignKey: 'cliente_id' });
 Pago.belongsTo(Cliente, { foreignKey: 'cliente_id' });
@@ -27,14 +28,13 @@ Opcion.belongsToMany(Perfil, { through: PerfilOpcion, foreignKey: 'opcion_id', o
 module.exports = {
   sequelize,
   Usuario,
-  Cliente,
-  Plan,
+  Perfil,
+  PerfilOpcion,
+  Opcion,
   Producto,
+  ClienteMembresia,
   Membresia,
   Pago,
   Asistencia,
-  Perfil,
-  Opcion,
-  PerfilOpcion,
-  Rutina
+  Cliente
 };

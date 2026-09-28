@@ -1,9 +1,9 @@
-const { Plan } = require('../models');
+const { Membresia } = require('../models');
 
 class CatalogoController {
   async getAll(req, res) {
     try {
-      const planes = await Plan.findAll({ where: { estado: ['Activo', 'Inactivo'] } });
+      const planes = await Membresia.findAll({ where: { estado: ['Activo', 'Inactivo'] } });
       res.json(planes);
     } catch (error) {
       res.status(500).json({ error: error.message });
@@ -12,7 +12,7 @@ class CatalogoController {
 
   async create(req, res) {
     try {
-      const plan = await Plan.create(req.body);
+      const plan = await Membresia.create(req.body);
       res.status(201).json(plan);
     } catch (error) {
       res.status(500).json({ error: error.message });
@@ -21,7 +21,7 @@ class CatalogoController {
 
   async update(req, res) {
     try {
-      const plan = await Plan.findByPk(req.params.id);
+      const plan = await Membresia.findByPk(req.params.id);
       if (plan) {
         await plan.update(req.body);
         res.json({ success: true });
@@ -35,7 +35,7 @@ class CatalogoController {
 
   async delete(req, res) {
     try {
-      const plan = await Plan.findByPk(req.params.id);
+      const plan = await Membresia.findByPk(req.params.id);
       if (plan) {
         await plan.update({ estado: 'Eliminado' });
         res.json({ success: true });

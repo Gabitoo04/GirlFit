@@ -85,7 +85,7 @@ async function subirLogoALaGaleria() {
         const res = await fetch('/api/logos/upload', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ base64: base64Logo })
+            body: JSON.stringify({ logo_base64: base64Logo })
         });
         const data = await res.json();
         if (data.success) {

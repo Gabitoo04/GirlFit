@@ -18,7 +18,7 @@ async function verificarYAplicarPermisos() {
     }
     
     if (data.loggedIn && isLoginPage) {
-      window.location.href = 'dashboard.html';
+      window.location.href = 'dashboard';
       return;
     }
     
@@ -236,7 +236,7 @@ window.addEventListener('pageshow', (event) => {
 // =============================================
 function marcarSidebarActivo() {
   const links = document.querySelectorAll('.sidebar a[href$=".html"]');
-  const path = window.location.pathname.split('/').pop() || 'dashboard.html';
+  const path = window.location.pathname.split('/').pop() || 'dashboard';
   
   links.forEach(link => {
     link.classList.remove('active');

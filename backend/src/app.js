@@ -17,7 +17,7 @@ app.use(session({
 }));
 
 // Servir archivos estáticos del frontend
-app.use(express.static(path.join(__dirname, '../../frontend/views')));
+app.use(express.static(path.join(__dirname, '../../frontend/views'), { extensions: ['html'] }));
 app.use('/css', express.static(path.join(__dirname, '../../frontend/css')));
 app.use('/js', express.static(path.join(__dirname, '../../frontend/js')));
 app.use('/img', express.static(path.join(__dirname, '../../frontend/img')));
@@ -30,7 +30,7 @@ app.use('/models', express.static(path.join(__dirname, '../../frontend/models'))
 
 // Redireccionar al login si entra a la raíz directamente (como en túneles del celular)
 app.get('/', (req, res) => {
-  res.redirect('/login.html');
+  res.redirect('/login');
 });
 
 // =============================================

@@ -30,10 +30,13 @@ async function cargarClientes() {
         
         tbody.innerHTML = data.map(c => {
             // Lógica del Badge de Registro Facial
-            let badgeFacial = `<span class="badge bg-secondary rounded-pill"><i class="fas fa-times me-1"></i> No Registrado</span>`;
-            if (c.patrones_count > 0) {
-                badgeFacial = `<span class="badge rounded-pill" style="background-color: var(--gf-pink); color: #333;"><i class="fas fa-check me-1"></i> Registrado (${c.patrones_count})</span>`;
-            }
+            let badgeFacial = c.patrones_count > 0 
+                ? `<span class="badge rounded-pill" style="background-color: var(--gf-pink); color: #333;" title="Facial Registrado"><i class="fas fa-camera"></i> Registrado (${c.patrones_count})</span>`
+                : `<span class="badge bg-secondary rounded-pill"><i class="fas fa-times"></i> No</span>`;
+            
+            let badgeHuella = c.huella_count > 0
+                ? `<span class="badge rounded-pill" style="background-color: #6f42c1; color: white;" title="Huella Registrada"><i class="fas fa-fingerprint"></i> Registrado</span>`
+                : `<span class="badge bg-secondary rounded-pill"><i class="fas fa-times"></i> No</span>`;
 
             return `
             <tr class="align-middle">
@@ -42,7 +45,8 @@ async function cargarClientes() {
                 <td>${c.nombre}</td>
                 <td>${c.telefono || '-'}</td>
                 <td>${c.correo || '-'}</td>
-                <td>${badgeFacial}</td>
+                <td class="text-center">${badgeFacial}</td>
+                  <td class="text-center">${badgeHuella}</td>
                 <td>
                     <button class="btn btn-sm btn-outline-primary me-1" onclick="editarCliente(${c.id})" title="Editar Datos">
                         <i class="fas fa-edit"></i>
@@ -388,22 +392,36 @@ async function limpiarPatrones() {
 
 async function limpiarPatronesRapido(id) {
     const res = await Swal.fire({
-        title: `Borrar Patrones`,
-        text: `¿Seguro que deseas restablecer los datos biométricos de este cliente para empezar de cero?`,
-        icon: `warning`,
+        title: 'Restablecer Biometría',
+        text: '¿Qué datos biométricos deseas borrar de este cliente?',
+        icon: 'question',
+        showDenyButton: true,
         showCancelButton: true,
-        confirmButtonColor: `#ffc107`,
-        cancelButtonColor: `#6c757d`,
-        confirmButtonText: `Sí, borrar y restablecer`
+        confirmButtonColor: '#f192b9',
+        denyButtonColor: '#6f42c1',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: '<i class="fas fa-camera"></i> Solo Rostro',
+        denyButtonText: '<i class="fas fa-fingerprint"></i> Solo Huella',
+        cancelButtonText: 'Cancelar'
     });
     
     if (res.isConfirmed) {
         try {
-            await fetch(`/api/clientes/${id}/patrones`, { method: `DELETE` });
-            Swal.fire(`Restablecido`, `El cliente ha sido formateado. Ya puedes escanearlo desde cero.`, `success`);
+            await fetch(`/api/clientes/${id}/patrones`, { method: 'DELETE' });
+            Swal.fire('Restablecido', 'El rostro ha sido borrado exitosamente.', 'success');
             cargarClientes();
         } catch (e) {
-            Swal.fire(`Error`, `Fallo de conexi�n`, `error`);
+            console.error(e);
+            Swal.fire('Error', 'Ocurrió un problema', 'error');
+        }
+    } else if (res.isDenied) {
+        try {
+            await fetch(`/api/clientes/${id}/huellas`, { method: 'DELETE' });
+            Swal.fire('Restablecido', 'La huella ha sido borrada exitosamente.', 'success');
+            cargarClientes();
+        } catch (e) {
+            console.error(e);
+            Swal.fire('Error', 'Ocurrió un problema', 'error');
         }
     }
 }
