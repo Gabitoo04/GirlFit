@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS usuarios (
   nombre VARCHAR(100) NOT NULL,
   correo VARCHAR(150) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
+  dni VARCHAR(20) UNIQUE,
+  celular VARCHAR(20),
   perfil ENUM('Admin', 'Entrenadora', 'Recepcionista') NOT NULL DEFAULT 'Recepcionista',
   estado ENUM('Activo', 'Inactivo', 'Eliminado') NOT NULL DEFAULT 'Activo',
   fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -30,6 +32,7 @@ CREATE TABLE IF NOT EXISTS clientes (
   telefono VARCHAR(20),
   correo VARCHAR(150) UNIQUE,
   direccion VARCHAR(255),
+  biometria ENUM('Ninguno', 'Facial', 'Huella', 'Ambos') DEFAULT 'Ninguno',
   estado ENUM('Activo', 'Inactivo', 'Eliminado') NOT NULL DEFAULT 'Activo',
   fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
@@ -51,6 +54,7 @@ CREATE TABLE IF NOT EXISTS productos (
   imagen LONGTEXT,
   categoria ENUM('Suplementos', 'Ropa Deportiva', 'Accesorios', 'Bebidas', 'Snacks', 'Otro') NOT NULL DEFAULT 'Suplementos',
   precio DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  imagenes_extra JSON,
   stock INT NOT NULL DEFAULT 0,
   estado ENUM('Activo', 'Inactivo', 'Eliminado') NOT NULL DEFAULT 'Activo'
 ) ENGINE=InnoDB;
@@ -66,7 +70,7 @@ CREATE TABLE IF NOT EXISTS rutinas (
 ) ENGINE=InnoDB;
 
 -- TABLA: membresias
-CREATE TABLE IF NOT EXISTS membresias (
+CREATE TABLE IF NOT EXISTS clientes_membresias (
   id INT AUTO_INCREMENT PRIMARY KEY,
   cliente_id INT NOT NULL,
   tipo ENUM('Plan interdiario', 'Mensualidad', 'Plan 2 meses', 'Plan 3 meses') NOT NULL DEFAULT 'Mensualidad',
@@ -91,7 +95,7 @@ CREATE TABLE IF NOT EXISTS pagos (
   comprobante VARCHAR(100),
   fecha_pago DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE,
-  FOREIGN KEY (membresia_id) REFERENCES membresias(id) ON DELETE SET NULL
+  FOREIGN KEY (membresia_id) REFERENCES clientes_membresias(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 
@@ -219,3 +223,15 @@ INSERT IGNORE INTO log_ingresos (usuario_id, fecha_ingreso) VALUES
   (2, DATE_SUB(NOW(), INTERVAL 4 DAY)),
   (1, DATE_SUB(NOW(), INTERVAL 5 DAY)),
   (2, DATE_SUB(NOW(), INTERVAL 6 DAY));
+
+-- TABLA: credenciales_huella_clientes
+CREATE TABLE IF NOT EXISTS credenciales_huella_clientes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  cliente_id INT NOT NULL,
+  credential_id TEXT NOT NULL,
+  public_key TEXT NOT NULL,
+  counter INT NOT NULL DEFAULT 0,
+  transports VARCHAR(100),
+  fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

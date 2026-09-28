@@ -22,7 +22,7 @@ async function cargarUsuariosSelectPago() {
     const opts = data.filter(u => u.estado === 'Activo').map(u =>
       `<option value="${u.id}">${u.nombre}</option>`
     ).join('');
-    select.innerHTML = '<option value="">Selecciona un usuario...</option>' + opts;
+    select.innerHTML = '<option value="">Selecciona un cliente...</option>' + opts;
   } catch (e) { console.error(e); }
 }
 
@@ -63,14 +63,15 @@ async function cargarPagos() {
 
         return `<tr>
           <td>${p.id}</td>
-          <td><strong>${(p.Cliente ? p.Cliente.nombre : (p.usuario_nombre || 'Desconocido'))}</strong></td>
+          <td><strong>${(p.Cliente ? p.Cliente.nombre : (p.cliente_nombre || 'Desconocido'))}</strong></td>
           <td>${p.concepto}</td>
           <td class="fw-bold" style="color: var(--gf-pink);">S/. ${Number(p.monto).toFixed(2)}</td>
           <td><span class="badge" style="background-color: ${mc};">${p.metodo_pago}</span></td>
           <td><span class="badge ${estadoBadge}">${p.estado}</span></td>
+          <td>${p.comprobante || "-"}</td>
           <td>${fecha}</td>
           <td class="admin-action-col text-end">
-              <button class="btn btn-sm btn-outline-info" title="Imprimir Comprobante" onclick="imprimirComprobante(${p.id})"><i class="fas fa-file-invoice"></i></button>
+              <button class="btn btn-sm btn-outline-info" title="Imprimir Nota de Venta" onclick="imprimirComprobante(${p.id})"><i class="fas fa-file-invoice"></i></button>
               <button class="btn btn-sm btn-outline-primary" title="Editar" onclick="editarPago(${p.id})"><i class="fas fa-edit"></i></button>
               <button class="btn btn-sm btn-outline-danger" title="Eliminar" onclick="eliminarPago(${p.id})"><i class="fas fa-trash"></i></button>
             </td>
@@ -84,7 +85,7 @@ async function guardarPago(e) {
   e.preventDefault();
   const id = document.getElementById('pago_id').value;
   const data = {
-    usuario_id: document.getElementById('pago_usuario').value,
+    cliente_id: document.getElementById('pago_usuario').value,
     concepto: document.getElementById('pago_concepto').value,
     monto: document.getElementById('pago_monto').value,
     metodo_pago: document.getElementById('pago_metodo').value,
@@ -150,7 +151,7 @@ window.editarPago = function(id) {
   const p = (window._pagosData || []).find(x => x.id === id);
   if (!p) return;
   document.getElementById('pago_id').value = p.id;
-  document.getElementById('pago_usuario').value = p.usuario_id;
+  document.getElementById('pago_usuario').value = p.cliente_id;
   document.getElementById('pago_concepto').value = p.concepto;
   document.getElementById('pago_monto').value = p.monto;
   document.getElementById('pago_metodo').value = p.metodo_pago;
@@ -226,7 +227,7 @@ window.procesarCheckoutMembresia = async function(e) {
       
       // 2. Registrar el Pago
       const dataPago = {
-        usuario_id: user.id,
+        cliente_id: user.id,
         concepto: 'Renovación de Membresía: ' + planSeleccionado,
         monto: precioSeleccionado,
         metodo_pago: metodo,
@@ -248,7 +249,7 @@ window.procesarCheckoutMembresia = async function(e) {
         fVenc.setMonth(fVenc.getMonth() + mesesSumar);
         
         const dataMem = {
-          usuario_id: user.id,
+          cliente_id: user.id,
           tipo: planSeleccionado,
           precio: precioSeleccionado,
           fecha_inicio: fInicio,
@@ -261,7 +262,7 @@ window.procesarCheckoutMembresia = async function(e) {
         
         if(typeof showToast === 'function') showToast('Membresía comprada con éxito', 'success');
         bootstrap.Modal.getInstance(document.getElementById('modalCheckout')).hide();
-        setTimeout(() => window.location.href = 'membresias.html', 1000);
+        setTimeout(() => window.location.href = "membresias", 1000);
       } else {
         if(typeof showToast === 'function') showToast('Error al procesar pago', 'error');
       }
@@ -345,7 +346,7 @@ window.imprimirComprobante = async function(id) {
   ventana.document.write(`
     <html>
       <head>
-        <title>Comprobante de Pago #${p.id}</title>
+        <title>Nota de Venta #${p.id}</title>
         <style>
           body { font-family: 'Arial', sans-serif; padding: 20px; background: #f8f9fa; color: #333; }
           .receipt { max-width: 400px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
@@ -373,7 +374,7 @@ window.imprimirComprobante = async function(id) {
         <div class="receipt">
           <div class="header">
             <img src="${window.location.origin}${logoUrl}" class="logo" alt="Logo" onerror="this.style.display='none'">
-            <p class="title">Comprobante de Pago</p>
+            <p class="title">Nota de Venta</p>
             <p class="subtitle">N° ${p.comprobante ? p.comprobante : 'GF-000' + p.id}</p>
           </div>
           
@@ -383,7 +384,7 @@ window.imprimirComprobante = async function(id) {
           </div>
           <div class="row">
             <span class="label">Cliente:</span>
-            <span class="value">${(p.Cliente ? p.Cliente.nombre : (p.usuario_nombre || 'Desconocido'))}</span>
+            <span class="value">${(p.Cliente ? p.Cliente.nombre : (p.cliente_nombre || 'Desconocido'))}</span>
           </div>
           <div class="row">
             <span class="label">Concepto:</span>

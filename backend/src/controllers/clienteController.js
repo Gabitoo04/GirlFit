@@ -82,6 +82,19 @@ class ClienteController {
       res.status(500).json({ error: 'Error borrando patrones' });
     }
   }
+
+  async borrarHuellas(req, res) {
+    try {
+      const { id } = req.params;
+      const { pool } = require('../config/db');
+      await pool.execute('DELETE FROM credenciales_huella_clientes WHERE cliente_id = ?', [id]);
+      await pool.execute('DELETE FROM credenciales_biometricas WHERE cliente_id = ?', [id]);
+      res.json({ success: true });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: 'Error borrando huellas' });
+    }
+  }
 }
 
 module.exports = new ClienteController();

@@ -32,7 +32,7 @@ async function handleLogin(e) {
     const data = await response.json();
 
     if (response.ok && data.success) {
-      window.location.href = '/dashboard.html';
+      window.location.href = '/dashboard';
     } else if (response.ok && data.requires2FA) {
       // Pedir 2FA
       mostrarModal2FA();
@@ -461,7 +461,7 @@ async function loginBiometrico() {
     const resultado = await respVerificacion.json();
     if (resultado.success) {
       // Login exitoso, redirigir al dashboard
-      window.location.href = '/dashboard.html';
+      window.location.href = '/dashboard';
     } else {
       Swal.fire('Atención', 'Verificación biométrica fallida: ' + resultado.error, 'info');
     }
@@ -532,7 +532,7 @@ function mostrarModal2FA() {
     allowOutsideClick: () => !Swal.isLoading()
   }).then((result) => {
     if (result.isConfirmed) {
-      window.location.href = '/dashboard.html';
+      window.location.href = '/dashboard';
     } else {
       // Revertir loading
       const btn = document.querySelector('#loginForm button[type="submit"]');
@@ -597,7 +597,7 @@ async function vincular2FA() {
     });
 
     if (code) {
-      Swal.fire('¡Seguridad Activada!', 'Se ha vinculado tu dispositivo. Ingresando al sistema...', 'success').then(() => { window.location.href = '/dashboard.html'; });
+      Swal.fire('¡Seguridad Activada!', 'Se ha vinculado tu dispositivo. Ingresando al sistema...', 'success').then(() => { window.location.href = '/dashboard'; });
     }
   } catch (e) {
     if (typeof Swal !== 'undefined') {

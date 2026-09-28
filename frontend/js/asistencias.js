@@ -234,3 +234,26 @@ window.marcarAsistenciaBiometrica = async function() {
         Swal.fire('Cancelado', 'Registro biométrico cancelado', 'info');
     }
 };
+
+window.simularEscaneoHuella = function() {
+    const btn = document.getElementById('btn-huella');
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin fa-4x mb-3 d-block"></i><h3 class="fw-bold m-0">LEYENDO...</h3>';
+    
+    // Simular que el lector encuentra un DNI (en una app real WebAuthn devuelve el ID del usuario)
+    setTimeout(() => {
+        // Restaurar botón
+        btn.innerHTML = '<i class="fas fa-fingerprint fa-4x mb-3 d-block"></i><h3 class="fw-bold m-0">ESCANEAR HUELLA</h3>';
+        
+        // Simular éxito visual (Verde)
+        Swal.fire({
+            icon: 'success',
+            title: '¡INGRESO EXITOSO!',
+            text: 'Huella reconocida correctamente.',
+            confirmButtonColor: '#28a745',
+            timer: 3000
+        });
+        
+        // Recargar la tabla
+        cargarAsistencias();
+    }, 1500);
+}

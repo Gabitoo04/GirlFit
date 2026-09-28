@@ -109,7 +109,8 @@ function renderizarTablaAdmin(data) {
     return;
   }
   tbody.innerHTML = data.map(p => {
-    const imgHtml = p.imagen ? `<img src="${p.imagen}" style="width:40px;height:40px;object-fit:cover;border-radius:5px;">` : '<div style="width:40px;height:40px;background:#ddd;border-radius:5px;display:flex;align-items:center;justify-content:center;"><i class="fas fa-box text-muted"></i></div>';
+    const urlsStr = encodeURIComponent(JSON.stringify([p.imagen, ...(p.imagenes_extra||[])].filter(Boolean)));
+    const imgHtml = p.imagen ? `<img src="${p.imagen}" style="width:40px;height:40px;object-fit:cover;border-radius:5px;cursor:pointer;" onclick="verGaleria('${p.nombre}', '${p.categoria}', '${p.precio}', '${p.presentacion}', '${urlsStr}')">` : '<div style="width:40px;height:40px;background:#ddd;border-radius:5px;display:flex;align-items:center;justify-content:center;"><i class="fas fa-box text-muted"></i></div>';
     const precioNormal = `S/. ${Number(p.precio).toFixed(2)}`;
     const precioOferta = p.precio_oferta ? `<br><small class="text-success fw-bold">Oferta: S/. ${Number(p.precio_oferta).toFixed(2)}</small>` : '';
     
@@ -458,4 +459,26 @@ window.abrirHistorialCompras = async function() {
     console.error(err);
     if (typeof showToast === 'function') showToast('Error de conexión', 'error');
   }
+};
+
+window.verGaleria = function(nombre, categoria, precio, presentacion, urlsEncoded) {
+    const urls = JSON.parse(decodeURIComponent(urlsEncoded));
+    
+    document.getElementById('galeriaNombre').innerText = nombre;
+    document.getElementById('galeriaCategoria').innerText = categoria;
+    document.getElementById('galeriaPrecio').innerText = 'S/. ' + parseFloat(precio).toFixed(2);
+    document.getElementById('galeriaPresentacion').innerText = 'Por: ' + presentacion;
+    
+    const inner = document.getElementById('galeriaImagenes');
+    if (urls.length === 0) {
+        inner.innerHTML = '<div class="carousel-item active p-5"><i class="fas fa-box fa-4x text-muted"></i><p>Sin imagen</p></div>';
+    } else {
+        inner.innerHTML = urls.map((url, i) => `
+            <div class="carousel-item ${i === 0 ? 'active' : ''}">
+                <img src="${url}" class="d-block w-100" style="height:250px; object-fit:cover;" alt="...">
+            </div>
+        `).join('');
+    }
+    
+    new bootstrap.Modal(document.getElementById('modalGaleriaProducto')).show();
 };

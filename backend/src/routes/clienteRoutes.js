@@ -15,4 +15,5 @@ router.delete('/:id', clienteController.eliminar);
 
 router.post('/:id/patrones', requireRole('Admin', 'Recepcionista'), clienteController.agregarPatrones);
 router.delete('/:id/patrones', requireRole('Admin', 'Recepcionista'), clienteController.borrarPatrones);
+router.delete('/:id/huellas', requireRole('Admin', 'Recepcionista'), clienteController.borrarHuellas);
 module.exports = router;

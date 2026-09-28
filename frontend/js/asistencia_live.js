@@ -49,7 +49,7 @@ async function initLiveSystem() {
             labeledDescriptors.push(new faceapi.LabeledFaceDescriptors(`${cliente.cliente_id}|||${cliente.nombre}`, tensores));
         }
 
-        faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.45); 
+        faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.55); 
         
         isSystemReady = true;
         if (btnToggle) {
@@ -71,6 +71,8 @@ window.toggleCamera = async function() {
         isCameraActive = false;
         
         if (scanInterval) {
+            const ctx = canvasEl.getContext('2d');
+            ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
             clearInterval(scanInterval);
             scanInterval = null;
         }
@@ -120,7 +122,7 @@ window.toggleCamera = async function() {
                     scanning = true;
                     
                     try {
-                        const detections = await faceapi.detectAllFaces(videoEl, new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.3 }))
+                        const detections = await faceapi.detectAllFaces(videoEl, new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.2 }))
                                                        .withFaceLandmarks()
                                                        .withFaceDescriptors();
                         
@@ -225,13 +227,10 @@ function agregarLog(nombre, similitud, estadoInicial) {
     
     const timeStr = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: true });
     const dateStr = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
-    const initials = nombre.substring(0,2).toUpperCase();
-
     const logHTML = `
-        <div class="log-item" id="latest-log">
-            <div class="log-avatar">${initials}</div>
+        <div class="log-item" id="latest-log" style="padding: 15px; border-bottom: 1px solid #eee;">
             <div class="log-details">
-                <p class="log-name d-flex justify-content-between">
+                <p class="log-name d-flex justify-content-between fw-bold mb-1" style="color: var(--gf-dark);">
                     <span>${nombre}</span>
                     <span class="text-muted" style="font-size:0.8rem">${similitud}%</span>
                 </p>
