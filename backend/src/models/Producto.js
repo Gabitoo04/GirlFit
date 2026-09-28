@@ -10,7 +10,9 @@ const Producto = sequelize.define('Producto', {
   stock: { type: DataTypes.INTEGER, defaultValue: 0 },
   estado: { type: DataTypes.ENUM('Activo', 'Inactivo', 'Eliminado'), defaultValue: 'Activo' },
   imagen: { type: DataTypes.TEXT, allowNull: true },
-  imagenes: { type: DataTypes.JSON, allowNull: true }
+  imagenes: { type: DataTypes.JSON, allowNull: true },
+  descripcion: { type: DataTypes.TEXT, allowNull: true },
+  precios_presentacion: { type: DataTypes.JSON, allowNull: true }
 }, { tableName: 'productos', timestamps: false });
 
 module.exports = Producto;

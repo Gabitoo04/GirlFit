@@ -98,7 +98,7 @@ function renderizarVentas(data) {
           <th>Concepto</th>
           <th>Método</th>
           <th>Monto</th>
-          <th>Comprobante</th>
+          <th>Nota de Venta</th>
           <th>Estado</th>
         </tr>
       </thead>
@@ -145,9 +145,20 @@ window.filtrarVentas = function(origen) {
   }
 
   const valDia = inputDia.value;
-  const valMes = inputMes.value;
-
-  let filtrados = ventasData;
+    const valMes = inputMes.value;
+    const inputTexto = document.getElementById('buscador-historial');
+    const valTexto = inputTexto ? inputTexto.value.toLowerCase() : '';
+  
+    let filtrados = ventasData;
+    
+    if (valTexto) {
+      filtrados = filtrados.filter(v => {
+        const cliente = (v.usuario_nombre || v.cliente_nombre || '').toLowerCase();
+        const concepto = (v.concepto || '').toLowerCase();
+        const comprobante = (v.comprobante || '').toLowerCase();
+        return cliente.includes(valTexto) || concepto.includes(valTexto) || comprobante.includes(valTexto);
+      });
+    }
 
   if (valDia) {
     filtrados = filtrados.filter(v => {
@@ -172,5 +183,7 @@ window.filtrarVentas = function(origen) {
 window.limpiarFiltros = function() {
   document.getElementById('filtroDia').value = '';
   document.getElementById('filtroMes').value = '';
+  const buscador = document.getElementById('buscador-historial');
+  if(buscador) buscador.value = '';
   renderizarVentas(ventasData);
 };

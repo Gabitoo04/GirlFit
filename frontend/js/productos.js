@@ -1,9 +1,64 @@
+
+window._presentacionesActuales = {};
+
+window.agregarPresentacionDOM = function() {
+    const nameInput = document.getElementById('new_pres_name');
+    const priceInput = document.getElementById('new_pres_price');
+    const name = nameInput.value.trim();
+    const price = parseFloat(priceInput.value);
+    
+    if(!name || isNaN(price)) {
+        alert("Ingresa un nombre de presentación y un precio válido.");
+        return;
+    }
+    
+    window._presentacionesActuales[name] = price;
+    nameInput.value = '';
+    priceInput.value = '';
+    window.renderizarPresentacionesDOM();
+};
+
+window.eliminarPresentacionDOM = function(name) {
+    delete window._presentacionesActuales[name];
+    window.renderizarPresentacionesDOM();
+};
+
+window.renderizarPresentacionesDOM = function() {
+    const container = document.getElementById('lista_presentaciones');
+    const keys = Object.keys(window._presentacionesActuales);
+    
+    if(keys.length === 0) {
+        container.innerHTML = '<span class="text-muted small">No hay presentaciones agregadas</span>';
+        return;
+    }
+    
+    container.innerHTML = keys.map(k => `
+        <div class="d-flex justify-content-between bg-white border p-2 rounded align-items-center shadow-sm">
+            <span class="fw-bold text-dark">${k}</span>
+            <div>
+                <span class="text-gym fw-bold me-3">S/ ${window._presentacionesActuales[k].toFixed(2)}</span>
+                <button type="button" class="btn btn-sm btn-outline-danger border-0" onclick="eliminarPresentacionDOM('${k}')"><i class="fas fa-trash"></i></button>
+            </div>
+        </div>
+    `).join('');
+};
+
 // =============================================
 // GIRL FIT - Módulo de Productos y Tienda
 // =============================================
 
 let carrito = [];
 let fotosSeleccionadas = [];
+
+function escapeHtml(unsafe) {
+    return (unsafe || '').toString()
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+}
+
 
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -109,8 +164,11 @@ function renderizarTablaAdmin(data) {
     return;
   }
   tbody.innerHTML = data.map(p => {
-    const urlsStr = encodeURIComponent(JSON.stringify([p.imagen, ...(p.imagenes_extra||[])].filter(Boolean)));
-    const imgHtml = p.imagen ? `<img src="${p.imagen}" style="width:40px;height:40px;object-fit:cover;border-radius:5px;cursor:pointer;" onclick="verGaleria('${p.nombre}', '${p.categoria}', '${p.precio}', '${p.presentacion}', '${urlsStr}')">` : '<div style="width:40px;height:40px;background:#ddd;border-radius:5px;display:flex;align-items:center;justify-content:center;"><i class="fas fa-box text-muted"></i></div>';
+    const urlsStr = encodeURIComponent(JSON.stringify(p.imagenes || (p.imagen ? [p.imagen] : [])));
+      const cleanNombre = escapeHtml(p.nombre).replace(/'/g, "\'");
+      const imgHtml = p.imagen ? `<div style="width:55px;height:55px;background:#fff;border:1px solid #ddd;border-radius:5px;padding:3px;cursor:pointer;box-sizing:border-box;" onclick="verGaleria(${p.id})">
+    <img src="${p.imagen}" style="width:100%;height:100%;object-fit:contain;display:block;">
+</div>` : `<div style="width:55px;height:55px;background:#f8f9fa;border:1px solid #ddd;border-radius:5px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-sizing:border-box;" onclick="verGaleria(${p.id})"><i class="fas fa-box text-muted"></i></div>`;
     const precioNormal = `S/. ${Number(p.precio).toFixed(2)}`;
     const precioOferta = p.precio_oferta ? `<br><small class="text-success fw-bold">Oferta: S/. ${Number(p.precio_oferta).toFixed(2)}</small>` : '';
     
@@ -151,7 +209,7 @@ function renderizarTiendaCliente(data) {
     return `
       <div class="col-lg-3 col-md-4 col-sm-6 p-item" data-nombre="${p.nombre.toLowerCase()}">
         <div class="product-card">
-          <img src="${imgSrc}" class="product-img" alt="${p.nombre}">
+          <img src="${imgSrc}" class="product-img" alt="${p.nombre}" style="width:100%; height:200px; object-fit:contain; background-color:#fff; padding:10px; border-bottom:1px solid #eee;">
           <div class="p-3 d-flex flex-column flex-grow-1">
             <span class="badge bg-dark mb-2 align-self-start">${p.presentacion}</span>
             <h5 class="fw-bold mb-1">${p.nombre}</h5>
@@ -232,7 +290,7 @@ window.abrirCarrito = function() {
     }).join('');
     totalEl.textContent = 'S/. ' + total.toFixed(2);
   }
-  new bootstrap.Modal(document.getElementById('modalCarrito')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCarrito')).show();
 };
 
 window.quitarDelCarrito = function(index) {
@@ -293,12 +351,15 @@ async function guardarProducto(e) {
   const data = {
     nombre: document.getElementById('prod_nombre').value,
     categoria: document.getElementById('prod_categoria').value,
-    presentacion: document.getElementById('prod_presentacion').value,
+    descripcion: document.getElementById('prod_descripcion') ? document.getElementById('prod_descripcion').value : null,
+      precios_presentacion: window._presentacionesActuales,
+      presentacion: Object.keys(window._presentacionesActuales).join(', '),
     precio: document.getElementById('prod_precio').value,
     precio_oferta: document.getElementById('prod_precio_oferta').value || null,
     stock: document.getElementById('prod_stock').value,
     estado: document.getElementById('prod_estado').value,
-    imagenes: fotosSeleccionadas
+      imagen: fotosSeleccionadas.length > 0 ? fotosSeleccionadas[0] : null,
+      imagenes: fotosSeleccionadas
   };
 
   try {
@@ -354,6 +415,11 @@ async function eliminarProducto(id) {
 
 window.abrirModalCrearProducto = function() {
   document.getElementById('formProducto').reset();
+    if(document.getElementById('prod_descripcion')) document.getElementById('prod_descripcion').value = '';
+    window._presentacionesActuales = {};
+    if (typeof window.renderizarPresentacionesDOM === 'function') {
+        window.renderizarPresentacionesDOM();
+    }
   document.getElementById('prod_id').value = '';
   
   document.getElementById('prod_imagen_file').value = '';
@@ -371,7 +437,21 @@ window.editarProducto = function(id) {
   document.getElementById('prod_id').value = p.id;
   document.getElementById('prod_nombre').value = p.nombre;
   document.getElementById('prod_categoria').value = p.categoria;
-  document.getElementById('prod_presentacion').value = p.presentacion;
+  if (document.getElementById('prod_descripcion')) {
+        document.getElementById('prod_descripcion').value = p.descripcion || '';
+    }
+    let pres = p.precios_presentacion || {};
+    if (typeof pres === 'string') {
+        try { pres = JSON.parse(pres); } catch(e) { pres = {}; }
+    }
+    // Convert string prices to numbers if needed
+    for (let k in pres) {
+        pres[k] = Number(pres[k]) || 0;
+    }
+    window._presentacionesActuales = pres;
+    if (typeof window.renderizarPresentacionesDOM === 'function') {
+        window.renderizarPresentacionesDOM();
+    }
   document.getElementById('prod_precio').value = p.precio;
   document.getElementById('prod_precio_oferta').value = p.precio_oferta || '';
   document.getElementById('prod_stock').value = p.stock;
@@ -384,101 +464,165 @@ window.editarProducto = function(id) {
     try { imagenesArr = JSON.parse(imagenesArr); } catch(e) { imagenesArr = []; }
   }
   if (!Array.isArray(imagenesArr)) imagenesArr = [];
-  fotosSeleccionadas = [...imagenesArr];
+    
+    if (imagenesArr.length === 0 && p.imagen) {
+        imagenesArr.push(p.imagen);
+    }
+    // Set evita duplicados exactos si los hubiera
+    fotosSeleccionadas = [...new Set(imagenesArr)];
   renderizarMiniaturas();
   document.getElementById('modalProductoLabel').textContent = 'Editar Producto';
-  new bootstrap.Modal(document.getElementById('modalProducto')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalProducto')).show();
 };
 
 
 window.renderizarMiniaturas = function() {
     const container = document.getElementById('prod_img_gallery');
-    if(fotosSeleccionadas.length === 0) {
+    if (!container) return;
+    
+    if (fotosSeleccionadas.length === 0) {
         container.style.display = 'none';
         container.innerHTML = '';
         return;
     }
+    
     container.style.display = 'flex';
-    container.innerHTML = fotosSeleccionadas.map((foto, i) => `
-        <div style="position:relative; display:inline-block;">
-            <img src="${foto}" style="height:80px; width:80px; object-fit:cover; border-radius:8px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">
-            <button type="button" class="btn btn-danger btn-sm p-0" style="position:absolute; top:-5px; right:-5px; width:20px; height:20px; border-radius:50%; font-size:10px; line-height:1;" onclick="eliminarMiniatura(${i})">X</button>
-        </div>
-    `).join('');
+    container.innerHTML = ''; // Limpiar el contenedor
+    
+    fotosSeleccionadas.forEach((foto, i) => {
+        const div = document.createElement('div');
+        div.style.position = 'relative';
+        div.style.display = 'inline-block';
+        
+        const img = document.createElement('img');
+        img.src = foto;
+        
+        div.style.height = '80px';
+        div.style.width = '80px';
+        div.style.backgroundColor = '#fff';
+        div.style.border = '1px solid #ddd';
+        div.style.borderRadius = '8px';
+        div.style.display = 'flex';
+        div.style.alignItems = 'center';
+        div.style.justifyContent = 'center';
+        div.style.padding = '2px';
+        div.style.overflow = 'hidden';
+        
+        img.style.maxWidth = '100%';
+        img.style.maxHeight = '100%';
+        img.style.objectFit = 'contain';
+
+        img.style.borderRadius = '8px';
+        img.style.boxShadow = '0 2px 4px rgba(0,0,0,0.2)';
+        
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-danger btn-sm p-0';
+        btn.style.cssText = 'position:absolute; top:-5px; right:-5px; width:22px; height:22px; border-radius:50%; font-size:11px; font-weight:bold; line-height:1; z-index:100; cursor:pointer;';
+        btn.textContent = 'X';
+        
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            fotosSeleccionadas.splice(i, 1);
+            renderizarMiniaturas();
+        });
+        
+        div.appendChild(img);
+        div.appendChild(btn);
+        container.appendChild(div);
+    });
 };
 
 window.eliminarMiniatura = function(index) {
+    // Keep it for backward compatibility if called elsewhere
     fotosSeleccionadas.splice(index, 1);
     renderizarMiniaturas();
 };
 
-window.abrirGaleria = function(id) {
+
+
+window.verGaleria = function(id) {
     const p = (window._productosData || []).find(x => x.id === id);
-    if(!p || !p.imagenes || p.imagenes.length === 0) {
-       if(typeof showToast === 'function') showToast('Este producto no tiene fotos', 'info');
-       return;
-    }
+    if (!p) return;
     
-    document.getElementById('tituloGaleria').textContent = 'Galería: ' + p.nombre;
-    const cont = document.getElementById('galeriaContenido');
+    let urls = p.imagenes || [];
+    if (typeof urls === 'string') { try { urls = JSON.parse(urls); } catch(e) { urls = []; } }
+    if (!Array.isArray(urls)) urls = [];
+    if (urls.length === 0 && p.imagen) urls = [p.imagen];
     
-    cont.innerHTML = p.imagenes.map((img, idx) => `
-        <div class="carousel-item ${idx === 0 ? 'active' : ''}">
-           <img src="${img}" style="max-width:100%; max-height:400px; border-radius:8px; object-fit:contain;">
-        </div>
-    `).join('');
+    document.getElementById('galeriaNombre').innerText = p.nombre;
+    document.getElementById('galeriaCategoria').innerText = p.categoria;
     
-    new bootstrap.Modal(document.getElementById('modalGaleria')).show();
-};
-
-
-window.abrirHistorialCompras = async function() {
-  try {
-    const res = await fetch('/api/mis-compras');
-    if (res.ok) {
-      const compras = await res.json();
-      const tbody = document.getElementById('historial-tbody');
-      if (compras.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">Aún no has realizado ninguna compra en la tienda.</td></tr>';
-      } else {
-        tbody.innerHTML = compras.map(c => `
-          <tr>
-            <td>${new Date(c.fecha_pago).toLocaleDateString()}</td>
-            <td>${c.concepto.replace('Compra Tienda: ', '')}</td>
-            <td><span class="badge bg-secondary">${c.metodo_pago}</span></td>
-            <td class="fw-bold text-gym">S/. ${parseFloat(c.monto).toFixed(2)}</td>
-            <td><small class="text-muted">${c.comprobante}</small></td>
-          </tr>
-        `).join('');
-      }
-      new bootstrap.Modal(document.getElementById('modalHistorial')).show();
+    // Configurar Descripcion como bullet points
+    const descEl = document.getElementById('galeriaDescripcion');
+    descEl.innerHTML = '';
+    if (p.descripcion) {
+        const lineas = p.descripcion.split('\n').filter(l => l.trim().length > 0);
+        descEl.innerHTML = lineas.map(l => `<li>${l}</li>`).join('');
     } else {
-      if (typeof showToast === 'function') showToast('Error al cargar historial', 'error');
+        descEl.innerHTML = '<li>Sin descripción</li>';
     }
-  } catch (err) {
-    console.error(err);
-    if (typeof showToast === 'function') showToast('Error de conexión', 'error');
-  }
-};
-
-window.verGaleria = function(nombre, categoria, precio, presentacion, urlsEncoded) {
-    const urls = JSON.parse(decodeURIComponent(urlsEncoded));
     
-    document.getElementById('galeriaNombre').innerText = nombre;
-    document.getElementById('galeriaCategoria').innerText = categoria;
-    document.getElementById('galeriaPrecio').innerText = 'S/. ' + parseFloat(precio).toFixed(2);
-    document.getElementById('galeriaPresentacion').innerText = 'Por: ' + presentacion;
+    // Configurar Precios Dinamicos
+    let preciosObj = p.precios_presentacion || {};
+    if (typeof preciosObj === 'string') {
+        try { preciosObj = JSON.parse(preciosObj); } catch(e) { preciosObj = {}; }
+    }
+    const opcionesContainer = document.getElementById('galeriaOpcionesContainer');
+    const opcionesBotones = document.getElementById('galeriaOpcionesBotones');
+    const precioBase = parseFloat(p.precio_oferta || p.precio).toFixed(2);
+    
+    const llavesPrecios = Object.keys(preciosObj);
+    
+    if (llavesPrecios.length > 0) {
+        opcionesContainer.style.display = 'block';
+        opcionesBotones.innerHTML = llavesPrecios.map((k, idx) => `
+            <input type="radio" class="btn-check" name="galeriaPresOptions" id="gpo_${idx}" value="${k}" autocomplete="off" ${idx === 0 ? 'checked' : ''} onchange="document.getElementById('galeriaPrecio').innerText = 'S/ ' + parseFloat(${preciosObj[k]}).toFixed(2)">
+            <label class="btn btn-outline-primary rounded-pill px-4" for="gpo_${idx}">${k}</label>
+        `).join('');
+        // Marcar el primer precio
+        document.getElementById('galeriaPrecio').innerText = 'S/ ' + parseFloat(preciosObj[llavesPrecios[0]]).toFixed(2);
+    } else {
+        opcionesContainer.style.display = 'none';
+        document.getElementById('galeriaPrecio').innerText = 'S/ ' + precioBase;
+    }
     
     const inner = document.getElementById('galeriaImagenes');
+    
+    // Resetear las clases de contenedor para quitar el scroll de la columna anterior
+    inner.className = "";
+    inner.style.maxHeight = "none";
+    inner.style.overflowY = "visible";
+    
     if (urls.length === 0) {
-        inner.innerHTML = '<div class="carousel-item active p-5"><i class="fas fa-box fa-4x text-muted"></i><p>Sin imagen</p></div>';
+        inner.innerHTML = '<div class="p-5 text-center w-100" style="border:1px solid #ddd; border-radius:8px;"><i class="fas fa-box fa-4x text-muted"></i><p class="mt-2">Sin imagen</p></div>';
     } else {
-        inner.innerHTML = urls.map((url, i) => `
-            <div class="carousel-item ${i === 0 ? 'active' : ''}">
-                <img src="${url}" class="d-block w-100" style="height:250px; object-fit:cover;" alt="...">
+        window._urlsModalActuales = urls; // Guardar temporalmente para los botones
+        
+        let thumbsHtml = '';
+        if (urls.length > 1) {
+            thumbsHtml = '<div class="d-flex gap-2 mt-3 overflow-auto justify-content-center">';
+            urls.forEach((url, i) => {
+                thumbsHtml += `
+                    <div onclick="document.getElementById('imgPrincipalModal').src=window._urlsModalActuales[${i}]" 
+                         style="width:70px; height:70px; border:2px solid #ddd; border-radius:6px; overflow:hidden; cursor:pointer; background:#fff; flex-shrink:0; transition: 0.2s;"
+                         onmouseover="this.style.borderColor='var(--gf-pink)'" onmouseout="this.style.borderColor='#ddd'">
+                        <img src="${url}" style="width:100%; height:100%; object-fit:contain; padding:2px;">
+                    </div>
+                `;
+            });
+            thumbsHtml += '</div>';
+        }
+
+        inner.innerHTML = `
+            <div style="width:100%; border:1px solid #ddd; border-radius:8px; overflow:hidden; background:#fff; text-align:center;">
+                <img id="imgPrincipalModal" src="${urls[0]}" style="width:100%; height:auto; max-height:350px; object-fit:contain; padding:10px;" alt="Principal">
             </div>
-        `).join('');
+            ${thumbsHtml}
+        `;
     }
     
-    new bootstrap.Modal(document.getElementById('modalGaleriaProducto')).show();
+    const modalEl = document.getElementById('modalGaleriaProducto');
+    if(modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show();
 };

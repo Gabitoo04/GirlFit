@@ -1,3 +1,5 @@
+let recoveryEmail = '';
+let recoveryCode = '';
 // LOGIN
 // =============================================
 async function handleLogin(e) {
@@ -145,6 +147,7 @@ async function handleRegister(e) {
 // =============================================
 async function handleEnviarCodigo() {
   const email = document.getElementById('recovery-email').value.trim();
+  recoveryEmail = email;
   const errorDiv = document.getElementById('recovery-error');
   const btn = event.target;
 
@@ -165,7 +168,7 @@ async function handleEnviarCodigo() {
   btn.classList.add('btn-loading');
   btn.disabled = true;
 
-  try {
+      try {
     const response = await fetch('/api/recuperar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -174,22 +177,16 @@ async function handleEnviarCodigo() {
 
     const data = await response.json();
 
-    if (response.ok && data.success) {
-      // Guardar email para los siguientes pasos
-      recoveryEmail = email;
-
-      // Mostrar paso 2
+    if (response.ok) {
       document.getElementById('step-email').classList.add('step-hidden');
       document.getElementById('step-code').classList.remove('step-hidden');
-
-      // Focus al primer input OTP
-      const firstOtp = document.getElementById('otp-1');
-      if (firstOtp) firstOtp.focus();
-
+      document.getElementById('otp-1').focus();
+      
+      // Mostrar el código en un alert si estamos en modo simulación (útil para pruebas)
+      
     } else {
-      showError(errorDiv, data.error || 'Error al enviar el código');
+      showError(errorDiv, data.error || 'Error enviando el código');
     }
-
   } catch (error) {
     showError(errorDiv, 'Error de conexión con el servidor');
     console.error('Error:', error);

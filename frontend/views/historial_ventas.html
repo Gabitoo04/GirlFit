@@ -87,8 +87,12 @@
     </div>
 
     <div class="table-container">
-      <div class="d-flex justify-content-between mb-3">
-        <div class="d-flex gap-2 ms-auto">
+      <div class="d-flex justify-content-between mb-3 flex-wrap gap-2">
+          <div class="input-group" style="max-width: 300px;">
+            <span class="input-group-text"><i class="fas fa-search"></i></span>
+            <input type="text" class="form-control" id="buscador-historial" placeholder="Buscar por cliente, NV o concepto..." oninput="filtrarVentas('texto')">
+          </div>
+          <div class="d-flex gap-2 ms-auto">
             <div class="input-group" style="width: auto;">
               
               <input type="date" id="filtroDia" class="form-control" title="Filtrar por d�a exacto" onchange="filtrarVentas('dia')">

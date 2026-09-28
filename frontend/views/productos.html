@@ -209,9 +209,9 @@
             
             <div class="mb-3">
               <label class="form-label d-block text-start">Fotos del Producto (Selecciona varias)</label>
-              <input type="file" class="form-control" id="prod_imagen_file" accept="image/png, image/jpeg" multiple>
+              <input type="file" class="form-control" id="prod_imagen_file" accept="image/png, image/jpeg, image/webp" multiple>
               <div id="prod_img_gallery" class="mt-3 d-flex gap-2 flex-wrap" style="display:none; justify-content:center;">
-                 <!-- Miniaturas aquí -->
+                 <!-- Miniaturas -->
               </div>
             </div>
 
@@ -219,6 +219,7 @@
               <label class="form-label">Nombre del Producto</label>
               <input type="text" class="form-control" id="prod_nombre" required>
             </div>
+            
             <div class="row">
               <div class="col-md-6 mb-3">
                 <label class="form-label">Categoría</label>
@@ -226,23 +227,42 @@
                   <option value="Suplementos">Suplementos / Proteínas</option>
                   <option value="Ropa Deportiva">Ropa Deportiva</option>
                   <option value="Accesorios">Accesorios</option>
-                  <option value="Bebidas">Bebidas</option>
-                  <option value="Snacks">Snacks</option>
+                  <option value="Bebidas">Bebidas / Hidratación</option>
+                  <option value="Snacks">Snacks Saludables</option>
                   <option value="Otro">Otro</option>
                 </select>
               </div>
               <div class="col-md-6 mb-3">
-                <label class="form-label">Presentación</label>
-                <select class="form-select" id="prod_presentacion" required>
-                  <option value="Pote">Pote</option>
-                  <option value="Caja">Caja</option>
-                  <option value="Unidad">Unidad</option>
+                <label class="form-label">Estado</label>
+                <select class="form-select" id="prod_estado" required>
+                  <option value="Activo">Activo</option>
+                  <option value="Inactivo">Inactivo</option>
                 </select>
               </div>
             </div>
+
+            <div class="mb-3">
+              <label class="form-label">Descripción Breve</label>
+              <textarea class="form-control" id="prod_descripcion" rows="2" placeholder="Ej: Proteína de alta calidad..."></textarea>
+            </div>
+
+            <div class="card mb-3 border-0 bg-light">
+              <div class="card-body p-3">
+                <label class="form-label fw-bold">Presentaciones Dinámicas (Pote, Caja, etc.)</label>
+                <div class="d-flex gap-2 mb-2">
+                  <input type="text" class="form-control form-control-sm" id="new_pres_name" placeholder="Ej: Pote 2kg">
+                  <input type="number" step="0.01" class="form-control form-control-sm" id="new_pres_price" placeholder="S/ Precio" style="width: 100px;">
+                  <button type="button" class="btn btn-gym btn-sm text-white" onclick="agregarPresentacionDOM()"><i class="fas fa-plus"></i></button>
+                </div>
+                <div id="lista_presentaciones" class="d-flex flex-column gap-2 mt-2">
+                  <!-- Dynamic items appended here -->
+                </div>
+              </div>
+            </div>
+
             <div class="row">
               <div class="col-md-4 mb-3">
-                <label class="form-label">Precio Regular</label>
+                <label class="form-label">Precio Referencial</label>
                 <input type="number" step="0.01" min="0" class="form-control" id="prod_precio" required>
               </div>
               <div class="col-md-4 mb-3">
@@ -250,16 +270,9 @@
                 <input type="number" step="0.01" min="0" class="form-control" id="prod_precio_oferta" placeholder="Opcional">
               </div>
               <div class="col-md-4 mb-3">
-                <label class="form-label">Stock</label>
+                <label class="form-label">Stock Total</label>
                 <input type="number" min="0" class="form-control" id="prod_stock" required>
               </div>
-            </div>
-            <div class="mb-3">
-              <label class="form-label">Estado</label>
-              <select class="form-select" id="prod_estado" required>
-                <option value="Activo">Activo</option>
-                <option value="Inactivo">Inactivo</option>
-              </select>
             </div>
           </div>
           <div class="modal-footer">
@@ -341,28 +354,43 @@
   <script src="/js/productos.js?v=1790330073939"></script>
 <!-- Modal Galería Producto -->
 <div class="modal fade" id="modalGaleriaProducto" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-sm">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title fw-bold" id="galeriaNombre">Producto</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-      </div>
-      <div class="modal-body text-center p-0">
-        <div id="carruselGaleria" class="carousel slide" data-bs-ride="carousel">
-          <div class="carousel-inner" id="galeriaImagenes">
-            <!-- Imagenes aqui -->
-          </div>
-          <button class="carousel-control-prev" type="button" data-bs-target="#carruselGaleria" data-bs-slide="prev">
-            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-          </button>
-          <button class="carousel-control-next" type="button" data-bs-target="#carruselGaleria" data-bs-slide="next">
-            <span class="carousel-control-next-icon" aria-hidden="true"></span>
-          </button>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content border-0 shadow-lg">
+        <div class="modal-header bg-light border-0 pb-0">
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
-        <div class="p-3 bg-light text-start">
-            <h6 class="fw-bold mb-1" id="galeriaCategoria">Categoria</h6>
-            <div class="text-gym fw-bold fs-5 mb-2" id="galeriaPrecio">S/. 0.00</div>
-            <p class="mb-0 text-muted" id="galeriaPresentacion">Presentacion</p>
+        <div class="modal-body p-4 pt-2">
+          <div class="row">
+            <!-- Galeria Izquierda -->
+            <div class="col-md-6 mb-4 mb-md-0">
+              <div id="galeriaImagenes" class="d-flex flex-column gap-3" style="max-height: 500px; overflow-y: auto;">
+                <!-- Imagenes aqui -->
+              </div>
+            </div>
+            <!-- Detalles Derecha -->
+            <div class="col-md-6">
+              <span class="badge bg-secondary mb-2" id="galeriaCategoria" style="font-size:0.85rem;">Categoria</span>
+              <h3 class="fw-bold text-dark mb-3" id="galeriaNombre" style="line-height:1.2;">Nombre del Producto</h3>
+              
+              <div class="d-flex align-items-baseline mb-3">
+                <span class="text-muted me-3">Precio Regular</span>
+                <span class="fs-4 fw-bold text-gym" id="galeriaPrecio">S/ 0.00</span>
+              </div>
+              
+              <div class="mb-4">
+                <ul class="text-muted small" style="padding-left: 1.2rem; line-height:1.6;" id="galeriaDescripcion">
+                  <!-- Descripcion aqui -->
+                </ul>
+              </div>
+              
+              <div class="mb-3" id="galeriaOpcionesContainer" style="display:none;">
+                <p class="fw-bold mb-2">Elige la presentación</p>
+                <div class="d-flex flex-wrap gap-2" id="galeriaOpcionesBotones">
+                  <!-- Radio buttons dinámicos -->
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

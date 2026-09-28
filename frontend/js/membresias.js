@@ -209,7 +209,7 @@ window.abrirModalCrearMembresia = function() {
   const hoy = new Date().toISOString().split('T')[0];
   document.getElementById('membresia_inicio').value = hoy;
   actualizarPlan();
-  new bootstrap.Modal(document.getElementById('modalMembresia')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalMembresia')).show();
 };
 
 window.editarMembresia = function(id) {
@@ -224,7 +224,7 @@ window.editarMembresia = function(id) {
   document.getElementById('membresia_estado').value = m.estado;
   document.getElementById('membresia_obs').value = m.observaciones || '';
   document.getElementById('modalMembresiaLabel').textContent = 'Editar Membresía';
-  new bootstrap.Modal(document.getElementById('modalMembresia')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalMembresia')).show();
 };
 
 
@@ -236,7 +236,7 @@ let catalogoPlanes = [];
 
 window.abrirGestorPlanes = async function() {
   await cargarCatalogo();
-  new bootstrap.Modal(document.getElementById('modalGestorPlanes')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalGestorPlanes')).show();
 };
 
 async function cargarCatalogo() {
@@ -307,12 +307,12 @@ window.editarPlan = function(id) {
   document.getElementById('plan_estado').value = plan.estado || 'Activo';
   document.querySelector('#modalEditarPlan .modal-title').textContent = 'Editar Membresía (Catálogo)';
   
-  new bootstrap.Modal(document.getElementById('modalEditarPlan')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditarPlan')).show();
 };
 
 window.volverGestorPlanes = function() {
   bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditarPlan')).hide();
-  new bootstrap.Modal(document.getElementById('modalGestorPlanes')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalGestorPlanes')).show();
 };
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -384,5 +384,5 @@ window.abrirCrearPlan = function() {
   const gestor = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalGestorPlanes'));
   if (gestor) gestor.hide();
   
-  new bootstrap.Modal(document.getElementById('modalEditarPlan')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditarPlan')).show();
 };

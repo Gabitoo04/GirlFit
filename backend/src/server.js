@@ -1,5 +1,5 @@
 const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '../../.env') });
+require('dotenv').config({ path: path.join(__dirname, '../.env') });
 const sequelize = require('./config/database');
 const { testConnection } = require('./config/db'); // Test SQL crudo viejo por ahora
 const app = require('./app');
