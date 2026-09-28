@@ -17,7 +17,7 @@ class AsistenciaService {
 
       // 1. Verificar si el cliente tiene membresía activa
       const [membresias] = await pool.execute(`
-        SELECT id FROM membresias 
+        SELECT id FROM clientes_membresias 
         WHERE cliente_id = ? 
         AND estado = 'Activa' 
         AND fecha_vencimiento >= CURDATE()

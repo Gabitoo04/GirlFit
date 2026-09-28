@@ -114,7 +114,7 @@ window.abrirModalCrear = function() {
   document.getElementById('formUsuario').reset();
   document.getElementById('usuario_id').value = '';
   document.getElementById('pwd-help').style.display = 'none';
-  new bootstrap.Modal(document.getElementById('modalUsuario')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalUsuario')).show();
 };
 
 window.editarUsuario = function(id, nombre, correo, perfil, estado, dni, celular) {
@@ -126,5 +126,5 @@ window.editarUsuario = function(id, nombre, correo, perfil, estado, dni, celular
     document.getElementById('usuario_celular').value = celular;
   document.getElementById('estado').value = estado;
   document.getElementById('pwd-help').style.display = 'block';
-  new bootstrap.Modal(document.getElementById('modalUsuario')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalUsuario')).show();
 };

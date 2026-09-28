@@ -26,6 +26,7 @@ Perfil.belongsToMany(Opcion, { through: PerfilOpcion, foreignKey: 'perfil_id', o
 Opcion.belongsToMany(Perfil, { through: PerfilOpcion, foreignKey: 'opcion_id', otherKey: 'perfil_id', as: 'perfiles' });
 
 module.exports = {
+  Rutina,
   sequelize,
   Usuario,
   Perfil,

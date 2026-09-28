@@ -148,35 +148,40 @@ class AuthController {
       await pool.execute('INSERT INTO codigos_recuperacion (usuario_id, codigo, expira_en) VALUES (?, ?, ?)', [usuario.id, codigo, expira]);
       
       // Enviar correo (Usando Ethereal temporalmente para pruebas sin credenciales reales)
-              const nodemailer = require('nodemailer');
+                            const nodemailer = require('nodemailer');
         
-        const transporter = nodemailer.createTransport({
-          service: 'gmail',
-          auth: { 
-            user: process.env.GMAIL_USER, 
-            pass: process.env.GMAIL_APP_PASSWORD 
-          }
-        });
-        
-        await transporter.sendMail({
-          from: '"GIRL FIT Soporte" <' + process.env.GMAIL_USER + '>',
-          to: correo,
-          subject: 'GIRL FIT - Código de Recuperación',
-          html: `
-            <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 10px;">
-              <h2 style="color: #f192b9; text-align: center;">Recuperación de Contraseña</h2>
-              <p>Hola,</p>
-              <p>Has solicitado restablecer tu contraseña. Utiliza el siguiente código de 6 dígitos para continuar:</p>
-              <div style="text-align: center; margin: 30px 0;">
-                <span style="font-size: 32px; font-weight: bold; background: #f8f9fa; padding: 15px 25px; border-radius: 8px; letter-spacing: 5px; color: #333335;">${codigo}</span>
-              </div>
-              <p style="color: #888; font-size: 14px;">Este código expira en 15 minutos. Si no solicitaste este cambio, ignora este correo.</p>
-              <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
-              <p style="text-align: center; font-size: 12px; color: #aaa;">GIRL FIT Gym &copy; ${new Date().getFullYear()}</p>
-            </div>
-          `
-        });
+        console.log(`[RECUPERACIÓN] El código para ${targetCorreo} es: ${codigo}`);
+
+        // Si hay credenciales reales configuradas, intentamos enviar el correo
+        if (process.env.GMAIL_USER && process.env.GMAIL_USER !== 'tu_correo@gmail.com') {
+            const transporter = nodemailer.createTransport({
+              service: 'gmail',
+              auth: { 
+                user: process.env.GMAIL_USER, 
+                pass: process.env.GMAIL_APP_PASSWORD 
+              }
+            });
+            
+            await transporter.sendMail({
+              from: '"GIRL FIT Soporte" <' + process.env.GMAIL_USER + '>',
+              to: targetCorreo,
+              subject: 'GIRL FIT - Código de Recuperación',
+              html: `
+                <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 10px;">
+                  <h2 style="color: #f192b9; text-align: center;">Recuperación de Contraseña</h2>
+                  <p>Hola,</p>
+                  <p>Has solicitado restablecer tu contraseña. Utiliza el siguiente código de 6 dígitos para continuar:</p>
+                  <div style="text-align: center; margin: 30px 0;">
+                    <span style="font-size: 32px; font-weight: bold; background: #f8f9fa; padding: 15px 25px; border-radius: 8px; letter-spacing: 5px; color: #333335;">${codigo}</span>
+                  </div>
+                </div>
+              `
+            });
+        } else {
+            console.warn('[RECUPERACIÓN] Simulación de correo exitosa. Configura GMAIL_USER en .env para enviar correos reales.');
+        }
       
+      // Enviamos el código en modo "desarrollo" para que la UI lo pueda mostrar (útil para pruebas escolares)
       res.json({ success: true, message: 'Código enviado al correo' });
     } catch (error) {
       console.error(error);

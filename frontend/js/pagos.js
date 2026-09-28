@@ -144,7 +144,7 @@ window.abrirModalCrearPago = function() {
   document.getElementById('formPago').reset();
   document.getElementById('pago_id').value = '';
   document.getElementById('modalPagoLabel').textContent = 'Registrar Pago';
-  new bootstrap.Modal(document.getElementById('modalPago')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPago')).show();
 };
 
 window.editarPago = function(id) {
@@ -158,7 +158,7 @@ window.editarPago = function(id) {
   document.getElementById('pago_estado').value = p.estado;
   document.getElementById('pago_comprobante').value = p.comprobante || '';
   document.getElementById('modalPagoLabel').textContent = 'Editar Pago';
-  new bootstrap.Modal(document.getElementById('modalPago')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPago')).show();
 };
 
 
@@ -182,7 +182,7 @@ window.abrirCheckout = function(nombre, precio) {
   document.getElementById('pay_tarjeta').checked = true;
   togglePayMethod();
   
-  new bootstrap.Modal(document.getElementById('modalCheckout')).show();
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCheckout')).show();
 };
 
 window.togglePayMethod = function() {

@@ -3,7 +3,7 @@ let rutinaDias = []; // Array de días con sus ejercicios
 
 document.addEventListener('DOMContentLoaded', async () => {
     try {
-        const res = await fetch('/scripts/data/ejercicios.json');
+        const res = await fetch('/js/data/ejercicios.json');
         dbEjercicios = await res.json();
     } catch(e) {
         console.error('Error cargando ejercicios', e);
@@ -30,7 +30,7 @@ function renderizarArmador() {
         let ejerHtml = '<ul class="list-group list-group-flush mt-3">';
         dia.musculos.forEach(m => {
             m.ejercicios.forEach(e => {
-                ejerHtml += `<li class="list-group-item d-flex justify-content-between align-items-center bg-transparent text-light border-secondary">
+                ejerHtml += `<li class="list-group-item d-flex justify-content-between align-items-center bg-transparent text-dark border">
                     <span><i class="fas fa-play text-gym me-2"></i> ${e}</span>
                     <button type="button" class="btn btn-sm text-danger" onclick="eliminarEjercicio(${dia.diaSemana}, '${m.nombre}', '${e}')"><i class="fas fa-times"></i></button>
                 </li>`;
@@ -39,9 +39,9 @@ function renderizarArmador() {
         ejerHtml += '</ul>';
 
         html += `
-        <div class="accordion-item bg-dark text-light border-secondary mb-2" style="border-radius: 8px; overflow: hidden;">
+        <div class="accordion-item bg-white text-dark border mb-2" style="border-radius: 8px; overflow: hidden;">
             <h2 class="accordion-header" id="heading${index}">
-                <button class="accordion-button collapsed bg-dark text-light" type="button" data-bs-toggle="collapse" data-bs-target="#collapse${index}">
+                <button class="accordion-button collapsed bg-light text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#collapse${index}">
                     <strong class="me-3" style="color: var(--gf-pink);">${nombreDia}</strong> ${musculos}
                 </button>
             </h2>
@@ -61,7 +61,7 @@ function renderizarArmador() {
 }
 
 function abrirSelectorPlantillas() {
-    const modal = new bootstrap.Modal(document.getElementById('modalPlantillas'));
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPlantillas'));
     
     const container = document.getElementById('lista-plantillas');
     let html = '<div class="row">';
@@ -69,7 +69,7 @@ function abrirSelectorPlantillas() {
     window.PLANTILLAS.forEach(p => {
         html += `
         <div class="col-md-6 mb-3">
-            <div class="card bg-dark text-light border-secondary h-100">
+            <div class="card bg-white text-dark border h-100">
                 <div class="card-body">
                     <h5 class="card-title fw-bold" style="color: var(--gf-pink);">${p.nombre}</h5>
                     <h6 class="card-subtitle mb-2 text-warning">${p.nivel}</h6>
@@ -227,7 +227,7 @@ window.abrirModalCrearRutinaBase = function() {
     
     const modalEl = document.getElementById('modalRutina');
     if(modalEl) {
-        const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
         modal.show();
     }
 };
@@ -265,7 +265,7 @@ async function cargarRutinas() {
             const diasArr = r.dias_semana ? r.dias_semana.split(',').map(d => d.trim().substring(0,3)) : [];
             const musculosArr = r.grupos_musculares ? r.grupos_musculares.split(',').map(m => m.trim()) : [];
             
-            let diasHtml = diasArr.map(d => `<span class="badge bg-dark border border-secondary me-1 mb-1">${d}</span>`).join('');
+            let diasHtml = diasArr.map(d => `<span class="badge bg-light text-dark border me-1 mb-1">${d}</span>`).join('');
             let musculosHtml = musculosArr.map(m => `<span class="badge text-dark me-1 mb-1" style="background-color: var(--gf-pink);">${m}</span>`).join('');
 
             // Intentar parsear ejercicios si es JSON (para el formato del armador)
@@ -285,8 +285,8 @@ async function cargarRutinas() {
 
             return `
             <div class="col-md-6 mb-4">
-                <div class="card h-100 shadow-sm bg-dark text-light border-secondary" style="border-radius: 12px; overflow: hidden;">
-                    <div class="card-header bg-dark text-white border-bottom border-secondary d-flex justify-content-between align-items-center pt-3 pb-2">
+                <div class="card h-100 shadow-sm bg-white text-dark border" style="border-radius: 12px; overflow: hidden;">
+                    <div class="card-header bg-white text-dark border-bottom d-flex justify-content-between align-items-center pt-3 pb-2">
                         <h5 class="card-title fw-bold mb-0 text-truncate" title="${r.nombre}">${r.nombre}</h5>
                         ${estadoBadge}
                     </div>
@@ -301,10 +301,10 @@ async function cargarRutinas() {
                         </div>
                         <div>
                             <small class="text-muted text-uppercase fw-bold d-block mb-1" style="font-size: 0.7rem;">Ejercicios Principales</small>
-                            <p class="small mb-0 text-light" style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">${ejerciciosText}</p>
+                            <p class="small mb-0 text-dark" style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">${ejerciciosText}</p>
                         </div>
                     </div>
-                    <div class="card-footer bg-dark border-top border-secondary pt-2 pb-3 d-flex gap-2">
+                    <div class="card-footer bg-white border-top pt-2 pb-3 d-flex gap-2">
                         <button class="btn btn-sm btn-outline-primary flex-grow-1" onclick="editarRutina(${r.id})"><i class="fas fa-edit me-1"></i> Editar</button>
                         <button class="btn btn-sm btn-outline-danger" onclick="eliminarRutina(${r.id})"><i class="fas fa-trash"></i></button>
                     </div>
@@ -324,7 +324,7 @@ function renderizarPlantillasSidebar() {
     const destacadas = window.PLANTILLAS.slice(0, 3);
     
     container.innerHTML = destacadas.map(p => `
-        <div class="card bg-dark text-light border-secondary mb-2">
+        <div class="card bg-white text-dark border mb-2 shadow-sm">
             <div class="card-body p-2">
                 <h6 class="fw-bold mb-1 text-truncate" style="color: var(--gf-pink); font-size: 0.85rem;" title="${p.nombre}">${p.nombre}</h6>
                 <div class="d-flex justify-content-between align-items-center">
@@ -372,7 +372,7 @@ async function guardarRutinaBasica(e) {
         if (res.ok) {
             const modalEl = document.getElementById('modalRutina');
             if(modalEl) {
-                const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
                 modal.hide();
             }
             if(typeof cargarRutinas === 'function') cargarRutinas();
@@ -429,7 +429,7 @@ window.editarRutina = function(id) {
         });
     }
     
-    const modal = new bootstrap.Modal(document.getElementById('modalRutina'));
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalRutina'));
     modal.show();
 }
 
