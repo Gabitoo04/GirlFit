@@ -1,33 +1,43 @@
+// =============================================
+// GIRL FIT - Punto de arranque del servidor
+// =============================================
+// Uso: npm start / npm run dev (raíz o backend/). Ver backend/.env.example para la configuración.
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
-const sequelize = require('./config/database');
-const { testConnection } = require('./config/db'); // Test SQL crudo viejo por ahora
-const app = require('./app');
 
 const PORT = process.env.PORT || 3000;
 
 async function iniciarServidor() {
+  let app, sequelize, pool;
   try {
-    // Probar conexión legacy mysql2
-    await testConnection();
-    
-    // Autenticar conexión de Sequelize
-    await sequelize.authenticate();
-    console.log('Conexión a MySQL establecida correctamente vía Sequelize.');
-
-    // Sincronizar modelos (No usamos alter o force en prod, pero asegura que estemos mapeados)
-    // await sequelize.sync(); 
-
-    require('./servidorHttp').iniciarServidorHttp(app, PORT, () => {
-      console.log(`\n=============================================`);
-      console.log(`🚀 SERVIDOR GIRL FIT V3.0 (Arquitectura Limpia)`);
-      console.log(`📡 Corriendo en: http://localhost:${PORT}`);
-      console.log(`=============================================\n`);
-    });
+    app = require('./app'); // falla aquí si el .env está incompleto (dice qué falta)
+    sequelize = require('./config/database');
+    ({ pool } = require('./config/db'));
   } catch (error) {
-    console.error('Error fatal al iniciar el servidor:', error);
+    console.error(`\n❌ ${error.message}\n`);
     process.exit(1);
   }
+
+  try {
+    const conn = await pool.getConnection();
+    conn.release();
+    await sequelize.authenticate();
+    console.log(`✅ Conectado a MySQL - Base de datos: ${process.env.DB_NAME}`);
+  } catch (error) {
+    console.error(`\n❌ No se pudo conectar a MySQL (${error.code || error.message}).`);
+    console.error('   Verifica que XAMPP (MySQL) esté encendido y que la base de datos exista.\n');
+    process.exit(1);
+  }
+
+  const avisos = app.get('avisosEnv') || [];
+  if (avisos.length) console.warn('⚠️  Funciones opcionales desactivadas:\n' + avisos.join('\n'));
+
+  require('./servidorHttp').iniciarServidorHttp(app, PORT, () => {
+    console.log(`\n=============================================`);
+    console.log(`🚀 SERVIDOR GIRL FIT`);
+    console.log(`📡 Corriendo en: http://localhost:${PORT}`);
+    console.log(`=============================================\n`);
+  });
 }
 
 iniciarServidor();

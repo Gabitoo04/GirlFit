@@ -6,7 +6,10 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "pretest": "node test/preparar-bd-prueba.js",
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
+    "respaldo": "node tools/respaldo-bd.js",
+    "benchmark-facial": "node tools/benchmark-facial.js"
   },
   "keywords": [],
   "author": "",

@@ -9,10 +9,9 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: "200mb" }));
 app.use(express.urlencoded({ limit: "200mb", extended: true }));
 
-// Sin clave por defecto: con una clave conocida cualquiera podría falsificar sesiones
-if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 16) {
-  throw new Error('Falta SESSION_SECRET (mínimo 16 caracteres) en backend/.env');
-}
+// Variables obligatorias (incluida SESSION_SECRET: sin clave por defecto, nadie puede falsificar sesiones)
+const avisosEnv = require('./config/verificarEnv').verificarEnv();
+app.set('avisosEnv', avisosEnv);
 
 const sessionMiddleware = session({
   name: 'girlfit.sid',
@@ -95,23 +94,7 @@ app.use(manejadorErrores);
 
 module.exports = app;
 
+// Un solo punto de arranque (server.js). Ejecutar "node src/app.js" también funciona.
 if (require.main === module) {
-  const PORT = process.env.PORT || 3000;
-  
-  // Try to connect to DB before starting
-  const { pool } = require('./config/db');
-  pool.getConnection()
-    .then(conn => {
-      console.log('✅ Conectado a MySQL (XAMPP) - Base de datos: girlfit_db');
-      conn.release();
-      require('./servidorHttp').iniciarServidorHttp(app, PORT, () => {
-        console.log(`=============================================`);
-        console.log(`🚀 SERVIDOR GIRL FIT V3.0`);
-        console.log(`📡 Corriendo en: http://localhost:${PORT}`);
-        console.log(`=============================================`);
-      });
-    })
-    .catch(err => {
-      console.error('❌ Error de conexión a la Base de Datos:', err);
-    });
+  require('./server');
 }
