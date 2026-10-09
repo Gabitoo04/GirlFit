@@ -49,10 +49,11 @@ function validarDatos(datos = {}, documentoClienta = null) {
   const esMenor = edad < MAYORIA_EDAD;
   let apoderado = { nombre: null, documento: null, parentesco: null };
   if (esMenor) {
-    const nombre = String(datos.apoderado_nombre || '').trim();
+    const nombre = String(datos.apoderado_nombre || '').trim().replace(/\s+/g, ' ');
     const documento = String(datos.apoderado_documento || '').trim();
     const parentesco = String(datos.apoderado_parentesco || '').trim();
     if (nombre.length < 5) throw new AppError(`La clienta tiene ${edad} años: indica el nombre completo de su padre, madre o tutor.`);
+    require('../utils/validar').nombrePersona(nombre, { campo: 'El nombre del apoderado' });
     if (!/^[A-Za-z0-9]{8,12}$/.test(documento)) throw new AppError('Indica el DNI o carné de extranjería del padre, madre o tutor.');
     if (documentoClienta && documento === String(documentoClienta).trim()) throw new AppError('El documento del apoderado no puede ser el de la menor.');
     if (!PARENTESCOS.includes(parentesco)) throw new AppError('Indica el parentesco del apoderado (Madre, Padre o Tutor legal).');

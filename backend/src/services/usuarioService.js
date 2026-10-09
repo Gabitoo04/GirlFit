@@ -1,18 +1,30 @@
 const usuarioRepository = require('../repositories/usuarioRepository');
 const bcrypt = require('bcryptjs');
 const { pool } = require('../config/db');
+const { AppError } = require('../utils/errores');
+const validar = require('../utils/validar');
 
 // Misma regla que la recuperación de contraseña
 function validarPassword(password) {
   const p = String(password || '');
   if (p.length < 8 || !/[A-Za-z]/.test(p) || !/[0-9]/.test(p)) {
-    throw new Error('La contraseña debe tener al menos 8 caracteres, con letras y números.');
+    throw new AppError('La contraseña debe tener al menos 8 caracteres, con letras y números.');
   }
 }
 
 async function validarPerfil(nombre) {
   const [rows] = await pool.execute("SELECT id FROM perfiles WHERE nombre = ? AND estado = 'Activo'", [nombre]);
-  if (rows.length === 0) throw new Error('El perfil seleccionado no está registrado.');
+  if (rows.length === 0) throw new AppError('El perfil seleccionado no está registrado.');
+}
+
+// Datos personales del usuario del staff (nombre y correo obligatorios; DNI y celular opcionales)
+function datosUsuario(data) {
+  return {
+    nombre: validar.nombrePersona(data.nombre),
+    correo: validar.correo(data.correo, { obligatorio: true }),
+    dni: validar.dni(data.dni, { obligatorio: false }),
+    celular: validar.celular(data.celular)
+  };
 }
 
 class UsuarioService {
@@ -21,10 +33,10 @@ class UsuarioService {
   }
 
   async crearUsuario(data, usuarioSesionId) {
-    // Validar correo
+    Object.assign(data, datosUsuario(data));
     const existe = await usuarioRepository.findByEmail(data.correo);
     if (existe) {
-      throw new Error('El correo ya está registrado.');
+      throw new AppError('El correo ya está registrado.');
     }
     await validarPerfil(data.perfil || 'Recepcionista');
     validarPassword(data.password); // antes, sin contraseña se creaba un usuario que nunca podía entrar
@@ -46,9 +58,10 @@ class UsuarioService {
   }
 
   async actualizarUsuario(id, data, usuarioSesionId) {
+    Object.assign(data, datosUsuario(data));
     const existe = await usuarioRepository.findByEmail(data.correo);
     if (existe && existe.id !== parseInt(id)) {
-      throw new Error('El correo ya pertenece a otro usuario.');
+      throw new AppError('El correo ya pertenece a otro usuario.');
     }
     if (data.perfil) await validarPerfil(data.perfil);
 
@@ -69,23 +82,23 @@ class UsuarioService {
     }
 
     const actualizado = await usuarioRepository.update(id, payload);
-    if (!actualizado) throw new Error('Usuario no encontrado.');
+    if (!actualizado) throw new AppError('Usuario no encontrado.', 404);
     
     return actualizado;
   }
 
   async eliminarUsuario(id, usuarioSesionId) {
     if (parseInt(id) === parseInt(usuarioSesionId)) {
-      throw new Error('No puedes eliminar tu propia cuenta mientras la usas.');
+      throw new AppError('No puedes eliminar tu propia cuenta mientras la usas.', 403);
     }
     
     const target = await usuarioRepository.findById(id);
     if (target && target.perfil === 'Admin') {
-      throw new Error('No puedes eliminar a un Administrador del sistema.');
+      throw new AppError('No puedes eliminar a un Administrador del sistema.', 403);
     }
 
     const eliminado = await usuarioRepository.logicalDelete(id);
-    if (!eliminado) throw new Error('Usuario no encontrado.');
+    if (!eliminado) throw new AppError('Usuario no encontrado.', 404);
     return eliminado;
   }
 }
