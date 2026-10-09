@@ -272,7 +272,8 @@ async function cargarCatalogo() {
               ${escaparHTML(plan.nombre)} 
               ${plan.estado === 'Inactivo' ? '<span class="badge bg-danger fs-6 ms-2">Inactivo</span>' : ''}
             </h5>
-            <h4 class="mb-3" style="color: var(--gf-pink) !important; font-weight: bold;">S/. ${parseFloat(plan.precio).toFixed(2)}</h4>
+            <h4 class="mb-3" style="color: var(--gf-pink) !important; font-weight: bold;">${plan.en_oferta ? `<span class="text-muted text-decoration-line-through fs-6 me-2">S/. ${parseFloat(plan.precio).toFixed(2)}</span>` : ''}S/. ${parseFloat(plan.precio_vigente ?? plan.precio).toFixed(2)}</h4>
+            ${plan.en_oferta ? `<span class="badge bg-success mb-2 me-1">Oferta${plan.oferta_hasta ? ' hasta ' + plan.oferta_hasta.split('-').reverse().join('/') : ''}</span>` : (plan.precio_oferta ? '<span class="badge bg-light text-muted border mb-2 me-1">Oferta vencida</span>' : '')}
             <span class="badge bg-secondary mb-2">${plan.duracion_dias} Días</span>
             <ul class="list-unstyled text-dark mt-2 mb-3">
               ${beneficiosHtml}
@@ -289,7 +290,7 @@ async function cargarCatalogo() {
     const selectTipo = document.getElementById('membresia_tipo');
     if (selectTipo && selectTipo.options.length > 0) { // Si existe en la vista
       const valActual = selectTipo.value;
-      selectTipo.innerHTML = catalogoPlanes.filter(p => p.estado !== 'Inactivo').map(p => `<option value="${escaparHTML(p.nombre)}" data-precio="${p.precio}" data-dias="${p.duracion_dias}">${escaparHTML(p.nombre)} (S/. ${p.precio})</option>`).join('');
+      selectTipo.innerHTML = catalogoPlanes.filter(p => p.estado !== 'Inactivo').map(p => `<option value="${escaparHTML(p.nombre)}" data-precio="${p.precio_vigente ?? p.precio}" data-dias="${p.duracion_dias}">${escaparHTML(p.nombre)} (S/. ${Number(p.precio_vigente ?? p.precio).toFixed(2)}${p.en_oferta ? ' oferta' : ''})</option>`).join('');
       if(valActual) selectTipo.value = valActual;
     }
     
@@ -305,6 +306,8 @@ window.editarPlan = function(id) {
   document.getElementById('plan_id').value = plan.id;
   document.getElementById('plan_nombre').value = plan.nombre;
   document.getElementById('plan_precio').value = plan.precio;
+  document.getElementById('plan_precio_oferta').value = plan.precio_oferta || '';
+  document.getElementById('plan_oferta_hasta').value = plan.oferta_hasta || '';
   
     
     const planDias = plan.duracion_dias || 30;
@@ -340,6 +343,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const data = {
           nombre: document.getElementById('plan_nombre').value,
           precio: document.getElementById('plan_precio').value,
+          precio_oferta: document.getElementById('plan_precio_oferta').value || null,
+          oferta_hasta: document.getElementById('plan_oferta_hasta').value || null,
           duracion_dias: calculoDias,
           beneficios: document.getElementById('plan_beneficios').value,
           estado: document.getElementById('plan_estado').value

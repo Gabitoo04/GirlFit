@@ -458,3 +458,9 @@ a{ text-decoration:none; }
 /* Ventanas de pago sobre el tema oscuro: texto oscuro sobre fondo claro */
 .swal2-popup{ color:#333; }
 .swal2-popup .form-label{ color:#555; }
+
+/* Ofertas */
+.oferta-tag{ color:var(--gold); font-weight:700; font-size:.8rem; letter-spacing:.03em; margin-bottom:.25rem; }
+.oferta-tag s{ color:var(--text-muted); font-weight:400; }
+.producto-normal{ color:var(--text-muted); font-size:.85rem; }
+.producto-oferta{ position:absolute; top:10px; left:10px; background:var(--gold); color:#1a1a1a; font-weight:800; font-size:.7rem; padding:3px 8px; border-radius:999px; }

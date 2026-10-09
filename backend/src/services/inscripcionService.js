@@ -5,7 +5,7 @@ const { Op } = require('sequelize');
 const galeria = require('./facial/galeria');
 const { validarPatrones } = require('./facial/patrones');
 
-const { METODOS_PAGO, fechaLocal, sumarDias } = require('../utils/constantes');
+const { METODOS_PAGO, fechaLocal, sumarDias, precioVigente } = require('../utils/constantes');
 const { AppError } = require('../utils/errores');
 const consentimiento = require('./consentimientoService');
 const { datosClienta } = require('../utils/validar');
@@ -76,7 +76,7 @@ class InscripcionService {
       const plan = await Membresia.findOne({ where: { nombre: data.membresia_tipo, estado: 'Activo' }, transaction: t });
       if (!plan) throw new AppError('El plan de membresía seleccionado no existe o está inactivo.');
       const dias = plan.duracion_dias;
-      data.monto_pago = plan.precio;
+      data.monto_pago = precioVigente(plan); // con la oferta vigente, si la hay
 
       // Misma regla que la renovación (renovacionService): vencimiento = inicio + duración.
       // Clienta reinscrita (estaba eliminada) con una membresía aún vigente: la nueva empieza cuando

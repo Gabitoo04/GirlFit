@@ -55,9 +55,10 @@
         return `
           <div class="col-md-6 col-lg-4 d-flex justify-content-center">
             <div class="plan-card ${destacado ? 'plan-featured' : ''}">
-              ${destacado ? '<span class="plan-badge">MEJOR PRECIO</span>' : ''}
+              ${p.precio_normal ? '<span class="plan-badge">EN OFERTA</span>' : (destacado ? '<span class="plan-badge">MEJOR PRECIO</span>' : '')}
               <div class="plan-name">${escaparHTML(p.nombre)}</div>
               <div class="plan-desc">${p.duracion_dias} días de acceso</div>
+              ${p.precio_normal ? `<div class="oferta-tag">OFERTA${p.oferta_hasta ? ' hasta el ' + fecha(p.oferta_hasta) : ''} · <s>${soles(p.precio_normal)}</s></div>` : ''}
               <div class="plan-price">${soles(p.precio)} <span>${periodo}</span></div>
               <ul class="plan-features">
                 ${(beneficios.length ? beneficios : ['Zona de pesas y cardio', 'Acceso con reconocimiento facial']).map(b => `<li><i class="bi bi-check-circle-fill"></i>${escaparHTML(b)}</li>`).join('')}
@@ -173,12 +174,12 @@
       grid.innerHTML = _productos.map(p => `
         <div class="col-6 col-md-4 col-lg-3">
           <div class="producto-card h-100 d-flex flex-column">
-            <div class="producto-img">${p.imagen ? `<img src="${escaparHTML(p.imagen)}" alt="${escaparHTML(p.nombre)}" loading="lazy">` : '<i class="bi bi-bag"></i>'}</div>
+            <div class="producto-img position-relative">${p.precio_normal ? '<span class="producto-oferta">OFERTA</span>' : ''}${p.imagen ? `<img src="${escaparHTML(p.imagen)}" alt="${escaparHTML(p.nombre)}" loading="lazy">` : '<i class="bi bi-bag"></i>'}</div>
             <div class="p-3 d-flex flex-column flex-grow-1">
               <span class="producto-cat">${escaparHTML(p.categoria || '')}${p.presentacion ? ' · ' + escaparHTML(p.presentacion) : ''}</span>
               <h6 class="mt-1 mb-2">${escaparHTML(p.nombre)}</h6>
               <div class="mt-auto d-flex justify-content-between align-items-center">
-                <span class="producto-precio">${soles(p.precio)}</span>
+                <span>${p.precio_normal ? `<s class="producto-normal">${soles(p.precio_normal)}</s> ` : ''}<span class="producto-precio">${soles(p.precio)}</span></span>
                 <button class="btn btn-sm btn-agregar" onclick="GirlfitWeb.agregar(${Number(p.id)})" title="Agregar al carrito"><i class="bi bi-plus-lg"></i></button>
               </div>
             </div>

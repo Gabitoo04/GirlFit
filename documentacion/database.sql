@@ -284,6 +284,8 @@ CREATE TABLE `membresias` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `nombre` varchar(100) NOT NULL,
   `precio` decimal(10,2) NOT NULL,
+  `precio_oferta` decimal(10,2) DEFAULT NULL,
+  `oferta_hasta` date DEFAULT NULL,
   `duracion_dias` int(11) NOT NULL DEFAULT 30,
   `beneficios` text DEFAULT NULL,
   `estado` enum('Activo','Inactivo','Eliminado') DEFAULT 'Activo',
@@ -411,6 +413,8 @@ CREATE TABLE `productos` (
   `presentacion` varchar(150) DEFAULT NULL,
   `categoria` enum('Suplementos','Ropa Deportiva','Accesorios','Bebidas','Snacks','Otro') DEFAULT 'Suplementos',
   `precio` decimal(10,2) DEFAULT 0.00,
+  `precio_oferta` decimal(10,2) DEFAULT NULL,
+  `oferta_hasta` date DEFAULT NULL,
   `stock` int(11) DEFAULT 0,
   `estado` enum('Activo','Inactivo','Eliminado') DEFAULT 'Activo',
   `imagen` text DEFAULT NULL,
@@ -658,11 +662,11 @@ UNLOCK TABLES;
 
 LOCK TABLES `membresias` WRITE;
 /*!40000 ALTER TABLE `membresias` DISABLE KEYS */;
-INSERT INTO `membresias` (`id`, `nombre`, `precio`, `duracion_dias`, `beneficios`, `estado`) VALUES (1,'Membresía interdiaria',70.00,30,'Aun no hay beneficios ','Activo');
-INSERT INTO `membresias` (`id`, `nombre`, `precio`, `duracion_dias`, `beneficios`, `estado`) VALUES (2,'Membresía por 2 meses',180.00,60,'Aun no hay beneficios ','Activo');
-INSERT INTO `membresias` (`id`, `nombre`, `precio`, `duracion_dias`, `beneficios`, `estado`) VALUES (3,'Membresía mensual',100.00,30,'No hay beneficios por el momento','Activo');
-INSERT INTO `membresias` (`id`, `nombre`, `precio`, `duracion_dias`, `beneficios`, `estado`) VALUES (4,'Membresia por 3 meses',260.00,90,'Aun no hay beneficios','Activo');
-INSERT INTO `membresias` (`id`, `nombre`, `precio`, `duracion_dias`, `beneficios`, `estado`) VALUES (5,'Membresía por 6 meses',350.00,180,'Sin beneficio por el momento','Activo');
+INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (1,'Membresía interdiaria',70.00,NULL,NULL,30,'Aun no hay beneficios ','Activo');
+INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (2,'Membresía por 2 meses',180.00,NULL,NULL,60,'Aun no hay beneficios ','Activo');
+INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (3,'Membresía mensual',100.00,NULL,NULL,30,'No hay beneficios por el momento','Activo');
+INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (4,'Membresia por 3 meses',260.00,NULL,NULL,90,'Aun no hay beneficios','Activo');
+INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (5,'Membresía por 6 meses',350.00,NULL,NULL,180,'Sin beneficio por el momento','Activo');
 /*!40000 ALTER TABLE `membresias` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;

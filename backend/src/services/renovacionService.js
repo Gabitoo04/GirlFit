@@ -6,7 +6,7 @@
 const { sequelize, Cliente, ClienteMembresia, Pago, Membresia } = require('../models');
 const { Op } = require('sequelize');
 const { AppError } = require('../utils/errores');
-const { METODOS_PAGO, fechaLocal, sumarDias } = require('../utils/constantes');
+const { METODOS_PAGO, fechaLocal, sumarDias, precioVigente } = require('../utils/constantes');
 
 class RenovacionService {
   // Calcula fechas sin guardar nada (para mostrar "Inicia / Vence" antes de confirmar)
@@ -31,7 +31,7 @@ class RenovacionService {
     const vencimiento = sumarDias(inicio, plan.duracion_dias);
 
     return {
-      cliente, plan, inicio, vencimiento,
+      cliente, plan, inicio, vencimiento, precio: precioVigente(plan),
       membresiaActual: actual ? { tipo: actual.tipo, vence: actual.fecha_vencimiento } : null
     };
   }
@@ -41,12 +41,12 @@ class RenovacionService {
     if (!METODOS_PAGO.includes(metodo_pago)) throw new AppError('Selecciona un método de pago válido.');
 
     return await sequelize.transaction(async (t) => {
-      const { cliente, plan, inicio, vencimiento, membresiaActual } = await this.calcular(cliente_id, plan_id, t);
+      const { cliente, plan, inicio, vencimiento, membresiaActual, precio } = await this.calcular(cliente_id, plan_id, t);
 
       const membresia = await ClienteMembresia.create({
         cliente_id: cliente.id,
         tipo: plan.nombre,
-        precio: plan.precio,
+        precio,
         fecha_inicio: inicio,
         fecha_vencimiento: vencimiento,
         estado: 'Activa',
@@ -57,7 +57,7 @@ class RenovacionService {
         cliente_id: cliente.id,
         membresia_id: membresia.id,
         concepto: 'Renovación - ' + plan.nombre,
-        monto: plan.precio,
+        monto: precio,
         metodo_pago,
         canal,
         estado: 'Pagado',
@@ -65,7 +65,7 @@ class RenovacionService {
       }, { transaction: t });
       await pago.update({ comprobante: 'NV-' + String(pago.id).padStart(6, '0') }, { transaction: t });
 
-      return { cliente, plan, membresia, pago, inicio, vencimiento, usuarioId };
+      return { cliente, plan, membresia, pago, inicio, vencimiento, usuarioId, precio };
     });
   }
 }

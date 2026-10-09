@@ -2,11 +2,13 @@ const { Membresia } = require('../models');
 const bitacoraService = require('../services/bitacoraService');
 const { diferencias } = require('../services/bitacoraService');
 const { AppError, soloCampos } = require('../utils/errores');
+const { conPrecioVigente, validarOferta } = require('../utils/constantes');
 
 // Catálogo de planes (tabla "membresias")
-const CAMPOS = ['nombre', 'precio', 'duracion_dias', 'beneficios', 'estado'];
+const CAMPOS = ['nombre', 'precio', 'precio_oferta', 'oferta_hasta', 'duracion_dias', 'beneficios', 'estado'];
 
-function validar(datos, esNuevo) {
+function validar(datos, esNuevo, precioActual) {
+  validarOferta(datos, precioActual, AppError);
   if (esNuevo && (!datos.nombre || !String(datos.nombre).trim())) throw new AppError('El nombre del plan es obligatorio.');
   if (datos.precio !== undefined || esNuevo) {
     const p = Number(datos.precio);
@@ -23,7 +25,7 @@ class CatalogoController {
   async getAll(req, res, next) {
     try {
       const planes = await Membresia.findAll({ where: { estado: ['Activo', 'Inactivo'] } });
-      res.json(planes);
+      res.json(planes.map(p => conPrecioVigente(p.toJSON())));
     } catch (error) {
       next(error);
     }
@@ -48,7 +50,7 @@ class CatalogoController {
       if (!plan) return res.status(404).json({ error: 'No encontrado' });
       const antes = plan.toJSON();
       const datos = soloCampos(req.body, CAMPOS);
-      validar(datos, false);
+      validar(datos, false, plan.precio);
       await plan.update(datos);
       const cambios = diferencias(antes, plan.toJSON(), CAMPOS);
       if (Object.keys(cambios).length) {

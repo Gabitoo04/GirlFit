@@ -172,7 +172,7 @@ function renderizarTablaAdmin(data) {
     <img src="${p.imagen}" style="width:100%;height:100%;object-fit:contain;display:block;">
 </div>` : `<div style="width:55px;height:55px;background:#f8f9fa;border:1px solid #ddd;border-radius:5px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-sizing:border-box;" onclick="verGaleria(${p.id})"><i class="fas fa-box text-muted"></i></div>`;
     const precioNormal = `S/. ${Number(p.precio).toFixed(2)}`;
-    const precioOferta = p.precio_oferta ? `<br><small class="text-success fw-bold">Oferta: S/. ${Number(p.precio_oferta).toFixed(2)}</small>` : '';
+    const precioOferta = p.precio_oferta ? `<br><small class="${p.en_oferta ? 'text-success' : 'text-muted text-decoration-line-through'} fw-bold" title="${p.en_oferta ? 'Oferta vigente' : 'Oferta vencida'}">Oferta: S/. ${Number(p.precio_oferta).toFixed(2)}${p.oferta_hasta ? ' hasta ' + p.oferta_hasta.split('-').reverse().join('/') : ''}</small>` : '';
     
     let badgeClass = p.estado === 'Activo' ? 'bg-success' : 'bg-danger';
     return `<tr>
@@ -224,8 +224,8 @@ function renderizarTiendaCliente(data, todasLasCategorias = false) {
   
   grid.innerHTML = disponibles.map(p => {
     const imgSrc = p.imagen || 'imagenes/logo.png';
-    const precioActivo = p.precio_oferta ? p.precio_oferta : p.precio;
-    const tachado = p.precio_oferta ? `<span class="text-muted text-decoration-line-through me-2" style="font-size:0.9em;">S/.${Number(p.precio).toFixed(2)}</span>` : '';
+    const precioActivo = p.precio_vigente !== undefined ? p.precio_vigente : p.precio;
+    const tachado = p.en_oferta ? `<span class="text-muted text-decoration-line-through me-2" style="font-size:0.9em;">S/.${Number(p.precio).toFixed(2)}</span>` : '';
     
     return `
       <div class="col-lg-3 col-md-4 col-sm-6 p-item" data-nombre="${escaparHTML(p.nombre.toLowerCase())}">
@@ -406,6 +406,7 @@ async function guardarProducto(e) {
       presentacion: Object.keys(window._presentacionesActuales).join(', '),
     precio: document.getElementById('prod_precio').value,
     precio_oferta: document.getElementById('prod_precio_oferta').value || null,
+    oferta_hasta: document.getElementById('prod_oferta_hasta').value || null,
     stock: document.getElementById('prod_stock').value,
     estado: document.getElementById('prod_estado').value,
       imagen: fotosSeleccionadas.length > 0 ? fotosSeleccionadas[0] : null,
@@ -504,6 +505,7 @@ window.editarProducto = function(id) {
     }
   document.getElementById('prod_precio').value = p.precio;
   document.getElementById('prod_precio_oferta').value = p.precio_oferta || '';
+  document.getElementById('prod_oferta_hasta').value = p.oferta_hasta || '';
   document.getElementById('prod_stock').value = p.stock;
   document.getElementById('prod_estado').value = p.estado;
   
@@ -621,7 +623,7 @@ window.verGaleria = function(id) {
     }
     const opcionesContainer = document.getElementById('galeriaOpcionesContainer');
     const opcionesBotones = document.getElementById('galeriaOpcionesBotones');
-    const precioBase = parseFloat(p.precio_oferta || p.precio).toFixed(2);
+    const precioBase = parseFloat(p.precio_vigente !== undefined ? p.precio_vigente : p.precio).toFixed(2);
     
     const llavesPrecios = Object.keys(preciosObj);
     

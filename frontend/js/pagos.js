@@ -321,7 +321,7 @@ window.abrirRenovacion = async function(clienteIdPreseleccionado) {
 
   pintarClientesRenovar('');
   selPlan.innerHTML = '<option value="">Selecciona un plan...</option>' + _renovarPlanes.map(p =>
-    `<option value="${p.id}">${escaparHTML(p.nombre)} — S/ ${parseFloat(p.precio).toFixed(2)} (${p.duracion_dias} días)</option>`
+    `<option value="${p.id}">${escaparHTML(p.nombre)} — S/ ${parseFloat(p.precio_vigente ?? p.precio).toFixed(2)}${p.en_oferta ? ' (oferta)' : ''} (${p.duracion_dias} días)</option>`
   ).join('');
   if (clienteIdPreseleccionado) selCliente.value = String(clienteIdPreseleccionado);
 
