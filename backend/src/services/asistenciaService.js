@@ -19,6 +19,22 @@ class AsistenciaService {
         return { estado: 'Duplicado', notas: 'El cliente ya registró asistencia el día de hoy.' };
       }
 
+      // 0b. Membresía congelada (pausa): no puede ingresar mientras dure
+      const [congelada] = await pool.execute(`
+        SELECT DATE_FORMAT(g.hasta, '%d/%m/%Y') AS hasta FROM congelamientos g
+        JOIN clientes_membresias cm ON cm.id = g.membresia_id
+        WHERE cm.cliente_id = ? AND g.estado = 'Activo' AND CURDATE() BETWEEN g.desde AND g.hasta
+        LIMIT 1
+      `, [cliente_id]);
+      if (congelada.length > 0) {
+        const notasCong = `Membresía congelada hasta el ${congelada[0].hasta}. Intento mediante: ${metodo}`;
+        await pool.execute(
+          "INSERT INTO asistencias (cliente_id, estado, observaciones) VALUES (?, 'Denegado por Membresia', ?)",
+          [cliente_id, notasCong]
+        );
+        return { estado: 'Denegado', notas: `Membresía congelada hasta el ${congelada[0].hasta}` };
+      }
+
       // 1. Verificar si el cliente tiene membresía activa
       const [membresias] = await pool.execute(`
         SELECT id FROM clientes_membresias 

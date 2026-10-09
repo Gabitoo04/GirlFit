@@ -8,6 +8,11 @@ router.get("/catalogo", MembresiaController.getCatalogo.bind(MembresiaController
 router.get("/renovar/previsualizar", MembresiaController.previsualizarRenovacion.bind(MembresiaController));
 router.post("/renovar", MembresiaController.renovar.bind(MembresiaController));
 
+// Congelamiento (pausa) de membresías
+router.post("/congelamientos/:id/terminar", MembresiaController.terminarCongelamiento.bind(MembresiaController));
+router.get("/:id/congelamientos", MembresiaController.listarCongelamientos.bind(MembresiaController));
+router.post("/:id/congelar", MembresiaController.congelar.bind(MembresiaController));
+
 router.get("/", MembresiaController.getAll.bind(MembresiaController));
 router.get("/:id", MembresiaController.getById.bind(MembresiaController));
 router.post("/", MembresiaController.create.bind(MembresiaController));

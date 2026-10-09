@@ -130,7 +130,7 @@ CULQI_SECRET_KEY=sk_test_...
 | 4 — Seguridad | ✅ Hecha (16/16 pruebas + escape de HTML) |
 | 5 — Infraestructura | ✅ Hecha (npm test 18/18; falta registrar la tarea programada de respaldos) |
 | 6 — Auditoría | ✅ Hecha (26/26 pruebas + prueba visual en Edge; "Verificar en Culqi" llega con la Fase 2) |
-| 7 | Pendiente |
+| 7 — Funciones de negocio | ✅ Hecha (39/39 pruebas + prueba visual en Edge) |
 
 ## Fuera de este plan (siguiente versión)
 Comprobantes electrónicos SUNAT, consentimiento biométrico + HTTPS, multi-sede.

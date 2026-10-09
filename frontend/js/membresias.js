@@ -64,11 +64,11 @@ async function cargarMembresias() {
         document.getElementById('vip-estado').textContent = m.estado.toUpperCase();
         document.getElementById('vip-nombre').textContent = (m.Cliente ? m.Cliente.nombre : (m.cliente_nombre || 'Desconocido'));
         
-        const fInicio = new Date(m.fecha_inicio).toLocaleDateString('es-PE');
-        const fFin = new Date(m.fecha_vencimiento).toLocaleDateString('es-PE');
+        const fInicio = fechaCorta(m.fecha_inicio);
+        const fFin = fechaCorta(m.fecha_vencimiento);
         document.getElementById('vip-fechas').textContent = `${fInicio} al ${fFin}`;
         
-        const diasRestantes = Math.ceil((new Date(m.fecha_vencimiento) - new Date()) / (1000 * 60 * 60 * 24));
+        const diasRestantes = diasHasta(m.fecha_vencimiento);
         document.getElementById('vip-dias').textContent = diasRestantes > 0 ? diasRestantes : 0;
         
         if (diasRestantes <= 0 || m.estado === 'Vencida') {
@@ -79,29 +79,40 @@ async function cargarMembresias() {
     } else {
 
     }
+    window._membresiasData = data;
     tbody.innerHTML = data.map(m => {
-      const inicio = m.fecha_inicio ? new Date(m.fecha_inicio).toLocaleDateString('es-PE') : '-';
-      const vence = m.fecha_vencimiento ? new Date(m.fecha_vencimiento).toLocaleDateString('es-PE') : '-';
-      const hoy = new Date();
-      const vencDate = new Date(m.fecha_vencimiento);
-      const diasRestantes = Math.ceil((vencDate - hoy) / (1000 * 60 * 60 * 24));
-      
+      const inicio = fechaCorta(m.fecha_inicio);
+      const vence = fechaCorta(m.fecha_vencimiento);
+      const diasRestantes = diasHasta(m.fecha_vencimiento);
+      const g = m.congelamiento;
+      const congeladaHoy = g && g.desde <= hoyTexto() && g.hasta >= hoyTexto();
+
       let badgeClass = 'bg-success';
       let estadoLabel = m.estado;
       if (m.estado === 'Vencida' || diasRestantes < 0) badgeClass = 'bg-danger';
       else if (m.estado === 'Cancelada') badgeClass = 'bg-secondary';
+      else if (congeladaHoy) { badgeClass = 'bg-info text-dark'; estadoLabel = 'Congelada'; }
       else if (diasRestantes <= 7) badgeClass = 'bg-warning text-dark';
+
+      const infoCongelamiento = g
+        ? `<br><small class="text-info fw-bold"><i class="fas fa-snowflake"></i> ${congeladaHoy ? 'Congelada' : 'Congelamiento programado'}: ${fechaCorta(g.desde)} al ${fechaCorta(g.hasta)}</small>`
+        : '';
+      const puedeCongelar = m.estado === 'Activa' && diasRestantes >= 0 && !g;
+      const nombre = m.Cliente ? m.Cliente.nombre : (m.cliente_nombre || 'Desconocido');
+      const correo = (m.Cliente ? m.Cliente.correo : m.cliente_correo) || '';
 
       return `<tr>
         <td>${m.id}</td>
-        <td><strong>${(m.Cliente ? m.Cliente.nombre : (m.cliente_nombre || 'Desconocido'))}</strong><br><small class="text-muted">${(m.Cliente ? m.Cliente.correo : (m.cliente_correo || '')) || ''}</small></td>
+        <td><strong>${escaparHTML(nombre)}</strong><br><small class="text-muted">${escaparHTML(correo)}</small></td>
         <td><span class="badge" style="background-color: var(--gf-pink); color: #333;">${escaparHTML(m.tipo)}</span></td>
         <td>S/. ${Number(m.precio).toFixed(2)}</td>
         <td>${inicio}</td>
-        <td>${vence}${diasRestantes > 0 && m.estado === 'Activa' ? '<br><small class="text-muted">' + diasRestantes + ' días restantes</small>' : ''}</td>
-        <td><span class="badge ${badgeClass}">${estadoLabel}</span></td>
-        <td class="admin-action-col">
+        <td>${vence}${diasRestantes >= 0 && m.estado === 'Activa' ? '<br><small class="text-muted">' + diasRestantes + ' días restantes</small>' : ''}${infoCongelamiento}</td>
+        <td><span class="badge ${badgeClass}">${escaparHTML(estadoLabel)}</span></td>
+        <td class="admin-action-col text-nowrap">
           <a class="btn btn-sm btn-outline-success" href="pagos?renovar=${m.cliente_id}" title="Renovar (cobra y extiende en una sola operación)"><i class="fas fa-sync-alt"></i></a>
+          ${puedeCongelar ? `<button class="btn btn-sm btn-outline-info" onclick="congelarMembresia(${m.id})" title="Congelar (pausar) la membresía"><i class="fas fa-snowflake"></i></button>` : ''}
+          ${g ? `<button class="btn btn-sm btn-info text-dark" onclick="terminarCongelamiento(${g.id}, ${m.id})" title="Terminar el congelamiento"><i class="fas fa-play"></i></button>` : ''}
           <button class="btn btn-sm btn-outline-primary" onclick="editarMembresia(${m.id})"><i class="fas fa-edit"></i></button>
           <button class="btn btn-sm btn-outline-danger" onclick="eliminarMembresia(${m.id})"><i class="fas fa-trash"></i></button>
         </td>
@@ -386,4 +397,92 @@ window.abrirCrearPlan = function() {
   if (gestor) gestor.hide();
   
   bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditarPlan')).show();
+};
+
+// =============================================
+// FECHAS (las de la BD llegan como 'AAAA-MM-DD': no usar new Date(texto), que las toma en UTC
+// y en Perú las muestra un día antes)
+// =============================================
+function hoyTexto() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function fechaCorta(texto) {
+  if (!texto) return '-';
+  return String(texto).slice(0, 10).split('-').reverse().join('/');
+}
+function diasHasta(texto) {
+  if (!texto) return 0;
+  const [a, m, d] = String(texto).slice(0, 10).split('-').map(Number);
+  const [ha, hm, hd] = hoyTexto().split('-').map(Number);
+  return Math.round((Date.UTC(a, m - 1, d) - Date.UTC(ha, hm - 1, hd)) / 86400000);
+}
+
+// =============================================
+// CONGELAMIENTO (pausa por viaje, lesión, etc.)
+// =============================================
+window.congelarMembresia = async function(id) {
+  const m = (window._membresiasData || []).find(x => x.id === id);
+  if (!m) return;
+  const nombre = m.Cliente ? m.Cliente.nombre : (m.cliente_nombre || '');
+  const r = await Swal.fire({
+    title: 'Congelar membresía',
+    html: `<p class="mb-2"><strong>${escaparHTML(nombre)}</strong> · ${escaparHTML(m.tipo)}<br><small class="text-muted">Vence el ${fechaCorta(m.fecha_vencimiento)}</small></p>
+      <div class="text-start">
+        <label class="form-label small fw-bold mb-1">Desde</label>
+        <input type="date" id="cong_desde" class="form-control mb-2" value="${hoyTexto()}" min="${hoyTexto()}" max="${String(m.fecha_vencimiento).slice(0, 10)}">
+        <label class="form-label small fw-bold mb-1">Días a congelar</label>
+        <input type="number" id="cong_dias" class="form-control mb-2" min="1" max="60" value="7">
+        <label class="form-label small fw-bold mb-1">Motivo</label>
+        <input type="text" id="cong_motivo" class="form-control" placeholder="Ej.: viaje, lesión...">
+        <small class="text-muted d-block mt-2">Durante esos días no podrá ingresar, y el vencimiento se correrá la misma cantidad de días.</small>
+      </div>`,
+    showCancelButton: true,
+    confirmButtonText: 'Congelar',
+    cancelButtonText: 'Cancelar',
+    focusConfirm: false,
+    preConfirm: () => {
+      const datos = {
+        desde: document.getElementById('cong_desde').value,
+        dias: parseInt(document.getElementById('cong_dias').value, 10),
+        motivo: document.getElementById('cong_motivo').value.trim()
+      };
+      if (!datos.dias || datos.dias < 1) { Swal.showValidationMessage('Indica cuántos días'); return false; }
+      if (datos.motivo.length < 3) { Swal.showValidationMessage('Indica el motivo'); return false; }
+      return datos;
+    }
+  });
+  if (!r.isConfirmed) return;
+  try {
+    const res = await fetch(`/api/membresias/${id}/congelar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r.value) });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'No se pudo congelar');
+    Swal.fire('Membresía congelada', `Del ${fechaCorta(d.desde)} al ${fechaCorta(d.hasta)}. Nuevo vencimiento: <b>${fechaCorta(d.nuevoVencimiento)}</b>`, 'success');
+    cargarMembresias();
+  } catch (e) {
+    Swal.fire('Error', e.message, 'error');
+  }
+};
+
+window.terminarCongelamiento = async function(congelamientoId, membresiaId) {
+  const m = (window._membresiasData || []).find(x => x.id === membresiaId);
+  const g = m && m.congelamiento;
+  const r = await Swal.fire({
+    title: 'Terminar congelamiento',
+    html: g ? `Congelada del ${fechaCorta(g.desde)} al ${fechaCorta(g.hasta)}.<br>La clienta podrá ingresar desde hoy y se descontarán los días que no usó.` : '',
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonText: 'Terminar ahora',
+    cancelButtonText: 'Cancelar'
+  });
+  if (!r.isConfirmed) return;
+  try {
+    const res = await fetch(`/api/membresias/congelamientos/${congelamientoId}/terminar`, { method: 'POST' });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'No se pudo terminar');
+    Swal.fire('Listo', `Se devolvieron ${d.diasDevueltos} día(s). Nuevo vencimiento: <b>${fechaCorta(d.nuevoVencimiento)}</b>`, 'success');
+    cargarMembresias();
+  } catch (e) {
+    Swal.fire('Error', e.message, 'error');
+  }
 };

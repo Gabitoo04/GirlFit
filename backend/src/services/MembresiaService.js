@@ -21,8 +21,13 @@ function validar(datos, actual = {}) {
 }
 
 class MembresiaService {
+  // Incluye el congelamiento vigente o programado de cada membresía (si lo tiene)
   async getAll() {
-    return await MembresiaRepository.findAll();
+    const [membresias, congelamientos] = await Promise.all([
+      MembresiaRepository.findAll(),
+      require('./congelamientoService').activosPorMembresia()
+    ]);
+    return membresias.map(m => ({ ...m.toJSON(), congelamiento: congelamientos.get(m.id) || null }));
   }
   async getById(id) {
     return await MembresiaRepository.findById(id);

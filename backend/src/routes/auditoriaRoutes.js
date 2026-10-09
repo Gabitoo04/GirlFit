@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const auditoria = require('../services/auditoriaService');
+const { enviarCSV } = require('../utils/csv');
 
 router.get('/actividad', async (req, res, next) => {
   try { res.json(await auditoria.listarActividad(req.query)); } catch (e) { next(e); }
@@ -13,11 +14,7 @@ router.get('/actividad/filtros', async (req, res, next) => {
 
 router.get('/actividad/exportar', async (req, res, next) => {
   try {
-    const csv = await auditoria.exportarActividadCSV(req.query);
-    const hoy = new Date().toISOString().slice(0, 10);
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="auditoria_actividad_${hoy}.csv"`);
-    res.send(csv);
+    enviarCSV(res, 'auditoria_actividad', await auditoria.exportarActividadCSV(req.query));
   } catch (e) { next(e); }
 });
 

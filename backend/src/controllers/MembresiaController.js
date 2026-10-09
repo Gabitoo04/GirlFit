@@ -1,5 +1,6 @@
 const MembresiaService = require("../services/MembresiaService");
 const renovacionService = require("../services/renovacionService");
+const congelamientoService = require("../services/congelamientoService");
 const bitacoraService = require("../services/bitacoraService");
 const { diferencias } = require("../services/bitacoraService");
 
@@ -83,6 +84,40 @@ class MembresiaController {
         inicio: r.inicio,
         vencimiento: r.vencimiento
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // POST /api/membresias/:id/congelar { dias, desde?, motivo }
+  async congelar(req, res, next) {
+    try {
+      const r = await congelamientoService.congelar(req.params.id, req.body || {}, req.session.userId);
+      await bitacoraService.desdeReq(req, 'CONGELAMIENTO',
+        `Congeló ${r.dias} día(s) la membresía "${r.membresia.tipo}" de ${r.membresia.nombre} (${r.desde} → ${r.hasta}); nuevo vencimiento ${r.nuevoVencimiento}. Motivo: ${req.body.motivo}`,
+        { modulo: 'membresias', entidad: 'clientes_membresias', entidad_id: r.membresia.id, detalle: { congelamiento_id: r.id, desde: r.desde, hasta: r.hasta, dias: r.dias, vencimiento: { antes: r.membresia.fecha_vencimiento, despues: r.nuevoVencimiento } } });
+      res.status(201).json({ success: true, id: r.id, desde: r.desde, hasta: r.hasta, nuevoVencimiento: r.nuevoVencimiento });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // POST /api/membresias/congelamientos/:id/terminar
+  async terminarCongelamiento(req, res, next) {
+    try {
+      const r = await congelamientoService.terminar(req.params.id, req.session.userId);
+      await bitacoraService.desdeReq(req, 'CONGELAMIENTO',
+        `${r.anulado ? 'Anuló' : 'Terminó antes'} el congelamiento #${r.congelamiento.id}: se devolvieron ${r.diasDevueltos} día(s); nuevo vencimiento ${r.nuevoVencimiento}`,
+        { modulo: 'membresias', entidad: 'clientes_membresias', entidad_id: r.congelamiento.membresia_id, detalle: { congelamiento_id: r.congelamiento.id, dias_devueltos: r.diasDevueltos } });
+      res.json({ success: true, diasDevueltos: r.diasDevueltos, nuevoVencimiento: r.nuevoVencimiento, anulado: r.anulado });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async listarCongelamientos(req, res, next) {
+    try {
+      res.json(await congelamientoService.listarPorMembresia(req.params.id));
     } catch (error) {
       next(error);
     }

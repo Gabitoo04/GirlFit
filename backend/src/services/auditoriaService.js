@@ -3,6 +3,7 @@
 // =============================================
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
+const { generarCSV } = require('../utils/csv');
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const POR_PAGINA = 50;
@@ -56,7 +57,7 @@ async function opcionesFiltroActividad() {
   return { usuarios, modulos: modulos.map(m => m.modulo), acciones: acciones.map(a => a.accion) };
 }
 
-// CSV con BOM para que Excel respete tildes y ñ
+// Exportación a Excel (CSV) con los mismos filtros de la pantalla
 async function exportarActividadCSV(f) {
   const { where, params } = filtrosActividad(f);
   const [filas] = await pool.query(
@@ -65,14 +66,10 @@ async function exportarActividadCSV(f) {
      ${where} ORDER BY b.fecha DESC, b.id DESC LIMIT ?`,
     [...params, MAX_EXPORTAR]
   );
-  const celda = (v) => {
-    let s = v == null ? '' : (v instanceof Date ? v.toLocaleString('es-PE') : String(v));
-    if (/^[=+\-@]/.test(s)) s = "'" + s; // evita fórmulas al abrir en Excel (inyección CSV)
-    return '"' + s.replace(/"/g, '""') + '"';
-  };
-  const lineas = [['Fecha', 'Usuario', 'Módulo', 'Acción', 'Descripción', 'Detalle', 'IP'].map(celda).join(';')];
-  for (const r of filas) lineas.push([r.fecha, r.usuario, r.modulo, r.accion, r.descripcion, r.detalle, r.ip].map(celda).join(';'));
-  return '﻿' + lineas.join('\r\n');
+  return generarCSV([
+    ['Fecha', r => r.fecha], ['Usuario', r => r.usuario], ['Módulo', r => r.modulo], ['Acción', r => r.accion],
+    ['Descripción', r => r.descripcion], ['Detalle', r => r.detalle], ['IP', r => r.ip]
+  ], filas);
 }
 
 // ---------- Verificación de pagos ----------
