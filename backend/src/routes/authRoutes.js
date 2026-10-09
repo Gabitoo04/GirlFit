@@ -14,9 +14,6 @@ const limiteRecuperacion = limitarIntentos({
 });
 
 router.post('/login', limiteLogin, authController.login);
-router.post('/login/2fa', limiteLogin, authController.verifyLogin2FA);
-router.get('/2fa/setup', authController.setup2FA);
-router.post('/2fa/verify-setup', limiteLogin, authController.verifySetup2FA);
 router.post('/logout', authController.logout);
 router.get('/session', authController.getSession);
 

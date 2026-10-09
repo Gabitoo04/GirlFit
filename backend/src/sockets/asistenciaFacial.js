@@ -160,7 +160,7 @@ function iniciarSocketAsistencia(io, sessionMiddleware) {
       socket.emit('listo', { registradas: new Set(g.filas).size });
     } catch (e) {
       console.error('[asistenciaFacial] Motor no disponible:', e.message);
-      socket.emit('error-motor', { mensaje: 'El motor facial no está disponible en el servidor.' });
+      socket.emit('error-motor', { mensaje: 'El motor facial no está disponible: en el servidor ejecuta npm run descargar-modelos' });
     }
 
     socket.on('cuadro', async (jpeg, ack) => {

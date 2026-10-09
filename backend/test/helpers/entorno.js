@@ -63,6 +63,7 @@ async function iniciar() {
 
   async function cerrar() {
     await new Promise(res => servidor.close(res));
+    await app.get('sessionStore').close(); // conexión del almacén de sesiones
     await pool.end();
     await sequelize.close();
   }

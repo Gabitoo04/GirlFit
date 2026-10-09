@@ -15,7 +15,7 @@ router.get('/estado', requireOpcion('inscripcion', 'clientes', 'asistencia_live'
     res.json({ listo: true, modelo: nombreModelo(), paquete: CONFIG.paquete });
   } catch (e) {
     console.error('[facial] Motor no disponible:', e.message);
-    res.status(503).json({ listo: false, error: 'El motor facial no está disponible. Verifica la carpeta backend/models-ia.' });
+    res.status(503).json({ listo: false, error: 'El motor facial no está disponible: faltan los modelos. En el servidor ejecuta: npm run descargar-modelos' });
   }
 });
 
