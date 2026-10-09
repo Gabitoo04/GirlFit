@@ -58,7 +58,8 @@ class RenovacionService {
         concepto: 'Renovación - ' + plan.nombre,
         monto: plan.precio,
         metodo_pago,
-        estado: 'Pagado'
+        estado: 'Pagado',
+        registrado_por: usuarioId
       }, { transaction: t });
       await pago.update({ comprobante: 'NV-' + String(pago.id).padStart(6, '0') }, { transaction: t });
 

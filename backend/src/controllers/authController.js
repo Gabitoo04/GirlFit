@@ -50,14 +50,14 @@ class AuthController {
       const correo = req.body.correo || req.body.email;
       const { password } = req.body;
 
-      const usuario = await authService.login(correo, password);
+      const usuario = await authService.login(correo, password, req.ip);
 
         // Sesión directa: la verificación en dos pasos en el login se descartó (los códigos por correo solo se usan para recuperar la contraseña)
         await iniciarSesion(req, usuario);
 
         // Registrar ingreso
         try {
-          await bitacoraService.registrar(usuario.id, 'LOGIN', 'Inicio de sesión exitoso');
+          await bitacoraService.registrar(usuario.id, 'LOGIN', 'Inicio de sesión exitoso', { modulo: 'auth', entidad: 'usuarios', entidad_id: usuario.id, ip: req.ip });
         } catch (e) { console.error('Error guardando log de ingreso:', e); }
         
         return res.json({ success: true, redirect: 'dashboard.html' });
@@ -160,6 +160,9 @@ class AuthController {
   }
 
   async logout(req, res) {
+    if (req.session && req.session.userId) {
+      await bitacoraService.registrar(req.session.userId, 'LOGOUT', 'Cerró sesión', { modulo: 'auth', entidad: 'usuarios', entidad_id: req.session.userId, ip: req.ip });
+    }
     req.session.destroy(err => {
       if (err) return res.status(500).json({ error: 'Error al cerrar sesión' });
       res.clearCookie('girlfit.sid');

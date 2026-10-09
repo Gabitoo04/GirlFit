@@ -20,7 +20,7 @@ class PagoService {
     return await PagoRepository.findById(id);
   }
 
-  async create(data) {
+  async create(data, usuarioId = null) {
     const datos = soloCampos(data, ['cliente_id', 'concepto', 'monto', 'metodo_pago', 'estado', 'comprobante']);
     if (!datos.cliente_id) throw new AppError('Selecciona la clienta del pago.');
     if (!datos.concepto || !String(datos.concepto).trim()) throw new AppError('El concepto es obligatorio.');
@@ -29,6 +29,7 @@ class PagoService {
     if (!ESTADOS_EDITABLES.includes(datos.estado)) throw new AppError('Estado inválido para un pago nuevo.');
     datos.monto = validarMonto(datos.monto);
     datos.concepto = String(datos.concepto).trim();
+    datos.registrado_por = usuarioId;
     return await PagoRepository.create(datos);
   }
 

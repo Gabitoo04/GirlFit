@@ -2,9 +2,11 @@ const usuarioRepository = require('../repositories/usuarioRepository');
 const bcrypt = require('bcryptjs');
 const { pool } = require('../config/db');
 const nodemailer = require('nodemailer');
+const bitacoraService = require('./bitacoraService');
 
 class AuthService {
-  async login(correo, password_plana) {
+  // ip: solo para la bitácora de auditoría (intentos fallidos y bloqueos)
+  async login(correo, password_plana, ip = null) {
     // 1. Buscar usuario por correo
     const usuario = await usuarioRepository.findByEmailWithPassword(correo);
     if (!usuario) {
@@ -76,9 +78,11 @@ class AuthService {
           console.error("Error inicializando nodemailer:", emailError);
         }
 
+        await bitacoraService.registrar(usuario.id, 'BLOQUEO', `Cuenta bloqueada 15 minutos tras ${nuevosIntentos} intentos fallidos`, { modulo: 'auth', entidad: 'usuarios', entidad_id: usuario.id, ip });
         throw new Error('Cuenta bloqueada por múltiples intentos fallidos. Intente de nuevo en 15 minutos.');
       } else {
         await pool.execute('UPDATE usuarios SET intentos_fallidos = ? WHERE id = ?', [nuevosIntentos, usuario.id]);
+        await bitacoraService.registrar(usuario.id, 'LOGIN_FALLIDO', `Contraseña incorrecta (intento ${nuevosIntentos}/3)`, { modulo: 'auth', entidad: 'usuarios', entidad_id: usuario.id, ip });
         throw new Error(`Credenciales inválidas. Intentos fallidos: ${nuevosIntentos}/3`);
       }
     }

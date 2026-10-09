@@ -8,7 +8,7 @@ const { validarPatrones } = require('./facial/patrones');
 const { METODOS_PAGO, fechaLocal, sumarDias } = require('../utils/constantes');
 
 class InscripcionService {
-  async procesarInscripcionCompleta(data) {
+  async procesarInscripcionCompleta(data, usuarioId = null) {
     // Campos vacíos se guardan como NULL: '' choca con el índice UNIQUE de correo/documento
     data.documento = (data.documento || '').trim() || null;
     data.correo = (data.correo || '').trim() || null;
@@ -92,7 +92,8 @@ class InscripcionService {
         concepto: "Inscripcion - " + data.membresia_tipo,
         monto: data.monto_pago,
         metodo_pago: data.metodo_pago,
-        estado: 'Pagado'
+        estado: 'Pagado',
+        registrado_por: usuarioId
       }, { transaction: t });
       
       await nuevoPago.update({ comprobante: 'NV-' + String(nuevoPago.id).padStart(6, '0') }, { transaction: t });
