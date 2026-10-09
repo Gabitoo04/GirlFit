@@ -164,11 +164,6 @@ function dibujar({ ancho, alto, rostros }) {
 }
 
 // ===== Registro visual de asistencias (los eventos vienen del servidor) =====
-function escaparHTML(texto) {
-    const div = document.createElement("div");
-    div.textContent = texto == null ? "" : String(texto);
-    return div.innerHTML;
-}
 
 function agregarLog({ nombre, similitud, resultado, mensaje, hora }) {
     if (emptyLogs) emptyLogs.style.display = "none";

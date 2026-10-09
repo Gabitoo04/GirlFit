@@ -29,9 +29,9 @@ async function cargarActividades() {
 
             return `<tr>
                 <td>${a.id}</td>
-                <td><strong>${a.usuario || 'Sistema'}</strong></td>
-                <td><span class="badge ${badgeClass}">${a.accion}</span></td>
-                <td>${a.descripcion}</td>
+                <td><strong>${escaparHTML(a.usuario || 'Sistema')}</strong></td>
+                <td><span class="badge ${badgeClass}">${escaparHTML(a.accion)}</span></td>
+                <td>${escaparHTML(a.descripcion)}</td>
                 <td>${fecha}</td>
             </tr>`;
         }).join('');

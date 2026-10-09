@@ -34,7 +34,7 @@ function renderizarCheckboxesOpciones(opcionesSeleccionadas = [], isAdmin = fals
         <div class="form-check">
           <input class="form-check-input chk-modulo" type="checkbox" id="chk-opc-${opc.id}" value="${opc.id}" ${estaSeleccionado ? 'checked' : ''} ${disableAttr}>
           <label class="form-check-label" for="chk-opc-${opc.id}">
-            <i class="${opc.icono} me-1"></i> ${opc.nombre}
+            <i class="${opc.icono} me-1"></i> ${escaparHTML(opc.nombre)}
           </label>
         </div>
       </div>
@@ -63,8 +63,8 @@ async function cargarPerfiles() {
       return `
       <tr>
         <td>${item.id}</td>
-        <td>${item.nombre}</td>
-        <td>${item.descripcion || '-'}</td>
+        <td>${escaparHTML(item.nombre)}</td>
+        <td>${escaparHTML(item.descripcion || '-')}</td>
         <td><span class="badge bg-info">${countOpciones} Accesos</span></td>
         <td>
           <button class="btn btn-sm btn-outline-warning" title="Permisos" onclick="abrirModalPermisos(${item.id})"><i class="fas fa-key"></i></button>
@@ -179,7 +179,7 @@ window.abrirModalPermisos = function(id) {
 }
   
   document.getElementById('permisos_perfil_id').value = id;
-  document.getElementById('modalPermisosLabel').innerHTML = `<i class="fas fa-key text-warning me-2"></i> Permisos: ${perfil.nombre}`;
+  document.getElementById('modalPermisosLabel').innerHTML = `<i class="fas fa-key text-warning me-2"></i> Permisos: ${escaparHTML(perfil.nombre)}`;
   
   const isAdmin = perfil.nombre === 'Admin';
   renderizarCheckboxesOpciones(perfil.opciones || [], isAdmin);

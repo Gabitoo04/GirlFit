@@ -25,7 +25,7 @@ async function cargarUsuariosSelect(selectId) {
     const select = document.getElementById(selectId);
     if (!select) return;
     const opts = data.filter(u => u.estado === 'Activo').map(u =>
-      `<option value="${u.id}">${u.nombre} (${u.correo})</option>`
+      `<option value="${u.id}">${escaparHTML(u.nombre)} (${escaparHTML(u.correo)})</option>`
     ).join('');
     select.innerHTML = '<option value="">Selecciona un cliente...</option>' + opts;
   } catch (e) { console.error(e); }
@@ -95,7 +95,7 @@ async function cargarMembresias() {
       return `<tr>
         <td>${m.id}</td>
         <td><strong>${(m.Cliente ? m.Cliente.nombre : (m.cliente_nombre || 'Desconocido'))}</strong><br><small class="text-muted">${(m.Cliente ? m.Cliente.correo : (m.cliente_correo || '')) || ''}</small></td>
-        <td><span class="badge" style="background-color: var(--gf-pink); color: #333;">${m.tipo}</span></td>
+        <td><span class="badge" style="background-color: var(--gf-pink); color: #333;">${escaparHTML(m.tipo)}</span></td>
         <td>S/. ${Number(m.precio).toFixed(2)}</td>
         <td>${inicio}</td>
         <td>${vence}${diasRestantes > 0 && m.estado === 'Activa' ? '<br><small class="text-muted">' + diasRestantes + ' días restantes</small>' : ''}</td>
@@ -258,7 +258,7 @@ async function cargarCatalogo() {
         <div class="card h-100 shadow-sm border">
           <div class="card-body">
             <h5 class="card-title fw-bold text-dark">
-              ${plan.nombre} 
+              ${escaparHTML(plan.nombre)} 
               ${plan.estado === 'Inactivo' ? '<span class="badge bg-danger fs-6 ms-2">Inactivo</span>' : ''}
             </h5>
             <h4 class="mb-3" style="color: var(--gf-pink) !important; font-weight: bold;">S/. ${parseFloat(plan.precio).toFixed(2)}</h4>
@@ -278,7 +278,7 @@ async function cargarCatalogo() {
     const selectTipo = document.getElementById('membresia_tipo');
     if (selectTipo && selectTipo.options.length > 0) { // Si existe en la vista
       const valActual = selectTipo.value;
-      selectTipo.innerHTML = catalogoPlanes.filter(p => p.estado !== 'Inactivo').map(p => `<option value="${p.nombre}" data-precio="${p.precio}" data-dias="${p.duracion_dias}">${p.nombre} (S/. ${p.precio})</option>`).join('');
+      selectTipo.innerHTML = catalogoPlanes.filter(p => p.estado !== 'Inactivo').map(p => `<option value="${escaparHTML(p.nombre)}" data-precio="${p.precio}" data-dias="${p.duracion_dias}">${escaparHTML(p.nombre)} (S/. ${p.precio})</option>`).join('');
       if(valActual) selectTipo.value = valActual;
     }
     

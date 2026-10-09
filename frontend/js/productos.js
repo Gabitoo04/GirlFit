@@ -18,8 +18,10 @@ window.agregarPresentacionDOM = function() {
     window.renderizarPresentacionesDOM();
 };
 
-window.eliminarPresentacionDOM = function(name) {
-    delete window._presentacionesActuales[name];
+// Recibe la posición (no el nombre): un nombre con comillas rompería el onclick
+window.eliminarPresentacionDOM = function(indice) {
+    const name = Object.keys(window._presentacionesActuales)[indice];
+    if (name !== undefined) delete window._presentacionesActuales[name];
     window.renderizarPresentacionesDOM();
 };
 
@@ -32,12 +34,12 @@ window.renderizarPresentacionesDOM = function() {
         return;
     }
     
-    container.innerHTML = keys.map(k => `
+    container.innerHTML = keys.map((k, i) => `
         <div class="d-flex justify-content-between bg-white border p-2 rounded align-items-center shadow-sm">
-            <span class="fw-bold text-dark">${k}</span>
+            <span class="fw-bold text-dark">${escaparHTML(k)}</span>
             <div>
                 <span class="text-gym fw-bold me-3">S/ ${window._presentacionesActuales[k].toFixed(2)}</span>
-                <button type="button" class="btn btn-sm btn-outline-danger border-0" onclick="eliminarPresentacionDOM('${k}')"><i class="fas fa-trash"></i></button>
+                <button type="button" class="btn btn-sm btn-outline-danger border-0" onclick="eliminarPresentacionDOM(${i})"><i class="fas fa-trash"></i></button>
             </div>
         </div>
     `).join('');
@@ -175,9 +177,9 @@ function renderizarTablaAdmin(data) {
     let badgeClass = p.estado === 'Activo' ? 'bg-success' : 'bg-danger';
     return `<tr>
       <td>${imgHtml}</td>
-      <td><strong>${p.nombre}</strong></td>
-      <td>${p.categoria}</td>
-      <td>${p.presentacion}</td>
+      <td><strong>${escaparHTML(p.nombre)}</strong></td>
+      <td>${escaparHTML(p.categoria)}</td>
+      <td>${escaparHTML(p.presentacion)}</td>
       <td>${precioNormal}${precioOferta}</td>
       <td>${p.stock}</td>
       <td><span class="badge ${badgeClass}">${p.estado}</span></td>
@@ -207,19 +209,19 @@ function renderizarTiendaCliente(data) {
     const tachado = p.precio_oferta ? `<span class="text-muted text-decoration-line-through me-2" style="font-size:0.9em;">S/.${Number(p.precio).toFixed(2)}</span>` : '';
     
     return `
-      <div class="col-lg-3 col-md-4 col-sm-6 p-item" data-nombre="${p.nombre.toLowerCase()}">
+      <div class="col-lg-3 col-md-4 col-sm-6 p-item" data-nombre="${escaparHTML(p.nombre.toLowerCase())}">
         <div class="product-card">
-          <img src="${imgSrc}" class="product-img" alt="${p.nombre}" style="width:100%; height:200px; object-fit:contain; background-color:#fff; padding:10px; border-bottom:1px solid #eee;">
+          <img src="${imgSrc}" class="product-img" alt="${escaparHTML(p.nombre)}" style="width:100%; height:200px; object-fit:contain; background-color:#fff; padding:10px; border-bottom:1px solid #eee;">
           <div class="p-3 d-flex flex-column flex-grow-1">
-            <span class="badge bg-dark mb-2 align-self-start">${p.presentacion}</span>
-            <h5 class="fw-bold mb-1">${p.nombre}</h5>
+            <span class="badge bg-dark mb-2 align-self-start">${escaparHTML(p.presentacion)}</span>
+            <h5 class="fw-bold mb-1">${escaparHTML(p.nombre)}</h5>
               <p class="text-muted mb-0" style="font-size:0.85em;">Stock: ${p.stock} unid.</p>
             <div class="mt-auto pt-3 d-flex justify-content-between align-items-center">
               <div>
                 ${tachado}
                 <span class="fs-5 fw-bold" style="color: var(--gf-pink);">S/. ${Number(precioActivo).toFixed(2)}</span>
               </div>
-              <button class="btn btn-sm btn-dark rounded-circle" style="width:40px;height:40px;flex-shrink:0;" onclick="agregarAlCarrito(${p.id}, '${p.nombre}', ${precioActivo})" title="Añadir al carrito">
+              <button class="btn btn-sm btn-dark rounded-circle" style="width:40px;height:40px;flex-shrink:0;" onclick="agregarAlCarrito(${p.id}, ${Number(precioActivo)})" title="Añadir al carrito">
                 <i class="fas fa-plus"></i>
               </button>
             </div>
@@ -246,7 +248,10 @@ window.filtrarProductos = function() {
 // =============================================
 // LÓGICA DE CARRITO (CLIENTES)
 // =============================================
-window.agregarAlCarrito = function(id, nombre, precio) {
+// Recibe solo id y precio: el nombre se toma de los datos cargados (pasarlo en onclick permitía inyectar código)
+window.agregarAlCarrito = function(id, precio) {
+  const producto = (window._productosData || []).find(x => x.id === id);
+  const nombre = producto ? producto.nombre : 'Producto';
   const existe = carrito.find(x => x.id === id);
   if (existe) existe.cantidad++;
   else carrito.push({ id, nombre, precio, cantidad: 1 });
@@ -278,7 +283,7 @@ window.abrirCarrito = function() {
       return `
         <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
           <div>
-            <strong>${item.nombre}</strong><br>
+            <strong>${escaparHTML(item.nombre)}</strong><br>
             <small class="text-muted">${item.cantidad} x S/. ${item.precio.toFixed(2)}</small>
           </div>
           <div class="d-flex align-items-center gap-3">

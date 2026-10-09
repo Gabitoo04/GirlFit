@@ -30,7 +30,7 @@ async function loadDashboard() {
           const fecha = new Date(c.fecha_registro).toLocaleDateString('es-PE');
           const badgeClass = c.estado === 'Activo' ? 'bg-success' : 'bg-danger';
           return `<tr>
-            <td class="fw-bold">${c.nombre}</td>
+            <td class="fw-bold">${escaparHTML(c.nombre)}</td>
             <td class="text-muted" style="font-size:0.85rem">${fecha}</td>
             <td><span class="badge ${badgeClass}">${c.estado}</span></td>
           </tr>`;
@@ -207,9 +207,9 @@ async function cargarBitacoraReciente() {
 
       return `<tr>
         <td>${fecha}</td>
-        <td>${a.usuario || 'Desconocido'}</td>
-        <td><span class="badge ${badgeColor}">${a.accion}</span></td>
-        <td>${a.descripcion}</td>
+        <td>${escaparHTML(a.usuario || 'Desconocido')}</td>
+        <td><span class="badge ${badgeColor}">${escaparHTML(a.accion)}</span></td>
+        <td>${escaparHTML(a.descripcion)}</td>
       </tr>`;
     }).join('');
   } catch (error) {

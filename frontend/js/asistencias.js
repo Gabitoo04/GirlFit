@@ -21,7 +21,7 @@ async function cargarClientes() {
                 return;
             }
             select.innerHTML = '<option value="" disabled selected>Seleccione un cliente...</option>' + 
-                clientes.filter(c => c.estado === 'Activo').map(c => `<option value="${c.id}">${c.nombre} ${c.correo ? `(${c.correo})` : ''}</option>`).join('');
+                clientes.filter(c => c.estado === 'Activo').map(c => `<option value="${c.id}">${escaparHTML(c.nombre)} ${c.correo ? `(${escaparHTML(c.correo)})` : ''}</option>`).join('');
         } else {
             select.innerHTML = '<option value="" disabled selected>Error al cargar clientes</option>';
         }
@@ -129,7 +129,7 @@ async function cargarAsistenciasHoy() {
                     <td>${a.metodo || '-'}</td>
                     <td><span class="badge ${badgeClase}">${a.estado || '-'}</span></td>
                     <td>${fechaFormateada || '-'}</td>
-                    <td>${a.notas || a.observaciones || ''}</td>
+                    <td>${escaparHTML(a.notas || a.observaciones || '')}</td>
                 </tr>
             `;
         }).join('');

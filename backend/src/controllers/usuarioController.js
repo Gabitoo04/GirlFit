@@ -22,7 +22,7 @@ class UsuarioController {
       await bitacoraService.desdeReq(req, 'CREACION', `Creó el usuario del staff ${seguro.nombre} (${seguro.correo}) con perfil ${seguro.perfil}`, { modulo: 'usuarios', entidad: 'usuarios', entidad_id: seguro.id });
       res.status(201).json({ success: true, data: seguro });
     } catch (error) {
-      if (error.message.includes('registrado')) {
+      if (error.message.includes('registrado') || error.message.includes('contraseña')) {
         return res.status(400).json({ error: error.message });
       }
       console.error('[UsuarioController] crear error:', error);
@@ -43,7 +43,7 @@ class UsuarioController {
       }
       res.json({ success: true, data: seguro });
     } catch (error) {
-      if (error.message.includes('pertenece') || error.message.includes('encontrado') || error.message.includes('registrado')) {
+      if (error.message.includes('pertenece') || error.message.includes('encontrado') || error.message.includes('registrado') || error.message.includes('contraseña')) {
         return res.status(400).json({ error: error.message });
       }
       console.error('[UsuarioController] actualizar error:', error);

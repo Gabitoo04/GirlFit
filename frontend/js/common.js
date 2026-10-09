@@ -6,6 +6,14 @@
 // SEGURIDAD Y PERMISOS VISUALES
 // =============================================
 
+// Escapa texto para insertarlo en HTML (contenido o atributos entre comillas).
+// Usar SIEMPRE con datos de la BD dentro de innerHTML / plantillas: evita que un nombre como
+// <img src=x onerror=...> ejecute código. Para onclick, pasar solo IDs numéricos.
+const MAPA_ESCAPE = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+function escaparHTML(texto) {
+  return texto == null ? '' : String(texto).replace(/[&<>"']/g, (c) => MAPA_ESCAPE[c]);
+}
+
 // "/clientes.html", "clientes" o "/views/clientes" -> "clientes" (igual que opciones.ruta en la BD)
 function nombrePagina(ruta) {
   return (ruta || '').split('?')[0].split('#')[0].split('/').pop().replace(/\.html$/, '').toLowerCase();

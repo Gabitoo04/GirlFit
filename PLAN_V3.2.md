@@ -125,9 +125,10 @@ CULQI_SECRET_KEY=sk_test_...
 |---|---|
 | 0 — Base técnica | ✅ Hecha (commit `d1e2fbe`) |
 | 1 — Renovación | ✅ Hecha (commit `b62fee9`) |
-| 2 — Culqi | ⏳ Esperando llaves de prueba |
+| 2 — Culqi | ⏳ Esperando llaves de prueba (Culqi caído el 09/10) |
 | 3 — Módulos con fallas | ✅ Hecha (18/18 pruebas en BD de prueba) |
-| 4, 5, 6, 7 | Pendientes |
+| 4 — Seguridad | ✅ Hecha (16/16 pruebas + escape de HTML) |
+| 5, 6, 7 | Pendientes |
 
 ## Fuera de este plan (siguiente versión)
 Comprobantes electrónicos SUNAT, consentimiento biométrico + HTTPS, multi-sede.

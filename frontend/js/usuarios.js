@@ -12,7 +12,7 @@ async function cargarOpcionesPerfiles() {
     const perfiles = await res.json();
     const select = document.getElementById('perfil');
     if (select) {
-      select.innerHTML = perfiles.map(p => `<option value="${p.nombre}">${p.nombre}</option>`).join('');
+      select.innerHTML = perfiles.map(p => `<option value="${escaparHTML(p.nombre)}">${escaparHTML(p.nombre)}</option>`).join('');
     }
   } catch (e) { console.error(e); }
 }
@@ -22,6 +22,7 @@ async function cargarUsuarios() {
     const res = await fetch('/api/usuarios');
     let data = await res.json();
       data = data.filter(u => u.estado !== 'Eliminado');
+    window._usuariosData = data;
     const tbody = document.getElementById('tabla-usuarios');
     if (!tbody) return;
     
@@ -32,15 +33,15 @@ async function cargarUsuarios() {
     
     tbody.innerHTML = data.map(item => `
       <tr>
-        <td>${item.nombre}</td>
-        <td>${item.correo}</td>
-        <td>${item.perfil}</td>
-        <td>${item.dni || '-'}</td>
-        <td>${item.celular || '-'}</td>
+        <td>${escaparHTML(item.nombre)}</td>
+        <td>${escaparHTML(item.correo)}</td>
+        <td>${escaparHTML(item.perfil)}</td>
+        <td>${escaparHTML(item.dni || '-')}</td>
+        <td>${escaparHTML(item.celular || '-')}</td>
         <td><span class="badge bg-${item.estado === 'Activo' ? 'success' : 'secondary'}">${item.estado}</span></td>
         <td>${item.fecha_registro ? new Date(item.fecha_registro).toLocaleDateString() : 'N/A'}</td>
         <td>
-          <button class="btn btn-sm btn-outline-primary" onclick="editarUsuario(${item.id}, '${item.nombre}', '${item.correo}', '${item.perfil}', '${item.estado}', '${item.dni || ''}', '${item.celular || ''}')"><i class="fas fa-edit"></i></button>
+          <button class="btn btn-sm btn-outline-primary" onclick="editarUsuario(${item.id})"><i class="fas fa-edit"></i></button>
           <button class="btn btn-sm btn-outline-danger" onclick="eliminarUsuario(${item.id})"><i class="fas fa-trash"></i></button>
         </td>
       </tr>
@@ -117,14 +118,17 @@ window.abrirModalCrear = function() {
   bootstrap.Modal.getOrCreateInstance(document.getElementById('modalUsuario')).show();
 };
 
-window.editarUsuario = function(id, nombre, correo, perfil, estado, dni, celular) {
-  document.getElementById('usuario_id').value = id;
-  document.getElementById('nombre').value = nombre;
-  document.getElementById('correo').value = correo;
-  document.getElementById('perfil').value = perfil;
-    document.getElementById('usuario_dni').value = dni;
-    document.getElementById('usuario_celular').value = celular;
-  document.getElementById('estado').value = estado;
+// Recibe solo el id: los datos se toman de la lista cargada (pasarlos en onclick permitía inyectar código)
+window.editarUsuario = function(id) {
+  const u = (window._usuariosData || []).find(x => x.id === id);
+  if (!u) return;
+  document.getElementById('usuario_id').value = u.id;
+  document.getElementById('nombre').value = u.nombre;
+  document.getElementById('correo').value = u.correo;
+  document.getElementById('perfil').value = u.perfil;
+  document.getElementById('usuario_dni').value = u.dni || '';
+  document.getElementById('usuario_celular').value = u.celular || '';
+  document.getElementById('estado').value = u.estado;
   document.getElementById('pwd-help').style.display = 'block';
   bootstrap.Modal.getOrCreateInstance(document.getElementById('modalUsuario')).show();
 };
