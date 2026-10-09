@@ -47,7 +47,9 @@ async function enviarUno(m, { enviar = enviarPorDefecto, manual = false, usuario
 
 // opciones.enviar y opciones.ahora permiten probarlo sin mandar correos reales
 async function procesarAvisosAutomaticos({ enviar, ahora = new Date(), forzar = false } = {}) {
-  if (!forzar && (!correoConfigurado() || ahora.getHours() < HORA_INICIO || ahora.getHours() >= HORA_FIN)) return { enviados: 0, errores: 0 };
+  // AVISOS_AUTOMATICOS=false en el .env los apaga (útil mientras se prueba con correos reales)
+  const apagados = String(process.env.AVISOS_AUTOMATICOS || '').toLowerCase() === 'false';
+  if (!forzar && (apagados || !correoConfigurado() || ahora.getHours() < HORA_INICIO || ahora.getHours() >= HORA_FIN)) return { enviados: 0, errores: 0 };
   let enviados = 0, errores = 0;
   try {
     const [pendientes] = await pool.query(
