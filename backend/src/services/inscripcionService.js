@@ -8,17 +8,13 @@ const { validarPatrones } = require('./facial/patrones');
 const { METODOS_PAGO, fechaLocal, sumarDias } = require('../utils/constantes');
 const { AppError } = require('../utils/errores');
 const consentimiento = require('./consentimientoService');
+const { datosClienta } = require('../utils/validar');
 
 class InscripcionService {
   // canal 'En línea' = ya cobrado por la pasarela (pagoOnlineService)
   async procesarInscripcionCompleta(data, usuarioId = null, { canal = 'Presencial', ip = null } = {}) {
-    // Campos vacíos se guardan como NULL: '' choca con el índice UNIQUE de correo/documento
-    data.documento = (data.documento || '').trim() || null;
-    data.correo = (data.correo || '').trim() || null;
-    data.telefono = (data.telefono || '').trim() || null;
-    data.direccion = (data.direccion || '').trim() || null;
-
-    if (!data.documento) throw new AppError('El DNI es obligatorio.');
+    // DNI, nombre, celular, correo y dirección validados y limpios (vacíos -> NULL por los índices UNIQUE)
+    Object.assign(data, datosClienta(data));
     if (!METODOS_PAGO.includes(data.metodo_pago)) throw new AppError('Selecciona un método de pago válido.');
 
     // Patrones faciales: validar ANTES de abrir la transacción (incluye "rostro ya registrado a otra clienta")

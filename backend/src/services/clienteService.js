@@ -1,4 +1,6 @@
 const clienteRepository = require('../repositories/clienteRepository');
+const { AppError } = require('../utils/errores');
+const { datosClienta } = require('../utils/validar');
 const { nombreModelo } = require('./facial');
 
 class ClienteService {
@@ -28,57 +30,25 @@ class ClienteService {
   }
 
   async crearCliente(data, usuarioSesionId) {
-    // Validar si ya existe el documento o correo (si no son nulos)
-    if (data.documento || data.correo) {
-      const existe = await clienteRepository.findByDocumentoOrCorreo(data.documento, data.correo);
-      if (existe) {
-        if (existe.estado === 'Eliminado') {
-          return await clienteRepository.update(existe.id, {
-            documento: data.documento || null,
-            nombre: data.nombre,
-            telefono: data.telefono || null,
-            correo: data.correo || null,
-            direccion: data.direccion || null,
-            estado: data.estado || 'Activo'
-          });
-        }
-        throw new Error('El documento o correo ya se encuentra registrado.');
-      }
+    const datos = datosClienta(data);
+    const existe = await clienteRepository.findByDocumentoOrCorreo(datos.documento, datos.correo);
+    if (existe) {
+      // Una clienta eliminada que vuelve: se reutiliza su registro
+      if (existe.estado === 'Eliminado') return await clienteRepository.update(existe.id, { ...datos, estado: 'Activo' });
+      throw new AppError('El DNI o el correo ya está registrado en otra clienta.');
     }
-
-    const nuevoCliente = await clienteRepository.create({
-      documento: data.documento || null,
-      nombre: data.nombre,
-      telefono: data.telefono || null,
-      correo: data.correo || null,
-      direccion: data.direccion || null,
-      estado: data.estado || 'Activo'
-    });
-
-    // TODO: Invocar servicio de bitácora para registrar 'CREACION_CLIENTE'
-    return nuevoCliente;
+    return await clienteRepository.create({ ...datos, estado: 'Activo' });
   }
 
   async actualizarCliente(id, data, usuarioSesionId) {
-    // Solo campos editables; vacíos como NULL para no chocar con los índices UNIQUE
-    const limpio = (v) => (typeof v === 'string' ? v.trim() : v) || null;
-    const payload = {
-      documento: limpio(data.documento),
-      nombre: data.nombre,
-      telefono: limpio(data.telefono),
-      correo: limpio(data.correo),
-      direccion: limpio(data.direccion)
-    };
-    if (!payload.nombre) throw new Error('El nombre es obligatorio.');
+    const payload = datosClienta(data);
 
-    // Validar conflicto de documento o correo con OTRO cliente
+    // Validar conflicto de documento o correo con OTRA clienta
     const existe = await clienteRepository.findByDocumentoOrCorreo(payload.documento, payload.correo, parseInt(id));
-    if (existe) {
-      throw new Error('El documento o correo ya pertenece a otro cliente.');
-    }
+    if (existe) throw new AppError('El DNI o el correo ya pertenece a otra clienta.');
 
     const actualizado = await clienteRepository.update(id, payload);
-    if (!actualizado) throw new Error('Cliente no encontrado.');
+    if (!actualizado) throw new AppError('Clienta no encontrada.', 404);
     
     // TODO: Invocar servicio de bitácora para registrar 'MODIFICACION_CLIENTE'
     return actualizado;
@@ -87,7 +57,7 @@ class ClienteService {
   // Baja lógica. Sus membresías activas se cancelan (ya no es socia); la bitácora la registra el controlador.
   async eliminarCliente(id, usuarioSesionId) {
     const eliminado = await clienteRepository.logicalDelete(id);
-    if (!eliminado) throw new Error('Cliente no encontrado.');
+    if (!eliminado) throw new AppError('Clienta no encontrada.', 404);
     const { pool } = require('../config/db');
     const [activas] = await pool.query("SELECT id, tipo FROM clientes_membresias WHERE cliente_id = ? AND estado = 'Activa'", [eliminado.id]);
     if (activas.length) {

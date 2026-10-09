@@ -328,13 +328,24 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
+const esCelular = () => window.matchMedia('(max-width: 767.98px)').matches;
+
 function toggleSidebar() {
+  // En celular el menú es un panel que se abre y se cierra (no se guarda la preferencia)
+  if (esCelular()) { document.body.classList.toggle('menu-movil-abierto'); return; }
   const sb = document.querySelector('.sidebar');
   if(sb) {
     sb.classList.toggle('collapsed');
     localStorage.setItem('girlfit_sidebar_collapsed', sb.classList.contains('collapsed'));
   }
 }
+
+// Tocar fuera del menú (sobre el fondo oscuro) lo cierra en celular
+document.addEventListener('click', (e) => {
+  if (!document.body.classList.contains('menu-movil-abierto')) return;
+  if (e.target.closest('.sidebar') || e.target.closest('#btn-toggle-sidebar')) return;
+  document.body.classList.remove('menu-movil-abierto');
+});
 
 document.addEventListener('DOMContentLoaded', () => {
   if(localStorage.getItem('girlfit_sidebar_collapsed') === 'true') {
@@ -360,3 +371,64 @@ function showToast(message, type) {
     customClass: { popup: 'swal2-girlfit-toast' }
   });
 }
+
+// =============================================
+// Validación de campos al escribir (mismas reglas que backend/src/utils/validar.js)
+// Uso: <input data-validar="dni|celular|correo|nombre">. El servidor vuelve a validar siempre.
+// =============================================
+const Validar = {
+  reglas: {
+    dni: { filtro: /\D/g, max: 8, ok: (v) => /^\d{8}$/.test(v), msg: 'El DNI debe tener exactamente 8 dígitos.' },
+    celular: { filtro: /\D/g, max: 9, ok: (v) => /^9\d{8}$/.test(v), msg: 'El celular debe tener 9 dígitos y empezar con 9.' },
+    correo: { max: 150, ok: (v) => /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(v), msg: 'Correo no válido (ejemplo: nombre@gmail.com).' },
+    nombre: { filtro: /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]/g, max: 150, ok: (v) => v.trim().length >= 3 && /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(v), msg: 'Escribe el nombre completo (solo letras).' }
+  },
+  revisar(input, mostrar) {
+    const regla = Validar.reglas[input.dataset.validar];
+    if (!regla) return true;
+    const v = input.value.trim();
+    const valido = (!v && !input.required) || (v && regla.ok(v));
+    input.setCustomValidity(valido ? '' : regla.msg);
+    let aviso = input.nextElementSibling;
+    if (!aviso || !aviso.classList.contains('invalid-feedback')) {
+      aviso = document.createElement('div');
+      aviso.className = 'invalid-feedback';
+      input.insertAdjacentElement('afterend', aviso);
+    }
+    aviso.textContent = valido ? '' : (v ? regla.msg : 'Este campo es obligatorio.');
+    if (mostrar || input.dataset.tocado) input.classList.toggle('is-invalid', !valido);
+    return valido;
+  },
+  activar(raiz = document) {
+    raiz.querySelectorAll('[data-validar]').forEach((input) => {
+      if (input.dataset.validarListo) return;
+      input.dataset.validarListo = '1';
+      const regla = Validar.reglas[input.dataset.validar];
+      if (!regla) return;
+      if (regla.max) input.maxLength = regla.max;
+      if (input.dataset.validar === 'dni' || input.dataset.validar === 'celular') input.inputMode = 'numeric';
+      input.addEventListener('input', () => {
+        if (regla.filtro) { const limpio = input.value.replace(regla.filtro, ''); if (limpio !== input.value) input.value = limpio; }
+        Validar.revisar(input, false);
+      });
+      input.addEventListener('blur', () => { input.dataset.tocado = '1'; Validar.revisar(input, true); });
+      Validar.revisar(input, false);
+      // Al pulsar "Guardar" (antes de la validación nativa) se revisan todos los campos, también los
+      // llenados por código al editar, y se marcan los que tienen error
+      if (input.form && !input.form.dataset.validarListo) {
+        input.form.dataset.validarListo = '1';
+        input.form.addEventListener('click', (e) => {
+          if (!e.target.closest('button[type=submit], input[type=submit], button:not([type])')) return;
+          input.form.querySelectorAll('[data-validar]').forEach(i => { i.dataset.tocado = '1'; Validar.revisar(i, true); });
+        }, true);
+      }
+    });
+  },
+  // Para formularios que se llenan por código (editar): revisa sin marcar en rojo hasta que se toque
+  refrescar(raiz = document) {
+    raiz.querySelectorAll('[data-validar]').forEach(i => { delete i.dataset.tocado; i.classList.remove('is-invalid'); Validar.revisar(i, false); });
+  }
+};
+document.addEventListener('DOMContentLoaded', () => Validar.activar());
+// Al abrir un formulario en ventana (nuevo o editar), se limpian las marcas rojas anteriores
+document.addEventListener('shown.bs.modal', (e) => { if (e.target.querySelector('[data-validar]')) Validar.refrescar(e.target); });

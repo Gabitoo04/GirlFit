@@ -120,8 +120,7 @@ async function renovar({ cliente_id, plan_id, token, clave, pago }, usuarioId) {
 // Inscripción pagada en línea (los datos de la clienta son los mismos que la presencial)
 async function inscribir(data, usuarioId, ip = null) {
   const { token, clave, pago } = data;
-  const documento = String(data.documento || '').trim();
-  if (!documento) throw new AppError('El DNI es obligatorio.');
+  const { documento } = require('../utils/validar').datosClienta(data); // datos inválidos: se rechaza antes de cobrar
   const plan = await Membresia.findOne({ where: { nombre: data.membresia_tipo, estado: 'Activo' } });
   if (!plan) throw new AppError('El plan de membresía seleccionado no existe o está inactivo.');
   // Validación previa (evita cobrar para luego reembolsar en el caso más común)

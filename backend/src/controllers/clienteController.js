@@ -17,22 +17,18 @@ class ClienteController {
     }
   }
 
-  async crear(req, res) {
+  async crear(req, res, next) {
     try {
       const usuarioSesionId = req.session ? req.session.userId : null;
       const nuevo = await clienteService.crearCliente(req.body, usuarioSesionId);
       await bitacoraService.desdeReq(req, 'CREACION', `Registró a la clienta ${nuevo.nombre} (DNI ${nuevo.documento || 'S/D'})`, { modulo: 'clientes', entidad: 'clientes', entidad_id: nuevo.id });
       res.status(201).json({ success: true, data: nuevo });
     } catch (error) {
-      if (error.message.includes('ya se encuentra registrado')) {
-        return res.status(400).json({ error: error.message });
-      }
-      console.error('[ClienteController] crear error:', error);
-      res.status(500).json({ error: 'Error interno al crear cliente' });
+      next(error); // validaciones (AppError) y duplicados: manejador central
     }
   }
 
-  async actualizar(req, res) {
+  async actualizar(req, res, next) {
     try {
       const { id } = req.params;
       const usuarioSesionId = req.session ? req.session.userId : null;
@@ -46,11 +42,7 @@ class ClienteController {
       galeria.invalidar(); // El nombre que muestra el escáner puede haber cambiado
       res.json({ success: true, data: actualizado });
     } catch (error) {
-      if (error.message.includes('pertenece a otro') || error.message.includes('no encontrado') || error.message.includes('obligatorio')) {
-        return res.status(400).json({ error: error.message });
-      }
-      console.error('[ClienteController] actualizar error:', error);
-      res.status(500).json({ error: 'Error interno al actualizar cliente' });
+      next(error);
     }
   }
 
@@ -69,9 +61,6 @@ class ClienteController {
       galeria.invalidar(); // Una clienta eliminada deja de ser reconocida
       res.json({ success: true, membresiasCanceladas: eliminado.membresiasCanceladas.length });
     } catch (error) {
-      if (error.message && error.message.includes('no encontrado')) {
-        return res.status(404).json({ error: error.message });
-      }
       next(error);
     }
   }

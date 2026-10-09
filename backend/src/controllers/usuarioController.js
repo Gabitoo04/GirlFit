@@ -14,7 +14,7 @@ class UsuarioController {
     }
   }
 
-  async crear(req, res) {
+  async crear(req, res, next) {
     try {
       const nuevo = await usuarioService.crearUsuario(req.body, req.session.userId);
       // Omitir el hash en la respuesta
@@ -22,15 +22,11 @@ class UsuarioController {
       await bitacoraService.desdeReq(req, 'CREACION', `Creó el usuario del staff ${seguro.nombre} (${seguro.correo}) con perfil ${seguro.perfil}`, { modulo: 'usuarios', entidad: 'usuarios', entidad_id: seguro.id });
       res.status(201).json({ success: true, data: seguro });
     } catch (error) {
-      if (error.message.includes('registrado') || error.message.includes('contraseña')) {
-        return res.status(400).json({ error: error.message });
-      }
-      console.error('[UsuarioController] crear error:', error);
-      res.status(500).json({ error: 'Error creando usuario' });
+      next(error);
     }
   }
 
-  async actualizar(req, res) {
+  async actualizar(req, res, next) {
     try {
       const previo = await usuarioRepository.findById(req.params.id);
       const antes = previo ? previo.toJSON() : null;
@@ -43,28 +39,17 @@ class UsuarioController {
       }
       res.json({ success: true, data: seguro });
     } catch (error) {
-      if (error.message.includes('pertenece') || error.message.includes('encontrado') || error.message.includes('registrado') || error.message.includes('contraseña')) {
-        return res.status(400).json({ error: error.message });
-      }
-      console.error('[UsuarioController] actualizar error:', error);
-      res.status(500).json({ error: 'Error actualizando usuario' });
+      next(error);
     }
   }
 
-  async eliminar(req, res) {
+  async eliminar(req, res, next) {
     try {
       const eliminado = await usuarioService.eliminarUsuario(req.params.id, req.session.userId);
       await bitacoraService.desdeReq(req, 'ELIMINACION', `Eliminó el usuario del staff ${eliminado.nombre} (${eliminado.correo})`, { modulo: 'usuarios', entidad: 'usuarios', entidad_id: eliminado.id });
       res.json({ success: true });
     } catch (error) {
-      if (error.message.includes('No puedes eliminar')) {
-        return res.status(403).json({ error: error.message });
-      }
-      if (error.message.includes('encontrado')) {
-        return res.status(404).json({ error: error.message });
-      }
-      console.error('[UsuarioController] eliminar error:', error);
-      res.status(500).json({ error: 'Error eliminando usuario' });
+      next(error);
     }
   }
 }
