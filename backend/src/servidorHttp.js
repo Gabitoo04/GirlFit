@@ -9,7 +9,10 @@ function iniciarServidorHttp(app, puerto, alIniciar) {
     maxHttpBufferSize: 2 * 1024 * 1024 // cuadros JPEG de la cámara (~50-150 KB)
   });
   iniciarSocketAsistencia(io, app.get('sessionMiddleware'));
-  servidor.listen(puerto, alIniciar);
+  servidor.listen(puerto, () => {
+    require('./services/tareasProgramadas').iniciarTareas();
+    if (alIniciar) alIniciar();
+  });
   return { servidor, io };
 }
 

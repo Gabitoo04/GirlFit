@@ -85,6 +85,33 @@ CULQI_SECRET_KEY=sk_test_...
 
 ---
 
+## Fase 6 — Módulo de Auditoría
+*Se apoya en la bitácora completa (Fase 3) y en los intentos de cobro de la pasarela (Fase 2).*
+
+- **Bitácora enriquecida** (migración): módulo, acción, registro afectado (tabla + id), valores antes/después en los cambios importantes, IP y usuario.
+- **Pestaña "Actividad de usuarios":** quién hizo qué y cuándo, con filtros por usuario, módulo, acción y rango de fechas; exportable a CSV/Excel.
+- **Pestaña "Verificación de pagos":**
+  - Todos los intentos de cobro (presenciales y por Culqi) con su estado: **realizado, rechazado (con motivo), pendiente o anulado**.
+  - Para Culqi: ID del cargo y botón **"Verificar en Culqi"** que consulta el estado real en la pasarela (detecta diferencias entre lo que dice el sistema y lo que cobró Culqi).
+  - Pagos anulados: quién, cuándo y por qué.
+  - Totales del día/mes por método y por estado.
+- Acceso controlado por perfil (nuevo módulo "auditoria" en Perfiles), por defecto solo Admin.
+
+**Terminado cuando:** anular un pago, editar una clienta o un cobro rechazado en Culqi aparecen en Auditoría con usuario, fecha y detalle; "Verificar en Culqi" muestra el estado real del cargo.
+
+---
+
+## Fase 7 — Funciones de negocio (sin SUNAT)
+
+- **Reportes:** ingresos por día/mes y por método, asistencias por día y hora, membresías por vencer, clientas inactivas. Exportables.
+- **Avisos de vencimiento:** correo automático X días antes de que venza la membresía (usa el correo ya configurado).
+- **Congelamiento de membresías:** pausar por viaje o lesión; la fecha de vencimiento se corre los días congelados.
+- **Cierre de caja diario:** total cobrado por método y por usuario del staff, con diferencias declaradas.
+
+*SUNAT (comprobantes electrónicos) queda para después.*
+
+---
+
 ## Lo que necesito de ti
 
 | Cuándo | Qué |
@@ -93,5 +120,14 @@ CULQI_SECRET_KEY=sk_test_...
 | Al terminar cada fase | Probar en el navegador lo indicado en "Terminado cuando". |
 | Fase 5 | Aprobar la tarea programada de respaldos en Windows. |
 
+## Estado
+| Fase | Estado |
+|---|---|
+| 0 — Base técnica | ✅ Hecha (commit `d1e2fbe`) |
+| 1 — Renovación | ✅ Hecha (commit `b62fee9`) |
+| 2 — Culqi | ⏳ Esperando llaves de prueba |
+| 3 — Módulos con fallas | ✅ Hecha (18/18 pruebas en BD de prueba) |
+| 4, 5, 6, 7 | Pendientes |
+
 ## Fuera de este plan (siguiente versión)
-Reportes, avisos de vencimiento, congelamiento de membresías, cierre de caja, comprobantes SUNAT, consentimiento biométrico + HTTPS, multi-sede.
+Comprobantes electrónicos SUNAT, consentimiento biométrico + HTTPS, multi-sede.

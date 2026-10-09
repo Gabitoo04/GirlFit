@@ -1,5 +1,7 @@
 const bitacoraService = require('../services/bitacoraService');
 const clienteService = require('../services/clienteService');
+const clienteRepository = require('../repositories/clienteRepository');
+const { diferencias } = require('../services/bitacoraService');
 const galeria = require('../services/facial/galeria');
 const { validarPatrones, ErrorPatrones } = require('../services/facial/patrones');
 
@@ -18,6 +20,7 @@ class ClienteController {
     try {
       const usuarioSesionId = req.session ? req.session.userId : null;
       const nuevo = await clienteService.crearCliente(req.body, usuarioSesionId);
+      await bitacoraService.desdeReq(req, 'CREACION', `Registró a la clienta ${nuevo.nombre} (DNI ${nuevo.documento || 'S/D'})`, { modulo: 'clientes', entidad: 'clientes', entidad_id: nuevo.id });
       res.status(201).json({ success: true, data: nuevo });
     } catch (error) {
       if (error.message.includes('ya se encuentra registrado')) {
@@ -32,7 +35,13 @@ class ClienteController {
     try {
       const { id } = req.params;
       const usuarioSesionId = req.session ? req.session.userId : null;
+      const previo = await clienteRepository.findById(id);
+      const antes = previo ? previo.toJSON() : null;
       const actualizado = await clienteService.actualizarCliente(id, req.body, usuarioSesionId);
+      const cambios = diferencias(antes, actualizado.toJSON(), ['documento', 'nombre', 'telefono', 'correo', 'direccion']);
+      if (Object.keys(cambios).length) {
+        await bitacoraService.desdeReq(req, 'MODIFICACION', `Editó los datos de la clienta ${actualizado.nombre}`, { modulo: 'clientes', entidad: 'clientes', entidad_id: actualizado.id, detalle: cambios });
+      }
       galeria.invalidar(); // El nombre que muestra el escáner puede haber cambiado
       res.json({ success: true, data: actualizado });
     } catch (error) {
@@ -48,7 +57,8 @@ class ClienteController {
     try {
       const { id } = req.params;
       const usuarioSesionId = req.session ? req.session.userId : null;
-      await clienteService.eliminarCliente(id, usuarioSesionId);
+      const eliminado = await clienteService.eliminarCliente(id, usuarioSesionId);
+      await bitacoraService.desdeReq(req, 'ELIMINACION', `Eliminó a la clienta ${eliminado.nombre} (DNI ${eliminado.documento || 'S/D'})`, { modulo: 'clientes', entidad: 'clientes', entidad_id: eliminado.id });
       galeria.invalidar(); // Una clienta eliminada deja de ser reconocida
       res.json({ success: true });
     } catch (error) {

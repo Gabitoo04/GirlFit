@@ -24,8 +24,9 @@ class MembresiaRepository {
   async delete(id) {
     const record = await ClienteMembresia.findByPk(id);
     if (record) {
-      await record.destroy();
-      return true;
+      // Borrado lógico: sus pagos siguen apuntando a ella (historial contable)
+      await record.update({ estado: 'Cancelada' });
+      return record;
     }
     return false;
   }

@@ -10,7 +10,11 @@ const Pago = sequelize.define('Pago', {
   metodo_pago: { type: DataTypes.ENUM('Efectivo', 'Yape', 'Plin', 'Transferencia', 'Tarjeta'), defaultValue: 'Efectivo' },
   estado: { type: DataTypes.ENUM('Pagado', 'Pendiente', 'Cancelado'), defaultValue: 'Pagado' },
   comprobante: { type: DataTypes.STRING(100) },
-  fecha_pago: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
+  fecha_pago: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
+  // Los pagos no se borran: se anulan (estado 'Cancelado') dejando constancia
+  anulado_motivo: { type: DataTypes.STRING(255) },
+  anulado_por: { type: DataTypes.INTEGER },
+  anulado_en: { type: DataTypes.DATE }
 }, { tableName: 'pagos', timestamps: false });
 
 module.exports = Pago;
