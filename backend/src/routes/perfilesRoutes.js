@@ -1,12 +1,13 @@
 const express = require('express');
 const router = express.Router();
-const perfilController = require('../controllers/perfilController');
-const { requireRole } = require('../middlewares/authMiddleware');
+const perfilController = require('../controllers/PerfilController');
+const { requireOpcion } = require('../middlewares/authMiddleware');
 
-router.get('/opciones', requireRole('Admin'), perfilController.listarOpciones); // Debe ir antes de /:id si existiera
-router.get('/', requireRole('Admin'), perfilController.listar);
-router.post('/', requireRole('Admin'), perfilController.crear);
-router.put('/:id', requireRole('Admin'), perfilController.actualizar);
-router.delete('/:id', requireRole('Admin'), perfilController.eliminar);
+router.get('/opciones', requireOpcion('perfiles'), perfilController.listarOpciones); // Debe ir antes de /:id si existiera
+// El módulo Usuarios necesita la lista para asignar perfil al staff
+router.get('/', requireOpcion('perfiles', 'usuarios'), perfilController.listar);
+router.post('/', requireOpcion('perfiles'), perfilController.crear);
+router.put('/:id', requireOpcion('perfiles'), perfilController.actualizar);
+router.delete('/:id', requireOpcion('perfiles'), perfilController.eliminar);
 
 module.exports = router;

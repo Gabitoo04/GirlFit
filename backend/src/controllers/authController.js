@@ -4,6 +4,7 @@ const { pool } = require('../config/db');
 const speakeasy = require('speakeasy');
 const qrcode = require('qrcode');
 const usuarioRepository = require('../repositories/usuarioRepository');
+const { obtenerRutasPerfil } = require('../middlewares/authMiddleware');
 
 class AuthController {
   async login(req, res) {
@@ -243,15 +244,8 @@ class AuthController {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     if (req.session.userId) {
       try {
-        let rutasPermitidas = [];
-        const [perfiles] = await pool.execute('SELECT id FROM perfiles WHERE nombre = ?', [req.session.userPerfil]);
-        if (perfiles.length > 0) {
-          const [opciones] = await pool.execute(
-            'SELECT o.ruta FROM opciones o JOIN perfil_opciones po ON o.id = po.opcion_id WHERE po.perfil_id = ?',
-            [perfiles[0].id]
-          );
-          rutasPermitidas = opciones.map(o => o.ruta);
-        }
+        // Misma fuente que usa el backend para autorizar (perfil y opciones activos)
+        const rutasPermitidas = [...await obtenerRutasPerfil(req.session.userPerfil)];
         
         res.json({
           loggedIn: true,

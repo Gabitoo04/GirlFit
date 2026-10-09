@@ -7,7 +7,8 @@ class InscripcionController {
       await bitacoraService.registrar(req.session.userId, 'CREACION', 'Procesó inscripción rápida para: ' + req.body.nombre);
       res.json({ success: true, cliente_id: cliente.id });
     } catch (error) {
-      if (error.message && error.message.includes('ya pertenece')) {
+      const validaciones = ['ya pertenece', 'obligatorio', 'método de pago', 'plan de membresía'];
+      if (error.message && validaciones.some(v => error.message.includes(v))) {
         return res.status(400).json({ error: error.message });
       }
       if (error.name === 'SequelizeUniqueConstraintError') {

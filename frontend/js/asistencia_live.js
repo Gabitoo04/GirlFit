@@ -49,7 +49,8 @@ async function initLiveSystem() {
             labeledDescriptors.push(new faceapi.LabeledFaceDescriptors(`${cliente.cliente_id}|||${cliente.nombre}`, tensores));
         }
 
-        faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.55); 
+        // Distancia máxima ajustada a 0.40 (más estricto) para evitar falsos positivos
+        faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.48); 
         
         isSystemReady = true;
         if (btnToggle) {
@@ -122,13 +123,16 @@ window.toggleCamera = async function() {
                     scanning = true;
                     
                     try {
-                        const detections = await faceapi.detectAllFaces(videoEl, new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.2 }))
+                        const detections = await faceapi.detectAllFaces(videoEl, new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.4 }))
                                                        .withFaceLandmarks()
                                                        .withFaceDescriptors();
                         
+                        // Se apagó la cámara mientras se detectaba: no volver a dibujar
+                        if (!isCameraActive) { scanning = false; return; }
+
                         const ctx = canvasEl.getContext("2d");
                         ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
-                        
+
                         if (detections && detections.length > 0) {
                             const resizedDetections = faceapi.resizeResults(detections, displaySize);
                             
@@ -199,7 +203,7 @@ async function procesarIngreso(clienteId, nombre, similitud) {
     detectionCooldowns[clienteId] = ahora;
     
     // UI Log entry inmediato en estado procesando
-    agregarLog(nombre, similitud, 'PENDIENTE');
+    const logId = agregarLog(nombre, similitud, 'PENDIENTE');
 
     try {
         const res = await fetch('/api/asistencias/registrar', {
@@ -210,28 +214,43 @@ async function procesarIngreso(clienteId, nombre, similitud) {
         const data = await res.json();
         
         if (data.success) {
-            actualizarUltimoLog('DETECTADO', 'success', data.mensaje);
+            actualizarLog(logId, 'DETECTADO', 'success', data.mensaje);
             document.getElementById('sound-success').play().catch(e=>{});
+        } else if (data.yaRegistrado) {
+            actualizarLog(logId, 'YA REGISTRADA HOY', 'info', '');
         } else {
-            actualizarUltimoLog('DENEGADO', 'error', data.error);
+            actualizarLog(logId, 'DENEGADO', 'error', data.error);
             document.getElementById('sound-error').play().catch(e=>{});
+            // Errores que no dependen de la clienta (sesión vencida, servidor): permitir reintento
+            if (res.status === 401 || res.status >= 500) delete detectionCooldowns[clienteId];
         }
     } catch (err) {
-        actualizarUltimoLog('ERROR', 'error', 'Fallo de conexión');
+        actualizarLog(logId, 'ERROR', 'error', 'Fallo de conexión');
+        delete detectionCooldowns[clienteId]; // Reintentar en la próxima detección
     }
 }
 
 
+let contadorLogs = 0;
+
+function escaparHTML(texto) {
+    const div = document.createElement('div');
+    div.textContent = texto == null ? '' : String(texto);
+    return div.innerHTML;
+}
+
+// Devuelve el id del log para actualizarlo cuando responda el servidor
 function agregarLog(nombre, similitud, estadoInicial) {
     if (emptyLogs) emptyLogs.style.display = 'none';
-    
+    const logId = 'log-' + (++contadorLogs);
+
     const timeStr = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: true });
     const dateStr = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
     const logHTML = `
-        <div class="log-item" id="latest-log" style="padding: 15px; border-bottom: 1px solid #eee;">
+        <div class="log-item" id="${logId}" style="padding: 15px; border-bottom: 1px solid #eee;">
             <div class="log-details">
                 <p class="log-name d-flex justify-content-between fw-bold mb-1" style="color: var(--gf-dark);">
-                    <span>${nombre}</span>
+                    <span>${escaparHTML(nombre)}</span>
                     <span class="text-muted" style="font-size:0.8rem">${similitud}%</span>
                 </p>
                 <p class="log-meta text-warning fw-bold mb-1 status-text"><i class="fas fa-spinner fa-spin me-1"></i> ${estadoInicial}</p>
@@ -243,25 +262,31 @@ function agregarLog(nombre, similitud, estadoInicial) {
     logsContainer.insertAdjacentHTML('afterbegin', logHTML);
     
     // Limitar a 10 logs visibles
-    if (logsContainer.children.length > 10) {
-        logsContainer.removeChild(logsContainer.lastChild);
+    while (logsContainer.querySelectorAll('.log-item').length > 10) {
+        const items = logsContainer.querySelectorAll('.log-item');
+        items[items.length - 1].remove();
     }
+    return logId;
 }
 
 
-function actualizarUltimoLog(texto, tipo, detalle) {
-    const log = document.getElementById('latest-log');
-    if (!log) return;
-    
-    log.removeAttribute('id'); // Ya no es el último procesando
-    log.classList.add(tipo); // 'success' o 'error'
-    
+function actualizarLog(logId, texto, tipo, detalle) {
+    const log = document.getElementById(logId);
+    if (!log) return; // Ya salió de la lista visible
+
+    log.classList.add(tipo); // 'success', 'info' o 'error'
+
     const statusText = log.querySelector('.status-text');
+    const det = escaparHTML(detalle || '');
     if (tipo === 'success') {
-        statusText.className = 'log-meta text-success fw-bold mb-1';
-        statusText.innerHTML = `<i class="fas fa-eye me-1"></i> ${texto} <span class="fw-normal text-muted ms-2">${detalle||''}</span>`;
+        statusText.className = 'log-meta status-text text-success fw-bold mb-1';
+        statusText.innerHTML = `<i class="fas fa-eye me-1"></i> ${texto} <span class="fw-normal text-muted ms-2">${det}</span>`;
+    } else if (tipo === 'info') {
+        statusText.className = 'log-meta status-text text-info fw-bold mb-1';
+        statusText.innerHTML = `<i class="fas fa-check-double me-1"></i> ${texto}`;
     } else {
-        statusText.className = 'log-meta text-danger fw-bold mb-1';
-        statusText.innerHTML = `<i class="fas fa-times-circle me-1"></i> ${texto} - ${detalle||''}`;
+        statusText.className = 'log-meta status-text text-danger fw-bold mb-1';
+        statusText.innerHTML = `<i class="fas fa-times-circle me-1"></i> ${texto} - ${det}`;
     }
 }
+

@@ -58,6 +58,6 @@
 * **Restricción JPG/PNG:** Solo se aceptarán fotos reales.
 * **Galería de Presentaciones:** Se preparará el sistema para aceptar múltiples fotos por producto.
 * **Modal de Detalles:** Al hacer clic en la imagen miniatura de la tabla, se abrirá un modal mostrando: la foto principal, galería de presentaciones, precio unitario, nombre completo y precios por presentación.
-
+0
 ## 13. Módulo Rutinas
 * Queda pendiente para una revisión posterior, una vez completados los puntos anteriores.

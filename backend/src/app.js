@@ -1,4 +1,4 @@
-require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const express = require('express');
 const session = require('express-session');
 const path = require('path');
@@ -22,10 +22,6 @@ app.use('/css', express.static(path.join(__dirname, '../../frontend/css')));
 app.use('/js', express.static(path.join(__dirname, '../../frontend/js')));
 app.use('/img', express.static(path.join(__dirname, '../../frontend/img')));
 app.use('/paginaweb', express.static(path.join(__dirname, '../../paginaweb')));
-app.use('/vistas', express.static(path.join(__dirname, '../../vistas')));
-app.use('/estilos', express.static(path.join(__dirname, '../../estilos')));
-app.use('/scripts', express.static(path.join(__dirname, '../../scripts')));
-app.use('/imagenes', express.static(path.join(__dirname, '../../imagenes')));
 app.use('/models', express.static(path.join(__dirname, '../../frontend/models')));
 
 // Redireccionar al login si entra a la raíz directamente (como en túneles del celular)
@@ -38,7 +34,6 @@ app.get('/', (req, res) => {
 // =============================================
 const authRoutes = require('./routes/authRoutes');
 const bitacoraRoutes = require('./routes/bitacoraRoutes');
-const webauthnRoutes = require('./routes/webauthnRoutes');
 const usuarioRoutes = require('./routes/usuarioRoutes');
 const perfilesRoutes = require('./routes/perfilesRoutes');
 const clienteRoutes = require('./routes/clienteRoutes');
@@ -53,26 +48,32 @@ const asistenciaRoutes = require('./routes/asistenciaRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const configWebRoutes = require('./routes/configWebRoutes');
 
+// Permisos según perfil_opciones (los que el Admin configura en el módulo Perfiles).
+// Los routers con permisos distintos por endpoint los validan internamente.
+const { requireOpcion } = require('./middlewares/authMiddleware');
+
+// Públicas: login, recuperación de contraseña y config de la web (las protegidas se validan dentro)
 app.use('/api', authRoutes);
-app.use('/api/bitacora', bitacoraRoutes);
-app.use('/api/webauthn', webauthnRoutes);
+app.use('/api', configWebRoutes);
+
+app.use('/api/bitacora', requireOpcion('dashboard', 'actividad'), bitacoraRoutes);
+// Huella de CLIENTES para asistencia (el login biométrico del staff se eliminó)
 const webauthnClientesRoutes = require('./routes/webauthnClientesRoutes');
 app.use('/api/webauthn/clientes', webauthnClientesRoutes);
-app.use('/api/usuarios', usuarioRoutes);
+app.use('/api/usuarios', requireOpcion('usuarios'), usuarioRoutes);
 app.use('/api/perfiles', perfilesRoutes);
 const consultasRoutes = require('./routes/consultasRoutes');
-app.use('/api/consultas', consultasRoutes);
+app.use('/api/consultas', requireOpcion('inscripcion'), consultasRoutes);
 app.use('/api/clientes', clienteRoutes);
-app.use('/api/membresias', membresiasRoutes);
+app.use('/api/membresias', requireOpcion('membresias', 'pagos'), membresiasRoutes);
 app.use('/api/catalogo', catalogoRoutes);
-app.use('/api/inscripcion', inscripcionRoutes);
-app.use('/api/pagos', pagosRoutes);
-app.use('/api/productos', productosRoutes);
-app.use('/api/ventas', ventaRoutes);
-app.use('/api/rutinas', rutinasRoutes);
+app.use('/api/inscripcion', requireOpcion('inscripcion'), inscripcionRoutes);
+app.use('/api/pagos', requireOpcion('pagos', 'historial_ventas'), pagosRoutes);
+app.use('/api/productos', requireOpcion('productos', 'gestion_tienda'), productosRoutes);
+app.use('/api/ventas', requireOpcion('productos', 'historial_ventas'), ventaRoutes);
+app.use('/api/rutinas', requireOpcion('rutinas'), rutinasRoutes);
 app.use('/api/asistencias', asistenciaRoutes);
-app.use('/api/dashboard', dashboardRoutes);
-app.use('/api', configWebRoutes);
+app.use('/api/dashboard', requireOpcion('dashboard'), dashboardRoutes);
 
 module.exports = app;
 

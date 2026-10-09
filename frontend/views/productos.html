@@ -302,10 +302,17 @@
             <span id="carrito-total" style="color: var(--gf-pink);">S/. 0.00</span>
           </div>
           <div class="mb-3">
+            <label class="form-label fw-bold">Cliente</label>
+            <select class="form-select" id="carrito_cliente" required>
+              <option value="">Cargando clientes...</option>
+            </select>
+          </div>
+          <div class="mb-3">
             <label class="form-label fw-bold">Método de Pago</label>
             <select class="form-select" id="carrito_metodo" required>
               <option value="Yape">Yape</option>
-              <option value="POS">POS (Tarjeta)</option>
+              <option value="Plin">Plin</option>
+              <option value="Tarjeta">POS (Tarjeta)</option>
               <option value="Efectivo">Efectivo en Recepción</option>
             </select>
           </div>
@@ -350,8 +357,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
-  <script src="/js/common.js?v=1790569419929"></script>
-  <script src="/js/productos.js?v=1790330073939"></script>
+  <script src="/js/common.js?v=1791515740154"></script>
+  <script src="/js/productos.js?v=1791515740154"></script>
 <!-- Modal Galería Producto -->
 <div class="modal fade" id="modalGaleriaProducto" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">

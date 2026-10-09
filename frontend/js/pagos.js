@@ -15,12 +15,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function cargarUsuariosSelectPago() {
   try {
-    const res = await fetch('/api/usuarios');
+    // Los pagos son de clientas (pagos.cliente_id → clientes), no del staff
+    const res = await fetch('/api/clientes');
     const data = await res.json();
     const select = document.getElementById('pago_usuario');
     if (!select) return;
-    const opts = data.filter(u => u.estado === 'Activo').map(u =>
-      `<option value="${u.id}">${u.nombre}</option>`
+    const opts = data.filter(c => c.estado === 'Activo').map(c =>
+      `<option value="${c.id}">${c.documento ? c.documento + ' - ' : ''}${c.nombre}</option>`
     ).join('');
     select.innerHTML = '<option value="">Selecciona un cliente...</option>' + opts;
   } catch (e) { console.error(e); }

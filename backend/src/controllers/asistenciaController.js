@@ -3,7 +3,11 @@ class AsistenciaController {
   async registrar(req, res) {
     try {
       const { cliente_id, metodo } = req.body;
+      if (!cliente_id) return res.status(400).json({ error: 'Falta el cliente', success: false });
       const resultado = await asistenciaService.registrarIngreso(cliente_id, metodo || 'Manual');
+      if (resultado.estado === 'Duplicado') {
+        return res.status(409).json({ error: resultado.notas, success: false, yaRegistrado: true });
+      }
       if (resultado.estado === 'Denegado') {
         return res.status(403).json({ error: resultado.notas, success: false });
       }

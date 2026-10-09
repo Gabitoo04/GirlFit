@@ -14,8 +14,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (dniInput) {
         dniInput.addEventListener('input', (e) => {
             const val = e.target.value.trim();
+            const nombreInput = document.getElementById('nombre');
             if (val.length === 8 && /^\d+$/.test(val)) {
                 buscarDni(val);
+            } else if (nombreInput) {
+                nombreInput.removeAttribute('readonly');
             }
         });
     }
@@ -39,15 +42,20 @@ async function buscarDni(dni) {
                 // Formato Decolecta API
                 nombreInput.value = data.first_name + ' ' + data.first_last_name + ' ' + data.second_last_name;
                 nombreInput.classList.remove('is-invalid');
+                // Bloquear para evitar agregar letras raras, pero se puede limpiar si el DNI cambia
+                nombreInput.setAttribute('readonly', 'true');
             } else {
                 Swal.fire('Atención', 'El DNI no devolvió resultados. Ingresa el nombre manualmente.', 'info');
+                nombreInput.removeAttribute('readonly');
             }
         } else {
-            Swal.fire('Error', 'Servicio de consulta DNI no disponible.', 'error');
+            nombreInput.removeAttribute('readonly');
+            Swal.fire('Atención', 'No se pudo consultar el DNI. Ingresa el nombre manualmente.', 'info');
         }
     } catch (e) {
         console.error(e);
-        Swal.fire('Error de red', 'No se pudo conectar para validar el DNI', 'error');
+        nombreInput.removeAttribute('readonly');
+        Swal.fire('Error de red', 'No se pudo conectar para validar el DNI. Ingresa el nombre manualmente.', 'error');
     } finally {
         nombreInput.placeholder = '';
     }
@@ -90,88 +98,224 @@ window.actualizarPrecioMembresia = function() {
 }
 
 // ====== BIOMETRÍA FACIAL ======
+let modelosPromise = null;
+let escaneoActivo = false;
+
+// Carga única de los modelos de IA (se reintenta si falla)
+function cargarModelosIA() {
+    if (!modelosPromise) {
+        modelosPromise = Promise.all([
+            faceapi.nets.tinyFaceDetector.loadFromUri('/models'),
+            faceapi.nets.faceLandmark68Net.loadFromUri('/models'),
+            faceapi.nets.faceRecognitionNet.loadFromUri('/models')
+        ]).catch(e => {
+            modelosPromise = null;
+            throw e;
+        });
+    }
+    return modelosPromise;
+}
+
+// Precargar en segundo plano al entrar a la página
+document.addEventListener('DOMContentLoaded', () => {
+    if (typeof faceapi !== 'undefined') cargarModelosIA().catch(e => console.error('Error precargando modelos IA:', e));
+});
+
+const esperar = (ms) => new Promise(r => setTimeout(r, ms));
+
 window.abrirRegistroFacialSplit = async function() {
     document.getElementById('zona-formulario').className = 'col-md-7';
     document.getElementById('zona-biometria').classList.remove('d-none');
-    
+
+    const btnIniciar = document.getElementById('btn-iniciar-escaneo');
+    const instruccionEl = document.getElementById('scan-instruction-text');
+    const progresoEl = document.getElementById('scan-progress-text');
+    btnIniciar.disabled = true;
+    btnIniciar.innerText = 'Preparando cámara...';
+    progresoEl.innerText = '0%';
+    instruccionEl.innerText = 'Encendiendo cámara...';
+
+    // 1. Cámara (errores separados de la IA para saber qué falló)
     try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw Object.assign(new Error('Este navegador o dirección no permite usar la cámara (se requiere localhost o https).'), { name: 'SinSoporte' });
+        }
         const videoEl = document.getElementById('videoElement');
-        videoStreamSplit = await navigator.mediaDevices.getUserMedia({ video: true });
-        videoEl.srcObject = videoStreamSplit;
-        
-        // Cargar modelos de IA si aún no están cargados
-        if (typeof faceapi !== 'undefined' && !faceapi.nets.tinyFaceDetector.params) {
-            await Promise.all([
-                faceapi.nets.tinyFaceDetector.loadFromUri('/models'),
-                faceapi.nets.faceLandmark68Net.loadFromUri('/models'),
-                faceapi.nets.faceRecognitionNet.loadFromUri('/models')
+        if (!videoStreamSplit) {
+            videoStreamSplit = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+            videoEl.srcObject = videoStreamSplit;
+        }
+        // Esperar a que el video tenga dimensiones reales (si no, videoWidth = 0)
+        if (!videoEl.videoWidth) {
+            await Promise.race([
+                new Promise(resolve => videoEl.addEventListener('loadedmetadata', resolve, { once: true })),
+                esperar(8000).then(() => { throw Object.assign(new Error('La cámara no envía imagen.'), { name: 'SinImagen' }); })
             ]);
         }
     } catch (e) {
-        console.error(e);
-        Swal.fire('Error', 'No se pudo encender la cámara. Revisa los permisos del navegador.', 'error');
+        console.error('Error de cámara:', e);
+        const mensajes = {
+            NotAllowedError: 'El navegador bloqueó la cámara. Haz clic en el candado de la barra de direcciones y permite la cámara.',
+            NotFoundError: 'No se encontró ninguna cámara. Si usas DroidCam, abre DroidCam Client y conecta el celular antes de abrir esta página.',
+            NotReadableError: 'La cámara está ocupada por otra aplicación o pestaña (Zoom, Meet, otra pestaña del sistema, la app de DroidCam con vista previa). Ciérrala e inténtalo de nuevo.',
+            SinImagen: 'La cámara no envía imagen. Si usas DroidCam, verifica que el celular esté conectado y mostrando video en DroidCam Client.'
+        };
+        Swal.fire('Error de cámara', mensajes[e.name] || `${e.name}: ${e.message}`, 'error');
         cerrarRegistroFacialSplit();
+        return;
     }
+
+    // 2. Modelos de IA
+    try {
+        if (typeof faceapi === 'undefined') throw new Error('No se cargó face-api.min.js');
+        instruccionEl.innerText = 'Cargando IA...';
+        await cargarModelosIA();
+    } catch (e) {
+        console.error('Error cargando IA:', e);
+        Swal.fire('Error al cargar la IA', 'No se pudieron cargar los modelos de reconocimiento facial desde /models. Detalle: ' + e.message, 'error');
+        cerrarRegistroFacialSplit();
+        return;
+    }
+
+    btnIniciar.disabled = false;
+    btnIniciar.innerText = 'Iniciar Escaneo';
+    instruccionEl.innerText = 'Listo. Pulse "Iniciar Escaneo"';
 }
 
 window.cerrarRegistroFacialSplit = function() {
+    escaneoActivo = false;
     document.getElementById('zona-formulario').className = 'col-md-8 mx-auto';
     document.getElementById('zona-biometria').classList.add('d-none');
     if (videoStreamSplit) {
         videoStreamSplit.getTracks().forEach(t => t.stop());
         videoStreamSplit = null;
     }
+    const videoEl = document.getElementById('videoElement');
+    if (videoEl) videoEl.srcObject = null;
+    const canvasEl = document.getElementById('canvasElement');
+    if (canvasEl) canvasEl.getContext('2d').clearRect(0, 0, canvasEl.width, canvasEl.height);
+    const btnIniciar = document.getElementById('btn-iniciar-escaneo');
+    if (btnIniciar) {
+        btnIniciar.disabled = false;
+        btnIniciar.innerText = faceDescriptors.length > 0 ? 'Repetir Escaneo' : 'Iniciar Escaneo';
+    }
+}
+
+function detectarPose(landmarks) {
+    const pts = landmarks.positions;
+    const nariz = pts[30];
+    const orejaIzq = pts[0];
+    const orejaDer = pts[16];
+    const barbilla = pts[8];
+    const ojoCentroY = (pts[36].y + pts[45].y) / 2;
+
+    const yawRatio = (nariz.x - orejaIzq.x) / ((orejaDer.x - nariz.x) || 1);
+    const pitchRatio = (nariz.y - ojoCentroY) / ((barbilla.y - nariz.y) || 1);
+
+    if (yawRatio > 1.6) return 'IZQUIERDA';
+    if (yawRatio < 0.6) return 'DERECHA';
+    if (pitchRatio < 0.55) return 'ARRIBA';
+    if (pitchRatio > 1.1) return 'ABAJO';
+    return 'FRENTE';
 }
 
 window.iniciarEscaneoGuiadoSplit = async function() {
     const videoEl = document.getElementById('videoElement');
     const canvasEl = document.getElementById('canvasElement');
-    if (!videoEl || !canvasEl || typeof faceapi === 'undefined') {
-        Swal.fire('Error', 'Librerías de IA no listas', 'error');
+    if (escaneoActivo) return;
+    if (!videoEl || !canvasEl || typeof faceapi === 'undefined' || !videoStreamSplit || !videoEl.videoWidth) {
+        Swal.fire('Error', 'La cámara o la IA aún no están listas', 'error');
         return;
     }
-    
-    faceapi.matchDimensions(canvasEl, { width: videoEl.videoWidth, height: videoEl.videoHeight });
-    let step = 1;
-    let progress = 0;
-    
-    document.getElementById('btn-iniciar-escaneo').disabled = true;
-    document.getElementById('btn-iniciar-escaneo').innerText = 'Escaneando rostros...';
+
+    const instruccionEl = document.getElementById('scan-instruction-text');
+    const progresoEl = document.getElementById('scan-progress-text');
+    const btnIniciar = document.getElementById('btn-iniciar-escaneo');
+
+    btnIniciar.disabled = true;
+    btnIniciar.innerText = 'Escaneando rostro...';
     faceDescriptors = []; // Limpiar capturas previas
-    
-    const scanInterval = setInterval(async () => {
-        const detection = await faceapi.detectSingleFace(videoEl, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
-        
-        const ctx = canvasEl.getContext('2d');
-        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
-        
-        if (detection) {
-            faceDescriptors.push(Array.from(detection.descriptor)); // Guardar array normalizado
-            progress += 0.05;
-            
-            if (progress >= 0.25 && step === 1) { step = 2; progress = 0.25; }
-            else if (progress >= 0.50 && step === 2) { step = 3; progress = 0.50; }
-            else if (progress >= 0.75 && step === 3) { step = 4; progress = 0.75; }
-            
-            document.getElementById('scan-progress-text').innerText = Math.round(progress * 100) + '%';
-            
-            if (step === 1) document.getElementById('scan-instruction-text').innerText = "Mire al frente";
-            if (step === 2) document.getElementById('scan-instruction-text').innerText = "Mire un poco a la izquierda";
-            if (step === 3) document.getElementById('scan-instruction-text').innerText = "Mire un poco a la derecha";
-            if (step === 4) document.getElementById('scan-instruction-text').innerText = "Sonría un poco";
-            
-            faceapi.draw.drawDetections(canvasEl, faceapi.resizeResults(detection, { width: videoEl.videoWidth, height: videoEl.videoHeight }));
-            
-            if (progress >= 1) {
-                clearInterval(scanInterval);
-                document.getElementById('scan-progress-text').innerText = '100%';
-                document.getElementById('scan-instruction-text').innerText = '¡Rostro capturado!';
-                document.getElementById('btn-iniciar-escaneo').innerText = 'Completado';
-                Swal.fire('Éxito', 'Rostro capturado. Continúa llenando el formulario.', 'success');
-                cerrarRegistroFacialSplit();
-            }
+    progresoEl.innerText = '0%';
+
+    const dims = { width: videoEl.videoWidth, height: videoEl.videoHeight };
+    faceapi.matchDimensions(canvasEl, dims);
+    const ctx = canvasEl.getContext('2d');
+    const opciones = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 });
+
+    // Secuencia de poses. Si la pose no se reconoce en TIEMPO_MAX_PASO
+    // (gorra, lentes, mala luz), se guarda igual el rostro detectado para no quedar atascado.
+    const pasos = [
+        { id: 'FRENTE', texto: 'Mire fijamente al frente' },
+        { id: 'IZQUIERDA', texto: 'Gire la cabeza a la izquierda' },
+        { id: 'DERECHA', texto: 'Gire la cabeza a la derecha' },
+        { id: 'ARRIBA', texto: 'Levante un poco la cabeza' },
+        { id: 'ABAJO', texto: 'Baje un poco la cabeza' }
+    ];
+    const TIEMPO_MAX_PASO = 5000;
+    let pasoActual = 0;
+    let framesValidos = 0;
+    let inicioPaso = Date.now();
+
+    escaneoActivo = true;
+    instruccionEl.innerText = pasos[0].texto;
+
+    while (escaneoActivo && pasoActual < pasos.length) {
+        let detection;
+        try {
+            detection = await faceapi.detectSingleFace(videoEl, opciones).withFaceLandmarks().withFaceDescriptor();
+        } catch (e) {
+            console.error('Error detectando rostro:', e);
+            instruccionEl.innerText = 'Error de la IA. Cierre y vuelva a abrir la cámara.';
+            break;
         }
-    }, 200);
+        if (!escaneoActivo) break; // Se cerró el panel mientras detectaba
+
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+
+        if (detection) {
+            const box = detection.detection.box;
+            ctx.strokeStyle = 'rgba(241, 146, 185, 0.9)'; // Color rosa GF
+            ctx.lineWidth = 4;
+            ctx.strokeRect(box.x, box.y, box.width, box.height);
+
+            const paso = pasos[pasoActual];
+            const poseOk = detectarPose(detection.landmarks) === paso.id;
+            const tiempoAgotado = Date.now() - inicioPaso > TIEMPO_MAX_PASO;
+
+            framesValidos = poseOk ? framesValidos + 1 : 0;
+
+            if (framesValidos >= 2 || tiempoAgotado) {
+                faceDescriptors.push(Array.from(detection.descriptor));
+                pasoActual++;
+                framesValidos = 0;
+                inicioPaso = Date.now();
+                progresoEl.innerText = `${Math.round((pasoActual / pasos.length) * 100)}%`;
+                if (pasoActual < pasos.length) instruccionEl.innerText = pasos[pasoActual].texto;
+            } else {
+                instruccionEl.innerText = poseOk ? `¡Bien! Mantén la pose...` : paso.texto;
+            }
+        } else {
+            framesValidos = 0;
+            instruccionEl.innerText = 'No se detecta rostro. Acércate a la cámara.';
+        }
+
+        await esperar(120);
+    }
+
+    const completado = escaneoActivo && pasoActual >= pasos.length;
+    escaneoActivo = false;
+
+    if (completado) {
+        instruccionEl.innerText = '¡Rostro registrado!';
+        btnIniciar.innerText = 'Completado';
+        Swal.fire('Éxito', `Se capturaron ${faceDescriptors.length} ángulos del rostro.`, 'success');
+        setTimeout(cerrarRegistroFacialSplit, 1500);
+    } else {
+        // Escaneo interrumpido: no dejar capturas a medias
+        faceDescriptors = [];
+        btnIniciar.disabled = false;
+        btnIniciar.innerText = 'Iniciar Escaneo';
+    }
 }
 
 // ==== WEBAUTHN HUELLA (SIMULACIÓN COHERENTE) ====
@@ -216,12 +360,13 @@ async function procesarInscripcion(e) {
         direccion: document.getElementById('direccion').value.trim(),
         membresia_tipo: document.getElementById('membresia_tipo').value,
         monto_pago: document.getElementById('monto_pago').value,
+        metodo_pago: document.getElementById('metodo_pago').value,
         patrones_faciales: faceDescriptors, // array de vectores
         huella_capturada: huellaCapturada // booleano
     };
 
-    if (!datosRegistro.documento || !datosRegistro.nombre || !datosRegistro.membresia_tipo) {
-        Swal.fire('Datos incompletos', 'Llena DNI, Nombre y Tipo de Membresía', 'warning');
+    if (!datosRegistro.documento || !datosRegistro.nombre || !datosRegistro.membresia_tipo || !datosRegistro.metodo_pago) {
+        Swal.fire('Datos incompletos', 'Llena DNI, Nombre, Tipo de Membresía y Método de Pago', 'warning');
         return;
     }
 
@@ -265,3 +410,4 @@ async function procesarInscripcion(e) {
         Swal.fire('Error', 'Fallo de conexión con el servidor', 'error');
     }
 }
+

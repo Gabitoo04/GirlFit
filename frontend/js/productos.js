@@ -290,8 +290,30 @@ window.abrirCarrito = function() {
     }).join('');
     totalEl.textContent = 'S/. ' + total.toFixed(2);
   }
+  cargarClientesCarrito();
   bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCarrito')).show();
 };
+
+async function cargarClientesCarrito() {
+  const select = document.getElementById('carrito_cliente');
+  if (!select || select.dataset.cargado === 'true') return;
+  try {
+    const res = await fetch('/api/clientes');
+    if (!res.ok) throw new Error('Error cargando clientes');
+    const clientes = await res.json();
+    select.innerHTML = '<option value="">Seleccione un cliente...</option>';
+    clientes.filter(c => c.estado === 'Activo').forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = `${c.documento || 'S/D'} - ${c.nombre}`;
+      select.appendChild(opt);
+    });
+    select.dataset.cargado = 'true';
+  } catch (e) {
+    console.error(e);
+    select.innerHTML = '<option value="">Error cargando clientes</option>';
+  }
+}
 
 window.quitarDelCarrito = function(index) {
   carrito.splice(index, 1);
@@ -304,27 +326,29 @@ window.procesarPagoCarrito = async function() {
   btn.disabled = true;
   btn.textContent = 'Procesando...';
   
-  const total = carrito.reduce((acc, el) => acc + (el.precio * el.cantidad), 0);
   const metodo = document.getElementById('carrito_metodo').value;
-  const detalle = carrito.map(x => `${x.cantidad}x ${x.nombre}`).join(', ');
-  
+  const clienteId = document.getElementById('carrito_cliente').value;
+
+  if (!clienteId) {
+    if(typeof showToast === 'function') showToast('Selecciona el cliente de la venta', 'warning');
+    btn.disabled = false;
+    btn.textContent = 'Comprar Ahora';
+    return;
+  }
+
   try {
-    const resAuth = await fetch('/api/session');
-    const sessionData = await resAuth.json();
-    const user = sessionData.user;
-    
     const payloadVenta = {
-        usuario_id: user.id,
-        carrito: carrito,
+        cliente_id: clienteId,
+        carrito: carrito.map(x => ({ id: x.id, cantidad: x.cantidad })),
         metodo_pago: metodo
       };
-      
+
       const resPago = await fetch('/api/ventas', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payloadVenta)
     });
-    
+
     if (resPago.ok) {
       carrito = [];
       actualizarBadgeCarrito();
@@ -332,7 +356,8 @@ window.procesarPagoCarrito = async function() {
       if(typeof showToast === 'function') showToast('¡Compra realizada con éxito!', 'success');
       setTimeout(() => window.location.reload(), 1500);
     } else {
-      if(typeof showToast === 'function') showToast('Error al procesar pago', 'error');
+      const err = await resPago.json().catch(() => ({}));
+      if(typeof showToast === 'function') showToast(err.error || 'Error al procesar pago', 'error');
     }
   } catch (err) {
     console.error(err);

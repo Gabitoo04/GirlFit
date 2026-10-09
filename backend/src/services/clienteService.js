@@ -6,14 +6,12 @@ class ClienteService {
     const { pool } = require('../config/db');
     const [counts] = await pool.execute('SELECT cliente_id, COUNT(*) as c FROM patrones_faciales GROUP BY cliente_id');
     const [countsHuella1] = await pool.execute('SELECT cliente_id, COUNT(*) as c FROM credenciales_huella_clientes GROUP BY cliente_id');
-    const [countsHuella2] = await pool.execute('SELECT cliente_id, COUNT(*) as c FROM credenciales_biometricas GROUP BY cliente_id');
 
     const map = {};
     counts.forEach(r => map[r.cliente_id] = r.c);
     
     const mapHuella = {};
     countsHuella1.forEach(r => mapHuella[r.cliente_id] = r.c);
-    countsHuella2.forEach(r => mapHuella[r.cliente_id] = (mapHuella[r.cliente_id] || 0) + r.c);
 
     return clientes.map(c => {
       const cl = c.toJSON();
@@ -56,15 +54,24 @@ class ClienteService {
   }
 
   async actualizarCliente(id, data, usuarioSesionId) {
+    // Solo campos editables; vacíos como NULL para no chocar con los índices UNIQUE
+    const limpio = (v) => (typeof v === 'string' ? v.trim() : v) || null;
+    const payload = {
+      documento: limpio(data.documento),
+      nombre: data.nombre,
+      telefono: limpio(data.telefono),
+      correo: limpio(data.correo),
+      direccion: limpio(data.direccion)
+    };
+    if (!payload.nombre) throw new Error('El nombre es obligatorio.');
+
     // Validar conflicto de documento o correo con OTRO cliente
-    if (data.documento || data.correo) {
-      const existe = await clienteRepository.findByDocumentoOrCorreo(data.documento, data.correo);
-      if (existe && existe.id !== parseInt(id)) {
-        throw new Error('El documento o correo ya pertenece a otro cliente.');
-      }
+    const existe = await clienteRepository.findByDocumentoOrCorreo(payload.documento, payload.correo, parseInt(id));
+    if (existe) {
+      throw new Error('El documento o correo ya pertenece a otro cliente.');
     }
 
-    const actualizado = await clienteRepository.update(id, data);
+    const actualizado = await clienteRepository.update(id, payload);
     if (!actualizado) throw new Error('Cliente no encontrado.');
     
     // TODO: Invocar servicio de bitácora para registrar 'MODIFICACION_CLIENTE'

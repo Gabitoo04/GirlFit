@@ -2,29 +2,47 @@ const { sequelize } = require('../models');
 const { QueryTypes } = require('sequelize');
 
 class VentaRepository {
-  async ejecutarVenta(cliente_id, montoTotal, carrito, comprobante) {
+  async ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante) {
     const t = await sequelize.transaction();
     try {
-      // 1. Insertar en pagos
-      const [pagoResult] = await sequelize.query(
-        "INSERT INTO pagos (cliente_id, concepto, monto, metodo_pago, estado, comprobante) VALUES (?, ?, ?, ?, ?, ?)",
-        { replacements: [cliente_id, 'Compra Tienda', montoTotal, 'Efectivo', 'Pagado', comprobante || null], type: QueryTypes.INSERT, transaction: t }
-      );
-
-      // 2. Insertar en ventas
-      const [ventaResult] = await sequelize.query(
-        "INSERT INTO ventas (cliente_id, pago_id, total, estado) VALUES (?, ?, ?, ?)",
-        { replacements: [cliente_id, pagoResult, montoTotal, 'Completada'], type: QueryTypes.INSERT, transaction: t }
-      );
-
-      // 3. Insertar detalles y descontar stock
+      // 1. Validar productos, precios y stock desde la BD (no confiar en el navegador)
+      let montoTotal = 0;
+      const items = [];
       for (const item of carrito) {
+        const cantidad = parseInt(item.cantidad, 10);
+        if (!cantidad || cantidad <= 0) throw new Error('Cantidad inválida en el carrito.');
+
+        const [producto] = await sequelize.query(
+          "SELECT id, nombre, precio, stock FROM productos WHERE id = ? AND estado = 'Activo' FOR UPDATE",
+          { replacements: [item.id], type: QueryTypes.SELECT, transaction: t }
+        );
+        if (!producto) throw new Error('Producto no disponible.');
+        if (producto.stock < cantidad) throw new Error(`Stock insuficiente para ${producto.nombre} (quedan ${producto.stock}).`);
+
+        const precio = parseFloat(producto.precio);
+        montoTotal += precio * cantidad;
+        items.push({ id: producto.id, cantidad, precio });
+      }
+
+      // 2. Insertar en pagos
+      const [pagoId] = await sequelize.query(
+        "INSERT INTO pagos (cliente_id, concepto, monto, metodo_pago, estado, comprobante, fecha_pago) VALUES (?, ?, ?, ?, ?, ?, NOW())",
+        { replacements: [cliente_id, 'Compra Tienda', montoTotal, metodo_pago, 'Pagado', comprobante || null], type: QueryTypes.INSERT, transaction: t }
+      );
+
+      // 3. Insertar en ventas
+      const [ventaId] = await sequelize.query(
+        "INSERT INTO ventas (cliente_id, pago_id, total) VALUES (?, ?, ?)",
+        { replacements: [cliente_id, pagoId, montoTotal], type: QueryTypes.INSERT, transaction: t }
+      );
+
+      // 4. Insertar detalles y descontar stock
+      for (const item of items) {
         await sequelize.query(
           "INSERT INTO ventas_detalle (venta_id, producto_id, cantidad, precio_unitario, subtotal) VALUES (?, ?, ?, ?, ?)",
-          { replacements: [ventaResult, item.id, item.cantidad, item.precio, item.cantidad * item.precio], type: QueryTypes.INSERT, transaction: t }
+          { replacements: [ventaId, item.id, item.cantidad, item.precio, item.cantidad * item.precio], type: QueryTypes.INSERT, transaction: t }
         );
-        
-        // Descontar stock
+
         await sequelize.query(
           "UPDATE productos SET stock = stock - ? WHERE id = ?",
           { replacements: [item.cantidad, item.id], type: QueryTypes.UPDATE, transaction: t }
@@ -32,7 +50,7 @@ class VentaRepository {
       }
 
       await t.commit();
-      return true;
+      return montoTotal;
     } catch (error) {
       await t.rollback();
       throw error;

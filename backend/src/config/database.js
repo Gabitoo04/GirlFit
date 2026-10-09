@@ -10,6 +10,9 @@ const sequelize = new Sequelize(
     host: process.env.DB_HOST,
     dialect: 'mysql',
     port: process.env.DB_PORT || 3306,
+    // Misma zona horaria que MySQL (Perú, UTC-5). Sin esto Sequelize guarda en UTC
+    // y DATE(fecha_pago) = CURDATE() falla para pagos hechos después de las 19:00.
+    timezone: process.env.DB_TIMEZONE || '-05:00',
     logging: false, // Set to console.log to see SQL queries
     pool: {
       max: 10,

@@ -1,4 +1,4 @@
-const perfilService = require('../services/perfilService');
+const perfilService = require('../services/PerfilService');
 
 class PerfilController {
   async listar(req, res) {

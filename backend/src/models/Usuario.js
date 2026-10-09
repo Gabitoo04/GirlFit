@@ -8,7 +8,8 @@ const Usuario = sequelize.define('Usuario', {
   celular: { type: DataTypes.STRING(20), allowNull: true },
   correo: { type: DataTypes.STRING(150), allowNull: false, unique: true },
   password_hash: { type: DataTypes.STRING(255), allowNull: false },
-  perfil: { type: DataTypes.ENUM('Admin', 'Entrenadora', 'Recepcionista'), defaultValue: 'Recepcionista' },
+  // Nombre de un registro de "perfiles" (los crea el Admin desde el frontend)
+  perfil: { type: DataTypes.STRING(100), defaultValue: 'Recepcionista' },
   estado: { type: DataTypes.ENUM('Activo', 'Inactivo', 'Eliminado'), defaultValue: 'Activo' },
   fecha_registro: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   two_factor_secret: { type: DataTypes.STRING(255), allowNull: true },
