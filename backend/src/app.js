@@ -77,6 +77,11 @@ app.use('/api/asistencias', asistenciaRoutes);
 app.use('/api/dashboard', requireOpcion('dashboard'), dashboardRoutes);
 app.use('/api/facial', require('./routes/facialRoutes'));
 
+// Debe ir después de todas las rutas
+const { api404, manejadorErrores } = require('./utils/errores');
+app.use('/api', api404);
+app.use(manejadorErrores);
+
 module.exports = app;
 
 if (require.main === module) {

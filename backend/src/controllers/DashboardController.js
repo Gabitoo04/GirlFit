@@ -1,12 +1,12 @@
 const DashboardService = require("../services/DashboardService");
 
 class DashboardController {
-  async getStats(req, res) {
+  async getStats(req, res, next) {
     try {
       const stats = await DashboardService.getStats();
       res.json({ success: true, stats: stats });
     } catch (error) {
-      res.status(500).json({ error: error.message });
+      next(error); // manejador central: no expone detalles internos
     }
   }
 }

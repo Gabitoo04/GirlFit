@@ -35,7 +35,7 @@ function bufferToBase64URL(buffer) {
 // ==========================================
 // REGISTRO DE HUELLA PARA CLIENTE
 // ==========================================
-router.post('/register-options', async (req, res) => {
+router.post('/register-options', async (req, res, next) => {
     try {
         const { cliente_id } = req.body;
         if (!cliente_id) return res.status(400).json({ error: 'Falta cliente_id' });
@@ -65,11 +65,11 @@ router.post('/register-options', async (req, res) => {
         req.session.webauthnRegistro = { cliente_id: String(cliente_id), challenge: options.challenge };
         res.json(options);
     } catch (e) {
-        res.status(500).json({ error: e.message });
+        next(e);
     }
 });
 
-router.post('/register-verify', async (req, res) => {
+router.post('/register-verify', async (req, res, next) => {
     try {
         const { cliente_id, body } = req.body;
         const pendiente = req.session.webauthnRegistro;
@@ -99,14 +99,14 @@ router.post('/register-verify', async (req, res) => {
             res.json({ success: false, error: 'Verificación fallida' });
         }
     } catch (e) {
-        res.status(500).json({ error: e.message });
+        next(e);
     }
 });
 
 // ==========================================
 // ASISTENCIA (VERIFICACIÓN)
 // ==========================================
-router.post('/login-options', async (req, res) => {
+router.post('/login-options', async (req, res, next) => {
     try {
         const options = await generateAuthenticationOptions({
             rpID: getRpID(req),
@@ -116,11 +116,11 @@ router.post('/login-options', async (req, res) => {
         req.session.webauthnLogin = options.challenge;
         res.json(options);
     } catch (e) {
-        res.status(500).json({ error: e.message });
+        next(e);
     }
 });
 
-router.post('/login-verify', async (req, res) => {
+router.post('/login-verify', async (req, res, next) => {
     try {
         const body = req.body;
         const expectedChallenge = req.session.webauthnLogin;
@@ -183,7 +183,7 @@ router.post('/login-verify', async (req, res) => {
             res.json({ success: false, error: 'Fallo al verificar la huella' });
         }
     } catch (e) {
-        res.status(500).json({ error: e.message });
+        next(e);
     }
 });
 
