@@ -9,7 +9,8 @@
     "pretest": "node test/preparar-bd-prueba.js",
     "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
     "respaldo": "node tools/respaldo-bd.js",
-    "benchmark-facial": "node tools/benchmark-facial.js"
+    "benchmark-facial": "node tools/benchmark-facial.js",
+    "descargar-modelos": "node tools/descargar-modelos.js"
   },
   "keywords": [],
   "author": "",
@@ -20,15 +21,14 @@
     "bcryptjs": "^2.4.3",
     "dotenv": "^16.4.5",
     "express": "^5.2.1",
+    "express-mysql-session": "^3.0.3",
     "express-session": "^1.18.1",
     "mysql2": "^3.11.0",
     "nodemailer": "^6.9.14",
     "onnxruntime-node": "^1.30.0",
     "pdfkit": "^0.20.2",
-    "qrcode": "^1.5.4",
     "sequelize": "^6.37.8",
     "sharp": "^0.35.4",
-    "socket.io": "^4.8.4",
-    "speakeasy": "^2.0.0"
+    "socket.io": "^4.8.4"
   }
 }

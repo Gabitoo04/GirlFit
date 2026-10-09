@@ -1,9 +1,6 @@
 const bitacoraService = require('../services/bitacoraService');
 const authService = require('../services/authService');
 const { pool } = require('../config/db');
-const speakeasy = require('speakeasy');
-const qrcode = require('qrcode');
-const usuarioRepository = require('../repositories/usuarioRepository');
 const { obtenerRutasPerfil } = require('../middlewares/authMiddleware');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
@@ -55,12 +52,11 @@ class AuthController {
 
       const usuario = await authService.login(correo, password);
 
-        // Establecer sesión inmediatamente (2FA desactivado por solicitud del docente)
+        // Sesión directa: la verificación en dos pasos en el login se descartó (los códigos por correo solo se usan para recuperar la contraseña)
         await iniciarSesion(req, usuario);
 
         // Registrar ingreso
         try {
-          await pool.execute('INSERT INTO log_ingresos (usuario_id) VALUES (?)', [usuario.id]);
           await bitacoraService.registrar(usuario.id, 'LOGIN', 'Inicio de sesión exitoso');
         } catch (e) { console.error('Error guardando log de ingreso:', e); }
         
@@ -75,95 +71,6 @@ class AuthController {
     }
   }
 
-  async verifyLogin2FA(req, res) {
-    try {
-      const { token } = req.body;
-      const tempUser = req.session.temp2faUser;
-      if (!tempUser) return res.status(401).json({ error: 'Sesión 2FA expirada o inválida' });
-
-      // Fetch the secret directly from DB since it's not in the tempUser object (authService didn't return it)
-      const fullUser = await usuarioRepository.findById(tempUser.id);
-      
-      const isValid = speakeasy.totp.verify({ 
-        secret: fullUser.two_factor_secret,
-        encoding: 'base32',
-        token: token
-      });
-      
-      if (!isValid) return res.status(400).json({ error: 'Código inválido' });
-      
-      // Establecer sesión (nueva, descarta la temporal del 2FA)
-      await iniciarSesion(req, tempUser);
-
-      // Registrar ingreso
-      try {
-        await pool.execute('INSERT INTO log_ingresos (usuario_id) VALUES (?)', [tempUser.id]);
-        await bitacoraService.registrar(tempUser.id, 'LOGIN', 'Inicio de sesión exitoso');
-      } catch (e) { }
-
-      res.json({ success: true, redirect: 'dashboard.html' });
-    } catch (error) {
-      res.status(500).json({ error: 'Error interno' });
-    }
-  }
-
-  async setup2FA(req, res) {
-    try {
-      const userId = req.session.userId || (req.session.temp2faUser && req.session.temp2faUser.id);
-      if (!userId) return res.status(401).json({ error: 'No autorizado' });
-      const user = await usuarioRepository.findById(userId);
-      
-      const secretInfo = speakeasy.generateSecret({ name: 'GIRLFIT (' + user.correo + ')' });
-      const secret = secretInfo.base32;
-      req.session.temp2faSecret = secret; // Guardamos temporalmente hasta que confirme
-      
-      const imageUrl = await qrcode.toDataURL(secretInfo.otpauth_url);
-      
-      res.json({ secret, qrCode: imageUrl });
-    } catch (error) {
-      console.error('2FA Error:', error); res.status(500).json({ error: 'Error generando 2FA' });
-    }
-  }
-
-  async verifySetup2FA(req, res) {
-    try {
-      const userId = req.session.userId || (req.session.temp2faUser && req.session.temp2faUser.id);
-      if (!userId) return res.status(401).json({ error: 'No autorizado' });
-      const { token } = req.body;
-      const secret = req.session.temp2faSecret;
-      
-      if (!secret) return res.status(400).json({ error: 'No hay configuración de 2FA pendiente' });
-      
-      const isValid = speakeasy.totp.verify({ 
-        secret: secret,
-        encoding: 'base32',
-        token: token
-      });
-      
-      if (!isValid) return res.status(400).json({ error: 'Código inválido' });
-      
-      // Guardar en DB
-      await pool.execute('UPDATE usuarios SET two_factor_secret = ?, two_factor_enabled = 1 WHERE id = ?', [secret, userId]);
-      
-      // If setting up during login, establish the session now
-      if (req.session.temp2faUser && !req.session.userId) {
-        await iniciarSesion(req, req.session.temp2faUser);
-        
-        try {
-          await pool.execute('INSERT INTO log_ingresos (usuario_id) VALUES (?)', [userId]);
-          await bitacoraService.registrar(userId, 'LOGIN', 'Inicio de sesión exitoso (2FA)');
-        } catch(e) {}
-      }
-
-      req.session.temp2faSecret = undefined;
-      
-      res.json({ success: true });
-    } catch (error) {
-      res.status(500).json({ error: 'Error verificando 2FA' });
-    }
-  }
-
-  
   // Recuperación de Contraseña
   // Responde SIEMPRE lo mismo (exista o no el correo) para no revelar qué cuentas existen.
   async solicitarRecuperacion(req, res) {

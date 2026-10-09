@@ -6,20 +6,39 @@ const path = require('path');
 const app = express();
 app.set('trust proxy', 1);
 
-app.use(express.json({ limit: "200mb" }));
-app.use(express.urlencoded({ limit: "200mb", extended: true }));
+// 10 MB: las fotos de productos ya llegan reducidas (~150 KB); 200 MB permitía saturar el servidor
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ limit: "10mb", extended: true }));
 
 // Variables obligatorias (incluida SESSION_SECRET: sin clave por defecto, nadie puede falsificar sesiones)
 const avisosEnv = require('./config/verificarEnv').verificarEnv();
 app.set('avisosEnv', avisosEnv);
 
+// Sesiones guardadas en MySQL (tabla "sessions", se crea sola): sobreviven a reinicios del servidor
+// y no crecen sin límite en memoria como el almacén por defecto.
+const MySQLStore = require('express-mysql-session')(session);
+const DOS_HORAS = 1000 * 60 * 60 * 2;
+const sessionStore = new MySQLStore({
+  host: process.env.DB_HOST,
+  port: Number(process.env.DB_PORT) || 3306,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD || '',
+  database: process.env.DB_NAME,
+  createDatabaseTable: true,
+  clearExpired: true,
+  checkExpirationInterval: 15 * 60 * 1000,
+  expiration: DOS_HORAS
+});
+app.set('sessionStore', sessionStore);
+
 const sessionMiddleware = session({
   name: 'girlfit.sid',
   secret: process.env.SESSION_SECRET,
+  store: sessionStore,
   resave: false,
   saveUninitialized: false,
   cookie: {
-    maxAge: 1000 * 60 * 60 * 2, // 2 horas
+    maxAge: DOS_HORAS,
     httpOnly: true,             // JavaScript de la página no puede leer la cookie
     sameSite: 'lax',            // no se envía desde formularios de otros sitios
     secure: 'auto'              // solo por HTTPS cuando la conexión es HTTPS

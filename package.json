@@ -9,7 +9,8 @@
     "dev": "node --watch backend/src/server.js",
     "test": "npm --prefix backend test",
     "respaldo": "npm --prefix backend run respaldo",
-    "benchmark-facial": "npm --prefix backend run benchmark-facial"
+    "benchmark-facial": "npm --prefix backend run benchmark-facial",
+    "descargar-modelos": "npm --prefix backend run descargar-modelos"
   },
   "license": "ISC"
 }
