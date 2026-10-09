@@ -6,6 +6,25 @@
 // SEGURIDAD Y PERMISOS VISUALES
 // =============================================
 
+// Sesión vencida o inexistente: cualquier 401 de la API lleva al login, en lugar de dejar
+// la pantalla con tablas vacías y errores ("data.map is not a function").
+(function redirigirSiNoHaySesion() {
+  const fetchOriginal = window.fetch.bind(window);
+  const PUBLICAS = ['/api/login', '/api/session', '/api/recuperar', '/api/verificar-codigo', '/api/reset-password', '/api/config_web'];
+  window.fetch = async function (recurso, opciones) {
+    const respuesta = await fetchOriginal(recurso, opciones);
+    const url = typeof recurso === 'string' ? recurso : (recurso && recurso.url) || '';
+    if (respuesta.status === 401 && url.includes('/api/') && !PUBLICAS.some(p => url.includes(p))) {
+      if (!window.__redirigiendoLogin) {
+        window.__redirigiendoLogin = true;
+        window.location.replace('/login.html');
+      }
+      return new Promise(() => {}); // detiene el código que esperaba los datos
+    }
+    return respuesta;
+  };
+})();
+
 // Escapa texto para insertarlo en HTML (contenido o atributos entre comillas).
 // Usar SIEMPRE con datos de la BD dentro de innerHTML / plantillas: evita que un nombre como
 // <img src=x onerror=...> ejecute código. Para onclick, pasar solo IDs numéricos.
