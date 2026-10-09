@@ -35,6 +35,39 @@
   const val = (id) => (document.getElementById(id) || {}).value ? document.getElementById(id).value.trim() : '';
   const soloDigitos = (ids) => ids.forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => { el.value = el.value.replace(/\D/g, ''); }); });
 
+  // ====================== VERIFICACIÓN DEL CORREO ======================
+  // Envía un código de 6 dígitos y devuelve el token de verificación (se recuerda 50 min por correo)
+  const _verificados = {};
+  async function verificarCorreo(correo) {
+    const c = correo.trim().toLowerCase();
+    const guardado = _verificados[c];
+    if (guardado && guardado.vence > Date.now()) return guardado.token;
+    try { await api('/api/publico/correo/codigo', { correo: c }); }
+    catch (e) { if (!/hace un momento/.test(e.message)) { await Swal.fire('No pudimos enviar el código', e.message, 'error'); return null; } }
+    const r = await Swal.fire({
+      title: 'Verifica tu correo',
+      html: `<p class="mb-2">Te enviamos un código de 6 dígitos a<br><b>${escaparHTML(c)}</b></p>
+             <p class="small text-muted mb-0">Revisa también la carpeta de spam. Vence en 15 minutos.</p>`,
+      input: 'text', inputAttributes: { inputmode: 'numeric', maxlength: 6, autocomplete: 'one-time-code' }, inputPlaceholder: '000000',
+      showCancelButton: true, confirmButtonText: 'Verificar', cancelButtonText: 'Cancelar',
+      showDenyButton: true, denyButtonText: 'Reenviar código', returnInputValueOnDeny: false,
+      showLoaderOnConfirm: true,
+      preDeny: async () => {
+        try { await api('/api/publico/correo/codigo', { correo: c }); Swal.showValidationMessage('Te enviamos un código nuevo.'); }
+        catch (e) { Swal.showValidationMessage(escaparHTML(e.message)); }
+        return false;
+      },
+      preConfirm: async (codigo) => {
+        if (!/^\d{6}$/.test(String(codigo || '').trim())) return Swal.showValidationMessage('El código tiene 6 dígitos.');
+        try { return await api('/api/publico/correo/verificar', { correo: c, codigo: codigo.trim() }); }
+        catch (e) { Swal.showValidationMessage(escaparHTML(e.message)); return false; }
+      }
+    });
+    if (!r.isConfirmed) return null;
+    _verificados[c] = { token: r.value.verificacion, vence: Date.now() + 50 * 60 * 1000 };
+    return r.value.verificacion;
+  }
+
   // ====================== PLANES ======================
   let _planes = [];
 
@@ -100,8 +133,10 @@
       }
     });
     if (!f.isConfirmed) return;
+    const verificacion = await verificarCorreo(f.value.correo);
+    if (!verificacion) return;
     const r = await PagoOnline.pagar({
-      url: '/api/publico/inscripcion', cuerpo: { ...f.value, plan_id: plan.id, acepta_terminos: true },
+      url: '/api/publico/inscripcion', cuerpo: { ...f.value, plan_id: plan.id, acepta_terminos: true, verificacion },
       monto: plan.precio, concepto: `Inscripción ${plan.nombre}`, email: f.value.correo
     });
     if (!r) return;
@@ -151,7 +186,7 @@
     });
     if (!r) return;
     if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', r.datos.error || 'Intenta nuevamente.', 'error'); return; }
-    Swal.fire({ icon: 'success', title: '¡Membresía renovada!', html: `Vigente del <b>${fecha(r.datos.inicio)}</b> al <b>${fecha(r.datos.vence)}</b>.<br>Comprobante: <b>${escaparHTML(r.datos.comprobante || '')}</b>` });
+    Swal.fire({ icon: 'success', title: '¡Membresía renovada!', html: `Vigente del <b>${fecha(r.datos.inicio)}</b> al <b>${fecha(r.datos.vence)}</b>.<br>Comprobante: <b>${escaparHTML(r.datos.comprobante || '')}</b><br><small>Si tienes correo registrado, te enviamos el comprobante.</small>` });
   }
 
   // ====================== TIENDA ======================
@@ -270,14 +305,16 @@
       }
     });
     if (!f.isConfirmed) return verCarrito();
+    const verificacion = await verificarCorreo(f.value.correo);
+    if (!verificacion) return;
     const r = await PagoOnline.pagar({
-      url: '/api/publico/pedido', cuerpo: { ...f.value, carrito: carrito.map(i => ({ id: i.id, cantidad: i.cantidad })) },
+      url: '/api/publico/pedido', cuerpo: { ...f.value, verificacion, carrito: carrito.map(i => ({ id: i.id, cantidad: i.cantidad })) },
       monto: total, concepto: 'Pedido tienda GIRL FIT', email: f.value.correo
     });
     if (!r) return;
     if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', r.datos.error || 'Intenta nuevamente.', 'error'); cargarTienda(); return; }
     carrito = []; guardarCarrito();
-    Swal.fire({ icon: 'success', title: '¡Pedido confirmado!', html: `Pagaste <b>${soles(r.datos.monto)}</b>. Pedido <b>${escaparHTML(r.datos.comprobante || '')}</b>.<br><br>Recógelo en recepción presentando tu DNI.` });
+    Swal.fire({ icon: 'success', title: '¡Pedido confirmado!', html: `Pagaste <b>${soles(r.datos.monto)}</b>. Pedido <b>${escaparHTML(r.datos.comprobante || '')}</b>.<br><br>Recógelo en recepción presentando tu DNI. Te enviamos el detalle a tu correo.` });
     cargarTienda();
   }
 

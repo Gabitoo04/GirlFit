@@ -139,6 +139,7 @@ CREATE TABLE `clientes` (
   `nombre` varchar(150) NOT NULL,
   `telefono` varchar(20) DEFAULT NULL,
   `correo` varchar(150) DEFAULT NULL,
+  `correo_verificado` tinyint(1) NOT NULL DEFAULT 0,
   `direccion` varchar(255) DEFAULT NULL,
   `fecha_nacimiento` date DEFAULT NULL,
   `consentimiento_biometrico` tinyint(1) NOT NULL DEFAULT 0,
@@ -524,6 +525,7 @@ CREATE TABLE `ventas` (
   `entrega` enum('Inmediata','Por recoger','Entregado') NOT NULL DEFAULT 'Inmediata',
   `entregado_en` datetime DEFAULT NULL,
   `entregado_por` int(11) DEFAULT NULL,
+  `recordatorio_en` datetime DEFAULT NULL,
   `fecha_venta` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `pago_id` (`pago_id`),
@@ -554,6 +556,30 @@ CREATE TABLE `ventas_detalle` (
   KEY `ventas_detalle_ibfk_2` (`producto_id`),
   CONSTRAINT `ventas_detalle_ibfk_1` FOREIGN KEY (`venta_id`) REFERENCES `ventas` (`id`) ON DELETE CASCADE,
   CONSTRAINT `ventas_detalle_ibfk_2` FOREIGN KEY (`producto_id`) REFERENCES `productos` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `verificaciones_correo`
+--
+
+DROP TABLE IF EXISTS `verificaciones_correo`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `verificaciones_correo` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `correo` varchar(150) NOT NULL,
+  `codigo_hash` char(64) NOT NULL,
+  `intentos` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `expira_en` datetime NOT NULL,
+  `verificado_en` datetime DEFAULT NULL,
+  `token_hash` char(64) DEFAULT NULL,
+  `token_usado` tinyint(1) NOT NULL DEFAULT 0,
+  `ip` varchar(45) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_verificaciones_correo` (`correo`,`id`),
+  KEY `idx_verificaciones_token` (`token_hash`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;

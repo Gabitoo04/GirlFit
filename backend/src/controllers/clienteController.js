@@ -124,6 +124,30 @@ class ClienteController {
     }
   }
 
+  // ---------- Verificación del correo (recepción) ----------
+  // POST /api/clientes/:id/correo/codigo -> envía el código al correo registrado de la clienta
+  async enviarCodigoCorreo(req, res, next) {
+    try {
+      const c = await clienteRepository.findById(req.params.id);
+      if (!c || c.estado === 'Eliminado') return res.status(404).json({ error: 'Clienta no encontrada.' });
+      if (!c.correo) return res.status(400).json({ error: 'La clienta no tiene correo registrado. Edítala primero.' });
+      res.json(await require('../services/verificacionCorreoService').solicitar(c.correo, req.ip));
+    } catch (e) { next(e); }
+  }
+
+  // POST /api/clientes/:id/correo/verificar { codigo }
+  async verificarCorreo(req, res, next) {
+    try {
+      const c = await clienteRepository.findById(req.params.id);
+      if (!c || !c.correo) return res.status(404).json({ error: 'Clienta no encontrada o sin correo.' });
+      const servicio = require('../services/verificacionCorreoService');
+      await servicio.verificar(c.correo, (req.body || {}).codigo);
+      await servicio.marcarCliente(c.id, c.correo);
+      await bitacoraService.desdeReq(req, 'MODIFICACION', `Verificó el correo de ${c.nombre} (${c.correo})`, { modulo: 'clientes', entidad: 'clientes', entidad_id: c.id });
+      res.json({ success: true });
+    } catch (e) { next(e); }
+  }
+
   // ---------- Consentimiento biométrico ----------
   textoConsentimiento(req, res) {
     res.json({ version: consentimiento.VERSION, mayoria_edad: consentimiento.MAYORIA_EDAD, parentescos: consentimiento.PARENTESCOS, texto: consentimiento.TEXTO, texto_menor: consentimiento.TEXTO_MENOR });

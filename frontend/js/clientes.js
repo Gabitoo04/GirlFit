@@ -56,7 +56,9 @@ async function cargarClientes() {
                 <td class="fw-bold">${escaparHTML(c.documento || '-')}</td>
                 <td>${escaparHTML(c.nombre)}</td>
                 <td>${escaparHTML(c.telefono || '-')}</td>
-                <td>${escaparHTML(c.correo || '-')}</td>
+                <td>${escaparHTML(c.correo || '-')}${c.correo ? (c.correo_verificado
+                    ? ' <i class="fas fa-check-circle text-success" title="Correo verificado"></i>'
+                    : ` <button class="btn btn-link btn-sm p-0 ms-1" onclick="verificarCorreoCliente(${c.id})" title="Enviar código para verificar el correo">Verificar</button>`) : ''}</td>
                 <td class="text-center">${badgeFacial}</td>
                   <td class="text-center">${badgeHuella}</td>
                 <td class="text-center">${badgeConsentimiento}</td>
@@ -535,4 +537,29 @@ window.gestionarConsentimiento = async function(id) {
     if (!r.isConfirmed) return;
     Swal.fire('Autorización registrada', r.value.es_menor ? `Menor de edad (${r.value.edad} años): quedó registrado su apoderado.` : 'Ya puedes registrar su rostro o huella.', 'success');
     cargarClientes();
+};
+
+
+// Verificación del correo desde recepción: se envía un código y la clienta lo dicta
+window.verificarCorreoCliente = async function(id) {
+  const c = (window._clientesData || []).find(x => x.id === id);
+  if (!c) return;
+  const envio = await fetch(`/api/clientes/${id}/correo/codigo`, { method: 'POST' });
+  const d = await envio.json().catch(() => ({}));
+  if (!envio.ok && !/hace un momento/.test(d.error || '')) return Swal.fire('No se pudo enviar', d.error || 'Error enviando el código', 'error');
+  const r = await Swal.fire({
+    title: 'Verificar correo',
+    html: `Enviamos un código de 6 dígitos a <b>${escaparHTML(c.correo)}</b>.<br><small class="text-muted">Pídele a la clienta que lo revise y te lo dicte.</small>`,
+    input: 'text', inputAttributes: { inputmode: 'numeric', maxlength: 6 }, inputPlaceholder: '000000',
+    showCancelButton: true, confirmButtonText: 'Verificar', cancelButtonText: 'Cancelar', showLoaderOnConfirm: true,
+    preConfirm: async (codigo) => {
+      const res = await fetch(`/api/clientes/${id}/correo/verificar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo: String(codigo || '').trim() }) });
+      const v = await res.json().catch(() => ({}));
+      if (!res.ok) { Swal.showValidationMessage(escaparHTML(v.error || 'Código incorrecto')); return false; }
+      return true;
+    }
+  });
+  if (!r.isConfirmed) return;
+  if (typeof showToast === 'function') showToast('Correo verificado', 'success');
+  cargarClientes();
 };

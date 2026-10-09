@@ -108,6 +108,64 @@ class EmailService {
       return false;
     }
   }
+
+  // ---------- Envío común ----------
+  // CORREO_SIMULADO=1 (pruebas automáticas): no envía nada, guarda el correo en this.enviados.
+  correoConfigurado() { return !!process.env.GMAIL_USER || process.env.CORREO_SIMULADO === '1'; }
+
+  async enviar({ to, subject, html, attachments }) {
+    if (!to) return false;
+    if (process.env.CORREO_SIMULADO === '1') {
+      this.enviados = this.enviados || [];
+      this.enviados.push({ to, subject, html });
+      return true;
+    }
+    if (!process.env.GMAIL_USER) { console.log(`[correo] omitido (sin GMAIL_USER): ${subject} -> ${to}`); return false; }
+    try {
+      await this.transporter.sendMail({ from: '"GIRL FIT Gym" <' + process.env.GMAIL_USER + '>', to, subject, html, attachments });
+      return true;
+    } catch (error) {
+      console.error(`[correo] error enviando "${subject}" a ${to}:`, error.message);
+      return false;
+    }
+  }
+
+  plantilla(titulo, cuerpo) {
+    return '<div style="font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #ddd; border-radius: 10px; overflow: hidden;">' +
+      '<div style="background-color: #f192b9; padding: 20px; text-align: center;"><h1 style="color: #fff; margin: 0; font-size: 22px;">' + escaparHtml(titulo) + '</h1></div>' +
+      '<div style="padding: 20px;">' + cuerpo + '<p style="margin-top: 30px;">Con cariño,<br><strong>El equipo de GIRL FIT</strong></p></div>' +
+      '<div style="background-color: #333335; color: #fff; text-align: center; padding: 10px; font-size: 12px;">© ' + new Date().getFullYear() + ' GIRL FIT</div>' +
+    '</div>';
+  }
+
+  detalle(filas) {
+    return '<div style="background-color: #ebe5d9; padding: 15px; border-radius: 8px; margin: 20px 0;"><table style="width:100%; border-collapse: collapse;">' +
+      filas.filter(f => f && f[1] !== undefined && f[1] !== null && f[1] !== '').map(([k, v]) => '<tr><td style="padding: 4px 0; color: #666;">' + escaparHtml(k) + '</td><td style="padding: 4px 0; text-align: right;"><strong>' + escaparHtml(v) + '</strong></td></tr>').join('') +
+      '</table></div>';
+  }
+
+  // Código de verificación de correo (6 dígitos)
+  async enviarCodigoVerificacion(correo, codigo) {
+    return this.enviar({
+      to: correo,
+      subject: `Tu código de verificación GIRL FIT: ${codigo}`,
+      html: this.plantilla('Verifica tu correo',
+        '<p>Usa este código para confirmar tu correo en GIRL FIT:</p>' +
+        '<p style="font-size: 32px; letter-spacing: 8px; font-weight: bold; text-align: center; color: #333335;">' + escaparHtml(codigo) + '</p>' +
+        '<p style="color: #666; font-size: 13px;">Vence en 15 minutos. Si no lo pediste, ignora este correo.</p>')
+    });
+  }
+
+  // Comprobante de un pago en línea (renovación o pedido de tienda)
+  async enviarComprobante({ correo, nombre, titulo, intro, filas, nota }) {
+    return this.enviar({
+      to: correo,
+      subject: `${titulo} · GIRL FIT`,
+      html: this.plantilla(titulo,
+        '<h2 style="color: #333335;">Hola, ' + escaparHtml(nombre) + '</h2><p>' + escaparHtml(intro) + '</p>' +
+        this.detalle(filas) + (nota ? '<p>' + escaparHtml(nota) + '</p>' : ''))
+    });
+  }
 }
 
 module.exports = new EmailService();

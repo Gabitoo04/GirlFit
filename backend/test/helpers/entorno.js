@@ -11,6 +11,8 @@ process.env.GMAIL_USER = '';
 process.env.PASARELA = 'simulador'; // las pruebas nunca llaman a una pasarela real
 process.env.WEB_LIMITE_PAGOS = '1000'; // todas las pruebas salen de la misma IP
 process.env.WEB_LIMITE_FALLOS = '1000';
+process.env.CORREO_SIMULADO = '1'; // los correos no salen: quedan en emailService.enviados
+process.env.VERIFICACION_CODIGO_FIJO = '123456';
 
 async function iniciar() {
   const app = require('../../src/app');

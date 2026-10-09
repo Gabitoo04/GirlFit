@@ -14,6 +14,10 @@ router.delete('/:id/patrones', requireOpcion('clientes'), clienteController.borr
 router.delete('/:id/huellas', requireOpcion('clientes'), clienteController.borrarHuellas);
 router.post('/:id/huellas', requireOpcion('clientes'), clienteController.agregarHuellaSimulada);
 
+// Verificación del correo con código
+router.post('/:id/correo/codigo', requireOpcion('clientes'), clienteController.enviarCodigoCorreo);
+router.post('/:id/correo/verificar', requireOpcion('clientes'), clienteController.verificarCorreo);
+
 // Consentimiento para datos biométricos (Ley 29733)
 router.get('/consentimiento/texto', requireOpcion('clientes', 'inscripcion'), clienteController.textoConsentimiento);
 router.get('/:id/consentimiento', requireOpcion('clientes'), clienteController.historialConsentimiento);

@@ -76,6 +76,7 @@ class MembresiaController {
       await bitacoraService.desdeReq(req, 'CREACION',
         `Renovó "${r.plan.nombre}" de ${r.cliente.nombre} (${r.inicio} → ${r.vencimiento}), S/ ${r.precio} en ${r.pago.metodo_pago}, ${r.pago.comprobante}`,
         { modulo: 'membresias', entidad: 'pagos', entidad_id: r.pago.id, detalle: { membresia_id: r.membresia.id, inicio: r.inicio, vencimiento: r.vencimiento } });
+      require('../services/correosService').renovacion(r.pago.id); // comprobante por correo (si tiene)
       res.status(201).json({
         success: true,
         membresia_id: r.membresia.id,

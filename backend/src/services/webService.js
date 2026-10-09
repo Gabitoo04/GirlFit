@@ -15,6 +15,8 @@ const { cobrarYRegistrar, correoGenerico, intentoAprobado } = require('./pagoOnl
 const inscripcionService = require('./inscripcionService');
 const renovacionService = require('./renovacionService');
 const ventaService = require('./ventaService');
+const verificacion = require('./verificacionCorreoService');
+const correos = require('./correosService');
 
 // ---------- Catálogo público ----------
 // precio = lo que se cobra hoy; precio_normal y oferta_hasta solo si hay oferta vigente
@@ -101,6 +103,7 @@ async function inscribir(data, ip) {
   const activa = await Cliente.findOne({ where: { documento: datos.documento, estado: 'Activo' } });
   if (activa) throw new AppError('Ese DNI ya está registrado como socia. Usa la opción "Ya soy socia, renovar".');
   if (data.acepta_terminos !== true && data.acepta_terminos !== 'true') throw new AppError('Debes aceptar los términos y condiciones.');
+  await verificacion.exigirToken(datos.correo, data.verificacion);
 
   const r = await cobrarYRegistrar(
     { clave: data.clave, token: data.token, pago: data.pago, email: datos.correo, monto: precioVigente(plan), concepto: `Inscripción web - ${plan.nombre} (${datos.nombre})` },
@@ -108,6 +111,7 @@ async function inscribir(data, ip) {
       const res = await inscripcionService.procesarInscripcionCompleta(
         { ...datos, fecha_nacimiento: data.fecha_nacimiento, membresia_tipo: plan.nombre, metodo_pago: metodo },
         null, { canal: 'En línea', ip });
+      await verificacion.marcarCliente(res.cliente.id, datos.correo);
       return res;
     });
   return { ...(await resumenPago(r.transaccion.pago_id)), referencia: r.transaccion.referencia, repetido: r.repetido };
@@ -122,7 +126,9 @@ async function renovar(data) {
   const r = await cobrarYRegistrar(
     { clave: data.clave, token: data.token, pago: data.pago, email: cliente.correo || correoGenerico(cliente.id), monto: precioVigente(plan), concepto: `Renovación web - ${plan.nombre} (${cliente.nombre})`, cliente_id: cliente.id },
     (metodo) => renovacionService.renovar({ cliente_id: cliente.id, plan_id: plan.id, metodo_pago: metodo }, null, { canal: 'En línea' }));
-  return { ...(await resumenPago(r.transaccion.pago_id)), referencia: r.transaccion.referencia, repetido: r.repetido };
+  const resumen = { ...(await resumenPago(r.transaccion.pago_id)), referencia: r.transaccion.referencia, repetido: r.repetido };
+  if (!r.repetido) correos.renovacion(r.transaccion.pago_id);
+  return resumen;
 }
 
 // ---------- Tienda web ----------
@@ -142,10 +148,11 @@ async function comprar(data) {
   const carrito = Array.isArray(data.carrito) ? data.carrito.slice(0, 30) : [];
   if (!carrito.length) throw new AppError('Tu carrito está vacío.');
   const existente = await clienteParaCompra(data);
+  const correoVerificado = await verificacion.exigirToken(data.correo, data.verificacion);
   const total = await require('../repositories/ventaRepository').calcularTotal(carrito);
   const datosNueva = existente ? null : validar.datosClienta(data);
   const nombre = existente ? existente.nombre : datosNueva.nombre;
-  const correo = existente ? (existente.correo || correoGenerico(existente.id)) : (datosNueva.correo || correoGenerico(datosNueva.documento));
+  const correo = correoVerificado;
   const unidades = carrito.reduce((s, x) => s + (parseInt(x.cantidad, 10) || 0), 0);
 
   const r = await cobrarYRegistrar(
@@ -154,9 +161,12 @@ async function comprar(data) {
       let cliente = existente;
       if (!cliente) cliente = await require('./clienteService').crearCliente(datosNueva, null);
       const v = await ventaService.procesarVenta(cliente.id, carrito, metodo, null, null, { canal: 'En línea', entrega: 'Por recoger' });
+      await verificacion.marcarCliente(cliente.id, correoVerificado);
       return { pago: { id: v.pagoId, cliente_id: cliente.id }, venta: v };
     });
-  return { ...(await resumenPago(r.transaccion.pago_id)), referencia: r.transaccion.referencia, repetido: r.repetido };
+  const resumen = { ...(await resumenPago(r.transaccion.pago_id)), referencia: r.transaccion.referencia, repetido: r.repetido };
+  if (!r.repetido) correos.pedidoWeb(r.transaccion.pago_id, correoVerificado);
+  return resumen;
 }
 
 async function resumenPago(pagoId) {
