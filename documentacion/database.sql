@@ -1,5 +1,5 @@
 -- =============================================
--- GIRL FIT - Esquema de la base de datos (generado desde la BD real el 08/10/2026)
+-- GIRL FIT - Esquema de la base de datos (generado desde la BD real el 09/10/2026)
 -- ⚠️  SOLO PARA INSTALACIÓN NUEVA: borra y recrea todas las tablas. NO importar sobre una BD con datos reales.
 -- Incluye datos de CONFIGURACION: perfiles, opciones (modulos), permisos y catalogo de planes.
 -- NO incluye clientas, usuarios ni pagos. Tras importar, crear el primer usuario Admin.
@@ -47,7 +47,7 @@ CREATE TABLE `asistencias` (
   PRIMARY KEY (`id`),
   KEY `asistencias_ibfk_1` (`cliente_id`),
   CONSTRAINT `asistencias_ibfk_1` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=53 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=54 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -61,12 +61,20 @@ CREATE TABLE `bitacora` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `usuario_id` int(11) DEFAULT NULL,
   `accion` varchar(50) NOT NULL,
+  `modulo` varchar(50) DEFAULT NULL,
+  `entidad` varchar(50) DEFAULT NULL,
+  `entidad_id` int(11) DEFAULT NULL,
   `descripcion` text DEFAULT NULL,
+  `detalle` longtext DEFAULT NULL,
+  `ip` varchar(45) DEFAULT NULL,
   `fecha` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `usuario_id` (`usuario_id`),
+  KEY `idx_bitacora_fecha` (`fecha`),
+  KEY `idx_bitacora_modulo` (`modulo`,`fecha`),
+  KEY `idx_bitacora_entidad` (`entidad`,`entidad_id`),
   CONSTRAINT `bitacora_ibfk_1` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=393 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=396 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -111,7 +119,7 @@ CREATE TABLE `clientes_membresias` (
   PRIMARY KEY (`id`),
   KEY `clientes_membresias_ibfk_1` (`cliente_id`),
   CONSTRAINT `clientes_membresias_ibfk_1` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=39 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=40 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -127,6 +135,7 @@ CREATE TABLE `codigos_recuperacion` (
   `codigo` varchar(6) NOT NULL,
   `expira_en` datetime NOT NULL,
   `usado` tinyint(1) NOT NULL DEFAULT 0,
+  `intentos` int(11) NOT NULL DEFAULT 0,
   `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `usuario_id` (`usuario_id`),
@@ -169,7 +178,7 @@ CREATE TABLE `log_ingresos` (
   PRIMARY KEY (`id`),
   KEY `usuario_id` (`usuario_id`),
   CONSTRAINT `log_ingresos_ibfk_1` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=326 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=328 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -224,12 +233,17 @@ CREATE TABLE `pagos` (
   `estado` enum('Pagado','Pendiente','Cancelado') DEFAULT 'Pagado',
   `comprobante` varchar(100) DEFAULT NULL,
   `fecha_pago` datetime NOT NULL DEFAULT current_timestamp(),
+  `anulado_motivo` varchar(255) DEFAULT NULL,
+  `anulado_por` int(11) DEFAULT NULL,
+  `anulado_en` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `membresia_id` (`membresia_id`),
   KEY `pagos_ibfk_3` (`cliente_id`),
+  KEY `fk_pagos_anulado_por` (`anulado_por`),
+  CONSTRAINT `fk_pagos_anulado_por` FOREIGN KEY (`anulado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
   CONSTRAINT `pagos_ibfk_2` FOREIGN KEY (`membresia_id`) REFERENCES `clientes_membresias` (`id`) ON DELETE SET NULL,
   CONSTRAINT `pagos_ibfk_3` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=43 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=46 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -242,12 +256,14 @@ DROP TABLE IF EXISTS `patrones_faciales`;
 CREATE TABLE `patrones_faciales` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `cliente_id` int(11) NOT NULL,
+  `modelo` varchar(50) NOT NULL DEFAULT 'faceapi_128',
   `descriptor_json` text NOT NULL,
   `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `cliente_id` (`cliente_id`),
+  KEY `idx_patrones_modelo` (`modelo`,`cliente_id`),
   CONSTRAINT `patrones_faciales_ibfk_1` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=406 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=411 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --

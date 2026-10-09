@@ -1,0 +1,73 @@
+// =============================================
+// Ayudante común de las pruebas: levanta la app contra girlfit_test y ofrece atajos HTTP.
+// =============================================
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '../../.env') });
+const { CREDENCIALES, BD_PRUEBA } = require('../preparar-bd-prueba');
+
+// Antes de cargar la app: BD de prueba y sin correos reales
+process.env.DB_NAME = BD_PRUEBA;
+process.env.GMAIL_USER = '';
+
+async function iniciar() {
+  const app = require('../../src/app');
+  const { pool } = require('../../src/config/db');
+  const sequelize = require('../../src/config/database');
+
+  const [[{ bd }]] = await pool.query('SELECT DATABASE() AS bd');
+  if (bd !== BD_PRUEBA) throw new Error(`Las pruebas solo corren sobre ${BD_PRUEBA} (conectado a ${bd})`);
+
+  const servidor = await new Promise(res => { const s = app.listen(0, () => res(s)); });
+  const base = `http://localhost:${servidor.address().port}`;
+
+  // Cliente HTTP con cookie de sesión propia
+  function cliente() {
+    let cookie = null;
+    const pedir = async (metodo, url, cuerpo) => {
+      const r = await fetch(base + url, {
+        method: metodo,
+        headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
+        body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo)
+      });
+      const sc = r.headers.get('set-cookie');
+      if (sc) cookie = sc.split(';')[0];
+      const datos = await r.json().catch(() => ({}));
+      return { status: r.status, datos };
+    };
+    return {
+      get: (u) => pedir('GET', u),
+      post: (u, c) => pedir('POST', u, c ?? {}),
+      put: (u, c) => pedir('PUT', u, c ?? {}),
+      del: (u, c) => pedir('DELETE', u, c),
+      async login(quien = 'admin') {
+        const { correo, password } = CREDENCIALES[quien];
+        const r = await pedir('POST', '/api/login', { correo, password });
+        if (r.status !== 200) throw new Error(`Login de prueba falló (${quien}): ${JSON.stringify(r.datos)}`);
+        return this;
+      }
+    };
+  }
+
+  // Clienta nueva con DNI único (cada prueba crea las suyas)
+  async function crearClienta({ conMembresia = false, dias = 30 } = {}) {
+    const dni = String(70000000 + Math.floor(Math.random() * 9999999)); // 8 dígitos, empieza en 7
+    const [r] = await pool.query("INSERT INTO clientes (documento, nombre, estado) VALUES (?, ?, 'Activo')", [dni, `Clienta Prueba ${dni}`]);
+    if (conMembresia) {
+      await pool.query(
+        "INSERT INTO clientes_membresias (cliente_id, tipo, precio, fecha_inicio, fecha_vencimiento, estado) VALUES (?, 'Membresía mensual', 100, CURDATE(), CURDATE() + INTERVAL ? DAY, 'Activa')",
+        [r.insertId, dias]
+      );
+    }
+    return { id: r.insertId, dni };
+  }
+
+  async function cerrar() {
+    await new Promise(res => servidor.close(res));
+    await pool.end();
+    await sequelize.close();
+  }
+
+  return { base, pool, cliente, crearClienta, cerrar };
+}
+
+module.exports = { iniciar, CREDENCIALES };
