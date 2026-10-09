@@ -101,6 +101,7 @@ async function cargarMembresias() {
         <td>${vence}${diasRestantes > 0 && m.estado === 'Activa' ? '<br><small class="text-muted">' + diasRestantes + ' días restantes</small>' : ''}</td>
         <td><span class="badge ${badgeClass}">${estadoLabel}</span></td>
         <td class="admin-action-col">
+          <a class="btn btn-sm btn-outline-success" href="pagos?renovar=${m.cliente_id}" title="Renovar (cobra y extiende en una sola operación)"><i class="fas fa-sync-alt"></i></a>
           <button class="btn btn-sm btn-outline-primary" onclick="editarMembresia(${m.id})"><i class="fas fa-edit"></i></button>
           <button class="btn btn-sm btn-outline-danger" onclick="eliminarMembresia(${m.id})"><i class="fas fa-trash"></i></button>
         </td>

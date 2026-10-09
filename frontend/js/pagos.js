@@ -8,9 +8,6 @@ document.addEventListener('DOMContentLoaded', () => {
   
   const formAdmin = document.getElementById('formPago');
   if (formAdmin) formAdmin.addEventListener('submit', guardarPago);
-  
-  const formCliente = document.getElementById('formPagoSimulado');
-  if (formCliente) formCliente.addEventListener('submit', procesarCheckoutMembresia);
 });
 
 async function cargarUsuariosSelectPago() {
@@ -33,52 +30,39 @@ async function cargarPagos() {
     const data = await res.json();
     window._pagosData = data;
     
-    const esCliente = window.userSessionProfile === 'Usuario' || window.userSessionProfile === 'Cliente';
-    
-    if (esCliente) {
-      document.getElementById('admin-view').style.display = 'none';
-      const btnNuevo = document.querySelector('button[onclick="abrirModalCrearPago()"]');
-      if(btnNuevo) btnNuevo.style.display = 'none';
-      const buscador = document.querySelector('.input-group');
-      if(buscador) buscador.style.display = 'none';
-      
-      document.getElementById('cliente-view').style.display = 'block';
-      cargarPlanesParaCliente();
-    } else {
-      const tbody = document.getElementById('tabla-pagos');
-      if (!tbody) return;
-      if (data.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" class="text-center">No hay pagos registrados</td></tr>';
-        return;
-      }
-      
-      const metodoColors = { 'Efectivo': '#0dcaf0', 'Yape': '#6f42c1', 'POS': '#fd7e14' };
-      tbody.innerHTML = data.map(p => {
-        const fecha = new Date(p.fecha_pago).toLocaleDateString('es-PE', { hour: '2-digit', minute: '2-digit' });
-        let estadoBadge = 'bg-secondary';
-        if (p.estado === 'Pagado') estadoBadge = 'bg-success';
-        if (p.estado === 'Cancelado') estadoBadge = 'bg-danger';
-        if (p.estado === 'Pendiente') estadoBadge = 'bg-warning text-dark';
-        
-        const mc = metodoColors[p.metodo_pago] || '#6c757d';
-
-        return `<tr>
-          <td>${p.id}</td>
-          <td><strong>${(p.Cliente ? p.Cliente.nombre : (p.cliente_nombre || 'Desconocido'))}</strong></td>
-          <td>${p.concepto}</td>
-          <td class="fw-bold" style="color: var(--gf-pink);">S/. ${Number(p.monto).toFixed(2)}</td>
-          <td><span class="badge" style="background-color: ${mc};">${p.metodo_pago}</span></td>
-          <td><span class="badge ${estadoBadge}">${p.estado}</span></td>
-          <td>${p.comprobante || "-"}</td>
-          <td>${fecha}</td>
-          <td class="admin-action-col text-end">
-              <button class="btn btn-sm btn-outline-info" title="Imprimir Nota de Venta" onclick="imprimirComprobante(${p.id})"><i class="fas fa-file-invoice"></i></button>
-              <button class="btn btn-sm btn-outline-primary" title="Editar" onclick="editarPago(${p.id})"><i class="fas fa-edit"></i></button>
-              <button class="btn btn-sm btn-outline-danger" title="Eliminar" onclick="eliminarPago(${p.id})"><i class="fas fa-trash"></i></button>
-            </td>
-        </tr>`;
-      }).join('');
+    const tbody = document.getElementById('tabla-pagos');
+    if (!tbody) return;
+    if (data.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center">No hay pagos registrados</td></tr>';
+      return;
     }
+    
+    const metodoColors = { 'Efectivo': '#0dcaf0', 'Yape': '#6f42c1', 'Plin': '#00b4d8', 'Tarjeta': '#fd7e14', 'Transferencia': '#20c997' };
+    tbody.innerHTML = data.map(p => {
+      const fecha = new Date(p.fecha_pago).toLocaleDateString('es-PE', { hour: '2-digit', minute: '2-digit' });
+      let estadoBadge = 'bg-secondary';
+      if (p.estado === 'Pagado') estadoBadge = 'bg-success';
+      if (p.estado === 'Cancelado') estadoBadge = 'bg-danger';
+      if (p.estado === 'Pendiente') estadoBadge = 'bg-warning text-dark';
+      
+      const mc = metodoColors[p.metodo_pago] || '#6c757d';
+
+      return `<tr>
+        <td>${p.id}</td>
+        <td><strong>${(p.Cliente ? p.Cliente.nombre : (p.cliente_nombre || 'Desconocido'))}</strong></td>
+        <td>${p.concepto}</td>
+        <td class="fw-bold" style="color: var(--gf-pink);">S/. ${Number(p.monto).toFixed(2)}</td>
+        <td><span class="badge" style="background-color: ${mc};">${p.metodo_pago}</span></td>
+        <td><span class="badge ${estadoBadge}">${p.estado}</span></td>
+        <td>${p.comprobante || "-"}</td>
+        <td>${fecha}</td>
+        <td class="admin-action-col text-end">
+            <button class="btn btn-sm btn-outline-info" title="Imprimir Nota de Venta" onclick="imprimirComprobante(${p.id})"><i class="fas fa-file-invoice"></i></button>
+            <button class="btn btn-sm btn-outline-primary" title="Editar" onclick="editarPago(${p.id})"><i class="fas fa-edit"></i></button>
+            <button class="btn btn-sm btn-outline-danger" title="Eliminar" onclick="eliminarPago(${p.id})"><i class="fas fa-trash"></i></button>
+          </td>
+      </tr>`;
+    }).join('');
   } catch (err) { console.error(err); }
 }
 
@@ -163,150 +147,6 @@ window.editarPago = function(id) {
 };
 
 
-
-
-// =============================================
-// LÓGICA DE CHECKOUT (CLIENTES) - PRICING CARDS
-// =============================================
-let planSeleccionado = '';
-let precioSeleccionado = 0;
-
-window.abrirCheckout = function(nombre, precio) {
-  planSeleccionado = nombre;
-  precioSeleccionado = precio;
-  
-  document.getElementById('checkout-plan-name').textContent = nombre;
-  document.getElementById('checkout-plan-price').textContent = 'S/. ' + Number(precio).toFixed(2);
-  document.getElementById('btn-total-txt').textContent = 'S/. ' + Number(precio).toFixed(2);
-  
-  // Reiniciar formulario a Tarjeta por defecto
-  document.getElementById('pay_tarjeta').checked = true;
-  togglePayMethod();
-  
-  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCheckout')).show();
-};
-
-window.togglePayMethod = function() {
-  const method = document.querySelector('input[name="pay_method"]:checked').value;
-  
-  document.getElementById('form-tarjeta').style.display = 'none';
-  document.getElementById('form-yape').style.display = 'none';
-  document.getElementById('form-efectivo').style.display = 'none';
-  
-  // Quitar required si no es tarjeta
-  const reqT = document.getElementById('req-tarjeta');
-  const reqF = document.getElementById('req-fecha');
-  const reqC = document.getElementById('req-cvv');
-  reqT.required = reqF.required = reqC.required = false;
-
-  if (method === 'POS') {
-    document.getElementById('form-tarjeta').style.display = 'block';
-    reqT.required = reqF.required = reqC.required = true;
-  } else if (method === 'Yape') {
-    document.getElementById('form-yape').style.display = 'block';
-  } else if (method === 'Efectivo') {
-    document.getElementById('form-efectivo').style.display = 'block';
-  }
-};
-
-window.procesarCheckoutMembresia = async function(e) {
-  e.preventDefault();
-  const btn = document.getElementById('btn-procesar-simulacion');
-  btn.disabled = true;
-  btn.textContent = 'Procesando Tarjeta...';
-  
-  const metodo = document.querySelector('input[name="pay_method"]:checked').value;
-  if(metodo !== 'POS') btn.textContent = 'Procesando Pago...';
-
-  // Simular delay de pasarela
-  setTimeout(async () => {
-    try {
-      // 1. Obtener datos
-      const resAuth = await fetch('/api/session');
-      const dataAuth = await resAuth.json();
-      const user = dataAuth.user;
-      
-      // 2. Registrar el Pago
-      const dataPago = {
-        cliente_id: user.id,
-        concepto: 'Renovación de Membresía: ' + planSeleccionado,
-        monto: precioSeleccionado,
-        metodo_pago: metodo,
-        estado: metodo === 'Efectivo' ? 'Pendiente' : 'Pagado',
-        comprobante: 'WEB-' + Math.floor(Math.random() * 10000)
-      };
-      
-      const resPago = await fetch('/api/pagos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dataPago) });
-      
-      if (resPago.ok) {
-        // 3. Crear Membresía
-        const hoy = new Date();
-        const fInicio = hoy.toISOString().split('T')[0];
-        let mesesSumar = 1;
-        if(planSeleccionado.includes('2')) mesesSumar = 2;
-        if(planSeleccionado.includes('3')) mesesSumar = 3;
-        
-        const fVenc = new Date();
-        fVenc.setMonth(fVenc.getMonth() + mesesSumar);
-        
-        const dataMem = {
-          cliente_id: user.id,
-          tipo: planSeleccionado,
-          precio: precioSeleccionado,
-          fecha_inicio: fInicio,
-          fecha_vencimiento: fVenc.toISOString().split('T')[0],
-          estado: 'Activa',
-          observaciones: 'Adquirido vía web (' + metodo + ')'
-        };
-        
-        await fetch('/api/membresias', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dataMem) });
-        
-        if(typeof showToast === 'function') showToast('Membresía comprada con éxito', 'success');
-        bootstrap.Modal.getInstance(document.getElementById('modalCheckout')).hide();
-        setTimeout(() => window.location.href = "membresias", 1000);
-      } else {
-        if(typeof showToast === 'function') showToast('Error al procesar pago', 'error');
-      }
-    } catch (err) {
-      if(typeof showToast === 'function') showToast('Error de conexión', 'error');
-    }
-    btn.disabled = false;
-    btn.textContent = 'Pagar S/. ' + Number(precioSeleccionado).toFixed(2);
-  }, 1500); // 1.5s delay simulation
-};
-
-
-async function cargarPlanesParaPagos() {
-  try {
-    const res = await fetch('/api/catalogo');
-    if (!res.ok) return;
-    const planes = await res.json();
-    const contenedor = document.getElementById('contenedor-planes-pago');
-    if (!contenedor) return;
-    
-    const planesActivos = planes.filter(p => p.estado !== 'Inactivo');
-    
-    contenedor.innerHTML = planesActivos.map((p, index) => `
-      <div class="col-md-4 mb-3">
-        <input type="radio" name="plan" class="btn-check btn-pay-method" id="plan${p.id}" value="${p.id}" data-price="${p.precio}" data-name="${p.nombre}" ${index === 0 ? 'checked' : ''} onchange="actualizarMontoSimulado()">
-        <label class="btn btn-outline-secondary w-100 p-3 h-100 d-flex flex-column align-items-center justify-content-center" for="plan${p.id}" style="border-radius: 12px; border-width: 2px;">
-          <h6 class="fw-bold mb-1">${p.nombre}</h6>
-          <h5 class="mb-0" style="color: var(--gf-pink);">S/. ${parseFloat(p.precio).toFixed(2)}</h5>
-          <small class="text-muted">${p.duracion_dias} Días</small>
-        </label>
-      </div>
-    `).join('');
-    
-    // Disparar la suma
-    if (typeof actualizarMontoSimulado === 'function') {
-      actualizarMontoSimulado();
-    }
-  } catch (err) { console.error('Error cargando planes en pagos:', err); }
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  cargarPlanesParaPagos();
-});
 
 
 window.imprimirComprobante = async function(id) {
@@ -420,45 +260,129 @@ window.imprimirComprobante = async function(id) {
   ventana.document.close();
 };
 
+// =============================================
+// RENOVACIÓN DE MEMBRESÍA (pago + membresía en una sola operación en el servidor)
+// =============================================
+let _renovarClientes = [];
+let _renovarPlanes = [];
 
-async function cargarPlanesParaCliente() {
-    try {
-        const res = await fetch('/api/catalogo');
-        const planes = await res.json();
-        const activos = planes.filter(p => p.estado === 'Activo');
-        const grid = document.getElementById('grid-planes-cliente');
-        if (!grid) return;
-        
-        if (activos.length === 0) {
-            grid.innerHTML = '<div class="col-12 text-center text-muted">No hay planes disponibles por el momento.</div>';
-            return;
-        }
+window.abrirRenovacion = async function(clienteIdPreseleccionado) {
+  const selCliente = document.getElementById('renovar_cliente');
+  const selPlan = document.getElementById('renovar_plan');
+  document.getElementById('renovar_buscar').value = '';
+  document.getElementById('renovar_resumen').classList.add('d-none');
+  document.getElementById('btn-renovar').disabled = true;
 
-        const colors = ['#5b9bd5', 'var(--gf-pink)', '#ddb700', '#28a745'];
-        
-        grid.innerHTML = activos.map((p, index) => {
-            const color = colors[index % colors.length];
-            const textClass = color === '#ddb700' ? 'text-dark' : 'text-white';
-            const beneficios = (p.beneficios || '').split('\n').map(b => 
-                `<li class="mb-3"><i class="fas fa-check me-2" style="color: ${color};"></i> ${b}</li>`
-            ).join('');
+  try {
+    const [resC, resP] = await Promise.all([fetch('/api/clientes'), fetch('/api/catalogo')]);
+    if (!resC.ok || !resP.ok) throw new Error('No se pudieron cargar clientas o planes');
+    _renovarClientes = (await resC.json()).filter(c => c.estado === 'Activo');
+    _renovarPlanes = (await resP.json()).filter(p => p.estado === 'Activo');
+  } catch (e) {
+    Swal.fire('Error', e.message, 'error');
+    return;
+  }
 
-            return `<div class="col-md-6 col-xl-3">
-            <div class="card h-100 border-0" style="background: #2a2a2a; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">
-              <div class="card-header border-0 text-center py-4" style="background: ${color}; border-radius: 15px 15px 0 0;">
-                <h4 class="fw-bold mb-0 ${textClass}">${p.nombre}</h4>
-              </div>
-              <div class="card-body text-center py-4 d-flex flex-column">
-                <h2 class="fw-bold display-5 mb-1 text-white">S/. ${parseFloat(p.precio).toFixed(2)}</h2>
-                <ul class="list-unstyled text-start mx-auto mt-4 mb-4" style="color: #bbb;">
-                  ${beneficios}
-                </ul>
-                <button class="btn w-100 fw-bold mt-auto ${textClass}" style="background: ${color}; border-radius: 8px;" onclick="abrirCheckout('${p.nombre}', ${p.precio})">COMPRAR AHORA</button>
-              </div>
-            </div>
-          </div>`;
-        }).join('');
-    } catch(e) {
-        console.error(e);
-    }
+  pintarClientesRenovar('');
+  selPlan.innerHTML = '<option value="">Selecciona un plan...</option>' + _renovarPlanes.map(p =>
+    `<option value="${p.id}">${escaparHTML(p.nombre)} — S/ ${parseFloat(p.precio).toFixed(2)} (${p.duracion_dias} días)</option>`
+  ).join('');
+  if (clienteIdPreseleccionado) selCliente.value = String(clienteIdPreseleccionado);
+
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalRenovar')).show();
+  actualizarResumenRenovar();
+};
+
+function pintarClientesRenovar(filtro) {
+  const f = filtro.trim().toLowerCase();
+  const sel = document.getElementById('renovar_cliente');
+  const previo = sel.value;
+  const lista = _renovarClientes.filter(c => !f || (c.documento || '').includes(f) || c.nombre.toLowerCase().includes(f));
+  sel.innerHTML = lista.map(c => `<option value="${c.id}">${escaparHTML(c.documento || 'S/D')} — ${escaparHTML(c.nombre)}</option>`).join('')
+    || '<option value="" disabled>Sin resultados</option>';
+  if (lista.some(c => String(c.id) === previo)) sel.value = previo;
 }
+
+// Muestra "Inicia / Vence" calculado por el servidor antes de cobrar
+async function actualizarResumenRenovar() {
+  const clienteId = document.getElementById('renovar_cliente').value;
+  const planId = document.getElementById('renovar_plan').value;
+  const resumen = document.getElementById('renovar_resumen');
+  const btn = document.getElementById('btn-renovar');
+  btn.disabled = true;
+  if (!clienteId || !planId) { resumen.classList.add('d-none'); return; }
+
+  try {
+    const res = await fetch(`/api/membresias/renovar/previsualizar?cliente_id=${encodeURIComponent(clienteId)}&plan_id=${encodeURIComponent(planId)}`);
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'No se pudo calcular la renovación');
+    const fmt = (s) => s.split('-').reverse().join('/');
+    resumen.innerHTML = `
+      ${d.membresiaActual
+        ? `<div class="small text-muted mb-1">Membresía vigente: ${escaparHTML(d.membresiaActual.tipo)} hasta ${fmt(d.membresiaActual.vence)} (la nueva empieza después, no pierde días)</div>`
+        : '<div class="small text-muted mb-1">Sin membresía vigente: empieza hoy</div>'}
+      <div><b>Inicia:</b> ${fmt(d.inicio)} &nbsp;·&nbsp; <b>Vence:</b> ${fmt(d.vencimiento)}</div>
+      <div class="fs-5 fw-bold mt-1" style="color: var(--gf-pink);">Total: S/ ${parseFloat(d.plan.precio).toFixed(2)}</div>`;
+    resumen.classList.remove('d-none');
+    btn.disabled = false;
+  } catch (e) {
+    resumen.innerHTML = `<span class="text-danger">${escaparHTML(e.message)}</span>`;
+    resumen.classList.remove('d-none');
+  }
+}
+
+async function confirmarRenovacion(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btn-renovar');
+  btn.disabled = true;
+  btn.textContent = 'Procesando...';
+  try {
+    const res = await fetch('/api/membresias/renovar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cliente_id: document.getElementById('renovar_cliente').value,
+        plan_id: document.getElementById('renovar_plan').value,
+        metodo_pago: document.getElementById('renovar_metodo').value
+      })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'No se pudo renovar');
+    bootstrap.Modal.getInstance(document.getElementById('modalRenovar')).hide();
+    const fmt = (s) => s.split('-').reverse().join('/');
+    const r = await Swal.fire({
+      icon: 'success', title: 'Membresía renovada',
+      html: `Vigente del <b>${fmt(d.inicio)}</b> al <b>${fmt(d.vencimiento)}</b><br>Comprobante: <b>${escaparHTML(d.comprobante)}</b>`,
+      showCancelButton: true, confirmButtonText: 'Imprimir comprobante', cancelButtonText: 'Cerrar'
+    });
+    if (r.isConfirmed) imprimirComprobante(d.pago_id);
+    cargarPagos();
+  } catch (err) {
+    Swal.fire('Error', err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Renovar y cobrar';
+  }
+}
+
+function escaparHTML(texto) {
+  const div = document.createElement('div');
+  div.textContent = texto == null ? '' : String(texto);
+  return div.innerHTML;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const buscar = document.getElementById('renovar_buscar');
+  if (!buscar) return;
+  buscar.addEventListener('input', (e) => { pintarClientesRenovar(e.target.value); actualizarResumenRenovar(); });
+  document.getElementById('renovar_cliente').addEventListener('change', actualizarResumenRenovar);
+  document.getElementById('renovar_plan').addEventListener('change', actualizarResumenRenovar);
+  document.getElementById('formRenovar').addEventListener('submit', confirmarRenovacion);
+
+  // pagos?renovar=ID abre el modal con la clienta elegida (enlace desde Membresías)
+  const id = new URLSearchParams(window.location.search).get('renovar');
+  if (id) {
+    window.history.replaceState({}, document.title, window.location.pathname);
+    abrirRenovacion(id);
+  }
+});
