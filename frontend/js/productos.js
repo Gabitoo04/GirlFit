@@ -326,7 +326,8 @@ async function cargarClientesCarrito() {
     if (!res.ok) throw new Error('Error cargando clientes');
     const clientes = await res.json();
     select.innerHTML = '<option value="">Seleccione un cliente...</option>';
-    clientes.filter(c => c.estado === 'Activo').forEach(c => {
+    window._clientesCarrito = clientes.filter(c => c.estado === 'Activo');
+    window._clientesCarrito.forEach(c => {
       const opt = document.createElement('option');
       opt.value = c.id;
       opt.textContent = `${c.documento || 'S/D'} - ${c.nombre}`;
@@ -357,6 +358,32 @@ window.procesarPagoCarrito = async function() {
     if(typeof showToast === 'function') showToast('Selecciona el cliente de la venta', 'warning');
     btn.disabled = false;
     btn.textContent = 'Comprar Ahora';
+    return;
+  }
+
+  if (metodo === 'EnLinea') {
+    // Cobro por la pasarela: el servidor recalcula el total con los precios de la BD
+    const modal = bootstrap.Modal.getInstance(document.getElementById('modalCarrito'));
+    const cliente = (window._clientesCarrito || []).find(c => String(c.id) === String(clienteId));
+    const total = carrito.reduce((s, x) => s + Number(x.precio) * x.cantidad, 0);
+    modal.hide();
+    const r = await PagoOnline.pagar({
+      url: '/api/ventas/online',
+      cuerpo: { cliente_id: clienteId, carrito: carrito.map(x => ({ id: x.id, cantidad: x.cantidad })) },
+      monto: total, concepto: `Compra tienda · ${cliente ? cliente.nombre : ''}`, email: cliente && cliente.correo
+    });
+    btn.disabled = false;
+    btn.textContent = 'Comprar Ahora';
+    if (!r) { modal.show(); return; }
+    if (!r.ok) {
+      if (!r.mostrado) await Swal.fire('Error', r.datos.error || 'No se pudo completar la compra', 'error');
+      modal.show();
+      return;
+    }
+    carrito = [];
+    actualizarBadgeCarrito();
+    await Swal.fire({ icon: 'success', title: '¡Compra realizada!', html: `Pago en línea aprobado: <b>S/ ${Number(r.datos.total).toFixed(2)}</b><br><small class="text-muted">Ref. ${escaparHTML(r.datos.referencia || '')}</small>` });
+    window.location.reload();
     return;
   }
 

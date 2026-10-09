@@ -136,6 +136,22 @@ async function inscribir(data, usuarioId, ip = null) {
   );
 }
 
+// Venta de tienda pagada en línea (si el stock se agota entre el cobro y el registro, se reembolsa)
+async function vender({ cliente_id, carrito, token, clave, pago }, usuarioId) {
+  const ventaService = require('./ventaService');
+  const total = await ventaService.calcularTotal(cliente_id, carrito);
+  const cliente = await Cliente.findByPk(cliente_id);
+  if (!cliente || cliente.estado !== 'Activo') throw new AppError('La clienta no existe o no está activa.', 404);
+  const unidades = carrito.reduce((s, x) => s + (parseInt(x.cantidad, 10) || 0), 0);
+  return cobrarYRegistrar(
+    { clave, token, pago, email: cliente.correo || correoGenerico(cliente.id), monto: total, concepto: `Compra tienda (${unidades} unid.) · ${cliente.nombre}`, cliente_id: cliente.id, usuarioId },
+    async (metodo) => {
+      const r = await ventaService.procesarVenta(cliente.id, carrito, metodo, null, usuarioId, { canal: 'En línea' });
+      return { pago: { id: r.pagoId, cliente_id: cliente.id }, venta: r };
+    }
+  );
+}
+
 // Anulación de un pago en línea: devuelve el dinero en la pasarela (se llama dentro de la transacción de anular)
 async function reembolsarPago(pago, transaction) {
   if (pago.canal !== 'En línea') return null;
@@ -174,4 +190,4 @@ async function verificarPago(pagoId) {
   };
 }
 
-module.exports = { renovar, inscribir, reembolsarPago, verificarPago, cobrarYRegistrar };
+module.exports = { renovar, inscribir, vender, reembolsarPago, verificarPago, cobrarYRegistrar };

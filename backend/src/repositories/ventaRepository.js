@@ -3,7 +3,24 @@ const { sequelize } = require('../models');
 const { QueryTypes } = require('sequelize');
 
 class VentaRepository {
-  async ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null) {
+  // Total del carrito con precios y stock de la BD, sin guardar nada (para cobrar en línea antes de registrar)
+  async calcularTotal(carrito) {
+    let total = 0;
+    for (const item of carrito) {
+      const cantidad = parseInt(item.cantidad, 10);
+      if (!cantidad || cantidad <= 0) throw new AppError('Cantidad inválida en el carrito.');
+      const [producto] = await sequelize.query(
+        "SELECT id, nombre, precio, stock FROM productos WHERE id = ? AND estado = 'Activo'",
+        { replacements: [item.id], type: QueryTypes.SELECT }
+      );
+      if (!producto) throw new AppError('Producto no disponible.');
+      if (producto.stock < cantidad) throw new AppError(`Stock insuficiente para ${producto.nombre} (quedan ${producto.stock}).`);
+      total += parseFloat(producto.precio) * cantidad;
+    }
+    return Math.round(total * 100) / 100;
+  }
+
+  async ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null, canal = 'Presencial') {
     const t = await sequelize.transaction();
     try {
       // 1. Validar productos, precios y stock desde la BD (no confiar en el navegador)
@@ -27,8 +44,8 @@ class VentaRepository {
 
       // 2. Insertar en pagos
       const [pagoId] = await sequelize.query(
-        "INSERT INTO pagos (cliente_id, concepto, monto, metodo_pago, estado, comprobante, fecha_pago, registrado_por) VALUES (?, ?, ?, ?, ?, ?, NOW(), ?)",
-        { replacements: [cliente_id, 'Compra Tienda', montoTotal, metodo_pago, 'Pagado', comprobante || null, usuarioId], type: QueryTypes.INSERT, transaction: t }
+        "INSERT INTO pagos (cliente_id, concepto, monto, metodo_pago, canal, estado, comprobante, fecha_pago, registrado_por) VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), ?)",
+        { replacements: [cliente_id, 'Compra Tienda', montoTotal, metodo_pago, canal, 'Pagado', comprobante || null, usuarioId], type: QueryTypes.INSERT, transaction: t }
       );
 
       // Misma numeración de Nota de Venta que inscripciones y renovaciones
