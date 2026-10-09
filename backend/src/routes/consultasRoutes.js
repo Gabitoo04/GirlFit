@@ -13,7 +13,7 @@ router.get('/dni/:numero', async (req, res) => {
         const token = process.env.DECOLECTA_TOKEN;
 
         if (!token) {
-            return res.status(500).json({ error: 'Token de API no configurado en el servidor' });
+            return res.status(503).json({ error: 'Consulta de DNI no configurada (DECOLECTA_TOKEN)' });
         }
 
         const url = `https://api.decolecta.com/v1/reniec/dni?numero=${numero}`;

@@ -22,4 +22,14 @@ router.get('/pagos', async (req, res, next) => {
   try { res.json(await auditoria.listarPagos(req.query)); } catch (e) { next(e); }
 });
 
+// Compara un pago en línea con lo que registra la pasarela
+router.get('/pagos/:id/verificar', async (req, res, next) => {
+  try { res.json(await require('../services/pagoOnlineService').verificarPago(req.params.id)); } catch (e) { next(e); }
+});
+
+// Todos los intentos de cobro en línea (incluye los rechazados, que no generan pago)
+router.get('/transacciones', async (req, res, next) => {
+  try { res.json(await auditoria.listarTransacciones(req.query)); } catch (e) { next(e); }
+});
+
 module.exports = router;

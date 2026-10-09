@@ -6,17 +6,19 @@ const galeria = require('./facial/galeria');
 const { validarPatrones } = require('./facial/patrones');
 
 const { METODOS_PAGO, fechaLocal, sumarDias } = require('../utils/constantes');
+const { AppError } = require('../utils/errores');
 
 class InscripcionService {
-  async procesarInscripcionCompleta(data, usuarioId = null) {
+  // canal 'En línea' = ya cobrado por la pasarela (pagoOnlineService)
+  async procesarInscripcionCompleta(data, usuarioId = null, { canal = 'Presencial' } = {}) {
     // Campos vacíos se guardan como NULL: '' choca con el índice UNIQUE de correo/documento
     data.documento = (data.documento || '').trim() || null;
     data.correo = (data.correo || '').trim() || null;
     data.telefono = (data.telefono || '').trim() || null;
     data.direccion = (data.direccion || '').trim() || null;
 
-    if (!data.documento) throw new Error('El DNI es obligatorio.');
-    if (!METODOS_PAGO.includes(data.metodo_pago)) throw new Error('Selecciona un método de pago válido.');
+    if (!data.documento) throw new AppError('El DNI es obligatorio.');
+    if (!METODOS_PAGO.includes(data.metodo_pago)) throw new AppError('Selecciona un método de pago válido.');
 
     // Patrones faciales: validar ANTES de abrir la transacción (incluye "rostro ya registrado a otra clienta")
     let modeloFacial = null;
@@ -53,7 +55,7 @@ class InscripcionService {
           nuevoCliente = clienteExistente;
         } else {
           // Cliente ya existe y está activo
-          throw new Error('El DNI o Correo ingresado ya pertenece a un cliente activo en el sistema.');
+          throw new AppError('El DNI o Correo ingresado ya pertenece a un cliente activo en el sistema.');
         }
       } else {
         // Crear nuevo cliente
@@ -69,12 +71,19 @@ class InscripcionService {
 
       // El precio sale del catálogo, no del formulario
       const plan = await Membresia.findOne({ where: { nombre: data.membresia_tipo, estado: 'Activo' }, transaction: t });
-      if (!plan) throw new Error('El plan de membresía seleccionado no existe o está inactivo.');
+      if (!plan) throw new AppError('El plan de membresía seleccionado no existe o está inactivo.');
       const dias = plan.duracion_dias;
       data.monto_pago = plan.precio;
 
-      // Misma regla que la renovación (renovacionService): vencimiento = inicio + duración
-      const fechaInicio = fechaLocal();
+      // Misma regla que la renovación (renovacionService): vencimiento = inicio + duración.
+      // Clienta reinscrita (estaba eliminada) con una membresía aún vigente: la nueva empieza cuando
+      // termina la anterior, en vez de correr en paralelo (no se superponen ni se pierden días pagados).
+      const vigente = await ClienteMembresia.findOne({
+        where: { cliente_id: nuevoCliente.id, estado: 'Activa', fecha_vencimiento: { [Op.gte]: fechaLocal() } },
+        order: [['fecha_vencimiento', 'DESC']],
+        transaction: t
+      });
+      const fechaInicio = vigente ? sumarDias(vigente.fecha_vencimiento, 1) : fechaLocal();
       const fechaFin = sumarDias(fechaInicio, dias);
 
       const nuevaMembresia = await ClienteMembresia.create({
@@ -83,7 +92,8 @@ class InscripcionService {
         precio: data.monto_pago,
         fecha_inicio: fechaInicio,
         fecha_vencimiento: fechaFin,
-        estado: 'Activa'
+        estado: 'Activa',
+        observaciones: vigente ? `Reinscripción (continúa tras la vigente hasta ${vigente.fecha_vencimiento})` : null
       }, { transaction: t });
 
       const nuevoPago = await Pago.create({
@@ -92,6 +102,7 @@ class InscripcionService {
         concepto: "Inscripcion - " + data.membresia_tipo,
         monto: data.monto_pago,
         metodo_pago: data.metodo_pago,
+        canal,
         estado: 'Pagado',
         registrado_por: usuarioId
       }, { transaction: t });
@@ -141,7 +152,7 @@ class InscripcionService {
         }
       })();
 
-      return nuevoCliente;
+      return { cliente: nuevoCliente, pago: nuevoPago, plan };
     } catch (error) {
       await t.rollback();
       throw error;

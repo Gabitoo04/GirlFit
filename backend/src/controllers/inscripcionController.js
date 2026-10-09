@@ -1,23 +1,33 @@
 const bitacoraService = require('../services/bitacoraService');
 const inscripcionService = require('../services/inscripcionService');
-const { ErrorPatrones } = require('../services/facial/patrones');
+const pagoOnlineService = require('../services/pagoOnlineService');
+const { registrarRechazo } = require('../services/pasarela/bitacora');
+
 class InscripcionController {
-  async inscribir(req, res) {
+  async inscribir(req, res, next) {
     try {
-      const cliente = await inscripcionService.procesarInscripcionCompleta(req.body, req.session.userId);
+      const { cliente } = await inscripcionService.procesarInscripcionCompleta(req.body, req.session.userId);
       await bitacoraService.desdeReq(req, 'CREACION', 'Procesó inscripción rápida para: ' + req.body.nombre, { modulo: 'inscripcion', entidad: 'clientes', entidad_id: cliente.id, detalle: { plan: req.body.membresia_tipo, metodo_pago: req.body.metodo_pago } });
       res.json({ success: true, cliente_id: cliente.id });
     } catch (error) {
-      if (error instanceof ErrorPatrones) return res.status(error.status).json({ error: error.message });
-      const validaciones = ['ya pertenece', 'obligatorio', 'método de pago', 'plan de membresía'];
-      if (error.message && validaciones.some(v => error.message.includes(v))) {
-        return res.status(400).json({ error: error.message });
+      next(error); // validaciones 400 y patrones faciales: manejador central
+    }
+  }
+
+  // POST /api/inscripcion/online { ...datos de la clienta, token, clave }
+  async inscribirOnline(req, res, next) {
+    try {
+      const r = await pagoOnlineService.inscribir(req.body, req.session.userId);
+      const tx = r.transaccion;
+      if (!r.repetido) {
+        await bitacoraService.desdeReq(req, 'PAGO_EN_LINEA',
+          `Inscripción pagada en línea de ${req.body.nombre} (${r.resultado.plan.nombre}): S/ ${tx.monto} con ${tx.tarjeta_marca || tx.metodo} •••• ${tx.tarjeta_ultimos4}, ${r.resultado.pago.comprobante}`,
+          { modulo: 'inscripcion', entidad: 'pagos', entidad_id: tx.pago_id, detalle: { referencia: tx.referencia, proveedor: tx.proveedor, modo_prueba: !!tx.modo_prueba } });
       }
-      if (error.name === 'SequelizeUniqueConstraintError') {
-        return res.status(400).json({ error: 'El documento o correo ya existen en el sistema.' });
-      }
-      console.error(error);
-      res.status(500).json({ error: 'Error procesando la inscripción' });
+      res.json({ success: true, cliente_id: tx.cliente_id, pago_id: tx.pago_id, referencia: tx.referencia, repetido: r.repetido });
+    } catch (error) {
+      await registrarRechazo(req, error, 'inscripcion', `Inscripción de ${req.body && req.body.nombre}`);
+      next(error);
     }
   }
 }

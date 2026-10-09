@@ -57,7 +57,7 @@ async function cargarPagos() {
         <td><strong>${escaparHTML(p.Cliente ? p.Cliente.nombre : (p.cliente_nombre || 'Desconocido'))}</strong></td>
         <td>${escaparHTML(p.concepto)}${infoAnulacion}</td>
         <td class="fw-bold" style="color: var(--gf-pink);${anulado ? ' text-decoration: line-through;' : ''}">S/. ${Number(p.monto).toFixed(2)}</td>
-        <td><span class="badge" style="background-color: ${mc};">${escaparHTML(p.metodo_pago)}</span></td>
+        <td><span class="badge" style="background-color: ${mc};">${escaparHTML(p.metodo_pago)}</span>${p.canal === 'En línea' ? ' <span class="badge bg-dark" title="Cobrado por la pasarela">En línea</span>' : ''}</td>
         <td><span class="badge ${estadoBadge}">${anulado ? 'Anulado' : escaparHTML(p.estado)}</span></td>
         <td>${escaparHTML(p.comprobante || "-")}</td>
         <td>${fecha}</td>
@@ -114,7 +114,7 @@ window.anularPago = async function(id) {
   const r = await Swal.fire({
     title: 'Anular pago',
     html: `${p ? `<b>${escaparHTML(p.comprobante || '#' + p.id)}</b> · S/ ${Number(p.monto).toFixed(2)}<br>` : ''}
-           <small class="text-muted">El pago quedará como "Anulado" en el historial. Si pertenece a una membresía, esta se cancelará; si es una venta, se devolverá el stock.</small>`,
+           <small class="text-muted">El pago quedará como "Anulado" en el historial. Si pertenece a una membresía, esta se cancelará; si es una venta, se devolverá el stock. Si se cobró en línea, se reembolsará en la pasarela.</small>`,
     input: 'text',
     inputLabel: 'Motivo de la anulación',
     inputPlaceholder: 'Ej.: cobro duplicado, error de monto...',
@@ -134,7 +134,7 @@ window.anularPago = async function(id) {
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.error || 'No se pudo anular el pago');
-    const extra = [d.membresiaCancelada ? `Membresía "${d.membresiaCancelada.tipo}" cancelada` : '', d.stockDevuelto ? 'Stock devuelto' : ''].filter(Boolean).join(' · ');
+    const extra = [d.membresiaCancelada ? `Membresía "${d.membresiaCancelada.tipo}" cancelada` : '', d.stockDevuelto ? 'Stock devuelto' : '', d.reembolsado ? 'Reembolsado en la pasarela' : ''].filter(Boolean).join(' · ');
     if (typeof showToast === 'function') showToast('Pago anulado' + (extra ? ` · ${extra}` : ''), 'success');
     cargarPagos();
   } catch (err) {
@@ -372,23 +372,43 @@ async function confirmarRenovacion(e) {
   const btn = document.getElementById('btn-renovar');
   btn.disabled = true;
   btn.textContent = 'Procesando...';
+  const modal = bootstrap.Modal.getInstance(document.getElementById('modalRenovar'));
+  const cliente_id = document.getElementById('renovar_cliente').value;
+  const plan_id = document.getElementById('renovar_plan').value;
+  const metodo = document.getElementById('renovar_metodo').value;
   try {
-    const res = await fetch('/api/membresias/renovar', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        cliente_id: document.getElementById('renovar_cliente').value,
-        plan_id: document.getElementById('renovar_plan').value,
-        metodo_pago: document.getElementById('renovar_metodo').value
-      })
-    });
-    const d = await res.json();
-    if (!res.ok) throw new Error(d.error || 'No se pudo renovar');
-    bootstrap.Modal.getInstance(document.getElementById('modalRenovar')).hide();
+    let d;
+    if (metodo === 'EnLinea') {
+      // Cobro por la pasarela: el modal de Bootstrap se oculta para que el formulario de pago reciba el foco
+      const plan = _renovarPlanes.find(p => String(p.id) === String(plan_id));
+      const cliente = _renovarClientes.find(c => String(c.id) === String(cliente_id));
+      modal.hide();
+      const r = await PagoOnline.pagar({
+        url: '/api/membresias/renovar-online', cuerpo: { cliente_id, plan_id },
+        monto: plan.precio, concepto: `Renovación ${plan.nombre} · ${cliente ? cliente.nombre : ''}`
+      });
+      if (!r) { modal.show(); return; }
+      if (!r.ok) {
+        if (!r.mostrado) await Swal.fire('Error', r.datos.error || 'No se pudo renovar', 'error');
+        modal.show();
+        return;
+      }
+      d = r.datos;
+    } else {
+      const res = await fetch('/api/membresias/renovar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cliente_id, plan_id, metodo_pago: metodo })
+      });
+      d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'No se pudo renovar');
+      modal.hide();
+    }
     const fmt = (s) => s.split('-').reverse().join('/');
     const r = await Swal.fire({
       icon: 'success', title: 'Membresía renovada',
-      html: `Vigente del <b>${fmt(d.inicio)}</b> al <b>${fmt(d.vencimiento)}</b><br>Comprobante: <b>${escaparHTML(d.comprobante)}</b>`,
+      html: `Vigente del <b>${fmt(d.inicio)}</b> al <b>${fmt(d.vencimiento)}</b><br>Comprobante: <b>${escaparHTML(d.comprobante)}</b>`
+        + (d.referencia ? `<br><small class="text-muted">Pago en línea · ref. ${escaparHTML(d.referencia)}</small>` : ''),
       showCancelButton: true, confirmButtonText: 'Imprimir comprobante', cancelButtonText: 'Cerrar'
     });
     if (r.isConfirmed) imprimirComprobante(d.pago_id);
@@ -407,6 +427,11 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!buscar) return;
   buscar.addEventListener('input', (e) => { pintarClientesRenovar(e.target.value); actualizarResumenRenovar(); });
   document.getElementById('renovar_cliente').addEventListener('change', actualizarResumenRenovar);
+  document.getElementById('renovar_metodo').addEventListener('change', (e) => {
+    document.getElementById('renovar_metodo_ayuda').textContent = e.target.value === 'EnLinea'
+      ? 'Se abrirá el formulario de pago; la membresía se crea solo si el cobro se aprueba.'
+      : 'Cobro presencial en recepción: el pago queda registrado como pagado.';
+  });
   document.getElementById('renovar_plan').addEventListener('change', actualizarResumenRenovar);
   document.getElementById('formRenovar').addEventListener('submit', confirmarRenovacion);
 

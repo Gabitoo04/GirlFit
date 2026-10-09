@@ -96,7 +96,10 @@ class PagoService {
         await sequelize.query('UPDATE productos SET stock = stock + ? WHERE id = ?', { replacements: [d.cantidad, d.producto_id], transaction: t });
       }
 
-      return { pago, membresiaCancelada, stockDevuelto: detalles };
+      // Cobrado en línea: devolver el dinero en la pasarela (si falla, no se anula nada)
+      const reembolso = await require('./pagoOnlineService').reembolsarPago(pago, t);
+
+      return { pago, membresiaCancelada, stockDevuelto: detalles, reembolso };
     });
   }
 }

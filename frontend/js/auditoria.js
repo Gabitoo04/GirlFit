@@ -11,8 +11,9 @@ let pagosCargados = false;
 const COLOR_ACCION = {
   LOGIN: 'bg-info text-dark', LOGOUT: 'bg-secondary', LOGIN_FALLIDO: 'bg-warning text-dark', BLOQUEO: 'bg-danger',
   CREACION: 'bg-success', MODIFICACION: 'bg-primary', ELIMINACION: 'bg-danger', ANULACION: 'bg-danger',
-  VENTA_TIENDA: 'bg-success', RECUPERACION: 'bg-warning text-dark'
+  VENTA_TIENDA: 'bg-success', RECUPERACION: 'bg-warning text-dark', PAGO_EN_LINEA: 'bg-dark', CONGELAMIENTO: 'bg-info text-dark'
 };
+const COLOR_TX = { Aprobado: 'bg-success', Rechazado: 'bg-danger', Reembolsado: 'bg-warning text-dark' };
 const COLOR_ESTADO = { Pagado: 'bg-success', Pendiente: 'bg-warning text-dark', Anulado: 'bg-danger' };
 
 const soles = (n) => 'S/ ' + Number(n || 0).toFixed(2);
@@ -127,6 +128,7 @@ const FILTROS_PAGOS = { desde: 'pag_desde', hasta: 'pag_hasta', estado: 'pag_est
 
 async function cargarPagos() {
   pagosCargados = true;
+  cargarTransacciones();
   const tbody = document.getElementById('tabla-pagos-auditoria');
   tbody.innerHTML = '<tr><td colspan="10" class="text-center py-4"><i class="fas fa-spinner fa-spin"></i></td></tr>';
   try {
@@ -160,7 +162,8 @@ async function cargarPagos() {
           <td><strong>${escaparHTML(p.cliente)}</strong><div class="small text-muted">${escaparHTML(p.documento || 'S/D')}</div></td>
           <td>${escaparHTML(p.tipo)}</td>
           <td>${escaparHTML(p.concepto)}</td>
-          <td>${escaparHTML(p.metodo_pago || '-')}</td>
+          <td>${escaparHTML(p.metodo_pago || '-')}${p.canal === 'En línea'
+            ? ` <span class="badge bg-dark">En línea</span><div><button class="btn btn-link btn-sm p-0" onclick="verificarPago(${Number(p.id)})"><i class="fas fa-check-double"></i> Verificar</button></div>` : ''}</td>
           <td class="text-end fw-bold" ${p.estado === 'Anulado' ? 'style="text-decoration: line-through;"' : ''}>${soles(p.monto)}</td>
           <td><span class="badge ${COLOR_ESTADO[p.estado] || 'bg-secondary'}">${escaparHTML(p.estado)}</span></td>
           <td>${p.registrado_por ? escaparHTML(p.registrado_por) : '<span class="text-muted small">Sin registro</span>'}</td>
@@ -172,6 +175,55 @@ async function cargarPagos() {
     tbody.innerHTML = `<tr><td colspan="10" class="text-center text-danger py-4">${escaparHTML(e.message)}</td></tr>`;
   }
 }
+
+// Intentos de cobro en línea (incluye rechazados y reembolsados, que no siempre generan un pago)
+async function cargarTransacciones() {
+  const tbody = document.getElementById('tabla-transacciones');
+  try {
+    const res = await fetch('/api/auditoria/transacciones?' + parametros({ desde: 'pag_desde', hasta: 'pag_hasta' }));
+    const filas = await res.json();
+    if (!res.ok) throw new Error(filas.error || 'No se pudieron cargar los cobros en línea');
+    tbody.innerHTML = !filas.length
+      ? '<tr><td colspan="8" class="text-center text-muted py-3">Sin cobros en línea en ese rango</td></tr>'
+      : filas.map(t => `
+        <tr>
+          <td class="text-nowrap">${fechaHora(t.creado_en)}</td>
+          <td>${escaparHTML(t.concepto)}${t.modo_prueba ? ' <span class="badge bg-warning text-dark">PRUEBA</span>' : ''}</td>
+          <td class="text-nowrap">${escaparHTML(t.tarjeta_marca || t.metodo)} •••• ${escaparHTML(t.tarjeta_ultimos4 || '')}</td>
+          <td class="text-end fw-bold">${soles(t.monto)}</td>
+          <td><span class="badge ${COLOR_TX[t.estado] || 'bg-secondary'}">${escaparHTML(t.estado)}</span></td>
+          <td class="small">${escaparHTML(t.mensaje || '')}<div class="text-muted">${escaparHTML(t.referencia || '')}</div></td>
+          <td class="text-nowrap">${escaparHTML(t.comprobante || '-')}</td>
+          <td>${escaparHTML(t.usuario || '-')}</td>
+        </tr>`).join('');
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-3">${escaparHTML(e.message)}</td></tr>`;
+  }
+}
+
+window.verificarPago = async function(id) {
+  Swal.fire({ title: 'Consultando la pasarela...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+  try {
+    const res = await fetch(`/api/auditoria/pagos/${id}/verificar`);
+    const v = await res.json();
+    if (!res.ok) throw new Error(v.error || 'No se pudo verificar');
+    if (!v.aplica) return Swal.fire('Pago presencial', v.mensaje, 'info');
+    const pas = v.pasarela || {};
+    Swal.fire({
+      icon: v.coincide ? 'success' : 'warning',
+      title: v.coincide ? 'Coincide con la pasarela' : 'Hay diferencias',
+      html: `<table class="table table-sm text-start mb-2">
+          <tr><th></th><th>Sistema</th><th>Pasarela${pas.modo_prueba ? ' (prueba)' : ''}</th></tr>
+          <tr><td>Monto</td><td>${v.sistema ? soles(v.sistema.monto) : '-'}</td><td>${pas.monto !== undefined ? soles(pas.monto) : '-'}</td></tr>
+          <tr><td>Estado</td><td>${escaparHTML(v.sistema ? (v.sistema.estado === 'Cancelado' ? 'Anulado' : v.sistema.estado) : '-')}</td><td>${escaparHTML(pas.estado || 'No encontrado')}</td></tr>
+        </table>
+        <div class="small text-muted">Referencia: ${escaparHTML(pas.referencia || '-')}</div>
+        ${v.problemas && v.problemas.length ? `<ul class="text-start text-danger small mt-2">${v.problemas.map(p => `<li>${escaparHTML(p)}</li>`).join('')}</ul>` : ''}`
+    });
+  } catch (e) {
+    Swal.fire('Error', e.message, 'error');
+  }
+};
 
 // ---------------- INICIO ----------------
 document.addEventListener('DOMContentLoaded', () => {

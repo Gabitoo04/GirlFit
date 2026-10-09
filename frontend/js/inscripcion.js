@@ -253,6 +253,23 @@ async function procesarInscripcion(e) {
         return;
     }
 
+    if (datosRegistro.metodo_pago === 'EnLinea') {
+        // Se cobra primero por la pasarela; la clienta se registra solo si el pago se aprueba
+        const { metodo_pago, monto_pago, ...cuerpo } = datosRegistro;
+        const r = await PagoOnline.pagar({
+            url: '/api/inscripcion/online', cuerpo,
+            monto: monto_pago, concepto: `Inscripción ${datosRegistro.membresia_tipo} · ${datosRegistro.nombre}`
+        });
+        if (!r) return;
+        if (r.ok) {
+            Swal.fire({ icon: 'success', title: '¡Inscripción Exitosa!', html: `Pago en línea aprobado.<br><small class="text-muted">Ref. ${escaparHTML(r.datos.referencia || '')}</small>` })
+                .then(() => { window.location.href = 'clientes'; });
+        } else if (!r.mostrado) {
+            Swal.fire('Error', r.datos.error || 'No se pudo completar la inscripción', 'error');
+        }
+        return;
+    }
+
     Swal.fire({
         title: 'Procesando...',
         text: 'Inscribiendo cliente y generando pagos...',

@@ -182,6 +182,19 @@
           </div>
           <small class="text-muted d-block mt-2">Los pagos registrados antes de activar la auditoría aparecen como "Sin registro" en la columna "Registró".</small>
         </div>
+
+        <div class="table-container mt-3">
+          <h6 class="fw-bold mb-2"><i class="fas fa-globe me-2"></i>Cobros en línea (pasarela)</h6>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0 aud-tabla">
+              <thead class="table-active">
+                <tr><th>Fecha</th><th>Concepto</th><th>Medio</th><th class="text-end">Monto</th><th>Resultado</th><th>Respuesta / referencia</th><th>NV</th><th>Usuario</th></tr>
+              </thead>
+              <tbody id="tabla-transacciones"><tr><td colspan="8" class="text-center py-3">Cargando...</td></tr></tbody>
+            </table>
+          </div>
+          <small class="text-muted d-block mt-2">Cada intento queda registrado, también los rechazados. "Reembolsado" = anulado o devuelto automáticamente porque no se pudo registrar.</small>
+        </div>
       </div>
     </div>
   </div>

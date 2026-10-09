@@ -93,6 +93,7 @@ app.use('/api/bitacora', requireOpcion('dashboard'), bitacoraRoutes);
 app.use('/api/auditoria', requireOpcion('auditoria'), require('./routes/auditoriaRoutes'));
 app.use('/api/reportes', requireOpcion('reportes'), require('./routes/reportesRoutes'));
 app.use('/api/caja', requireOpcion('caja'), require('./routes/cajaRoutes'));
+app.use('/api/pasarela', requireOpcion('inscripcion', 'pagos', 'membresias'), require('./routes/pasarelaRoutes'));
 // Huella de CLIENTES para asistencia (el login biométrico del staff se eliminó)
 const webauthnClientesRoutes = require('./routes/webauthnClientesRoutes');
 app.use('/api/webauthn/clientes', webauthnClientesRoutes);

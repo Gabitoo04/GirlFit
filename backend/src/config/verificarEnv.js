@@ -12,8 +12,7 @@ const OBLIGATORIAS = [
 
 const OPCIONALES = [
   { nombres: ['GMAIL_USER', 'GMAIL_APP_PASSWORD'], funcion: 'correos (bienvenida, recuperación de contraseña, alertas)' },
-  { nombres: ['DECOLECTA_TOKEN'], funcion: 'autocompletar nombre por DNI en Inscripción' },
-  { nombres: ['CULQI_PUBLIC_KEY', 'CULQI_SECRET_KEY'], funcion: 'cobros online con Culqi' }
+  { nombres: ['DECOLECTA_TOKEN'], funcion: 'autocompletar nombre por DNI en Inscripción' }
 ];
 
 function verificarEnv() {
