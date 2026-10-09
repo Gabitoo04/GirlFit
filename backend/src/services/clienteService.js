@@ -47,6 +47,8 @@ class ClienteService {
     const existe = await clienteRepository.findByDocumentoOrCorreo(payload.documento, payload.correo, parseInt(id));
     if (existe) throw new AppError('El DNI o el correo ya pertenece a otra clienta.');
 
+    const previo = await clienteRepository.findById(id);
+    if (previo && (previo.correo || null) !== (payload.correo || null)) payload.correo_verificado = false;
     const actualizado = await clienteRepository.update(id, payload);
     if (!actualizado) throw new AppError('Clienta no encontrada.', 404);
     

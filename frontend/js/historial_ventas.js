@@ -201,7 +201,8 @@ async function cargarPedidosWeb() {
     if (!res.ok) throw new Error(pedidos.error || 'No se pudieron cargar los pedidos web');
     bloque.classList.toggle('d-none', pedidos.length === 0);
     const pendientes = pedidos.filter(p => p.entrega === 'Por recoger').length;
-    document.getElementById('pedidos-pendientes-badge').textContent = pendientes ? `${pendientes} por recoger` : '';
+    const atrasados = pedidos.filter(p => p.entrega === 'Por recoger' && p.dias >= 7).length;
+    document.getElementById('pedidos-pendientes-badge').textContent = pendientes ? `${pendientes} por recoger${atrasados ? ` · ${atrasados} con más de 7 días` : ''}` : '';
     tbody.innerHTML = pedidos.map(p => `
       <tr>
         <td class="text-nowrap">${new Date(p.fecha_venta).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })}</td>
@@ -210,7 +211,9 @@ async function cargarPedidosWeb() {
         <td class="small">${escaparHTML(p.productos || '')}</td>
         <td class="text-end fw-bold">S/ ${Number(p.total).toFixed(2)}</td>
         <td>${p.entrega === 'Por recoger'
-          ? '<span class="badge bg-warning text-dark">Por recoger</span>'
+          ? (p.dias >= 7
+              ? `<span class="badge bg-danger">Sin recoger hace ${p.dias} días</span><div class="small text-danger">Llámala o anula el pago en Pagos (se reembolsa)</div>`
+              : `<span class="badge bg-warning text-dark">Por recoger</span><div class="small text-muted">${p.dias ? 'hace ' + p.dias + ' día(s)' : 'hoy'}${p.recordatorio_en ? ' · recordatorio enviado' : ''}</div>`)
           : `<span class="badge bg-success">Entregado</span><div class="small text-muted">${escaparHTML(p.entregado_por || '')}</div>`}</td>
         <td>${p.entrega === 'Por recoger' ? `<button class="btn btn-sm btn-gym fw-bold" onclick="entregarPedido(${Number(p.id)})"><i class="fas fa-hand-holding me-1"></i>Entregar</button>` : ''}</td>
       </tr>`).join('');

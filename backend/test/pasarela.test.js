@@ -15,6 +15,14 @@ async function token(numero = '4111111111111111') {
   assert.equal(r.status, 200, JSON.stringify(r.datos));
   return r.datos.token;
 }
+// Verifica un correo con el código fijo de pruebas y devuelve el token
+async function verificar(correo) {
+  const e = await web.post('/api/publico/correo/codigo', { correo });
+  assert.equal(e.status, 200, JSON.stringify(e.datos));
+  const v = await web.post('/api/publico/correo/verificar', { correo, codigo: '123456' });
+  assert.equal(v.status, 200, JSON.stringify(v.datos));
+  return v.datos.verificacion;
+}
 const transacciones = async (k) => (await ctx.pool.query('SELECT * FROM transacciones_pasarela WHERE clave_idempotencia = ?', [k]))[0];
 async function socia({ conMembresia = false } = {}) {
   const c = await ctx.crearClienta({ conMembresia });
@@ -68,6 +76,7 @@ describe('Inscripción web', () => {
   it('cobra el precio del catálogo y crea clienta + membresía + pago "En línea" (Página web)', async () => {
     const k = clave();
     const d = datos();
+    d.verificacion = await verificar(d.correo);
     const r = await web.post('/api/publico/inscripcion', { ...d, token: await token(), clave: k, monto: 1 });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
     assert.match(r.datos.comprobante, /^NV-/);
@@ -100,8 +109,17 @@ describe('Inscripción web', () => {
     assert.equal((await web.post('/api/publico/inscripcion', { ...datos(), correo: 'malo@x', token: 'x', clave: clave() })).status, 400);
   });
 
+  it('sin verificar el correo no se cobra', async () => {
+    const k = clave();
+    const r = await web.post('/api/publico/inscripcion', { ...datos(), token: await token(), clave: k });
+    assert.equal(r.status, 403);
+    assert.equal(r.datos.requiere_verificacion, true);
+    assert.equal((await transacciones(k)).length, 0);
+  });
+
   it('tarjeta rechazada: 402 y no crea nada', async () => {
     const d = datos();
+    d.verificacion = await verificar(d.correo);
     const r = await web.post('/api/publico/inscripcion', { ...d, token: await token('4000020000000000'), clave: clave() });
     assert.equal(r.status, 402);
     const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) n FROM clientes WHERE documento = ?', [d.documento]);
@@ -156,7 +174,7 @@ describe('Tienda web', () => {
   it('visitante nueva: se registra, paga, descuenta stock y queda "Por recoger"; recepción entrega', async () => {
     const d = { documento: dniNuevo(), nombre: 'Compradora Web', telefono: '923456789', correo: `compra${Date.now()}@gmail.com` };
     const [[antes]] = await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [producto.id]);
-    const r = await web.post('/api/publico/pedido', { ...d, carrito: [{ id: producto.id, cantidad: 2, precio: 0.01 }], token: await token(), clave: clave() });
+    const r = await web.post('/api/publico/pedido', { ...d, verificacion: await verificar(d.correo), carrito: [{ id: producto.id, cantidad: 2, precio: 0.01 }], token: await token(), clave: clave() });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
     assert.equal(r.datos.monto, Number(producto.precio) * 2);
     const [[tras]] = await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [producto.id]);
@@ -174,9 +192,9 @@ describe('Tienda web', () => {
   it('socia existente: debe coincidir su celular o correo', async () => {
     const s = await socia();
     const carrito = [{ id: producto.id, cantidad: 1 }];
-    const mal = await web.post('/api/publico/pedido', { documento: s.dni, nombre: 'Otra Persona', telefono: '934567890', correo: 'otra@gmail.com', carrito, token: await token(), clave: clave() });
+    const mal = await web.post('/api/publico/pedido', { documento: s.dni, nombre: 'Otra Persona', telefono: '934567890', correo: 'otra@gmail.com', verificacion: await verificar('otra@gmail.com'), carrito, token: await token(), clave: clave() });
     assert.equal(mal.status, 404);
-    const ok = await web.post('/api/publico/pedido', { documento: s.dni, nombre: 'Clienta Prueba', telefono: s.celular, correo: 'cualquiera@gmail.com', carrito, token: await token(), clave: clave() });
+    const ok = await web.post('/api/publico/pedido', { documento: s.dni, nombre: 'Clienta Prueba', telefono: s.celular, correo: s.correo, verificacion: await verificar(s.correo), carrito, token: await token(), clave: clave() });
     assert.equal(ok.status, 200, JSON.stringify(ok.datos));
   });
 
@@ -184,7 +202,7 @@ describe('Tienda web', () => {
     const d = { documento: dniNuevo(), nombre: 'Sin Stock', telefono: '945678901', correo: `sinstock${Date.now()}@gmail.com` };
     const [[p]] = await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [producto.id]);
     const k = clave();
-    assert.equal((await web.post('/api/publico/pedido', { ...d, carrito: [{ id: producto.id, cantidad: p.stock + 1 }], token: await token(), clave: k })).status, 400);
+    assert.equal((await web.post('/api/publico/pedido', { ...d, verificacion: await verificar(d.correo), carrito: [{ id: producto.id, cantidad: p.stock + 1 }], token: await token(), clave: k })).status, 400);
     assert.equal((await transacciones(k)).length, 0);
     assert.equal((await web.post('/api/publico/pedido', { ...d, carrito: [], token: 'x', clave: clave() })).status, 400);
   });
@@ -193,7 +211,7 @@ describe('Tienda web', () => {
     const d = { documento: dniNuevo(), nombre: 'Devuelve Pedido', telefono: '956789012', correo: `devuelve${Date.now()}@gmail.com` };
     const [[antes]] = await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [producto.id]);
     const k = clave();
-    const r = await web.post('/api/publico/pedido', { ...d, carrito: [{ id: producto.id, cantidad: 1 }], token: await token(), clave: k });
+    const r = await web.post('/api/publico/pedido', { ...d, verificacion: await verificar(d.correo), carrito: [{ id: producto.id, cantidad: 1 }], token: await token(), clave: k });
     const [tx] = await transacciones(k);
     const a = await admin.post(`/api/pagos/${tx.pago_id}/anular`, { motivo: 'Pedido no recogido' });
     assert.equal(a.datos.reembolsado, true);

@@ -49,6 +49,10 @@ router.post('/pasarela/tokenizar', limiteFallos, (req, res, next) => {
 });
 
 router.post('/socia', limiteFallos, responder((req) => web.consultarSocia(req.body || {})));
+// Verificación de correo (código de 6 dígitos) antes de inscribirse o comprar
+const verificacion = require('../services/verificacionCorreoService');
+router.post('/correo/codigo', limiteFallos, responder((req) => verificacion.solicitar((req.body || {}).correo, req.ip)));
+router.post('/correo/verificar', limiteFallos, responder((req) => verificacion.verificar((req.body || {}).correo, (req.body || {}).codigo)));
 router.post('/inscripcion', limiteFallos, limiteCobros, responder((req) => web.inscribir(req.body || {}, req.ip)));
 router.post('/renovacion', limiteFallos, limiteCobros, responder((req) => web.renovar(req.body || {})));
 router.post('/pedido', limiteFallos, limiteCobros, responder((req) => web.comprar(req.body || {})));

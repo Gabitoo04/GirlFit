@@ -85,7 +85,7 @@ class VentaRepository {
   // Pedidos de la página web pendientes de entrega (y los entregados en los últimos 7 días)
   async pedidosWeb() {
     return await sequelize.query(
-      `SELECT v.id, v.fecha_venta, v.total, v.entrega, v.entregado_en, p.comprobante, p.estado AS estado_pago,
+      `SELECT v.id, v.fecha_venta, v.total, v.entrega, v.entregado_en, v.recordatorio_en, DATEDIFF(NOW(), v.fecha_venta) AS dias, p.id AS pago_id, p.comprobante, p.estado AS estado_pago,
               c.nombre AS cliente, c.documento, c.telefono, u.nombre AS entregado_por,
               (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' × ', pr.nombre) SEPARATOR ', ') FROM ventas_detalle d JOIN productos pr ON pr.id = d.producto_id WHERE d.venta_id = v.id) AS productos
        FROM ventas v JOIN pagos p ON p.id = v.pago_id JOIN clientes c ON c.id = v.cliente_id

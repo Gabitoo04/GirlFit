@@ -27,11 +27,43 @@ const cerrarCongelamientosTerminados = () => ejecutar('congelamientos terminados
 const limpiarCodigosRecuperacion = () => ejecutar('códigos de recuperación antiguos eliminados',
   'DELETE FROM codigos_recuperacion WHERE (usado = 1 OR expira_en < NOW()) AND creado_en < NOW() - INTERVAL 7 DAY');
 
+// Códigos de verificación de correo vencidos (más de 2 días)
+const limpiarVerificacionesCorreo = () => ejecutar('verificaciones de correo antiguas eliminadas',
+  'DELETE FROM verificaciones_correo WHERE creado_en < NOW() - INTERVAL 2 DAY');
+
+// Pedidos web pagados que no se recogen en 3 días: un recordatorio por correo (una sola vez)
+const DIAS_RECORDATORIO_PEDIDO = 3;
+async function recordarPedidosSinRecoger() {
+  if (String(process.env.AVISOS_AUTOMATICOS || 'true').toLowerCase() === 'false') return 0;
+  try {
+    const [pendientes] = await pool.query(
+      `SELECT v.id, p.comprobante, c.nombre, c.correo, DATEDIFF(NOW(), v.fecha_venta) AS dias,
+              (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' × ', pr.nombre) SEPARATOR ', ') FROM ventas_detalle d JOIN productos pr ON pr.id = d.producto_id WHERE d.venta_id = v.id) AS productos
+       FROM ventas v JOIN pagos p ON p.id = v.pago_id JOIN clientes c ON c.id = v.cliente_id
+       WHERE v.entrega = 'Por recoger' AND p.estado = 'Pagado' AND v.recordatorio_en IS NULL
+         AND c.correo IS NOT NULL AND v.fecha_venta <= NOW() - INTERVAL ? DAY`, [DIAS_RECORDATORIO_PEDIDO]);
+    let enviados = 0;
+    for (const p of pendientes) {
+      if (await require('./correosService').recordatorioPedido(p)) {
+        await pool.query('UPDATE ventas SET recordatorio_en = NOW() WHERE id = ?', [p.id]);
+        enviados++;
+      }
+    }
+    if (enviados) console.log(`[tareas] recordatorios de pedidos sin recoger: ${enviados}`);
+    return enviados;
+  } catch (e) {
+    console.error('[tareas] Error en recordatorios de pedidos:', e.message);
+    return 0;
+  }
+}
+
 async function cadaHora() {
   await marcarMembresiasVencidas();
   await cerrarCongelamientosTerminados();
   await limpiarCodigosRecuperacion();
+  await limpiarVerificacionesCorreo();
   await require('./avisosService').procesarAvisosAutomaticos();
+  await recordarPedidosSinRecoger();
 }
 
 function iniciarTareas() {
@@ -40,4 +72,4 @@ function iniciarTareas() {
   t.unref(); // no impide que el proceso termine
 }
 
-module.exports = { iniciarTareas, marcarMembresiasVencidas, cerrarCongelamientosTerminados, limpiarCodigosRecuperacion };
+module.exports = { iniciarTareas, marcarMembresiasVencidas, cerrarCongelamientosTerminados, limpiarCodigosRecuperacion, recordarPedidosSinRecoger };
