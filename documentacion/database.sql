@@ -140,6 +140,8 @@ CREATE TABLE `clientes` (
   `telefono` varchar(20) DEFAULT NULL,
   `correo` varchar(150) DEFAULT NULL,
   `direccion` varchar(255) DEFAULT NULL,
+  `fecha_nacimiento` date DEFAULT NULL,
+  `consentimiento_biometrico` tinyint(1) NOT NULL DEFAULT 0,
   `estado` enum('Activo','Inactivo','Eliminado') DEFAULT 'Activo',
   `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
@@ -218,6 +220,35 @@ CREATE TABLE `congelamientos` (
   CONSTRAINT `fk_congelamientos_membresia` FOREIGN KEY (`membresia_id`) REFERENCES `clientes_membresias` (`id`),
   CONSTRAINT `fk_congelamientos_registrado` FOREIGN KEY (`registrado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_congelamientos_terminado` FOREIGN KEY (`terminado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `consentimientos_biometricos`
+--
+
+DROP TABLE IF EXISTS `consentimientos_biometricos`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `consentimientos_biometricos` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `cliente_id` int(11) NOT NULL,
+  `accion` enum('Otorgado','Revocado') NOT NULL,
+  `version_texto` varchar(20) NOT NULL,
+  `es_menor` tinyint(1) NOT NULL DEFAULT 0,
+  `edad` tinyint(3) unsigned DEFAULT NULL,
+  `apoderado_nombre` varchar(150) DEFAULT NULL,
+  `apoderado_documento` varchar(20) DEFAULT NULL,
+  `apoderado_parentesco` varchar(40) DEFAULT NULL,
+  `motivo` varchar(255) DEFAULT NULL,
+  `registrado_por` int(11) DEFAULT NULL,
+  `ip` varchar(45) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_consentimientos_cliente` (`cliente_id`,`id`),
+  KEY `fk_consentimientos_usuario` (`registrado_por`),
+  CONSTRAINT `fk_consentimientos_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_consentimientos_usuario` FOREIGN KEY (`registrado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

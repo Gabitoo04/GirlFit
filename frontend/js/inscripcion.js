@@ -23,7 +23,13 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 2. Configurar formulario
+    // 2. Consentimiento biométrico y menores de edad
+    ['fecha_nacimiento', 'consentimiento_biometrico'].forEach(id =>
+        document.getElementById(id).addEventListener('change', actualizarConsentimiento));
+    document.getElementById('ver-texto-consentimiento').addEventListener('click', (e) => { e.preventDefault(); mostrarTextoConsentimiento(); });
+    actualizarConsentimiento();
+
+    // 3. Configurar formulario
     const form = document.getElementById('formInscripcion');
     if (form) form.addEventListener('submit', procesarInscripcion);
 });
@@ -100,7 +106,69 @@ window.actualizarPrecioMembresia = function() {
 // ====== BIOMETRÍA FACIAL (motor del servidor, ver js/escaneoFacial.js) ======
 let controlEscaneo = null;
 
+// ==== CONSENTIMIENTO BIOMÉTRICO (Ley 29733) ====
+const MAYORIA_EDAD = 18;
+let _textoConsentimiento = null;
+
+// Edad en años cumplidos (sin new Date('AAAA-MM-DD'), que se desfasa por zona horaria)
+function edadDesde(fecha) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) return null;
+    const [a, m, d] = fecha.split('-').map(Number);
+    const h = new Date();
+    return h.getFullYear() - a - ((h.getMonth() + 1 < m || (h.getMonth() + 1 === m && h.getDate() < d)) ? 1 : 0);
+}
+
+function actualizarConsentimiento() {
+    const edad = edadDesde(document.getElementById('fecha_nacimiento').value);
+    const acepta = document.getElementById('consentimiento_biometrico').checked;
+    document.getElementById('edad_texto').innerText = edad === null ? '' : (edad < 0 ? 'Fecha inválida' : `${edad} años${edad < MAYORIA_EDAD ? ' · menor de edad' : ''}`);
+    const menor = edad !== null && edad >= 0 && edad < MAYORIA_EDAD;
+    document.getElementById('bloque-apoderado').classList.toggle('d-none', !(acepta && menor));
+    if (menor) document.getElementById('aviso-menor').innerHTML = `<i class="fas fa-child"></i> Menor de edad (${edad} años): la autorización la da su <b>padre, madre o tutor legal</b>, que debe estar presente.`;
+    document.querySelectorAll('.btn-biometria').forEach(b => { b.disabled = !acepta; });
+    // Si retira la autorización, se descarta lo capturado
+    if (!acepta && (faceDescriptors.length || huellaCapturada)) {
+        faceDescriptors = []; huellaCapturada = false;
+        if (typeof cerrarRegistroFacialSplit === 'function') cerrarRegistroFacialSplit();
+        Swal.fire('Biometría descartada', 'Sin autorización no se guardan el rostro ni la huella.', 'info');
+    }
+}
+
+async function mostrarTextoConsentimiento() {
+    try {
+        if (!_textoConsentimiento) {
+            const res = await fetch('/api/clientes/consentimiento/texto');
+            _textoConsentimiento = await res.json();
+            if (!res.ok) throw new Error(_textoConsentimiento.error || 'No se pudo cargar el texto');
+        }
+        const t = _textoConsentimiento;
+        Swal.fire({
+            title: 'Autorización de datos biométricos',
+            html: `<div class="text-start small">${t.texto.map(p => `<p>${escaparHTML(p)}</p>`).join('')}<p class="text-muted">${escaparHTML(t.texto_menor)}</p><p class="text-muted mb-0">Versión ${escaparHTML(t.version)}</p></div>`,
+            confirmButtonText: 'Entendido'
+        });
+    } catch (e) {
+        _textoConsentimiento = null;
+        Swal.fire('Error', e.message, 'error');
+    }
+}
+
+// Valida en el navegador antes de capturar o enviar (el servidor vuelve a validar)
+function validarConsentimientoLocal() {
+    if (!document.getElementById('consentimiento_biometrico').checked) return 'Marca la autorización de datos biométricos antes de capturar.';
+    const edad = edadDesde(document.getElementById('fecha_nacimiento').value);
+    if (edad === null || edad < 0) return 'Indica una fecha de nacimiento válida (se necesita para saber si es menor de edad).';
+    if (edad < MAYORIA_EDAD) {
+        if (document.getElementById('apoderado_nombre').value.trim().length < 5) return 'Indica el nombre completo del padre, madre o tutor.';
+        if (!/^[A-Za-z0-9]{8,12}$/.test(document.getElementById('apoderado_documento').value.trim())) return 'Indica el DNI o CE del apoderado.';
+        if (!document.getElementById('apoderado_parentesco').value) return 'Indica el parentesco del apoderado.';
+    }
+    return null;
+}
+
 window.abrirRegistroFacialSplit = async function() {
+    const problema = validarConsentimientoLocal();
+    if (problema) return Swal.fire('Falta la autorización', problema, 'warning');
     document.getElementById('zona-formulario').className = 'col-md-7';
     document.getElementById('zona-biometria').classList.remove('d-none');
 
@@ -194,6 +262,8 @@ window.iniciarEscaneoGuiadoSplit = async function() {
 
 // ==== WEBAUTHN HUELLA (SIMULACIÓN COHERENTE) ====
 window.iniciarRegistroHuella = async function() {
+    const problema = validarConsentimientoLocal();
+    if (problema) return Swal.fire('Falta la autorización', problema, 'warning');
     const res = await Swal.fire({
         title: 'Registrar Huella',
         text: '¿El cliente ha colocado el dedo en el sensor biométrico?',
@@ -236,7 +306,12 @@ async function procesarInscripcion(e) {
         monto_pago: document.getElementById('monto_pago').value,
         metodo_pago: document.getElementById('metodo_pago').value,
         patrones_faciales: faceDescriptors, // array de vectores
-        huella_capturada: huellaCapturada // booleano
+        huella_capturada: huellaCapturada, // booleano
+        fecha_nacimiento: document.getElementById('fecha_nacimiento').value,
+        acepta: document.getElementById('consentimiento_biometrico').checked,
+        apoderado_nombre: document.getElementById('apoderado_nombre').value.trim(),
+        apoderado_documento: document.getElementById('apoderado_documento').value.trim(),
+        apoderado_parentesco: document.getElementById('apoderado_parentesco').value
     };
 
     if (!datosRegistro.documento || !datosRegistro.nombre || !datosRegistro.membresia_tipo || !datosRegistro.metodo_pago) {
@@ -245,12 +320,17 @@ async function procesarInscripcion(e) {
     }
 
     if (faceDescriptors.length === 0 && !huellaCapturada) {
-        Swal.fire({
-            icon: 'error',
-            title: 'Biometría Requerida',
-            text: 'Debes registrar al menos el Rostro o la Huella del cliente para continuar.'
+        // La biometría es voluntaria (Ley 29733): se puede inscribir sin ella
+        const sinBio = await Swal.fire({
+            icon: 'question',
+            title: 'Inscribir sin biometría',
+            text: 'No se registró rostro ni huella. Su asistencia se marcará manualmente en "Asistencias". ¿Continuar?',
+            showCancelButton: true, confirmButtonText: 'Sí, continuar', cancelButtonText: 'Volver'
         });
-        return;
+        if (!sinBio.isConfirmed) return;
+    } else {
+        const problema = validarConsentimientoLocal();
+        if (problema) return Swal.fire('Falta la autorización', problema, 'warning');
     }
 
     if (datosRegistro.metodo_pago === 'EnLinea') {

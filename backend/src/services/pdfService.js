@@ -64,7 +64,8 @@ class PdfService {
    * Genera el PDF de Declaración de Responsabilidad
    * Retorna un Buffer
    */
-  async generarDeclaracionResponsabilidad(nombreCliente, documento) {
+  // consentido: resultado de consentimientoService.validarDatos (null si no registró biometría)
+  async generarDeclaracionResponsabilidad(nombreCliente, documento, consentido = null) {
     return new Promise((resolve, reject) => {
       try {
         const doc = new PDFDocument({ margin: 50 });
@@ -105,13 +106,32 @@ class PdfService {
           `Me comprometo a seguir las instrucciones de las entrenadoras y a usar los equipos con precaución para garantizar mi integridad física y la de las demás socias en el local.`,
           { align: 'justify' }
         );
+
+        if (consentido) {
+          const { TEXTO, TEXTO_MENOR, VERSION } = require('./consentimientoService');
+          doc.moveDown();
+          doc.fontSize(11).font('Helvetica-Bold').text('AUTORIZACIÓN PARA EL TRATAMIENTO DE DATOS BIOMÉTRICOS', { align: 'center' });
+          doc.moveDown(0.5);
+          doc.fontSize(10).font('Helvetica');
+          for (const parrafo of TEXTO) { doc.text(parrafo, { align: 'justify' }); doc.moveDown(0.4); }
+          if (consentido.esMenor) {
+            const a = consentido.apoderado;
+            doc.text(`${TEXTO_MENOR} Otorgado por: ${a.nombre}, DNI ${a.documento} (${a.parentesco}). Edad de la menor: ${consentido.edad} años.`, { align: 'justify' });
+          }
+          doc.fontSize(8).fillColor('#666666').text(`Versión del texto: ${VERSION}`, { align: 'right' }).fillColor('black');
+        }
         doc.moveDown(4);
 
         // Zona de Firma Simulada (Garabato/Sello)
         doc.moveTo(150, doc.y).lineTo(450, doc.y).stroke();
         doc.moveDown();
-        doc.font('Helvetica-Bold').text(nombreCliente, { align: 'center' });
-        doc.font('Helvetica').text(`DNI: ${documento}`, { align: 'center' });
+        if (consentido && consentido.esMenor) {
+          doc.font('Helvetica-Bold').text(consentido.apoderado.nombre, { align: 'center' });
+          doc.font('Helvetica').text(`DNI: ${consentido.apoderado.documento} · ${consentido.apoderado.parentesco} de ${nombreCliente} (DNI ${documento})`, { align: 'center' });
+        } else {
+          doc.font('Helvetica-Bold').text(nombreCliente, { align: 'center' });
+          doc.font('Helvetica').text(`DNI: ${documento}`, { align: 'center' });
+        }
         
         doc.moveDown();
         doc.fontSize(8).text('Firma validada electrónicamente mediante registro biométrico facial/dactilar en sede.', { align: 'center', color: '#666666' });

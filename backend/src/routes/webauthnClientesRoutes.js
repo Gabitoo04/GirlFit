@@ -42,6 +42,7 @@ router.post('/register-options', async (req, res, next) => {
 
         const [clientes] = await pool.execute('SELECT * FROM clientes WHERE id = ?', [cliente_id]);
         if (clientes.length === 0) return res.status(404).json({ error: 'Cliente no encontrado' });
+        await require('../services/consentimientoService').exigirVigente(cliente_id); // dato biométrico: requiere consentimiento
         
         const cliente = clientes[0];
 
@@ -175,7 +176,7 @@ router.post('/login-verify', async (req, res, next) => {
             ]);
             
             // Return the identified client
-            const [clientes] = await pool.execute("SELECT nombre FROM clientes WHERE id = ? AND estado <> 'Eliminado'", [cred.cliente_id]);
+            const [clientes] = await pool.execute("SELECT nombre FROM clientes WHERE id = ? AND estado <> 'Eliminado' AND consentimiento_biometrico = 1", [cred.cliente_id]);
             if (clientes.length === 0) return res.status(404).json({ error: 'Cliente no encontrado o eliminado' });
 
             res.json({ success: true, cliente_id: cred.cliente_id, nombre: clientes[0].nombre });
