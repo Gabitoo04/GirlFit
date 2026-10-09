@@ -126,9 +126,12 @@ Orden pensado para que cada fase se apoye en la anterior: primero la base técni
 | 2 — Pasarela | ✅ Mercado Pago (sandbox) y simulador. Los pagos en línea están en la página web: planes (inscripción/renovación) y tienda con recojo en recepción |
 | 3 — Módulos con fallas | ✅ Hecha (18/18 pruebas en BD de prueba) |
 | 4 — Seguridad | ✅ Hecha (16/16 pruebas + escape de HTML) |
-| 5 — Infraestructura | ✅ Hecha (npm test 18/18; falta registrar la tarea programada de respaldos) |
+| 5 — Infraestructura | ✅ Hecha (tarea programada de respaldos registrada el 09/10, diaria 23:30) |
 | 6 — Auditoría | ✅ Hecha (26/26 pruebas + prueba visual en Edge; "Verificar en la pasarela" agregado con la Fase 2) |
 | 7 — Funciones de negocio | ✅ Hecha (39/39 pruebas + prueba visual en Edge) |
+
+## Después del plan (09/10/2026)
+Consentimiento biométrico y menores, validaciones, vista celular, pagos en la página web (planes y tienda), ofertas, verificación de correos, comprobantes por correo, Sedes y Entrenadoras. Ver `documentacion/CAMBIOS_V3.2.md`, `INFORME_TECNICO_2026-10-09.md` y `MANUAL_DE_USO.md`.
 
 ## Fuera de este plan (siguiente versión)
 Comprobantes electrónicos SUNAT, consentimiento biométrico + HTTPS, multi-sede.
