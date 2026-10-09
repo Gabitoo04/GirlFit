@@ -14,6 +14,18 @@ document.addEventListener('DOMContentLoaded', function () {
       const tk = document.getElementById('web-tk');
       if(tk) { tk.href = cfg.tiktok; tk.target = "_blank"; }
     }
+    // Teléfono y correo del pie de página (Gestión de Tienda)
+    document.querySelectorAll('.footer-gf a').forEach(function (a) {
+      if (cfg.telefono && a.querySelector('.bi-whatsapp')) {
+        a.innerHTML = '<i class="bi bi-whatsapp me-2"></i>' + String(cfg.telefono).replace(/[<>&"]/g, '');
+        a.href = cfg.whatsapp || ('tel:' + String(cfg.telefono).replace(/[^\d+]/g, ''));
+        if (cfg.whatsapp) a.target = '_blank';
+      }
+      if (cfg.correo && /^[^\s@<>"]+@[^\s@<>"]+\.[A-Za-z]{2,}$/.test(cfg.correo) && a.querySelector('.bi-envelope')) {
+        a.innerHTML = '<i class="bi bi-envelope me-2"></i>' + cfg.correo;
+        a.href = 'mailto:' + cfg.correo;
+      }
+    });
     if(cfg.facebook) {
       const fb = document.getElementById('web-fb');
       if(fb) { fb.href = cfg.facebook; fb.target = "_blank"; }
@@ -28,20 +40,12 @@ document.addEventListener('DOMContentLoaded', function () {
     { nombre: "Zona funcional", icono: "bi-activity", desc: "Espacio abierto para entrenamiento funcional y crossfit." },
   ];
 
-  const entrenadoras = [
-    { nombre: "Camila Ríos", rol: "Entrenadora de fuerza", desc: "Especialista en powerlifting y ganancia muscular." },
-    { nombre: "Valeria Torres", rol: "Instructora de spinning", desc: "5 años guiando clases de cardio en grupo." },
-    { nombre: "Andrea Salas", rol: "Coach funcional", desc: "Certificada en entrenamiento funcional y movilid\u00EDad." },
-    { nombre: "Gabriela Ponce", rol: "Instructora de yoga", desc: "Enfoque en bienestar, flexibilid\u00EDad y respiración." },
-  ];
+  // Entrenadoras y sedes se administran en el sistema (módulos Entrenadoras y Sedes)
+
 
   // Los planes se cargan del sistema (membresías activas) en compras.js
 
-  const locales = [
-    { nombre: "Girl Fit Miraflores", direccion: "Av. Larco 345, Miraflores", horario: "Lun-Dom 5:00am - 11:00pm", lat: -12.1211, lng: -77.0282 },
-    { nombre: "Girl Fit San Isidro", direccion: "Av. Camino Real 120, San Isidro", horario: "Lun-Dom 5:00am - 11:00pm", lat: -12.0977, lng: -77.0365 },
-    { nombre: "Girl Fit La Molina", direccion: "Av. La Molina 890, La Molina", horario: "Lun-S\u00E1b 6:00am - 10:00pm", lat: -12.0850, lng: -76.9450 },
-  ];
+
 
   /* ============ RENDER: Espacios (solo si existe el contenedor en la página) ============ */
   const espaciosGrid = document.getElementById('espaciosGrid');
@@ -61,31 +65,48 @@ document.addEventListener('DOMContentLoaded', function () {
     }).join('');
   }
 
-  /* ============ RENDER: Entrenadoras ============ */
+  /* ============ RENDER: Entrenadoras (desde el sistema) ============ */
+  const esc = function (t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   const entrenadorasGrid = document.getElementById('entrenadorasGrid');
   if (entrenadorasGrid) {
-    entrenadorasGrid.innerHTML = entrenadoras.map(function (t) {
-      return `
+    fetch('/api/publico/entrenadoras').then(function (r) { return r.json(); }).then(function (lista) {
+      if (!Array.isArray(lista) || !lista.length) { entrenadorasGrid.innerHTML = '<p class="text-center text-muted">Pronto presentaremos a nuestro equipo.</p>'; return; }
+      entrenadorasGrid.innerHTML = lista.map(function (t) {
+        return `
         <div class="col-md-6 col-lg-3">
           <div class="trainer-card">
-            <div class="trainer-photo"><i class="bi bi-person-fill"></i></div>
+            <div class="trainer-photo">${t.foto ? `<img src="${esc(t.foto)}" alt="${esc(t.nombre)}" style="width:100%;height:100%;object-fit:cover;">` : '<i class="bi bi-person-fill"></i>'}</div>
             <div class="trainer-body">
-              <h5>${t.nombre}</h5>
-              <div class="trainer-role">${t.rol}</div>
-              <p>${t.desc}</p>
+              <h5>${esc(t.nombre)}</h5>
+              <div class="trainer-role">${esc(t.especialidad)}</div>
+              <p>${esc(t.descripcion || '')}</p>
+              ${t.sede ? `<small class="text-muted"><i class="bi bi-geo-alt"></i> ${esc(t.sede)}</small>` : ''}
             </div>
           </div>
-        </div>
-      `;
-    }).join('');
+        </div>`;
+      }).join('');
+    }).catch(function () { entrenadorasGrid.innerHTML = '<p class="text-center text-muted">No se pudo cargar el equipo.</p>'; });
   }
 
   /* ============ RENDER: Locales + mapa GPS ============ */
   function urlGoogleMaps(l) {
-    return 'https://www.google.com/maps/dir/?api=1&destination=' + l.lat + ',' + l.lng;
+    return l.lat !== null && l.lat !== undefined
+      ? 'https://www.google.com/maps/dir/?api=1&destination=' + l.lat + ',' + l.lng
+      : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(l.direccion);
   }
 
   const localesGrid = document.getElementById('localesGrid');
+  const mapContainer = document.getElementById('localesMap');
+  if (localesGrid || mapContainer) {
+    fetch('/api/publico/sedes').then(function (r) { return r.json(); }).then(function (sedes) {
+      const locales = (Array.isArray(sedes) ? sedes : []).map(function (x) {
+        return { nombre: esc(x.nombre), direccion: esc(x.direccion), horario: esc(x.horario || ''), telefono: esc(x.telefono || ''), lat: x.latitud, lng: x.longitud };
+      });
+      pintarLocales(locales);
+    }).catch(function () { if (localesGrid) localesGrid.innerHTML = '<p class="text-center text-muted">No se pudieron cargar las sedes.</p>'; });
+  }
+
+  function pintarLocales(locales) {
   if (localesGrid) {
     localesGrid.innerHTML = locales.map(function (l) {
       return `
@@ -94,7 +115,8 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="local-icon"><i class="bi bi-geo-alt-fill"></i></div>
             <h5>${l.nombre}</h5>
             <p><i class="bi bi-signpost-2"></i>${l.direccion}</p>
-            <p><i class="bi bi-clock"></i>${l.horario}</p>
+            ${l.horario ? `<p><i class="bi bi-clock"></i>${l.horario}</p>` : ''}
+            ${l.telefono ? `<p><i class="bi bi-telephone"></i>${l.telefono}</p>` : ''}
             <a class="btn-como-llegar" href="${urlGoogleMaps(l)}" target="_blank" rel="noopener">
               <i class="bi bi-compass"></i> Cómo llegar
             </a>
@@ -104,8 +126,9 @@ document.addEventListener('DOMContentLoaded', function () {
     }).join('');
   }
 
-  const mapContainer = document.getElementById('localesMap');
-  if (mapContainer && typeof L !== 'undefined') {
+  const conMapa = locales.filter(function (l) { return l.lat !== null && l.lat !== undefined; });
+  if (mapContainer && typeof L !== 'undefined' && conMapa.length) {
+    locales = conMapa;
     const centroLat = locales.reduce(function (acc, l) { return acc + l.lat; }, 0) / locales.length;
     const centroLng = locales.reduce(function (acc, l) { return acc + l.lng; }, 0) / locales.length;
 
@@ -133,6 +156,7 @@ document.addEventListener('DOMContentLoaded', function () {
           '<a class="map-popup-link" href="' + urlGoogleMaps(l) + '" target="_blank" rel="noopener">Cómo llegar →</a>'
         );
     });
+  }
   }
 
   /* ============ Cerrar el menú móvil al hacer clic en un link ============ */

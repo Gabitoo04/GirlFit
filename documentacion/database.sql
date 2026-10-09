@@ -275,6 +275,29 @@ CREATE TABLE `credenciales_huella_clientes` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `entrenadoras`
+--
+
+DROP TABLE IF EXISTS `entrenadoras`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `entrenadoras` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(150) NOT NULL,
+  `especialidad` varchar(120) NOT NULL,
+  `descripcion` varchar(500) DEFAULT NULL,
+  `foto` mediumtext DEFAULT NULL,
+  `sede_id` int(11) DEFAULT NULL,
+  `orden` smallint(6) NOT NULL DEFAULT 0,
+  `estado` enum('Activo','Inactivo','Eliminado') NOT NULL DEFAULT 'Activo',
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `fk_entrenadoras_sede` (`sede_id`),
+  CONSTRAINT `fk_entrenadoras_sede` FOREIGN KEY (`sede_id`) REFERENCES `sedes` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `membresias`
 --
 
@@ -440,6 +463,28 @@ CREATE TABLE `rutinas` (
   `grupos_musculares` varchar(300) DEFAULT NULL,
   `ejercicios` text DEFAULT NULL,
   `estado` enum('Activa','Inactiva','Eliminada') NOT NULL DEFAULT 'Activa',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `sedes`
+--
+
+DROP TABLE IF EXISTS `sedes`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `sedes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(120) NOT NULL,
+  `direccion` varchar(255) NOT NULL,
+  `horario` varchar(150) DEFAULT NULL,
+  `telefono` varchar(20) DEFAULT NULL,
+  `latitud` decimal(9,6) DEFAULT NULL,
+  `longitud` decimal(9,6) DEFAULT NULL,
+  `orden` smallint(6) NOT NULL DEFAULT 0,
+  `estado` enum('Activo','Inactivo','Eliminado') NOT NULL DEFAULT 'Activo',
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -649,6 +694,8 @@ INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (14,'C
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (15,'Auditoría','auditoria','fas fa-shield-alt','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (16,'Reportes','reportes','fas fa-chart-line','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (17,'Cierre de Caja','caja','fas fa-cash-register','Activo');
+INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (18,'Sedes','sedes','fas fa-map-marker-alt','Activo');
+INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (19,'Entrenadoras','entrenadoras','fas fa-user-tie','Activo');
 /*!40000 ALTER TABLE `opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -670,6 +717,8 @@ INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,9);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,10);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,11);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,12);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,18);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,19);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (3,3);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (3,4);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (3,5);

@@ -121,6 +121,8 @@ async function cargarConfigWeb() {
             if(document.getElementById('linkInstagram')) document.getElementById('linkInstagram').value = data.instagram || '';
             if(document.getElementById('linkTiktok')) document.getElementById('linkTiktok').value = data.tiktok || '';
             if(document.getElementById('linkFacebook')) document.getElementById('linkFacebook').value = data.facebook || '';
+            if(document.getElementById('contactoTelefono')) document.getElementById('contactoTelefono').value = data.telefono || '';
+            if(document.getElementById('contactoCorreo')) document.getElementById('contactoCorreo').value = data.correo || '';
         }
     } catch (e) { console.error(e); }
 }
@@ -131,7 +133,9 @@ async function guardarConfiguracion(e) {
         whatsapp: document.getElementById('linkWhatsApp')?.value || '',
         instagram: document.getElementById('linkInstagram')?.value || '',
         tiktok: document.getElementById('linkTiktok')?.value || '',
-        facebook: document.getElementById('linkFacebook')?.value || ''
+        facebook: document.getElementById('linkFacebook')?.value || '',
+        telefono: (document.getElementById('contactoTelefono')?.value || '').trim().slice(0, 20),
+        correo: (document.getElementById('contactoCorreo')?.value || '').trim().slice(0, 150)
     };
 
     try {

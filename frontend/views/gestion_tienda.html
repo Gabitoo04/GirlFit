@@ -35,6 +35,8 @@
 
     <a href="perfiles" class=""><i class="fas fa-id-badge me-2"></i> Perfiles</a>
     <a href="gestion_tienda" class="active"><i class="fas fa-store me-2"></i> Gestión de Tienda</a>
+    <a href="sedes" class=""><i class="fas fa-map-marker-alt me-2"></i> Sedes</a>
+    <a href="entrenadoras" class=""><i class="fas fa-user-tie me-2"></i> Entrenadoras</a>
     
     <div class="mt-4 mb-2 ms-4 text-uppercase text-light" style="font-size: 0.70rem; font-weight: 700; letter-spacing: 0.8px;">Ventas y Clientes</div>
     <a href="membresias" class=""><i class="fas fa-id-card me-2"></i> Membresías</a>
@@ -95,6 +97,14 @@
             <p class="text-secondary mb-4">Coloca el link completo (con https://). Si lo dejas vacío, el botón en tu página web no hará nada.</p>
             <div class="row">
               <div class="col-md-6 mb-3">
+                <label class="form-label fw-bold"><i class="fas fa-phone text-success me-2"></i> Teléfono de contacto (pie de la web)</label>
+                <input type="tel" class="form-control" id="contactoTelefono" placeholder="+51 9XX XXX XXX" maxlength="20">
+              </div>
+              <div class="col-md-6 mb-3">
+                <label class="form-label fw-bold"><i class="fas fa-envelope text-danger me-2"></i> Correo de contacto (pie de la web)</label>
+                <input type="email" class="form-control" id="contactoCorreo" data-validar="correo" placeholder="hola@girlfit.com">
+              </div>
+              <div class="col-md-6 mb-3">
                 <label class="form-label fw-bold"><i class="fab fa-whatsapp text-success me-2"></i> Enlace WhatsApp</label>
                 <input type="url" class="form-control" id="linkWhatsApp" placeholder="https://wa.me/...">
               </div>
@@ -118,7 +128,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
 <script src="/js/common.js?v=1791650000000"></script>
-<script src="/js/gestion_tienda.js"></script>
+<script src="/js/gestion_tienda.js?v=1791690000000"></script>
 
 </body>
 </html>
