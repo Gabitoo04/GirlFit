@@ -191,12 +191,31 @@ function renderizarTablaAdmin(data) {
   }).join('');
 }
 
-function renderizarTiendaCliente(data) {
+// Punto de venta para el staff: alterna entre Inventario (tabla) y Tienda (tarjetas + carrito).
+// Antes la tienda solo existía para el perfil "Cliente" (ya no se usa), así que no había forma de vender.
+let modoVenta = false;
+window.alternarModoVenta = function() {
+  modoVenta = !modoVenta;
+  document.getElementById('admin-view').style.display = modoVenta ? 'none' : '';
+  document.getElementById('cliente-view').style.display = modoVenta ? 'block' : 'none';
+  const btnNuevo = document.getElementById('btn-nuevo-prod');
+  if (btnNuevo) btnNuevo.style.display = modoVenta ? 'none' : '';
+  // El historial flotante es de la antigua vista de clientas; el staff usa "Historial Ventas"
+  const btnHistorial = document.querySelector('#cliente-view .cart-btn[onclick="abrirHistorialCompras()"]');
+  if (btnHistorial) btnHistorial.style.display = 'none';
+  document.getElementById('titulo-modulo').textContent = modoVenta ? 'Venta de Productos' : 'Inventario de Productos';
+  document.getElementById('btn-modo-venta').innerHTML = modoVenta
+    ? '<i class="fas fa-boxes me-2"></i> Ver Inventario'
+    : '<i class="fas fa-cash-register me-2"></i> Modo Venta';
+  if (modoVenta) renderizarTiendaCliente(window._productosData || [], true);
+};
+
+function renderizarTiendaCliente(data, todasLasCategorias = false) {
   const grid = document.getElementById('tienda-grid');
   if (!grid) return;
-  
-  // Clientes solo ven Suplementos activos y con stock
-  const disponibles = data.filter(p => p.estado === 'Activo' && p.stock > 0 && p.categoria === 'Suplementos');
+
+  // Activos y con stock (en el punto de venta del staff, todas las categorías)
+  const disponibles = data.filter(p => p.estado === 'Activo' && p.stock > 0 && (todasLasCategorias || p.categoria === 'Suplementos'));
   
   if (disponibles.length === 0) {
     grid.innerHTML = '<div class="col-12 text-center text-muted py-5"><i class="fas fa-box-open fa-3x mb-3"></i><p>No hay productos disponibles por el momento.</p></div>';
@@ -234,7 +253,7 @@ function renderizarTiendaCliente(data) {
 
 window.filtrarProductos = function() {
   const query = document.getElementById('buscador-productos')?.value.toLowerCase() || '';
-  if ((window.userSessionProfile === 'Usuario' || window.userSessionProfile === 'Cliente')) {
+  if (modoVenta || (window.userSessionProfile === 'Usuario' || window.userSessionProfile === 'Cliente')) {
     // Filtrar Grid
     document.querySelectorAll('.p-item').forEach(item => {
       item.style.display = item.getAttribute('data-nombre').includes(query) ? '' : 'none';
