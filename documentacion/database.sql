@@ -47,7 +47,7 @@ CREATE TABLE `asistencias` (
   PRIMARY KEY (`id`),
   KEY `asistencias_ibfk_1` (`cliente_id`),
   CONSTRAINT `asistencias_ibfk_1` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=54 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=56 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -69,12 +69,12 @@ CREATE TABLE `bitacora` (
   `ip` varchar(45) DEFAULT NULL,
   `fecha` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
-  KEY `usuario_id` (`usuario_id`),
   KEY `idx_bitacora_fecha` (`fecha`),
   KEY `idx_bitacora_modulo` (`modulo`,`fecha`),
   KEY `idx_bitacora_entidad` (`entidad`,`entidad_id`),
+  KEY `idx_bitacora_usuario_fecha` (`usuario_id`,`fecha`),
   CONSTRAINT `bitacora_ibfk_1` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=396 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=407 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -140,7 +140,7 @@ CREATE TABLE `codigos_recuperacion` (
   PRIMARY KEY (`id`),
   KEY `usuario_id` (`usuario_id`),
   CONSTRAINT `codigos_recuperacion_ibfk_1` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=25 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=26 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -178,7 +178,7 @@ CREATE TABLE `log_ingresos` (
   PRIMARY KEY (`id`),
   KEY `usuario_id` (`usuario_id`),
   CONSTRAINT `log_ingresos_ibfk_1` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=328 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=331 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -233,6 +233,7 @@ CREATE TABLE `pagos` (
   `estado` enum('Pagado','Pendiente','Cancelado') DEFAULT 'Pagado',
   `comprobante` varchar(100) DEFAULT NULL,
   `fecha_pago` datetime NOT NULL DEFAULT current_timestamp(),
+  `registrado_por` int(11) DEFAULT NULL,
   `anulado_motivo` varchar(255) DEFAULT NULL,
   `anulado_por` int(11) DEFAULT NULL,
   `anulado_en` datetime DEFAULT NULL,
@@ -240,10 +241,13 @@ CREATE TABLE `pagos` (
   KEY `membresia_id` (`membresia_id`),
   KEY `pagos_ibfk_3` (`cliente_id`),
   KEY `fk_pagos_anulado_por` (`anulado_por`),
+  KEY `fk_pagos_registrado_por` (`registrado_por`),
+  KEY `idx_pagos_fecha` (`fecha_pago`),
   CONSTRAINT `fk_pagos_anulado_por` FOREIGN KEY (`anulado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_pagos_registrado_por` FOREIGN KEY (`registrado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
   CONSTRAINT `pagos_ibfk_2` FOREIGN KEY (`membresia_id`) REFERENCES `clientes_membresias` (`id`) ON DELETE SET NULL,
   CONSTRAINT `pagos_ibfk_3` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=46 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=47 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -263,7 +267,7 @@ CREATE TABLE `patrones_faciales` (
   KEY `cliente_id` (`cliente_id`),
   KEY `idx_patrones_modelo` (`modelo`,`cliente_id`),
   CONSTRAINT `patrones_faciales_ibfk_1` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=411 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=416 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -389,7 +393,7 @@ CREATE TABLE `ventas` (
   KEY `fk_ventas_cliente` (`cliente_id`),
   CONSTRAINT `fk_ventas_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`),
   CONSTRAINT `ventas_ibfk_2` FOREIGN KEY (`pago_id`) REFERENCES `pagos` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -411,7 +415,7 @@ CREATE TABLE `ventas_detalle` (
   KEY `ventas_detalle_ibfk_2` (`producto_id`),
   CONSTRAINT `ventas_detalle_ibfk_1` FOREIGN KEY (`venta_id`) REFERENCES `ventas` (`id`) ON DELETE CASCADE,
   CONSTRAINT `ventas_detalle_ibfk_2` FOREIGN KEY (`producto_id`) REFERENCES `productos` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
@@ -461,7 +465,7 @@ UNLOCK TABLES;
 
 LOCK TABLES `opciones` WRITE;
 /*!40000 ALTER TABLE `opciones` DISABLE KEYS */;
-INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (1,'Dashboard','dashboard','fas fa-tachometer-alt','Activo'),(2,'Usuarios','usuarios','fas fa-users','Activo'),(3,'Clientes','clientes','fas fa-user-friends','Activo'),(4,'Inscripción Rápida','inscripcion','fas fa-file-signature','Activo'),(5,'Asistencias','asistencias','fas fa-clipboard-check','Activo'),(6,'Perfiles','perfiles','fas fa-id-badge','Activo'),(7,'Gestión de Tienda','gestion_tienda','fas fa-store','Activo'),(8,'Membresías','membresias','fas fa-id-card','Activo'),(9,'Pagos','pagos','fas fa-money-bill-wave','Activo'),(10,'Historial Ventas','historial_ventas','fas fa-receipt','Activo'),(11,'Productos','productos','fas fa-box','Activo'),(12,'Rutinas','rutinas','fas fa-dumbbell','Activo'),(13,'Asistencia Facial LIVE','asistencia_live','fas fa-camera','Activo'),(14,'Configuración','configuracion','fas fa-cog','Activo'),(15,'Actividad','actividad','fas fa-list-alt','Activo');
+INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (1,'Dashboard','dashboard','fas fa-tachometer-alt','Activo'),(2,'Usuarios','usuarios','fas fa-users','Activo'),(3,'Clientes','clientes','fas fa-user-friends','Activo'),(4,'Inscripción Rápida','inscripcion','fas fa-file-signature','Activo'),(5,'Asistencias','asistencias','fas fa-clipboard-check','Activo'),(6,'Perfiles','perfiles','fas fa-id-badge','Activo'),(7,'Gestión de Tienda','gestion_tienda','fas fa-store','Activo'),(8,'Membresías','membresias','fas fa-id-card','Activo'),(9,'Pagos','pagos','fas fa-money-bill-wave','Activo'),(10,'Historial Ventas','historial_ventas','fas fa-receipt','Activo'),(11,'Productos','productos','fas fa-box','Activo'),(12,'Rutinas','rutinas','fas fa-dumbbell','Activo'),(13,'Asistencia Facial LIVE','asistencia_live','fas fa-camera','Activo'),(14,'Configuración','configuracion','fas fa-cog','Activo'),(15,'Auditor├¡a','auditoria','fas fa-shield-alt','Activo');
 /*!40000 ALTER TABLE `opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -471,7 +475,7 @@ UNLOCK TABLES;
 
 LOCK TABLES `perfil_opciones` WRITE;
 /*!40000 ALTER TABLE `perfil_opciones` DISABLE KEYS */;
-INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,1),(1,2),(1,3),(1,4),(1,5),(1,6),(1,7),(1,8),(1,9),(1,10),(1,11),(1,12),(3,3),(3,4),(3,5),(3,8),(4,1),(4,4),(4,14);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,1),(1,2),(1,3),(1,4),(1,5),(1,6),(1,7),(1,8),(1,9),(1,10),(1,11),(1,12),(3,3),(3,4),(3,5),(3,8),(4,1),(4,4),(4,5),(4,13),(4,14);
 /*!40000 ALTER TABLE `perfil_opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 

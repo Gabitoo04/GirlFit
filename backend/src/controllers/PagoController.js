@@ -23,7 +23,7 @@ class PagoController {
   }
   async create(req, res, next) {
     try {
-      const pago = await PagoService.create(req.body);
+      const pago = await PagoService.create(req.body, req.session.userId);
       await bitacoraService.desdeReq(req, 'CREACION',
         `Registró pago ${pago.comprobante || '#' + pago.id}: S/ ${pago.monto} (${pago.metodo_pago}, ${pago.estado}) - ${pago.concepto}`,
         { modulo: 'pagos', entidad: 'pagos', entidad_id: pago.id, detalle: { monto: pago.monto, metodo_pago: pago.metodo_pago, estado: pago.estado, cliente_id: pago.cliente_id } });

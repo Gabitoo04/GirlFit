@@ -35,6 +35,8 @@ async function iniciar() {
       return { status: r.status, datos };
     };
     return {
+      // Respuesta sin procesar (para descargas como CSV)
+      crudo: (u) => fetch(base + u, { headers: cookie ? { cookie } : {} }),
       get: (u) => pedir('GET', u),
       post: (u, c) => pedir('POST', u, c ?? {}),
       put: (u, c) => pedir('PUT', u, c ?? {}),

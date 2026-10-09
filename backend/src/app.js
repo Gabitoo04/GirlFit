@@ -55,6 +55,9 @@ app.use('/img', express.static(path.join(__dirname, '../../frontend/img')));
 app.use('/paginaweb', express.static(path.join(__dirname, '../../paginaweb')));
 
 // Redireccionar al login si entra a la raíz directamente (como en túneles del celular)
+// "Actividad" se reemplazó por "Auditoría" (misma bitácora, con filtros y verificación de pagos)
+app.get(['/actividad', '/actividad.html'], (req, res) => res.redirect(301, '/auditoria'));
+
 app.get('/', (req, res) => {
   res.redirect('/login');
 });
@@ -86,7 +89,8 @@ const { requireOpcion } = require('./middlewares/authMiddleware');
 app.use('/api', authRoutes);
 app.use('/api', configWebRoutes);
 
-app.use('/api/bitacora', requireOpcion('dashboard', 'actividad'), bitacoraRoutes);
+app.use('/api/bitacora', requireOpcion('dashboard'), bitacoraRoutes);
+app.use('/api/auditoria', requireOpcion('auditoria'), require('./routes/auditoriaRoutes'));
 // Huella de CLIENTES para asistencia (el login biométrico del staff se eliminó)
 const webauthnClientesRoutes = require('./routes/webauthnClientesRoutes');
 app.use('/api/webauthn/clientes', webauthnClientesRoutes);

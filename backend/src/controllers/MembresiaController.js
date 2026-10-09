@@ -72,8 +72,9 @@ class MembresiaController {
   async renovar(req, res, next) {
     try {
       const r = await renovacionService.renovar(req.body, req.session.userId);
-      await bitacoraService.registrar(req.session.userId, 'CREACION',
-        `Renovó "${r.plan.nombre}" de ${r.cliente.nombre} (${r.inicio} → ${r.vencimiento}), S/ ${r.plan.precio} en ${r.pago.metodo_pago}, ${r.pago.comprobante}`);
+      await bitacoraService.desdeReq(req, 'CREACION',
+        `Renovó "${r.plan.nombre}" de ${r.cliente.nombre} (${r.inicio} → ${r.vencimiento}), S/ ${r.plan.precio} en ${r.pago.metodo_pago}, ${r.pago.comprobante}`,
+        { modulo: 'membresias', entidad: 'pagos', entidad_id: r.pago.id, detalle: { membresia_id: r.membresia.id, inicio: r.inicio, vencimiento: r.vencimiento } });
       res.status(201).json({
         success: true,
         membresia_id: r.membresia.id,

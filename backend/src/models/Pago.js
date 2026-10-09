@@ -11,6 +11,7 @@ const Pago = sequelize.define('Pago', {
   estado: { type: DataTypes.ENUM('Pagado', 'Pendiente', 'Cancelado'), defaultValue: 'Pagado' },
   comprobante: { type: DataTypes.STRING(100) },
   fecha_pago: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
+  registrado_por: { type: DataTypes.INTEGER }, // usuario del staff que cobró (auditoría)
   // Los pagos no se borran: se anulan (estado 'Cancelado') dejando constancia
   anulado_motivo: { type: DataTypes.STRING(255) },
   anulado_por: { type: DataTypes.INTEGER },

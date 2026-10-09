@@ -4,8 +4,8 @@ const { ErrorPatrones } = require('../services/facial/patrones');
 class InscripcionController {
   async inscribir(req, res) {
     try {
-      const cliente = await inscripcionService.procesarInscripcionCompleta(req.body);
-      await bitacoraService.registrar(req.session.userId, 'CREACION', 'Procesó inscripción rápida para: ' + req.body.nombre);
+      const cliente = await inscripcionService.procesarInscripcionCompleta(req.body, req.session.userId);
+      await bitacoraService.desdeReq(req, 'CREACION', 'Procesó inscripción rápida para: ' + req.body.nombre, { modulo: 'inscripcion', entidad: 'clientes', entidad_id: cliente.id, detalle: { plan: req.body.membresia_tipo, metodo_pago: req.body.metodo_pago } });
       res.json({ success: true, cliente_id: cliente.id });
     } catch (error) {
       if (error instanceof ErrorPatrones) return res.status(error.status).json({ error: error.message });

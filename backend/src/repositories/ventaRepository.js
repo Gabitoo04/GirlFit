@@ -3,7 +3,7 @@ const { sequelize } = require('../models');
 const { QueryTypes } = require('sequelize');
 
 class VentaRepository {
-  async ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante) {
+  async ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null) {
     const t = await sequelize.transaction();
     try {
       // 1. Validar productos, precios y stock desde la BD (no confiar en el navegador)
@@ -27,8 +27,8 @@ class VentaRepository {
 
       // 2. Insertar en pagos
       const [pagoId] = await sequelize.query(
-        "INSERT INTO pagos (cliente_id, concepto, monto, metodo_pago, estado, comprobante, fecha_pago) VALUES (?, ?, ?, ?, ?, ?, NOW())",
-        { replacements: [cliente_id, 'Compra Tienda', montoTotal, metodo_pago, 'Pagado', comprobante || null], type: QueryTypes.INSERT, transaction: t }
+        "INSERT INTO pagos (cliente_id, concepto, monto, metodo_pago, estado, comprobante, fecha_pago, registrado_por) VALUES (?, ?, ?, ?, ?, ?, NOW(), ?)",
+        { replacements: [cliente_id, 'Compra Tienda', montoTotal, metodo_pago, 'Pagado', comprobante || null, usuarioId], type: QueryTypes.INSERT, transaction: t }
       );
 
       // Misma numeración de Nota de Venta que inscripciones y renovaciones
