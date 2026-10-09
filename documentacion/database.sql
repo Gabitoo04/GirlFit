@@ -517,11 +517,16 @@ CREATE TABLE `ventas` (
   `cliente_id` int(11) NOT NULL,
   `pago_id` int(11) DEFAULT NULL,
   `total` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `entrega` enum('Inmediata','Por recoger','Entregado') NOT NULL DEFAULT 'Inmediata',
+  `entregado_en` datetime DEFAULT NULL,
+  `entregado_por` int(11) DEFAULT NULL,
   `fecha_venta` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `pago_id` (`pago_id`),
   KEY `fk_ventas_cliente` (`cliente_id`),
+  KEY `fk_ventas_entregado_por` (`entregado_por`),
   CONSTRAINT `fk_ventas_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`),
+  CONSTRAINT `fk_ventas_entregado_por` FOREIGN KEY (`entregado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ventas_ibfk_2` FOREIGN KEY (`pago_id`) REFERENCES `pagos` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;

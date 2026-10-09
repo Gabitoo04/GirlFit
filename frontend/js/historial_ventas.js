@@ -187,3 +187,47 @@ window.limpiarFiltros = function() {
   if(buscador) buscador.value = '';
   renderizarVentas(ventasData);
 };
+
+// =============================================
+// Pedidos de la página web (para recoger en recepción)
+// =============================================
+async function cargarPedidosWeb() {
+  const bloque = document.getElementById('bloque-pedidos-web');
+  const tbody = document.getElementById('tabla-pedidos-web');
+  if (!bloque) return;
+  try {
+    const res = await fetch('/api/ventas/pedidos-web');
+    const pedidos = await res.json();
+    if (!res.ok) throw new Error(pedidos.error || 'No se pudieron cargar los pedidos web');
+    bloque.classList.toggle('d-none', pedidos.length === 0);
+    const pendientes = pedidos.filter(p => p.entrega === 'Por recoger').length;
+    document.getElementById('pedidos-pendientes-badge').textContent = pendientes ? `${pendientes} por recoger` : '';
+    tbody.innerHTML = pedidos.map(p => `
+      <tr>
+        <td class="text-nowrap">${new Date(p.fecha_venta).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })}</td>
+        <td class="text-nowrap">${escaparHTML(p.comprobante || '-')}</td>
+        <td><strong>${escaparHTML(p.cliente)}</strong><div class="small text-muted">DNI ${escaparHTML(p.documento || 'S/D')}${p.telefono ? ' · ' + escaparHTML(p.telefono) : ''}</div></td>
+        <td class="small">${escaparHTML(p.productos || '')}</td>
+        <td class="text-end fw-bold">S/ ${Number(p.total).toFixed(2)}</td>
+        <td>${p.entrega === 'Por recoger'
+          ? '<span class="badge bg-warning text-dark">Por recoger</span>'
+          : `<span class="badge bg-success">Entregado</span><div class="small text-muted">${escaparHTML(p.entregado_por || '')}</div>`}</td>
+        <td>${p.entrega === 'Por recoger' ? `<button class="btn btn-sm btn-gym fw-bold" onclick="entregarPedido(${Number(p.id)})"><i class="fas fa-hand-holding me-1"></i>Entregar</button>` : ''}</td>
+      </tr>`).join('');
+  } catch (e) {
+    bloque.classList.remove('d-none');
+    tbody.innerHTML = `<tr><td colspan="7" class="text-danger text-center">${escaparHTML(e.message)}</td></tr>`;
+  }
+}
+
+window.entregarPedido = async function(id) {
+  const r = await Swal.fire({ icon: 'question', title: 'Entregar pedido', text: '¿Verificaste el DNI de la clienta y le entregaste los productos?', showCancelButton: true, confirmButtonText: 'Sí, entregado', cancelButtonText: 'Cancelar' });
+  if (!r.isConfirmed) return;
+  const res = await fetch(`/api/ventas/${id}/entregar`, { method: 'POST' });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return Swal.fire('Error', d.error || 'No se pudo marcar como entregado', 'error');
+  if (typeof showToast === 'function') showToast('Pedido entregado', 'success');
+  cargarPedidosWeb();
+};
+
+document.addEventListener('DOMContentLoaded', cargarPedidosWeb);

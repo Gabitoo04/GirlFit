@@ -81,8 +81,9 @@ describe('Inscripción y Usuarios', () => {
     assert.match(r.datos.error, /teléfono/);
   });
 
-  it('inscripción en línea con datos inválidos se rechaza antes de cobrar', async () => {
-    const r = await admin.post('/api/inscripcion/online', { documento: '12', nombre: 'Nueva Socia', membresia_tipo: plan.nombre, token: 'x', clave: 'clave-de-prueba-123456' });
+  it('inscripción web con datos inválidos se rechaza antes de cobrar', async () => {
+    const [[p]] = await ctx.pool.query("SELECT id FROM membresias WHERE estado = 'Activo' LIMIT 1");
+    const r = await ctx.cliente().post('/api/publico/inscripcion', { documento: '12', nombre: 'Nueva Socia', telefono: '912345678', correo: 'nueva@gmail.com', plan_id: p.id, acepta_terminos: true, token: 'x', clave: 'clave-de-prueba-123456' });
     assert.equal(r.status, 400);
     const [[{ n }]] = await ctx.pool.query("SELECT COUNT(*) n FROM transacciones_pasarela WHERE clave_idempotencia = 'clave-de-prueba-123456'");
     assert.equal(n, 0);

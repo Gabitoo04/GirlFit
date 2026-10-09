@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Girl Fit | Tienda</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../style/styles.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-gf fixed-top">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2" href="index.html">
+      <div class="brand-icon"><i class="bi bi-lightning-charge-fill"></i></div>
+      <span class="brand-text">GIRL<span class="brand-accent">FIT</span></span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navGf">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navGf">
+      <ul class="navbar-nav mx-auto nav-gf">
+        <li class="nav-item"><a class="nav-link" href="index.html">Inicio</a></li>
+        <li class="nav-item"><a class="nav-link" href="espacios.html">Espacios</a></li>
+        <li class="nav-item"><a class="nav-link" href="entrenadoras.html">Entrenadoras</a></li>
+        <li class="nav-item"><a class="nav-link" href="planes.html">Planes</a></li>
+        <li class="nav-item"><a class="nav-link" href="locales.html">Locales</a></li>
+        <li class="nav-item"><a class="nav-link active" href="tienda.html">Tienda</a></li>
+      </ul>
+      <div class="d-flex align-items-center gap-3 mt-3 mt-lg-0">
+        <a href="/login" class="btn-login-link">Iniciar sesión</a>
+        <a href="planes.html" class="btn-inscribete">Inscríbete</a>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<div class="page-header-gf">
+  <div class="container">
+    <span class="section-tag">Tienda</span>
+    <h1>Suplementos y accesorios</h1>
+    <p>Compra en línea y recoge en recepción con tu DNI.</p>
+  </div>
+</div>
+
+<section class="section-gf pt-0">
+  <div class="container">
+    <div class="row g-3" id="productosGrid"></div>
+  </div>
+</section>
+
+<button class="btn-carrito-flotante" onclick="GirlfitWeb.verCarrito()" title="Ver carrito">
+  <i class="bi bi-bag-fill"></i><span class="carrito-contador d-none" id="carritoContador">0</span>
+</button>
+
+<footer class="footer-gf">
+  <div class="container">
+    <div class="row gy-4">
+      <div class="col-lg-4">
+        <div class="d-flex align-items-center gap-2 mb-3">
+          <div class="brand-icon"><i class="bi bi-lightning-charge-fill"></i></div>
+          <span class="brand-text">GIRL<span class="brand-accent">FIT</span></span>
+        </div>
+        <p class="footer-text">El gimnasio pensado exclusivamente para mujeres. Entrena segura, entrena fuerte.</p>
+      </div>
+      <div class="col-lg-2 col-6">
+        <h6>Sitio</h6>
+        <a href="espacios.html">Espacios</a>
+        <a href="entrenadoras.html">Entrenadoras</a>
+        <a href="planes.html">Planes</a>
+        <a href="locales.html">Locales</a>
+        <a href="tienda.html">Tienda</a>
+      </div>
+      <div class="col-lg-3 col-6">
+        <h6>Contacto</h6>
+        <a href="#"><i class="bi bi-whatsapp me-2"></i>+51 900 000 000</a>
+        <a href="#"><i class="bi bi-envelope me-2"></i>hola@girlfit.com</a>
+      </div>
+      <div class="col-lg-3">
+        <h6>Síguenos</h6>
+        <div class="d-flex gap-3 social-row">
+          <a href="#"><i class="bi bi-instagram"></i></a>
+          <a href="#"><i class="bi bi-tiktok"></i></a>
+          <a href="#"><i class="bi bi-facebook"></i></a>
+        </div>
+      </div>
+    </div>
+    <hr class="footer-divider">
+    <p class="footer-copy">© 2026 Girl Fit. Todos los derechos reservados.</p>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="../js/script.js?v=1791660000000"></script>
+<script src="/js/pagoOnline.js?v=1791660000000"></script>
+<script src="../js/compras.js?v=1791660000000"></script>
+</body>
+</html>

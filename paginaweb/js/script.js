@@ -35,33 +35,7 @@ document.addEventListener('DOMContentLoaded', function () {
     { nombre: "Gabriela Ponce", rol: "Instructora de yoga", desc: "Enfoque en bienestar, flexibilid\u00EDad y respiración." },
   ];
 
-  const planes = [
-    {
-      nombre: "Plan Básico",
-      desc: "Acceso ilimitado a tu local más cercano.",
-      precio: 89,
-      destacado: false,
-      beneficios: [
-        "Acceso a 1 local",
-        "Zona de pesas y cardio",
-        "1 clase grupal por semana",
-        "App de seguimiento",
-      ],
-    },
-    {
-      nombre: "Plan Premium",
-      desc: "Todo lo que necesitas, sin límites.",
-      precio: 139,
-      destacado: true,
-      beneficios: [
-        "Acceso a todos los locales",
-        "Clases grupales ilimitad\u00EDas",
-        "1 sesión con entrenadora al mes",
-        "Invita a una amiga gratis",
-        "App de seguimiento + rutinas personalizad\u00EDas",
-      ],
-    },
-  ];
+  // Los planes se cargan del sistema (membresías activas) en compras.js
 
   const locales = [
     { nombre: "Girl Fit Miraflores", direccion: "Av. Larco 345, Miraflores", horario: "Lun-Dom 5:00am - 11:00pm", lat: -12.1211, lng: -77.0282 },
@@ -100,33 +74,6 @@ document.addEventListener('DOMContentLoaded', function () {
               <div class="trainer-role">${t.rol}</div>
               <p>${t.desc}</p>
             </div>
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-
-  /* ============ RENDER: Planes ============ */
-  function formatoSoles(valor) {
-    return 'S/ ' + valor.toLocaleString('es-PE');
-  }
-
-  const planesGrid = document.getElementById('planesGrid');
-  if (planesGrid) {
-    planesGrid.innerHTML = planes.map(function (p) {
-      return `
-        <div class="col-md-6 col-lg-5 d-flex justify-content-center">
-          <div class="plan-card ${p.destacado ? 'plan-featured' : ''}">
-            ${p.destacado ? '<span class="plan-badge">EL MEJOR PLAN</span>' : ''}
-            <div class="plan-name">${p.nombre}</div>
-            <div class="plan-desc">${p.desc}</div>
-            <div class="plan-price">${formatoSoles(p.precio)} <span>/ mes</span></div>
-            <ul class="plan-features">
-              ${p.beneficios.map(function (b) {
-                return `<li><i class="bi bi-check-circle-fill"></i>${b}</li>`;
-              }).join('')}
-            </ul>
-            <a class="btn-plan ${p.destacado ? '' : 'btn-plan-outline'}" href="registro.html">Inscríbete</a>
           </div>
         </div>
       `;

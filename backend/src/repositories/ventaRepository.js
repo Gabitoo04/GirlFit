@@ -20,7 +20,7 @@ class VentaRepository {
     return Math.round(total * 100) / 100;
   }
 
-  async ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null, canal = 'Presencial') {
+  async ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null, canal = 'Presencial', entrega = 'Inmediata') {
     const t = await sequelize.transaction();
     try {
       // 1. Validar productos, precios y stock desde la BD (no confiar en el navegador)
@@ -56,8 +56,8 @@ class VentaRepository {
 
       // 3. Insertar en ventas
       const [ventaId] = await sequelize.query(
-        "INSERT INTO ventas (cliente_id, pago_id, total) VALUES (?, ?, ?)",
-        { replacements: [cliente_id, pagoId, montoTotal], type: QueryTypes.INSERT, transaction: t }
+        "INSERT INTO ventas (cliente_id, pago_id, total, entrega) VALUES (?, ?, ?, ?)",
+        { replacements: [cliente_id, pagoId, montoTotal, entrega], type: QueryTypes.INSERT, transaction: t }
       );
 
       // 4. Insertar detalles y descontar stock
@@ -79,6 +79,29 @@ class VentaRepository {
       await t.rollback();
       throw error;
     }
+  }
+
+  // Pedidos de la página web pendientes de entrega (y los entregados en los últimos 7 días)
+  async pedidosWeb() {
+    return await sequelize.query(
+      `SELECT v.id, v.fecha_venta, v.total, v.entrega, v.entregado_en, p.comprobante, p.estado AS estado_pago,
+              c.nombre AS cliente, c.documento, c.telefono, u.nombre AS entregado_por,
+              (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' × ', pr.nombre) SEPARATOR ', ') FROM ventas_detalle d JOIN productos pr ON pr.id = d.producto_id WHERE d.venta_id = v.id) AS productos
+       FROM ventas v JOIN pagos p ON p.id = v.pago_id JOIN clientes c ON c.id = v.cliente_id
+       LEFT JOIN usuarios u ON u.id = v.entregado_por
+       WHERE (v.entrega = 'Por recoger' AND p.estado = 'Pagado') OR (v.entrega = 'Entregado' AND v.entregado_en >= NOW() - INTERVAL 7 DAY)
+       ORDER BY v.entrega = 'Entregado', v.fecha_venta`,
+      { type: QueryTypes.SELECT }
+    );
+  }
+
+  async marcarEntregado(ventaId, usuarioId) {
+    const [r] = await sequelize.query(
+      `UPDATE ventas v JOIN pagos p ON p.id = v.pago_id SET v.entrega = 'Entregado', v.entregado_en = NOW(), v.entregado_por = ?
+       WHERE v.id = ? AND v.entrega = 'Por recoger' AND p.estado = 'Pagado'`,
+      { replacements: [usuarioId, ventaId] }
+    );
+    return r.affectedRows > 0;
   }
 
   async obtenerMisCompras(cliente_id) {

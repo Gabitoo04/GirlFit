@@ -103,7 +103,7 @@ async function listarPagos(f) {
     `SELECT p.id, p.fecha_pago, p.comprobante, p.concepto, ${TIPO_PAGO} AS tipo, p.monto, p.metodo_pago, p.canal,
             IF(p.estado = 'Cancelado', 'Anulado', p.estado) AS estado,
             c.id AS cliente_id, c.nombre AS cliente, c.documento,
-            ur.nombre AS registrado_por, ua.nombre AS anulado_por, p.anulado_en, p.anulado_motivo
+            COALESCE(ur.nombre, IF(p.canal = 'En línea', 'Página web', NULL)) AS registrado_por, ua.nombre AS anulado_por, p.anulado_en, p.anulado_motivo
      FROM pagos p
      JOIN clientes c ON c.id = p.cliente_id
      LEFT JOIN usuarios ur ON ur.id = p.registrado_por
@@ -120,10 +120,10 @@ async function listarPagos(f) {
      FROM pagos p JOIN clientes c ON c.id = p.cliente_id ${where} ${where ? 'AND' : 'WHERE'} p.estado = 'Pagado'
      GROUP BY p.metodo_pago ORDER BY total DESC`, params);
   const [porUsuario] = await pool.query(
-    `SELECT COALESCE(ur.nombre, 'Sin registro (pagos antiguos)') AS usuario, COUNT(*) cantidad, COALESCE(SUM(p.monto), 0) total
+    `SELECT COALESCE(ur.nombre, IF(p.canal = 'En línea', 'Página web', 'Sin registro (pagos antiguos)')) AS usuario, COUNT(*) cantidad, COALESCE(SUM(p.monto), 0) total
      FROM pagos p JOIN clientes c ON c.id = p.cliente_id LEFT JOIN usuarios ur ON ur.id = p.registrado_por
      ${where} ${where ? 'AND' : 'WHERE'} p.estado = 'Pagado'
-     GROUP BY ur.id, ur.nombre ORDER BY total DESC`, params);
+     GROUP BY usuario ORDER BY total DESC`, params);
 
   return { filas, resumen: { porEstado, porMetodo, porUsuario } };
 }
@@ -135,7 +135,7 @@ async function listarTransacciones(f = {}) {
   const [filas] = await pool.query(
     `SELECT t.id, t.creado_en, t.proveedor, t.modo_prueba, t.referencia, t.concepto, t.monto, t.metodo,
             t.tarjeta_marca, t.tarjeta_ultimos4, t.estado, t.codigo_respuesta, t.mensaje, t.reembolsado_en,
-            t.pago_id, p.comprobante, c.nombre AS cliente, u.nombre AS usuario
+            t.pago_id, p.comprobante, c.nombre AS cliente, COALESCE(u.nombre, 'Página web') AS usuario
      FROM transacciones_pasarela t
      LEFT JOIN pagos p ON p.id = t.pago_id
      LEFT JOIN clientes c ON c.id = t.cliente_id

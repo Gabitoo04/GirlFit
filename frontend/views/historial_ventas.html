@@ -89,6 +89,18 @@
       </div>
     </div>
 
+    <!-- Pedidos de la página web para recoger en recepción -->
+    <div class="table-container mb-4 d-none" id="bloque-pedidos-web">
+      <h5 class="fw-bold mb-3"><i class="fas fa-shopping-bag me-2" style="color: var(--gf-pink);"></i>Pedidos de la página web <span class="badge bg-warning text-dark ms-1" id="pedidos-pendientes-badge"></span></h5>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-active"><tr><th>Fecha</th><th>NV</th><th>Clienta</th><th>Productos</th><th class="text-end">Total</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="tabla-pedidos-web"></tbody>
+        </table>
+      </div>
+      <small class="text-muted d-block mt-2">Pagados en línea. Verifica el DNI de la clienta al entregar.</small>
+    </div>
+
     <div class="table-container">
       <div class="d-flex justify-content-between mb-3 flex-wrap gap-2">
           <div class="input-group" style="max-width: 300px;">
@@ -98,7 +110,7 @@
           <div class="d-flex gap-2 ms-auto">
             <div class="input-group" style="width: auto;">
               
-              <input type="date" id="filtroDia" class="form-control" title="Filtrar por d�a exacto" onchange="filtrarVentas('dia')">
+              <input type="date" id="filtroDia" class="form-control" title="Filtrar por día exacto" onchange="filtrarVentas('dia')">
             </div>
             <div class="input-group" style="width: auto;">
               
@@ -112,9 +124,9 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="/js/common.js?v=1791650000000"></script>
+  <script src="/js/common.js?v=1791660000000"></script>
   <script src="/js/auth.js?v=1791559068718"></script>
-  <script src="/js/historial_ventas.js"></script>
+  <script src="/js/historial_ventas.js?v=1791660000000"></script>
 </body>
 </html>
 

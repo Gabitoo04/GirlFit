@@ -1,0 +1,285 @@
+// =============================================
+// GIRL FIT - Página web: planes, inscripción, renovación y tienda con pago en línea
+// =============================================
+// Datos reales del sistema (/api/publico). El pago usa el mismo formulario seguro del sistema
+// (/js/pagoOnline.js: Mercado Pago o simulador según el servidor).
+(function () {
+  const escaparHTML = window.escaparHTML = window.escaparHTML || function (t) {
+    return String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  };
+  const soles = (n) => 'S/ ' + Number(n).toFixed(2);
+  const fecha = (s) => s ? s.split('-').reverse().join('/') : '';
+
+  async function api(url, cuerpo) {
+    const res = await fetch(url, cuerpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) } : undefined);
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'No se pudo completar la operación. Intenta de nuevo.');
+    return d;
+  }
+
+  // Mismas reglas que el sistema (el servidor vuelve a validar)
+  const REGLAS = {
+    dni: [/^\d{8}$/, 'El DNI debe tener 8 dígitos.'],
+    nombre: [/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{2,149}$/, 'Escribe tu nombre completo (solo letras).'],
+    celular: [/^9\d{8}$/, 'El celular debe tener 9 dígitos y empezar con 9.'],
+    correo: [/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/, 'Correo no válido (ejemplo: nombre@gmail.com).']
+  };
+  function revisar(valores) {
+    for (const [campo, valor] of Object.entries(valores)) {
+      const [re, msg] = REGLAS[campo];
+      if (!re.test(String(valor || '').trim())) return msg;
+    }
+    return null;
+  }
+  const campo = (id, etiqueta, extra = '') => `<label class="form-label small mb-1 mt-2" for="${id}">${etiqueta}</label><input id="${id}" class="form-control" autocomplete="off" ${extra}>`;
+  const val = (id) => (document.getElementById(id) || {}).value ? document.getElementById(id).value.trim() : '';
+  const soloDigitos = (ids) => ids.forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => { el.value = el.value.replace(/\D/g, ''); }); });
+
+  // ====================== PLANES ======================
+  let _planes = [];
+
+  async function cargarPlanes() {
+    const grid = document.getElementById('planesGrid');
+    if (!grid) return;
+    grid.innerHTML = '<div class="text-center text-muted py-5">Cargando planes...</div>';
+    try {
+      _planes = await api('/api/publico/planes');
+      if (!_planes.length) { grid.innerHTML = '<div class="text-center text-muted py-5">Pronto publicaremos nuestros planes.</div>'; return; }
+      // Destacado: el de mejor precio por día entre los de más de un mes
+      const largos = _planes.filter(p => p.duracion_dias > 30);
+      const mejor = (largos.length ? largos : _planes).reduce((a, b) => (b.precio / b.duracion_dias < a.precio / a.duracion_dias ? b : a));
+      grid.innerHTML = _planes.map(p => {
+        const destacado = p.id === mejor.id;
+        const beneficios = String(p.beneficios || '').split(/\n|,|;/).map(b => b.trim()).filter(b => b && !/^(aun|aún|no hay|sin) /i.test(b));
+        const periodo = p.duracion_dias === 30 ? '/ mes' : `/ ${p.duracion_dias} días`;
+        return `
+          <div class="col-md-6 col-lg-4 d-flex justify-content-center">
+            <div class="plan-card ${destacado ? 'plan-featured' : ''}">
+              ${destacado ? '<span class="plan-badge">MEJOR PRECIO</span>' : ''}
+              <div class="plan-name">${escaparHTML(p.nombre)}</div>
+              <div class="plan-desc">${p.duracion_dias} días de acceso</div>
+              <div class="plan-price">${soles(p.precio)} <span>${periodo}</span></div>
+              <ul class="plan-features">
+                ${(beneficios.length ? beneficios : ['Zona de pesas y cardio', 'Acceso con reconocimiento facial']).map(b => `<li><i class="bi bi-check-circle-fill"></i>${escaparHTML(b)}</li>`).join('')}
+              </ul>
+              <button class="btn-plan ${destacado ? 'border-0' : 'btn-plan-outline'} w-100" onclick="GirlfitWeb.inscribir(${Number(p.id)})">Inscribirme</button>
+              <button class="btn btn-link w-100 mt-2 text-decoration-none" style="color: var(--pink);" onclick="GirlfitWeb.renovar(${Number(p.id)})">Ya soy socia, renovar</button>
+            </div>
+          </div>`;
+      }).join('');
+    } catch (e) {
+      grid.innerHTML = `<div class="text-center text-danger py-5">${escaparHTML(e.message)}</div>`;
+    }
+  }
+
+  async function inscribir(planId) {
+    const plan = _planes.find(p => p.id === planId);
+    if (!plan) return;
+    const f = await Swal.fire({
+      title: 'Inscripción',
+      html: `<div class="text-start">
+          <div class="mb-2"><b>${escaparHTML(plan.nombre)}</b> · ${soles(plan.precio)}</div>
+          ${campo('w_dni', 'DNI', 'inputmode="numeric" maxlength="8"')}
+          ${campo('w_nombre', 'Nombre completo', 'maxlength="150"')}
+          ${campo('w_cel', 'Celular', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}
+          ${campo('w_correo', 'Correo (te enviamos la confirmación)', 'type="email" maxlength="150"')}
+          ${campo('w_nac', 'Fecha de nacimiento (opcional)', 'type="date"')}
+          <div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="w_terminos">
+            <label class="form-check-label small" for="w_terminos">Acepto los términos y condiciones y la declaración de responsabilidad (te llegan por correo).</label></div>
+          <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-person-bounding-box"></i> En tu primera visita registramos tu rostro en recepción para que entres sin carné (es opcional y necesita tu autorización).</div>
+        </div>`,
+      showCancelButton: true, confirmButtonText: 'Continuar al pago', cancelButtonText: 'Cancelar', focusConfirm: false,
+      didOpen: () => soloDigitos(['w_dni', 'w_cel']),
+      preConfirm: () => {
+        const d = { documento: val('w_dni'), nombre: val('w_nombre'), telefono: val('w_cel'), correo: val('w_correo'), fecha_nacimiento: val('w_nac') };
+        const error = revisar({ dni: d.documento, nombre: d.nombre, celular: d.telefono, correo: d.correo });
+        if (error) return Swal.showValidationMessage(error);
+        if (!document.getElementById('w_terminos').checked) return Swal.showValidationMessage('Debes aceptar los términos y condiciones.');
+        return d;
+      }
+    });
+    if (!f.isConfirmed) return;
+    const r = await PagoOnline.pagar({
+      url: '/api/publico/inscripcion', cuerpo: { ...f.value, plan_id: plan.id, acepta_terminos: true },
+      monto: plan.precio, concepto: `Inscripción ${plan.nombre}`, email: f.value.correo
+    });
+    if (!r) return;
+    if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', r.datos.error || 'Intenta nuevamente.', 'error'); return; }
+    Swal.fire({
+      icon: 'success', title: '¡Bienvenida a GIRL FIT!',
+      html: `Tu membresía <b>${escaparHTML(plan.nombre)}</b> está activa del <b>${fecha(r.datos.inicio)}</b> al <b>${fecha(r.datos.vence)}</b>.<br>
+             Comprobante: <b>${escaparHTML(r.datos.comprobante || '')}</b><br><br>
+             <small>Acércate a recepción con tu DNI. Te enviamos la confirmación a tu correo.</small>`
+    });
+  }
+
+  async function renovar(planId) {
+    const plan = _planes.find(p => p.id === planId);
+    if (!plan) return;
+    const f = await Swal.fire({
+      title: 'Renovar membresía',
+      html: `<div class="text-start">
+          <div class="mb-2"><b>${escaparHTML(plan.nombre)}</b> · ${soles(plan.precio)}</div>
+          ${campo('w_dni', 'DNI', 'inputmode="numeric" maxlength="8"')}
+          ${campo('w_contacto', 'Celular o correo que registraste en el gimnasio', 'maxlength="150"')}
+        </div>`,
+      showCancelButton: true, confirmButtonText: 'Buscar mi membresía', cancelButtonText: 'Cancelar', focusConfirm: false,
+      showLoaderOnConfirm: true,
+      didOpen: () => soloDigitos(['w_dni']),
+      preConfirm: async () => {
+        const datos = { documento: val('w_dni'), contacto: val('w_contacto') };
+        if (!REGLAS.dni[0].test(datos.documento)) return Swal.showValidationMessage(REGLAS.dni[1]);
+        if (!datos.contacto) return Swal.showValidationMessage('Escribe tu celular o tu correo.');
+        try { return { datos, socia: await api('/api/publico/socia', datos) }; }
+        catch (e) { Swal.showValidationMessage(escaparHTML(e.message)); return false; }
+      }
+    });
+    if (!f.isConfirmed) return;
+    const { datos, socia } = f.value;
+    const ok = await Swal.fire({
+      icon: 'info', title: `Hola, ${escaparHTML(socia.nombre)}`,
+      html: socia.membresia
+        ? `Tu membresía <b>${escaparHTML(socia.membresia.tipo)}</b> vence el <b>${fecha(socia.membresia.vence)}</b>.<br>La renovación empieza al día siguiente: no pierdes días.`
+        : 'No tienes una membresía vigente: la nueva empieza hoy.',
+      showCancelButton: true, confirmButtonText: `Pagar ${soles(plan.precio)}`, cancelButtonText: 'Cancelar'
+    });
+    if (!ok.isConfirmed) return;
+    const r = await PagoOnline.pagar({
+      url: '/api/publico/renovacion', cuerpo: { ...datos, plan_id: plan.id },
+      monto: plan.precio, concepto: `Renovación ${plan.nombre}`, email: /@/.test(datos.contacto) ? datos.contacto : ''
+    });
+    if (!r) return;
+    if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', r.datos.error || 'Intenta nuevamente.', 'error'); return; }
+    Swal.fire({ icon: 'success', title: '¡Membresía renovada!', html: `Vigente del <b>${fecha(r.datos.inicio)}</b> al <b>${fecha(r.datos.vence)}</b>.<br>Comprobante: <b>${escaparHTML(r.datos.comprobante || '')}</b>` });
+  }
+
+  // ====================== TIENDA ======================
+  const CLAVE_CARRITO = 'girlfit_carrito_web';
+  let _productos = [];
+  let carrito = [];
+  try { carrito = JSON.parse(localStorage.getItem(CLAVE_CARRITO) || '[]'); } catch (e) { carrito = []; }
+  const guardarCarrito = () => { try { localStorage.setItem(CLAVE_CARRITO, JSON.stringify(carrito)); } catch (e) { /* sin almacenamiento */ } pintarBotonCarrito(); };
+
+  async function cargarTienda() {
+    const grid = document.getElementById('productosGrid');
+    if (!grid) return;
+    grid.innerHTML = '<div class="text-center text-muted py-5">Cargando productos...</div>';
+    try {
+      _productos = await api('/api/publico/productos');
+      // Quitar del carrito lo que ya no está disponible y ajustar cantidades al stock
+      carrito = carrito.filter(i => _productos.some(p => p.id === i.id)).map(i => ({ ...i, cantidad: Math.min(i.cantidad, _productos.find(p => p.id === i.id).stock) }));
+      guardarCarrito();
+      if (!_productos.length) { grid.innerHTML = '<div class="text-center text-muted py-5">Pronto tendremos productos disponibles.</div>'; return; }
+      grid.innerHTML = _productos.map(p => `
+        <div class="col-6 col-md-4 col-lg-3">
+          <div class="producto-card h-100 d-flex flex-column">
+            <div class="producto-img">${p.imagen ? `<img src="${escaparHTML(p.imagen)}" alt="${escaparHTML(p.nombre)}" loading="lazy">` : '<i class="bi bi-bag"></i>'}</div>
+            <div class="p-3 d-flex flex-column flex-grow-1">
+              <span class="producto-cat">${escaparHTML(p.categoria || '')}${p.presentacion ? ' · ' + escaparHTML(p.presentacion) : ''}</span>
+              <h6 class="mt-1 mb-2">${escaparHTML(p.nombre)}</h6>
+              <div class="mt-auto d-flex justify-content-between align-items-center">
+                <span class="producto-precio">${soles(p.precio)}</span>
+                <button class="btn btn-sm btn-agregar" onclick="GirlfitWeb.agregar(${Number(p.id)})" title="Agregar al carrito"><i class="bi bi-plus-lg"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>`).join('');
+    } catch (e) {
+      grid.innerHTML = `<div class="text-center text-danger py-5">${escaparHTML(e.message)}</div>`;
+    }
+  }
+
+  function pintarBotonCarrito() {
+    const n = carrito.reduce((s, i) => s + i.cantidad, 0);
+    const b = document.getElementById('carritoContador');
+    if (b) { b.textContent = n; b.classList.toggle('d-none', n === 0); }
+  }
+
+  function agregar(id) {
+    const p = _productos.find(x => x.id === id);
+    if (!p) return;
+    const i = carrito.find(x => x.id === id);
+    if (i && i.cantidad >= p.stock) return Swal.fire({ toast: true, position: 'top-end', timer: 2200, showConfirmButton: false, icon: 'info', title: 'No hay más unidades disponibles' });
+    if (i) i.cantidad++; else carrito.push({ id, cantidad: 1 });
+    guardarCarrito();
+    Swal.fire({ toast: true, position: 'top-end', timer: 1800, showConfirmButton: false, icon: 'success', title: `${p.nombre} agregado` });
+  }
+
+  const totalCarrito = () => carrito.reduce((s, i) => { const p = _productos.find(x => x.id === i.id); return s + (p ? p.precio * i.cantidad : 0); }, 0);
+
+  function htmlCarrito() {
+    if (!carrito.length) return '<p class="text-muted my-4">Tu carrito está vacío.</p>';
+    return `<div class="text-start">${carrito.map(i => {
+      const p = _productos.find(x => x.id === i.id) || { nombre: 'Producto', precio: 0 };
+      return `<div class="d-flex align-items-center justify-content-between border-bottom py-2 gap-2">
+          <div class="flex-grow-1"><div class="fw-bold small">${escaparHTML(p.nombre)}</div><div class="small text-muted">${soles(p.precio)} c/u</div></div>
+          <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-secondary" data-accion="menos" data-id="${i.id}">−</button>
+            <span class="btn btn-light disabled">${i.cantidad}</span>
+            <button class="btn btn-outline-secondary" data-accion="mas" data-id="${i.id}">+</button>
+          </div>
+          <div class="fw-bold small text-end" style="width:80px">${soles(p.precio * i.cantidad)}</div>
+        </div>`;
+    }).join('')}
+      <div class="d-flex justify-content-between fs-5 fw-bold mt-3"><span>Total</span><span>${soles(totalCarrito())}</span></div>
+      <div class="small text-muted mt-1"><i class="bi bi-shop"></i> Recojo en recepción del gimnasio presentando tu DNI.</div></div>`;
+  }
+
+  async function verCarrito() {
+    const r = await Swal.fire({
+      title: 'Tu carrito', html: htmlCarrito(),
+      showCancelButton: true, confirmButtonText: 'Ir a pagar', cancelButtonText: 'Seguir comprando',
+      didOpen: (popup) => {
+        Swal.getConfirmButton().disabled = !carrito.length;
+        popup.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-accion]');
+          if (!b) return;
+          const i = carrito.find(x => x.id === Number(b.dataset.id));
+          const p = _productos.find(x => x.id === Number(b.dataset.id));
+          if (!i) return;
+          if (b.dataset.accion === 'mas' && (!p || i.cantidad < p.stock)) i.cantidad++;
+          if (b.dataset.accion === 'menos') i.cantidad--;
+          carrito = carrito.filter(x => x.cantidad > 0);
+          guardarCarrito();
+          Swal.update({ html: htmlCarrito() });
+          Swal.getConfirmButton().disabled = !carrito.length;
+        });
+      }
+    });
+    if (r.isConfirmed) pagarCarrito();
+  }
+
+  async function pagarCarrito() {
+    const total = totalCarrito();
+    const f = await Swal.fire({
+      title: 'Tus datos',
+      html: `<div class="text-start">
+          <div class="small text-muted mb-1">Si ya eres socia, usa el mismo celular o correo que diste en el gimnasio.</div>
+          ${campo('w_dni', 'DNI', 'inputmode="numeric" maxlength="8"')}
+          ${campo('w_nombre', 'Nombre completo', 'maxlength="150"')}
+          ${campo('w_cel', 'Celular (te avisamos cuando esté listo)', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}
+          ${campo('w_correo', 'Correo', 'type="email" maxlength="150"')}
+        </div>`,
+      showCancelButton: true, confirmButtonText: `Pagar ${soles(total)}`, cancelButtonText: 'Volver', focusConfirm: false,
+      didOpen: () => soloDigitos(['w_dni', 'w_cel']),
+      preConfirm: () => {
+        const d = { documento: val('w_dni'), nombre: val('w_nombre'), telefono: val('w_cel'), correo: val('w_correo') };
+        const error = revisar({ dni: d.documento, nombre: d.nombre, celular: d.telefono, correo: d.correo });
+        return error ? Swal.showValidationMessage(error) : d;
+      }
+    });
+    if (!f.isConfirmed) return verCarrito();
+    const r = await PagoOnline.pagar({
+      url: '/api/publico/pedido', cuerpo: { ...f.value, carrito: carrito.map(i => ({ id: i.id, cantidad: i.cantidad })) },
+      monto: total, concepto: 'Pedido tienda GIRL FIT', email: f.value.correo
+    });
+    if (!r) return;
+    if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', r.datos.error || 'Intenta nuevamente.', 'error'); cargarTienda(); return; }
+    carrito = []; guardarCarrito();
+    Swal.fire({ icon: 'success', title: '¡Pedido confirmado!', html: `Pagaste <b>${soles(r.datos.monto)}</b>. Pedido <b>${escaparHTML(r.datos.comprobante || '')}</b>.<br><br>Recógelo en recepción presentando tu DNI.` });
+    cargarTienda();
+  }
+
+  window.GirlfitWeb = { inscribir, renovar, agregar, verCarrito };
+  document.addEventListener('DOMContentLoaded', () => { cargarPlanes(); cargarTienda(); pintarBotonCarrito(); });
+})();
