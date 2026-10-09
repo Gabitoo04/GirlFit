@@ -8,11 +8,9 @@
 //   4. Si el paso 3 falla (DNI duplicado, plan desactivado, BD caída...), se REEMBOLSA automáticamente.
 // La clave de idempotencia (generada por el navegador en cada intento) evita cobrar dos veces el mismo envío.
 const { pool } = require('../config/db');
-const { Cliente, Membresia, Pago } = require('../models');
+const { Pago } = require('../models');
 const { AppError } = require('../utils/errores');
 const { obtenerPasarela } = require('./pasarela');
-const renovacionService = require('./renovacionService');
-const inscripcionService = require('./inscripcionService');
 
 const enCurso = new Set(); // claves que se están cobrando en este momento (doble clic)
 
@@ -108,49 +106,6 @@ async function cobrarYRegistrar({ clave, token, pago, email, monto, concepto, cl
   }
 }
 
-// Renovación pagada en línea
-async function renovar({ cliente_id, plan_id, token, clave, pago }, usuarioId) {
-  const { cliente, plan } = await renovacionService.calcular(cliente_id, plan_id);
-  return cobrarYRegistrar(
-    { clave, token, pago, email: cliente.correo || correoGenerico(cliente.id), monto: Number(plan.precio), concepto: `Renovación - ${plan.nombre} (${cliente.nombre})`, cliente_id: cliente.id, usuarioId },
-    (metodo) => renovacionService.renovar({ cliente_id: cliente.id, plan_id: plan.id, metodo_pago: metodo }, usuarioId, { canal: 'En línea' })
-  );
-}
-
-// Inscripción pagada en línea (los datos de la clienta son los mismos que la presencial)
-async function inscribir(data, usuarioId, ip = null) {
-  const { token, clave, pago } = data;
-  const { documento } = require('../utils/validar').datosClienta(data); // datos inválidos: se rechaza antes de cobrar
-  const plan = await Membresia.findOne({ where: { nombre: data.membresia_tipo, estado: 'Activo' } });
-  if (!plan) throw new AppError('El plan de membresía seleccionado no existe o está inactivo.');
-  // Validación previa (evita cobrar para luego reembolsar en el caso más común)
-  const activa = await Cliente.findOne({ where: { documento, estado: 'Activo' } });
-  if (activa) throw new AppError('El DNI o Correo ingresado ya pertenece a un cliente activo en el sistema.');
-  const hayBiometria = (Array.isArray(data.patrones_faciales) && data.patrones_faciales.length > 0) || data.huella_capturada;
-  if (hayBiometria) require('./consentimientoService').validarDatos(data, documento);
-
-  return cobrarYRegistrar(
-    { clave, token, pago, email: String(data.correo || '').trim() || correoGenerico(documento), monto: Number(plan.precio), concepto: `Inscripción - ${plan.nombre} (${String(data.nombre || '').trim() || documento})`, usuarioId },
-    (metodo) => inscripcionService.procesarInscripcionCompleta({ ...data, metodo_pago: metodo }, usuarioId, { canal: 'En línea', ip })
-  );
-}
-
-// Venta de tienda pagada en línea (si el stock se agota entre el cobro y el registro, se reembolsa)
-async function vender({ cliente_id, carrito, token, clave, pago }, usuarioId) {
-  const ventaService = require('./ventaService');
-  const total = await ventaService.calcularTotal(cliente_id, carrito);
-  const cliente = await Cliente.findByPk(cliente_id);
-  if (!cliente || cliente.estado !== 'Activo') throw new AppError('La clienta no existe o no está activa.', 404);
-  const unidades = carrito.reduce((s, x) => s + (parseInt(x.cantidad, 10) || 0), 0);
-  return cobrarYRegistrar(
-    { clave, token, pago, email: cliente.correo || correoGenerico(cliente.id), monto: total, concepto: `Compra tienda (${unidades} unid.) · ${cliente.nombre}`, cliente_id: cliente.id, usuarioId },
-    async (metodo) => {
-      const r = await ventaService.procesarVenta(cliente.id, carrito, metodo, null, usuarioId, { canal: 'En línea' });
-      return { pago: { id: r.pagoId, cliente_id: cliente.id }, venta: r };
-    }
-  );
-}
-
 // Anulación de un pago en línea: devuelve el dinero en la pasarela (se llama dentro de la transacción de anular)
 async function reembolsarPago(pago, transaction) {
   if (pago.canal !== 'En línea') return null;
@@ -189,4 +144,12 @@ async function verificarPago(pagoId) {
   };
 }
 
-module.exports = { renovar, inscribir, vender, reembolsarPago, verificarPago, cobrarYRegistrar };
+// Si este intento (clave) ya se cobró y registró, devuelve su transacción; si no, null.
+// Se llama ANTES de validar, para que un reenvío devuelva el resultado ya pagado.
+async function intentoAprobado(clave) {
+  if (!clave) return null;
+  const [[tx]] = await pool.query("SELECT * FROM transacciones_pasarela WHERE clave_idempotencia = ? AND estado = 'Aprobado' AND pago_id IS NOT NULL", [String(clave)]);
+  return tx || null;
+}
+
+module.exports = { cobrarYRegistrar, correoGenerico, intentoAprobado, reembolsarPago, verificarPago };

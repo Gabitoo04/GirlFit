@@ -86,6 +86,7 @@ const configWebRoutes = require('./routes/configWebRoutes');
 const { requireOpcion } = require('./middlewares/authMiddleware');
 
 // Públicas: login, recuperación de contraseña y config de la web (las protegidas se validan dentro)
+app.use('/api/publico', require('./routes/publicoRoutes')); // página web: sin login
 app.use('/api', authRoutes);
 app.use('/api', configWebRoutes);
 
@@ -93,7 +94,6 @@ app.use('/api/bitacora', requireOpcion('dashboard'), bitacoraRoutes);
 app.use('/api/auditoria', requireOpcion('auditoria'), require('./routes/auditoriaRoutes'));
 app.use('/api/reportes', requireOpcion('reportes'), require('./routes/reportesRoutes'));
 app.use('/api/caja', requireOpcion('caja'), require('./routes/cajaRoutes'));
-app.use('/api/pasarela', requireOpcion('inscripcion', 'pagos', 'membresias'), require('./routes/pasarelaRoutes'));
 // Huella de CLIENTES para asistencia (el login biométrico del staff se eliminó)
 const webauthnClientesRoutes = require('./routes/webauthnClientesRoutes');
 app.use('/api/webauthn/clientes', webauthnClientesRoutes);

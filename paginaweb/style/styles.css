@@ -439,3 +439,22 @@ a{ text-decoration:none; }
   .auth-card{ padding:2.25rem 1.5rem; }
   .page-header-gf h1{ font-size:2rem; }
 }
+
+
+/* ============ TIENDA ============ */
+.producto-card{ background:var(--bg-panel); border:1px solid var(--border-soft); border-radius:16px; overflow:hidden; transition:transform .2s, border-color .2s; }
+.producto-card:hover{ transform:translateY(-3px); border-color:var(--pink); }
+.producto-img{ height:180px; background:#fff; display:flex; align-items:center; justify-content:center; }
+.producto-img img{ max-width:100%; max-height:100%; object-fit:contain; padding:10px; }
+.producto-img i{ font-size:3rem; color:#bbb; }
+.producto-card h6{ color:var(--text-primary); font-weight:700; }
+.producto-cat{ color:var(--text-muted); font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; }
+.producto-precio{ color:var(--pink); font-weight:800; font-size:1.1rem; }
+.btn-agregar{ background:linear-gradient(135deg,var(--pink),var(--pink-dark)); color:#fff; border-radius:50%; width:38px; height:38px; }
+.btn-agregar:hover{ color:#fff; filter:brightness(1.1); }
+.btn-carrito-flotante{ position:fixed; right:22px; bottom:22px; width:62px; height:62px; border-radius:50%; border:0; z-index:1030;
+  background:linear-gradient(135deg,var(--pink),var(--pink-dark)); color:#fff; font-size:1.5rem; box-shadow:0 10px 25px rgba(236,72,153,.4); }
+.carrito-contador{ position:absolute; top:-4px; right:-4px; background:#fff; color:var(--pink-dark); border-radius:999px; font-size:.8rem; font-weight:800; min-width:24px; height:24px; line-height:24px; padding:0 6px; }
+/* Ventanas de pago sobre el tema oscuro: texto oscuro sobre fondo claro */
+.swal2-popup{ color:#333; }
+.swal2-popup .form-label{ color:#555; }

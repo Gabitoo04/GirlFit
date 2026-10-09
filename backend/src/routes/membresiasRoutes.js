@@ -7,7 +7,6 @@ router.get("/catalogo", MembresiaController.getCatalogo.bind(MembresiaController
 // Renovación: deben ir antes de "/:id"
 router.get("/renovar/previsualizar", MembresiaController.previsualizarRenovacion.bind(MembresiaController));
 router.post("/renovar", MembresiaController.renovar.bind(MembresiaController));
-router.post("/renovar-online", MembresiaController.renovarOnline.bind(MembresiaController));
 
 // Congelamiento (pausa) de membresías
 router.post("/congelamientos/:id/terminar", MembresiaController.terminarCongelamiento.bind(MembresiaController));

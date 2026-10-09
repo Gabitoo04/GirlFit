@@ -13,7 +13,7 @@
 
   async function config() {
     if (_config) return _config;
-    const res = await fetch('/api/pasarela/config');
+    const res = await fetch('/api/publico/pasarela/config');
     const d = await res.json();
     if (!res.ok) throw new Error(d.error || 'La pasarela de pagos no está disponible');
     return (_config = d);
@@ -103,7 +103,7 @@
       const cuerpo = metodo === 'Yape'
         ? { metodo, celular: v('po_celular'), codigo: v('po_codigo') }
         : { metodo, numero: v('po_numero'), vencimiento: v('po_venc'), cvv: v('po_cvv') };
-      const res = await fetch('/api/pasarela/tokenizar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+      const res = await fetch('/api/publico/pasarela/tokenizar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'Datos de pago inválidos');
       return { token: d.token };

@@ -9,6 +9,8 @@ const { CREDENCIALES, BD_PRUEBA } = require('../preparar-bd-prueba');
 process.env.DB_NAME = BD_PRUEBA;
 process.env.GMAIL_USER = '';
 process.env.PASARELA = 'simulador'; // las pruebas nunca llaman a una pasarela real
+process.env.WEB_LIMITE_PAGOS = '1000'; // todas las pruebas salen de la misma IP
+process.env.WEB_LIMITE_FALLOS = '1000';
 
 async function iniciar() {
   const app = require('../../src/app');

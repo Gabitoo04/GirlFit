@@ -1,0 +1,159 @@
+// =============================================
+// GIRL FIT - Página web pública: planes, tienda y pagos en línea
+// =============================================
+// Sin login. Todo lo que se cobra pasa por pagoOnlineService (cobro primero, registro después,
+// reembolso automático si el registro falla, sin cobros dobles).
+// - Inscripción: clienta nueva; su rostro/huella y la autorización biométrica se registran en recepción.
+// - Renovación: la socia se identifica con DNI + celular o correo registrados (no se revelan datos ajenos).
+// - Tienda: el pedido queda "Por recoger" en recepción.
+const { pool } = require('../config/db');
+const { Cliente, Membresia } = require('../models');
+const { AppError } = require('../utils/errores');
+const validar = require('../utils/validar');
+const { cobrarYRegistrar, correoGenerico, intentoAprobado } = require('./pagoOnlineService');
+const inscripcionService = require('./inscripcionService');
+const renovacionService = require('./renovacionService');
+const ventaService = require('./ventaService');
+
+// ---------- Catálogo público ----------
+async function planes() {
+  const [filas] = await pool.query(
+    "SELECT id, nombre, precio, duracion_dias, beneficios FROM membresias WHERE estado = 'Activo' ORDER BY duracion_dias, precio");
+  return filas.map(p => ({ ...p, precio: Number(p.precio) }));
+}
+
+async function productos() {
+  const [filas] = await pool.query(
+    `SELECT id, nombre, categoria, presentacion, precio, imagen, imagenes, descripcion, stock
+     FROM productos WHERE estado = 'Activo' AND stock > 0 ORDER BY categoria, nombre`);
+  return filas.map(p => {
+    let imagenes = p.imagenes;
+    if (typeof imagenes === 'string') { try { imagenes = JSON.parse(imagenes); } catch (e) { imagenes = []; } }
+    return {
+      id: p.id, nombre: p.nombre, categoria: p.categoria, presentacion: p.presentacion, descripcion: p.descripcion,
+      precio: Number(p.precio), imagen: p.imagen, imagenes: Array.isArray(imagenes) ? imagenes : [],
+      stock: Math.min(Number(p.stock), 20) // no se publica el inventario exacto
+    };
+  });
+}
+
+// ---------- Identificación de una socia existente ----------
+// Coincide si el DNI existe y el celular o el correo son los registrados. El mensaje de error es el
+// mismo en todos los casos, para no revelar si un DNI es socia o no.
+const NO_COINCIDE = 'Los datos no coinciden con una socia registrada. Revisa tu DNI y el celular o correo que diste en el gimnasio.';
+
+// contacto: celular o correo en un solo campo; también acepta telefono / correo por separado
+async function identificarSocia({ documento, contacto, telefono, correo }) {
+  const dni = validar.dni(documento);
+  const candidatos = [contacto, telefono, correo].map(x => validar.texto(x).toLowerCase()).filter(Boolean);
+  if (!candidatos.length) throw new AppError('Escribe tu celular o tu correo registrado.');
+  const cliente = await Cliente.findOne({ where: { documento: dni, estado: 'Activo' } });
+  if (!cliente) throw new AppError(NO_COINCIDE, 404);
+  const coincide = candidatos.some(c => {
+    const cel = c.replace(/[\s-]/g, '').replace(/^\+?51(?=9\d{8}$)/, '');
+    return (cliente.telefono && cliente.telefono === cel) || (cliente.correo && cliente.correo.toLowerCase() === c);
+  });
+  if (!coincide) throw new AppError(NO_COINCIDE, 404);
+  return cliente;
+}
+
+// Nombre abreviado para confirmar sin exponer el nombre completo ("Valeria Q.")
+const nombreCorto = (n) => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[1][0]}.` : p[0]; };
+
+async function consultarSocia(datos) {
+  const c = await identificarSocia(datos);
+  const [[vigente]] = await pool.query(
+    `SELECT tipo, DATE_FORMAT(fecha_vencimiento, '%Y-%m-%d') AS vence FROM clientes_membresias
+     WHERE cliente_id = ? AND estado = 'Activa' AND fecha_vencimiento >= CURDATE() ORDER BY fecha_vencimiento DESC LIMIT 1`, [c.id]);
+  return { nombre: nombreCorto(c.nombre), membresia: vigente || null };
+}
+
+async function planActivo(planId) {
+  const plan = await Membresia.findOne({ where: { id: planId, estado: 'Activo' } });
+  if (!plan) throw new AppError('El plan elegido ya no está disponible. Recarga la página.');
+  return plan;
+}
+
+// ---------- Inscripción web (clienta nueva) ----------
+// Reenvío del mismo intento ya pagado: se devuelve el resultado sin validar ni cobrar de nuevo
+async function yaPagado(clave) {
+  const tx = await intentoAprobado(clave);
+  return tx ? { ...(await resumenPago(tx.pago_id)), referencia: tx.referencia, repetido: true } : null;
+}
+
+async function inscribir(data, ip) {
+  const previo = await yaPagado(data.clave);
+  if (previo) return previo;
+  const plan = await planActivo(data.plan_id);
+  const datos = validar.datosClienta(data);
+  if (!datos.telefono) throw new AppError('El celular es obligatorio.');
+  if (!datos.correo) throw new AppError('El correo es obligatorio (ahí te enviamos la confirmación).');
+  const activa = await Cliente.findOne({ where: { documento: datos.documento, estado: 'Activo' } });
+  if (activa) throw new AppError('Ese DNI ya está registrado como socia. Usa la opción "Ya soy socia, renovar".');
+  if (data.acepta_terminos !== true && data.acepta_terminos !== 'true') throw new AppError('Debes aceptar los términos y condiciones.');
+
+  const r = await cobrarYRegistrar(
+    { clave: data.clave, token: data.token, pago: data.pago, email: datos.correo, monto: Number(plan.precio), concepto: `Inscripción web - ${plan.nombre} (${datos.nombre})` },
+    async (metodo) => {
+      const res = await inscripcionService.procesarInscripcionCompleta(
+        { ...datos, fecha_nacimiento: data.fecha_nacimiento, membresia_tipo: plan.nombre, metodo_pago: metodo },
+        null, { canal: 'En línea', ip });
+      return res;
+    });
+  return { ...(await resumenPago(r.transaccion.pago_id)), referencia: r.transaccion.referencia, repetido: r.repetido };
+}
+
+// ---------- Renovación web (socia existente) ----------
+async function renovar(data) {
+  const previo = await yaPagado(data.clave);
+  if (previo) return previo;
+  const cliente = await identificarSocia(data);
+  const plan = await planActivo(data.plan_id);
+  const r = await cobrarYRegistrar(
+    { clave: data.clave, token: data.token, pago: data.pago, email: cliente.correo || correoGenerico(cliente.id), monto: Number(plan.precio), concepto: `Renovación web - ${plan.nombre} (${cliente.nombre})`, cliente_id: cliente.id },
+    (metodo) => renovacionService.renovar({ cliente_id: cliente.id, plan_id: plan.id, metodo_pago: metodo }, null, { canal: 'En línea' }));
+  return { ...(await resumenPago(r.transaccion.pago_id)), referencia: r.transaccion.referencia, repetido: r.repetido };
+}
+
+// ---------- Tienda web ----------
+// Socia: se identifica con DNI + celular/correo. Visitante nueva: se registra como clienta (sin membresía).
+async function clienteParaCompra(data) {
+  const dni = validar.dni(data.documento);
+  const existente = await Cliente.findOne({ where: { documento: dni } });
+  if (existente && existente.estado !== 'Eliminado') return identificarSocia({ documento: dni, telefono: data.telefono, correo: data.correo });
+  const datos = validar.datosClienta(data);
+  if (!datos.telefono) throw new AppError('El celular es obligatorio (te avisamos cuando tu pedido esté listo).');
+  return null; // se crea al registrar la venta (dentro del cobro), para no dejar registros si el pago falla
+}
+
+async function comprar(data) {
+  const previo = await yaPagado(data.clave);
+  if (previo) return previo;
+  const carrito = Array.isArray(data.carrito) ? data.carrito.slice(0, 30) : [];
+  if (!carrito.length) throw new AppError('Tu carrito está vacío.');
+  const existente = await clienteParaCompra(data);
+  const total = await require('../repositories/ventaRepository').calcularTotal(carrito);
+  const datosNueva = existente ? null : validar.datosClienta(data);
+  const nombre = existente ? existente.nombre : datosNueva.nombre;
+  const correo = existente ? (existente.correo || correoGenerico(existente.id)) : (datosNueva.correo || correoGenerico(datosNueva.documento));
+  const unidades = carrito.reduce((s, x) => s + (parseInt(x.cantidad, 10) || 0), 0);
+
+  const r = await cobrarYRegistrar(
+    { clave: data.clave, token: data.token, pago: data.pago, email: correo, monto: total, concepto: `Pedido web (${unidades} unid.) · ${nombre}`, cliente_id: existente ? existente.id : null },
+    async (metodo) => {
+      let cliente = existente;
+      if (!cliente) cliente = await require('./clienteService').crearCliente(datosNueva, null);
+      const v = await ventaService.procesarVenta(cliente.id, carrito, metodo, null, null, { canal: 'En línea', entrega: 'Por recoger' });
+      return { pago: { id: v.pagoId, cliente_id: cliente.id }, venta: v };
+    });
+  return { ...(await resumenPago(r.transaccion.pago_id)), referencia: r.transaccion.referencia, repetido: r.repetido };
+}
+
+async function resumenPago(pagoId) {
+  const [[p]] = await pool.query(
+    `SELECT p.comprobante, p.monto, p.concepto, DATE_FORMAT(cm.fecha_inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(cm.fecha_vencimiento, '%Y-%m-%d') AS vence
+     FROM pagos p LEFT JOIN clientes_membresias cm ON cm.id = p.membresia_id WHERE p.id = ?`, [pagoId]);
+  return p ? { comprobante: p.comprobante, monto: Number(p.monto), concepto: p.concepto, inicio: p.inicio, vence: p.vence } : {};
+}
+
+module.exports = { planes, productos, consultarSocia, inscribir, renovar, comprar };

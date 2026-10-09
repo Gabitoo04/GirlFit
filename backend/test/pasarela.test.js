@@ -1,213 +1,205 @@
-// Fase 2: pagos en línea con la pasarela simulada (cobro, rechazo, idempotencia, reembolso y verificación).
+// Pagos en línea desde la página web (API pública, pasarela simulada): planes, productos,
+// inscripción, renovación, tienda "por recoger", idempotencia, reembolso y verificación en Auditoría.
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
 const { iniciar } = require('./helpers/entorno');
 
-let ctx, admin, plan;
+let ctx, admin, web, plan, producto;
 const clave = () => crypto.randomUUID();
 const vencimiento = () => `12/${String((new Date().getFullYear() + 3) % 100).padStart(2, '0')}`;
+const dniNuevo = () => String(76000000 + Math.floor(Math.random() * 999999));
 
 async function token(numero = '4111111111111111') {
-  const r = await admin.post('/api/pasarela/tokenizar', { metodo: 'Tarjeta', numero, vencimiento: vencimiento(), cvv: '123' });
+  const r = await web.post('/api/publico/pasarela/tokenizar', { metodo: 'Tarjeta', numero, vencimiento: vencimiento(), cvv: '123' });
   assert.equal(r.status, 200, JSON.stringify(r.datos));
   return r.datos.token;
 }
 const transacciones = async (k) => (await ctx.pool.query('SELECT * FROM transacciones_pasarela WHERE clave_idempotencia = ?', [k]))[0];
+async function socia({ conMembresia = false } = {}) {
+  const c = await ctx.crearClienta({ conMembresia });
+  const celular = '9' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0');
+  await ctx.pool.query('UPDATE clientes SET telefono = ?, correo = ? WHERE id = ?', [celular, `socia${c.id}@gmail.com`, c.id]);
+  return { ...c, celular, correo: `socia${c.id}@gmail.com` };
+}
 
 before(async () => {
   ctx = await iniciar();
   admin = await ctx.cliente().login('admin');
+  web = ctx.cliente(); // visitante sin sesión
   [[plan]] = await ctx.pool.query("SELECT id, nombre, precio FROM membresias WHERE estado = 'Activo' AND duracion_dias = 30 ORDER BY precio DESC LIMIT 1");
+  [[producto]] = await ctx.pool.query("SELECT id, precio, stock FROM productos WHERE nombre = 'Proteína de prueba'");
 });
 after(() => ctx.cerrar());
 
-describe('Pasarela simulada', () => {
-  it('informa que está en modo prueba y publica las tarjetas de prueba', async () => {
-    const r = await admin.get('/api/pasarela/config');
-    assert.equal(r.status, 200);
-    assert.equal(r.datos.proveedor, 'simulador');
-    assert.equal(r.datos.modo_prueba, true);
-    assert.ok(r.datos.datos_prueba.tarjetas.length >= 2);
+describe('Catálogo público', () => {
+  it('planes y productos activos sin iniciar sesión (sin datos internos)', async () => {
+    const p = await web.get('/api/publico/planes');
+    assert.equal(p.status, 200);
+    assert.ok(p.datos.some(x => x.id === plan.id));
+    const pr = await web.get('/api/publico/productos');
+    assert.equal(pr.status, 200);
+    const prot = pr.datos.find(x => x.id === producto.id);
+    assert.ok(prot);
+    assert.ok(prot.stock <= 20, 'no publica el inventario exacto');
+    assert.equal(prot.estado, undefined);
   });
 
-  it('rechaza tarjetas que no son de prueba y datos inválidos', async () => {
-    const real = await admin.post('/api/pasarela/tokenizar', { metodo: 'Tarjeta', numero: '4242424242424242', vencimiento: vencimiento(), cvv: '123' });
+  it('la pasarela informa modo prueba; tarjetas reales rechazadas', async () => {
+    const c = await web.get('/api/publico/pasarela/config');
+    assert.equal(c.datos.proveedor, 'simulador');
+    assert.equal(c.datos.modo_prueba, true);
+    const real = await web.post('/api/publico/pasarela/tokenizar', { metodo: 'Tarjeta', numero: '4242424242424242', vencimiento: vencimiento(), cvv: '123' });
     assert.equal(real.status, 400);
-    const vencida = await admin.post('/api/pasarela/tokenizar', { metodo: 'Tarjeta', numero: '4111111111111111', vencimiento: '01/20', cvv: '123' });
-    assert.equal(vencida.status, 400);
-    const yape = await admin.post('/api/pasarela/tokenizar', { metodo: 'Yape', celular: '900000001', codigo: '12' });
-    assert.equal(yape.status, 400);
   });
 
-  it('sin sesión no se puede usar', async () => {
-    const r = await ctx.cliente().get('/api/pasarela/config');
-    assert.equal(r.status, 401);
+  it('el sistema interno ya no cobra en línea', async () => {
+    for (const url of ['/api/membresias/renovar-online', '/api/inscripcion/online', '/api/ventas/online']) {
+      const r = await admin.post(url, {});
+      assert.ok([404, 405].includes(r.status) || (r.status === 400 && url.includes('ventas')), `${url} -> ${r.status}`);
+    }
+    assert.equal((await admin.get('/api/pasarela/config')).status, 404);
   });
 });
 
-describe('Renovación en línea', () => {
-  it('cobra el precio del catálogo y registra el pago como "En línea"', async () => {
-    const c = await ctx.crearClienta();
+describe('Inscripción web', () => {
+  const datos = () => ({ documento: dniNuevo(), nombre: 'Nueva Web', telefono: '912345678', correo: `nueva${Date.now()}@gmail.com`, plan_id: plan.id, acepta_terminos: true });
+
+  it('cobra el precio del catálogo y crea clienta + membresía + pago "En línea" (Página web)', async () => {
     const k = clave();
-    const r = await admin.post('/api/membresias/renovar-online', { cliente_id: c.id, plan_id: plan.id, token: await token(), clave: k, monto: 1 });
-    assert.equal(r.status, 201, JSON.stringify(r.datos));
-    const [[pago]] = await ctx.pool.query('SELECT monto, metodo_pago, canal, estado FROM pagos WHERE id = ?', [r.datos.pago_id]);
-    assert.equal(Number(pago.monto), Number(plan.precio));
+    const d = datos();
+    const r = await web.post('/api/publico/inscripcion', { ...d, token: await token(), clave: k, monto: 1 });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.match(r.datos.comprobante, /^NV-/);
+    assert.equal(r.datos.monto, Number(plan.precio));
+    const [[pago]] = await ctx.pool.query('SELECT p.canal, p.registrado_por, c.documento, c.consentimiento_biometrico FROM pagos p JOIN clientes c ON c.id = p.cliente_id WHERE p.comprobante = ?', [r.datos.comprobante]);
     assert.equal(pago.canal, 'En línea');
-    assert.equal(pago.metodo_pago, 'Tarjeta');
+    assert.equal(pago.registrado_por, null);
+    assert.equal(pago.documento, d.documento);
+    assert.equal(pago.consentimiento_biometrico, 0, 'la biometría se autoriza en recepción');
     const [tx] = await transacciones(k);
     assert.equal(tx.estado, 'Aprobado');
-    assert.equal(tx.pago_id, r.datos.pago_id);
-    assert.equal(tx.tarjeta_ultimos4, '1111');
-    assert.equal(tx.modo_prueba, 1);
-  });
-
-  it('reenviar el mismo intento no cobra dos veces', async () => {
-    const c = await ctx.crearClienta();
-    const k = clave();
-    const t = await token();
-    const r1 = await admin.post('/api/membresias/renovar-online', { cliente_id: c.id, plan_id: plan.id, token: t, clave: k });
-    const r2 = await admin.post('/api/membresias/renovar-online', { cliente_id: c.id, plan_id: plan.id, token: t, clave: k });
-    assert.equal(r1.status, 201);
-    assert.equal(r2.status, 200);
+    // Reenviar el mismo intento no cobra dos veces
+    const r2 = await web.post('/api/publico/inscripcion', { ...d, token: await token(), clave: k });
     assert.equal(r2.datos.repetido, true);
-    assert.equal(r2.datos.pago_id, r1.datos.pago_id);
-    const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) n FROM pagos WHERE cliente_id = ?', [c.id]);
-    assert.equal(n, 1);
     assert.equal((await transacciones(k)).length, 1);
   });
 
-  it('tarjeta rechazada: no crea pago ni membresía y queda registrado el intento', async () => {
-    const c = await ctx.crearClienta();
+  it('DNI de una socia activa: se rechaza antes de cobrar y sugiere renovar', async () => {
+    const s = await socia();
     const k = clave();
-    const r = await admin.post('/api/membresias/renovar-online', { cliente_id: c.id, plan_id: plan.id, token: await token('4000020000000000'), clave: k });
+    const r = await web.post('/api/publico/inscripcion', { ...datos(), documento: s.dni, token: await token(), clave: k });
+    assert.equal(r.status, 400);
+    assert.match(r.datos.error, /renovar/);
+    assert.equal((await transacciones(k)).length, 0);
+  });
+
+  it('exige aceptar términos, celular y correo válidos', async () => {
+    assert.equal((await web.post('/api/publico/inscripcion', { ...datos(), acepta_terminos: false, token: 'x', clave: clave() })).status, 400);
+    assert.equal((await web.post('/api/publico/inscripcion', { ...datos(), telefono: '', token: 'x', clave: clave() })).status, 400);
+    assert.equal((await web.post('/api/publico/inscripcion', { ...datos(), correo: 'malo@x', token: 'x', clave: clave() })).status, 400);
+  });
+
+  it('tarjeta rechazada: 402 y no crea nada', async () => {
+    const d = datos();
+    const r = await web.post('/api/publico/inscripcion', { ...d, token: await token('4000020000000000'), clave: clave() });
     assert.equal(r.status, 402);
-    assert.match(r.datos.error, /fondos insuficientes/i);
-    const [[{ n }]] = await ctx.pool.query('SELECT (SELECT COUNT(*) FROM pagos WHERE cliente_id = ?) + (SELECT COUNT(*) FROM clientes_membresias WHERE cliente_id = ?) n', [c.id, c.id]);
+    const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) n FROM clientes WHERE documento = ?', [d.documento]);
     assert.equal(n, 0);
-    const [tx] = await transacciones(k);
-    assert.equal(tx.estado, 'Rechazado');
-    assert.equal(tx.pago_id, null);
-  });
-
-  it('un token no sirve dos veces', async () => {
-    const c = await ctx.crearClienta();
-    const t = await token();
-    const r1 = await admin.post('/api/membresias/renovar-online', { cliente_id: c.id, plan_id: plan.id, token: t, clave: clave() });
-    const r2 = await admin.post('/api/membresias/renovar-online', { cliente_id: c.id, plan_id: plan.id, token: t, clave: clave() });
-    assert.equal(r1.status, 201);
-    assert.equal(r2.status, 402);
   });
 });
 
-describe('Inscripción en línea', () => {
-  it('con Yape de prueba crea clienta, membresía y pago', async () => {
-    const dni = String(72000000 + Math.floor(Math.random() * 999999));
-    const y = await admin.post('/api/pasarela/tokenizar', { metodo: 'Yape', celular: '900000001', codigo: '123456' });
-    const r = await admin.post('/api/inscripcion/online', { documento: dni, nombre: 'Inscrita En Línea', membresia_tipo: plan.nombre, token: y.datos.token, clave: clave() });
-    assert.equal(r.status, 200, JSON.stringify(r.datos));
-    const [[pago]] = await ctx.pool.query('SELECT metodo_pago, canal, monto FROM pagos WHERE id = ?', [r.datos.pago_id]);
-    assert.equal(pago.metodo_pago, 'Yape');
-    assert.equal(pago.canal, 'En línea');
-    assert.equal(Number(pago.monto), Number(plan.precio));
+describe('Renovación web', () => {
+  it('identifica a la socia con DNI + celular o correo, sin revelar datos a quien no coincide', async () => {
+    const s = await socia({ conMembresia: true });
+    const ok = await web.post('/api/publico/socia', { documento: s.dni, contacto: s.celular });
+    assert.equal(ok.status, 200);
+    assert.match(ok.datos.nombre, /^Clienta P\.$/);
+    assert.ok(ok.datos.membresia);
+    assert.equal((await web.post('/api/publico/socia', { documento: s.dni, contacto: s.correo.toUpperCase() })).status, 200);
+    const mal = await web.post('/api/publico/socia', { documento: s.dni, contacto: '999999999' });
+    const inexistente = await web.post('/api/publico/socia', { documento: '70000001', contacto: '999999999' });
+    assert.equal(mal.status, 404);
+    assert.equal(inexistente.datos.error, mal.datos.error, 'mismo mensaje: no revela si el DNI existe');
   });
 
-  it('si la inscripción falla después de cobrar, reembolsa automáticamente', async () => {
-    // El correo ya es de otra clienta activa: solo se detecta dentro de la inscripción (después del cobro)
-    const c = await ctx.crearClienta();
-    const correo = `repetido${c.id}@girlfit.test`;
-    await ctx.pool.query('UPDATE clientes SET correo = ? WHERE id = ?', [correo, c.id]);
+  it('renueva continuando tras la vigente; anular reembolsa y Auditoría coincide', async () => {
+    const s = await socia({ conMembresia: true });
     const k = clave();
-    const dni = String(73000000 + Math.floor(Math.random() * 999999));
-    const r = await admin.post('/api/inscripcion/online', { documento: dni, nombre: 'Duplicada', correo, membresia_tipo: plan.nombre, token: await token(), clave: k });
-    assert.equal(r.status, 400);
-    assert.equal(r.datos.reembolsado, true);
-    assert.match(r.datos.error, /reembolsado/);
+    const r = await web.post('/api/publico/renovacion', { documento: s.dni, contacto: s.celular, plan_id: plan.id, token: await token(), clave: k });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    const [[esperado]] = await ctx.pool.query("SELECT DATE_FORMAT(CURDATE() + INTERVAL 31 DAY, '%Y-%m-%d') d");
+    assert.equal(r.datos.inicio, esperado.d);
+
     const [tx] = await transacciones(k);
-    assert.equal(tx.estado, 'Reembolsado');
-    assert.ok(tx.reembolsado_en);
-    const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) n FROM clientes WHERE documento = ?', [dni]);
-    assert.equal(n, 0);
-  });
+    const v = await admin.get(`/api/auditoria/pagos/${tx.pago_id}/verificar`);
+    assert.equal(v.datos.coincide, true, JSON.stringify(v.datos));
+    const pagos = await admin.get('/api/auditoria/pagos');
+    assert.equal(pagos.datos.filas.find(p => p.id === tx.pago_id).registrado_por, 'Página web');
 
-  it('DNI de una clienta activa se rechaza antes de cobrar', async () => {
-    const c = await ctx.crearClienta();
-    const k = clave();
-    const r = await admin.post('/api/inscripcion/online', { documento: c.dni, nombre: 'X', membresia_tipo: plan.nombre, token: await token(), clave: k });
-    assert.equal(r.status, 400);
-    assert.equal((await transacciones(k)).length, 0);
-  });
-});
-
-describe('Venta de tienda en línea', () => {
-  it('cobra el total de la BD, descuenta stock; anular reembolsa y devuelve el stock', async () => {
-    const c = await ctx.crearClienta();
-    const [[p]] = await ctx.pool.query("SELECT id, precio, stock FROM productos WHERE nombre = 'Proteína de prueba'");
-    const k = clave();
-    const r = await admin.post('/api/ventas/online', { cliente_id: c.id, carrito: [{ id: p.id, cantidad: 2, precio: 0.01 }], token: await token(), clave: k });
-    assert.equal(r.status, 200, JSON.stringify(r.datos));
-    assert.equal(r.datos.total, Number(p.precio) * 2);
-    const [[pago]] = await ctx.pool.query('SELECT canal, metodo_pago, monto FROM pagos WHERE id = ?', [r.datos.pago_id]);
-    assert.equal(pago.canal, 'En línea');
-    assert.equal(Number(pago.monto), Number(p.precio) * 2);
-    const [[tras]] = await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [p.id]);
-    assert.equal(tras.stock, p.stock - 2);
-
-    const a = await admin.post(`/api/pagos/${r.datos.pago_id}/anular`, { motivo: 'Devolución en línea' });
+    const a = await admin.post(`/api/pagos/${tx.pago_id}/anular`, { motivo: 'La socia desistió' });
     assert.equal(a.datos.reembolsado, true);
-    const [[final]] = await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [p.id]);
-    assert.equal(final.stock, p.stock);
     assert.equal((await transacciones(k))[0].estado, 'Reembolsado');
+    assert.equal((await admin.get(`/api/auditoria/pagos/${tx.pago_id}/verificar`)).datos.coincide, true);
   });
 
-  it('sin stock suficiente se rechaza antes de cobrar', async () => {
-    const c = await ctx.crearClienta();
-    const [[p]] = await ctx.pool.query("SELECT id, stock FROM productos WHERE nombre = 'Proteína de prueba'");
+  it('con datos que no coinciden no cobra', async () => {
+    const s = await socia();
     const k = clave();
-    const r = await admin.post('/api/ventas/online', { cliente_id: c.id, carrito: [{ id: p.id, cantidad: p.stock + 1 }], token: await token(), clave: k });
-    assert.equal(r.status, 400);
+    const r = await web.post('/api/publico/renovacion', { documento: s.dni, contacto: '911111111', plan_id: plan.id, token: await token(), clave: k });
+    assert.equal(r.status, 404);
     assert.equal((await transacciones(k)).length, 0);
   });
 });
 
-describe('Anulación y verificación en Auditoría', () => {
-  it('anular un pago en línea lo reembolsa y la verificación coincide', async () => {
-    const c = await ctx.crearClienta();
+describe('Tienda web', () => {
+  it('visitante nueva: se registra, paga, descuenta stock y queda "Por recoger"; recepción entrega', async () => {
+    const d = { documento: dniNuevo(), nombre: 'Compradora Web', telefono: '923456789', correo: `compra${Date.now()}@gmail.com` };
+    const [[antes]] = await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [producto.id]);
+    const r = await web.post('/api/publico/pedido', { ...d, carrito: [{ id: producto.id, cantidad: 2, precio: 0.01 }], token: await token(), clave: clave() });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.equal(r.datos.monto, Number(producto.precio) * 2);
+    const [[tras]] = await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [producto.id]);
+    assert.equal(tras.stock, antes.stock - 2);
+
+    const pendientes = await admin.get('/api/ventas/pedidos-web');
+    const pedido = pendientes.datos.find(p => p.comprobante === r.datos.comprobante);
+    assert.ok(pedido, 'aparece en pedidos web');
+    assert.equal(pedido.entrega, 'Por recoger');
+    assert.equal(pedido.documento, d.documento);
+    assert.equal((await admin.post(`/api/ventas/${pedido.id}/entregar`)).status, 200);
+    assert.equal((await admin.post(`/api/ventas/${pedido.id}/entregar`)).status, 409, 'no se entrega dos veces');
+  });
+
+  it('socia existente: debe coincidir su celular o correo', async () => {
+    const s = await socia();
+    const carrito = [{ id: producto.id, cantidad: 1 }];
+    const mal = await web.post('/api/publico/pedido', { documento: s.dni, nombre: 'Otra Persona', telefono: '934567890', correo: 'otra@gmail.com', carrito, token: await token(), clave: clave() });
+    assert.equal(mal.status, 404);
+    const ok = await web.post('/api/publico/pedido', { documento: s.dni, nombre: 'Clienta Prueba', telefono: s.celular, correo: 'cualquiera@gmail.com', carrito, token: await token(), clave: clave() });
+    assert.equal(ok.status, 200, JSON.stringify(ok.datos));
+  });
+
+  it('sin stock suficiente o carrito vacío: no cobra', async () => {
+    const d = { documento: dniNuevo(), nombre: 'Sin Stock', telefono: '945678901', correo: `sinstock${Date.now()}@gmail.com` };
+    const [[p]] = await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [producto.id]);
     const k = clave();
-    const r = await admin.post('/api/membresias/renovar-online', { cliente_id: c.id, plan_id: plan.id, token: await token(), clave: k });
-    const v1 = await admin.get(`/api/auditoria/pagos/${r.datos.pago_id}/verificar`);
-    assert.equal(v1.status, 200);
-    assert.equal(v1.datos.coincide, true, JSON.stringify(v1.datos));
+    assert.equal((await web.post('/api/publico/pedido', { ...d, carrito: [{ id: producto.id, cantidad: p.stock + 1 }], token: await token(), clave: k })).status, 400);
+    assert.equal((await transacciones(k)).length, 0);
+    assert.equal((await web.post('/api/publico/pedido', { ...d, carrito: [], token: 'x', clave: clave() })).status, 400);
+  });
 
-    const a = await admin.post(`/api/pagos/${r.datos.pago_id}/anular`, { motivo: 'Clienta desistió' });
-    assert.equal(a.status, 200);
-    assert.equal(a.datos.reembolsado, true);
+  it('anular un pedido web devuelve el stock y reembolsa', async () => {
+    const d = { documento: dniNuevo(), nombre: 'Devuelve Pedido', telefono: '956789012', correo: `devuelve${Date.now()}@gmail.com` };
+    const [[antes]] = await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [producto.id]);
+    const k = clave();
+    const r = await web.post('/api/publico/pedido', { ...d, carrito: [{ id: producto.id, cantidad: 1 }], token: await token(), clave: k });
     const [tx] = await transacciones(k);
-    assert.equal(tx.estado, 'Reembolsado');
-
-    const v2 = await admin.get(`/api/auditoria/pagos/${r.datos.pago_id}/verificar`);
-    assert.equal(v2.datos.coincide, true, JSON.stringify(v2.datos));
-    assert.equal(v2.datos.pasarela.estado, 'Reembolsado');
-  });
-
-  it('detecta diferencias entre el sistema y la pasarela', async () => {
-    const c = await ctx.crearClienta();
-    const r = await admin.post('/api/membresias/renovar-online', { cliente_id: c.id, plan_id: plan.id, token: await token(), clave: clave() });
-    await ctx.pool.query('UPDATE pagos SET monto = monto + 10 WHERE id = ?', [r.datos.pago_id]); // alteración manual en la BD
-    const v = await admin.get(`/api/auditoria/pagos/${r.datos.pago_id}/verificar`);
-    assert.equal(v.datos.coincide, false);
-    assert.match(v.datos.problemas.join(' '), /Monto distinto/);
-  });
-
-  it('un pago presencial no se verifica contra la pasarela y la lista de transacciones incluye los rechazos', async () => {
-    const c = await ctx.crearClienta();
-    const r = await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: plan.id, metodo_pago: 'Efectivo' });
-    const v = await admin.get(`/api/auditoria/pagos/${r.datos.pago_id}/verificar`);
-    assert.equal(v.datos.aplica, false);
-    const t = await admin.get('/api/auditoria/transacciones?estado=Rechazado');
-    assert.equal(t.status, 200);
-    assert.ok(t.datos.length >= 1);
-    assert.ok(t.datos.every(x => x.estado === 'Rechazado'));
+    const a = await admin.post(`/api/pagos/${tx.pago_id}/anular`, { motivo: 'Pedido no recogido' });
+    assert.equal(a.datos.reembolsado, true);
+    const [[final]] = await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [producto.id]);
+    assert.equal(final.stock, antes.stock);
+    const pend = await admin.get('/api/ventas/pedidos-web');
+    assert.ok(!pend.datos.some(p => p.comprobante === r.datos.comprobante && p.entrega === 'Por recoger'), 'un pedido anulado no queda por recoger');
   });
 });
