@@ -31,12 +31,10 @@ Orden pensado para que cada fase se apoye en la anterior: primero la base técni
 
 ---
 
-## Fase 2 — Pasarela de pagos Culqi (modo prueba)
-*Requiere que registres tu cuenta y pongas las llaves de prueba en `backend/.env`:*
-```
-CULQI_PUBLIC_KEY=pk_test_...
-CULQI_SECRET_KEY=sk_test_...
-```
+## Fase 2 — Pasarela de pagos (modo prueba)
+> **Cambio del 09/10:** Culqi e Izipay solo dan ambiente de pruebas con cuenta en producción. Se implementó una
+> pasarela **simulada** intercambiable (`PASARELA=simulador`). Para usar Culqi, Izipay o Mercado Pago se agrega
+> su adaptador en `backend/src/services/pasarela/` con la misma interfaz (crearCargo, consultarCargo, reembolsar).
 
 - **La tarjeta nunca toca el servidor:** Culqi Checkout (en el navegador) genera un *token*; el backend cobra con la llave secreta.
 - Flujo: pago "Pendiente" → cargo en Culqi → solo si se aprueba: pago "Pagado" + membresía activa. Si se rechaza: pago "Cancelado" con el motivo y la membresía no se crea.
@@ -116,7 +114,7 @@ CULQI_SECRET_KEY=sk_test_...
 
 | Cuándo | Qué |
 |---|---|
-| Antes de la Fase 2 | Registrarte en Culqi y poner `CULQI_PUBLIC_KEY` y `CULQI_SECRET_KEY` (de prueba) en `backend/.env`. **No las pegues en el chat.** |
+| Si se usa un proveedor real | Conseguir sus llaves de PRUEBA y ponerlas en `backend/.env`. **No las pegues en el chat.** |
 | Al terminar cada fase | Probar en el navegador lo indicado en "Terminado cuando". |
 | Fase 5 | Aprobar la tarea programada de respaldos en Windows. |
 
@@ -125,11 +123,11 @@ CULQI_SECRET_KEY=sk_test_...
 |---|---|
 | 0 — Base técnica | ✅ Hecha (commit `d1e2fbe`) |
 | 1 — Renovación | ✅ Hecha (commit `b62fee9`) |
-| 2 — Culqi | ⏳ Esperando llaves de prueba (Culqi caído el 09/10) |
+| 2 — Pasarela | ✅ Hecha con simulador (53/53 pruebas); adaptador real pendiente (Mercado Pago en evaluación) |
 | 3 — Módulos con fallas | ✅ Hecha (18/18 pruebas en BD de prueba) |
 | 4 — Seguridad | ✅ Hecha (16/16 pruebas + escape de HTML) |
 | 5 — Infraestructura | ✅ Hecha (npm test 18/18; falta registrar la tarea programada de respaldos) |
-| 6 — Auditoría | ✅ Hecha (26/26 pruebas + prueba visual en Edge; "Verificar en Culqi" llega con la Fase 2) |
+| 6 — Auditoría | ✅ Hecha (26/26 pruebas + prueba visual en Edge; "Verificar en la pasarela" agregado con la Fase 2) |
 | 7 — Funciones de negocio | ✅ Hecha (39/39 pruebas + prueba visual en Edge) |
 
 ## Fuera de este plan (siguiente versión)

@@ -36,7 +36,8 @@ class RenovacionService {
     };
   }
 
-  async renovar({ cliente_id, plan_id, metodo_pago }, usuarioId) {
+  // canal 'En línea' = ya cobrado por la pasarela (pagoOnlineService)
+  async renovar({ cliente_id, plan_id, metodo_pago }, usuarioId, { canal = 'Presencial' } = {}) {
     if (!METODOS_PAGO.includes(metodo_pago)) throw new AppError('Selecciona un método de pago válido.');
 
     return await sequelize.transaction(async (t) => {
@@ -58,6 +59,7 @@ class RenovacionService {
         concepto: 'Renovación - ' + plan.nombre,
         monto: plan.precio,
         metodo_pago,
+        canal,
         estado: 'Pagado',
         registrado_por: usuarioId
       }, { transaction: t });

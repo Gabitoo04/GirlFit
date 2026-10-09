@@ -100,7 +100,7 @@ const TIPO_PAGO = `CASE
 async function listarPagos(f) {
   const { where, params } = filtrosPagos(f);
   const [filas] = await pool.query(
-    `SELECT p.id, p.fecha_pago, p.comprobante, p.concepto, ${TIPO_PAGO} AS tipo, p.monto, p.metodo_pago,
+    `SELECT p.id, p.fecha_pago, p.comprobante, p.concepto, ${TIPO_PAGO} AS tipo, p.monto, p.metodo_pago, p.canal,
             IF(p.estado = 'Cancelado', 'Anulado', p.estado) AS estado,
             c.id AS cliente_id, c.nombre AS cliente, c.documento,
             ur.nombre AS registrado_por, ua.nombre AS anulado_por, p.anulado_en, p.anulado_motivo
@@ -128,4 +128,20 @@ async function listarPagos(f) {
   return { filas, resumen: { porEstado, porMetodo, porUsuario } };
 }
 
-module.exports = { listarActividad, opcionesFiltroActividad, exportarActividadCSV, listarPagos };
+async function listarTransacciones(f = {}) {
+  const cond = [], params = [];
+  rangoFechas(f, 't.creado_en', cond, params);
+  if (['Aprobado', 'Rechazado', 'Reembolsado'].includes(f.estado)) { cond.push('t.estado = ?'); params.push(f.estado); }
+  const [filas] = await pool.query(
+    `SELECT t.id, t.creado_en, t.proveedor, t.modo_prueba, t.referencia, t.concepto, t.monto, t.metodo,
+            t.tarjeta_marca, t.tarjeta_ultimos4, t.estado, t.codigo_respuesta, t.mensaje, t.reembolsado_en,
+            t.pago_id, p.comprobante, c.nombre AS cliente, u.nombre AS usuario
+     FROM transacciones_pasarela t
+     LEFT JOIN pagos p ON p.id = t.pago_id
+     LEFT JOIN clientes c ON c.id = t.cliente_id
+     LEFT JOIN usuarios u ON u.id = t.creado_por
+     ${cond.length ? 'WHERE ' + cond.join(' AND ') : ''} ORDER BY t.id DESC LIMIT 500`, params);
+  return filas;
+}
+
+module.exports = { listarActividad, opcionesFiltroActividad, exportarActividadCSV, listarPagos, listarTransacciones };

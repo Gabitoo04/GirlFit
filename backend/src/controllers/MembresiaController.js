@@ -1,5 +1,7 @@
 const MembresiaService = require("../services/MembresiaService");
 const renovacionService = require("../services/renovacionService");
+const pagoOnlineService = require("../services/pagoOnlineService");
+const { registrarRechazo } = require("../services/pasarela/bitacora");
 const congelamientoService = require("../services/congelamientoService");
 const bitacoraService = require("../services/bitacoraService");
 const { diferencias } = require("../services/bitacoraService");
@@ -85,6 +87,29 @@ class MembresiaController {
         vencimiento: r.vencimiento
       });
     } catch (error) {
+      next(error);
+    }
+  }
+
+  // POST /api/membresias/renovar-online { cliente_id, plan_id, token, clave }
+  async renovarOnline(req, res, next) {
+    try {
+      const r = await pagoOnlineService.renovar(req.body, req.session.userId);
+      const tx = r.transaccion;
+      if (!r.repetido) {
+        const { cliente, plan, pago, membresia, inicio, vencimiento } = r.resultado;
+        await bitacoraService.desdeReq(req, 'PAGO_EN_LINEA',
+          `Renovó en línea "${plan.nombre}" de ${cliente.nombre} (${inicio} → ${vencimiento}): S/ ${tx.monto} con ${tx.tarjeta_marca || tx.metodo} •••• ${tx.tarjeta_ultimos4}, ${pago.comprobante}`,
+          { modulo: 'membresias', entidad: 'pagos', entidad_id: pago.id, detalle: { membresia_id: membresia.id, referencia: tx.referencia, proveedor: tx.proveedor, modo_prueba: !!tx.modo_prueba } });
+      }
+      const [[pago]] = await require('../config/db').pool.query(
+        `SELECT p.id, p.comprobante, DATE_FORMAT(cm.fecha_inicio, '%Y-%m-%d') AS fecha_inicio, DATE_FORMAT(cm.fecha_vencimiento, '%Y-%m-%d') AS fecha_vencimiento FROM pagos p LEFT JOIN clientes_membresias cm ON cm.id = p.membresia_id WHERE p.id = ?`, [tx.pago_id]);
+      res.status(r.repetido ? 200 : 201).json({
+        success: true, repetido: r.repetido, pago_id: pago.id, comprobante: pago.comprobante,
+        inicio: pago.fecha_inicio, vencimiento: pago.fecha_vencimiento, referencia: tx.referencia
+      });
+    } catch (error) {
+      await registrarRechazo(req, error, 'membresias', `Renovación de la clienta #${req.body && req.body.cliente_id}`);
       next(error);
     }
   }
