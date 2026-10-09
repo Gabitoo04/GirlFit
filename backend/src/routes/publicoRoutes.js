@@ -32,6 +32,9 @@ const responder = (fn) => async (req, res, next) => { try { res.json(await fn(re
 
 router.get('/planes', responder(() => web.planes()));
 router.get('/productos', responder(() => web.productos()));
+const sitio = require('../services/sitioService');
+router.get('/sedes', responder(() => sitio.listarSedes({ publicas: true })));
+router.get('/entrenadoras', responder(() => sitio.listarEntrenadoras({ publicas: true })));
 
 // Pasarela: datos públicos para el formulario de pago
 router.get('/pasarela/config', responder(async () => {
