@@ -22,7 +22,7 @@ async function cargarClientes() {
         if (!tbody) return;
 
         if (data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" class="text-center">No hay clientes registrados</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="9" class="text-center">No hay clientes registrados</td></tr>';
             return;
         }
 
@@ -40,6 +40,13 @@ async function cargarClientes() {
                 ? `<span title="Huella Registrada"><i class="fas fa-fingerprint fa-lg text-success"></i></span>`
                 : `<span title="Sin huella"><i class="fas fa-fingerprint fa-lg text-secondary opacity-25"></i></span>`;
 
+            const edad = edadDesde(c.fecha_nacimiento);
+            const badgeConsentimiento = c.consentimiento_biometrico
+                ? `<span class="badge bg-success" title="Autorización vigente">Vigente${edad !== null && edad < MAYORIA_EDAD ? ' · menor' : ''}</span>`
+                : (c.patrones_count || c.huella_count)
+                    ? `<span class="badge bg-danger" title="Tiene biometría pero no autorización: el escáner no la reconoce">Falta</span>`
+                    : `<span class="badge bg-light text-muted border">No</span>`;
+
             // Nombre como literal JS seguro dentro de onclick (soporta apóstrofes, p. ej. D'Angelo)
             const nombreAttr = JSON.stringify(c.nombre).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
@@ -52,7 +59,11 @@ async function cargarClientes() {
                 <td>${escaparHTML(c.correo || '-')}</td>
                 <td class="text-center">${badgeFacial}</td>
                   <td class="text-center">${badgeHuella}</td>
+                <td class="text-center">${badgeConsentimiento}</td>
                 <td style="white-space: nowrap;">
+                    <button class="btn btn-sm btn-outline-dark me-1" onclick="gestionarConsentimiento(${c.id})" title="Autorización de datos biométricos">
+                        <i class="fas fa-user-shield"></i>
+                    </button>
                     <button class="btn btn-sm btn-outline-primary me-1" onclick="editarCliente(${c.id})" title="Editar Datos">
                         <i class="fas fa-edit"></i>
                     </button>
@@ -92,7 +103,7 @@ async function cargarClientes() {
     } catch (error) {
         console.error(error);
         const tbody = document.getElementById('tabla-clientes');
-        if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">Error cargando los datos</td></tr>';
+        if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="text-center text-danger">Error cargando los datos</td></tr>';
     }
 }
 
@@ -201,6 +212,7 @@ let streamReference = null;
 let controlEscaneo = null;
 
 function abrirRegistroFacial(id, nombre) {
+    if (!tieneConsentimiento(id)) return;
     currentClienteId = id;
     document.getElementById('facial_cliente_id').value = id;
     document.getElementById('modalFacialLabel').innerText = `Registro Facial — ${nombre}`;
@@ -348,6 +360,7 @@ async function limpiarPatrones() {
 
 // Registro de huella (simulado, igual que en Inscripción, hasta tener lector real)
 async function agregarHuellaCliente(id, nombre) {
+    if (!tieneConsentimiento(id)) return;
     const res = await Swal.fire({
         title: 'Registrar Huella',
         text: `¿${nombre} ha colocado el dedo en el sensor biométrico?`,
@@ -410,3 +423,116 @@ async function limpiarPatronesRapido(id) {
         }
     }
 }
+
+
+// =============================================
+// Consentimiento para datos biométricos (Ley 29733)
+// =============================================
+const MAYORIA_EDAD = 18;
+
+// Edad en años cumplidos; fecha 'AAAA-MM-DD' (sin new Date(texto), que se desfasa por zona horaria)
+function edadDesde(fecha) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) return null;
+    const [a, m, d] = fecha.split('-').map(Number);
+    const h = new Date();
+    return h.getFullYear() - a - ((h.getMonth() + 1 < m || (h.getMonth() + 1 === m && h.getDate() < d)) ? 1 : 0);
+}
+
+function tieneConsentimiento(id) {
+    const c = (window._clientesData || []).find(x => x.id === id);
+    if (c && c.consentimiento_biometrico) return true;
+    Swal.fire({
+        icon: 'warning', title: 'Falta la autorización',
+        text: 'Antes de registrar rostro o huella, registra la autorización de datos biométricos de la clienta.',
+        showCancelButton: true, confirmButtonText: 'Registrar autorización', cancelButtonText: 'Cancelar'
+    }).then(r => { if (r.isConfirmed) gestionarConsentimiento(id); });
+    return false;
+}
+
+window.gestionarConsentimiento = async function(id) {
+    const c = (window._clientesData || []).find(x => x.id === id);
+    if (!c) return;
+    let historial = [], texto = null;
+    try {
+        const [rh, rt] = await Promise.all([fetch(`/api/clientes/${id}/consentimiento`), fetch('/api/clientes/consentimiento/texto')]);
+        historial = await rh.json(); texto = await rt.json();
+        if (!rh.ok || !rt.ok) throw new Error(historial.error || texto.error || 'No se pudo cargar');
+    } catch (e) {
+        return Swal.fire('Error', e.message, 'error');
+    }
+    const filasHistorial = historial.length
+        ? historial.map(h => `<tr><td class="text-nowrap">${new Date(h.creado_en).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })}</td>
+            <td><span class="badge ${h.accion === 'Otorgado' ? 'bg-success' : 'bg-danger'}">${escaparHTML(h.accion)}</span></td>
+            <td class="small">${h.es_menor ? `Menor (${h.edad}) · ${escaparHTML(h.apoderado_parentesco || '')}: ${escaparHTML(h.apoderado_nombre || '')} (${escaparHTML(h.apoderado_documento || '')})` : escaparHTML(h.motivo || (h.edad ? h.edad + ' años' : ''))}</td>
+            <td class="small">${escaparHTML(h.usuario || '-')}</td></tr>`).join('')
+        : '<tr><td colspan="4" class="text-muted text-center">Sin registros</td></tr>';
+    const tablaHistorial = `<div class="text-start mt-3"><h6 class="fw-bold">Historial</h6>
+        <div class="table-responsive" style="max-height:180px"><table class="table table-sm mb-0"><tbody>${filasHistorial}</tbody></table></div></div>`;
+
+    if (c.consentimiento_biometrico) {
+        const r = await Swal.fire({
+            title: 'Autorización vigente',
+            html: `<p class="mb-1"><b>${escaparHTML(c.nombre)}</b> autorizó el uso de sus datos biométricos.</p>
+                   <p class="small text-muted">Revocar borra de inmediato sus patrones faciales y huellas; podrá seguir asistiendo con registro manual.</p>${tablaHistorial}`,
+            width: 650, showCancelButton: true, showConfirmButton: true,
+            confirmButtonText: 'Revocar y borrar biometría', confirmButtonColor: '#d33', cancelButtonText: 'Cerrar'
+        });
+        if (!r.isConfirmed) return;
+        const m = await Swal.fire({
+            title: 'Revocar autorización', input: 'text', inputLabel: 'Motivo',
+            inputPlaceholder: 'Ej.: la clienta lo solicitó', showCancelButton: true, confirmButtonText: 'Revocar', confirmButtonColor: '#d33',
+            inputValidator: (v) => (!v || v.trim().length < 3) ? 'Indica el motivo' : undefined
+        });
+        if (!m.isConfirmed) return;
+        const res = await fetch(`/api/clientes/${id}/consentimiento/revocar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ motivo: m.value.trim() }) });
+        const d = await res.json();
+        if (!res.ok) return Swal.fire('Error', d.error || 'No se pudo revocar', 'error');
+        Swal.fire('Autorización revocada', `Se borraron ${d.patrones} patrón(es) facial(es) y ${d.huellas} huella(s).`, 'success');
+        return cargarClientes();
+    }
+
+    const r = await Swal.fire({
+        title: 'Autorización de datos biométricos',
+        width: 700,
+        html: `<div class="text-start">
+            <p class="mb-2"><b>${escaparHTML(c.nombre)}</b> (DNI ${escaparHTML(c.documento || 'S/D')})</p>
+            <div class="small border rounded p-2 bg-light mb-2" style="max-height:150px;overflow:auto">${texto.texto.map(p => `<p class="mb-1">${escaparHTML(p)}</p>`).join('')}</div>
+            <label class="form-label small mb-1">Fecha de nacimiento</label>
+            <input type="date" id="cs_nacimiento" class="form-control form-control-sm mb-1" value="${escaparHTML(c.fecha_nacimiento || '')}">
+            <small id="cs_edad" class="text-muted d-block mb-2"></small>
+            <div id="cs_apoderado" class="d-none border rounded p-2 mb-2">
+              <div class="alert alert-warning py-1 small mb-2">${escaparHTML(texto.texto_menor)}</div>
+              <input id="cs_ap_nombre" class="form-control form-control-sm mb-1" placeholder="Nombre completo del padre, madre o tutor" maxlength="150">
+              <div class="row g-1"><div class="col-6"><input id="cs_ap_doc" class="form-control form-control-sm" placeholder="DNI / CE del apoderado" maxlength="12"></div>
+              <div class="col-6"><select id="cs_ap_par" class="form-select form-select-sm"><option value="">Parentesco...</option>${texto.parentescos.map(p => `<option>${escaparHTML(p)}</option>`).join('')}</select></div></div>
+            </div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="cs_acepta"><label class="form-check-label" for="cs_acepta">La clienta (o su apoderado) <b>autoriza</b> el tratamiento descrito.</label></div>
+          </div>${tablaHistorial}`,
+        showCancelButton: true, confirmButtonText: 'Registrar autorización', cancelButtonText: 'Cancelar',
+        didOpen: () => {
+            const actualizar = () => {
+                const edad = edadDesde(document.getElementById('cs_nacimiento').value);
+                document.getElementById('cs_edad').innerText = edad === null ? '' : `${edad} años${edad < texto.mayoria_edad ? ' · menor de edad: autoriza su padre, madre o tutor' : ''}`;
+                document.getElementById('cs_apoderado').classList.toggle('d-none', !(edad !== null && edad >= 0 && edad < texto.mayoria_edad));
+            };
+            document.getElementById('cs_nacimiento').addEventListener('change', actualizar);
+            actualizar();
+        },
+        preConfirm: async () => {
+            const cuerpo = {
+                acepta: document.getElementById('cs_acepta').checked,
+                fecha_nacimiento: document.getElementById('cs_nacimiento').value,
+                apoderado_nombre: document.getElementById('cs_ap_nombre').value.trim(),
+                apoderado_documento: document.getElementById('cs_ap_doc').value.trim(),
+                apoderado_parentesco: document.getElementById('cs_ap_par').value
+            };
+            const res = await fetch(`/api/clientes/${id}/consentimiento`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+            const d = await res.json().catch(() => ({}));
+            if (!res.ok) { Swal.showValidationMessage(escaparHTML(d.error || 'No se pudo registrar')); return false; }
+            return d;
+        }
+    });
+    if (!r.isConfirmed) return;
+    Swal.fire('Autorización registrada', r.value.es_menor ? `Menor de edad (${r.value.edad} años): quedó registrado su apoderado.` : 'Ya puedes registrar su rostro o huella.', 'success');
+    cargarClientes();
+};

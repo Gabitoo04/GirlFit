@@ -84,11 +84,18 @@ class ClienteService {
     return actualizado;
   }
 
+  // Baja lógica. Sus membresías activas se cancelan (ya no es socia); la bitácora la registra el controlador.
   async eliminarCliente(id, usuarioSesionId) {
     const eliminado = await clienteRepository.logicalDelete(id);
     if (!eliminado) throw new Error('Cliente no encontrado.');
-    
-    // TODO: Invocar servicio de bitácora para registrar 'ELIMINACION_CLIENTE'
+    const { pool } = require('../config/db');
+    const [activas] = await pool.query("SELECT id, tipo FROM clientes_membresias WHERE cliente_id = ? AND estado = 'Activa'", [eliminado.id]);
+    if (activas.length) {
+      await pool.query(
+        "UPDATE clientes_membresias SET estado = 'Cancelada', observaciones = CONCAT(IFNULL(CONCAT(observaciones, ' | '), ''), 'Cancelada al eliminar a la clienta') WHERE cliente_id = ? AND estado = 'Activa'",
+        [eliminado.id]);
+    }
+    eliminado.membresiasCanceladas = activas;
     return eliminado;
   }
 }

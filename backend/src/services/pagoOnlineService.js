@@ -114,7 +114,7 @@ async function renovar({ cliente_id, plan_id, token, clave }, usuarioId) {
 }
 
 // Inscripción pagada en línea (los datos de la clienta son los mismos que la presencial)
-async function inscribir(data, usuarioId) {
+async function inscribir(data, usuarioId, ip = null) {
   const { token, clave } = data;
   const documento = String(data.documento || '').trim();
   if (!documento) throw new AppError('El DNI es obligatorio.');
@@ -123,10 +123,12 @@ async function inscribir(data, usuarioId) {
   // Validación previa (evita cobrar para luego reembolsar en el caso más común)
   const activa = await Cliente.findOne({ where: { documento, estado: 'Activo' } });
   if (activa) throw new AppError('El DNI o Correo ingresado ya pertenece a un cliente activo en el sistema.');
+  const hayBiometria = (Array.isArray(data.patrones_faciales) && data.patrones_faciales.length > 0) || data.huella_capturada;
+  if (hayBiometria) require('./consentimientoService').validarDatos(data, documento);
 
   return cobrarYRegistrar(
     { clave, token, monto: Number(plan.precio), concepto: `Inscripción - ${plan.nombre} (${String(data.nombre || '').trim() || documento})`, usuarioId },
-    (metodo) => inscripcionService.procesarInscripcionCompleta({ ...data, metodo_pago: metodo }, usuarioId, { canal: 'En línea' })
+    (metodo) => inscripcionService.procesarInscripcionCompleta({ ...data, metodo_pago: metodo }, usuarioId, { canal: 'En línea', ip })
   );
 }
 

@@ -17,7 +17,7 @@ async function cargar() {
     `SELECT p.cliente_id, c.nombre, p.descriptor_json
      FROM patrones_faciales p
      JOIN clientes c ON c.id = p.cliente_id
-     WHERE p.modelo = ? AND c.estado = 'Activo'`,
+     WHERE p.modelo = ? AND c.estado = 'Activo' AND c.consentimiento_biometrico = 1`,
     [nombreModelo()]
   );
   const vectores = [], filas = [], nombres = new Map();

@@ -6,7 +6,7 @@ const { registrarRechazo } = require('../services/pasarela/bitacora');
 class InscripcionController {
   async inscribir(req, res, next) {
     try {
-      const { cliente } = await inscripcionService.procesarInscripcionCompleta(req.body, req.session.userId);
+      const { cliente } = await inscripcionService.procesarInscripcionCompleta(req.body, req.session.userId, { ip: req.ip });
       await bitacoraService.desdeReq(req, 'CREACION', 'Procesó inscripción rápida para: ' + req.body.nombre, { modulo: 'inscripcion', entidad: 'clientes', entidad_id: cliente.id, detalle: { plan: req.body.membresia_tipo, metodo_pago: req.body.metodo_pago } });
       res.json({ success: true, cliente_id: cliente.id });
     } catch (error) {
@@ -17,7 +17,7 @@ class InscripcionController {
   // POST /api/inscripcion/online { ...datos de la clienta, token, clave }
   async inscribirOnline(req, res, next) {
     try {
-      const r = await pagoOnlineService.inscribir(req.body, req.session.userId);
+      const r = await pagoOnlineService.inscribir(req.body, req.session.userId, req.ip);
       const tx = r.transaccion;
       if (!r.repetido) {
         await bitacoraService.desdeReq(req, 'PAGO_EN_LINEA',

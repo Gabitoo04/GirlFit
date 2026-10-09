@@ -8,6 +8,8 @@ const Cliente = sequelize.define('Cliente', {
   telefono: { type: DataTypes.STRING(20) },
   correo: { type: DataTypes.STRING(150), unique: true },
   direccion: { type: DataTypes.STRING(255) },
+  fecha_nacimiento: { type: DataTypes.DATEONLY },
+  consentimiento_biometrico: { type: DataTypes.BOOLEAN, defaultValue: false }, // vigente (historial en consentimientos_biometricos)
   estado: { type: DataTypes.ENUM('Activo', 'Inactivo', 'Eliminado'), defaultValue: 'Activo' },
   fecha_registro: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
 }, { tableName: 'clientes', timestamps: false });

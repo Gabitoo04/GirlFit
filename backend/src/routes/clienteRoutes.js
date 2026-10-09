@@ -13,4 +13,10 @@ router.post('/:id/patrones', requireOpcion('clientes'), clienteController.agrega
 router.delete('/:id/patrones', requireOpcion('clientes'), clienteController.borrarPatrones);
 router.delete('/:id/huellas', requireOpcion('clientes'), clienteController.borrarHuellas);
 router.post('/:id/huellas', requireOpcion('clientes'), clienteController.agregarHuellaSimulada);
+
+// Consentimiento para datos biométricos (Ley 29733)
+router.get('/consentimiento/texto', requireOpcion('clientes', 'inscripcion'), clienteController.textoConsentimiento);
+router.get('/:id/consentimiento', requireOpcion('clientes'), clienteController.historialConsentimiento);
+router.post('/:id/consentimiento', requireOpcion('clientes'), clienteController.otorgarConsentimiento);
+router.post('/:id/consentimiento/revocar', requireOpcion('clientes'), clienteController.revocarConsentimiento);
 module.exports = router;

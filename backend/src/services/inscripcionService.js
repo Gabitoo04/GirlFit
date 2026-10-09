@@ -7,10 +7,11 @@ const { validarPatrones } = require('./facial/patrones');
 
 const { METODOS_PAGO, fechaLocal, sumarDias } = require('../utils/constantes');
 const { AppError } = require('../utils/errores');
+const consentimiento = require('./consentimientoService');
 
 class InscripcionService {
   // canal 'En línea' = ya cobrado por la pasarela (pagoOnlineService)
-  async procesarInscripcionCompleta(data, usuarioId = null, { canal = 'Presencial' } = {}) {
+  async procesarInscripcionCompleta(data, usuarioId = null, { canal = 'Presencial', ip = null } = {}) {
     // Campos vacíos se guardan como NULL: '' choca con el índice UNIQUE de correo/documento
     data.documento = (data.documento || '').trim() || null;
     data.correo = (data.correo || '').trim() || null;
@@ -23,6 +24,9 @@ class InscripcionService {
     // Patrones faciales: validar ANTES de abrir la transacción (incluye "rostro ya registrado a otra clienta")
     let modeloFacial = null;
     const hayPatrones = Array.isArray(data.patrones_faciales) && data.patrones_faciales.length > 0;
+    // Rostro o huella = datos sensibles: exigen consentimiento (y del apoderado si es menor)
+    const consentido = (hayPatrones || data.huella_capturada) ? consentimiento.validarDatos(data, data.documento) : null;
+    const nacimiento = /^\d{4}-\d{2}-\d{2}$/.test(String(data.fecha_nacimiento || '')) ? data.fecha_nacimiento : null;
     if (hayPatrones) {
       const existente = await Cliente.findOne({ where: { documento: data.documento } });
       ({ modelo: modeloFacial } = await validarPatrones(data.patrones_faciales, existente ? existente.id : null));
@@ -48,7 +52,9 @@ class InscripcionService {
             telefono: data.telefono,
             correo: data.correo,
             direccion: data.direccion,
-            estado: 'Activo'
+            fecha_nacimiento: nacimiento,
+            estado: 'Activo',
+            consentimiento_biometrico: false // el consentimiento anterior no se hereda
           }, { transaction: t });
           await sequelize.query('DELETE FROM patrones_faciales WHERE cliente_id = ?', { replacements: [clienteExistente.id], transaction: t });
           await sequelize.query('DELETE FROM credenciales_huella_clientes WHERE cliente_id = ?', { replacements: [clienteExistente.id], transaction: t });
@@ -65,6 +71,7 @@ class InscripcionService {
           telefono: data.telefono,
           correo: data.correo,
           direccion: data.direccion,
+          fecha_nacimiento: nacimiento,
           estado: 'Activo'
         }, { transaction: t });
       }
@@ -110,6 +117,13 @@ class InscripcionService {
       await nuevoPago.update({ comprobante: 'NV-' + String(nuevoPago.id).padStart(6, '0') }, { transaction: t });
 
       
+      if (consentido) {
+        await consentimiento.registrarOtorgado(nuevoCliente.id, consentido, {
+          usuarioId, ip,
+          ejecutar: (sql, params) => sequelize.query(sql, { replacements: params, transaction: t })
+        });
+      }
+
       // --- IA FACIAL: Guardar Patrones ---
       if (hayPatrones) {
         for (const descriptor of data.patrones_faciales) {
@@ -145,7 +159,7 @@ class InscripcionService {
         try {
           const pdfService = require('./pdfService');
           const pdfTerminos = await pdfService.generarTerminosYCondiciones(nuevoCliente.nombre);
-          const pdfResponsabilidad = await pdfService.generarDeclaracionResponsabilidad(nuevoCliente.nombre, nuevoCliente.documento || 'S/D');
+          const pdfResponsabilidad = await pdfService.generarDeclaracionResponsabilidad(nuevoCliente.nombre, nuevoCliente.documento || 'S/D', consentido);
           await emailService.enviarBienvenida(nuevoCliente.nombre, nuevoCliente.correo, data.membresia_tipo, parseFloat(data.monto_pago), pdfTerminos, pdfResponsabilidad);
         } catch (e) {
           console.error("Fallo al generar PDFs o enviar correo en background:", e);
