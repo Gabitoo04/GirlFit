@@ -23,7 +23,8 @@ class AsistenciaService {
       const [membresias] = await pool.execute(`
         SELECT id FROM clientes_membresias 
         WHERE cliente_id = ? 
-        AND estado = 'Activa' 
+        AND estado = 'Activa'
+        AND fecha_inicio <= CURDATE()
         AND fecha_vencimiento >= CURDATE()
       `, [cliente_id]);
 

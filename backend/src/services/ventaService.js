@@ -1,6 +1,6 @@
 const ventaRepository = require('../repositories/ventaRepository');
 
-const METODOS_PAGO = ['Efectivo', 'Yape', 'Plin', 'Transferencia', 'Tarjeta'];
+const { METODOS_PAGO } = require('../utils/constantes');
 
 class VentaService {
   async procesarVenta(cliente_id, carrito, metodo_pago, comprobante) {

@@ -5,7 +5,7 @@ const { Op } = require('sequelize');
 const galeria = require('./facial/galeria');
 const { validarPatrones } = require('./facial/patrones');
 
-const METODOS_PAGO =['Efectivo', 'Yape', 'Plin', 'Transferencia', 'Tarjeta'];
+const { METODOS_PAGO, fechaLocal, sumarDias } = require('../utils/constantes');
 
 class InscripcionService {
   async procesarInscripcionCompleta(data) {
@@ -73,9 +73,9 @@ class InscripcionService {
       const dias = plan.duracion_dias;
       data.monto_pago = plan.precio;
 
-      const fechaInicio = new Date();
-      const fechaFin = new Date();
-      fechaFin.setDate(fechaFin.getDate() + dias);
+      // Misma regla que la renovación (renovacionService): vencimiento = inicio + duración
+      const fechaInicio = fechaLocal();
+      const fechaFin = sumarDias(fechaInicio, dias);
 
       const nuevaMembresia = await ClienteMembresia.create({
         cliente_id: nuevoCliente.id,
