@@ -47,19 +47,25 @@ async function cargarPagos() {
       
       const mc = metodoColors[p.metodo_pago] || '#6c757d';
 
-      return `<tr>
+      const anulado = p.estado === 'Cancelado';
+      const infoAnulacion = anulado
+        ? `<div class="small text-danger">Anulado${p.anulado_en ? ' el ' + new Date(p.anulado_en).toLocaleDateString('es-PE') : ''}: ${escaparHTML(p.anulado_motivo || '')}</div>`
+        : '';
+
+      return `<tr class="${anulado ? 'text-muted' : ''}">
         <td>${p.id}</td>
-        <td><strong>${(p.Cliente ? p.Cliente.nombre : (p.cliente_nombre || 'Desconocido'))}</strong></td>
-        <td>${p.concepto}</td>
-        <td class="fw-bold" style="color: var(--gf-pink);">S/. ${Number(p.monto).toFixed(2)}</td>
-        <td><span class="badge" style="background-color: ${mc};">${p.metodo_pago}</span></td>
-        <td><span class="badge ${estadoBadge}">${p.estado}</span></td>
-        <td>${p.comprobante || "-"}</td>
+        <td><strong>${escaparHTML(p.Cliente ? p.Cliente.nombre : (p.cliente_nombre || 'Desconocido'))}</strong></td>
+        <td>${escaparHTML(p.concepto)}${infoAnulacion}</td>
+        <td class="fw-bold" style="color: var(--gf-pink);${anulado ? ' text-decoration: line-through;' : ''}">S/. ${Number(p.monto).toFixed(2)}</td>
+        <td><span class="badge" style="background-color: ${mc};">${escaparHTML(p.metodo_pago)}</span></td>
+        <td><span class="badge ${estadoBadge}">${anulado ? 'Anulado' : escaparHTML(p.estado)}</span></td>
+        <td>${escaparHTML(p.comprobante || "-")}</td>
         <td>${fecha}</td>
         <td class="admin-action-col text-end">
             <button class="btn btn-sm btn-outline-info" title="Imprimir Nota de Venta" onclick="imprimirComprobante(${p.id})"><i class="fas fa-file-invoice"></i></button>
+            ${anulado ? '' : `
             <button class="btn btn-sm btn-outline-primary" title="Editar" onclick="editarPago(${p.id})"><i class="fas fa-edit"></i></button>
-            <button class="btn btn-sm btn-outline-danger" title="Eliminar" onclick="eliminarPago(${p.id})"><i class="fas fa-trash"></i></button>
+            <button class="btn btn-sm btn-outline-danger" title="Anular (no se borra: queda en el historial)" onclick="anularPago(${p.id})"><i class="fas fa-ban"></i></button>`}
           </td>
       </tr>`;
     }).join('');
@@ -102,32 +108,61 @@ async function guardarPago(e) {
   }
 }
 
-async function eliminarPago(id) {
-  const confirmResult = await Swal.fire({
-        title: 'Confirmación',
-        text: '¿Eliminar este pago?',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: 'var(--gf-pink)',
-        cancelButtonColor: '#6c757d',
-        confirmButtonText: 'Sí, continuar',
-        cancelButtonText: 'Cancelar'
-    });
-    if (!confirmResult.isConfirmed) return;
+// Los pagos no se borran: se anulan con motivo (queda en el historial y en la bitácora)
+window.anularPago = async function(id) {
+  const p = (window._pagosData || []).find(x => x.id === id);
+  const r = await Swal.fire({
+    title: 'Anular pago',
+    html: `${p ? `<b>${escaparHTML(p.comprobante || '#' + p.id)}</b> · S/ ${Number(p.monto).toFixed(2)}<br>` : ''}
+           <small class="text-muted">El pago quedará como "Anulado" en el historial. Si pertenece a una membresía, esta se cancelará; si es una venta, se devolverá el stock.</small>`,
+    input: 'text',
+    inputLabel: 'Motivo de la anulación',
+    inputPlaceholder: 'Ej.: cobro duplicado, error de monto...',
+    inputValidator: (v) => (!v || v.trim().length < 5) ? 'Escribe el motivo (mínimo 5 caracteres)' : undefined,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#d33',
+    confirmButtonText: 'Anular pago',
+    cancelButtonText: 'Cancelar'
+  });
+  if (!r.isConfirmed) return;
   try {
-    const res = await fetch(`/api/pagos/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      cargarPagos();
-      if (typeof showToast === 'function') { showToast('Pago eliminado', 'success'); }
-    }
-  } catch (err) { 
-    if (typeof showToast === 'function') { showToast('Error al eliminar', 'error'); } 
+    const res = await fetch(`/api/pagos/${id}/anular`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ motivo: r.value.trim() })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'No se pudo anular el pago');
+    const extra = [d.membresiaCancelada ? `Membresía "${d.membresiaCancelada.tipo}" cancelada` : '', d.stockDevuelto ? 'Stock devuelto' : ''].filter(Boolean).join(' · ');
+    if (typeof showToast === 'function') showToast('Pago anulado' + (extra ? ` · ${extra}` : ''), 'success');
+    cargarPagos();
+  } catch (err) {
+    Swal.fire('Error', err.message, 'error');
   }
+};
+
+// En un pago ya cobrado solo se corrigen concepto y comprobante (el servidor también lo exige)
+function bloquearCamposCobrados(bloquear) {
+  ['pago_usuario', 'pago_monto', 'pago_metodo', 'pago_estado'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = bloquear;
+  });
+  let aviso = document.getElementById('pago_aviso_cobrado');
+  if (!aviso) {
+    aviso = document.createElement('div');
+    aviso.id = 'pago_aviso_cobrado';
+    aviso.className = 'alert alert-info small py-2';
+    aviso.textContent = 'Pago ya cobrado: solo se pueden corregir el concepto y el comprobante. Si el monto o la clienta están mal, anúlalo y registra uno nuevo.';
+    document.getElementById('formPago').prepend(aviso);
+  }
+  aviso.style.display = bloquear ? 'block' : 'none';
 }
 
 window.abrirModalCrearPago = function() {
   document.getElementById('formPago').reset();
   document.getElementById('pago_id').value = '';
+  bloquearCamposCobrados(false);
   document.getElementById('modalPagoLabel').textContent = 'Registrar Pago';
   bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPago')).show();
 };
@@ -142,6 +177,7 @@ window.editarPago = function(id) {
   document.getElementById('pago_metodo').value = p.metodo_pago;
   document.getElementById('pago_estado').value = p.estado;
   document.getElementById('pago_comprobante').value = p.comprobante || '';
+  bloquearCamposCobrados(p.estado === 'Pagado');
   document.getElementById('modalPagoLabel').textContent = 'Editar Pago';
   bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPago')).show();
 };

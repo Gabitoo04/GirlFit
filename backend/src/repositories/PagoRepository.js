@@ -27,26 +27,7 @@ class PagoRepository {
     }
     return pago;
   }
-  async update(id, data) {
-    const record = await Pago.findByPk(id);
-    if (record) {
-      if (!data.comprobante && !record.comprobante) {
-        data.comprobante = 'NV-' + String(id).padStart(6, '0');
-      } else if (!data.comprobante && record.comprobante) {
-        data.comprobante = record.comprobante; // Mantener el existente si viene vacio
-      }
-      return await record.update(data);
-    }
-    return null;
-  }
-  async delete(id) {
-    const record = await Pago.findByPk(id);
-    if (record) {
-      await record.destroy();
-      return true;
-    }
-    return false;
-  }
+  // La edición y la anulación viven en PagoService (con reglas de negocio); los pagos no se borran.
 }
 
 module.exports = new PagoRepository();

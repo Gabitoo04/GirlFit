@@ -1,4 +1,24 @@
 const MembresiaRepository = require("../repositories/MembresiaRepository");
+const { AppError, soloCampos } = require("../utils/errores");
+
+// Membresías vendidas (clientes_membresias). Para renovar con cobro usar renovacionService.
+const CAMPOS = ['cliente_id', 'tipo', 'precio', 'fecha_inicio', 'fecha_vencimiento', 'estado', 'observaciones'];
+const ESTADOS = ['Activa', 'Vencida', 'Cancelada'];
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+
+function validar(datos, actual = {}) {
+  const inicio = datos.fecha_inicio ?? actual.fecha_inicio;
+  const fin = datos.fecha_vencimiento ?? actual.fecha_vencimiento;
+  for (const [nombre, valor] of [['inicio', datos.fecha_inicio], ['vencimiento', datos.fecha_vencimiento]]) {
+    if (valor !== undefined && !FECHA.test(String(valor))) throw new AppError(`Fecha de ${nombre} inválida.`);
+  }
+  if (inicio && fin && String(fin) < String(inicio)) throw new AppError('La fecha de vencimiento no puede ser anterior a la de inicio.');
+  if (datos.precio !== undefined) {
+    const p = Number(datos.precio);
+    if (!isFinite(p) || p < 0) throw new AppError('El precio no puede ser negativo.');
+  }
+  if (datos.estado !== undefined && !ESTADOS.includes(datos.estado)) throw new AppError('Estado de membresía inválido.');
+}
 
 class MembresiaService {
   async getAll() {
@@ -8,20 +28,29 @@ class MembresiaService {
     return await MembresiaRepository.findById(id);
   }
   async create(data) {
-    return await MembresiaRepository.create(data);
+    const datos = soloCampos(data, CAMPOS);
+    if (!datos.cliente_id || !datos.tipo || !datos.fecha_inicio || !datos.fecha_vencimiento) {
+      throw new AppError('Clienta, tipo y fechas son obligatorios.');
+    }
+    validar(datos);
+    return await MembresiaRepository.create(datos);
   }
+  // Devuelve { antes, membresia }
   async update(id, data) {
-    return await MembresiaRepository.update(id, data);
+    const actual = await MembresiaRepository.findById(id);
+    if (!actual) return null;
+    const antes = actual.toJSON();
+    const datos = soloCampos(data, CAMPOS.filter(c => c !== 'cliente_id')); // no se reasigna a otra clienta
+    validar(datos, antes);
+    const membresia = await MembresiaRepository.update(id, datos);
+    return { antes, membresia };
   }
   async delete(id) {
     return await MembresiaRepository.delete(id);
   }
-
   async getCatalogo() {
-    // Retorna catalogo de membresias
     return await MembresiaRepository.findAll();
   }
-
 }
 
 module.exports = new MembresiaService();

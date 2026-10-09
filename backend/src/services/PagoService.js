@@ -1,4 +1,16 @@
 const PagoRepository = require("../repositories/PagoRepository");
+const { sequelize, Pago, ClienteMembresia } = require("../models");
+const { QueryTypes } = require("sequelize");
+const { AppError, soloCampos } = require("../utils/errores");
+const { METODOS_PAGO } = require("../utils/constantes");
+
+const ESTADOS_EDITABLES = ['Pagado', 'Pendiente']; // 'Cancelado' solo mediante anular()
+
+function validarMonto(monto) {
+  const n = Number(monto);
+  if (!isFinite(n) || n <= 0) throw new AppError('El monto debe ser mayor a 0.');
+  return Math.round(n * 100) / 100;
+}
 
 class PagoService {
   async getAll() {
@@ -7,16 +19,85 @@ class PagoService {
   async getById(id) {
     return await PagoRepository.findById(id);
   }
+
   async create(data) {
-    return await PagoRepository.create(data);
-  }
-  async update(id, data) {
-    return await PagoRepository.update(id, data);
-  }
-  async delete(id) {
-    return await PagoRepository.delete(id);
+    const datos = soloCampos(data, ['cliente_id', 'concepto', 'monto', 'metodo_pago', 'estado', 'comprobante']);
+    if (!datos.cliente_id) throw new AppError('Selecciona la clienta del pago.');
+    if (!datos.concepto || !String(datos.concepto).trim()) throw new AppError('El concepto es obligatorio.');
+    if (!METODOS_PAGO.includes(datos.metodo_pago)) throw new AppError('Método de pago inválido.');
+    datos.estado = datos.estado || 'Pagado';
+    if (!ESTADOS_EDITABLES.includes(datos.estado)) throw new AppError('Estado inválido para un pago nuevo.');
+    datos.monto = validarMonto(datos.monto);
+    datos.concepto = String(datos.concepto).trim();
+    return await PagoRepository.create(datos);
   }
 
+  // Devuelve { antes, pago } para que el controlador registre qué cambió
+  async update(id, data) {
+    const pago = await Pago.findByPk(id);
+    if (!pago) return null;
+    const antes = pago.toJSON();
+
+    if (pago.estado === 'Cancelado') throw new AppError('Un pago anulado no se puede editar.');
+
+    if (pago.estado === 'Pagado') {
+      // Un pago ya cobrado no cambia de monto, clienta ni método: se anula y se registra otro
+      const bloqueados = ['monto', 'cliente_id', 'metodo_pago'].filter(c =>
+        data[c] !== undefined && String(data[c]) !== String(pago[c]) && !(c === 'monto' && Number(data[c]) === Number(pago.monto))
+      );
+      if (bloqueados.length > 0) {
+        throw new AppError('No se puede cambiar el monto, la clienta ni el método de un pago ya cobrado. Anúlalo y registra uno nuevo.');
+      }
+      if (data.estado !== undefined && data.estado !== 'Pagado') {
+        throw new AppError('Un pago cobrado no puede volver a "Pendiente". Si hubo un error, anúlalo.');
+      }
+      const datos = soloCampos(data, ['concepto', 'comprobante']);
+      await pago.update(datos);
+      return { antes, pago };
+    }
+
+    // Pendiente: editable, y puede pasar a Pagado
+    const datos = soloCampos(data, ['concepto', 'monto', 'metodo_pago', 'estado', 'comprobante']);
+    if (datos.monto !== undefined) datos.monto = validarMonto(datos.monto);
+    if (datos.metodo_pago !== undefined && !METODOS_PAGO.includes(datos.metodo_pago)) throw new AppError('Método de pago inválido.');
+    if (datos.estado !== undefined && !ESTADOS_EDITABLES.includes(datos.estado)) throw new AppError('Para cancelar un pago usa "Anular".');
+    await pago.update(datos);
+    return { antes, pago };
+  }
+
+  // Anulación: el pago queda como 'Cancelado' (no se borra). Si era de una membresía, esta se cancela;
+  // si era una venta de tienda, se devuelve el stock.
+  async anular(id, motivo, usuarioId) {
+    motivo = String(motivo || '').trim();
+    if (motivo.length < 5) throw new AppError('Indica el motivo de la anulación (mínimo 5 caracteres).');
+
+    return await sequelize.transaction(async (t) => {
+      const pago = await Pago.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
+      if (!pago) throw new AppError('Pago no encontrado.', 404);
+      if (pago.estado === 'Cancelado') throw new AppError('Este pago ya está anulado.');
+
+      await pago.update({ estado: 'Cancelado', anulado_motivo: motivo.slice(0, 255), anulado_por: usuarioId, anulado_en: new Date() }, { transaction: t });
+
+      let membresiaCancelada = null;
+      if (pago.membresia_id) {
+        const m = await ClienteMembresia.findByPk(pago.membresia_id, { transaction: t });
+        if (m && m.estado !== 'Cancelada') {
+          await m.update({ estado: 'Cancelada', observaciones: `${m.observaciones ? m.observaciones + ' | ' : ''}Cancelada por anulación del pago ${pago.comprobante || '#' + pago.id}: ${motivo}` }, { transaction: t });
+          membresiaCancelada = { id: m.id, tipo: m.tipo };
+        }
+      }
+
+      const detalles = await sequelize.query(
+        `SELECT vd.producto_id, vd.cantidad FROM ventas v JOIN ventas_detalle vd ON vd.venta_id = v.id WHERE v.pago_id = ?`,
+        { replacements: [pago.id], type: QueryTypes.SELECT, transaction: t }
+      );
+      for (const d of detalles) {
+        await sequelize.query('UPDATE productos SET stock = stock + ? WHERE id = ?', { replacements: [d.cantidad, d.producto_id], transaction: t });
+      }
+
+      return { pago, membresiaCancelada, stockDevuelto: detalles };
+    });
+  }
 }
 
 module.exports = new PagoService();

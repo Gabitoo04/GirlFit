@@ -1,3 +1,4 @@
+const { AppError } = require('../utils/errores');
 const { sequelize } = require('../models');
 const { QueryTypes } = require('sequelize');
 
@@ -10,14 +11,14 @@ class VentaRepository {
       const items = [];
       for (const item of carrito) {
         const cantidad = parseInt(item.cantidad, 10);
-        if (!cantidad || cantidad <= 0) throw new Error('Cantidad inválida en el carrito.');
+        if (!cantidad || cantidad <= 0) throw new AppError('Cantidad inválida en el carrito.');
 
         const [producto] = await sequelize.query(
           "SELECT id, nombre, precio, stock FROM productos WHERE id = ? AND estado = 'Activo' FOR UPDATE",
           { replacements: [item.id], type: QueryTypes.SELECT, transaction: t }
         );
-        if (!producto) throw new Error('Producto no disponible.');
-        if (producto.stock < cantidad) throw new Error(`Stock insuficiente para ${producto.nombre} (quedan ${producto.stock}).`);
+        if (!producto) throw new AppError('Producto no disponible.');
+        if (producto.stock < cantidad) throw new AppError(`Stock insuficiente para ${producto.nombre} (quedan ${producto.stock}).`);
 
         const precio = parseFloat(producto.precio);
         montoTotal += precio * cantidad;
@@ -28,6 +29,12 @@ class VentaRepository {
       const [pagoId] = await sequelize.query(
         "INSERT INTO pagos (cliente_id, concepto, monto, metodo_pago, estado, comprobante, fecha_pago) VALUES (?, ?, ?, ?, ?, ?, NOW())",
         { replacements: [cliente_id, 'Compra Tienda', montoTotal, metodo_pago, 'Pagado', comprobante || null], type: QueryTypes.INSERT, transaction: t }
+      );
+
+      // Misma numeración de Nota de Venta que inscripciones y renovaciones
+      await sequelize.query(
+        "UPDATE pagos SET comprobante = CONCAT('NV-', LPAD(id, 6, '0')) WHERE id = ? AND comprobante IS NULL",
+        { replacements: [pagoId], type: QueryTypes.UPDATE, transaction: t }
       );
 
       // 3. Insertar en ventas
@@ -50,7 +57,7 @@ class VentaRepository {
       }
 
       await t.commit();
-      return montoTotal;
+      return { montoTotal, pagoId, ventaId, items };
     } catch (error) {
       await t.rollback();
       throw error;

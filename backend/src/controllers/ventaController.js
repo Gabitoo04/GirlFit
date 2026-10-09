@@ -1,12 +1,16 @@
 const ventaService = require('../services/ventaService');
+const bitacoraService = require('../services/bitacoraService');
 class VentaController {
-  async procesar(req, res) {
+  async procesar(req, res, next) {
     try {
       const { cliente_id, carrito, metodo_pago, comprobante } = req.body;
-      const total = await ventaService.procesarVenta(cliente_id, carrito, metodo_pago, comprobante);
-      res.json({ success: true, total });
+      const r = await ventaService.procesarVenta(cliente_id, carrito, metodo_pago, comprobante);
+      await bitacoraService.desdeReq(req, 'VENTA_TIENDA',
+        `Venta #${r.ventaId} a la clienta #${cliente_id}: S/ ${r.montoTotal.toFixed(2)} en ${metodo_pago} (${r.items.length} producto(s))`,
+        { modulo: 'productos', entidad: 'ventas', entidad_id: r.ventaId, detalle: { pago_id: r.pagoId, items: r.items, total: r.montoTotal } });
+      res.json({ success: true, total: r.montoTotal });
     } catch (error) {
-      res.status(400).json({ error: error.message });
+      next(error);
     }
   }
 
