@@ -9,11 +9,22 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: "200mb" }));
 app.use(express.urlencoded({ limit: "200mb", extended: true }));
 
+// Sin clave por defecto: con una clave conocida cualquiera podría falsificar sesiones
+if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 16) {
+  throw new Error('Falta SESSION_SECRET (mínimo 16 caracteres) en backend/.env');
+}
+
 const sessionMiddleware = session({
-  secret: process.env.SESSION_SECRET || 'girlfit_secret',
+  name: 'girlfit.sid',
+  secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
-  cookie: { maxAge: 1000 * 60 * 60 * 2 } // 2 horas
+  cookie: {
+    maxAge: 1000 * 60 * 60 * 2, // 2 horas
+    httpOnly: true,             // JavaScript de la página no puede leer la cookie
+    sameSite: 'lax',            // no se envía desde formularios de otros sitios
+    secure: 'auto'              // solo por HTTPS cuando la conexión es HTTPS
+  }
 });
 app.use(sessionMiddleware);
 app.set('sessionMiddleware', sessionMiddleware); // El WebSocket de asistencia facial usa la misma sesión

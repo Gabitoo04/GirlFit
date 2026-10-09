@@ -5,21 +5,59 @@ const speakeasy = require('speakeasy');
 const qrcode = require('qrcode');
 const usuarioRepository = require('../repositories/usuarioRepository');
 const { obtenerRutasPerfil } = require('../middlewares/authMiddleware');
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
+
+// Nueva sesión al autenticarse: un ID de sesión fijado antes del login (session fixation) queda inválido
+function iniciarSesion(req, usuario) {
+  return new Promise((resolve, reject) => {
+    req.session.regenerate((err) => {
+      if (err) return reject(err);
+      req.session.userId = usuario.id;
+      req.session.userNombre = usuario.nombre;
+      req.session.userCorreo = usuario.correo;
+      req.session.userPerfil = usuario.perfil;
+      req.session.save((e) => (e ? reject(e) : resolve()));
+    });
+  });
+}
+
+const MAX_INTENTOS_CODIGO = 5;
+const RESPUESTA_CODIGO_INVALIDO = 'Código inválido o expirado. Solicita uno nuevo si es necesario.';
+
+// Valida el código de recuperación del correo. Cada fallo suma un intento; al 5.º el código queda inutilizado.
+// Siempre responde lo mismo si el correo no existe, para no revelar qué cuentas hay.
+async function validarCodigoRecuperacion(correo, codigo, consumir) {
+  const [users] = await pool.execute('SELECT id FROM usuarios WHERE correo = ? AND estado = "Activo"', [String(correo || '')]);
+  if (users.length === 0) return { ok: false };
+  const [codes] = await pool.execute(
+    'SELECT id, codigo, intentos FROM codigos_recuperacion WHERE usuario_id = ? AND usado = 0 AND expira_en > NOW() ORDER BY id DESC LIMIT 1',
+    [users[0].id]
+  );
+  if (codes.length === 0) return { ok: false };
+  const c = codes[0];
+  const ingresado = Buffer.from(String(codigo || '').padEnd(6).slice(0, 6));
+  const esperado = Buffer.from(c.codigo.padEnd(6));
+  if (!crypto.timingSafeEqual(ingresado, esperado)) {
+    const intentos = c.intentos + 1;
+    await pool.execute('UPDATE codigos_recuperacion SET intentos = ?, usado = ? WHERE id = ?', [intentos, intentos >= MAX_INTENTOS_CODIGO ? 1 : 0, c.id]);
+    return { ok: false, restantes: Math.max(0, MAX_INTENTOS_CODIGO - intentos) };
+  }
+  if (consumir) await pool.execute('UPDATE codigos_recuperacion SET usado = 1 WHERE id = ?', [c.id]);
+  return { ok: true, usuarioId: users[0].id };
+}
 
 class AuthController {
   async login(req, res) {
     try {
       const correo = req.body.correo || req.body.email;
       const { password } = req.body;
-      
+
       const usuario = await authService.login(correo, password);
-        
+
         // Establecer sesión inmediatamente (2FA desactivado por solicitud del docente)
-        req.session.userId = usuario.id;
-        req.session.userNombre = usuario.nombre;
-        req.session.userCorreo = usuario.correo;
-        req.session.userPerfil = usuario.perfil;
-        
+        await iniciarSesion(req, usuario);
+
         // Registrar ingreso
         try {
           await pool.execute('INSERT INTO log_ingresos (usuario_id) VALUES (?)', [usuario.id]);
@@ -54,13 +92,8 @@ class AuthController {
       
       if (!isValid) return res.status(400).json({ error: 'Código inválido' });
       
-      // Establecer sesión
-      req.session.userId = tempUser.id;
-      req.session.userNombre = tempUser.nombre;
-      req.session.userCorreo = tempUser.correo;
-      req.session.userPerfil = tempUser.perfil;
-      
-      req.session.temp2faUser = undefined;
+      // Establecer sesión (nueva, descarta la temporal del 2FA)
+      await iniciarSesion(req, tempUser);
 
       // Registrar ingreso
       try {
@@ -114,10 +147,7 @@ class AuthController {
       
       // If setting up during login, establish the session now
       if (req.session.temp2faUser && !req.session.userId) {
-        req.session.userId = req.session.temp2faUser.id;
-        req.session.userNombre = req.session.temp2faUser.nombre;
-        req.session.userCorreo = req.session.temp2faUser.correo;
-        req.session.userPerfil = req.session.temp2faUser.perfil;
+        await iniciarSesion(req, req.session.temp2faUser);
         
         try {
           await pool.execute('INSERT INTO log_ingresos (usuario_id) VALUES (?)', [userId]);
@@ -135,99 +165,89 @@ class AuthController {
 
   
   // Recuperación de Contraseña
+  // Responde SIEMPRE lo mismo (exista o no el correo) para no revelar qué cuentas existen.
   async solicitarRecuperacion(req, res) {
+    const RESPUESTA = { success: true, message: 'Si el correo está registrado, recibirás un código en unos minutos.' };
     try {
-      const { correo, email } = req.body;
-        const targetCorreo = correo || email;
-        const [users] = await pool.execute('SELECT id, nombre FROM usuarios WHERE correo = ? AND estado != "Eliminado"', [targetCorreo]);
-      if (users.length === 0) return res.status(404).json({ error: 'Correo no registrado' });
-      
+      const targetCorreo = String(req.body.correo || req.body.email || '').trim();
+      const [users] = await pool.execute('SELECT id, nombre FROM usuarios WHERE correo = ? AND estado = "Activo"', [targetCorreo]);
+      if (users.length === 0) return res.json(RESPUESTA);
       const usuario = users[0];
-      const codigo = Math.floor(100000 + Math.random() * 900000).toString();
-      const expira = new Date(Date.now() + 15 * 60000); // 15 mins
-      
-      await pool.execute('INSERT INTO codigos_recuperacion (usuario_id, codigo, expira_en) VALUES (?, ?, ?)', [usuario.id, codigo, expira]);
-      
-      // Enviar correo (Usando Ethereal temporalmente para pruebas sin credenciales reales)
-                            const nodemailer = require('nodemailer');
-        
-        console.log(`[RECUPERACIÓN] El código para ${targetCorreo} es: ${codigo}`);
 
-        // Si hay credenciales reales configuradas, intentamos enviar el correo
-        if (process.env.GMAIL_USER && process.env.GMAIL_USER !== 'tu_correo@gmail.com') {
-            const transporter = nodemailer.createTransport({
-              service: 'gmail',
-              auth: { 
-                user: process.env.GMAIL_USER, 
-                pass: process.env.GMAIL_APP_PASSWORD 
-              }
-            });
-            
-            await transporter.sendMail({
-              from: '"GIRL FIT Soporte" <' + process.env.GMAIL_USER + '>',
-              to: targetCorreo,
-              subject: 'GIRL FIT - Código de Recuperación',
-              html: `
-                <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 10px;">
-                  <h2 style="color: #f192b9; text-align: center;">Recuperación de Contraseña</h2>
-                  <p>Hola,</p>
-                  <p>Has solicitado restablecer tu contraseña. Utiliza el siguiente código de 6 dígitos para continuar:</p>
-                  <div style="text-align: center; margin: 30px 0;">
-                    <span style="font-size: 32px; font-weight: bold; background: #f8f9fa; padding: 15px 25px; border-radius: 8px; letter-spacing: 5px; color: #333335;">${codigo}</span>
-                  </div>
-                </div>
-              `
-            });
-        } else {
-            console.warn('[RECUPERACIÓN] Simulación de correo exitosa. Configura GMAIL_USER en .env para enviar correos reales.');
-        }
-      
-      // Enviamos el código en modo "desarrollo" para que la UI lo pueda mostrar (útil para pruebas escolares)
-      res.json({ success: true, message: 'Código enviado al correo' });
+      // Máximo un código por minuto por cuenta (evita llenar el correo de la víctima)
+      const [recientes] = await pool.execute(
+        'SELECT id FROM codigos_recuperacion WHERE usuario_id = ? AND creado_en > (NOW() - INTERVAL 1 MINUTE) LIMIT 1', [usuario.id]
+      );
+      if (recientes.length > 0) return res.json(RESPUESTA);
+
+      // Código nuevo, aleatorio criptográficamente; los anteriores dejan de valer
+      const codigo = String(crypto.randomInt(100000, 1000000));
+      await pool.execute('UPDATE codigos_recuperacion SET usado = 1 WHERE usuario_id = ? AND usado = 0', [usuario.id]);
+      await pool.execute('INSERT INTO codigos_recuperacion (usuario_id, codigo, expira_en) VALUES (?, ?, NOW() + INTERVAL 15 MINUTE)', [usuario.id, codigo]);
+
+      if (process.env.GMAIL_USER && process.env.GMAIL_USER !== 'tu_correo@gmail.com') {
+        const nodemailer = require('nodemailer');
+        const transporter = nodemailer.createTransport({
+          service: 'gmail',
+          auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD }
+        });
+        await transporter.sendMail({
+          from: '"GIRL FIT Soporte" <' + process.env.GMAIL_USER + '>',
+          to: targetCorreo,
+          subject: 'GIRL FIT - Código de Recuperación',
+          html: `
+            <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: auto; border: 1px solid #ddd; border-radius: 10px;">
+              <h2 style="color: #f192b9; text-align: center;">Recuperación de Contraseña</h2>
+              <p>Hola,</p>
+              <p>Has solicitado restablecer tu contraseña. Utiliza el siguiente código de 6 dígitos (válido por 15 minutos):</p>
+              <div style="text-align: center; margin: 30px 0;">
+                <span style="font-size: 32px; font-weight: bold; background: #f8f9fa; padding: 15px 25px; border-radius: 8px; letter-spacing: 5px; color: #333335;">${codigo}</span>
+              </div>
+              <p style="color: #888; font-size: 13px;">Si no fuiste tú, ignora este correo: tu contraseña no cambiará.</p>
+            </div>
+          `
+        });
+      } else {
+        // Solo sin correo configurado (desarrollo): el código se ve en la consola del servidor
+        console.warn(`[RECUPERACIÓN] Sin GMAIL_USER configurado. Código para ${targetCorreo}: ${codigo}`);
+      }
+      await bitacoraService.registrar(usuario.id, 'RECUPERACION', 'Solicitó código de recuperación de contraseña', { modulo: 'auth', entidad: 'usuarios', entidad_id: usuario.id, ip: req.ip });
+      res.json(RESPUESTA);
     } catch (error) {
-      console.error(error);
+      console.error('[AuthController] recuperación:', error);
       res.status(500).json({ error: 'Error procesando solicitud' });
     }
   }
 
   async verificarCodigo(req, res) {
     try {
-      const { correo, email, codigo } = req.body;
-        const targetCorreo = correo || email;
-      const [users] = await pool.execute('SELECT id FROM usuarios WHERE correo = ? AND estado != "Eliminado"', [targetCorreo]);
-      if (users.length === 0) return res.status(404).json({ error: 'Usuario no encontrado' });
-      
-      const [codes] = await pool.execute('SELECT id, expira_en FROM codigos_recuperacion WHERE usuario_id = ? AND codigo = ? AND usado = 0 ORDER BY id DESC LIMIT 1', [users[0].id, codigo]);
-      
-      if (codes.length === 0) return res.status(400).json({ error: 'Código inválido o ya usado' });
-      if (new Date() > new Date(codes[0].expira_en)) return res.status(400).json({ error: 'Código expirado' });
-      
+      const r = await validarCodigoRecuperacion(req.body.correo || req.body.email, req.body.codigo, false);
+      if (!r.ok) {
+        const extra = r.restantes !== undefined ? (r.restantes > 0 ? ` Te quedan ${r.restantes} intento(s).` : ' Se agotaron los intentos: solicita un código nuevo.') : '';
+        return res.status(400).json({ error: RESPUESTA_CODIGO_INVALIDO + extra });
+      }
       res.json({ success: true, message: 'Código verificado' });
     } catch (error) {
+      console.error('[AuthController] verificar código:', error);
       res.status(500).json({ error: 'Error verificando código' });
     }
   }
 
   async resetearContrasena(req, res) {
     try {
-      const { correo, email, codigo, nuevaPassword, newPassword } = req.body;
-        const passToHash = nuevaPassword || newPassword;
-        const targetCorreo = correo || email;
-      const [users] = await pool.execute('SELECT id FROM usuarios WHERE correo = ? AND estado != "Eliminado"', [targetCorreo]);
-      if (users.length === 0) return res.status(404).json({ error: 'Usuario no encontrado' });
-      
-      const [codes] = await pool.execute('SELECT id, expira_en FROM codigos_recuperacion WHERE usuario_id = ? AND codigo = ? AND usado = 0 ORDER BY id DESC LIMIT 1', [users[0].id, codigo]);
-      
-      if (codes.length === 0 || new Date() > new Date(codes[0].expira_en)) return res.status(400).json({ error: 'Código inválido o expirado' });
-      
-      const bcrypt = require('bcryptjs');
-      const hash = await bcrypt.hash(passToHash, 10);
-      
-      await pool.execute('UPDATE usuarios SET password_hash = ?, intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = ?', [hash, users[0].id]);
-      await pool.execute('UPDATE codigos_recuperacion SET usado = 1 WHERE id = ?', [codes[0].id]);
-      
+      const nueva = String(req.body.nuevaPassword || req.body.newPassword || '');
+      if (nueva.length < 8 || !/[A-Za-z]/.test(nueva) || !/[0-9]/.test(nueva)) {
+        return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres, con letras y números.' });
+      }
+      const r = await validarCodigoRecuperacion(req.body.correo || req.body.email, req.body.codigo, true);
+      if (!r.ok) return res.status(400).json({ error: RESPUESTA_CODIGO_INVALIDO });
+
+      const hash = await bcrypt.hash(nueva, 10);
+      await pool.execute('UPDATE usuarios SET password_hash = ?, intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = ?', [hash, r.usuarioId]);
+      await bitacoraService.registrar(r.usuarioId, 'RECUPERACION', 'Restableció su contraseña con código de recuperación', { modulo: 'auth', entidad: 'usuarios', entidad_id: r.usuarioId, ip: req.ip });
       res.json({ success: true, message: 'Contraseña actualizada' });
     } catch (error) {
+      console.error('[AuthController] reset contraseña:', error);
       res.status(500).json({ error: 'Error actualizando contraseña' });
     }
   }
@@ -235,7 +255,7 @@ class AuthController {
   async logout(req, res) {
     req.session.destroy(err => {
       if (err) return res.status(500).json({ error: 'Error al cerrar sesión' });
-      res.clearCookie('connect.sid');
+      res.clearCookie('girlfit.sid');
       res.json({ success: true, redirect: 'login.html' });
     });
   }

@@ -187,8 +187,8 @@ async function handleResetPassword() {
     return;
   }
 
-  if (newPassword.length < 6) {
-    showError(errorDiv, 'La contraseña debe tener al menos 6 caracteres');
+  if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+    showError(errorDiv, 'La contraseña debe tener al menos 8 caracteres, con letras y números');
     return;
   }
 

@@ -46,10 +46,10 @@ async function cargarClientes() {
             return `
             <tr class="align-middle">
                 <td>${c.id}</td>
-                <td class="fw-bold">${c.documento || '-'}</td>
-                <td>${c.nombre}</td>
-                <td>${c.telefono || '-'}</td>
-                <td>${c.correo || '-'}</td>
+                <td class="fw-bold">${escaparHTML(c.documento || '-')}</td>
+                <td>${escaparHTML(c.nombre)}</td>
+                <td>${escaparHTML(c.telefono || '-')}</td>
+                <td>${escaparHTML(c.correo || '-')}</td>
                 <td class="text-center">${badgeFacial}</td>
                   <td class="text-center">${badgeHuella}</td>
                 <td style="white-space: nowrap;">

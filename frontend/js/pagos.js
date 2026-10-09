@@ -401,11 +401,6 @@ async function confirmarRenovacion(e) {
   }
 }
 
-function escaparHTML(texto) {
-  const div = document.createElement('div');
-  div.textContent = texto == null ? '' : String(texto);
-  return div.innerHTML;
-}
 
 document.addEventListener('DOMContentLoaded', () => {
   const buscar = document.getElementById('renovar_buscar');

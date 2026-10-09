@@ -25,7 +25,7 @@ function renderizarArmador() {
     let html = '<div class="accordion" id="accordionDias">';
     rutinaDias.sort((a,b) => a.diaSemana - b.diaSemana).forEach((dia, index) => {
         const nombreDia = mapDias[dia.diaSemana] || 'Día ' + dia.diaSemana;
-        const musculos = dia.musculos.map(m => `<span class="badge bg-secondary me-1">${m.nombre}</span>`).join('');
+        const musculos = dia.musculos.map(m => `<span class="badge bg-secondary me-1">${escaparHTML(m.nombre)}</span>`).join('');
         
         let ejerHtml = '<ul class="list-group list-group-flush mt-3">';
         dia.musculos.forEach(m => {
@@ -71,7 +71,7 @@ function abrirSelectorPlantillas() {
         <div class="col-md-6 mb-3">
             <div class="card bg-white text-dark border h-100">
                 <div class="card-body">
-                    <h5 class="card-title fw-bold" style="color: var(--gf-pink);">${p.nombre}</h5>
+                    <h5 class="card-title fw-bold" style="color: var(--gf-pink);">${escaparHTML(p.nombre)}</h5>
                     <h6 class="card-subtitle mb-2 text-warning">${p.nivel}</h6>
                     <p class="card-text small">${p.resumen}</p>
                     <button type="button" class="btn btn-sm btn-gym w-100" onclick="aplicarPlantilla('${p.id}')">Usar esta Plantilla</button>
@@ -287,7 +287,7 @@ async function cargarRutinas() {
             <div class="col-md-6 mb-4">
                 <div class="card h-100 shadow-sm bg-white text-dark border" style="border-radius: 12px; overflow: hidden;">
                     <div class="card-header bg-white text-dark border-bottom d-flex justify-content-between align-items-center pt-3 pb-2">
-                        <h5 class="card-title fw-bold mb-0 text-truncate" title="${r.nombre}">${r.nombre}</h5>
+                        <h5 class="card-title fw-bold mb-0 text-truncate" title="${escaparHTML(r.nombre)}">${escaparHTML(r.nombre)}</h5>
                         ${estadoBadge}
                     </div>
                     <div class="card-body">
@@ -326,7 +326,7 @@ function renderizarPlantillasSidebar() {
     container.innerHTML = destacadas.map(p => `
         <div class="card bg-white text-dark border mb-2 shadow-sm">
             <div class="card-body p-2">
-                <h6 class="fw-bold mb-1 text-truncate" style="color: var(--gf-pink); font-size: 0.85rem;" title="${p.nombre}">${p.nombre}</h6>
+                <h6 class="fw-bold mb-1 text-truncate" style="color: var(--gf-pink); font-size: 0.85rem;" title="${escaparHTML(p.nombre)}">${escaparHTML(p.nombre)}</h6>
                 <div class="d-flex justify-content-between align-items-center">
                     <span class="badge bg-secondary" style="font-size: 0.65rem;">${p.nivel}</span>
                     <button class="btn btn-sm btn-gym p-1 px-2" style="font-size: 0.7rem;" onclick="aplicarPlantilla('${p.id}')">Usar</button>
@@ -405,7 +405,7 @@ window.editarRutina = function(id) {
             parsed.forEach(dia => {
                 lines.push(`--- ${mapDias[dia.diaSemana] || 'Día'} ---`);
                 dia.musculos.forEach(m => {
-                    lines.push(`${m.nombre}: ${m.ejercicios.join(', ')}`);
+                    lines.push(`${m.nombre}: ${m.ejercicios.join(', ')}`); // va a un textarea (.value): texto plano, sin escapar
                 });
                 lines.push('');
             });
