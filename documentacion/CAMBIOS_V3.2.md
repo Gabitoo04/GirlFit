@@ -1,0 +1,103 @@
+# GIRL FIT — Registro de cambios (versión 3.2)
+
+**Período:** 08/10/2026 – 09/10/2026 · **Rama:** `v3.1-correcciones` → `main`
+**Pruebas automáticas:** 95 (todas en verde) · **Migraciones aplicadas:** carpeta `documentacion/migraciones/`
+
+Este documento resume qué cambió respecto a la versión anterior, agrupado por área. El detalle técnico
+está en `INFORME_TECNICO_2026-10-09.md` y el uso de cada pantalla en `MANUAL_DE_USO.md`.
+
+---
+
+## 1. Errores corregidos
+
+| Área | Problema | Solución |
+|---|---|---|
+| Inscripción | Al inscribir no escaneaba el rostro (el motor facial dejó de funcionar). | Nuevo motor facial en el servidor (InsightFace por WebSocket). |
+| Membresías | Una clienta eliminada y vuelta a inscribir acumulaba membresías activas en paralelo (una tenía 5). | La nueva membresía empieza al terminar la vigente; eliminar a una clienta cancela sus membresías activas. |
+| Fechas | Membresías mostraban un día menos (desfase por zona horaria). | Fechas tratadas como texto `AAAA-MM-DD` en todo el sistema. |
+| Pagos | Los pagos se podían borrar y cambiar de monto ya cobrados. | Los pagos se **anulan** con motivo (quedan en el historial); montos cobrados bloqueados. |
+| Ventas | El precio lo enviaba el navegador. | El servidor toma precio y stock de la base de datos. |
+| Página web | No cargaba su script (ruta equivocada): no se veían los planes; el botón "Inscríbete" llevaba a una página inexistente. | Ruta corregida y planes reales del sistema. |
+| Productos | El campo "Precio oferta" no se guardaba (la columna no existía). | Ofertas reales en productos y planes (ver 4.5). |
+| Codificación | "Auditoría" y "En línea" se guardaron con tildes dañadas. | Corregido en la BD y en el procedimiento de migraciones (utf8mb4). |
+| Celular | Las pantallas se veían como escritorio reducido (faltaba `viewport`). | Vista adaptable: menú lateral como panel ☰. |
+
+## 2. Seguridad
+
+- Sesiones guardadas en MySQL, cookie `HttpOnly`/`SameSite`, sesión nueva al iniciar sesión y `SESSION_SECRET` obligatorio.
+- Límite de intentos fallidos por IP (login, recuperación de contraseña, página web pública).
+- Recuperación de contraseña con códigos aleatorios seguros, 5 intentos máximo y respuesta que no revela si el correo existe.
+- Permisos dinámicos por perfil en **todas** las rutas (`perfiles → perfil_opciones → opciones`).
+- Escape de HTML en todas las pantallas (evita inyección de código).
+- Manejador central de errores: el navegador nunca recibe detalles internos de la BD.
+- Validación de datos en el servidor y en el navegador: DNI (8 dígitos), celular (9 dígitos, empieza en 9), correo con dominio, nombres solo con letras.
+
+## 3. Protección de datos personales (Ley 29733)
+
+- **Consentimiento biométrico** obligatorio antes de registrar rostro o huella, con historial (quién, cuándo, versión del texto).
+- **Menores de 18:** autoriza su padre, madre o tutor (nombre, DNI y parentesco), y queda en el PDF firmado.
+- La biometría es **voluntaria**: sin autorización se puede inscribir y la asistencia se marca manualmente.
+- **Revocar** la autorización borra al instante rostros y huellas; el escáner no reconoce a quien no tenga autorización vigente.
+- **Verificación de correo** con código de 6 dígitos (solo se guarda el hash del código).
+
+## 4. Funciones nuevas
+
+### 4.1 Sistema interno
+- **Renovación de membresías** en una sola operación (pago + membresía); si renueva antes de vencer no pierde días.
+- **Auditoría:** actividad de cada usuario (antes/después de cada cambio, IP, exportable a Excel) y verificación de pagos.
+- **Reportes:** ingresos, asistencias, horas de mayor afluencia, por método y por tipo; exportables.
+- **Cierre de caja** diario con diferencias explicadas.
+- **Congelamiento** de membresías (corre el vencimiento).
+- **Avisos de vencimiento** por correo (automáticos y botón "Recordar").
+- **Sedes** y **Entrenadoras** (nuevos módulos; se publican en la web).
+- **Historial de Ventas:** pedidos de la web "Por recoger" con botón **Entregar** y alerta desde los 7 días.
+- Clientes: indicador de **correo verificado** y botón para verificarlo.
+
+### 4.2 Página web (pública)
+- **Planes** reales del sistema con inscripción y renovación en línea.
+- **Tienda** con carrito y recojo en recepción.
+- **Locales** (con mapa) y **Entrenadoras** administrados desde el sistema.
+- Teléfono y correo de contacto editables desde *Gestión de Tienda*.
+
+### 4.3 Pagos en línea (solo en la página web)
+- Mercado Pago (Checkout API: tarjeta y Yape) en **modo prueba**, y un simulador para trabajar sin conexión.
+- Orden seguro: primero se cobra; si el registro falla, se **reembolsa automáticamente**. Reenviar el mismo pago no cobra dos veces.
+- Anular un pago en línea lo reembolsa en Mercado Pago; Auditoría verifica cada cobro contra la pasarela.
+- La recepción ya **no** cobra en línea (decisión del negocio): cobra en efectivo, Yape, Plin, POS o transferencia.
+
+### 4.4 Correos
+- Comprobante al renovar (recepción y web) y al pagar un pedido web.
+- Recordatorio a la clienta si su pedido lleva 3 días sin recogerse.
+- Código de verificación de correo.
+
+### 4.5 Ofertas
+- **Precio de oferta** y **fecha de fin** en planes y productos. Mientras esté vigente se cobra en recepción y en la web, y se muestra el precio normal tachado.
+
+## 5. Infraestructura
+
+- Respaldo diario automático de la BD (tarea programada de Windows, 23:30, conserva los últimos 14).
+- Pruebas automáticas (`npm test`) sobre una base de datos de prueba aparte (nunca la real).
+- Datos de demostración reversibles (`npm run demo` / `npm run demo -- --borrar`).
+- Un solo `node_modules`, arranque único (`npm run dev`), `.env.example` documentado.
+
+## 6. Base de datos — tablas y columnas nuevas
+
+| Tabla / columna | Para qué |
+|---|---|
+| `sessions` | Sesiones de usuario persistentes. |
+| `transacciones_pasarela` | Cada intento de cobro en línea (aprobado, rechazado o reembolsado). |
+| `consentimientos_biometricos` | Historial de autorizaciones y revocaciones. |
+| `verificaciones_correo` | Códigos de verificación (hash). |
+| `congelamientos`, `avisos_vencimiento`, `cierres_caja` | Funciones de negocio de la Fase 7. |
+| `sedes`, `entrenadoras` | Contenido de la página web. |
+| `pagos.canal`, `pagos.registrado_por`, `pagos.anulado_*` | Origen del cobro y trazabilidad. |
+| `clientes.fecha_nacimiento`, `consentimiento_biometrico`, `correo_verificado` | Protección de datos. |
+| `ventas.entrega`, `entregado_*`, `recordatorio_en` | Pedidos web para recoger. |
+| `membresias.precio_oferta/oferta_hasta`, `productos.precio_oferta/oferta_hasta` | Ofertas. |
+| *Eliminadas:* `log_ingresos`, columnas `two_factor_*` | Funciones abandonadas (login biométrico/2FA). |
+
+## 7. Pendiente (fuera de esta versión)
+
+- HTTPS y credenciales de **producción** de Mercado Pago (más su notificación automática de pagos) antes de cobrar de verdad.
+- Licencia comercial de los modelos InsightFace si el sistema se alquila.
+- Comprobantes electrónicos SUNAT y operación multi-sede (stock y caja por sede).
