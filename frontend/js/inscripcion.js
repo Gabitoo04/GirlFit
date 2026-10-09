@@ -83,8 +83,8 @@ async function cargarMembresiasCatalogo() {
         planes.filter(p => p.estado === 'Activo').forEach(plan => {
             const opt = document.createElement('option');
             opt.value = plan.nombre; // Usamos el nombre como identificador que espera el backend
-            opt.setAttribute('data-precio', parseFloat(plan.precio).toFixed(2));
-            opt.textContent = `${plan.nombre} (S/. ${parseFloat(plan.precio).toFixed(2)})`;
+            opt.setAttribute('data-precio', parseFloat(plan.precio_vigente ?? plan.precio).toFixed(2));
+            opt.textContent = `${plan.nombre} (S/. ${parseFloat(plan.precio_vigente ?? plan.precio).toFixed(2)}${plan.en_oferta ? ' — oferta' : ''})`;
             select.appendChild(opt);
         });
     } catch (e) {

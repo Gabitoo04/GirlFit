@@ -1,4 +1,5 @@
 const { AppError } = require('../utils/errores');
+const { precioVigente } = require('../utils/constantes');
 const { sequelize } = require('../models');
 const { QueryTypes } = require('sequelize');
 
@@ -10,12 +11,12 @@ class VentaRepository {
       const cantidad = parseInt(item.cantidad, 10);
       if (!cantidad || cantidad <= 0) throw new AppError('Cantidad inválida en el carrito.');
       const [producto] = await sequelize.query(
-        "SELECT id, nombre, precio, stock FROM productos WHERE id = ? AND estado = 'Activo'",
+        "SELECT id, nombre, precio, precio_oferta, oferta_hasta, stock FROM productos WHERE id = ? AND estado = 'Activo'",
         { replacements: [item.id], type: QueryTypes.SELECT }
       );
       if (!producto) throw new AppError('Producto no disponible.');
       if (producto.stock < cantidad) throw new AppError(`Stock insuficiente para ${producto.nombre} (quedan ${producto.stock}).`);
-      total += parseFloat(producto.precio) * cantidad;
+      total += precioVigente(producto) * cantidad;
     }
     return Math.round(total * 100) / 100;
   }
@@ -31,13 +32,13 @@ class VentaRepository {
         if (!cantidad || cantidad <= 0) throw new AppError('Cantidad inválida en el carrito.');
 
         const [producto] = await sequelize.query(
-          "SELECT id, nombre, precio, stock FROM productos WHERE id = ? AND estado = 'Activo' FOR UPDATE",
+          "SELECT id, nombre, precio, precio_oferta, oferta_hasta, stock FROM productos WHERE id = ? AND estado = 'Activo' FOR UPDATE",
           { replacements: [item.id], type: QueryTypes.SELECT, transaction: t }
         );
         if (!producto) throw new AppError('Producto no disponible.');
         if (producto.stock < cantidad) throw new AppError(`Stock insuficiente para ${producto.nombre} (quedan ${producto.stock}).`);
 
-        const precio = parseFloat(producto.precio);
+        const precio = precioVigente(producto); // con la oferta vigente, si la hay
         montoTotal += precio * cantidad;
         items.push({ id: producto.id, cantidad, precio });
       }

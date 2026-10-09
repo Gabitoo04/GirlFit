@@ -7,6 +7,8 @@ const Producto = sequelize.define('Producto', {
   presentacion: { type: DataTypes.STRING(150) },
   categoria: { type: DataTypes.ENUM('Suplementos', 'Ropa Deportiva', 'Accesorios', 'Bebidas', 'Snacks', 'Otro'), defaultValue: 'Suplementos' },
   precio: { type: DataTypes.DECIMAL(10, 2), defaultValue: 0.00 },
+  precio_oferta: { type: DataTypes.DECIMAL(10, 2), allowNull: true },
+  oferta_hasta: { type: DataTypes.DATEONLY, allowNull: true },
   stock: { type: DataTypes.INTEGER, defaultValue: 0 },
   estado: { type: DataTypes.ENUM('Activo', 'Inactivo', 'Eliminado'), defaultValue: 'Activo' },
   imagen: { type: DataTypes.TEXT, allowNull: true },

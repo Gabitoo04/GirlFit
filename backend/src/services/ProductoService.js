@@ -1,9 +1,11 @@
 const ProductoRepository = require("../repositories/ProductoRepository");
 const { AppError, soloCampos } = require("../utils/errores");
+const { conPrecioVigente, validarOferta } = require("../utils/constantes");
 
-const CAMPOS = ['nombre', 'presentacion', 'categoria', 'precio', 'stock', 'estado', 'imagen', 'imagenes', 'descripcion', 'precios_presentacion'];
+const CAMPOS = ['nombre', 'presentacion', 'categoria', 'precio', 'precio_oferta', 'oferta_hasta', 'stock', 'estado', 'imagen', 'imagenes', 'descripcion', 'precios_presentacion'];
 
-function validar(datos, esNuevo) {
+function validar(datos, esNuevo, precioActual) {
+  validarOferta(datos, precioActual, AppError);
   if (esNuevo && (!datos.nombre || !String(datos.nombre).trim())) throw new AppError('El nombre del producto es obligatorio.');
   if (datos.nombre !== undefined) {
     datos.nombre = String(datos.nombre).trim().replace(/\s+/g, ' ');
@@ -33,7 +35,8 @@ function validar(datos, esNuevo) {
 
 class ProductoService {
   async getAll() {
-    return await ProductoRepository.findAll();
+    const productos = await ProductoRepository.findAll();
+    return productos.map(p => conPrecioVigente(typeof p.toJSON === 'function' ? p.toJSON() : p));
   }
   async getById(id) {
     return await ProductoRepository.findById(id);
@@ -45,7 +48,8 @@ class ProductoService {
   }
   async update(id, data) {
     const datos = soloCampos(data, CAMPOS);
-    validar(datos, false);
+    const actual = await ProductoRepository.findById(id);
+    validar(datos, false, actual ? actual.precio : undefined);
     return await ProductoRepository.update(id, datos);
   }
   async delete(id) {

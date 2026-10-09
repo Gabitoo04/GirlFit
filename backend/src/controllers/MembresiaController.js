@@ -62,8 +62,8 @@ class MembresiaController {
   // GET /api/membresias/renovar/previsualizar?cliente_id=&plan_id=
   async previsualizarRenovacion(req, res, next) {
     try {
-      const { plan, inicio, vencimiento, membresiaActual } = await renovacionService.calcular(req.query.cliente_id, req.query.plan_id);
-      res.json({ plan: { id: plan.id, nombre: plan.nombre, precio: plan.precio, duracion_dias: plan.duracion_dias }, inicio, vencimiento, membresiaActual });
+      const { plan, inicio, vencimiento, membresiaActual, precio } = await renovacionService.calcular(req.query.cliente_id, req.query.plan_id);
+      res.json({ plan: { id: plan.id, nombre: plan.nombre, precio, precio_normal: Number(plan.precio), duracion_dias: plan.duracion_dias }, inicio, vencimiento, membresiaActual });
     } catch (error) {
       next(error);
     }
@@ -74,7 +74,7 @@ class MembresiaController {
     try {
       const r = await renovacionService.renovar(req.body, req.session.userId);
       await bitacoraService.desdeReq(req, 'CREACION',
-        `Renovó "${r.plan.nombre}" de ${r.cliente.nombre} (${r.inicio} → ${r.vencimiento}), S/ ${r.plan.precio} en ${r.pago.metodo_pago}, ${r.pago.comprobante}`,
+        `Renovó "${r.plan.nombre}" de ${r.cliente.nombre} (${r.inicio} → ${r.vencimiento}), S/ ${r.precio} en ${r.pago.metodo_pago}, ${r.pago.comprobante}`,
         { modulo: 'membresias', entidad: 'pagos', entidad_id: r.pago.id, detalle: { membresia_id: r.membresia.id, inicio: r.inicio, vencimiento: r.vencimiento } });
       res.status(201).json({
         success: true,

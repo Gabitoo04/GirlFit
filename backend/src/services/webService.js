@@ -10,28 +10,38 @@ const { pool } = require('../config/db');
 const { Cliente, Membresia } = require('../models');
 const { AppError } = require('../utils/errores');
 const validar = require('../utils/validar');
+const { precioVigente, conPrecioVigente } = require('../utils/constantes');
 const { cobrarYRegistrar, correoGenerico, intentoAprobado } = require('./pagoOnlineService');
 const inscripcionService = require('./inscripcionService');
 const renovacionService = require('./renovacionService');
 const ventaService = require('./ventaService');
 
 // ---------- Catálogo público ----------
+// precio = lo que se cobra hoy; precio_normal y oferta_hasta solo si hay oferta vigente
+function publicarPrecio(item) {
+  const c = conPrecioVigente(item);
+  const hasta = c.oferta_hasta instanceof Date ? require('../utils/constantes').fechaLocal(c.oferta_hasta) : c.oferta_hasta;
+  const { precio_oferta, oferta_hasta, precio_vigente, en_oferta, ...resto } = c;
+  return { ...resto, precio: precio_vigente, ...(en_oferta ? { precio_normal: Number(item.precio), oferta_hasta: hasta || null } : {}) };
+}
 async function planes() {
   const [filas] = await pool.query(
-    "SELECT id, nombre, precio, duracion_dias, beneficios FROM membresias WHERE estado = 'Activo' ORDER BY duracion_dias, precio");
-  return filas.map(p => ({ ...p, precio: Number(p.precio) }));
+    "SELECT id, nombre, precio, precio_oferta, oferta_hasta, duracion_dias, beneficios FROM membresias WHERE estado = 'Activo' ORDER BY duracion_dias, precio");
+  return filas.map(publicarPrecio);
 }
 
 async function productos() {
   const [filas] = await pool.query(
-    `SELECT id, nombre, categoria, presentacion, precio, imagen, imagenes, descripcion, stock
+    `SELECT id, nombre, categoria, presentacion, precio, precio_oferta, oferta_hasta, imagen, imagenes, descripcion, stock
      FROM productos WHERE estado = 'Activo' AND stock > 0 ORDER BY categoria, nombre`);
   return filas.map(p => {
     let imagenes = p.imagenes;
     if (typeof imagenes === 'string') { try { imagenes = JSON.parse(imagenes); } catch (e) { imagenes = []; } }
+    const { precio, precio_normal, oferta_hasta } = publicarPrecio(p);
     return {
       id: p.id, nombre: p.nombre, categoria: p.categoria, presentacion: p.presentacion, descripcion: p.descripcion,
-      precio: Number(p.precio), imagen: p.imagen, imagenes: Array.isArray(imagenes) ? imagenes : [],
+      precio, ...(precio_normal ? { precio_normal, oferta_hasta } : {}),
+      imagen: p.imagen, imagenes: Array.isArray(imagenes) ? imagenes : [],
       stock: Math.min(Number(p.stock), 20) // no se publica el inventario exacto
     };
   });
@@ -93,7 +103,7 @@ async function inscribir(data, ip) {
   if (data.acepta_terminos !== true && data.acepta_terminos !== 'true') throw new AppError('Debes aceptar los términos y condiciones.');
 
   const r = await cobrarYRegistrar(
-    { clave: data.clave, token: data.token, pago: data.pago, email: datos.correo, monto: Number(plan.precio), concepto: `Inscripción web - ${plan.nombre} (${datos.nombre})` },
+    { clave: data.clave, token: data.token, pago: data.pago, email: datos.correo, monto: precioVigente(plan), concepto: `Inscripción web - ${plan.nombre} (${datos.nombre})` },
     async (metodo) => {
       const res = await inscripcionService.procesarInscripcionCompleta(
         { ...datos, fecha_nacimiento: data.fecha_nacimiento, membresia_tipo: plan.nombre, metodo_pago: metodo },
@@ -110,7 +120,7 @@ async function renovar(data) {
   const cliente = await identificarSocia(data);
   const plan = await planActivo(data.plan_id);
   const r = await cobrarYRegistrar(
-    { clave: data.clave, token: data.token, pago: data.pago, email: cliente.correo || correoGenerico(cliente.id), monto: Number(plan.precio), concepto: `Renovación web - ${plan.nombre} (${cliente.nombre})`, cliente_id: cliente.id },
+    { clave: data.clave, token: data.token, pago: data.pago, email: cliente.correo || correoGenerico(cliente.id), monto: precioVigente(plan), concepto: `Renovación web - ${plan.nombre} (${cliente.nombre})`, cliente_id: cliente.id },
     (metodo) => renovacionService.renovar({ cliente_id: cliente.id, plan_id: plan.id, metodo_pago: metodo }, null, { canal: 'En línea' }));
   return { ...(await resumenPago(r.transaccion.pago_id)), referencia: r.transaccion.referencia, repetido: r.repetido };
 }
