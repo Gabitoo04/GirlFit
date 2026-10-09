@@ -12,8 +12,6 @@ const Usuario = sequelize.define('Usuario', {
   perfil: { type: DataTypes.STRING(100), defaultValue: 'Recepcionista' },
   estado: { type: DataTypes.ENUM('Activo', 'Inactivo', 'Eliminado'), defaultValue: 'Activo' },
   fecha_registro: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
-  two_factor_secret: { type: DataTypes.STRING(255), allowNull: true },
-  two_factor_enabled: { type: DataTypes.BOOLEAN, defaultValue: false },
   intentos_fallidos: { type: DataTypes.INTEGER, defaultValue: 0 },
   bloqueado_hasta: { type: DataTypes.DATE, allowNull: true }
 }, { tableName: 'usuarios', timestamps: false });
