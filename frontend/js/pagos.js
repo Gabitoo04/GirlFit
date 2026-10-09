@@ -385,7 +385,7 @@ async function confirmarRenovacion(e) {
       modal.hide();
       const r = await PagoOnline.pagar({
         url: '/api/membresias/renovar-online', cuerpo: { cliente_id, plan_id },
-        monto: plan.precio, concepto: `Renovación ${plan.nombre} · ${cliente ? cliente.nombre : ''}`
+        monto: plan.precio, concepto: `Renovación ${plan.nombre} · ${cliente ? cliente.nombre : ''}`, email: cliente && cliente.correo
       });
       if (!r) { modal.show(); return; }
       if (!r.ok) {

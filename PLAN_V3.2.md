@@ -123,7 +123,7 @@ Orden pensado para que cada fase se apoye en la anterior: primero la base técni
 |---|---|
 | 0 — Base técnica | ✅ Hecha (commit `d1e2fbe`) |
 | 1 — Renovación | ✅ Hecha (commit `b62fee9`) |
-| 2 — Pasarela | ✅ Hecha con simulador (53/53 pruebas); adaptador real pendiente (Mercado Pago en evaluación) |
+| 2 — Pasarela | ✅ Simulador + adaptador Mercado Pago (tarjeta y Yape). Falta activar las credenciales de prueba de MP para cobrar en su sandbox |
 | 3 — Módulos con fallas | ✅ Hecha (18/18 pruebas en BD de prueba) |
 | 4 — Seguridad | ✅ Hecha (16/16 pruebas + escape de HTML) |
 | 5 — Infraestructura | ✅ Hecha (npm test 18/18; falta registrar la tarea programada de respaldos) |

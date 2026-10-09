@@ -8,7 +8,8 @@
 //   consultarCargo(referencia) -> { encontrado, estado, monto }
 //   reembolsar(referencia) -> { ok }
 const ADAPTADORES = {
-  simulador: () => require('./simulador')
+  simulador: () => require('./simulador'),
+  mercadopago: () => require('./mercadopago')
 };
 
 function obtenerPasarela() {

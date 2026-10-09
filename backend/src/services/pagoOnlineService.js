@@ -16,6 +16,9 @@ const inscripcionService = require('./inscripcionService');
 
 const enCurso = new Set(); // claves que se están cobrando en este momento (doble clic)
 
+// Las pasarelas piden un correo del pagador; si la clienta no tiene, se usa uno interno identificable
+const correoGenerico = (id) => `clienta${id}@girlfit.pe`;
+
 function validarClave(clave) {
   clave = String(clave || '');
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(clave)) throw new AppError('Falta la clave del intento de pago. Recarga la página.');
@@ -45,7 +48,7 @@ async function guardarIntento(datos) {
 }
 
 // Cobra y ejecuta "registrar" (que crea membresía + pago). Devuelve { resultado, transaccion, repetido }.
-async function cobrarYRegistrar({ clave, token, monto, concepto, cliente_id, usuarioId }, registrar) {
+async function cobrarYRegistrar({ clave, token, pago, email, monto, concepto, cliente_id, usuarioId }, registrar) {
   clave = validarClave(clave);
   if (!token) throw new AppError('Faltan los datos de pago.');
 
@@ -56,7 +59,8 @@ async function cobrarYRegistrar({ clave, token, monto, concepto, cliente_id, usu
 
   try {
     const pasarela = obtenerPasarela();
-    const cargo = await pasarela.crearCargo({ token, monto, moneda: 'PEN', descripcion: concepto, idempotencia: clave });
+    if (pasarela.esModoPrueba) await pasarela.esModoPrueba();
+    const cargo = await pasarela.crearCargo({ token, monto, moneda: 'PEN', descripcion: concepto, idempotencia: clave, email, pago: pago || {} });
     const base = {
       proveedor: pasarela.nombre, modoPrueba: pasarela.modoPrueba, clave, referencia: cargo.referencia,
       cliente_id, concepto, monto, metodo: cargo.metodo || 'Tarjeta', marca: cargo.marca, ultimos4: cargo.ultimos4,
@@ -105,17 +109,17 @@ async function cobrarYRegistrar({ clave, token, monto, concepto, cliente_id, usu
 }
 
 // Renovación pagada en línea
-async function renovar({ cliente_id, plan_id, token, clave }, usuarioId) {
+async function renovar({ cliente_id, plan_id, token, clave, pago }, usuarioId) {
   const { cliente, plan } = await renovacionService.calcular(cliente_id, plan_id);
   return cobrarYRegistrar(
-    { clave, token, monto: Number(plan.precio), concepto: `Renovación - ${plan.nombre} (${cliente.nombre})`, cliente_id: cliente.id, usuarioId },
+    { clave, token, pago, email: cliente.correo || correoGenerico(cliente.id), monto: Number(plan.precio), concepto: `Renovación - ${plan.nombre} (${cliente.nombre})`, cliente_id: cliente.id, usuarioId },
     (metodo) => renovacionService.renovar({ cliente_id: cliente.id, plan_id: plan.id, metodo_pago: metodo }, usuarioId, { canal: 'En línea' })
   );
 }
 
 // Inscripción pagada en línea (los datos de la clienta son los mismos que la presencial)
 async function inscribir(data, usuarioId, ip = null) {
-  const { token, clave } = data;
+  const { token, clave, pago } = data;
   const documento = String(data.documento || '').trim();
   if (!documento) throw new AppError('El DNI es obligatorio.');
   const plan = await Membresia.findOne({ where: { nombre: data.membresia_tipo, estado: 'Activo' } });
@@ -127,7 +131,7 @@ async function inscribir(data, usuarioId, ip = null) {
   if (hayBiometria) require('./consentimientoService').validarDatos(data, documento);
 
   return cobrarYRegistrar(
-    { clave, token, monto: Number(plan.precio), concepto: `Inscripción - ${plan.nombre} (${String(data.nombre || '').trim() || documento})`, usuarioId },
+    { clave, token, pago, email: String(data.correo || '').trim() || correoGenerico(documento), monto: Number(plan.precio), concepto: `Inscripción - ${plan.nombre} (${String(data.nombre || '').trim() || documento})`, usuarioId },
     (metodo) => inscripcionService.procesarInscripcionCompleta({ ...data, metodo_pago: metodo }, usuarioId, { canal: 'En línea', ip })
   );
 }

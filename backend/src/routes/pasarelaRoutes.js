@@ -3,10 +3,16 @@ const express = require('express');
 const router = express.Router();
 const { obtenerPasarela } = require('../services/pasarela');
 
-router.get('/config', (req, res, next) => {
+router.get('/config', async (req, res, next) => {
   try {
     const p = obtenerPasarela();
-    res.json({ proveedor: p.nombre, modo_prueba: !!p.modoPrueba, datos_prueba: p.datosDePrueba ? p.datosDePrueba() : null });
+    const modoPrueba = p.esModoPrueba ? await p.esModoPrueba() : !!p.modoPrueba;
+    res.json({
+      proveedor: p.nombre,
+      modo_prueba: modoPrueba,
+      ...(p.configPublica ? p.configPublica() : {}),
+      datos_prueba: modoPrueba && p.datosDePrueba ? p.datosDePrueba() : null
+    });
   } catch (e) { next(e); }
 });
 

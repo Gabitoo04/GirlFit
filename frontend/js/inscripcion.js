@@ -338,7 +338,7 @@ async function procesarInscripcion(e) {
         const { metodo_pago, monto_pago, ...cuerpo } = datosRegistro;
         const r = await PagoOnline.pagar({
             url: '/api/inscripcion/online', cuerpo,
-            monto: monto_pago, concepto: `Inscripción ${datosRegistro.membresia_tipo} · ${datosRegistro.nombre}`
+            monto: monto_pago, concepto: `Inscripción ${datosRegistro.membresia_tipo} · ${datosRegistro.nombre}`, email: datosRegistro.correo
         });
         if (!r) return;
         if (r.ok) {
