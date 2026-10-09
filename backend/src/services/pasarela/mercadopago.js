@@ -59,6 +59,8 @@ async function llamar(metodo, ruta, cuerpo, idempotencia) {
 let _modoPrueba = null;
 async function esModoPrueba() {
   if (_modoPrueba !== null) return _modoPrueba;
+  // Credenciales de prueba de la cuenta real: empiezan con TEST-
+  if (/^TEST-/.test((process.env.MP_ACCESS_TOKEN || '').trim())) return (_modoPrueba = true);
   try {
     const { status, datos } = await llamar('GET', '/users/me');
     if (status === 200) _modoPrueba = Array.isArray(datos.tags) && datos.tags.includes('test_user');
@@ -96,7 +98,8 @@ async function crearCargo({ token: tokenPago, monto, descripcion, idempotencia, 
   }
   if (status >= 400 || !datos.id) {
     // Error de validación (token vencido, datos incompletos...): no se creó ningún cargo
-    const causa = (datos.cause && datos.cause[0] && datos.cause[0].description) || datos.message || 'Mercado Pago rechazó la solicitud.';
+    let causa = (datos.cause && datos.cause[0] && datos.cause[0].description) || datos.message || 'Mercado Pago rechazó la solicitud.';
+    if (/payer\.email/.test(causa)) causa = 'Mercado Pago no acepta el correo de la clienta. Corrígelo (debe ser un correo real) y vuelve a intentar.';
     return { aprobado: false, referencia: null, codigo: `http_${status}`, mensaje: `No se pudo procesar el pago: ${causa}`, metodo: esYape ? 'Yape' : 'Tarjeta' };
   }
 

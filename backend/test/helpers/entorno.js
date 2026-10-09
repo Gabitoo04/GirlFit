@@ -8,6 +8,7 @@ const { CREDENCIALES, BD_PRUEBA } = require('../preparar-bd-prueba');
 // Antes de cargar la app: BD de prueba y sin correos reales
 process.env.DB_NAME = BD_PRUEBA;
 process.env.GMAIL_USER = '';
+process.env.PASARELA = 'simulador'; // las pruebas nunca llaman a una pasarela real
 
 async function iniciar() {
   const app = require('../../src/app');
