@@ -1,5 +1,7 @@
 const bitacoraService = require('../services/bitacoraService');
 const clienteService = require('../services/clienteService');
+const galeria = require('../services/facial/galeria');
+const { validarPatrones, ErrorPatrones } = require('../services/facial/patrones');
 
 class ClienteController {
   async listar(req, res) {
@@ -31,6 +33,7 @@ class ClienteController {
       const { id } = req.params;
       const usuarioSesionId = req.session ? req.session.userId : null;
       const actualizado = await clienteService.actualizarCliente(id, req.body, usuarioSesionId);
+      galeria.invalidar(); // El nombre que muestra el escáner puede haber cambiado
       res.json({ success: true, data: actualizado });
     } catch (error) {
       if (error.message.includes('pertenece a otro') || error.message.includes('no encontrado') || error.message.includes('obligatorio')) {
@@ -46,6 +49,7 @@ class ClienteController {
       const { id } = req.params;
       const usuarioSesionId = req.session ? req.session.userId : null;
       await clienteService.eliminarCliente(id, usuarioSesionId);
+      galeria.invalidar(); // Una clienta eliminada deja de ser reconocida
       res.json({ success: true });
     } catch (error) {
       if (error.message.includes('no encontrado')) {
@@ -58,14 +62,18 @@ class ClienteController {
 
   async agregarPatrones(req, res) {
     try {
-      const { id } = req.params;
+      const id = parseInt(req.params.id, 10);
       const { patrones } = req.body;
+      const { modelo } = await validarPatrones(patrones, id);
       const { pool } = require('../config/db');
       for (const desc of patrones) {
-        await pool.execute('INSERT INTO patrones_faciales (cliente_id, descriptor_json) VALUES (?, ?)', [id, JSON.stringify(desc)]);
+        await pool.execute('INSERT INTO patrones_faciales (cliente_id, modelo, descriptor_json) VALUES (?, ?, ?)', [id, modelo, JSON.stringify(desc)]);
       }
+      galeria.invalidar();
+      await bitacoraService.registrar(req.session.userId, 'MODIFICACION', `Registró ${patrones.length} patrones faciales del cliente #${id}`);
       res.json({ success: true });
     } catch (e) {
+      if (e instanceof ErrorPatrones) return res.status(e.status).json({ error: e.message });
       console.error(e);
       res.status(500).json({ error: 'Error guardando patrones' });
     }
@@ -76,6 +84,7 @@ class ClienteController {
       const { id } = req.params;
       const { pool } = require('../config/db');
       await pool.execute('DELETE FROM patrones_faciales WHERE cliente_id = ?', [id]);
+      galeria.invalidar();
       res.json({ success: true });
     } catch (e) {
       console.error(e);

@@ -159,9 +159,41 @@ Con la configuración por defecto de ONNX, detector y reconocedor **se estorbaba
 
 ---
 
+## 5b. Módulo facial implementado (WebSocket + InsightFace)
+
+| Pieza | Archivo | Qué hace |
+|---|---|---|
+| Motor | `backend/src/services/facial/motorInsightFace.js` | Detección SCRFD + reconocimiento ArcFace (intercambiable). |
+| Configuración | `backend/src/services/facial/index.js` | `FACIAL_PAQUETE` (por defecto `hibrido`), `FACIAL_TAM` (640), `FACIAL_UMBRAL` (0.40) en `.env`. |
+| Galería | `backend/src/services/facial/galeria.js` | Patrones del modelo activo en memoria; se recarga al registrar/borrar patrones o editar/eliminar clientas. |
+| Validación | `backend/src/services/facial/patrones.js` | Rechaza vectores inválidos y rostros ya registrados a **otra** clienta (similitud ≥ 0.50). |
+| Registro | `POST /api/facial/analizar` + `frontend/js/escaneoFacial.js` | Escaneo guiado de Inscripción y Clientes: el servidor detecta, valida calidad (1 sola persona, tamaño, nitidez), estima la pose y calcula el descriptor. |
+| Asistencia LIVE | `backend/src/sockets/asistenciaFacial.js` + `frontend/js/asistencia_live.js` | socket.io en `/asistencia-facial`. Seguimiento de rostros: se confirma a la persona con 2 de 3 coincidencias y luego solo se sigue (re-verifica cada 20 cuadros). El **servidor** registra la asistencia (una vez por persona, 5 min de espera entre registros). |
+
+**Cambios relacionados:**
+- face-api.js y sus modelos se eliminaron del frontend; los patrones biométricos ya **no viajan al navegador** (se quitó `/api/asistencias/patrones`).
+- `patrones_faciales.modelo` (migración [`2026-10-08_patrones_modelo.sql`](migraciones/2026-10-08_patrones_modelo.sql), aplicada): los 101 patrones antiguos quedaron como `faceapi_128` y la tabla de Clientes muestra **"Re-escanear"** en las 6 clientas afectadas.
+- Bug corregido de la versión anterior: la pantalla LIVE mostraba "Fallo de conexión" tras cada ingreso exitoso porque intentaba reproducir un `<audio>` inexistente.
+
+**Prueba de punta a punta** (servidor real, galería y registro de asistencia simulados para no escribir en la BD, foto con 6 personas):
+- 1.er cuadro: 6 "analizando"; 2.º cuadro: las 6 reconocidas.
+- Ritmo estable: **7.8 cuadros/s** con 6 personas en cámara (ida y vuelta completa por WebSocket).
+- 6 asistencias registradas, una por persona, sin duplicados; cuadros extra enviados a la vez se descartan ("ocupado"), no se encolan.
+- Permisos: sin sesión → 401; perfil sin "Asistencia Facial LIVE" → conexión rechazada.
+- Validación: rechaza patrones de face-api (128 valores) y detecta el mismo rostro como duplicado.
+- Limitación: la similitud de 100% en la prueba se debe a que se usó la misma foto; con personas reales será menor (por eso el umbral de 0.40).
+
+## 5c. Dependencias
+
+Había **dos `node_modules`** (raíz 41 MB + `backend/` 369 MB) y dos `package.json`. Node siempre resolvía los paquetes desde `backend/`, así que el de la raíz solo ocupaba espacio (sus únicos paquetes propios, `glob` y `multer`, no se usaban). Ahora:
+- **Un solo `node_modules`** en `backend/`.
+- El `package.json` de la raíz es solo un lanzador (sin dependencias): `npm run dev` y `npm start` funcionan igual que antes, y `npm install` en la raíz instala el backend.
+- `sharp` pasó a dependencias de producción (decodifica los cuadros de la cámara).
+
 ## 6. Siguientes pasos propuestos
-1. Completar los pendientes de la sección 0 (permisos de Recepción y prueba de cámara).
-2. Servidor WebSocket (socket.io) + seguimiento de rostros + cola que descarta cuadros viejos.
-3. Nueva pantalla de Asistencia LIVE (envía cuadros y dibuja resultados) y nuevo registro facial en Inscripción/Clientes.
-4. Migración de `patrones_faciales` (columna `modelo`) y re-registro de clientas.
-5. Prueba con personas reales para calibrar el umbral.
+1. Completar los pendientes de la sección 0 (permisos de Recepción).
+2. ~~WebSocket, pantalla LIVE, registro en Inscripción/Clientes, columna `modelo`~~ ✅ hecho (sección 5b).
+3. **Re-escanear a las 6 clientas** marcadas "Re-escanear" en Clientes.
+4. Prueba con personas reales (con y sin gorra) para calibrar el umbral.
+5. Seguridad: recuperación de contraseña con límite de intentos, sesión regenerada al iniciar sesión, escapar HTML en el resto de módulos, campos permitidos en los CRUD, anulación de pagos en vez de borrado.
+6. Consentimiento biométrico y HTTPS; después, multi-sede.

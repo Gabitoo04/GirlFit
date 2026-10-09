@@ -9,12 +9,14 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: "200mb" }));
 app.use(express.urlencoded({ limit: "200mb", extended: true }));
 
-app.use(session({
+const sessionMiddleware = session({
   secret: process.env.SESSION_SECRET || 'girlfit_secret',
   resave: false,
   saveUninitialized: false,
   cookie: { maxAge: 1000 * 60 * 60 * 2 } // 2 horas
-}));
+});
+app.use(sessionMiddleware);
+app.set('sessionMiddleware', sessionMiddleware); // El WebSocket de asistencia facial usa la misma sesión
 
 // Servir archivos estáticos del frontend
 app.use(express.static(path.join(__dirname, '../../frontend/views'), { extensions: ['html'] }));
@@ -22,7 +24,6 @@ app.use('/css', express.static(path.join(__dirname, '../../frontend/css')));
 app.use('/js', express.static(path.join(__dirname, '../../frontend/js')));
 app.use('/img', express.static(path.join(__dirname, '../../frontend/img')));
 app.use('/paginaweb', express.static(path.join(__dirname, '../../paginaweb')));
-app.use('/models', express.static(path.join(__dirname, '../../frontend/models')));
 
 // Redireccionar al login si entra a la raíz directamente (como en túneles del celular)
 app.get('/', (req, res) => {
@@ -74,6 +75,7 @@ app.use('/api/ventas', requireOpcion('productos', 'historial_ventas'), ventaRout
 app.use('/api/rutinas', requireOpcion('rutinas'), rutinasRoutes);
 app.use('/api/asistencias', asistenciaRoutes);
 app.use('/api/dashboard', requireOpcion('dashboard'), dashboardRoutes);
+app.use('/api/facial', require('./routes/facialRoutes'));
 
 module.exports = app;
 
@@ -86,7 +88,7 @@ if (require.main === module) {
     .then(conn => {
       console.log('✅ Conectado a MySQL (XAMPP) - Base de datos: girlfit_db');
       conn.release();
-      app.listen(PORT, () => {
+      require('./servidorHttp').iniciarServidorHttp(app, PORT, () => {
         console.log(`=============================================`);
         console.log(`🚀 SERVIDOR GIRL FIT V3.0`);
         console.log(`📡 Corriendo en: http://localhost:${PORT}`);

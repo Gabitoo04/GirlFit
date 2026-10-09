@@ -6,6 +6,6 @@ const { requireOpcion } = require('../middlewares/authMiddleware');
 router.post('/registrar', requireOpcion('asistencias', 'asistencia_live'), asistenciaController.registrar);
 router.get('/hoy', requireOpcion('asistencias', 'asistencia_live'), asistenciaController.listarHoy);
 
-// Datos biométricos: solo quien opera el escáner facial
-router.get('/patrones', requireOpcion('asistencia_live'), asistenciaController.obtenerPatronesTodos);
+// El reconocimiento facial es en el servidor (sockets/asistenciaFacial.js):
+// los patrones biométricos ya no se envían al navegador.
 module.exports = router;
