@@ -140,6 +140,37 @@ describe('Inscripción en línea', () => {
   });
 });
 
+describe('Venta de tienda en línea', () => {
+  it('cobra el total de la BD, descuenta stock; anular reembolsa y devuelve el stock', async () => {
+    const c = await ctx.crearClienta();
+    const [[p]] = await ctx.pool.query("SELECT id, precio, stock FROM productos WHERE nombre = 'Proteína de prueba'");
+    const k = clave();
+    const r = await admin.post('/api/ventas/online', { cliente_id: c.id, carrito: [{ id: p.id, cantidad: 2, precio: 0.01 }], token: await token(), clave: k });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.equal(r.datos.total, Number(p.precio) * 2);
+    const [[pago]] = await ctx.pool.query('SELECT canal, metodo_pago, monto FROM pagos WHERE id = ?', [r.datos.pago_id]);
+    assert.equal(pago.canal, 'En línea');
+    assert.equal(Number(pago.monto), Number(p.precio) * 2);
+    const [[tras]] = await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [p.id]);
+    assert.equal(tras.stock, p.stock - 2);
+
+    const a = await admin.post(`/api/pagos/${r.datos.pago_id}/anular`, { motivo: 'Devolución en línea' });
+    assert.equal(a.datos.reembolsado, true);
+    const [[final]] = await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [p.id]);
+    assert.equal(final.stock, p.stock);
+    assert.equal((await transacciones(k))[0].estado, 'Reembolsado');
+  });
+
+  it('sin stock suficiente se rechaza antes de cobrar', async () => {
+    const c = await ctx.crearClienta();
+    const [[p]] = await ctx.pool.query("SELECT id, stock FROM productos WHERE nombre = 'Proteína de prueba'");
+    const k = clave();
+    const r = await admin.post('/api/ventas/online', { cliente_id: c.id, carrito: [{ id: p.id, cantidad: p.stock + 1 }], token: await token(), clave: k });
+    assert.equal(r.status, 400);
+    assert.equal((await transacciones(k)).length, 0);
+  });
+});
+
 describe('Anulación y verificación en Auditoría', () => {
   it('anular un pago en línea lo reembolsa y la verificación coincide', async () => {
     const c = await ctx.crearClienta();
