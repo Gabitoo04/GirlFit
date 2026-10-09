@@ -25,34 +25,5 @@ class AsistenciaController {
       res.status(500).json({ error: 'Error obteniendo asistencias' });
     }
   }
-
-  async obtenerPatronesTodos(req, res) {
-    try {
-      const { pool } = require('../config/db');
-      const [rows] = await pool.execute(`
-        SELECT p.cliente_id, c.nombre, p.descriptor_json 
-        FROM patrones_faciales p
-        JOIN clientes c ON p.cliente_id = c.id
-        WHERE c.estado != 'Eliminado'
-      `);
-      
-      // Agrupar por cliente
-      const map = {};
-      for (const row of rows) {
-        if (!map[row.cliente_id]) {
-          map[row.cliente_id] = { cliente_id: row.cliente_id, nombre: row.nombre, patrones: [] };
-        }
-        try {
-          const arr = JSON.parse(row.descriptor_json);
-          map[row.cliente_id].patrones.push(arr);
-        } catch(e){}
-      }
-      
-      res.json(Object.values(map));
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ error: 'Error obteniendo patrones' });
-    }
-  }
 }
 module.exports = new AsistenciaController();

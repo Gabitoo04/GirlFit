@@ -1,21 +1,27 @@
 const clienteRepository = require('../repositories/clienteRepository');
+const { nombreModelo } = require('./facial');
 
 class ClienteService {
   async obtenerClientes() {
     const clientes = await clienteRepository.findAll();
     const { pool } = require('../config/db');
-    const [counts] = await pool.execute('SELECT cliente_id, COUNT(*) as c FROM patrones_faciales GROUP BY cliente_id');
+    // Solo cuentan los patrones del modelo facial activo; los de modelos anteriores requieren re-registro
+    const [counts] = await pool.execute(
+      'SELECT cliente_id, SUM(modelo = ?) AS actuales, SUM(modelo <> ?) AS antiguos FROM patrones_faciales GROUP BY cliente_id',
+      [nombreModelo(), nombreModelo()]
+    );
     const [countsHuella1] = await pool.execute('SELECT cliente_id, COUNT(*) as c FROM credenciales_huella_clientes GROUP BY cliente_id');
 
     const map = {};
-    counts.forEach(r => map[r.cliente_id] = r.c);
-    
+    counts.forEach(r => map[r.cliente_id] = r);
+
     const mapHuella = {};
     countsHuella1.forEach(r => mapHuella[r.cliente_id] = r.c);
 
     return clientes.map(c => {
       const cl = c.toJSON();
-      cl.patrones_count = map[cl.id] || 0;
+      cl.patrones_count = Number(map[cl.id]?.actuales || 0);
+      cl.patrones_antiguos = Number(map[cl.id]?.antiguos || 0);
       cl.huella_count = mapHuella[cl.id] || 0;
       return cl;
     });

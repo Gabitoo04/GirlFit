@@ -30,9 +30,11 @@ async function cargarClientes() {
         
         tbody.innerHTML = data.map(c => {
             // Lógica del Badge de Registro Facial
-            let badgeFacial = c.patrones_count > 0 
+            let badgeFacial = c.patrones_count > 0
                 ? `<span title="Facial Registrado"><i class="fas fa-camera fa-lg text-success"></i> <small class="fw-bold text-muted">(${c.patrones_count})</small></span>`
-                : `<span title="Sin registro facial"><i class="fas fa-camera fa-lg text-secondary opacity-25"></i></span>`;
+                : c.patrones_antiguos > 0
+                    ? `<span title="Registrado con el sistema anterior: volver a escanear"><i class="fas fa-camera fa-lg text-warning"></i> <small class="fw-bold text-warning">Re-escanear</small></span>`
+                    : `<span title="Sin registro facial"><i class="fas fa-camera fa-lg text-secondary opacity-25"></i></span>`;
             
             let badgeHuella = c.huella_count > 0
                 ? `<span title="Huella Registrada"><i class="fas fa-fingerprint fa-lg text-success"></i></span>`
@@ -190,110 +192,76 @@ async function eliminarCliente(id) {
 }
 
 // ==========================================
-// MÓDULO DE RECONOCIMIENTO FACIAL (DEEP-SCAN)
+// MÓDULO DE RECONOCIMIENTO FACIAL (motor del servidor, ver js/escaneoFacial.js)
 // ==========================================
 
 let isCameraActive = false;
-let videoEl, canvasEl, currentClienteId;
-let nuevosPatrones = [];
+let currentClienteId = null;
 let streamReference = null;
-let previewInterval = null;   // Dibujo de la malla en vivo
-let escaneoInterval = null;   // Escaneo guiado en curso
-
-// Precargar modelos al entrar a la página (silencioso)
-(async function initFaceAPI() {
-    try {
-        await Promise.all([
-            faceapi.nets.tinyFaceDetector.loadFromUri('/models'),
-            faceapi.nets.faceLandmark68Net.loadFromUri('/models'),
-            faceapi.nets.faceRecognitionNet.loadFromUri('/models')
-        ]);
-        console.log("Modelos IA cargados para gestión de clientes.");
-    } catch (e) {
-        console.error("Error cargando modelos IA:", e);
-    }
-})();
+let controlEscaneo = null;
 
 function abrirRegistroFacial(id, nombre) {
     currentClienteId = id;
-    nuevosPatrones = [];
     document.getElementById('facial_cliente_id').value = id;
     document.getElementById('modalFacialLabel').innerText = `Registro Facial — ${nombre}`;
-    
+
     document.getElementById('scan-success-msg').classList.add('d-none');
     document.getElementById('btn-capture').disabled = true;
-    
-    // Obtener la cantidad de patrones actuales para mostrar mensaje
+
     const cliente = window._clientesData.find(c => c.id === id);
     const count = cliente ? cliente.patrones_count : 0;
-    document.getElementById('facial_info').innerHTML = `Este cliente tiene <b>${count} patrón(es) facial(es)</b> registrado(s).<br>Pulsa "Iniciar Cámara" para capturar más y mejorar el reconocimiento.`;
-    
+    const antiguos = cliente ? cliente.patrones_antiguos : 0;
+    let info = `Este cliente tiene <b>${count} patrón(es) facial(es)</b> registrado(s).`;
+    if (antiguos > 0 && count === 0) info += `<br><span class="text-danger fw-bold">Sus ${antiguos} patrones son del sistema anterior: hay que volver a escanearlo para que sea reconocido.</span>`;
+    document.getElementById('facial_info').innerHTML = info + '<br>Pulsa "Iniciar Cámara" para capturar más y mejorar el reconocimiento. Si suele venir con gorra, escanéalo también con gorra.';
+
     const modal = new bootstrap.Modal(document.getElementById('modalFacial'));
     modal.show();
-    
+
     // Si cierran el modal haciendo clic afuera, apagar cámara
     document.getElementById('modalFacial').addEventListener('hidden.bs.modal', detenerCamara, { once: true });
 }
 
 async function iniciarCamara() {
     if (isCameraActive) return;
-    
-    videoEl = document.getElementById('videoElement');
-    canvasEl = document.getElementById('canvasElement');
+    const videoEl = document.getElementById('videoElement');
     const statusEl = document.getElementById('camera-status');
-    
-    statusEl.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> Iniciando...';
-    
-    try {
-        streamReference = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
-        videoEl.srcObject = streamReference;
-        videoEl.style.display = 'block';
-        
-        videoEl.addEventListener('play', () => {
-            isCameraActive = true;
-            statusEl.style.display = 'none';
-            document.getElementById('btn-capture').disabled = false;
-            
-            const displaySize = { width: videoEl.videoWidth, height: videoEl.videoHeight };
-            faceapi.matchDimensions(canvasEl, displaySize);
-            
-            if (previewInterval) clearInterval(previewInterval);
-            let previewOcupado = false;
-            previewInterval = setInterval(async () => {
-                // No solapar con el escaneo guiado ni con la detección anterior
-                if (!isCameraActive || escaneoInterval || previewOcupado) return;
-                previewOcupado = true;
-                const detections = await faceapi.detectSingleFace(videoEl, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().catch(() => null);
-                previewOcupado = false;
-                if (!isCameraActive || escaneoInterval) return;
+    statusEl.style.display = 'block';
+    statusEl.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> Iniciando cámara...';
 
-                const ctx = canvasEl.getContext('2d');
-                ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
-                
-                if (detections) {
-                    const resizedDetections = faceapi.resizeResults(detections, displaySize);
-                    faceapi.draw.drawDetections(canvasEl, resizedDetections);
-                    faceapi.draw.drawFaceLandmarks(canvasEl, resizedDetections);
-                }
-            }, 100);
-        }, { once: true });
+    try {
+        streamReference = await EscaneoFacial.abrirCamara(videoEl);
+        videoEl.style.display = 'block';
     } catch (e) {
-        statusEl.innerHTML = '<i class="fas fa-exclamation-triangle text-danger"></i> Sin permisos de cámara';
+        console.error('Error de cámara:', e);
+        statusEl.innerHTML = '<i class="fas fa-exclamation-triangle text-danger"></i> ' + EscaneoFacial.mensajeErrorCamara(e);
+        return;
     }
+
+    try {
+        statusEl.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> Conectando con el motor facial...';
+        await EscaneoFacial.verificarMotor();
+    } catch (e) {
+        statusEl.innerHTML = '<i class="fas fa-exclamation-triangle text-danger"></i> ' + e.message;
+        return;
+    }
+
+    isCameraActive = true;
+    statusEl.style.display = 'none';
+    document.getElementById('btn-capture').disabled = false;
 }
 
 function detenerCamara() {
     isCameraActive = false;
-    if (previewInterval) { clearInterval(previewInterval); previewInterval = null; }
-    if (escaneoInterval) { clearInterval(escaneoInterval); escaneoInterval = null; }
-    const overlay = document.getElementById('scan-guided-overlay');
-    if (overlay) { overlay.classList.add('d-none'); overlay.classList.remove('d-flex'); }
-    if (canvasEl) canvasEl.getContext('2d').clearRect(0, 0, canvasEl.width, canvasEl.height);
+    if (controlEscaneo) controlEscaneo.cancelado = true;
     if (streamReference) {
         streamReference.getTracks().forEach(track => track.stop());
         streamReference = null;
     }
-    if (videoEl) videoEl.style.display = 'none';
+    const videoEl = document.getElementById('videoElement');
+    if (videoEl) { videoEl.srcObject = null; videoEl.style.display = 'none'; }
+    const overlay = document.getElementById('scan-guided-overlay');
+    if (overlay) { overlay.classList.add('d-none'); overlay.classList.remove('d-flex'); }
     const statusEl = document.getElementById('camera-status');
     if (statusEl) {
         statusEl.style.display = 'block';
@@ -306,121 +274,53 @@ async function iniciarEscaneoGuiado() {
     Swal.fire("Error", "Primero inicia la cámara", "error");
     return;
   }
+  if (controlEscaneo && !controlEscaneo.cancelado) return; // ya hay un escaneo en curso
 
   const btn = document.getElementById("btn-capture");
-  btn.disabled = true;
-
-  const pasos = [
-    { id: "FRENTE", texto: "Mire fijamente al frente" },
-    { id: "IZQUIERDA", texto: "Gire la cabeza a la izquierda" },
-    { id: "DERECHA", texto: "Gire la cabeza a la derecha" },
-    { id: "ARRIBA", texto: "Levante un poco la cabeza" },
-    { id: "ABAJO", texto: "Baje un poco la cabeza" }
-  ];
-
   const overlay = document.getElementById("scan-guided-overlay");
   const progressText = document.getElementById("scan-progress-text");
+  btn.disabled = true;
+  // Overlay semitransparente: deja ver el rostro y muestra la instrucción
   overlay.classList.remove("d-none");
   overlay.classList.add("d-flex");
+  overlay.style.background = 'rgba(0,0,0,0.25)';
+  overlay.style.justifyContent = 'flex-end';
 
-  let nuevosPatrones = [];
-  let pasoActual = 0;
-  let framesValidos = 0;
-  let inicioPaso = Date.now();
-  let ocupado = false;
-  const TIEMPO_MAX_PASO = 5000; // Si la pose no se reconoce (gorra, lentes), se guarda igual
-  const clienteId = currentClienteId; // Fijo: no cambia aunque se abra otro cliente
-  progressText.innerText = "0% - " + pasos[0].texto;
-
+  const clienteId = currentClienteId; // fijo aunque se abra otro cliente durante el escaneo
+  const control = controlEscaneo = { cancelado: false };
   try {
-    const scanInterval = escaneoInterval = setInterval(async () => {
-      if (ocupado || escaneoInterval !== scanInterval) return;
-      ocupado = true;
-      const detection = await faceapi.detectSingleFace(videoEl, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 }))
-                                     .withFaceLandmarks()
-                                     .withFaceDescriptor()
-                                     .catch(e => { console.error(e); return null; });
-      ocupado = false;
-      // El escaneo fue cancelado (modal cerrado) mientras se detectaba
-      if (escaneoInterval !== scanInterval || pasoActual >= pasos.length) return;
+    const patrones = await EscaneoFacial.escaneoGuiado({
+      videoEl: document.getElementById('videoElement'),
+      canvasEl: document.getElementById('canvasElement'),
+      control,
+      onProgreso: (pct, texto) => { progressText.innerText = `${Math.round(pct)}% - ${texto}`; }
+    });
+    if (!patrones) return; // cancelado (modal cerrado)
 
-      if (detection) {
-        const pts = detection.landmarks.positions;
-        const nariz = pts[30]; 
-        const orejaIzq = pts[0]; 
-        const orejaDer = pts[16];
-        const barbilla = pts[8];
-        const ojoCentroY = (pts[36].y + pts[45].y) / 2; 
-
-        const yawRatio = (nariz.x - orejaIzq.x) / ((orejaDer.x - nariz.x) || 1);
-        const pitchRatio = (nariz.y - ojoCentroY) / ((barbilla.y - nariz.y) || 1);
-
-        let poseDetectada = "FRENTE";
-        if (yawRatio > 1.6) poseDetectada = "IZQUIERDA";
-        else if (yawRatio < 0.6) poseDetectada = "DERECHA";
-        else if (pitchRatio < 0.55) poseDetectada = "ARRIBA";
-        else if (pitchRatio > 1.1) poseDetectada = "ABAJO";
-
-        const tiempoAgotado = Date.now() - inicioPaso > TIEMPO_MAX_PASO;
-        if (poseDetectada === pasos[pasoActual].id || tiempoAgotado) {
-          progressText.innerText = "¡Bien! Mantén la pose (" + pasos[pasoActual].id + ")...";
-          framesValidos++;
-
-          if (framesValidos >= 2 || tiempoAgotado) {
-            nuevosPatrones.push(Array.from(detection.descriptor));
-            pasoActual++;
-            framesValidos = 0;
-            inicioPaso = Date.now();
-
-            const porcentaje = Math.round((pasoActual / pasos.length) * 100);
-            progressText.innerText = porcentaje + "% - Guardado";
-
-            if (pasoActual >= pasos.length) {
-              clearInterval(scanInterval);
-              escaneoInterval = null;
-              progressText.innerText = "100% · Guardando en servidor...";
-
-              fetch("/api/clientes/" + clienteId + "/patrones", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ patrones: nuevosPatrones })
-              }).then(res => res.json()).then(data => {
-                if (data.success) {
-                  document.getElementById("scan-success-msg").classList.remove("d-none");
-                  document.getElementById("scan-success-msg").innerHTML = "<i class='fas fa-check-circle me-2'></i> ¡Se agregaron " + nuevosPatrones.length + " patrones 3D con éxito!";
-                  setTimeout(() => {
-                    document.getElementById("scan-success-msg").classList.add("d-none");
-                    overlay.classList.add("d-none");
-                    overlay.classList.remove("d-flex");
-                  }, 3000);
-                  cargarClientes();
-                } else {
-                  Swal.fire("Error", "No se guardaron los patrones", "error");
-                }
-              }).catch(err => {
-                console.error(err);
-                Swal.fire("Error", "Problema de conexión.", "error");
-              }).finally(() => {
-                btn.disabled = false;
-                overlay.classList.remove("d-flex");
-                overlay.classList.add("d-none");
-              });
-            }
-          }
-        } else {
-          framesValidos = 0;
-          progressText.innerText = Math.round((pasoActual / pasos.length) * 100) + "% - " + pasos[pasoActual].texto;
-        }
-      } else {
-        framesValidos = 0;
-        progressText.innerText = "No se detecta rostro. Acércate a la cámara.";
-      }
-    }, 200);
-
+    progressText.innerText = "100% · Guardando en servidor...";
+    const res = await fetch("/api/clientes/" + clienteId + "/patrones", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ patrones })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      const msg = document.getElementById("scan-success-msg");
+      msg.classList.remove("d-none");
+      msg.innerHTML = `<i class='fas fa-check-circle me-2'></i> ¡Se agregaron ${patrones.length} patrones con éxito!`;
+      setTimeout(() => msg.classList.add("d-none"), 3000);
+      cargarClientes();
+    } else {
+      Swal.fire(res.status === 409 ? "Rostro ya registrado" : "Error", data.error || "No se guardaron los patrones", "error");
+    }
   } catch (err) {
     console.error(err);
-    Swal.fire("Error", "Hubo un problema al detectar el rostro.", "error");
-    btn.disabled = false;
+    Swal.fire("Error", err.message || "Problema de conexión.", "error");
+  } finally {
+    control.cancelado = true;
+    btn.disabled = !isCameraActive;
+    overlay.classList.remove("d-flex");
+    overlay.classList.add("d-none");
   }
 }
 

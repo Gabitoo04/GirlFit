@@ -18,7 +18,7 @@ async function iniciarServidor() {
     // Sincronizar modelos (No usamos alter o force en prod, pero asegura que estemos mapeados)
     // await sequelize.sync(); 
 
-    app.listen(PORT, () => {
+    require('./servidorHttp').iniciarServidorHttp(app, PORT, () => {
       console.log(`\n=============================================`);
       console.log(`🚀 SERVIDOR GIRL FIT V3.0 (Arquitectura Limpia)`);
       console.log(`📡 Corriendo en: http://localhost:${PORT}`);

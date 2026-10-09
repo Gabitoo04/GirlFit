@@ -2,7 +2,10 @@ const { sequelize, Cliente, ClienteMembresia, Pago, Membresia } = require('../mo
 const emailService = require('./emailService');
 const { Op } = require('sequelize');
 
-const METODOS_PAGO = ['Efectivo', 'Yape', 'Plin', 'Transferencia', 'Tarjeta'];
+const galeria = require('./facial/galeria');
+const { validarPatrones } = require('./facial/patrones');
+
+const METODOS_PAGO =['Efectivo', 'Yape', 'Plin', 'Transferencia', 'Tarjeta'];
 
 class InscripcionService {
   async procesarInscripcionCompleta(data) {
@@ -14,6 +17,14 @@ class InscripcionService {
 
     if (!data.documento) throw new Error('El DNI es obligatorio.');
     if (!METODOS_PAGO.includes(data.metodo_pago)) throw new Error('Selecciona un método de pago válido.');
+
+    // Patrones faciales: validar ANTES de abrir la transacción (incluye "rostro ya registrado a otra clienta")
+    let modeloFacial = null;
+    const hayPatrones = Array.isArray(data.patrones_faciales) && data.patrones_faciales.length > 0;
+    if (hayPatrones) {
+      const existente = await Cliente.findOne({ where: { documento: data.documento } });
+      ({ modelo: modeloFacial } = await validarPatrones(data.patrones_faciales, existente ? existente.id : null));
+    }
 
     const t = await sequelize.transaction();
     let nuevoCliente;
@@ -88,12 +99,12 @@ class InscripcionService {
 
       
       // --- IA FACIAL: Guardar Patrones ---
-      if (data.patrones_faciales && data.patrones_faciales.length > 0) {
+      if (hayPatrones) {
         for (const descriptor of data.patrones_faciales) {
            await sequelize.query(
-             'INSERT INTO patrones_faciales (cliente_id, descriptor_json) VALUES (?, ?)',
+             'INSERT INTO patrones_faciales (cliente_id, modelo, descriptor_json) VALUES (?, ?, ?)',
              {
-               replacements: [nuevoCliente.id, JSON.stringify(descriptor)],
+               replacements: [nuevoCliente.id, modeloFacial, JSON.stringify(descriptor)],
                transaction: t
              }
            );
@@ -114,6 +125,7 @@ class InscripcionService {
       }
       // -----------------------------------
       await t.commit();
+      galeria.invalidar(); // La nueva clienta ya puede ser reconocida en la asistencia en vivo
 
       
       // Enviar correo y PDFs en background
