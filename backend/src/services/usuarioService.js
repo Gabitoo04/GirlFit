@@ -1,5 +1,11 @@
 const usuarioRepository = require('../repositories/usuarioRepository');
 const bcrypt = require('bcryptjs');
+const { pool } = require('../config/db');
+
+async function validarPerfil(nombre) {
+  const [rows] = await pool.execute("SELECT id FROM perfiles WHERE nombre = ? AND estado = 'Activo'", [nombre]);
+  if (rows.length === 0) throw new Error('El perfil seleccionado no está registrado.');
+}
 
 class UsuarioService {
   async obtenerUsuarios() {
@@ -12,6 +18,7 @@ class UsuarioService {
     if (existe) {
       throw new Error('El correo ya está registrado.');
     }
+    await validarPerfil(data.perfil || 'Recepcionista');
 
     // Hashear contraseña si se envía, de lo contrario hash vacío (poco probable pero seguro)
     const salt = await bcrypt.genSalt(10);
@@ -35,6 +42,7 @@ class UsuarioService {
     if (existe && existe.id !== parseInt(id)) {
       throw new Error('El correo ya pertenece a otro usuario.');
     }
+    if (data.perfil) await validarPerfil(data.perfil);
 
     const payload = {
       nombre: data.nombre,

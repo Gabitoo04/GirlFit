@@ -8,14 +8,14 @@ class EmailService {
       port: process.env.SMTP_PORT || 465,
       secure: true, 
       auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
+        user: process.env.GMAIL_USER,
+        pass: process.env.GMAIL_APP_PASSWORD,
       },
     });
   }
 
-  async enviarBienvenida(clienteNombre, clienteCorreo, membresiaTipo, montoPago) {
-    if (!clienteCorreo || !process.env.SMTP_USER || process.env.SMTP_USER === 'tu_correo@gmail.com') {
+  async enviarBienvenida(clienteNombre, clienteCorreo, membresiaTipo, montoPago, pdfTerminos, pdfResponsabilidad) {
+    if (!clienteCorreo || !process.env.GMAIL_USER || process.env.GMAIL_USER === 'tu_correo@gmail.com') {
       console.log('Envio de correo omitido');
       return false;
     }
@@ -34,8 +34,8 @@ class EmailService {
             '<li style="margin-bottom: 10px;"><strong>💰 Monto abonado:</strong> S/. ' + montoPago.toFixed(2) + '</li>' +
           '</ul>' +
         '</div>' +
-        '<p>Ya puedes acercarte a nuestras instalaciones para empezar tu rutina y registrar tu asistencia con huella dactilar (Biometría).</p>' +
-        '<p>Si tienes alguna consulta, no dudes en escribirnos.</p>' +
+        '<p>Adjunto a este correo encontrarás tus <strong>Términos y Condiciones</strong> y tu <strong>Declaración de Responsabilidad</strong>, los cuales han sido firmados electrónicamente mediante tu registro biométrico en el local.</p>' +
+        '<p>Ya puedes acercarte a nuestras instalaciones para empezar tu rutina.</p>' +
         '<p style="margin-top: 30px;">Con cariño,<br><strong>El equipo de GIRL FIT</strong></p>' +
       '</div>' +
       '<div style="background-color: #333335; color: #fff; text-align: center; padding: 10px; font-size: 12px;">' +
@@ -43,13 +43,32 @@ class EmailService {
       '</div>' +
     '</div>';
 
-    try {
-      const info = await this.transporter.sendMail({
-        from: '"GIRL FIT Gym" <' + process.env.SMTP_USER + '>',
-        to: clienteCorreo,
-        subject: "¡Bienvenida a GIRL FIT! Confirmación de inscripción 🎉",
-        html: htmlContent,
+    const mailOptions = {
+      from: '"GIRL FIT Gym" <' + process.env.GMAIL_USER + '>',
+      to: clienteCorreo,
+      subject: "¡Bienvenida a GIRL FIT! Confirmación y Documentos 🎉",
+      html: htmlContent,
+      attachments: []
+    };
+
+    if (pdfTerminos) {
+      mailOptions.attachments.push({
+        filename: 'Terminos_y_Condiciones_GIRLFIT.pdf',
+        content: pdfTerminos,
+        contentType: 'application/pdf'
       });
+    }
+
+    if (pdfResponsabilidad) {
+      mailOptions.attachments.push({
+        filename: 'Declaracion_Responsabilidad_GIRLFIT.pdf',
+        content: pdfResponsabilidad,
+        contentType: 'application/pdf'
+      });
+    }
+
+    try {
+      const info = await this.transporter.sendMail(mailOptions);
       console.log("Correo enviado: %s", info.messageId);
       return true;
     } catch (error) {
@@ -60,3 +79,4 @@ class EmailService {
 }
 
 module.exports = new EmailService();
+

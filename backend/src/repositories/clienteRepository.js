@@ -15,16 +15,17 @@ class ClienteRepository {
     return await Cliente.findByPk(id);
   }
 
-  async findByDocumentoOrCorreo(documento, correo) {
+  async findByDocumentoOrCorreo(documento, correo, excluirId = null) {
     const { Op } = require('sequelize');
-    return await Cliente.findOne({
-      where: {
-        [Op.or]: [
-          { documento: documento || null },
-          { correo: correo || null }
-        ]
-      }
-    });
+    // Solo comparar los campos informados: { correo: null } se traduce a "correo IS NULL"
+    // y encontraría a cualquier cliente sin correo.
+    const criterios = [];
+    if (documento) criterios.push({ documento });
+    if (correo) criterios.push({ correo });
+    if (criterios.length === 0) return null;
+    const where = { [Op.or]: criterios };
+    if (excluirId) where.id = { [Op.ne]: excluirId };
+    return await Cliente.findOne({ where });
   }
 
   async create(data) {

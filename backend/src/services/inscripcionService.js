@@ -2,31 +2,43 @@ const { sequelize, Cliente, ClienteMembresia, Pago, Membresia } = require('../mo
 const emailService = require('./emailService');
 const { Op } = require('sequelize');
 
+const METODOS_PAGO = ['Efectivo', 'Yape', 'Plin', 'Transferencia', 'Tarjeta'];
+
 class InscripcionService {
   async procesarInscripcionCompleta(data) {
+    // Campos vacíos se guardan como NULL: '' choca con el índice UNIQUE de correo/documento
+    data.documento = (data.documento || '').trim() || null;
+    data.correo = (data.correo || '').trim() || null;
+    data.telefono = (data.telefono || '').trim() || null;
+    data.direccion = (data.direccion || '').trim() || null;
+
+    if (!data.documento) throw new Error('El DNI es obligatorio.');
+    if (!METODOS_PAGO.includes(data.metodo_pago)) throw new Error('Selecciona un método de pago válido.');
+
     const t = await sequelize.transaction();
     let nuevoCliente;
     try {
-      // Buscar si el cliente ya existe por documento o correo
+      // Buscar si el cliente ya existe por documento o correo (solo los que vienen informados)
+      const criterios = [{ documento: data.documento }];
+      if (data.correo) criterios.push({ correo: data.correo });
       const clienteExistente = await Cliente.findOne({
-        where: {
-          [Op.or]: [
-            { documento: data.documento },
-            { correo: data.correo }
-          ]
-        },
+        where: { [Op.or]: criterios },
         transaction: t
       });
 
       if (clienteExistente) {
         if (clienteExistente.estado === 'Eliminado') {
-          // Reciclar cliente
+          // Reciclar cliente: la biometría antigua puede ser de otra persona, se descarta
           await clienteExistente.update({
+            documento: data.documento,
             nombre: data.nombre,
             telefono: data.telefono,
+            correo: data.correo,
             direccion: data.direccion,
             estado: 'Activo'
           }, { transaction: t });
+          await sequelize.query('DELETE FROM patrones_faciales WHERE cliente_id = ?', { replacements: [clienteExistente.id], transaction: t });
+          await sequelize.query('DELETE FROM credenciales_huella_clientes WHERE cliente_id = ?', { replacements: [clienteExistente.id], transaction: t });
           nuevoCliente = clienteExistente;
         } else {
           // Cliente ya existe y está activo
@@ -44,9 +56,12 @@ class InscripcionService {
         }, { transaction: t });
       }
 
-      const plan = await Membresia.findOne({ where: { nombre: data.membresia_tipo }, transaction: t });
-      const dias = plan ? plan.duracion_dias : 30; // fallback to 30 days
-      
+      // El precio sale del catálogo, no del formulario
+      const plan = await Membresia.findOne({ where: { nombre: data.membresia_tipo, estado: 'Activo' }, transaction: t });
+      if (!plan) throw new Error('El plan de membresía seleccionado no existe o está inactivo.');
+      const dias = plan.duracion_dias;
+      data.monto_pago = plan.precio;
+
       const fechaInicio = new Date();
       const fechaFin = new Date();
       fechaFin.setDate(fechaFin.getDate() + dias);
@@ -101,12 +116,17 @@ class InscripcionService {
       await t.commit();
 
       
-      emailService.enviarBienvenida(
-        nuevoCliente.nombre, 
-        nuevoCliente.correo, 
-        data.membresia_tipo, 
-        parseFloat(data.monto_pago)
-      ).catch(e => console.error("Fallo al enviar correo en background:", e));
+      // Enviar correo y PDFs en background
+      (async () => {
+        try {
+          const pdfService = require('./pdfService');
+          const pdfTerminos = await pdfService.generarTerminosYCondiciones(nuevoCliente.nombre);
+          const pdfResponsabilidad = await pdfService.generarDeclaracionResponsabilidad(nuevoCliente.nombre, nuevoCliente.documento || 'S/D');
+          await emailService.enviarBienvenida(nuevoCliente.nombre, nuevoCliente.correo, data.membresia_tipo, parseFloat(data.monto_pago), pdfTerminos, pdfResponsabilidad);
+        } catch (e) {
+          console.error("Fallo al generar PDFs o enviar correo en background:", e);
+        }
+      })();
 
       return nuevoCliente;
     } catch (error) {
@@ -116,3 +136,4 @@ class InscripcionService {
   }
 }
 module.exports = new InscripcionService();
+

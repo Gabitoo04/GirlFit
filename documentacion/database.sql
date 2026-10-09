@@ -1,237 +1,480 @@
-﻿-- =============================================
--- GIRL FIT - Script de Base de Datos V3.0
--- Ejecutar en phpMyAdmin (XAMPP)
+-- =============================================
+-- GIRL FIT - Esquema de la base de datos (generado desde la BD real el 08/10/2026)
+-- ⚠️  SOLO PARA INSTALACIÓN NUEVA: borra y recrea todas las tablas. NO importar sobre una BD con datos reales.
+-- Incluye datos de CONFIGURACION: perfiles, opciones (modulos), permisos y catalogo de planes.
+-- NO incluye clientas, usuarios ni pagos. Tras importar, crear el primer usuario Admin.
+-- Regenerar: mysqldump -u root --no-data --databases girlfit_db
 -- =============================================
 
-DROP DATABASE IF EXISTS girlfit_db;
-CREATE DATABASE IF NOT EXISTS girlfit_db
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
+-- MariaDB dump 10.19  Distrib 10.4.32-MariaDB, for Win64 (AMD64)
+--
+-- Host: localhost    Database: girlfit_db
+-- ------------------------------------------------------
+-- Server version	10.4.32-MariaDB
 
-USE girlfit_db;
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!40101 SET NAMES utf8mb4 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
--- TABLA: usuarios
-CREATE TABLE IF NOT EXISTS usuarios (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  nombre VARCHAR(100) NOT NULL,
-  correo VARCHAR(150) NOT NULL UNIQUE,
-  password_hash VARCHAR(255) NOT NULL,
-  dni VARCHAR(20) UNIQUE,
-  celular VARCHAR(20),
-  perfil ENUM('Admin', 'Entrenadora', 'Recepcionista') NOT NULL DEFAULT 'Recepcionista',
-  estado ENUM('Activo', 'Inactivo', 'Eliminado') NOT NULL DEFAULT 'Activo',
-  fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB;
+--
+-- Current Database: `girlfit_db`
+--
 
+CREATE DATABASE /*!32312 IF NOT EXISTS*/ `girlfit_db` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci */;
 
--- TABLA: clientes (Módulo CRM)
-CREATE TABLE IF NOT EXISTS clientes (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  documento VARCHAR(20) UNIQUE,
-  nombre VARCHAR(150) NOT NULL,
-  telefono VARCHAR(20),
-  correo VARCHAR(150) UNIQUE,
-  direccion VARCHAR(255),
-  biometria ENUM('Ninguno', 'Facial', 'Huella', 'Ambos') DEFAULT 'Ninguno',
-  estado ENUM('Activo', 'Inactivo', 'Eliminado') NOT NULL DEFAULT 'Activo',
-  fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB;
+USE `girlfit_db`;
 
--- TABLA: perfiles
-CREATE TABLE IF NOT EXISTS perfiles (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  nombre VARCHAR(100) NOT NULL UNIQUE,
-  permisos TEXT,
-  estado ENUM('Activo', 'Inactivo', 'Eliminado') NOT NULL DEFAULT 'Activo'
-) ENGINE=InnoDB;
+--
+-- Table structure for table `asistencias`
+--
 
--- TABLA: productos
-CREATE TABLE IF NOT EXISTS productos (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  nombre VARCHAR(150) NOT NULL,
-  presentacion ENUM('Caja', 'Unidad', 'Pote') DEFAULT 'Unidad',
-  precio_oferta DECIMAL(10,2) NULL,
-  imagen LONGTEXT,
-  categoria ENUM('Suplementos', 'Ropa Deportiva', 'Accesorios', 'Bebidas', 'Snacks', 'Otro') NOT NULL DEFAULT 'Suplementos',
-  precio DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-  imagenes_extra JSON,
-  stock INT NOT NULL DEFAULT 0,
-  estado ENUM('Activo', 'Inactivo', 'Eliminado') NOT NULL DEFAULT 'Activo'
-) ENGINE=InnoDB;
+DROP TABLE IF EXISTS `asistencias`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `asistencias` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `cliente_id` int(11) NOT NULL,
+  `fecha_hora` datetime NOT NULL DEFAULT current_timestamp(),
+  `estado` enum('Ingreso Exitoso','Denegado por Membresia') NOT NULL DEFAULT 'Ingreso Exitoso',
+  `observaciones` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `asistencias_ibfk_1` (`cliente_id`),
+  CONSTRAINT `asistencias_ibfk_1` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=53 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 
--- TABLA: rutinas
-CREATE TABLE IF NOT EXISTS rutinas (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  nombre VARCHAR(150) NOT NULL,
-  dias_semana VARCHAR(200),
-  grupos_musculares VARCHAR(300),
-  ejercicios TEXT,
-  estado ENUM('Activa', 'Inactiva', 'Eliminada') NOT NULL DEFAULT 'Activa'
-) ENGINE=InnoDB;
+--
+-- Table structure for table `bitacora`
+--
 
--- TABLA: membresias
-CREATE TABLE IF NOT EXISTS clientes_membresias (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  cliente_id INT NOT NULL,
-  tipo ENUM('Plan interdiario', 'Mensualidad', 'Plan 2 meses', 'Plan 3 meses') NOT NULL DEFAULT 'Mensualidad',
-  precio DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-  fecha_inicio DATE NOT NULL,
-  fecha_vencimiento DATE NOT NULL,
-  estado ENUM('Activa', 'Vencida', 'Cancelada') NOT NULL DEFAULT 'Activa',
-  observaciones TEXT,
-  fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+DROP TABLE IF EXISTS `bitacora`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `bitacora` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `usuario_id` int(11) DEFAULT NULL,
+  `accion` varchar(50) NOT NULL,
+  `descripcion` text DEFAULT NULL,
+  `fecha` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `usuario_id` (`usuario_id`),
+  CONSTRAINT `bitacora_ibfk_1` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB AUTO_INCREMENT=393 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 
--- TABLA: pagos
-CREATE TABLE IF NOT EXISTS pagos (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  cliente_id INT NOT NULL,
-  membresia_id INT,
-  concepto VARCHAR(200) NOT NULL,
-  monto DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-  metodo_pago ENUM('Efectivo', 'Yape', 'POS') NOT NULL DEFAULT 'Efectivo',
-  estado ENUM('Pagado', 'Pendiente', 'Cancelado') NOT NULL DEFAULT 'Pagado',
-  comprobante VARCHAR(100),
-  fecha_pago DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE,
-  FOREIGN KEY (membresia_id) REFERENCES clientes_membresias(id) ON DELETE SET NULL
-) ENGINE=InnoDB;
+--
+-- Table structure for table `clientes`
+--
 
+DROP TABLE IF EXISTS `clientes`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `clientes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `documento` varchar(20) DEFAULT NULL,
+  `nombre` varchar(150) NOT NULL,
+  `telefono` varchar(20) DEFAULT NULL,
+  `correo` varchar(150) DEFAULT NULL,
+  `direccion` varchar(255) DEFAULT NULL,
+  `estado` enum('Activo','Inactivo','Eliminado') DEFAULT 'Activo',
+  `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `documento` (`documento`),
+  UNIQUE KEY `correo` (`correo`)
+) ENGINE=InnoDB AUTO_INCREMENT=67 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 
--- TABLA: ventas
-CREATE TABLE IF NOT EXISTS ventas (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  cliente_id INT NOT NULL,
-  pago_id INT,
-  total DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-  fecha_venta DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE,
-  FOREIGN KEY (pago_id) REFERENCES pagos(id) ON DELETE SET NULL
-) ENGINE=InnoDB;
+--
+-- Table structure for table `clientes_membresias`
+--
 
--- TABLA: ventas_detalle
-CREATE TABLE IF NOT EXISTS ventas_detalle (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  venta_id INT NOT NULL,
-  producto_id INT NOT NULL,
-  cantidad INT NOT NULL,
-  precio_unitario DECIMAL(10,2) NOT NULL,
-  subtotal DECIMAL(10,2) NOT NULL,
-  FOREIGN KEY (venta_id) REFERENCES ventas(id) ON DELETE CASCADE,
-  FOREIGN KEY (producto_id) REFERENCES productos(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+DROP TABLE IF EXISTS `clientes_membresias`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `clientes_membresias` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `cliente_id` int(11) NOT NULL,
+  `tipo` varchar(150) NOT NULL DEFAULT 'Mensual',
+  `precio` decimal(10,2) DEFAULT 0.00,
+  `fecha_inicio` date NOT NULL,
+  `fecha_vencimiento` date NOT NULL,
+  `estado` enum('Activa','Vencida','Cancelada') DEFAULT 'Activa',
+  `observaciones` text DEFAULT NULL,
+  `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `clientes_membresias_ibfk_1` (`cliente_id`),
+  CONSTRAINT `clientes_membresias_ibfk_1` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON UPDATE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=39 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 
--- TABLA: asistencias
-CREATE TABLE IF NOT EXISTS asistencias (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  cliente_id INT NOT NULL,
-  fecha_hora DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  metodo_ingreso ENUM('Manual', 'Biometrico') NOT NULL DEFAULT 'Biometrico',
-  estado ENUM('Aprobado', 'Denegado') NOT NULL DEFAULT 'Aprobado',
-  notas VARCHAR(255),
-  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+--
+-- Table structure for table `codigos_recuperacion`
+--
 
--- TABLA: codigos_recuperacion
-CREATE TABLE IF NOT EXISTS codigos_recuperacion (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  cliente_id INT NOT NULL,
-  codigo VARCHAR(6) NOT NULL,
-  expira_en DATETIME NOT NULL,
-  usado TINYINT(1) NOT NULL DEFAULT 0,
-  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+DROP TABLE IF EXISTS `codigos_recuperacion`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `codigos_recuperacion` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `usuario_id` int(11) NOT NULL,
+  `codigo` varchar(6) NOT NULL,
+  `expira_en` datetime NOT NULL,
+  `usado` tinyint(1) NOT NULL DEFAULT 0,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `usuario_id` (`usuario_id`),
+  CONSTRAINT `codigos_recuperacion_ibfk_1` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=25 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 
--- TABLA: log_ingresos
-CREATE TABLE IF NOT EXISTS log_ingresos (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  cliente_id INT NOT NULL,
-  fecha_ingreso DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+--
+-- Table structure for table `credenciales_huella_clientes`
+--
 
--- TABLA: credenciales_biometricas
-CREATE TABLE IF NOT EXISTS credenciales_biometricas (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  cliente_id INT NOT NULL,
-  credential_id TEXT NOT NULL,
-  public_key TEXT NOT NULL,
-  counter INT NOT NULL DEFAULT 0,
-  transports VARCHAR(100),
-  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+DROP TABLE IF EXISTS `credenciales_huella_clientes`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `credenciales_huella_clientes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `cliente_id` int(11) NOT NULL,
+  `credential_id` text NOT NULL,
+  `public_key` text NOT NULL,
+  `counter` int(11) NOT NULL DEFAULT 0,
+  `transports` varchar(100) DEFAULT NULL,
+  `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `cliente_id` (`cliente_id`),
+  CONSTRAINT `credenciales_huella_clientes_ibfk_1` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 
--- TABLA: bitacora
-CREATE TABLE IF NOT EXISTS bitacora (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  cliente_id INT,
-  accion VARCHAR(50) NOT NULL,
-  descripcion TEXT,
-  fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL
-) ENGINE=InnoDB;
+--
+-- Table structure for table `log_ingresos`
+--
 
+DROP TABLE IF EXISTS `log_ingresos`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `log_ingresos` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `usuario_id` int(11) NOT NULL,
+  `fecha_ingreso` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `usuario_id` (`usuario_id`),
+  CONSTRAINT `log_ingresos_ibfk_1` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=326 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 
--- TABLA: patrones_faciales
-CREATE TABLE IF NOT EXISTS patrones_faciales (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  usuario_id INT NOT NULL,
-  descriptor_json TEXT NOT NULL,
-  fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+--
+-- Table structure for table `membresias`
+--
 
--- TABLA: asistencias
-CREATE TABLE IF NOT EXISTS asistencias (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  usuario_id INT NOT NULL,
-  fecha_hora DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  estado ENUM('Ingreso Exitoso', 'Denegado por Membresia') NOT NULL DEFAULT 'Ingreso Exitoso',
-  observaciones VARCHAR(255),
-  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+DROP TABLE IF EXISTS `membresias`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `membresias` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(100) NOT NULL,
+  `precio` decimal(10,2) NOT NULL,
+  `duracion_dias` int(11) NOT NULL DEFAULT 30,
+  `beneficios` text DEFAULT NULL,
+  `estado` enum('Activo','Inactivo','Eliminado') DEFAULT 'Activo',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 
--- =============================================
--- DATOS INICIALES
--- =============================================
-INSERT IGNORE INTO perfiles (nombre, permisos, estado) VALUES
-  ('Admin', 'Acceso total al sistema', 'Activo'),
-  ('Cliente', 'Ver rutinas y perfil propio', 'Activo'),
-  ('Entrenadora', 'Gestionar rutinas y usuarios', 'Activo'),
-  ('Recepcionista', 'Gestionar membresías y pagos', 'Activo');
+--
+-- Table structure for table `opciones`
+--
 
--- Membresías de ejemplo
-INSERT IGNORE INTO membresias (usuario_id, tipo, precio, fecha_inicio, fecha_vencimiento, estado) VALUES
-  (2, 'Mensualidad', 100.00, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 'Activa'),
-  (3, 'Plan 3 meses', 260.00, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 90 DAY), 'Activa');
+DROP TABLE IF EXISTS `opciones`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `opciones` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(150) NOT NULL,
+  `ruta` varchar(255) NOT NULL,
+  `icono` varchar(100) DEFAULT NULL,
+  `estado` enum('Activo','Inactivo') DEFAULT 'Activo',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=16 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 
--- Pagos de ejemplo
-INSERT IGNORE INTO pagos (usuario_id, membresia_id, concepto, monto, metodo_pago, estado) VALUES
-  (2, 1, 'Mensualidad - Septiembre 2026', 100.00, 'Yape', 'Pagado'),
-  (3, 2, 'Plan 3 meses - Sep-Nov 2026', 260.00, 'POS', 'Pagado');
+--
+-- Table structure for table `pagos`
+--
 
--- Log de ingresos de ejemplo
-INSERT IGNORE INTO log_ingresos (usuario_id, fecha_ingreso) VALUES
-  (1, DATE_SUB(NOW(), INTERVAL 0 DAY)),
-  (2, DATE_SUB(NOW(), INTERVAL 0 DAY)),
-  (3, DATE_SUB(NOW(), INTERVAL 1 DAY)),
-  (1, DATE_SUB(NOW(), INTERVAL 1 DAY)),
-  (2, DATE_SUB(NOW(), INTERVAL 2 DAY)),
-  (1, DATE_SUB(NOW(), INTERVAL 3 DAY)),
-  (2, DATE_SUB(NOW(), INTERVAL 4 DAY)),
-  (1, DATE_SUB(NOW(), INTERVAL 5 DAY)),
-  (2, DATE_SUB(NOW(), INTERVAL 6 DAY));
+DROP TABLE IF EXISTS `pagos`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `pagos` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `cliente_id` int(11) NOT NULL,
+  `membresia_id` int(11) DEFAULT NULL,
+  `concepto` varchar(200) NOT NULL,
+  `monto` decimal(10,2) DEFAULT 0.00,
+  `metodo_pago` enum('Efectivo','Yape','Plin','Transferencia','Tarjeta') DEFAULT 'Efectivo',
+  `estado` enum('Pagado','Pendiente','Cancelado') DEFAULT 'Pagado',
+  `comprobante` varchar(100) DEFAULT NULL,
+  `fecha_pago` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `membresia_id` (`membresia_id`),
+  KEY `pagos_ibfk_3` (`cliente_id`),
+  CONSTRAINT `pagos_ibfk_2` FOREIGN KEY (`membresia_id`) REFERENCES `clientes_membresias` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `pagos_ibfk_3` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON UPDATE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=43 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 
--- TABLA: credenciales_huella_clientes
-CREATE TABLE IF NOT EXISTS credenciales_huella_clientes (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  cliente_id INT NOT NULL,
-  credential_id TEXT NOT NULL,
-  public_key TEXT NOT NULL,
-  counter INT NOT NULL DEFAULT 0,
-  transports VARCHAR(100),
-  fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+--
+-- Table structure for table `patrones_faciales`
+--
+
+DROP TABLE IF EXISTS `patrones_faciales`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `patrones_faciales` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `cliente_id` int(11) NOT NULL,
+  `descriptor_json` text NOT NULL,
+  `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `cliente_id` (`cliente_id`),
+  CONSTRAINT `patrones_faciales_ibfk_1` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=406 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `perfil_opciones`
+--
+
+DROP TABLE IF EXISTS `perfil_opciones`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `perfil_opciones` (
+  `perfil_id` int(11) NOT NULL,
+  `opcion_id` int(11) NOT NULL,
+  PRIMARY KEY (`perfil_id`,`opcion_id`),
+  KEY `opcion_id` (`opcion_id`),
+  CONSTRAINT `perfil_opciones_ibfk_1` FOREIGN KEY (`perfil_id`) REFERENCES `perfiles` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `perfil_opciones_ibfk_2` FOREIGN KEY (`opcion_id`) REFERENCES `opciones` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `perfiles`
+--
+
+DROP TABLE IF EXISTS `perfiles`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `perfiles` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(100) NOT NULL,
+  `descripcion` text DEFAULT NULL,
+  `estado` enum('Activo','Inactivo','Eliminado') DEFAULT 'Activo',
+  `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `nombre` (`nombre`)
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `productos`
+--
+
+DROP TABLE IF EXISTS `productos`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `productos` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(150) NOT NULL,
+  `presentacion` varchar(150) DEFAULT NULL,
+  `categoria` enum('Suplementos','Ropa Deportiva','Accesorios','Bebidas','Snacks','Otro') DEFAULT 'Suplementos',
+  `precio` decimal(10,2) DEFAULT 0.00,
+  `stock` int(11) DEFAULT 0,
+  `estado` enum('Activo','Inactivo','Eliminado') DEFAULT 'Activo',
+  `imagen` text DEFAULT NULL,
+  `imagenes` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`imagenes`)),
+  `descripcion` text DEFAULT NULL,
+  `precios_presentacion` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`precios_presentacion`)),
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `rutinas`
+--
+
+DROP TABLE IF EXISTS `rutinas`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `rutinas` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(150) NOT NULL,
+  `dias_semana` varchar(200) DEFAULT NULL,
+  `grupos_musculares` varchar(300) DEFAULT NULL,
+  `ejercicios` text DEFAULT NULL,
+  `estado` enum('Activa','Inactiva','Eliminada') NOT NULL DEFAULT 'Activa',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=16 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `usuarios`
+--
+
+DROP TABLE IF EXISTS `usuarios`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `usuarios` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(100) NOT NULL,
+  `correo` varchar(150) NOT NULL,
+  `password_hash` varchar(255) NOT NULL,
+  `perfil` varchar(100) NOT NULL DEFAULT 'Recepcionista',
+  `estado` enum('Activo','Inactivo','Eliminado') DEFAULT 'Activo',
+  `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
+  `two_factor_secret` varchar(255) DEFAULT NULL,
+  `two_factor_enabled` tinyint(1) DEFAULT 0,
+  `dni` varchar(20) DEFAULT NULL,
+  `celular` varchar(20) DEFAULT NULL,
+  `intentos_fallidos` int(11) DEFAULT 0,
+  `bloqueado_hasta` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `correo` (`correo`),
+  UNIQUE KEY `dni` (`dni`),
+  KEY `fk_usuarios_perfil` (`perfil`),
+  CONSTRAINT `fk_usuarios_perfil` FOREIGN KEY (`perfil`) REFERENCES `perfiles` (`nombre`) ON UPDATE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=17 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `ventas`
+--
+
+DROP TABLE IF EXISTS `ventas`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `ventas` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `cliente_id` int(11) NOT NULL,
+  `pago_id` int(11) DEFAULT NULL,
+  `total` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `fecha_venta` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `pago_id` (`pago_id`),
+  KEY `fk_ventas_cliente` (`cliente_id`),
+  CONSTRAINT `fk_ventas_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`),
+  CONSTRAINT `ventas_ibfk_2` FOREIGN KEY (`pago_id`) REFERENCES `pagos` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `ventas_detalle`
+--
+
+DROP TABLE IF EXISTS `ventas_detalle`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `ventas_detalle` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `venta_id` int(11) NOT NULL,
+  `producto_id` int(11) NOT NULL,
+  `cantidad` int(11) NOT NULL,
+  `precio_unitario` decimal(10,2) NOT NULL,
+  `subtotal` decimal(10,2) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `venta_id` (`venta_id`),
+  KEY `ventas_detalle_ibfk_2` (`producto_id`),
+  CONSTRAINT `ventas_detalle_ibfk_1` FOREIGN KEY (`venta_id`) REFERENCES `ventas` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ventas_detalle_ibfk_2` FOREIGN KEY (`producto_id`) REFERENCES `productos` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
+
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+
+-- Dump completed
+
+-- ---------------------------------------------
+-- DATOS DE CONFIGURACION
+-- ---------------------------------------------
+USE `girlfit_db`;
+-- MariaDB dump 10.19  Distrib 10.4.32-MariaDB, for Win64 (AMD64)
+--
+-- Host: localhost    Database: girlfit_db
+-- ------------------------------------------------------
+-- Server version	10.4.32-MariaDB
+
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!40101 SET NAMES utf8mb4 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
+
+--
+-- Dumping data for table `perfiles`
+--
+
+LOCK TABLES `perfiles` WRITE;
+/*!40000 ALTER TABLE `perfiles` DISABLE KEYS */;
+INSERT INTO `perfiles` (`id`, `nombre`, `descripcion`, `estado`, `fecha_registro`) VALUES (1,'Admin','Acceso total al sistema','Activo','2026-09-25 04:55:50'),(2,'Cliente','Ver rutinas y perfil propio','Eliminado','2026-09-25 04:55:50'),(3,'Entrenadora','Gestionar rutinas y usuarios','Activo','2026-09-25 04:55:50'),(4,'Recepcionista','cobrar y ver dashboard\n','Activo','2026-09-25 04:55:50');
+/*!40000 ALTER TABLE `perfiles` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Dumping data for table `opciones`
+--
+
+LOCK TABLES `opciones` WRITE;
+/*!40000 ALTER TABLE `opciones` DISABLE KEYS */;
+INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (1,'Dashboard','dashboard','fas fa-tachometer-alt','Activo'),(2,'Usuarios','usuarios','fas fa-users','Activo'),(3,'Clientes','clientes','fas fa-user-friends','Activo'),(4,'Inscripción Rápida','inscripcion','fas fa-file-signature','Activo'),(5,'Asistencias','asistencias','fas fa-clipboard-check','Activo'),(6,'Perfiles','perfiles','fas fa-id-badge','Activo'),(7,'Gestión de Tienda','gestion_tienda','fas fa-store','Activo'),(8,'Membresías','membresias','fas fa-id-card','Activo'),(9,'Pagos','pagos','fas fa-money-bill-wave','Activo'),(10,'Historial Ventas','historial_ventas','fas fa-receipt','Activo'),(11,'Productos','productos','fas fa-box','Activo'),(12,'Rutinas','rutinas','fas fa-dumbbell','Activo'),(13,'Asistencia Facial LIVE','asistencia_live','fas fa-camera','Activo'),(14,'Configuración','configuracion','fas fa-cog','Activo'),(15,'Actividad','actividad','fas fa-list-alt','Activo');
+/*!40000 ALTER TABLE `opciones` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Dumping data for table `perfil_opciones`
+--
+
+LOCK TABLES `perfil_opciones` WRITE;
+/*!40000 ALTER TABLE `perfil_opciones` DISABLE KEYS */;
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,1),(1,2),(1,3),(1,4),(1,5),(1,6),(1,7),(1,8),(1,9),(1,10),(1,11),(1,12),(3,3),(3,4),(3,5),(3,8),(4,1),(4,4),(4,14);
+/*!40000 ALTER TABLE `perfil_opciones` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Dumping data for table `membresias`
+--
+
+LOCK TABLES `membresias` WRITE;
+/*!40000 ALTER TABLE `membresias` DISABLE KEYS */;
+INSERT INTO `membresias` (`id`, `nombre`, `precio`, `duracion_dias`, `beneficios`, `estado`) VALUES (1,'Membresía interdiaria',70.00,30,'Aun no hay beneficios ','Activo'),(2,'Membresía por 2 meses',180.00,60,'Aun no hay beneficios ','Activo'),(3,'Membresía mensual',100.00,30,'No hay beneficios por el momento','Activo'),(4,'Membresia por 3 meses',260.00,90,'Aun no hay beneficios','Activo'),(5,'Membresía por 6 meses',350.00,180,'Sin beneficio por el momento','Activo');
+/*!40000 ALTER TABLE `membresias` ENABLE KEYS */;
+UNLOCK TABLES;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
+
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+
+-- Dump completed

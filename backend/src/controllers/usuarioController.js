@@ -32,7 +32,7 @@ class UsuarioController {
       const { password_hash, ...seguro } = actualizado.toJSON();
       res.json({ success: true, data: seguro });
     } catch (error) {
-      if (error.message.includes('pertenece') || error.message.includes('encontrado')) {
+      if (error.message.includes('pertenece') || error.message.includes('encontrado') || error.message.includes('registrado')) {
         return res.status(400).json({ error: error.message });
       }
       console.error('[UsuarioController] actualizar error:', error);

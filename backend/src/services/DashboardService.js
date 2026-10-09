@@ -15,7 +15,8 @@ class DashboardService {
     const [bajoStock] = await pool.execute('SELECT COUNT(*) as total FROM productos WHERE stock <= 5 AND estado = "Activo"');
 
     // 5. Membresías activas
-    const [membresias] = await pool.execute('SELECT COUNT(*) as total FROM membresias WHERE estado = "Activa"');
+    // Membresías vendidas a clientes que siguen vigentes (la tabla "membresias" es solo el catálogo de planes)
+    const [membresias] = await pool.execute('SELECT COUNT(*) as total FROM clientes_membresias WHERE estado = "Activa" AND fecha_vencimiento >= CURDATE()');
 
     // 6. Gráfico: Ingresos de la semana
     const [ingresosSemana] = await pool.execute(`

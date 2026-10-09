@@ -5,6 +5,12 @@
 // =============================================
 // SEGURIDAD Y PERMISOS VISUALES
 // =============================================
+
+// "/clientes.html", "clientes" o "/views/clientes" -> "clientes" (igual que opciones.ruta en la BD)
+function nombrePagina(ruta) {
+  return (ruta || '').split('?')[0].split('#')[0].split('/').pop().replace(/\.html$/, '').toLowerCase();
+}
+
 async function verificarYAplicarPermisos() {
   const isLoginPage = window.location.pathname.includes('login') || window.location.pathname.includes('recuperar') || window.location.pathname.includes('registro') || window.location.pathname === '/';
   
@@ -51,8 +57,8 @@ async function verificarYAplicarPermisos() {
           // Always allow these
           if (href === '#' || href.includes('index.html') || href === 'login.html' || link.classList.contains('logo-link')) return;
           
-          // Check against allowed routes
-          const isAllowed = data.user.opciones.some(ruta => href.includes(ruta));
+          // Comparación exacta (con includes, "asistencia" coincidiría con "asistencia_live")
+          const isAllowed = data.user.opciones.includes(nombrePagina(href));
           if (!isAllowed) {
             link.style.display = 'none';
           } else {
@@ -74,6 +80,22 @@ async function verificarYAplicarPermisos() {
              header.style.display = 'none';
            }
         });
+      }
+
+      // Protección de rutas: si el perfil no tiene esta página, redirigir a su primer módulo permitido
+      if (perfil !== 'admin' && Array.isArray(data.user.opciones)) {
+        const paginaActual = nombrePagina(window.location.pathname);
+        if (paginaActual && !data.user.opciones.includes(paginaActual)) {
+          const destino = data.user.opciones[0];
+          document.body.style.display = 'none'; // No mostrar el módulo bloqueado ni un instante
+          if (destino) {
+            window.location.replace(destino);
+          } else {
+            alert('Tu perfil no tiene módulos asignados. Contacta al administrador.');
+            handleLogout();
+          }
+          return;
+        }
       }
 
       // Expulsar si intenta entrar a una URL no permitida (Dashboard o Modulos Admin)

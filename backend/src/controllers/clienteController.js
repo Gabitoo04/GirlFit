@@ -33,7 +33,7 @@ class ClienteController {
       const actualizado = await clienteService.actualizarCliente(id, req.body, usuarioSesionId);
       res.json({ success: true, data: actualizado });
     } catch (error) {
-      if (error.message.includes('pertenece a otro') || error.message.includes('no encontrado')) {
+      if (error.message.includes('pertenece a otro') || error.message.includes('no encontrado') || error.message.includes('obligatorio')) {
         return res.status(400).json({ error: error.message });
       }
       console.error('[ClienteController] actualizar error:', error);
@@ -88,13 +88,28 @@ class ClienteController {
       const { id } = req.params;
       const { pool } = require('../config/db');
       await pool.execute('DELETE FROM credenciales_huella_clientes WHERE cliente_id = ?', [id]);
-      await pool.execute('DELETE FROM credenciales_biometricas WHERE cliente_id = ?', [id]);
       res.json({ success: true });
     } catch (e) {
       console.error(e);
       res.status(500).json({ error: 'Error borrando huellas' });
     }
+    }
+
+  async agregarHuellaSimulada(req, res) {
+    try {
+      const { id } = req.params;
+      const { pool } = require("../config/db");
+      await pool.execute(
+        "INSERT INTO credenciales_huella_clientes (cliente_id, credential_id, public_key, transports) VALUES (?, ?, ?, ?)",
+        [id, "HUELLA_MANUAL_" + Date.now(), "simulated_key_not_webauthn", "usb"]
+      );
+      res.json({ success: true });
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: "Error registrando huella" });
+    }
   }
 }
 
 module.exports = new ClienteController();
+

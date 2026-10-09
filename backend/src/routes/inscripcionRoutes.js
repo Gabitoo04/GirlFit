@@ -1,8 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const inscripcionController = require('../controllers/inscripcionController');
-const { requireRole } = require('../middlewares/authMiddleware');
 
-router.post('/', requireRole('Admin', 'Recepcionista'), inscripcionController.inscribir);
+// Permiso: opción "inscripcion" (se valida al montar el router en app.js)
+router.post('/', inscripcionController.inscribir);
 
 module.exports = router;

@@ -1,9 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const ventaController = require('../controllers/ventaController');
-const { requireRole } = require('../middlewares/authMiddleware');
+const { requireOpcion } = require('../middlewares/authMiddleware');
 
-router.post('/', requireRole('Admin', 'Recepcionista'), ventaController.procesar);
-router.get('/historial', requireRole('Admin', 'Recepcionista'), ventaController.misCompras);
+router.post('/', requireOpcion('productos'), ventaController.procesar);
+router.get('/historial', requireOpcion('productos', 'historial_ventas'), ventaController.misCompras);
 
 module.exports = router;

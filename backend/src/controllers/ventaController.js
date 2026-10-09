@@ -2,8 +2,8 @@ const ventaService = require('../services/ventaService');
 class VentaController {
   async procesar(req, res) {
     try {
-      const { cliente_id, carrito, comprobante } = req.body;
-      const total = await ventaService.procesarVenta(cliente_id, carrito, comprobante);
+      const { cliente_id, carrito, metodo_pago, comprobante } = req.body;
+      const total = await ventaService.procesarVenta(cliente_id, carrito, metodo_pago, comprobante);
       res.json({ success: true, total });
     } catch (error) {
       res.status(400).json({ error: error.message });

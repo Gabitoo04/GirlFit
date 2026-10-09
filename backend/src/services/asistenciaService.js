@@ -1,7 +1,11 @@
 const { pool } = require('../config/db');
 
+// La tabla asistencias no tiene columna de método: se guarda en observaciones ("... mediante: X")
+const METODOS = ['Manual', 'Facial', 'Biométrico'];
+
 class AsistenciaService {
   async registrarIngreso(cliente_id, metodo) {
+    if (!METODOS.includes(metodo)) metodo = 'Manual';
     try {
       // 0. Verificar si ya registró asistencia exitosa HOY
       const [yaIngreso] = await pool.execute(`
@@ -12,7 +16,7 @@ class AsistenciaService {
       `, [cliente_id]);
 
       if (yaIngreso.length > 0) {
-        return { estado: 'Denegado', notas: 'El cliente ya registró asistencia el día de hoy.' };
+        return { estado: 'Duplicado', notas: 'El cliente ya registró asistencia el día de hoy.' };
       }
 
       // 1. Verificar si el cliente tiene membresía activa
@@ -29,7 +33,7 @@ class AsistenciaService {
 
       if (membresias.length === 0) {
         estadoDb = 'Denegado por Membresia';
-        notas = 'Membresía inactiva o vencida';
+        notas = 'Membresía inactiva o vencida. Intento mediante: ' + metodo;
         estadoLogico = 'Denegado';
       }
 
@@ -48,7 +52,8 @@ class AsistenciaService {
 
   async obtenerAsistenciasHoy() {
     const [rows] = await pool.execute(`
-      SELECT a.id, a.fecha_hora, a.estado, a.observaciones, c.nombre, c.documento 
+      SELECT a.id, a.fecha_hora, a.estado, a.observaciones, c.nombre, c.documento,
+             IF(a.observaciones LIKE '%mediante: %', SUBSTRING_INDEX(a.observaciones, 'mediante: ', -1), NULL) AS metodo
       FROM asistencias a
       JOIN clientes c ON a.cliente_id = c.id
       WHERE DATE(a.fecha_hora) = CURDATE()

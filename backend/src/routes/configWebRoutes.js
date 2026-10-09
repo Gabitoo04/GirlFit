@@ -2,11 +2,14 @@ const express = require('express');
 const router = express.Router();
 const fs = require('fs');
 const path = require('path');
-const { requireRole } = require('../middlewares/authMiddleware');
+const { requireOpcion } = require('../middlewares/authMiddleware');
+
+// Logos y config de la web: módulos Configuración o Gestión de Tienda
+const puedeEditar = requireOpcion('configuracion', 'gestion_tienda');
 
 const LOGOS_DIR = path.join(__dirname, '../../../frontend/img/logos');
 const LOGO_ACTIVO = path.join(__dirname, '../../../frontend/img/logo.png');
-const CONFIG_FILE = path.join(__dirname, '../../config_web.json');
+const CONFIG_FILE = path.join(__dirname, '../config/config_web.json');
 
 // Ensure directories exist
 if (!fs.existsSync(LOGOS_DIR)) {
@@ -24,7 +27,7 @@ router.get('/logos', (req, res) => {
 });
 
 // 2. Upload logo
-router.post('/logos/upload', requireRole('Admin'), (req, res) => {
+router.post('/logos/upload', puedeEditar, (req, res) => {
     try {
         const { logo_base64 } = req.body;
         if (!logo_base64) return res.status(400).json({ error: 'Falta imagen' });
@@ -40,9 +43,9 @@ router.post('/logos/upload', requireRole('Admin'), (req, res) => {
 });
 
 // 3. Set active logo
-router.post('/logos/set_active', requireRole('Admin'), (req, res) => {
+router.post('/logos/set_active', puedeEditar, (req, res) => {
     try {
-        const { filename } = req.body;
+        const filename = path.basename(String(req.body.filename || '')); // Evita rutas tipo ../../app.js
         const srcPath = path.join(LOGOS_DIR, filename);
         if (!fs.existsSync(srcPath)) return res.status(404).json({ error: 'Archivo no encontrado' });
 
@@ -54,9 +57,9 @@ router.post('/logos/set_active', requireRole('Admin'), (req, res) => {
 });
 
 // 4. Delete logo
-router.delete('/logos/:filename', requireRole('Admin'), (req, res) => {
+router.delete('/logos/:filename', puedeEditar, (req, res) => {
     try {
-        const { filename } = req.params;
+        const filename = path.basename(req.params.filename); // Evita rutas tipo ../../app.js
         const srcPath = path.join(LOGOS_DIR, filename);
         if (fs.existsSync(srcPath)) {
             fs.unlinkSync(srcPath);
@@ -82,7 +85,7 @@ router.get('/config_web', (req, res) => {
 });
 
 // 6. Save Web Config
-router.post('/config_web', requireRole('Admin'), (req, res) => {
+router.post('/config_web', puedeEditar, (req, res) => {
     try {
         fs.writeFileSync(CONFIG_FILE, JSON.stringify(req.body, null, 2));
         res.json({ success: true });

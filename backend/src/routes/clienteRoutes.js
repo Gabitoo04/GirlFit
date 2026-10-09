@@ -1,19 +1,16 @@
 const express = require('express');
 const router = express.Router();
 const clienteController = require('../controllers/clienteController');
-const { requireRole } = require('../middlewares/authMiddleware');
-// Reutilizamos la función de middleware requireRole del server original si es posible,
-// o si no, definiremos un authMiddleware limpio aquí pronto.
-// Por ahora, asumimos que este router será inyectado en server.js 
-// donde requireRole es un middleware global o lo extraemos después.
+const { requireOpcion } = require('../middlewares/authMiddleware');
 
-router.get('/', clienteController.listar);
-router.post('/', clienteController.crear);
-router.put('/:id', clienteController.actualizar);
-router.delete('/:id', clienteController.eliminar);
+// El listado lo usan también los selectores de Asistencias, Membresías, Pagos y la tienda
+router.get('/', requireOpcion('clientes', 'asistencias', 'membresias', 'pagos', 'productos'), clienteController.listar);
+router.post('/', requireOpcion('clientes'), clienteController.crear);
+router.put('/:id', requireOpcion('clientes'), clienteController.actualizar);
+router.delete('/:id', requireOpcion('clientes'), clienteController.eliminar);
 
-
-router.post('/:id/patrones', requireRole('Admin', 'Recepcionista'), clienteController.agregarPatrones);
-router.delete('/:id/patrones', requireRole('Admin', 'Recepcionista'), clienteController.borrarPatrones);
-router.delete('/:id/huellas', requireRole('Admin', 'Recepcionista'), clienteController.borrarHuellas);
+router.post('/:id/patrones', requireOpcion('clientes'), clienteController.agregarPatrones);
+router.delete('/:id/patrones', requireOpcion('clientes'), clienteController.borrarPatrones);
+router.delete('/:id/huellas', requireOpcion('clientes'), clienteController.borrarHuellas);
+router.post('/:id/huellas', requireOpcion('clientes'), clienteController.agregarHuellaSimulada);
 module.exports = router;
