@@ -1,6 +1,6 @@
 # GIRL FIT — Informe técnico (versión 3.2)
 
-**Fecha:** 09/10/2026 · **Reemplaza a:** `INFORME_TECNICO_2026-10-08.md` (se conserva como historial de la revisión inicial y de la prueba del motor facial)
+**Fecha:** 09/10/2026 · **Reemplaza a:** `historial/INFORME_TECNICO_2026-10-08.md` (se conserva como historial de la revisión inicial y de la prueba del motor facial)
 **Resumen de cambios:** `CAMBIOS_V3.2.md` · **Uso de pantallas:** `MANUAL_DE_USO.md`
 
 ---
@@ -92,7 +92,7 @@ Tablas principales: `clientes`, `clientes_membresias`, `membresias` (catálogo d
 
 ## 9. Reconocimiento facial
 
-Sin cambios de diseño respecto al informe del 08/10 (secciones 5 y 5b de ese documento): motor intercambiable en `services/facial/`, configuración "híbrido @640", umbral 0.40, confirmación en 2 de 3 cuadros.
+Sin cambios de diseño respecto al informe del 08/10 (secciones 5 y 5b de `historial/INFORME_TECNICO_2026-10-08.md`): motor intercambiable en `services/facial/`, configuración "híbrido @640", umbral 0.40, confirmación en 2 de 3 cuadros.
 **Licencia:** los modelos InsightFace son de uso **no comercial**; antes de alquilar el sistema hay que licenciarlos o migrar a YuNet + SFace.
 
 ## 10. Pruebas
