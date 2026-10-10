@@ -6,6 +6,16 @@ const path = require('path');
 const app = express();
 app.set('trust proxy', 1);
 
+// Cabeceras de seguridad estándar (clickjacking, rastreo de tipos, referer, etc.).
+// Sin Content-Security-Policy: las vistas usan scripts en línea y onclick; activarla exige moverlos a archivos .js.
+// COOP permite ventanas emergentes (validación bancaria de Mercado Pago).
+app.use(require('helmet')({
+  contentSecurityPolicy: false,
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+  crossOriginResourcePolicy: { policy: 'same-site' },
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' } // Mercado Pago valida el origen del pago
+}));
+
 // 10 MB: las fotos de productos ya llegan reducidas (~150 KB); 200 MB permitía saturar el servidor
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ limit: "10mb", extended: true }));

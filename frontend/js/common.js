@@ -288,19 +288,6 @@ window.addEventListener('pageshow', (event) => {
 // =============================================
 // SIDEBAR DINÁMICO
 // =============================================
-function marcarSidebarActivo() {
-  const links = document.querySelectorAll('.sidebar a[href$=".html"]');
-  const path = window.location.pathname.split('/').pop() || 'dashboard';
-  
-  links.forEach(link => {
-    link.classList.remove('active');
-    if (link.getAttribute('href') === path) {
-      link.classList.add('active');
-    }
-  });
-}
-
-document.addEventListener('DOMContentLoaded', marcarSidebarActivo);
 
 function filtrarTarjetas(inputId, containerId) {
   const query = document.getElementById(inputId)?.value.toLowerCase() || '';
