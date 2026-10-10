@@ -58,6 +58,8 @@ async function recordarPedidosSinRecoger() {
 }
 
 async function cadaHora() {
+  const borrados = require('../utils/registroErrores').limpiarRegistrosAntiguos();
+  if (borrados) console.log(`[tareas] registros de errores antiguos eliminados: ${borrados}`);
   await marcarMembresiasVencidas();
   await cerrarCongelamientosTerminados();
   await limpiarCodigosRecuperacion();
