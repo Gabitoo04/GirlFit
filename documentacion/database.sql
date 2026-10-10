@@ -45,7 +45,8 @@ CREATE TABLE `asistencias` (
   `estado` enum('Ingreso Exitoso','Denegado por Membresia') NOT NULL DEFAULT 'Ingreso Exitoso',
   `observaciones` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`),
-  KEY `asistencias_ibfk_1` (`cliente_id`),
+  KEY `idx_asistencias_fecha` (`fecha_hora`),
+  KEY `idx_asistencias_cliente_fecha` (`cliente_id`,`fecha_hora`),
   CONSTRAINT `asistencias_ibfk_1` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -170,8 +171,9 @@ CREATE TABLE `clientes_membresias` (
   `observaciones` text DEFAULT NULL,
   `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
-  KEY `clientes_membresias_ibfk_1` (`cliente_id`),
   KEY `fk_clientes_membresias_catalogo` (`catalogo_id`),
+  KEY `idx_membresias_estado_vence` (`estado`,`fecha_vencimiento`),
+  KEY `idx_membresias_cliente_estado_vence` (`cliente_id`,`estado`,`fecha_vencimiento`),
   CONSTRAINT `clientes_membresias_ibfk_1` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_clientes_membresias_catalogo` FOREIGN KEY (`catalogo_id`) REFERENCES `membresias` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -365,6 +367,7 @@ CREATE TABLE `pagos` (
   KEY `fk_pagos_anulado_por` (`anulado_por`),
   KEY `fk_pagos_registrado_por` (`registrado_por`),
   KEY `idx_pagos_fecha` (`fecha_pago`),
+  KEY `idx_pagos_estado_fecha` (`estado`,`fecha_pago`),
   CONSTRAINT `fk_pagos_anulado_por` FOREIGN KEY (`anulado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_pagos_registrado_por` FOREIGN KEY (`registrado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
   CONSTRAINT `pagos_ibfk_2` FOREIGN KEY (`membresia_id`) REFERENCES `clientes_membresias` (`id`) ON DELETE SET NULL,
@@ -525,6 +528,7 @@ CREATE TABLE `transacciones_pasarela` (
   KEY `idx_transacciones_referencia` (`referencia`),
   KEY `fk_transacciones_cliente` (`cliente_id`),
   KEY `fk_transacciones_usuario` (`creado_por`),
+  KEY `idx_transacciones_creado` (`creado_en`),
   CONSTRAINT `fk_transacciones_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_transacciones_pago` FOREIGN KEY (`pago_id`) REFERENCES `pagos` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_transacciones_usuario` FOREIGN KEY (`creado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
@@ -579,6 +583,7 @@ CREATE TABLE `ventas` (
   KEY `pago_id` (`pago_id`),
   KEY `fk_ventas_cliente` (`cliente_id`),
   KEY `fk_ventas_entregado_por` (`entregado_por`),
+  KEY `idx_ventas_entrega_fecha` (`entrega`,`fecha_venta`),
   CONSTRAINT `fk_ventas_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`),
   CONSTRAINT `fk_ventas_entregado_por` FOREIGN KEY (`entregado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ventas_ibfk_2` FOREIGN KEY (`pago_id`) REFERENCES `pagos` (`id`) ON DELETE SET NULL
