@@ -16,7 +16,6 @@ const COLOR_ACCION = {
 const COLOR_TX = { Aprobado: 'bg-success', Rechazado: 'bg-danger', Reembolsado: 'bg-warning text-dark' };
 const COLOR_ESTADO = { Pagado: 'bg-success', Pendiente: 'bg-warning text-dark', Anulado: 'bg-danger' };
 
-const soles = (n) => 'S/ ' + Number(n || 0).toFixed(2);
 const fechaHora = (f) => f ? new Date(f).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
 const valor = (id) => document.getElementById(id).value.trim();
 

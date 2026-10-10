@@ -52,14 +52,6 @@ window.renderizarPresentacionesDOM = function() {
 let carrito = [];
 let fotosSeleccionadas = [];
 
-function escapeHtml(unsafe) {
-    return (unsafe || '').toString()
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
-}
 
 
 
@@ -167,7 +159,7 @@ function renderizarTablaAdmin(data) {
   }
   tbody.innerHTML = data.map(p => {
     const urlsStr = encodeURIComponent(JSON.stringify(p.imagenes || (p.imagen ? [p.imagen] : [])));
-      const cleanNombre = escapeHtml(p.nombre).replace(/'/g, "\'");
+      const cleanNombre = escaparHTML(p.nombre).replace(/'/g, "\'");
       const imgHtml = p.imagen ? `<div style="width:55px;height:55px;background:#fff;border:1px solid #ddd;border-radius:5px;padding:3px;cursor:pointer;box-sizing:border-box;" onclick="verGaleria(${p.id})">
     <img src="${p.imagen}" style="width:100%;height:100%;object-fit:contain;display:block;">
 </div>` : `<div style="width:55px;height:55px;background:#f8f9fa;border:1px solid #ddd;border-radius:5px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-sizing:border-box;" onclick="verGaleria(${p.id})"><i class="fas fa-box text-muted"></i></div>`;

@@ -1,6 +1,6 @@
 const bitacoraService = require('../services/bitacoraService');
-const perfilRepository = require('../repositories/PerfilRepository');
-const perfilService = require('../services/PerfilService');
+const perfilRepository = require('../repositories/perfilRepository');
+const perfilService = require('../services/perfilService');
 
 class PerfilController {
   async listar(req, res) {

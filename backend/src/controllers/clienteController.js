@@ -1,46 +1,36 @@
+// Clientas: recibe la petición, llama al servicio y registra la acción en la bitácora
 const bitacoraService = require('../services/bitacoraService');
 const clienteService = require('../services/clienteService');
-const clienteRepository = require('../repositories/clienteRepository');
-const { diferencias } = require('../services/bitacoraService');
-const galeria = require('../services/facial/galeria');
-const { validarPatrones } = require('../services/facial/patrones');
+const biometria = require('../services/biometriaService');
 const consentimiento = require('../services/consentimientoService');
 
+const registro = (req, accion, texto, id, detalle) =>
+  bitacoraService.desdeReq(req, accion, texto, { modulo: 'clientes', entidad: 'clientes', entidad_id: Number(id), ...(detalle ? { detalle } : {}) });
+
 class ClienteController {
-  async listar(req, res) {
+  async listar(req, res, next) {
     try {
-      const clientes = await clienteService.obtenerClientes();
-      res.json(clientes);
+      res.json(await clienteService.obtenerClientes());
     } catch (error) {
-      console.error('[ClienteController] listar error:', error);
-      res.status(500).json({ error: 'Error interno del servidor al obtener clientes' });
+      next(error);
     }
   }
 
   async crear(req, res, next) {
     try {
-      const usuarioSesionId = req.session ? req.session.userId : null;
-      const nuevo = await clienteService.crearCliente(req.body, usuarioSesionId);
-      await bitacoraService.desdeReq(req, 'CREACION', `Registró a la clienta ${nuevo.nombre} (DNI ${nuevo.documento || 'S/D'})`, { modulo: 'clientes', entidad: 'clientes', entidad_id: nuevo.id });
+      const nuevo = await clienteService.crearCliente(req.body);
+      await registro(req, 'CREACION', `Registró a la clienta ${nuevo.nombre} (DNI ${nuevo.documento || 'S/D'})`, nuevo.id);
       res.status(201).json({ success: true, data: nuevo });
     } catch (error) {
-      next(error); // validaciones (AppError) y duplicados: manejador central
+      next(error);
     }
   }
 
   async actualizar(req, res, next) {
     try {
-      const { id } = req.params;
-      const usuarioSesionId = req.session ? req.session.userId : null;
-      const previo = await clienteRepository.findById(id);
-      const antes = previo ? previo.toJSON() : null;
-      const actualizado = await clienteService.actualizarCliente(id, req.body, usuarioSesionId);
-      const cambios = diferencias(antes, actualizado.toJSON(), ['documento', 'nombre', 'telefono', 'correo', 'direccion']);
-      if (Object.keys(cambios).length) {
-        await bitacoraService.desdeReq(req, 'MODIFICACION', `Editó los datos de la clienta ${actualizado.nombre}`, { modulo: 'clientes', entidad: 'clientes', entidad_id: actualizado.id, detalle: cambios });
-      }
-      galeria.invalidar(); // El nombre que muestra el escáner puede haber cambiado
-      res.json({ success: true, data: actualizado });
+      const { cliente, cambios } = await clienteService.actualizarCliente(req.params.id, req.body);
+      if (Object.keys(cambios).length) await registro(req, 'MODIFICACION', `Editó los datos de la clienta ${cliente.nombre}`, cliente.id, cambios);
+      res.json({ success: true, data: cliente });
     } catch (error) {
       next(error);
     }
@@ -48,35 +38,23 @@ class ClienteController {
 
   async eliminar(req, res, next) {
     try {
-      const { id } = req.params;
-      const usuarioSesionId = req.session ? req.session.userId : null;
-      const eliminado = await clienteService.eliminarCliente(id, usuarioSesionId);
-      // Ya no es socia: sus datos biométricos se borran (minimización, Ley 29733)
-      const bio = await consentimiento.revocar(eliminado.id, 'Clienta eliminada', { usuarioId: usuarioSesionId, ip: req.ip, interno: true });
+      const { cliente, membresiasCanceladas, biometria: bio } = await clienteService.eliminarCliente(req.params.id, { usuarioId: req.session.userId, ip: req.ip });
       const extras = [];
-      if (eliminado.membresiasCanceladas.length) extras.push(`${eliminado.membresiasCanceladas.length} membresía(s) activa(s) cancelada(s)`);
+      if (membresiasCanceladas.length) extras.push(`${membresiasCanceladas.length} membresía(s) activa(s) cancelada(s)`);
       if (bio.patrones || bio.huellas) extras.push(`biometría borrada (${bio.patrones} patrón/es, ${bio.huellas} huella/s)`);
-      await bitacoraService.desdeReq(req, 'ELIMINACION', `Eliminó a la clienta ${eliminado.nombre} (DNI ${eliminado.documento || 'S/D'})${extras.length ? ' · ' + extras.join(', ') : ''}`,
-        { modulo: 'clientes', entidad: 'clientes', entidad_id: eliminado.id, detalle: { membresias_canceladas: eliminado.membresiasCanceladas, patrones_borrados: bio.patrones, huellas_borradas: bio.huellas } });
-      galeria.invalidar(); // Una clienta eliminada deja de ser reconocida
-      res.json({ success: true, membresiasCanceladas: eliminado.membresiasCanceladas.length });
+      await registro(req, 'ELIMINACION', `Eliminó a la clienta ${cliente.nombre} (DNI ${cliente.documento || 'S/D'})${extras.length ? ' · ' + extras.join(', ') : ''}`,
+        cliente.id, { membresias_canceladas: membresiasCanceladas, patrones_borrados: bio.patrones, huellas_borradas: bio.huellas });
+      res.json({ success: true, membresiasCanceladas: membresiasCanceladas.length });
     } catch (error) {
       next(error);
     }
   }
 
+  // ---------- Biometría ----------
   async agregarPatrones(req, res, next) {
     try {
-      const id = parseInt(req.params.id, 10);
-      const c = await consentimiento.exigirVigente(id);
-      const { patrones } = req.body;
-      const { modelo } = await validarPatrones(patrones, id);
-      const { pool } = require('../config/db');
-      for (const desc of patrones) {
-        await pool.execute('INSERT INTO patrones_faciales (cliente_id, modelo, descriptor_json) VALUES (?, ?, ?)', [id, modelo, JSON.stringify(desc)]);
-      }
-      galeria.invalidar();
-      await bitacoraService.desdeReq(req, 'MODIFICACION', `Registró ${patrones.length} patrones faciales de ${c.nombre}`, { modulo: 'clientes', entidad: 'clientes', entidad_id: id });
+      const { cliente, cantidad } = await biometria.agregarPatrones(req.params.id, req.body.patrones);
+      await registro(req, 'MODIFICACION', `Registró ${cantidad} patrones faciales de ${cliente.nombre}`, cliente.id);
       res.json({ success: true });
     } catch (e) {
       next(e); // ErrorPatrones y AppError traen su código
@@ -85,11 +63,8 @@ class ClienteController {
 
   async borrarPatrones(req, res, next) {
     try {
-      const { id } = req.params;
-      const { pool } = require('../config/db');
-      const [r] = await pool.execute('DELETE FROM patrones_faciales WHERE cliente_id = ?', [id]);
-      galeria.invalidar();
-      if (r.affectedRows) await bitacoraService.desdeReq(req, 'ELIMINACION', `Borró ${r.affectedRows} patrón/es facial/es de la clienta #${id}`, { modulo: 'clientes', entidad: 'clientes', entidad_id: Number(id) });
+      const borrados = await biometria.borrarPatrones(req.params.id);
+      if (borrados) await registro(req, 'ELIMINACION', `Borró ${borrados} patrón/es facial/es de la clienta #${req.params.id}`, req.params.id);
       res.json({ success: true });
     } catch (e) {
       next(e);
@@ -98,10 +73,8 @@ class ClienteController {
 
   async borrarHuellas(req, res, next) {
     try {
-      const { id } = req.params;
-      const { pool } = require('../config/db');
-      const [r] = await pool.execute('DELETE FROM credenciales_huella_clientes WHERE cliente_id = ?', [id]);
-      if (r.affectedRows) await bitacoraService.desdeReq(req, 'ELIMINACION', `Borró ${r.affectedRows} huella/s de la clienta #${id}`, { modulo: 'clientes', entidad: 'clientes', entidad_id: Number(id) });
+      const borradas = await biometria.borrarHuellas(req.params.id);
+      if (borradas) await registro(req, 'ELIMINACION', `Borró ${borradas} huella/s de la clienta #${req.params.id}`, req.params.id);
       res.json({ success: true });
     } catch (e) {
       next(e);
@@ -110,14 +83,8 @@ class ClienteController {
 
   async agregarHuellaSimulada(req, res, next) {
     try {
-      const { id } = req.params;
-      const c = await consentimiento.exigirVigente(id);
-      const { pool } = require('../config/db');
-      await pool.execute(
-        'INSERT INTO credenciales_huella_clientes (cliente_id, credential_id, public_key, transports) VALUES (?, ?, ?, ?)',
-        [id, 'HUELLA_MANUAL_' + Date.now(), 'simulated_key_not_webauthn', 'usb']
-      );
-      await bitacoraService.desdeReq(req, 'MODIFICACION', `Registró una huella (simulada) de ${c.nombre}`, { modulo: 'clientes', entidad: 'clientes', entidad_id: Number(id) });
+      const cliente = await biometria.agregarHuellaSimulada(req.params.id);
+      await registro(req, 'MODIFICACION', `Registró una huella (simulada) de ${cliente.nombre}`, req.params.id);
       res.json({ success: true });
     } catch (e) {
       next(e);
@@ -128,22 +95,15 @@ class ClienteController {
   // POST /api/clientes/:id/correo/codigo -> envía el código al correo registrado de la clienta
   async enviarCodigoCorreo(req, res, next) {
     try {
-      const c = await clienteRepository.findById(req.params.id);
-      if (!c || c.estado === 'Eliminado') return res.status(404).json({ error: 'Clienta no encontrada.' });
-      if (!c.correo) return res.status(400).json({ error: 'La clienta no tiene correo registrado. Edítala primero.' });
-      res.json(await require('../services/verificacionCorreoService').solicitar(c.correo, req.ip));
+      res.json(await clienteService.enviarCodigoCorreo(req.params.id, req.ip));
     } catch (e) { next(e); }
   }
 
   // POST /api/clientes/:id/correo/verificar { codigo }
   async verificarCorreo(req, res, next) {
     try {
-      const c = await clienteRepository.findById(req.params.id);
-      if (!c || !c.correo) return res.status(404).json({ error: 'Clienta no encontrada o sin correo.' });
-      const servicio = require('../services/verificacionCorreoService');
-      await servicio.verificar(c.correo, (req.body || {}).codigo);
-      await servicio.marcarCliente(c.id, c.correo);
-      await bitacoraService.desdeReq(req, 'MODIFICACION', `Verificó el correo de ${c.nombre} (${c.correo})`, { modulo: 'clientes', entidad: 'clientes', entidad_id: c.id });
+      const c = await clienteService.verificarCorreo(req.params.id, (req.body || {}).codigo);
+      await registro(req, 'MODIFICACION', `Verificó el correo de ${c.nombre} (${c.correo})`, c.id);
       res.json({ success: true });
     } catch (e) { next(e); }
   }
@@ -166,7 +126,6 @@ class ClienteController {
       await bitacoraService.desdeReq(req, 'CONSENTIMIENTO',
         `Registró el consentimiento biométrico de ${r.cliente.nombre} (${r.edad} años)${r.esMenor ? ` otorgado por su ${r.apoderado.parentesco.toLowerCase()} ${r.apoderado.nombre} (DNI ${r.apoderado.documento})` : ''}`,
         { modulo: 'clientes', entidad: 'clientes', entidad_id: r.cliente.id, detalle: { version: consentimiento.VERSION, es_menor: r.esMenor, edad: r.edad } });
-      galeria.invalidar(); // sus patrones existentes vuelven a reconocerse
       res.json({ success: true, edad: r.edad, es_menor: r.esMenor });
     } catch (e) { next(e); }
   }
@@ -184,4 +143,3 @@ class ClienteController {
 }
 
 module.exports = new ClienteController();
-

@@ -1,4 +1,4 @@
-const DashboardService = require("../services/DashboardService");
+const DashboardService = require("../services/dashboardService");
 
 class DashboardController {
   async getStats(req, res, next) {

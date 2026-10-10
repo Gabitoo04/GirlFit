@@ -37,4 +37,17 @@ function limitarIntentos({ nombre, maxFallos, ventanaMs, mensaje }) {
   };
 }
 
-module.exports = { limitarIntentos };
+// Máximo de solicitudes por IP en una ventana de tiempo (cuenten o no como fallidas). Ej.: pagos en la web.
+function limitarSolicitudes({ max, ventanaMs, mensaje }) {
+  const registros = new Map();
+  setInterval(() => { const t = Date.now(); for (const [ip, r] of registros) if (t - r.desde > ventanaMs) registros.delete(ip); }, ventanaMs).unref();
+  return (req, res, next) => {
+    const ip = req.ip || 'desconocida', t = Date.now();
+    let r = registros.get(ip);
+    if (!r || t - r.desde > ventanaMs) { r = { n: 0, desde: t }; registros.set(ip, r); }
+    if (++r.n > max) return res.status(429).json({ error: mensaje });
+    next();
+  };
+}
+
+module.exports = { limitarIntentos, limitarSolicitudes };

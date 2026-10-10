@@ -18,8 +18,22 @@
 | Pagos en línea | Adaptador intercambiable: Mercado Pago (Checkout API) o simulador |
 | Correo | Nodemailer (Gmail con contraseña de aplicación) |
 
-Estructura del backend (`backend/src`): `routes/` → `controllers/` → `services/` → `repositories/` / `models/`.
-Utilidades comunes en `utils/` (`errores.js`, `validar.js`, `constantes.js`, `csv.js`).
+### Arquitectura en capas (`backend/src`)
+
+```
+routes/        Solo rutas, permisos (requireOpcion) y límites por IP. Sin lógica.
+controllers/   Leen la petición, llaman al servicio, registran la bitácora y responden. Sin SQL.
+services/      Reglas del negocio y validaciones (renovación, pagos, consentimiento, ofertas...).
+repositories/  Acceso a datos de los módulos CRUD (clientas, productos, pagos, sedes, entrenadoras...).
+models/        Modelos Sequelize (tablas).
+utils/         Errores (AppError), validaciones, precios, CSV.
+middlewares/   Sesión y permisos, límites de intentos.
+sockets/       Asistencia facial en vivo (WebSocket).
+```
+
+**Regla de acceso a datos:** los módulos CRUD usan su repositorio o su modelo Sequelize. Los servicios de **lectura de varias tablas** (reportes, auditoría, caja, dashboard, avisos) consultan con SQL directo (`mysql2`), porque son consultas de agregación más claras y rápidas que con el ORM. Nunca hay SQL en rutas ni controladores.
+
+Convenciones: archivos en camelCase (los modelos en PascalCase, convención de Sequelize); errores con `AppError` y el manejador central; todos los textos al usuario en español.
 
 ## 2. Seguridad y permisos
 

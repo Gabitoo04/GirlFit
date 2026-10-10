@@ -1,35 +1,39 @@
+// =============================================
+// GIRL FIT - Clientas (alta, edición, baja y verificación del correo)
+// =============================================
 const clienteRepository = require('../repositories/clienteRepository');
 const { AppError } = require('../utils/errores');
 const { datosClienta } = require('../utils/validar');
+const { diferencias } = require('./bitacoraService');
 const { nombreModelo } = require('./facial');
+const galeria = require('./facial/galeria');
+const consentimiento = require('./consentimientoService');
+const verificacionCorreo = require('./verificacionCorreoService');
+
+const CAMPOS_AUDITADOS = ['documento', 'nombre', 'telefono', 'correo', 'direccion'];
+
+async function buscarActiva(id) {
+  const c = await clienteRepository.findById(id);
+  if (!c || c.estado === 'Eliminado') throw new AppError('Clienta no encontrada.', 404);
+  return c;
+}
 
 class ClienteService {
+  // Lista con la cantidad de patrones faciales (del modelo activo; los antiguos requieren re-escanear) y huellas
   async obtenerClientes() {
     const clientes = await clienteRepository.findAll();
-    const { pool } = require('../config/db');
-    // Solo cuentan los patrones del modelo facial activo; los de modelos anteriores requieren re-registro
-    const [counts] = await pool.execute(
-      'SELECT cliente_id, SUM(modelo = ?) AS actuales, SUM(modelo <> ?) AS antiguos FROM patrones_faciales GROUP BY cliente_id',
-      [nombreModelo(), nombreModelo()]
-    );
-    const [countsHuella1] = await pool.execute('SELECT cliente_id, COUNT(*) as c FROM credenciales_huella_clientes GROUP BY cliente_id');
-
-    const map = {};
-    counts.forEach(r => map[r.cliente_id] = r);
-
-    const mapHuella = {};
-    countsHuella1.forEach(r => mapHuella[r.cliente_id] = r.c);
-
-    return clientes.map(c => {
-      const cl = c.toJSON();
-      cl.patrones_count = Number(map[cl.id]?.actuales || 0);
-      cl.patrones_antiguos = Number(map[cl.id]?.antiguos || 0);
-      cl.huella_count = mapHuella[cl.id] || 0;
-      return cl;
-    });
+    const { patrones, huellas } = await clienteRepository.conteosBiometria(nombreModelo());
+    const porCliente = new Map(patrones.map(r => [r.cliente_id, r]));
+    const huellasPorCliente = new Map(huellas.map(r => [r.cliente_id, r.c]));
+    return clientes.map(c => ({
+      ...c.toJSON(),
+      patrones_count: Number(porCliente.get(c.id)?.actuales || 0),
+      patrones_antiguos: Number(porCliente.get(c.id)?.antiguos || 0),
+      huella_count: huellasPorCliente.get(c.id) || 0
+    }));
   }
 
-  async crearCliente(data, usuarioSesionId) {
+  async crearCliente(data) {
     const datos = datosClienta(data);
     const existe = await clienteRepository.findByDocumentoOrCorreo(datos.documento, datos.correo);
     if (existe) {
@@ -40,35 +44,43 @@ class ClienteService {
     return await clienteRepository.create({ ...datos, estado: 'Activo' });
   }
 
-  async actualizarCliente(id, data, usuarioSesionId) {
+  // Devuelve la clienta actualizada y los cambios (para la bitácora)
+  async actualizarCliente(id, data) {
     const payload = datosClienta(data);
-
-    // Validar conflicto de documento o correo con OTRA clienta
-    const existe = await clienteRepository.findByDocumentoOrCorreo(payload.documento, payload.correo, parseInt(id));
+    const existe = await clienteRepository.findByDocumentoOrCorreo(payload.documento, payload.correo, parseInt(id, 10));
     if (existe) throw new AppError('El DNI o el correo ya pertenece a otra clienta.');
 
-    const previo = await clienteRepository.findById(id);
-    if (previo && (previo.correo || null) !== (payload.correo || null)) payload.correo_verificado = false;
+    const previo = await buscarActiva(id);
+    const antes = previo.toJSON();
+    if ((previo.correo || null) !== (payload.correo || null)) payload.correo_verificado = false; // correo nuevo: sin verificar
     const actualizado = await clienteRepository.update(id, payload);
-    if (!actualizado) throw new AppError('Clienta no encontrada.', 404);
-    
-    // TODO: Invocar servicio de bitácora para registrar 'MODIFICACION_CLIENTE'
-    return actualizado;
+    galeria.invalidar(); // el nombre que muestra el escáner puede haber cambiado
+    return { cliente: actualizado, cambios: diferencias(antes, actualizado.toJSON(), CAMPOS_AUDITADOS) };
   }
 
-  // Baja lógica. Sus membresías activas se cancelan (ya no es socia); la bitácora la registra el controlador.
-  async eliminarCliente(id, usuarioSesionId) {
+  // Baja lógica: se cancelan sus membresías activas y se borra su biometría (Ley 29733, minimización)
+  async eliminarCliente(id, { usuarioId = null, ip = null } = {}) {
     const eliminado = await clienteRepository.logicalDelete(id);
     if (!eliminado) throw new AppError('Clienta no encontrada.', 404);
-    const { pool } = require('../config/db');
-    const [activas] = await pool.query("SELECT id, tipo FROM clientes_membresias WHERE cliente_id = ? AND estado = 'Activa'", [eliminado.id]);
-    if (activas.length) {
-      await pool.query(
-        "UPDATE clientes_membresias SET estado = 'Cancelada', observaciones = CONCAT(IFNULL(CONCAT(observaciones, ' | '), ''), 'Cancelada al eliminar a la clienta') WHERE cliente_id = ? AND estado = 'Activa'",
-        [eliminado.id]);
-    }
-    eliminado.membresiasCanceladas = activas;
-    return eliminado;
+    const membresiasCanceladas = await clienteRepository.cancelarMembresiasActivas(eliminado.id, 'Cancelada al eliminar a la clienta');
+    const biometria = await consentimiento.revocar(eliminado.id, 'Clienta eliminada', { usuarioId, ip, interno: true });
+    galeria.invalidar();
+    return { cliente: eliminado, membresiasCanceladas, biometria };
+  }
+
+  // Verificación del correo desde recepción: código al correo registrado
+  async enviarCodigoCorreo(id, ip) {
+    const c = await buscarActiva(id);
+    if (!c.correo) throw new AppError('La clienta no tiene correo registrado. Edítala primero.');
+    return await verificacionCorreo.solicitar(c.correo, ip);
+  }
+
+  async verificarCorreo(id, codigo) {
+    const c = await buscarActiva(id);
+    if (!c.correo) throw new AppError('La clienta no tiene correo registrado.');
+    await verificacionCorreo.verificar(c.correo, codigo);
+    await verificacionCorreo.marcarCliente(c.id, c.correo);
+    return c;
   }
 }
 

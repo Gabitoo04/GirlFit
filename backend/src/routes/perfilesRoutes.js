@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const perfilController = require('../controllers/PerfilController');
+const perfilController = require('../controllers/perfilController');
 const { requireOpcion } = require('../middlewares/authMiddleware');
 
 router.get('/opciones', requireOpcion('perfiles'), perfilController.listarOpciones); // Debe ir antes de /:id si existiera

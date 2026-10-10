@@ -1,6 +1,6 @@
 const bitacoraService = require('../services/bitacoraService');
 const { diferencias } = require('../services/bitacoraService');
-const PagoService = require("../services/PagoService");
+const PagoService = require("../services/pagoService");
 
 const CAMPOS_AUDITADOS = ['concepto', 'monto', 'metodo_pago', 'estado', 'comprobante', 'cliente_id'];
 

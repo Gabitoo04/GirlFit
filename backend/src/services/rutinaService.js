@@ -1,4 +1,4 @@
-const RutinaRepository = require("../repositories/RutinaRepository");
+const RutinaRepository = require("../repositories/rutinaRepository");
 const { AppError, soloCampos } = require("../utils/errores");
 
 const CAMPOS = ['nombre', 'dias_semana', 'grupos_musculares', 'ejercicios', 'estado'];

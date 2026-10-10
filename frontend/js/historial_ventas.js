@@ -19,14 +19,6 @@ async function cargarHistorialVentas() {
   }
 }
 
-function escapeHtml(unsafe) {
-  return (unsafe || '').toString()
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
 
 function renderizarVentas(data) {
   const contenedor = document.getElementById('contenedor-ventas');
@@ -71,7 +63,7 @@ function renderizarVentas(data) {
     cardHeader.innerHTML = `
       <div class="d-flex align-items-center gap-2">
         <i class="far fa-calendar-alt" style="color: #495057;"></i>
-        <span class="fw-bold" style="color: #495057; font-size: 1rem;">${escapeHtml(mesYear)}</span>
+        <span class="fw-bold" style="color: #495057; font-size: 1rem;">${escaparHTML(mesYear)}</span>
         <span class="badge rounded-pill ms-2" style="background-color: #6c757d; color: #fff; font-size: 0.75rem;">${ventas.length} transacciones</span>
       </div>
       <div class="fw-bold" style="color: #28a745; font-size: 0.95rem;">
@@ -110,14 +102,14 @@ function renderizarVentas(data) {
           const mc = metodoColor[v.metodo_pago] || '#6c757d';
           return `
           <tr style="border-bottom: 1px solid #f0f0f0;">
-            <td style="padding: 12px 16px;"><span class="badge bg-light text-dark border fw-normal">#${escapeHtml(String(v.id))}</span></td>
-            <td><span class="text-capitalize text-muted" style="font-size: 0.85rem;">${escapeHtml(diaNombre)}</span><br><span class="fw-bold" style="font-size: 0.9rem;">${escapeHtml(fechaHora)}</span></td>
-            <td><span class="fw-bold">${escapeHtml(v.cliente_nombre || (v.Cliente && v.Cliente.nombre) || v.usuario_nombre || '-')}</span></td>
-            <td style="max-width: 220px;"><span class="text-truncate d-block" title="${escapeHtml(v.concepto)}">${escapeHtml(v.concepto)}</span></td>
-            <td><span class="badge rounded-pill" style="background-color: ${mc}; color: #fff;">${escapeHtml(v.metodo_pago)}</span></td>
+            <td style="padding: 12px 16px;"><span class="badge bg-light text-dark border fw-normal">#${escaparHTML(String(v.id))}</span></td>
+            <td><span class="text-capitalize text-muted" style="font-size: 0.85rem;">${escaparHTML(diaNombre)}</span><br><span class="fw-bold" style="font-size: 0.9rem;">${escaparHTML(fechaHora)}</span></td>
+            <td><span class="fw-bold">${escaparHTML(v.cliente_nombre || (v.Cliente && v.Cliente.nombre) || v.usuario_nombre || '-')}</span></td>
+            <td style="max-width: 220px;"><span class="text-truncate d-block" title="${escaparHTML(v.concepto)}">${escaparHTML(v.concepto)}</span></td>
+            <td><span class="badge rounded-pill" style="background-color: ${mc}; color: #fff;">${escaparHTML(v.metodo_pago)}</span></td>
             <td><span class="fw-bold" style="color: #495057; font-size: 1rem;">S/. ${parseFloat(v.monto).toFixed(2)}</span></td>
-            <td><small class="text-muted">${escapeHtml(v.comprobante || '-')}</small></td>
-            <td><span class="badge rounded-pill ${v.estado === 'Pagado' ? 'bg-success' : v.estado === 'Pendiente' ? 'bg-warning text-dark' : 'bg-secondary'}">${escapeHtml(v.estado)}</span></td>
+            <td><small class="text-muted">${escaparHTML(v.comprobante || '-')}</small></td>
+            <td><span class="badge rounded-pill ${v.estado === 'Pagado' ? 'bg-success' : v.estado === 'Pendiente' ? 'bg-warning text-dark' : 'bg-secondary'}">${escaparHTML(v.estado)}</span></td>
           </tr>
           `;
         }).join('')}

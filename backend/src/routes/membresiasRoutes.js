@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const MembresiaController = require("../controllers/MembresiaController");
+const MembresiaController = require("../controllers/membresiaController");
 
 router.get("/catalogo", MembresiaController.getCatalogo.bind(MembresiaController));
 

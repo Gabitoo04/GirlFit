@@ -1,4 +1,4 @@
-const MembresiaRepository = require("../repositories/MembresiaRepository");
+const MembresiaRepository = require("../repositories/membresiaRepository");
 const { AppError, soloCampos } = require("../utils/errores");
 
 // Membresías vendidas (clientes_membresias). Para renovar con cobro usar renovacionService.

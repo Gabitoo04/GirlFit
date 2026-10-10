@@ -84,6 +84,7 @@ async function otorgar(clienteId, datos, { usuarioId, ip } = {}) {
   const c = await obtenerCliente(clienteId);
   const v = validarDatos(datos, c.documento);
   await registrarOtorgado(c.id, v, { usuarioId, ip, ejecutar: (sql, p) => pool.query(sql, p) });
+  require('./facial/galeria').invalidar(); // sus patrones existentes vuelven a reconocerse
   return { cliente: c, ...v };
 }
 

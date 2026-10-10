@@ -1,24 +1,19 @@
+// Acceso a datos de clientas (Sequelize + consultas puntuales)
+const { Op } = require('sequelize');
 const { Cliente } = require('../models');
+const { pool } = require('../config/db');
 
 class ClienteRepository {
   async findAll() {
-    const { Op } = require('sequelize');
-    return await Cliente.findAll({
-      where: {
-        estado: { [Op.ne]: 'Eliminado' }
-      },
-      order: [['id', 'DESC']]
-    });
+    return await Cliente.findAll({ where: { estado: { [Op.ne]: 'Eliminado' } }, order: [['id', 'DESC']] });
   }
 
   async findById(id) {
     return await Cliente.findByPk(id);
   }
 
+  // Solo compara los campos informados: { correo: null } sería "correo IS NULL" y encontraría a cualquiera sin correo
   async findByDocumentoOrCorreo(documento, correo, excluirId = null) {
-    const { Op } = require('sequelize');
-    // Solo comparar los campos informados: { correo: null } se traduce a "correo IS NULL"
-    // y encontraría a cualquier cliente sin correo.
     const criterios = [];
     if (documento) criterios.push({ documento });
     if (correo) criterios.push({ correo });
@@ -42,6 +37,26 @@ class ClienteRepository {
     const cliente = await this.findById(id);
     if (!cliente) return null;
     return await cliente.update({ estado: 'Eliminado' });
+  }
+
+  // Cantidad de patrones faciales (del modelo activo y de modelos anteriores) y de huellas por clienta
+  async conteosBiometria(modeloActivo) {
+    const [patrones] = await pool.execute(
+      'SELECT cliente_id, SUM(modelo = ?) AS actuales, SUM(modelo <> ?) AS antiguos FROM patrones_faciales GROUP BY cliente_id',
+      [modeloActivo, modeloActivo]);
+    const [huellas] = await pool.execute('SELECT cliente_id, COUNT(*) AS c FROM credenciales_huella_clientes GROUP BY cliente_id');
+    return { patrones, huellas };
+  }
+
+  // Cancela las membresías activas de una clienta; devuelve las que estaban activas
+  async cancelarMembresiasActivas(clienteId, motivo) {
+    const [activas] = await pool.query("SELECT id, tipo FROM clientes_membresias WHERE cliente_id = ? AND estado = 'Activa'", [clienteId]);
+    if (activas.length) {
+      await pool.query(
+        "UPDATE clientes_membresias SET estado = 'Cancelada', observaciones = CONCAT(IFNULL(CONCAT(observaciones, ' | '), ''), ?) WHERE cliente_id = ? AND estado = 'Activa'",
+        [motivo, clienteId]);
+    }
+    return activas;
   }
 }
 
