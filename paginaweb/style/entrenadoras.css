@@ -1,0 +1,24 @@
+
+@import url("../style/variables.css");
+.trainer-card{
+  background-color:var(--bg-panel);
+  border:1px solid var(--border-soft);
+  border-radius:16px;
+  overflow:hidden;
+  height:100%;
+  text-align:center;
+  box-shadow:var(--shadow-card);
+  transition:transform .2s, border-color .2s;
+}
+.trainer-card:hover{ transform:translateY(-4px); border-color:var(--pink-logo); }
+.trainer-photo{
+  height:230px;
+  background:linear-gradient(135deg,var(--cream-light),var(--pink-logo));
+  display:flex;align-items:center;justify-content:center;
+  color:rgba(255,255,255,.9);
+  font-size:2.5rem;
+}
+.trainer-body{ padding:1.5rem; }
+.trainer-body h5{ font-weight:700; margin-bottom:.25rem; }
+.trainer-body .trainer-role{ color:var(--pink); font-size:.85rem; font-weight:600; margin-bottom:.75rem; }
+.trainer-body p{ color:var(--text-muted); font-size:.88rem; margin:0; }

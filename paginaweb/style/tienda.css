@@ -1,0 +1,27 @@
+@import url("../style/variables.css");
+
+
+/* ============ TIENDA ============ */
+.producto-card{ background:var(--bg-panel); border:1px solid var(--border-soft); border-radius:16px; overflow:hidden; box-shadow:var(--shadow-card); transition:transform .2s, border-color .2s; }
+.producto-card:hover{ transform:translateY(-3px); border-color:var(--pink); }
+.producto-img{ height:180px; background:var(--cream-light); display:flex; align-items:center; justify-content:center; }
+.producto-img img{ max-width:100%; max-height:100%; object-fit:contain; padding:10px; }
+.producto-img i{ font-size:3rem; color:var(--pink-logo); }
+.producto-card h6{ color:var(--text-primary); font-weight:700; }
+.producto-cat{ color:var(--text-muted); font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; }
+.producto-precio{ color:var(--pink); font-weight:800; font-size:1.1rem; }
+.btn-agregar{ background:linear-gradient(135deg,var(--pink),var(--pink-dark)); color:#fff; border-radius:50%; width:38px; height:38px; }
+.btn-agregar:hover{ color:#fff; filter:brightness(1.08); }
+.btn-carrito-flotante{ position:fixed; right:22px; bottom:22px; width:62px; height:62px; border-radius:50%; border:0; z-index:1030;
+  background:linear-gradient(135deg,var(--pink),var(--pink-dark)); color:#fff; font-size:1.5rem; box-shadow:0 10px 25px rgba(217,63,127,.45); }
+.carrito-contador{ position:absolute; top:-4px; right:-4px; background:var(--yellow); color:var(--gray-dark); border-radius:999px; font-size:.8rem; font-weight:800; min-width:24px; height:24px; line-height:24px; padding:0 6px; }
+
+/* Ventanas de pago */
+.swal2-popup{ color:var(--gray-dark); }
+.swal2-popup .form-label{ color:var(--gray); }
+
+/* Ofertas */
+.oferta-tag{ color:var(--pink-dark); font-weight:700; font-size:.8rem; letter-spacing:.03em; margin-bottom:.25rem; }
+.oferta-tag s{ color:var(--text-muted); font-weight:400; }
+.producto-normal{ color:var(--text-muted); font-size:.85rem; }
+.producto-oferta{ position:absolute; top:10px; left:10px; background:var(--yellow); color:var(--gray-dark); font-weight:800; font-size:.7rem; padding:3px 8px; border-radius:999px; }
