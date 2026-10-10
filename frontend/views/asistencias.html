@@ -80,13 +80,14 @@
     <!-- Top widget: Registrar Ingreso (Manual) -->
     <div class="card mb-4 border-0 shadow-sm">
       <div class="card-body">
-        <h5 class="card-title fw-bold">Registrar Ingreso (Manual)</h5>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <h5 class="card-title fw-bold mb-0">Registrar Ingreso (Manual)</h5>
+          <!-- Huella: simulada por ahora (lector físico pendiente) -->
+          <button type="button" class="btn btn-sm btn-outline-dark" onclick="marcarAsistenciaBiometrica()" title="Marcar asistencia con huella">
+            <i class="fas fa-fingerprint me-1"></i> Huella
+          </button>
+        </div>
         <form id="formAsistencia" class="row g-3 align-items-end" onsubmit="marcarAsistencia(event)">
-                      <div class="col-12 mb-3">
-              <button type="button" class="btn btn-dark fw-bold text-white shadow-sm w-100" style="padding: 15px; font-size: 1.1rem;" onclick="marcarAsistenciaBiometrica()">
-                <i class="fas fa-fingerprint fa-2x me-2 align-middle"></i> <span class="align-middle">Escanear huella</span>
-              </button>
-            </div>
             <div class="col-md-8">
             <label for="asistencia_cliente" class="form-label">Buscar y seleccionar cliente</label>
             <select class="form-select" id="asistencia_cliente" required>
