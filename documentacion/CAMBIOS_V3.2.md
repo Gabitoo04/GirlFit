@@ -1,7 +1,7 @@
 # GIRL FIT — Registro de cambios (versión 3.2)
 
 **Período:** 08/10/2026 – 09/10/2026 · **Rama:** `v3.1-correcciones` → `main`
-**Pruebas automáticas:** 95 (todas en verde) · **Migraciones aplicadas:** carpeta `documentacion/migraciones/`
+**Pruebas automáticas:** 95 de la API + 9 en el navegador (todas en verde) · **Migraciones aplicadas:** carpeta `documentacion/migraciones/`
 
 Este documento resume qué cambió respecto a la versión anterior, agrupado por área. El detalle técnico
 está en `INFORME_TECNICO_2026-10-09.md` y el uso de cada pantalla en `MANUAL_DE_USO.md`.
@@ -90,6 +90,13 @@ está en `INFORME_TECNICO_2026-10-09.md` y el uso de cada pantalla en `MANUAL_DE
 - Eliminado: rutas de registro WebAuthn sin uso, video de la web sin uso, funciones duplicadas del frontend (`escapeHtml`, `soles`).
 - Logos y configuración de la web validados (tipo y tamaño de imagen; solo campos conocidos).
 
+## 5c. Últimos ajustes
+
+- Cada membresía vendida queda **vinculada a su membresía del catálogo** (`clientes_membresias.catalogo_id`); las 7 existentes se vincularon por nombre.
+- Página web: la sección *Planes* pasa a llamarse **Membresías** (el enlace antiguo redirige).
+- Formulario de pago: ya no muestra las tarjetas de prueba; solo la etiqueta *"Entorno de pruebas"*.
+- **Pruebas en el navegador dentro del proyecto:** `npm run test:e2e` (9 escenarios).
+
 ## 6. Base de datos — tablas y columnas nuevas
 
 | Tabla / columna | Para qué |
@@ -104,6 +111,7 @@ está en `INFORME_TECNICO_2026-10-09.md` y el uso de cada pantalla en `MANUAL_DE
 | `clientes.fecha_nacimiento`, `consentimiento_biometrico`, `correo_verificado` | Protección de datos. |
 | `ventas.entrega`, `entregado_*`, `recordatorio_en` | Pedidos web para recoger. |
 | `membresias.precio_oferta/oferta_hasta`, `productos.precio_oferta/oferta_hasta` | Ofertas. |
+| `clientes_membresias.catalogo_id` | Vínculo de cada membresía vendida con el catálogo. |
 | *Eliminadas:* `log_ingresos`, columnas `two_factor_*` | Funciones abandonadas (login biométrico/2FA). |
 
 ## 7. Pendiente (fuera de esta versión)
