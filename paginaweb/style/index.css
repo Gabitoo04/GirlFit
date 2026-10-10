@@ -6,7 +6,7 @@
   position:relative;
   padding:10rem 0 7rem;
   overflow:hidden;
-  background:linear-gradient(135deg,var(--pink-logo),var(--pink));
+  background:transparent;
   color:#fff;
 }
 .hero-video{
@@ -24,13 +24,12 @@
 .hero-overlay{
   position:absolute;
   inset:0;
-  background:linear-gradient(135deg,rgba(245,155,190,.80),rgba(176,42,99,.78));
+  background: transparent;
   z-index:1;
 }
 .hero-pattern{
   position:absolute;
   inset:0;
-  background-image:repeating-linear-gradient(45deg, rgba(255,255,255,.08) 0, rgba(255,255,255,.08) 1px, transparent 1px, transparent 14px);
   pointer-events:none;
   z-index:1;
 }
