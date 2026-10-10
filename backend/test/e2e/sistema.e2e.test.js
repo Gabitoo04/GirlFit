@@ -58,6 +58,26 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     await page.cerrar();
   });
 
+  it('Clientes: se pagina de 25 en 25 y la búsqueda encuentra en todas las páginas', async () => {
+    const creadas = [];
+    for (let i = 0; i < 30; i++) creadas.push(await e.ctx.crearClienta());
+    const page = await nav.pagina(e);
+    await nav.login(page, e.base);
+    await page.goto(e.base + '/clientes', { waitUntil: 'networkidle2' });
+    await page.waitForSelector('#paginacion-clientes button[data-pagina]');
+    assert.equal(await page.$$eval('#tabla-clientes tr', t => t.length), 25, 'primera página con 25 filas');
+    assert.match(await page.$eval('#paginacion-clientes', x => x.innerText), /Mostrando 1–25 de \d+/);
+    await page.click('#paginacion-clientes button[data-pagina="2"]'); await nav.esperar(800);
+    assert.match(await page.$eval('#paginacion-clientes', x => x.innerText), /Página 2 de/);
+    // La clienta más antigua de las creadas está en otra página: la búsqueda va al servidor
+    await page.type('#buscador-clientes', creadas[0].dni); await nav.esperar(1200);
+    const filas = await page.$$eval('#tabla-clientes tr', t => t.map(r => r.innerText));
+    assert.equal(filas.length, 1);
+    assert.ok(filas[0].includes(creadas[0].dni));
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
+
   it('en celular (390 px) ninguna pantalla se desborda y el menú se abre con ☰', async () => {
     const page = await nav.pagina(e);
     await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });

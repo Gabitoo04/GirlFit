@@ -8,6 +8,14 @@ class ClienteRepository {
     return await Cliente.findAll({ where: { estado: { [Op.ne]: 'Eliminado' } }, order: [['id', 'DESC']] });
   }
 
+  // Una página de clientas (búsqueda por DNI, nombre, celular o correo) y el total
+  async buscarPagina({ like, q, porPagina, offset }) {
+    const where = { estado: { [Op.ne]: 'Eliminado' } };
+    if (q) where[Op.or] = ['documento', 'nombre', 'telefono', 'correo'].map(c => ({ [c]: { [Op.like]: like } }));
+    const { rows, count } = await Cliente.findAndCountAll({ where, order: [['id', 'DESC']], limit: porPagina, offset });
+    return { filas: rows, total: count };
+  }
+
   async findById(id) {
     return await Cliente.findByPk(id);
   }

@@ -10,7 +10,7 @@ const registro = (req, accion, texto, id, detalle) =>
 class ClienteController {
   async listar(req, res, next) {
     try {
-      res.json(await clienteService.obtenerClientes());
+      res.json(await clienteService.obtenerClientes(req.query));
     } catch (error) {
       next(error);
     }

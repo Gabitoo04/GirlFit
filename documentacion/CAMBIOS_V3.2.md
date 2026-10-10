@@ -1,7 +1,7 @@
 # GIRL FIT — Registro de cambios (versión 3.2)
 
 **Período:** 08/10/2026 – 09/10/2026 · **Rama:** `v3.1-correcciones` → `main`
-**Pruebas automáticas:** 95 de la API + 9 en el navegador (todas en verde) · **Migraciones aplicadas:** carpeta `documentacion/migraciones/`
+**Pruebas automáticas:** 101 de la API + 10 en el navegador (todas en verde) · **Migraciones aplicadas:** carpeta `documentacion/migraciones/`
 
 Este documento resume qué cambió respecto a la versión anterior, agrupado por área. El detalle técnico
 está en `INFORME_TECNICO_2026-10-09.md` y el uso de cada pantalla en `MANUAL_DE_USO.md`.
@@ -96,6 +96,14 @@ está en `INFORME_TECNICO_2026-10-09.md` y el uso de cada pantalla en `MANUAL_DE
 - Página web: la sección *Planes* pasa a llamarse **Membresías** (el enlace antiguo redirige).
 - Formulario de pago: ya no muestra las tarjetas de prueba; solo la etiqueta *"Entorno de pruebas"*.
 - **Pruebas en el navegador dentro del proyecto:** `npm run test:e2e` (9 escenarios).
+
+## 5d. Pulido final
+
+- **Cabeceras de seguridad** con `helmet` (clickjacking, nosniff, HSTS, referer; sin `X-Powered-By`).
+- **Menú lateral único** (`frontend/js/menu.js`): antes estaba copiado en las 19 vistas.
+- **Registro de errores en archivo**: `logs/errores-AAAA-MM-DD.log` (30 días), incluye errores del proceso.
+- **Índices** para pagos, asistencias, membresías, pedidos web y transacciones (migración `2026-10-09_indices.sql`).
+- **Paginación** en Clientes, Pagos y Membresías (25 por página) con búsqueda en el servidor sobre todos los registros.
 
 ## 6. Base de datos — tablas y columnas nuevas
 

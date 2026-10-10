@@ -24,16 +24,21 @@ async function cargarUsuariosSelectPago() {
   } catch (e) { console.error(e); }
 }
 
+// Listado paginado: la búsqueda (clienta, DNI, NV, concepto, método, estado) se hace en el servidor
+let listadoPagos = null;
 async function cargarPagos() {
+  if (!listadoPagos) listadoPagos = crearListadoPaginado({ url: '/api/pagos', buscadorId: 'buscador-pagos', contenedorId: 'paginacion-pagos', pintar: pintarPagos });
+  try { await listadoPagos.recargar(); } catch (err) { console.error(err); showToast(err.message, 'error'); }
+}
+
+function pintarPagos(data) {
   try {
-    const res = await fetch('/api/pagos');
-    const data = await res.json();
     window._pagosData = data;
     
     const tbody = document.getElementById('tabla-pagos');
     if (!tbody) return;
     if (data.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="text-center">No hay pagos registrados</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center">No se encontraron pagos</td></tr>';
       return;
     }
     
