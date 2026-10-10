@@ -1,0 +1,43 @@
+// =============================================
+// GIRL FIT - Menú lateral (único para todas las pantallas)
+// =============================================
+// Cada vista solo tiene <div class="sidebar"></div> seguido de este script: el menú se dibuja de inmediato
+// (antes de que se pinte el resto de la página). common.js oculta luego los módulos que el perfil no tiene
+// (permisos de la BD: perfiles → perfil_opciones → opciones) y los subtítulos que quedan vacíos.
+(function () {
+  const GRUPOS = [
+    [null, [['dashboard', 'fa-tachometer-alt', 'Dashboard']]],
+    ['Clientas', [
+      ['inscripcion', 'fa-file-signature', 'Inscripción'], ['clientes', 'fa-user-friends', 'Clientes'],
+      ['membresias', 'fa-id-card', 'Membresías'], ['asistencia_live', 'fa-camera', 'Asistencia Facial'],
+      ['asistencias', 'fa-clipboard-check', 'Asistencias'], ['rutinas', 'fa-dumbbell', 'Rutinas']]],
+    ['Ventas y Caja', [
+      ['pagos', 'fa-money-bill-wave', 'Pagos'], ['productos', 'fa-box', 'Productos'],
+      ['historial_ventas', 'fa-receipt', 'Historial Ventas'], ['caja', 'fa-cash-register', 'Cierre de Caja']]],
+    ['Página Web', [
+      ['gestion_tienda', 'fa-store', 'Gestión de Tienda'], ['sedes', 'fa-map-marker-alt', 'Sedes'],
+      ['entrenadoras', 'fa-user-tie', 'Entrenadoras']]],
+    ['Control', [['reportes', 'fa-chart-line', 'Reportes'], ['auditoria', 'fa-shield-alt', 'Auditoría']]],
+    ['Sistema', [['usuarios', 'fa-users', 'Usuarios'], ['perfiles', 'fa-id-badge', 'Perfiles'], ['configuracion', 'fa-cog', 'Configuración']]]
+  ];
+
+  const sidebar = document.querySelector('.sidebar');
+  if (!sidebar) return;
+  const actual = (location.pathname.split('/').pop() || 'dashboard').replace(/\.html$/, '').toLowerCase();
+
+  let html = `
+    <a href="dashboard" class="logo-link" style="display:block; text-align:center;"><img src="/img/logo.png" alt="Logo GIRL FIT" class="logo-sidebar"></a>
+    <a href="/paginaweb/pages/index.html" target="_blank" class="text-info fw-bold mb-2"><i class="fas fa-globe me-2"></i> Ver Web</a>`;
+  for (const [titulo, modulos] of GRUPOS) {
+    if (titulo) html += `<div class="mt-4 mb-2 ms-4 text-uppercase text-light" style="font-size: 0.70rem; font-weight: 700; letter-spacing: 0.8px;">${titulo}</div>`;
+    for (const [ruta, icono, texto] of modulos) {
+      html += `<a href="${ruta}" class="${ruta === actual ? 'active' : ''}"><i class="fas ${icono} me-2"></i> ${texto}</a>`;
+    }
+  }
+  html += '<a href="#" onclick="handleLogout(); return false;"><i class="fas fa-sign-out-alt me-2"></i> Cerrar Sesión</a>';
+  sidebar.innerHTML = html;
+
+  // Mantener la posición del menú al cambiar de pantalla
+  const scroll = sessionStorage.getItem('sidebarScrollTop');
+  if (scroll) sidebar.scrollTop = parseInt(scroll, 10);
+})();
