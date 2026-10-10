@@ -7,7 +7,7 @@ const CAMPOS_AUDITADOS = ['concepto', 'monto', 'metodo_pago', 'estado', 'comprob
 class PagoController {
   async getAll(req, res, next) {
     try {
-      res.json(await PagoService.getAll());
+      res.json(await PagoService.getAll(req.query));
     } catch (error) {
       next(error);
     }

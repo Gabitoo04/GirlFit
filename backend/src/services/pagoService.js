@@ -1,6 +1,7 @@
 const PagoRepository = require("../repositories/pagoRepository");
 const { sequelize, Pago, ClienteMembresia } = require("../models");
 const { QueryTypes } = require("sequelize");
+const { leerPaginacion, respuesta } = require('../utils/paginacion');
 const { AppError, soloCampos } = require("../utils/errores");
 const { METODOS_PAGO } = require("../utils/constantes");
 
@@ -13,8 +14,12 @@ function validarMonto(monto) {
 }
 
 class PagoService {
-  async getAll() {
-    return await PagoRepository.findAll();
+  // Con ?pagina=N devuelve una página { filas, total, pagina, paginas }; sin ella, todos los pagos
+  async getAll(query = {}) {
+    const p = leerPaginacion(query);
+    if (!p) return await PagoRepository.findAll();
+    const { filas, total } = await PagoRepository.buscarPagina(p);
+    return respuesta(filas, total, p);
   }
   async getById(id) {
     return await PagoRepository.findById(id);

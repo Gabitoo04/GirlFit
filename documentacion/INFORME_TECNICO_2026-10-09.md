@@ -33,6 +33,8 @@ sockets/       Asistencia facial en vivo (WebSocket).
 
 **Regla de acceso a datos:** los módulos CRUD usan su repositorio o su modelo Sequelize. Los servicios de **lectura de varias tablas** (reportes, auditoría, caja, dashboard, avisos) consultan con SQL directo (`mysql2`), porque son consultas de agregación más claras y rápidas que con el ORM. Nunca hay SQL en rutas ni controladores.
 
+**Listados grandes:** Clientes, Pagos y Membresías aceptan `?pagina=&por_pagina=&q=` (`utils/paginacion.js`) y devuelven `{ filas, total, pagina, paginas }`; sin `pagina` devuelven la lista completa (la usan los selectores de otras pantallas). En el navegador, `crearListadoPaginado` (`common.js`). El menú lateral se genera en `frontend/js/menu.js`.
+
 Convenciones: archivos en camelCase (los modelos en PascalCase, convención de Sequelize); errores con `AppError` y el manejador central; todos los textos al usuario en español.
 
 ## 2. Seguridad y permisos
@@ -42,6 +44,8 @@ Convenciones: archivos en camelCase (los modelos en PascalCase, convención de S
 - **Entrada de datos:** lista blanca de campos (`soloCampos`) y `utils/validar.js` (DNI, celular, correo, nombres). Las mismas reglas se aplican en el navegador con `data-validar` (`common.js`).
 - **Límite de intentos por IP:** login, recuperación de contraseña y API pública (`WEB_LIMITE_PAGOS`, `WEB_LIMITE_FALLOS`).
 - **HTML escapado** en todas las vistas (`escaparHTML`).
+- **Cabeceras de seguridad** (`helmet`): X-Frame-Options, nosniff, HSTS, Referrer-Policy y COOP compatible con Mercado Pago. Sin CSP porque las vistas usan scripts en línea (activarla exige moverlos a archivos `.js`).
+- **Registro de errores** (`utils/registroErrores.js`): errores inesperados del API y del proceso en `logs/errores-AAAA-MM-DD.log` (30 días, `LOG_DIR`/`LOG_DIAS`); nunca se registran contraseñas ni cuerpos de peticiones.
 - **Bitácora / Auditoría:** cada acción relevante guarda usuario, módulo, entidad, detalle antes/después e IP.
 
 ## 3. Protección de datos personales (Ley 29733)
@@ -101,8 +105,8 @@ Sin cambios de diseño respecto al informe del 08/10 (secciones 5 y 5b de `histo
 
 | Tipo | Cómo | Resultado |
 |---|---|---|
-| Automáticas | `npm test` (node:test) sobre `girlfit_test`, recreada desde `database.sql`; pasarela simulada y correo simulado | **95/95** |
-| En el navegador | `npm run test:e2e` (Edge o Chrome sin ventana con puppeteer-core, misma BD de prueba). Ruta del navegador: variable `NAVEGADOR` | **9/9**: 19 pantallas sin errores, menú por permisos, validaciones, vista celular, inscripción de menor, web (membresías, sedes, inscripción y tienda con verificación de correo y pago) |
+| Automáticas | `npm test` (node:test) sobre `girlfit_test`, recreada desde `database.sql`; pasarela simulada y correo simulado | **101/101** |
+| En el navegador | `npm run test:e2e` (Edge o Chrome sin ventana con puppeteer-core, misma BD de prueba). Ruta del navegador: variable `NAVEGADOR` | **10/10**: 19 pantallas sin errores, paginación y búsqueda, menú por permisos, validaciones, vista celular, inscripción de menor, web (membresías, sedes, inscripción y tienda con verificación de correo y pago) |
 | Pasarela real | Sandbox de Mercado Pago: tarjeta aprobada/rechazada, Yape, verificación y reembolso | Correcto |
 
 Archivos de prueba: `backend/test/{acceso,auditoria,consentimiento,correos,dinero,mercadopago,negocio,ofertas,pasarela,sitio,validaciones}.test.js` y `backend/test/e2e/{sistema,web}.e2e.test.js`. Las pruebas usan permisos fijos para la Recepcionista, independientes de los configurados en el sistema real.

@@ -4,6 +4,7 @@
 const clienteRepository = require('../repositories/clienteRepository');
 const { AppError } = require('../utils/errores');
 const { datosClienta } = require('../utils/validar');
+const { leerPaginacion, respuesta } = require('../utils/paginacion');
 const { diferencias } = require('./bitacoraService');
 const { nombreModelo } = require('./facial');
 const galeria = require('./facial/galeria');
@@ -19,9 +20,18 @@ async function buscarActiva(id) {
 }
 
 class ClienteService {
-  // Lista con la cantidad de patrones faciales (del modelo activo; los antiguos requieren re-escanear) y huellas
-  async obtenerClientes() {
-    const clientes = await clienteRepository.findAll();
+  // Lista con la cantidad de patrones faciales (del modelo activo; los antiguos requieren re-escanear) y huellas.
+  // Con ?pagina=N devuelve { filas, total, pagina, paginas } (búsqueda con ?q=); sin ella, la lista completa.
+  async obtenerClientes(query = {}) {
+    const p = leerPaginacion(query);
+    if (p) {
+      const { filas, total } = await clienteRepository.buscarPagina(p);
+      return respuesta(await this.conBiometria(filas), total, p);
+    }
+    return this.conBiometria(await clienteRepository.findAll());
+  }
+
+  async conBiometria(clientes) {
     const { patrones, huellas } = await clienteRepository.conteosBiometria(nombreModelo());
     const porCliente = new Map(patrones.map(r => [r.cliente_id, r]));
     const huellasPorCliente = new Map(huellas.map(r => [r.cliente_id, r.c]));

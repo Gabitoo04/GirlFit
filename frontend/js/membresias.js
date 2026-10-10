@@ -31,15 +31,21 @@ async function cargarUsuariosSelect(selectId) {
   } catch (e) { console.error(e); }
 }
 
+// Listado paginado: la búsqueda (clienta, DNI, membresía, estado) se hace en el servidor
+let listadoMembresias = null;
 async function cargarMembresias() {
+  if (!listadoMembresias) listadoMembresias = crearListadoPaginado({ url: '/api/membresias', buscadorId: 'buscador-membresias', contenedorId: 'paginacion-membresias', pintar: pintarMembresias });
+  try { await listadoMembresias.recargar(); } catch (err) { console.error(err); showToast(err.message, 'error'); }
+}
+
+function pintarMembresias(data) {
   try {
-    const res = await fetch('/api/membresias');
-    const data = await res.json();
     const tbody = document.getElementById('tabla-membresias');
     if (!tbody) return;
 
     if (data.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="text-center">No hay membresías registradas</td></tr>';
+      window._membresiasData = [];
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center">No se encontraron membresías</td></tr>';
       return;
     }
 

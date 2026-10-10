@@ -7,7 +7,7 @@ const { diferencias } = require("../services/bitacoraService");
 class MembresiaController {
   async getAll(req, res, next) {
     try {
-      const records = await MembresiaService.getAll();
+      const records = await MembresiaService.getAll(req.query);
       res.json(records);
     } catch (error) {
       next(error); // manejador central: no expone detalles internos

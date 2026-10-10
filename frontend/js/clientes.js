@@ -13,16 +13,27 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // 1. Cargar la data de clientes
+// Listado paginado: la búsqueda se hace en el servidor sobre todas las clientas
+let listadoClientes = null;
 async function cargarClientes() {
+    if (!listadoClientes) listadoClientes = crearListadoPaginado({ url: '/api/clientes', buscadorId: 'buscador-clientes', contenedorId: 'paginacion-clientes', pintar: pintarClientes });
     try {
-        const response = await fetch('/api/clientes');
-        const data = await response.json();
-        
+        await listadoClientes.recargar();
+    } catch (error) {
+        console.error(error);
+        const tbody = document.getElementById('tabla-clientes');
+        if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="text-center text-danger">Error cargando los datos</td></tr>';
+    }
+}
+
+function pintarClientes(data) {
+    try {
         const tbody = document.getElementById('tabla-clientes');
         if (!tbody) return;
 
         if (data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" class="text-center">No hay clientes registrados</td></tr>';
+            window._clientesData = [];
+            tbody.innerHTML = '<tr><td colspan="9" class="text-center">No se encontraron clientas</td></tr>';
             return;
         }
 
@@ -109,19 +120,6 @@ async function cargarClientes() {
     }
 }
 
-// 2. Filtrar Tabla
-function filtrarTabla(inputId, tablaId) {
-    const input = document.getElementById(inputId);
-    if(!input) return;
-    
-    const filtro = input.value.toLowerCase();
-    const filas = document.querySelectorAll(`#${tablaId} tr`);
-    
-    filas.forEach(fila => {
-        const textoFila = fila.innerText.toLowerCase();
-        fila.style.display = textoFila.includes(filtro) ? '' : 'none';
-    });
-}
 
 // ==========================================
 // MÓDULO CRUD BÁSICO

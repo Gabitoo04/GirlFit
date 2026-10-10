@@ -424,3 +424,54 @@ const Validar = {
 document.addEventListener('DOMContentLoaded', () => Validar.activar());
 // Al abrir un formulario en ventana (nuevo o editar), se limpian las marcas rojas anteriores
 document.addEventListener('shown.bs.modal', (e) => { if (e.target.querySelector('[data-validar]')) Validar.refrescar(e.target); });
+
+// =============================================
+// Listados paginados (Clientes, Pagos, Membresías): la API recibe ?pagina=&por_pagina=&q=
+// y devuelve { filas, total, pagina, paginas }. La búsqueda se hace en el servidor (todas las páginas).
+// =============================================
+function crearListadoPaginado({ url, buscadorId, contenedorId, porPagina = 25, pintar }) {
+  const estado = { pagina: 1, q: '' };
+  const contenedor = document.getElementById(contenedorId);
+
+  async function cargar(pagina = estado.pagina) {
+    estado.pagina = Math.max(1, pagina);
+    const params = new URLSearchParams({ pagina: estado.pagina, por_pagina: porPagina, q: estado.q });
+    const res = await fetch(`${url}?${params}`);
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'No se pudieron cargar los datos');
+    if (!d.filas.length && d.total > 0 && estado.pagina > 1) return cargar(d.paginas); // la página quedó vacía (p. ej. tras eliminar)
+    pintar(d.filas, d);
+    pintarControles(d);
+    return d;
+  }
+
+  function pintarControles(d) {
+    if (!contenedor) return;
+    const desde = d.total ? (d.pagina - 1) * d.por_pagina + 1 : 0;
+    const hasta = Math.min(d.total, d.pagina * d.por_pagina);
+    contenedor.innerHTML = `
+      <small class="text-muted">${d.total ? `Mostrando ${desde}–${hasta} de ${d.total}` : 'Sin resultados'}${estado.q ? ` para "${escaparHTML(estado.q)}"` : ''}</small>
+      <div class="btn-group btn-group-sm">
+        <button type="button" class="btn btn-outline-secondary" data-pagina="${d.pagina - 1}" ${d.pagina <= 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i> Anterior</button>
+        <span class="btn btn-outline-secondary disabled">Página ${d.pagina} de ${d.paginas}</span>
+        <button type="button" class="btn btn-outline-secondary" data-pagina="${d.pagina + 1}" ${d.pagina >= d.paginas ? 'disabled' : ''}>Siguiente <i class="fas fa-chevron-right"></i></button>
+      </div>`;
+  }
+
+  if (contenedor) {
+    contenedor.classList.add('d-flex', 'justify-content-between', 'align-items-center', 'flex-wrap', 'gap-2', 'mt-3');
+    contenedor.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-pagina]');
+      if (b && !b.disabled) cargar(Number(b.dataset.pagina)).catch(err => showToast(err.message, 'error'));
+    });
+  }
+  const buscador = document.getElementById(buscadorId);
+  if (buscador) {
+    let espera;
+    buscador.addEventListener('input', () => {
+      clearTimeout(espera);
+      espera = setTimeout(() => { estado.q = buscador.value.trim(); cargar(1).catch(err => showToast(err.message, 'error')); }, 350);
+    });
+  }
+  return { cargar, recargar: () => cargar(estado.pagina) };
+}

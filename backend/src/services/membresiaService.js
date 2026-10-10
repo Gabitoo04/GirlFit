@@ -1,5 +1,6 @@
 const MembresiaRepository = require("../repositories/membresiaRepository");
 const { AppError, soloCampos } = require("../utils/errores");
+const { leerPaginacion, respuesta } = require("../utils/paginacion");
 const { Membresia } = require("../models");
 
 // Membresías vendidas (clientes_membresias). Para renovar con cobro usar renovacionService.
@@ -31,12 +32,14 @@ async function vincularCatalogo(datos) {
 
 class MembresiaService {
   // Incluye el congelamiento vigente o programado de cada membresía (si lo tiene)
-  async getAll() {
-    const [membresias, congelamientos] = await Promise.all([
-      MembresiaRepository.findAll(),
-      require('./congelamientoService').activosPorMembresia()
-    ]);
-    return membresias.map(m => ({ ...m.toJSON(), congelamiento: congelamientos.get(m.id) || null }));
+  // Con ?pagina=N devuelve una página { filas, total, pagina, paginas }; sin ella, todas
+  async getAll(query = {}) {
+    const p = leerPaginacion(query);
+    const congelamientos = await require('./congelamientoService').activosPorMembresia();
+    const conCongelamiento = (lista) => lista.map(m => ({ ...m.toJSON(), congelamiento: congelamientos.get(m.id) || null }));
+    if (!p) return conCongelamiento(await MembresiaRepository.findAll());
+    const { filas, total } = await MembresiaRepository.buscarPagina(p);
+    return respuesta(conCongelamiento(filas), total, p);
   }
   async getById(id) {
     return await MembresiaRepository.findById(id);
