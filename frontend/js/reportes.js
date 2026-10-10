@@ -3,7 +3,6 @@
 // =============================================
 const graficos = {};
 const ROSA = '#f192b9', ROSA_SUAVE = 'rgba(241, 146, 185, 0.25)', GRIS = '#6c757d';
-const soles = (n) => 'S/ ' + Number(n || 0).toFixed(2);
 const fechaCorta = (t) => t ? String(t).slice(0, 10).split('-').reverse().join('/') : '-';
 const DIAS_SEMANA = ['', 'Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 

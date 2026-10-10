@@ -1,6 +1,6 @@
 const bitacoraService = require('../services/bitacoraService');
 const { diferencias } = require('../services/bitacoraService');
-const RutinaService = require('../services/RutinaService');
+const RutinaService = require('../services/rutinaService');
 
 const CAMPOS_AUDITADOS = ['nombre', 'dias_semana', 'grupos_musculares', 'estado'];
 const auditoria = (id) => ({ modulo: 'rutinas', entidad: 'rutinas', entidad_id: id });

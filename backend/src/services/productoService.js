@@ -1,4 +1,4 @@
-const ProductoRepository = require("../repositories/ProductoRepository");
+const ProductoRepository = require("../repositories/productoRepository");
 const { AppError, soloCampos } = require("../utils/errores");
 const { conPrecioVigente, validarOferta } = require("../utils/constantes");
 

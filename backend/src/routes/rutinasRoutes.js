@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const RutinaController = require("../controllers/RutinaController");
+const RutinaController = require("../controllers/rutinaController");
 
 
 

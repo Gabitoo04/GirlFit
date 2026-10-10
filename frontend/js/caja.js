@@ -1,7 +1,6 @@
 // =============================================
 // GIRL FIT - Cierre de caja diario
 // =============================================
-const soles = (n) => 'S/ ' + Number(n || 0).toFixed(2);
 const fechaCorta = (t) => t ? String(t).slice(0, 10).split('-').reverse().join('/') : '-';
 let esperadoEfectivo = 0;
 

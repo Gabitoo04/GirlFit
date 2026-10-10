@@ -1,4 +1,4 @@
-const PagoRepository = require("../repositories/PagoRepository");
+const PagoRepository = require("../repositories/pagoRepository");
 const { sequelize, Pago, ClienteMembresia } = require("../models");
 const { QueryTypes } = require("sequelize");
 const { AppError, soloCampos } = require("../utils/errores");

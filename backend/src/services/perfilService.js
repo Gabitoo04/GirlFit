@@ -1,4 +1,4 @@
-const perfilRepository = require('../repositories/PerfilRepository');
+const perfilRepository = require('../repositories/perfilRepository');
 const { invalidarCachePermisos } = require('../middlewares/authMiddleware');
 
 class PerfilService {

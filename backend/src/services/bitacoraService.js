@@ -41,5 +41,14 @@ function diferencias(antes, despues, campos) {
   return cambios;
 }
 
+// Actividad de las últimas 24 horas (Dashboard)
+BitacoraService.prototype.reciente = async function () {
+  const [filas] = await pool.execute(
+    `SELECT b.id, b.accion, b.descripcion, b.fecha, u.nombre AS usuario
+     FROM bitacora b LEFT JOIN usuarios u ON b.usuario_id = u.id
+     WHERE b.fecha >= DATE_SUB(NOW(), INTERVAL 24 HOUR) ORDER BY b.fecha DESC LIMIT 10`);
+  return filas;
+};
+
 module.exports = new BitacoraService();
 module.exports.diferencias = diferencias;

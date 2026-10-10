@@ -1,4 +1,4 @@
-const MembresiaService = require("../services/MembresiaService");
+const MembresiaService = require("../services/membresiaService");
 const renovacionService = require("../services/renovacionService");
 const congelamientoService = require("../services/congelamientoService");
 const bitacoraService = require("../services/bitacoraService");

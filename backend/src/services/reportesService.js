@@ -82,4 +82,28 @@ async function inactivas(q) {
   return { dias, filas };
 }
 
-module.exports = { ingresos, asistencias, porVencer, inactivas };
+// Exportación a Excel (CSV) de cada reporte: devuelve { nombre, csv } o null si el reporte no existe
+const { generarCSV } = require('../utils/csv');
+const EXPORTACIONES = {
+  ingresos: async (q) => {
+    const d = await ingresos(q);
+    return { nombre: 'reporte_ingresos', csv: generarCSV([[d.agrupar === 'mes' ? 'Mes' : 'Día', r => r.periodo], ['Pagos', r => r.cantidad], ['Total S/', r => Number(r.total).toFixed(2)]], d.porPeriodo) };
+  },
+  asistencias: async (q) => {
+    const d = await asistencias(q);
+    return { nombre: 'reporte_asistencias', csv: generarCSV([['Día', r => r.dia], ['Ingresos', r => r.ingresos], ['Denegados', r => r.denegados]], d.porDia) };
+  },
+  'por-vencer': async (q) => {
+    const d = await porVencer(q);
+    return { nombre: 'reporte_por_vencer', csv: generarCSV([['Clienta', r => r.nombre], ['DNI', r => r.documento], ['Teléfono', r => r.telefono], ['Correo', r => r.correo],
+      ['Membresía', r => r.tipo], ['Vence', r => r.vence], ['Días restantes', r => r.dias_restantes], ['Último aviso', r => r.ultimo_aviso]], d.filas) };
+  },
+  inactivas: async (q) => {
+    const d = await inactivas(q);
+    return { nombre: 'reporte_clientas_inactivas', csv: generarCSV([['Clienta', r => r.nombre], ['DNI', r => r.documento], ['Teléfono', r => r.telefono], ['Correo', r => r.correo],
+      ['Membresía vence', r => r.vence], ['Última asistencia', r => r.ultima_asistencia || 'Nunca'], ['Días sin venir', r => r.dias_sin_venir ?? '-']], d.filas) };
+  }
+};
+const exportar = (reporte, q) => (EXPORTACIONES[reporte] ? EXPORTACIONES[reporte](q) : null);
+
+module.exports = { ingresos, asistencias, porVencer, inactivas, exportar };

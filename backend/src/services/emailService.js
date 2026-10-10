@@ -156,6 +156,32 @@ class EmailService {
     });
   }
 
+  // Recuperación de contraseña del personal
+  async enviarCodigoRecuperacion(correo, codigo) {
+    return this.enviar({
+      to: correo,
+      subject: 'GIRL FIT - Código de recuperación',
+      html: this.plantilla('Recuperación de contraseña',
+        '<p>Solicitaste restablecer tu contraseña. Usa este código (válido por 15 minutos):</p>' +
+        '<p style="font-size: 32px; letter-spacing: 8px; font-weight: bold; text-align: center; color: #333335;">' + escaparHtml(codigo) + '</p>' +
+        '<p style="color: #666; font-size: 13px;">Si no fuiste tú, ignora este correo: tu contraseña no cambiará.</p>')
+    });
+  }
+
+  // Aviso al personal cuando su cuenta se bloquea por intentos fallidos
+  async enviarAlertaBloqueo(correo, nombre) {
+    const url = (process.env.APP_URL || 'http://localhost:' + (process.env.PORT || 3000)) + '/recuperar';
+    return this.enviar({
+      to: correo,
+      subject: 'Alerta de seguridad: cuenta bloqueada temporalmente',
+      html: this.plantilla('Cuenta bloqueada 15 minutos',
+        '<p>Hola <strong>' + escaparHtml(nombre) + '</strong>,</p>' +
+        '<p>Tu cuenta se bloqueó temporalmente por varios intentos fallidos de inicio de sesión.</p>' +
+        '<p>Si olvidaste tu contraseña, puedes restablecerla aquí: <a href="' + escaparHtml(url) + '">Recuperar contraseña</a>.</p>' +
+        '<p style="color: #666; font-size: 13px;">Si no fuiste tú, cambia tu contraseña o avisa a la administración.</p>')
+    });
+  }
+
   // Comprobante de un pago en línea (renovación o pedido de tienda)
   async enviarComprobante({ correo, nombre, titulo, intro, filas, nota }) {
     return this.enviar({

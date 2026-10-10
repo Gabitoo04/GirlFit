@@ -80,6 +80,16 @@ está en `INFORME_TECNICO_2026-10-09.md` y el uso de cada pantalla en `MANUAL_DE
 - Datos de demostración reversibles (`npm run demo` / `npm run demo -- --borrar`).
 - Un solo `node_modules`, arranque único (`npm run dev`), `.env.example` documentado.
 
+## 5b. Limpieza del backend (arquitectura en capas)
+
+- Las 10 rutas que tenían lógica adentro ahora solo enrutan; la lógica pasó a controladores nuevos (`auditoria`, `reportes`, `caja`, `bitacora`, `consulta`, `configWeb`, `facial`, `huella`, `sitio`, `web`).
+- Ningún controlador consulta la base de datos: la recuperación de contraseña, la biometría de clientas, el catálogo de planes y la verificación de correos pasaron a servicios (`recuperacionService`, `biometriaService`, `catalogoService`, `clienteService`).
+- Repositorios nuevos para Sedes y Entrenadoras; `clienteRepository` concentra las consultas de clientas.
+- Todos los correos salen por `emailService` (había 3 conexiones de correo creadas por separado).
+- Nombres de archivo uniformes (camelCase) en controladores, servicios y repositorios.
+- Eliminado: rutas de registro WebAuthn sin uso, video de la web sin uso, funciones duplicadas del frontend (`escapeHtml`, `soles`).
+- Logos y configuración de la web validados (tipo y tamaño de imagen; solo campos conocidos).
+
 ## 6. Base de datos — tablas y columnas nuevas
 
 | Tabla / columna | Para qué |

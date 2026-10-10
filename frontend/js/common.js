@@ -33,6 +33,11 @@ function escaparHTML(texto) {
   return texto == null ? '' : String(texto).replace(/[&<>"']/g, (c) => MAPA_ESCAPE[c]);
 }
 
+// Monto en soles con 2 decimales: soles(12.5) -> "S/ 12.50"
+function soles(n) {
+  return 'S/ ' + Number(n || 0).toFixed(2);
+}
+
 // "/clientes.html", "clientes" o "/views/clientes" -> "clientes" (igual que opciones.ruta en la BD)
 function nombrePagina(ruta) {
   return (ruta || '').split('?')[0].split('#')[0].split('/').pop().replace(/\.html$/, '').toLowerCase();

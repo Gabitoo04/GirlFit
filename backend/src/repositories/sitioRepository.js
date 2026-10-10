@@ -1,0 +1,56 @@
+// Acceso a datos de Sedes y Entrenadoras
+const { pool } = require('../config/db');
+
+const sedes = {
+  async listar(soloActivas) {
+    const [filas] = await pool.query(
+      `SELECT s.id, s.nombre, s.direccion, s.horario, s.telefono, s.latitud, s.longitud, s.orden, s.estado,
+              (SELECT COUNT(*) FROM entrenadoras e WHERE e.sede_id = s.id AND e.estado = 'Activo') AS entrenadoras
+       FROM sedes s WHERE ${soloActivas ? "s.estado = 'Activo'" : "s.estado <> 'Eliminado'"} ORDER BY s.orden, s.nombre`);
+    return filas;
+  },
+  async buscar(id) {
+    const [[s]] = await pool.query("SELECT id, nombre FROM sedes WHERE id = ? AND estado <> 'Eliminado'", [id]);
+    return s || null;
+  },
+  async crear(datos) {
+    const [r] = await pool.query('INSERT INTO sedes SET ?', [datos]);
+    return r.insertId;
+  },
+  async actualizar(id, datos) {
+    const [r] = await pool.query("UPDATE sedes SET ? WHERE id = ? AND estado <> 'Eliminado'", [datos, id]);
+    return r.affectedRows > 0;
+  },
+  // Baja lógica; sus entrenadoras quedan sin sede
+  async eliminar(id) {
+    await pool.query("UPDATE sedes SET estado = 'Eliminado' WHERE id = ?", [id]);
+    await pool.query('UPDATE entrenadoras SET sede_id = NULL WHERE sede_id = ?', [id]);
+  }
+};
+
+const entrenadoras = {
+  async listar(soloActivas) {
+    const [filas] = await pool.query(
+      `SELECT e.id, e.nombre, e.especialidad, e.descripcion, e.foto, e.sede_id, e.orden, e.estado, s.nombre AS sede
+       FROM entrenadoras e LEFT JOIN sedes s ON s.id = e.sede_id AND s.estado <> 'Eliminado'
+       WHERE ${soloActivas ? "e.estado = 'Activo'" : "e.estado <> 'Eliminado'"} ORDER BY e.orden, e.nombre`);
+    return filas;
+  },
+  async buscar(id) {
+    const [[e]] = await pool.query("SELECT id, nombre FROM entrenadoras WHERE id = ? AND estado <> 'Eliminado'", [id]);
+    return e || null;
+  },
+  async crear(datos) {
+    const [r] = await pool.query('INSERT INTO entrenadoras SET ?', [datos]);
+    return r.insertId;
+  },
+  async actualizar(id, datos) {
+    const [r] = await pool.query("UPDATE entrenadoras SET ? WHERE id = ? AND estado <> 'Eliminado'", [datos, id]);
+    return r.affectedRows > 0;
+  },
+  async eliminar(id) {
+    await pool.query("UPDATE entrenadoras SET estado = 'Eliminado', foto = NULL WHERE id = ?", [id]);
+  }
+};
+
+module.exports = { sedes, entrenadoras };

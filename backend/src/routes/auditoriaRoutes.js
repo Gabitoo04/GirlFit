@@ -1,35 +1,13 @@
-// Módulo de Auditoría (permiso: opción "auditoria" en Perfiles)
+// Módulo de Auditoría (permiso: opción "auditoria", se valida al montar el router en app.js)
 const express = require('express');
 const router = express.Router();
-const auditoria = require('../services/auditoriaService');
-const { enviarCSV } = require('../utils/csv');
+const auditoria = require('../controllers/auditoriaController');
 
-router.get('/actividad', async (req, res, next) => {
-  try { res.json(await auditoria.listarActividad(req.query)); } catch (e) { next(e); }
-});
-
-router.get('/actividad/filtros', async (req, res, next) => {
-  try { res.json(await auditoria.opcionesFiltroActividad()); } catch (e) { next(e); }
-});
-
-router.get('/actividad/exportar', async (req, res, next) => {
-  try {
-    enviarCSV(res, 'auditoria_actividad', await auditoria.exportarActividadCSV(req.query));
-  } catch (e) { next(e); }
-});
-
-router.get('/pagos', async (req, res, next) => {
-  try { res.json(await auditoria.listarPagos(req.query)); } catch (e) { next(e); }
-});
-
-// Compara un pago en línea con lo que registra la pasarela
-router.get('/pagos/:id/verificar', async (req, res, next) => {
-  try { res.json(await require('../services/pagoOnlineService').verificarPago(req.params.id)); } catch (e) { next(e); }
-});
-
-// Todos los intentos de cobro en línea (incluye los rechazados, que no generan pago)
-router.get('/transacciones', async (req, res, next) => {
-  try { res.json(await auditoria.listarTransacciones(req.query)); } catch (e) { next(e); }
-});
+router.get('/actividad', auditoria.actividad);
+router.get('/actividad/filtros', auditoria.filtrosActividad);
+router.get('/actividad/exportar', auditoria.exportarActividad);
+router.get('/pagos', auditoria.pagos);
+router.get('/pagos/:id/verificar', auditoria.verificarPago);
+router.get('/transacciones', auditoria.transacciones); // incluye los cobros rechazados
 
 module.exports = router;
