@@ -13,6 +13,7 @@ process.env.WEB_LIMITE_PAGOS = '1000'; // todas las pruebas salen de la misma IP
 process.env.WEB_LIMITE_FALLOS = '1000';
 process.env.CORREO_SIMULADO = '1'; // los correos no salen: quedan en emailService.enviados
 process.env.VERIFICACION_CODIGO_FIJO = '123456';
+process.env.LOG_DIR = require('os').tmpdir() + '/girlfit-pruebas-logs'; // los errores de las pruebas no ensucian logs/
 
 async function iniciar() {
   const app = require('../../src/app');

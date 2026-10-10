@@ -40,4 +40,12 @@ async function iniciarServidor() {
   });
 }
 
+// Errores que escapan a todo manejo: quedan registrados antes de que el proceso se detenga
+const { registrarError } = require('./utils/registroErrores');
+process.on('unhandledRejection', (motivo) => registrarError('promesa sin manejar', motivo));
+process.on('uncaughtException', (error) => {
+  registrarError('error no capturado (el servidor se detiene)', error);
+  process.exit(1);
+});
+
 iniciarServidor();

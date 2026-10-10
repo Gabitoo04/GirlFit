@@ -53,8 +53,8 @@ function manejadorErrores(err, req, res, next) {
     return res.status(400).json({ error: 'Datos inválidos.' });
   }
 
-  // Inesperado: detalle completo solo en la consola del servidor
-  console.error(`[ERROR] ${req.method} ${req.originalUrl} -> ${err.name}: ${err.parent?.sqlMessage || err.message}\n${(err.stack || '').split('\n').slice(1, 4).join('\n')}`);
+  // Inesperado: detalle completo en la consola y en logs/ (nunca al navegador)
+  require('./registroErrores').registrarError(`${req.method} ${req.originalUrl}`, err);
   res.status(500).json({ error: 'Error interno del servidor' });
 }
 
