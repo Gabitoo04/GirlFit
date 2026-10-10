@@ -101,7 +101,7 @@ Dirección: `/paginaweb/pages/index.html`.
 
 ## Parte C — Modo prueba de pagos
 
-Mientras el sistema está en desarrollo, los pagos usan el **entorno de prueba** de Mercado Pago (no se cobra dinero real; aparece el aviso *MODO PRUEBA*):
+Mientras el sistema está en desarrollo, los pagos usan el **entorno de prueba** de Mercado Pago: no se cobra dinero real y el formulario muestra una etiqueta discreta *"Entorno de pruebas"*. Los datos de prueba **no aparecen en pantalla**: se escriben a mano como cualquier tarjeta (para verlos en el formulario durante el desarrollo: `PAGOS_MOSTRAR_DATOS_PRUEBA=true`).
 
 | Medio | Datos | Resultado |
 |---|---|---|
@@ -109,4 +109,4 @@ Mientras el sistema está en desarrollo, los pagos usan el **entorno de prueba**
 | (misma tarjeta) | titular `FUND` / `OTHE` | Rechazado (fondos / general) |
 | Yape | celular `111111111`, código `123456` | Aprobado |
 
-Para trabajar sin internet: `PASARELA=simulador` en `backend/.env` (muestra sus propias tarjetas de prueba).
+Para trabajar sin internet: `PASARELA=simulador` en `backend/.env` (tarjeta `4111 1111 1111 1111`, cualquier vencimiento futuro, CVV `123`; Yape `900000001`).
