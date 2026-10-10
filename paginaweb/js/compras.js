@@ -1,5 +1,5 @@
 // =============================================
-// GIRL FIT - Página web: planes, inscripción, renovación y tienda con pago en línea
+// GIRL FIT - Página web: membresías, inscripción, renovación y tienda con pago en línea
 // =============================================
 // Datos reales del sistema (/api/publico). El pago usa el mismo formulario seguro del sistema
 // (/js/pagoOnline.js: Mercado Pago o simulador según el servidor).
@@ -74,10 +74,10 @@
   async function cargarPlanes() {
     const grid = document.getElementById('planesGrid');
     if (!grid) return;
-    grid.innerHTML = '<div class="text-center text-muted py-5">Cargando planes...</div>';
+    grid.innerHTML = '<div class="text-center text-muted py-5">Cargando membresías...</div>';
     try {
       _planes = await api('/api/publico/planes');
-      if (!_planes.length) { grid.innerHTML = '<div class="text-center text-muted py-5">Pronto publicaremos nuestros planes.</div>'; return; }
+      if (!_planes.length) { grid.innerHTML = '<div class="text-center text-muted py-5">Pronto publicaremos nuestras membresías.</div>'; return; }
       // Destacado: el de mejor precio por día entre los de más de un mes
       const largos = _planes.filter(p => p.duracion_dias > 30);
       const mejor = (largos.length ? largos : _planes).reduce((a, b) => (b.precio / b.duracion_dias < a.precio / a.duracion_dias ? b : a));

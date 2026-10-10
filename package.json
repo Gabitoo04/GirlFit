@@ -10,7 +10,8 @@
     "test": "npm --prefix backend test",
     "respaldo": "npm --prefix backend run respaldo",
     "benchmark-facial": "npm --prefix backend run benchmark-facial",
-    "descargar-modelos": "npm --prefix backend run descargar-modelos"
+    "descargar-modelos": "npm --prefix backend run descargar-modelos",
+    "test:e2e": "npm --prefix backend run test:e2e"
   },
   "license": "ISC"
 }

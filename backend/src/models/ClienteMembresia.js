@@ -4,6 +4,7 @@ const sequelize = require('../config/database');
 const ClienteMembresia = sequelize.define('ClienteMembresia', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   cliente_id: { type: DataTypes.INTEGER, allowNull: false },
+  catalogo_id: { type: DataTypes.INTEGER, allowNull: true }, // membresía del catálogo (tabla membresias)
   tipo: { type: DataTypes.STRING(150), allowNull: false },
   precio: { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0.00 },
   fecha_inicio: { type: DataTypes.DATEONLY, allowNull: false },

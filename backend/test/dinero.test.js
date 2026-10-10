@@ -26,6 +26,8 @@ describe('Inscripción', () => {
     assert.match(pago.comprobante, /^NV-\d{6}$/);
     const [[{ correo }]] = await ctx.pool.query('SELECT correo FROM clientes WHERE id = ?', [r.datos.cliente_id]);
     assert.equal(correo, null, 'correo vacío debe guardarse como NULL');
+    const [[vendida]] = await ctx.pool.query('SELECT catalogo_id FROM clientes_membresias WHERE cliente_id = ?', [r.datos.cliente_id]);
+    assert.equal(vendida.catalogo_id, planMensual.id, 'inscripción vinculada al catálogo');
   });
 
   it('rechaza DNI repetido de una clienta activa', async () => {
@@ -61,6 +63,9 @@ describe('Renovación', () => {
     assert.equal(r.datos.inicio, vigente.esperado);
     const [[pago]] = await ctx.pool.query('SELECT membresia_id, monto FROM pagos WHERE id = ?', [r.datos.pago_id]);
     assert.equal(pago.membresia_id, r.datos.membresia_id, 'pago y membresía enlazados');
+    const [[vendida]] = await ctx.pool.query('SELECT catalogo_id, tipo FROM clientes_membresias WHERE id = ?', [r.datos.membresia_id]);
+    assert.equal(vendida.catalogo_id, planMensual.id, 'vinculada a su membresía del catálogo');
+    assert.equal(vendida.tipo, planMensual.nombre);
   });
 
   it('sin membresía vigente empieza hoy', async () => {

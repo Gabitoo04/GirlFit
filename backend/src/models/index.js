@@ -16,6 +16,9 @@ try { Rutina = require('./Rutina'); } catch(e) {}
 Cliente.hasMany(ClienteMembresia, { foreignKey: 'cliente_id' });
 ClienteMembresia.belongsTo(Cliente, { foreignKey: 'cliente_id' });
 
+Membresia.hasMany(ClienteMembresia, { foreignKey: 'catalogo_id' });
+ClienteMembresia.belongsTo(Membresia, { foreignKey: 'catalogo_id' });
+
 Cliente.hasMany(Pago, { foreignKey: 'cliente_id' });
 Pago.belongsTo(Cliente, { foreignKey: 'cliente_id' });
 

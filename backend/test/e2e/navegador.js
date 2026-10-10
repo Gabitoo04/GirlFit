@@ -1,0 +1,63 @@
+// =============================================
+// Ayudante de las pruebas en el navegador (Edge o Chrome sin ventana, con puppeteer-core)
+// =============================================
+// Usa la misma BD de prueba que las pruebas de la API (girlfit_test) y la app levantada en un puerto libre.
+// Navegador: variable NAVEGADOR con la ruta del ejecutable, o se busca Edge/Chrome en las rutas habituales.
+const fs = require('fs');
+const puppeteer = require('puppeteer-core');
+const { iniciar, CREDENCIALES } = require('../helpers/entorno');
+
+const RUTAS = [
+  process.env.NAVEGADOR,
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/microsoft-edge', '/usr/bin/google-chrome', '/usr/bin/chromium'
+].filter(Boolean);
+
+const rutaNavegador = () => RUTAS.find(r => fs.existsSync(r)) || null;
+const esperar = (ms) => new Promise(r => setTimeout(r, ms));
+
+async function preparar() {
+  const ruta = rutaNavegador();
+  if (!ruta) return null;
+  const ctx = await iniciar();
+  const browser = await puppeteer.launch({
+    executablePath: ruta, headless: 'new',
+    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+    defaultViewport: { width: 1366, height: 900 }
+  });
+  return { ctx, browser, base: ctx.base };
+}
+
+// Página nueva en una sesión propia; junta los errores de JavaScript
+async function pagina(entorno) {
+  const contexto = await entorno.browser.createBrowserContext();
+  const page = await contexto.newPage();
+  page.erroresJS = [];
+  page.on('pageerror', e => page.erroresJS.push(e.message));
+  page.cerrar = () => contexto.close();
+  return page;
+}
+
+async function login(page, base, quien = 'admin') {
+  const { correo, password } = CREDENCIALES[quien];
+  await page.goto(base + '/login', { waitUntil: 'networkidle2' });
+  await page.type('#login-email', correo);
+  await page.type('#login-password', password);
+  await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.keyboard.press('Enter')]);
+}
+
+const textoAlerta = (page) => page.$eval('.swal2-popup', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+const esperarTitulo = (page, re, timeout = 15000) =>
+  page.waitForFunction((src) => new RegExp(src).test((document.querySelector('.swal2-title') || {}).innerText || ''), { timeout }, re.source);
+
+async function cerrar(entorno) {
+  if (!entorno) return;
+  await entorno.browser.close();
+  await entorno.ctx.cerrar();
+}
+
+module.exports = { preparar, pagina, login, cerrar, esperar, textoAlerta, esperarTitulo, rutaNavegador };

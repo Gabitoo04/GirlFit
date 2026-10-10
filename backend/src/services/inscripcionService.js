@@ -91,7 +91,8 @@ class InscripcionService {
 
       const nuevaMembresia = await ClienteMembresia.create({
         cliente_id: nuevoCliente.id,
-        tipo: data.membresia_tipo,
+        catalogo_id: plan.id,
+        tipo: plan.nombre,
         precio: data.monto_pago,
         fecha_inicio: fechaInicio,
         fecha_vencimiento: fechaFin,

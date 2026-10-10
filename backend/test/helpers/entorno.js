@@ -22,7 +22,10 @@ async function iniciar() {
   const [[{ bd }]] = await pool.query('SELECT DATABASE() AS bd');
   if (bd !== BD_PRUEBA) throw new Error(`Las pruebas solo corren sobre ${BD_PRUEBA} (conectado a ${bd})`);
 
-  const servidor = await new Promise(res => { const s = app.listen(0, () => res(s)); });
+  // Mismo servidor que en producción (HTTP + WebSocket de la asistencia facial), sin tareas programadas
+  const { servidor, io } = await new Promise(res => {
+    const r = require('../../src/servidorHttp').iniciarServidorHttp(app, 0, () => res(r), { tareas: false });
+  });
   const base = `http://localhost:${servidor.address().port}`;
 
   // Cliente HTTP con cookie de sesión propia
@@ -69,7 +72,8 @@ async function iniciar() {
   }
 
   async function cerrar() {
-    await new Promise(res => servidor.close(res));
+    await new Promise(res => io.close(() => res()));
+    if (servidor.listening) await new Promise(res => servidor.close(res));
     await app.get('sessionStore').close(); // conexión del almacén de sesiones
     await pool.end();
     await sequelize.close();

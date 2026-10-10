@@ -42,6 +42,12 @@ async function preparar() {
     await conn.query(
       "INSERT INTO productos (nombre, presentacion, categoria, precio, stock, estado) VALUES ('Proteína de prueba', 'Pote', 'Suplementos', 50.00, 10, 'Activo')"
     );
+    // Permisos fijos de la Recepcionista en las pruebas: no dependen de lo que se configure en el sistema real
+    await conn.query("DELETE po FROM perfil_opciones po JOIN perfiles p ON p.id = po.perfil_id WHERE p.nombre = 'Recepcionista'");
+    await conn.query(
+      `INSERT INTO perfil_opciones (perfil_id, opcion_id)
+       SELECT p.id, o.id FROM perfiles p JOIN opciones o ON o.ruta IN ('dashboard', 'inscripcion', 'asistencias', 'asistencia_live', 'configuracion')
+       WHERE p.nombre = 'Recepcionista'`);
     const [[{ tablas }]] = await conn.query(`SELECT COUNT(*) tablas FROM information_schema.TABLES WHERE TABLE_SCHEMA = '${BD_PRUEBA}'`);
     console.log(`BD de prueba "${BD_PRUEBA}" lista: ${tablas} tablas, 2 usuarios y 1 producto de prueba.`);
   } finally {

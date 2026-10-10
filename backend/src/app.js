@@ -52,6 +52,7 @@ app.use(express.static(path.join(__dirname, '../../frontend/views'), { extension
 app.use('/css', express.static(path.join(__dirname, '../../frontend/css')));
 app.use('/js', express.static(path.join(__dirname, '../../frontend/js')));
 app.use('/img', express.static(path.join(__dirname, '../../frontend/img')));
+app.get('/paginaweb/pages/planes.html', (req, res) => res.redirect(301, '/paginaweb/pages/membresias.html')); // enlace antiguo
 app.use('/paginaweb', express.static(path.join(__dirname, '../../paginaweb')));
 
 // Redireccionar al login si entra a la raíz directamente (como en túneles del celular)

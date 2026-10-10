@@ -88,6 +88,8 @@ bienvenida (inscripción), comprobante de renovación, pedido web confirmado, re
 Esquema completo y datos de configuración: `documentacion/database.sql` (solo para instalación nueva).
 Cambios aplicados en orden en `documentacion/migraciones/` (siempre con `mysql --default-character-set=utf8mb4` y respaldo previo en `backups/`).
 
+Cada membresía vendida (`clientes_membresias`) guarda `catalogo_id` → `membresias.id` y el nombre que tenía al venderse (`tipo`, historial).
+
 Tablas principales: `clientes`, `clientes_membresias`, `membresias` (catálogo de planes), `pagos`, `ventas`, `ventas_detalle`, `productos`, `asistencias`, `patrones_faciales`, `credenciales_huella_clientes`, `consentimientos_biometricos`, `verificaciones_correo`, `transacciones_pasarela`, `congelamientos`, `avisos_vencimiento`, `cierres_caja`, `sedes`, `entrenadoras`, `usuarios`, `perfiles`, `opciones`, `perfil_opciones`, `bitacora`, `codigos_recuperacion`, `rutinas`, `sessions`.
 
 ## 9. Reconocimiento facial
@@ -100,10 +102,10 @@ Sin cambios de diseño respecto al informe del 08/10 (secciones 5 y 5b de `histo
 | Tipo | Cómo | Resultado |
 |---|---|---|
 | Automáticas | `npm test` (node:test) sobre `girlfit_test`, recreada desde `database.sql`; pasarela simulada y correo simulado | **95/95** |
-| Visuales | Edge + puppeteer-core sobre una copia temporal de la BD (`girlfit_ui`, borrada al terminar) | Recorrido de 19 pantallas sin errores; flujos de pago, consentimiento, verificación, sedes y vista celular |
+| En el navegador | `npm run test:e2e` (Edge o Chrome sin ventana con puppeteer-core, misma BD de prueba). Ruta del navegador: variable `NAVEGADOR` | **9/9**: 19 pantallas sin errores, menú por permisos, validaciones, vista celular, inscripción de menor, web (membresías, sedes, inscripción y tienda con verificación de correo y pago) |
 | Pasarela real | Sandbox de Mercado Pago: tarjeta aprobada/rechazada, Yape, verificación y reembolso | Correcto |
 
-Archivos de prueba: `backend/test/{acceso,auditoria,consentimiento,correos,dinero,mercadopago,negocio,ofertas,pasarela,sitio,validaciones}.test.js`.
+Archivos de prueba: `backend/test/{acceso,auditoria,consentimiento,correos,dinero,mercadopago,negocio,ofertas,pasarela,sitio,validaciones}.test.js` y `backend/test/e2e/{sistema,web}.e2e.test.js`. Las pruebas usan permisos fijos para la Recepcionista, independientes de los configurados en el sistema real.
 
 ## 11. Configuración (`backend/.env`)
 
