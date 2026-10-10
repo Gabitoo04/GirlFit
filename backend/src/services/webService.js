@@ -82,7 +82,7 @@ async function consultarSocia(datos) {
 
 async function planActivo(planId) {
   const plan = await Membresia.findOne({ where: { id: planId, estado: 'Activo' } });
-  if (!plan) throw new AppError('El plan elegido ya no está disponible. Recarga la página.');
+  if (!plan) throw new AppError('La membresía elegida ya no está disponible. Recarga la página.');
   return plan;
 }
 

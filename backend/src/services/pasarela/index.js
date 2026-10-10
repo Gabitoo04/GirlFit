@@ -25,7 +25,7 @@ function obtenerPasarela() {
 async function configPublica() {
   const p = obtenerPasarela();
   const modoPrueba = p.esModoPrueba ? await p.esModoPrueba() : !!p.modoPrueba;
-  return { proveedor: p.nombre, modo_prueba: modoPrueba, ...(p.configPublica ? p.configPublica() : {}), datos_prueba: modoPrueba && p.datosDePrueba ? p.datosDePrueba() : null };
+  return { proveedor: p.nombre, modo_prueba: modoPrueba, ...(p.configPublica ? p.configPublica() : {}), datos_prueba: modoPrueba && p.datosDePrueba && process.env.PAGOS_MOSTRAR_DATOS_PRUEBA === 'true' ? p.datosDePrueba() : null };
 }
 
 // Solo el simulador tokeniza en el servidor (acepta únicamente tarjetas de prueba)

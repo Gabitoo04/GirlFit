@@ -1,5 +1,6 @@
 const MembresiaRepository = require("../repositories/membresiaRepository");
 const { AppError, soloCampos } = require("../utils/errores");
+const { Membresia } = require("../models");
 
 // Membresías vendidas (clientes_membresias). Para renovar con cobro usar renovacionService.
 const CAMPOS = ['cliente_id', 'tipo', 'precio', 'fecha_inicio', 'fecha_vencimiento', 'estado', 'observaciones'];
@@ -20,6 +21,14 @@ function validar(datos, actual = {}) {
   if (datos.estado !== undefined && !ESTADOS.includes(datos.estado)) throw new AppError('Estado de membresía inválido.');
 }
 
+// El "tipo" elegido debe existir en el catálogo: se guarda también su id (catalogo_id)
+async function vincularCatalogo(datos) {
+  if (datos.tipo === undefined) return;
+  const plan = await Membresia.findOne({ where: { nombre: datos.tipo } });
+  if (!plan) throw new AppError('Esa membresía no existe en el catálogo.');
+  datos.catalogo_id = plan.id;
+}
+
 class MembresiaService {
   // Incluye el congelamiento vigente o programado de cada membresía (si lo tiene)
   async getAll() {
@@ -38,6 +47,7 @@ class MembresiaService {
       throw new AppError('Clienta, tipo y fechas son obligatorios.');
     }
     validar(datos);
+    await vincularCatalogo(datos);
     return await MembresiaRepository.create(datos);
   }
   // Devuelve { antes, membresia }
@@ -47,6 +57,7 @@ class MembresiaService {
     const antes = actual.toJSON();
     const datos = soloCampos(data, CAMPOS.filter(c => c !== 'cliente_id')); // no se reasigna a otra clienta
     validar(datos, antes);
+    await vincularCatalogo(datos);
     const membresia = await MembresiaRepository.update(id, datos);
     return { antes, membresia };
   }

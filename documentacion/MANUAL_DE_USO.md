@@ -81,13 +81,13 @@ En celular, el menú se abre con el botón **☰**.
 
 Dirección: `/paginaweb/pages/index.html`.
 
-### B1. Inscribirme en línea (*Planes → Inscribirme*)
+### B1. Inscribirme en línea (*Membresías → Inscribirme*)
 1. Completa DNI, nombre, celular y correo, y acepta los términos.
 2. Te llega un **código de 6 dígitos** al correo: escríbelo para verificarlo.
 3. Paga con **tarjeta o Yape**. Al aprobarse verás tu comprobante y fechas, y te llega un correo de bienvenida.
 4. En tu primera visita, recepción registra tu rostro (si lo autorizas) para entrar sin carné.
 
-### B2. Renovar (*Planes → Ya soy socia, renovar*)
+### B2. Renovar (*Membresías → Ya soy socia, renovar*)
 1. Escribe tu DNI y el **celular o correo que diste en el gimnasio**.
 2. Verás tu fecha de vencimiento: la renovación empieza al día siguiente (no pierdes días).
 3. Paga; te llega el comprobante al correo.

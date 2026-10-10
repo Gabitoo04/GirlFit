@@ -54,7 +54,7 @@ está en `INFORME_TECNICO_2026-10-09.md` y el uso de cada pantalla en `MANUAL_DE
 - Clientes: indicador de **correo verificado** y botón para verificarlo.
 
 ### 4.2 Página web (pública)
-- **Planes** reales del sistema con inscripción y renovación en línea.
+- **Membresías** reales del sistema (página *Membresías*, antes *Planes*) con inscripción y renovación en línea.
 - **Tienda** con carrito y recojo en recepción.
 - **Locales** (con mapa) y **Entrenadoras** administrados desde el sistema.
 - Teléfono y correo de contacto editables desde *Gestión de Tienda*.

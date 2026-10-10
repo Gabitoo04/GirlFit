@@ -45,6 +45,7 @@ class RenovacionService {
 
       const membresia = await ClienteMembresia.create({
         cliente_id: cliente.id,
+        catalogo_id: plan.id,
         tipo: plan.nombre,
         precio,
         fecha_inicio: inicio,

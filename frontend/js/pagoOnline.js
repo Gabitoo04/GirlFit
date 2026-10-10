@@ -33,17 +33,18 @@
   }
 
   // ---------- Partes comunes ----------
+  // Entorno de pruebas: solo una etiqueta discreta. La lista de tarjetas de prueba se muestra
+  // únicamente si el servidor la envía (PAGOS_MOSTRAR_DATOS_PRUEBA=true, para desarrollo).
   function banner(cfg) {
     if (!cfg.modo_prueba) return '';
-    const p = cfg.datos_prueba || { tarjetas: [], yape: [] };
-    const mp = cfg.proveedor === 'mercadopago';
-    return `
-      <div class="alert alert-warning py-2 small text-start mb-3">
-        <b><i class="fas fa-flask"></i> MODO PRUEBA${mp ? ' · Mercado Pago' : ''}</b>: no se cobra dinero real.${mp ? '' : ' Usa solo estos datos (clic para completar):'}
+    const p = cfg.datos_prueba;
+    const ayuda = p ? `
         <div class="mt-1">${p.tarjetas.map(t => `<a href="#" class="d-block text-decoration-none po-tarjeta" data-num="${escaparHTML(t.numero)}"><code>${escaparHTML(t.numero.replace(/(\d{4})(?=\d)/g, '$1 '))}</code> ${escaparHTML(t.marca)} · ${escaparHTML(t.descripcion)}</a>`).join('')}</div>
-        <div class="mt-1">${p.yape.map(y => `<a href="#" class="d-block text-decoration-none po-yape" data-cel="${escaparHTML(y.celular)}">Yape <code>${escaparHTML(y.celular)}</code> · ${escaparHTML(y.descripcion)}</a>`).join('')}</div>
-      </div>`;
+        <div class="mt-1">${p.yape.map(y => `<a href="#" class="d-block text-decoration-none po-yape" data-cel="${escaparHTML(y.celular)}">Yape <code>${escaparHTML(y.celular)}</code> · ${escaparHTML(y.descripcion)}</a>`).join('')}</div>` : '';
+    return `
+      <div class="small text-muted text-start mb-3"><i class="fas fa-flask"></i> Entorno de pruebas · no se cobra dinero real${ayuda}</div>`;
   }
+
 
   const pestanas = `
       <div class="btn-group w-100 mb-3" role="group">

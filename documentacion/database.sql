@@ -161,6 +161,7 @@ DROP TABLE IF EXISTS `clientes_membresias`;
 CREATE TABLE `clientes_membresias` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `cliente_id` int(11) NOT NULL,
+  `catalogo_id` int(11) DEFAULT NULL,
   `tipo` varchar(150) NOT NULL DEFAULT 'Mensual',
   `precio` decimal(10,2) DEFAULT 0.00,
   `fecha_inicio` date NOT NULL,
@@ -170,7 +171,9 @@ CREATE TABLE `clientes_membresias` (
   `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `clientes_membresias_ibfk_1` (`cliente_id`),
-  CONSTRAINT `clientes_membresias_ibfk_1` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON UPDATE CASCADE
+  KEY `fk_clientes_membresias_catalogo` (`catalogo_id`),
+  CONSTRAINT `clientes_membresias_ibfk_1` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON UPDATE CASCADE,
+  CONSTRAINT `fk_clientes_membresias_catalogo` FOREIGN KEY (`catalogo_id`) REFERENCES `membresias` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -724,10 +727,20 @@ INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (3,4);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (3,5);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (3,8);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,1);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,3);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,4);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,5);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,7);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,8);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,9);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,11);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,12);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,13);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,14);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,16);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,17);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,18);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,19);
 /*!40000 ALTER TABLE `perfil_opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 

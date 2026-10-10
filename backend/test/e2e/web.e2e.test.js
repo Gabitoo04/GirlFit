@@ -1,0 +1,110 @@
+// Pruebas en el navegador de la página web pública: membresías, sedes, tienda con verificación de correo
+// y pago (pasarela simulada, datos escritos a mano), y la entrega del pedido en el sistema.
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const nav = require('./navegador');
+
+let e, admin;
+before(async () => {
+  e = await nav.preparar();
+  if (e) admin = await e.ctx.cliente().login('admin');
+});
+after(() => nav.cerrar(e));
+
+// Formulario de pago del simulador: se escribe la tarjeta como lo haría una clienta
+async function pagarConTarjeta(page) {
+  await page.waitForSelector('.swal2-popup.swal2-show #po_numero', { timeout: 10000 }); await nav.esperar(400);
+  assert.match(await nav.textoAlerta(page), /Entorno de pruebas/);
+  assert.equal(await page.$('.po-tarjeta'), null, 'no se muestran las tarjetas de prueba');
+  await page.type('#po_numero', '4111111111111111');
+  await page.type('#po_venc', `12${String((new Date().getFullYear() + 3) % 100).padStart(2, '0')}`);
+  await page.type('#po_cvv', '123');
+  await page.click('.swal2-confirm');
+}
+
+async function verificarCorreo(page) {
+  await nav.esperarTitulo(page, /Verifica tu correo/);
+  await page.type('.swal2-input', '123456'); // código fijo de las pruebas
+  await page.click('.swal2-confirm');
+}
+
+describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se encontró Edge ni Chrome (variable NAVEGADOR)' }, () => {
+  it('el menú dice "Membresías" (no "Planes") y la página muestra el catálogo del sistema', async () => {
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/index.html', { waitUntil: 'networkidle2' });
+    const menu = await page.$$eval('.nav-gf .nav-link', as => as.map(a => a.innerText.trim()));
+    assert.ok(menu.includes('Membresías') && !menu.includes('Planes'), menu.join(', '));
+    await page.goto(e.base + '/paginaweb/pages/planes.html', { waitUntil: 'networkidle2' });
+    assert.ok(page.url().endsWith('/membresias.html'), 'el enlace antiguo redirige');
+    await page.waitForSelector('#planesGrid .plan-card');
+    const [catalogo] = await e.ctx.pool.query("SELECT nombre FROM membresias WHERE estado = 'Activo'");
+    const enWeb = await page.$$eval('#planesGrid .plan-name', es => es.map(x => x.innerText));
+    assert.deepEqual(enWeb.sort(), catalogo.map(c => c.nombre).sort());
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
+
+  it('una sede creada en el sistema aparece en Locales', async () => {
+    const r = await admin.post('/api/sedes', { nombre: 'Sede Navegador', direccion: 'Av. Prueba 999', latitud: -12.1, longitud: -77.0 });
+    assert.equal(r.status, 201);
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/locales.html', { waitUntil: 'networkidle2' });
+    await nav.esperar(800);
+    const sedes = await page.$$eval('#localesGrid h5', es => es.map(x => x.innerText));
+    assert.ok(sedes.includes('Sede Navegador'), sedes.join(', '));
+    await page.cerrar();
+  });
+
+  it('inscripción web: verifica el correo, paga y crea la membresía vinculada al catálogo', async () => {
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/membresias.html', { waitUntil: 'networkidle2' });
+    await page.waitForSelector('#planesGrid .plan-card button.btn-plan');
+    await page.click('#planesGrid .plan-card button.btn-plan');
+    await page.waitForSelector('#w_dni');
+    const dni = String(78900000 + Math.floor(Math.random() * 99999));
+    await page.type('#w_dni', dni); await page.type('#w_nombre', 'Socia Navegador'); await page.type('#w_cel', '912345678');
+    await page.type('#w_correo', `socia.${dni}@gmail.com`); await page.click('#w_terminos');
+    await page.click('.swal2-confirm');
+    await verificarCorreo(page);
+    await pagarConTarjeta(page);
+    await nav.esperarTitulo(page, /Bienvenida|No se pudo/);
+    assert.match(await nav.textoAlerta(page), /Bienvenida.*NV-\d{6}/);
+    const [[m]] = await e.ctx.pool.query('SELECT cm.catalogo_id, c.correo_verificado FROM clientes c JOIN clientes_membresias cm ON cm.cliente_id = c.id WHERE c.documento = ?', [dni]);
+    assert.ok(m.catalogo_id, 'membresía vinculada al catálogo');
+    assert.equal(m.correo_verificado, 1);
+    await page.cerrar();
+  });
+
+  it('tienda: compra con verificación de correo y recepción entrega el pedido', async () => {
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/tienda.html', { waitUntil: 'networkidle2' });
+    await page.waitForSelector('#productosGrid .btn-agregar');
+    await page.click('#productosGrid .btn-agregar'); await nav.esperar(2200);
+    await page.click('.btn-carrito-flotante');
+    await nav.esperarTitulo(page, /carrito/); await page.click('.swal2-confirm');
+    await page.waitForSelector('#w_nombre');
+    const dni = String(79000000 + Math.floor(Math.random() * 99999));
+    await page.type('#w_dni', dni); await page.type('#w_nombre', 'Compradora Navegador'); await page.type('#w_cel', '923456789');
+    await page.type('#w_correo', `compra.${dni}@gmail.com`);
+    await page.click('.swal2-confirm');
+    await verificarCorreo(page);
+    await pagarConTarjeta(page);
+    await nav.esperarTitulo(page, /Pedido confirmado|No se pudo/);
+    const nv = ((await nav.textoAlerta(page)).match(/NV-\d{6}/) || [])[0];
+    assert.ok(nv, 'pedido con nota de venta');
+    await page.cerrar();
+
+    const staff = await nav.pagina(e);
+    await nav.login(staff, e.base);
+    await staff.goto(e.base + '/historial_ventas', { waitUntil: 'networkidle2' }); await nav.esperar(800);
+    const fila = await staff.$$eval('#tabla-pedidos-web tr', (t, nv) => (t.find(r => r.innerText.includes(nv)) || {}).innerText || '', nv);
+    assert.match(fila, /Por recoger/);
+    const id = await staff.$$eval('#tabla-pedidos-web tr', (t, nv) => { const r = t.find(x => x.innerText.includes(nv)); const b = r && r.querySelector('button'); return b ? b.getAttribute('onclick').match(/\d+/)[0] : null; }, nv);
+    await staff.evaluate((id) => { entregarPedido(Number(id)); }, id);
+    await staff.waitForSelector('.swal2-confirm'); await staff.click('.swal2-confirm'); await nav.esperar(1200);
+    const despues = await staff.$$eval('#tabla-pedidos-web tr', (t, nv) => (t.find(r => r.innerText.includes(nv)) || {}).innerText || '', nv);
+    assert.match(despues, /Entregado/);
+    assert.deepEqual(staff.erroresJS, []);
+    await staff.cerrar();
+  });
+});

@@ -56,7 +56,7 @@ async function borrarDemo(c) {
 async function crearDemo(c) {
   const [[admin]] = await c.query("SELECT id FROM usuarios WHERE estado = 'Activo' AND perfil = 'Admin' ORDER BY id LIMIT 1");
   const usuarioId = admin ? admin.id : null;
-  const [planes] = await c.query("SELECT nombre, precio, duracion_dias FROM membresias WHERE estado = 'Activo' ORDER BY duracion_dias, precio");
+  const [planes] = await c.query("SELECT id, nombre, precio, duracion_dias FROM membresias WHERE estado = 'Activo' ORDER BY duracion_dias, precio");
   if (!planes.length) throw new Error('No hay planes activos en Membresías: crea al menos uno antes de cargar la demo.');
 
   // Situaciones variadas para que reportes, avisos y caja muestren algo
@@ -96,8 +96,8 @@ async function crearDemo(c) {
     }
     for (const m of membresias) {
       const [rm] = await c.query(
-        `INSERT INTO clientes_membresias (cliente_id, tipo, precio, fecha_inicio, fecha_vencimiento, estado, observaciones, fecha_registro) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [clienteId, plan.nombre, plan.precio, fecha(m.inicio), fecha(m.vence), m.estado, m.concepto === 'Renovación' ? 'Renovación (demo)' : null, conHora(m.pagoEn || m.inicio, 9, 0)]);
+        `INSERT INTO clientes_membresias (cliente_id, catalogo_id, tipo, precio, fecha_inicio, fecha_vencimiento, estado, observaciones, fecha_registro) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [clienteId, plan.id, plan.nombre, plan.precio, fecha(m.inicio), fecha(m.vence), m.estado, m.concepto === 'Renovación' ? 'Renovación (demo)' : null, conHora(m.pagoEn || m.inicio, 9, 0)]);
       const pagadoEn = m.pagoEn || m.inicio;
       const [rp] = await c.query(
         `INSERT INTO pagos (cliente_id, membresia_id, concepto, monto, metodo_pago, canal, estado, fecha_pago, registrado_por) VALUES (?, ?, ?, ?, ?, 'Presencial', 'Pagado', ?, ?)`,
