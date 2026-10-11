@@ -58,6 +58,30 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     await page.cerrar();
   });
 
+  it('menú lateral: fijo, solo íconos y oculto (aparece al acercar el mouse a la izquierda)', async () => {
+    const page = await nav.pagina(e);
+    await nav.login(page, e.base);
+    await page.goto(e.base + '/clientes', { waitUntil: 'networkidle2' });
+    const caja = () => page.$eval('.sidebar', s => { const r = s.getBoundingClientRect(); return { izq: Math.round(r.left), der: Math.round(r.right), ancho: Math.round(r.width) }; });
+    assert.equal((await caja()).ancho, 260, 'fijo por defecto');
+    await page.click('.menu-modos [data-modo="iconos"]'); await nav.esperar(400);
+    assert.equal((await caja()).ancho, 80, 'solo íconos');
+    await page.click('.menu-modos [data-modo="oculto"]'); await nav.esperar(400);
+    assert.ok((await caja()).der <= 0, 'oculto');
+    assert.ok(await page.$eval('.content', c => c.getBoundingClientRect().left) < 20, 'el contenido usa todo el ancho');
+    await page.mouse.move(600, 400); await page.mouse.move(4, 400, { steps: 8 }); await nav.esperar(500);
+    assert.equal((await caja()).izq, 0, 'aparece al acercar el mouse al borde');
+    await page.mouse.move(900, 400, { steps: 8 }); await nav.esperar(800);
+    assert.ok((await caja()).der <= 0, 'se esconde al alejarse');
+    await page.reload({ waitUntil: 'networkidle2' });
+    assert.ok((await caja()).der <= 0, 'el modo se recuerda al cambiar de pantalla');
+    await page.click('#btn-toggle-sidebar'); await nav.esperar(400);
+    assert.equal((await caja()).izq, 0, '☰ lo muestra en modo oculto');
+    await page.evaluate(() => cambiarModoMenu('fijo'));
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
+
   it('el menú de la recepcionista solo muestra sus módulos y oculta los grupos vacíos', async () => {
     const page = await nav.pagina(e);
     await nav.login(page, e.base, 'recepcion');
