@@ -7,8 +7,9 @@
 <link rel="icon" type="image/png" href="../assets/logo.png">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
-<link rel="stylesheet" href="../style/index.css?v=20261010">
-<link rel="stylesheet" href="../style/styles.css?v=20261010">
+<link rel="stylesheet" href="../style/styles.css?v=20261011">
+<link rel="stylesheet" href="../style/espacios.css?v=20261011">
+<link rel="stylesheet" href="../style/index.css?v=20261011">
 </head>
 <body>
 
@@ -37,22 +38,72 @@
 </nav>
 
 
-<section class="hero-gf">
-  <div class="hero-pattern"></div>
-  <div class="container position-relative">
-    <div class="row justify-content-center text-center">
-      <div class="col-lg-9">
-        <span class="hero-badge"><i class="bi bi-gender-female"></i> Un espacio solo para mujeres</span>
-        <h1 class="hero-title">ENTRENA. SUPERA.<br>BRILLA.</h1>
-        <p class="hero-subtitle">
+<!-- Portada: texto a la izquierda, foto real del gimnasio a la derecha (portada del primer espacio con fotos) -->
+<section class="inicio-hero">
+  <div class="container">
+    <div class="row align-items-center g-4 g-lg-5">
+      <div class="col-lg-6">
+        <span class="inicio-badge"><i class="bi bi-gender-female"></i> Un espacio solo para mujeres</span>
+        <h1 class="inicio-titulo">Entrena. Supera. <span>Brilla.</span></h1>
+        <p class="inicio-texto">
           En Girl Fit encuentras un ambiente seguro y motivador, pensado 100% para mujeres,
           con entrenadoras certificadas y espacios diseñados para que rompas tus límites.
         </p>
-        <div class="d-flex flex-wrap justify-content-center gap-3">
-          <a href="membresias.html" class="btn-hero-primary">Ver membresías</a>
-          <a href="espacios.html" class="btn-hero-secondary">Conoce los espacios</a>
+        <div class="d-flex flex-wrap gap-3">
+          <a href="membresias.html" class="btn-inscribete btn-grande">Ver membresías</a>
+          <a href="espacios.html" class="btn-borde">Conoce los espacios</a>
+        </div>
+        <div class="inicio-cifras">
+          <div><strong>100%</strong><span>para mujeres</span></div>
+          <div><strong id="cifraSedes">—</strong><span data-singular="sede">sedes</span></div>
+          <div><strong id="cifraEntrenadoras">—</strong><span data-singular="entrenadora">entrenadoras</span></div>
         </div>
       </div>
+      <div class="col-lg-6">
+        <div class="inicio-foto" id="inicioFoto">
+          <!-- Sin fotos todavía: se reemplaza por la portada de Espacios cuando la haya -->
+          <div class="inicio-foto-vacia"><img src="../assets/logo.png" alt="Girl Fit"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Por qué Girl Fit -->
+<section class="section-gf">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-sm-6 col-lg-3"><div class="beneficio"><i class="bi bi-gender-female"></i><h5>Solo mujeres</h5><p>Entrena con comodidad y confianza, en un ambiente pensado para ti.</p></div></div>
+      <div class="col-sm-6 col-lg-3"><div class="beneficio"><i class="bi bi-award"></i><h5>Entrenadoras certificadas</h5><p>Te acompañan con rutinas según tu objetivo y tu nivel.</p></div></div>
+      <div class="col-sm-6 col-lg-3"><div class="beneficio"><i class="bi bi-person-bounding-box"></i><h5>Ingreso con tu rostro</h5><p>Marca tu asistencia sin tarjetas: el sistema te reconoce al llegar.</p></div></div>
+      <div class="col-sm-6 col-lg-3"><div class="beneficio"><i class="bi bi-phone"></i><h5>Inscríbete en línea</h5><p>Paga tu membresía con tarjeta o Yape desde tu celular.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Vista previa de los espacios (se cargan del sistema) -->
+<section class="section-gf section-alt">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+      <div>
+        <span class="section-tag">Nuestras instalaciones</span>
+        <h2 class="inicio-subtitulo">Espacios pensados para ti</h2>
+      </div>
+      <a href="espacios.html" class="btn-borde">Ver todos <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="row g-4" id="inicioEspacios"></div>
+  </div>
+</section>
+
+<!-- Llamado final -->
+<section class="section-gf">
+  <div class="container">
+    <div class="inicio-llamado">
+      <div>
+        <h2>¿Lista para empezar?</h2>
+        <p>Elige tu membresía, paga en línea y registra tu rostro en tu primera visita.</p>
+      </div>
+      <a href="membresias.html" class="btn-inscribete btn-grande">Inscríbete ahora</a>
     </div>
   </div>
 </section>
