@@ -90,20 +90,67 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>`;
     }).join('');
   }
-  // Página Espacios: todos. Inicio: 3 de muestra (primero los que tienen fotos) y la foto principal.
+  // Página Espacios: todos. Inicio: 3 de muestra (primero los que tienen fotos).
   const espaciosGrid = document.getElementById('espaciosGrid');
   const inicioEspacios = document.getElementById('inicioEspacios');
   const inicioFoto = document.getElementById('inicioFoto');
-  if (espaciosGrid || inicioEspacios || inicioFoto) {
-    fetch('/api/publico/espacios').then(function (r) { return r.json(); }).then(function (lista) {
-      lista = Array.isArray(lista) ? lista : [];
-      if (espaciosGrid) pintarEspacios(espaciosGrid, lista, 'col-md-6 col-lg-3');
-      const conFotos = lista.filter(function (e) { return e.fotos && e.fotos.length; });
-      if (inicioEspacios) pintarEspacios(inicioEspacios, conFotos.concat(lista.filter(function (e) { return conFotos.indexOf(e) < 0; })).slice(0, 3), 'col-md-4');
-      if (inicioFoto && conFotos.length) inicioFoto.innerHTML = `<img class="foto" src="${esc(conFotos[0].fotos[0])}" alt="${esc(conFotos[0].nombre)}">`;
-    }).catch(function () {
-      [espaciosGrid, inicioEspacios].forEach(function (c) { if (c) c.innerHTML = '<p class="text-center text-muted">No se pudieron cargar los espacios.</p>'; });
+  const espaciosPromesa = (espaciosGrid || inicioEspacios || inicioFoto)
+    ? fetch('/api/publico/espacios').then(function (r) { return r.json(); }).then(function (l) { return Array.isArray(l) ? l : []; })
+    : Promise.resolve([]);
+  espaciosPromesa.then(function (lista) {
+    if (espaciosGrid) pintarEspacios(espaciosGrid, lista, 'col-md-6 col-lg-3');
+    const conFotos = lista.filter(function (e) { return e.fotos && e.fotos.length; });
+    if (inicioEspacios) pintarEspacios(inicioEspacios, conFotos.concat(lista.filter(function (e) { return conFotos.indexOf(e) < 0; })).slice(0, 3), 'col-md-4');
+  }).catch(function () {
+    [espaciosGrid, inicioEspacios].forEach(function (c) { if (c) c.innerHTML = '<p class="text-center text-muted">No se pudieron cargar los espacios.</p>'; });
+  });
+
+  // Inicio: videos elegidos en el sistema (Gestión de Tienda → Video del inicio), uno tras otro y con
+  // botón de pausa. Sin videos (o si fallan) se ve la portada de Espacios o el logo.
+  // Con "reducir movimiento" el video no arranca solo: queda en pausa y se reproduce con el botón.
+  if (inicioFoto) {
+    Promise.all([
+      espaciosPromesa.catch(function () { return []; }),
+      fetch('/api/config_web').then(function (r) { return r.json(); }).catch(function () { return {}; })
+    ]).then(function (r) { portadaInicio(r[0], Array.isArray(r[1].videos_inicio) ? r[1].videos_inicio : []); });
+  }
+  function portadaInicio(espacios, videos) {
+    const conFoto = espacios.find(function (e) { return e.fotos && e.fotos.length; });
+    const foto = conFoto
+      ? `<img class="foto" src="${esc(conFoto.fotos[0])}" alt="${esc(conFoto.nombre)}">`
+      : '<div class="inicio-foto-vacia"><img src="../assets/logo.png" alt="Girl Fit"></div>';
+    const ponerFoto = function () { inicioFoto.classList.remove('vertical'); inicioFoto.innerHTML = foto; };
+    const lista = videos.filter(function (v) { return /^video_\d+\.(mp4|webm)$/.test(v); }).map(function (v) { return '/paginaweb/assets/videos/' + v; });
+    if (!lista.length) return ponerFoto();
+
+    const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    inicioFoto.innerHTML = `<video class="foto" muted playsinline preload="metadata"${lista.length === 1 ? ' loop' : ''} aria-label="Video de Girl Fit"></video>
+      <button type="button" class="video-control"></button>`;
+    const video = inicioFoto.querySelector('video');
+    const boton = inicioFoto.querySelector('.video-control');
+    if (conFoto) video.poster = conFoto.fotos[0]; // se ve mientras carga
+    let actual = 0;
+    let fallas = 0;
+    const marcar = function () {
+      boton.innerHTML = `<i class="bi bi-${video.paused ? 'play' : 'pause'}-fill"></i>`;
+      boton.setAttribute('aria-label', video.paused ? 'Reproducir video' : 'Pausar video');
+    };
+    const cargar = function (i) {
+      actual = i;
+      video.src = lista[i];
+      if (!quieto) video.play().catch(marcar); // si el navegador no deja reproducir solo, queda el botón ▶
+    };
+    video.addEventListener('play', marcar);
+    video.addEventListener('pause', marcar);
+    video.addEventListener('ended', function () { if (lista.length > 1) cargar((actual + 1) % lista.length); });
+    video.addEventListener('loadedmetadata', function () { inicioFoto.classList.toggle('vertical', video.videoHeight > video.videoWidth); });
+    video.addEventListener('error', function () {
+      fallas++;
+      if (fallas >= lista.length) ponerFoto(); else cargar((actual + 1) % lista.length);
     });
+    boton.addEventListener('click', function () { if (video.paused) video.play(); else video.pause(); });
+    marcar();
+    cargar(0);
   }
 
   // Inicio: cifras reales del sistema (sedes y entrenadoras activas)

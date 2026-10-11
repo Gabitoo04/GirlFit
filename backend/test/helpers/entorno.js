@@ -14,6 +14,10 @@ process.env.WEB_LIMITE_FALLOS = '1000';
 process.env.CORREO_SIMULADO = '1'; // los correos no salen: quedan en emailService.enviados
 process.env.VERIFICACION_CODIGO_FIJO = '123456';
 process.env.LOG_DIR = require('os').tmpdir() + '/girlfit-pruebas-logs'; // los errores de las pruebas no ensucian logs/
+// Configuración de la web y videos del inicio en una carpeta temporal (nunca los archivos reales)
+const temporalWeb = require('fs').mkdtempSync(path.join(require('os').tmpdir(), 'girlfit-web-'));
+process.env.CONFIG_WEB_FILE = path.join(temporalWeb, 'config_web.json');
+process.env.VIDEOS_INICIO_DIR = path.join(temporalWeb, 'videos');
 
 async function iniciar() {
   const app = require('../../src/app');
@@ -46,6 +50,11 @@ async function iniciar() {
     return {
       // Respuesta sin procesar (para descargas como CSV)
       crudo: (u) => fetch(base + u, { headers: cookie ? { cookie } : {} }),
+      // Envía un archivo tal cual (por ejemplo, un video) con su tipo
+      async binario(u, datos, tipo) {
+        const r = await fetch(base + u, { method: 'POST', headers: { 'content-type': tipo, ...(cookie ? { cookie } : {}) }, body: datos });
+        return { status: r.status, datos: await r.json().catch(() => ({})) };
+      },
       get: (u) => pedir('GET', u),
       post: (u, c) => pedir('POST', u, c ?? {}),
       put: (u, c) => pedir('PUT', u, c ?? {}),
