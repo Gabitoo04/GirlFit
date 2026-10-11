@@ -133,7 +133,7 @@
   const iframeCss = 'form-control mb-2" style="height:38px;padding:.375rem .75rem';
   const mercadopago = {
     html: (cfg, monto, concepto, email) => `${pestanas}
-      <form id="form-checkout" class="text-start" onsubmit="return false">
+      <form id="form-checkout" class="text-start">
         <div id="po_tarjeta">
           <label class="form-label small mb-1">Número de tarjeta</label>
           <div id="form-checkout__cardNumber" class="${iframeCss}"></div>
@@ -157,6 +157,8 @@
       <small class="text-muted d-block mt-2"><i class="fas fa-lock"></i> Los datos de la tarjeta los procesa Mercado Pago.</small>`,
     async montar(popup, cfg, monto) {
       enlazarPestanas(popup);
+      // Enter en el formulario no debe recargar la página (sin onsubmit en línea: lo bloquea la política CSP)
+      popup.querySelector('#form-checkout').addEventListener('submit', (e) => e.preventDefault());
       await cargarScript('https://sdk.mercadopago.com/js/v2');
       if (!_mp) _mp = new MercadoPago(cfg.public_key, { locale: 'es-PE' });
       await new Promise((listo, falla) => {
@@ -260,6 +262,11 @@
       });
       if (!r.isConfirmed) return null;
       const { ok, status, datos } = r.value;
+      // 202: Mercado Pago dejó el pago en revisión. No es un error ni un pago confirmado todavía.
+      if (status === 202 && datos.pendiente) {
+        await Swal.fire({ icon: 'info', title: 'Pago en revisión', text: datos.mensaje || datos.error, confirmButtonText: 'Entendido' });
+        return { ok: false, pendiente: true, datos, mostrado: true };
+      }
       if (ok) return { ok: true, datos };
       if (status === 402) {
         const otra = await Swal.fire({ icon: 'error', title: 'Pago rechazado', text: datos.error || 'La pasarela rechazó el pago.', showCancelButton: true, confirmButtonText: 'Intentar con otro medio', cancelButtonText: 'Cancelar' });

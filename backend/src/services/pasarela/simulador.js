@@ -13,7 +13,8 @@ const TARJETAS_PRUEBA = [
   { numero: '4000020000000000', marca: 'Visa', resultado: 'fondos_insuficientes', descripcion: 'Rechazada: fondos insuficientes' },
   { numero: '4000040000000008', marca: 'Visa', resultado: 'tarjeta_robada', descripcion: 'Rechazada: tarjeta reportada como robada' },
   { numero: '4000050000000006', marca: 'Visa', resultado: 'tarjeta_vencida', descripcion: 'Rechazada: tarjeta vencida' },
-  { numero: '5000060000000007', marca: 'Mastercard', resultado: 'error_procesador', descripcion: 'Rechazada: error del banco emisor' }
+  { numero: '5000060000000007', marca: 'Mastercard', resultado: 'error_procesador', descripcion: 'Rechazada: error del banco emisor' },
+  { numero: '4000070000000005', marca: 'Visa', resultado: 'pendiente', descripcion: 'Queda en revisión (se resuelve después)' }
 ];
 const YAPE_PRUEBA = [
   { celular: '900000001', resultado: 'aprobado', descripcion: 'Aprobado (cualquier código de 6 dígitos)' },
@@ -24,7 +25,8 @@ const MENSAJES = {
   fondos_insuficientes: 'Fondos insuficientes. Intenta con otro medio de pago.',
   tarjeta_robada: 'La tarjeta fue rechazada por el banco (reportada).',
   tarjeta_vencida: 'La tarjeta está vencida.',
-  error_procesador: 'El banco emisor no respondió. Intenta nuevamente.'
+  error_procesador: 'El banco emisor no respondió. Intenta nuevamente.',
+  pendiente: 'El pago quedó pendiente de revisión.'
 };
 
 const TOKEN_EXPIRA_MS = 10 * 60 * 1000;
@@ -71,11 +73,25 @@ async function crearCargo({ token, monto }) {
   }
   const referencia = aleatorio('chr_test_');
   const aprobado = t.resultado === 'aprobado';
-  cargos.set(referencia, { estado: aprobado ? 'Aprobado' : 'Rechazado', monto: Number(monto) });
+  const pendiente = t.resultado === 'pendiente';
+  cargos.set(referencia, { estado: aprobado ? 'Aprobado' : pendiente ? 'Pendiente' : 'Rechazado', monto: Number(monto) });
   return {
-    aprobado, referencia, codigo: t.resultado, mensaje: MENSAJES[t.resultado] || 'Pago rechazado',
+    aprobado, pendiente, referencia, codigo: t.resultado, mensaje: MENSAJES[t.resultado] || 'Pago rechazado',
     metodo: t.metodo, marca: t.marca, ultimos4: t.ultimos4
   };
+}
+
+// Lo que en Mercado Pago decide el banco más tarde: aprueba o rechaza un cargo pendiente (solo pruebas)
+function resolverPendiente(referencia, estado) {
+  const c = cargos.get(referencia);
+  if (!c || c.estado !== 'Pendiente') throw new Error(`El cargo ${referencia} no está pendiente`);
+  c.estado = estado;
+}
+
+async function cancelar(referencia) {
+  const c = cargos.get(referencia);
+  if (c) c.estado = 'Rechazado';
+  return { ok: true };
 }
 
 // Estado del cargo "en la pasarela". El simulador lo recuerda en memoria;
@@ -97,7 +113,7 @@ async function reembolsar(referencia) {
 module.exports = {
   nombre: 'simulador',
   modoPrueba: true,
-  tokenizar, crearCargo, consultarCargo, reembolsar,
+  tokenizar, crearCargo, consultarCargo, reembolsar, cancelar, resolverPendiente,
   datosDePrueba: () => ({
     tarjetas: TARJETAS_PRUEBA.map(({ numero, marca, descripcion }) => ({ numero, marca, descripcion })),
     yape: YAPE_PRUEBA.map(({ celular, descripcion }) => ({ celular, descripcion }))

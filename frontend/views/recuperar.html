@@ -10,24 +10,15 @@
     <!-- Font Awesome 6.4 -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="/css/style-common.css">
-    <link rel="stylesheet" href="/css/style-login.css?v=1788240618142">
+    <link rel="stylesheet" href="/css/style-common.css?v=20261010">
+    <link rel="stylesheet" href="/css/style-login.css?v=20261010">
     <style>
         .step-hidden { display: none !important; }
     </style>
 
-  <script>
-    if (localStorage.getItem('girlfit_theme') === 'dark') {
-      document.documentElement.classList.add('dark-theme');
-    }
-  </script>
+  <script src="/js/tema.js?v=20261010"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-  <script>
-    if (localStorage.getItem('girlfit_sidebar_collapsed') === 'true') {
-      document.documentElement.classList.add('force-collapsed');
-    }
-  </script>
 </head>
 <body class="login-body">
     <div class="container d-flex justify-content-center align-items-center vh-100">
@@ -44,7 +35,7 @@
                     <input type="email" class="form-control" id="recovery-email" placeholder="tu-correo@email.com" required>
                 </div>
                 <div id="recovery-error" class="alert-message mb-3" ></div>
-                <button type="button" class="btn btn-gym w-100 fw-bold" style="background-color: var(--gf-pink, #f192b9); color: white; border: none; padding: 10px;" onclick="handleEnviarCodigo()">Enviar Código</button>
+                <button type="button" class="btn btn-gym w-100 fw-bold" style="background-color: var(--gf-pink, #f192b9); color: white; border: none; padding: 10px;" data-on-click="handleEnviarCodigo">Enviar Código</button>
             </div>
 
             <!-- Step 2 -->
@@ -60,7 +51,7 @@
                     <input type="text" class="form-control otp-input text-center" id="otp-6" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
                 </div>
                 <div id="code-error" class="alert-message mb-3" ></div>
-                <button type="button" class="btn btn-gym w-100 fw-bold" style="background-color: var(--gf-pink, #f192b9); color: white; border: none; padding: 10px;" onclick="handleVerificarCodigo()">Verificar Código</button>
+                <button type="button" class="btn btn-gym w-100 fw-bold" style="background-color: var(--gf-pink, #f192b9); color: white; border: none; padding: 10px;" data-on-click="handleVerificarCodigo">Verificar Código</button>
             </div>
 
             <!-- Step 3 -->
@@ -74,7 +65,7 @@
                 </div>
                 <div id="reset-error" class="alert-message mb-3" ></div>
                 <div id="reset-success" class="alert-success mb-3" ></div>
-                <button type="button" class="btn btn-gym w-100 fw-bold" style="background-color: var(--gf-pink, #f192b9); color: white; border: none; padding: 10px;" onclick="handleResetPassword()">Cambiar Contraseña</button>
+                <button type="button" class="btn btn-gym w-100 fw-bold" style="background-color: var(--gf-pink, #f192b9); color: white; border: none; padding: 10px;" data-on-click="handleResetPassword">Cambiar Contraseña</button>
             </div>
 
             <div class="text-center mt-4">
@@ -83,23 +74,8 @@
         </div>
     </div>
     
-    <script src="/js/common.js?v=1791710000000"></script>
-<script src="/js/auth.js?v=1791559068718"></script>
-    <script>
-        // Funcionalidad básica para los inputs de OTP
-        const otpInputs = document.querySelectorAll('.otp-input');
-        otpInputs.forEach((input, index) => {
-            input.addEventListener('input', (e) => {
-                if(e.target.value.length === 1 && index < otpInputs.length - 1) {
-                    otpInputs[index + 1].focus();
-                }
-            });
-            input.addEventListener('keydown', (e) => {
-                if(e.key === 'Backspace' && !e.target.value && index > 0) {
-                    otpInputs[index - 1].focus();
-                }
-            });
-        });
-    </script>
+    <script src="/js/common.js?v=20261010"></script>
+<script src="/js/auth.js?v=20261010"></script>
+<script src="/js/recuperar.js?v=20261010"></script>
 </body>
 </html>

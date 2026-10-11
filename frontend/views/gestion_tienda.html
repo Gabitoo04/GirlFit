@@ -6,9 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-  <link href="/css/style-common.css" rel="stylesheet">
-  <link href="/css/style-dashboard.css?v=1791650000000" rel="stylesheet">
+  <link href="/css/style-common.css?v=20261010" rel="stylesheet">
+  <link href="/css/style-dashboard.css?v=20261010" rel="stylesheet">
   <link rel="icon" href="/img/favicon.png" type="image/png">
+  <script src="/js/tema.js?v=20261010"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body class="app-body">
@@ -17,12 +18,12 @@
   <!-- SIDEBAR (A rellenar dinímicamente) -->
   <!-- Sidebar -->
   <div class="sidebar"></div>
-  <script src="/js/menu.js?v=1791710000000"></script>
+  <script src="/js/menu.js?v=20261010"></script>
 
   <div class="content p-4 w-100">
     <div class="d-flex justify-content-between align-items-center mb-4">
       <div class="d-flex align-items-center gap-3">
-        <button class="btn btn-outline-secondary border-0" id="btn-toggle-sidebar" onclick="toggleSidebar()" style="font-size: 1.2rem; padding: 0.375rem 0.75rem;">
+        <button class="btn btn-outline-secondary border-0" id="btn-toggle-sidebar" data-on-click="toggleSidebar" style="font-size: 1.2rem; padding: 0.375rem 0.75rem;">
           <i class="fas fa-bars"></i>
         </button>
         <h2 class="fw-bold mb-0 text-dark"><i class="fas fa-store text-gf-pink me-2"></i> Gestión de Tienda (P&aacute;gina Web)</h2>
@@ -33,7 +34,7 @@
     <div class="table-container border-0 mb-4 p-3" style="border-radius: 10px;">
       <div class="card-body">
         
-        <form id="formConfigWeb" onsubmit="event.preventDefault(); guardarConfigWeb();">
+        <form id="formConfigWeb" data-on-submit="guardarConfiguracion" data-args='["$event"]' data-prevenir>
           
           <h5 class="fw-bold mb-3 text-gf-pink"><i class="fas fa-images me-2"></i> Logo Principal y Galería</h5>
             <p class="text-secondary mb-4">Sube un nuevo logo o selecciona uno guardado en tu galería para que sea el logotipo activo del sistema y de la página web.</p>
@@ -41,8 +42,8 @@
             <div class="row mb-4">
               <div class="col-md-12">
                 <div class="d-flex align-items-center mb-3">
-                  <input type="file" class="form-control me-2" id="inputLogo" accept="image/*" onchange="previewImagen(event)">
-                  <button class="btn btn-gym text-white text-nowrap fw-bold px-4" type="button" onclick="subirLogoALaGaleria()">Subir a Galería</button>
+                  <input type="file" class="form-control me-2" id="inputLogo" accept="image/*" data-on-change="previewImagen" data-args='["$event"]'>
+                  <button class="btn btn-gym text-white text-nowrap fw-bold px-4" type="button" data-on-click="subirLogoALaGaleria">Subir a Galería</button>
                 </div>
               </div>
             </div>
@@ -90,8 +91,8 @@
 <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1055;"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
-<script src="/js/common.js?v=1791710000000"></script>
-<script src="/js/gestion_tienda.js?v=1791690000000"></script>
+<script src="/js/common.js?v=20261010"></script>
+<script src="/js/gestion_tienda.js?v=20261010"></script>
 
 </body>
 </html>

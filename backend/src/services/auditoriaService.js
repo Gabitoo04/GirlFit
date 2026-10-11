@@ -131,7 +131,7 @@ async function listarPagos(f) {
 async function listarTransacciones(f = {}) {
   const cond = [], params = [];
   rangoFechas(f, 't.creado_en', cond, params);
-  if (['Aprobado', 'Rechazado', 'Reembolsado'].includes(f.estado)) { cond.push('t.estado = ?'); params.push(f.estado); }
+  if (['Aprobado', 'Rechazado', 'Reembolsado', 'Pendiente'].includes(f.estado)) { cond.push('t.estado = ?'); params.push(f.estado); }
   const [filas] = await pool.query(
     `SELECT t.id, t.creado_en, t.proveedor, t.modo_prueba, t.referencia, t.concepto, t.monto, t.metodo,
             t.tarjeta_marca, t.tarjeta_ultimos4, t.estado, t.codigo_respuesta, t.mensaje, t.reembolsado_en,

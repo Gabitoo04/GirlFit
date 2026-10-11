@@ -105,6 +105,17 @@ está en `INFORME_TECNICO_2026-10-09.md` y el uso de cada pantalla en `MANUAL_DE
 - **Índices** para pagos, asistencias, membresías, pedidos web y transacciones (migración `2026-10-09_indices.sql`).
 - **Paginación** en Clientes, Pagos y Membresías (25 por página) con búsqueda en el servidor sobre todos los registros.
 
+## 5e. Seguridad y pagos (10/10/2026)
+
+- **Content-Security-Policy** en el sistema interno: sin scripts ni `onclick` en línea (109 botones pasados a `data-on-click`); un HTML inyectado ya no se ejecuta. Prueba en el navegador que lo comprueba.
+- Corregidos de paso: guardar redes y contacto en **Gestión de Tienda** (llamaba a una función inexistente), el **buscador de Rutinas** (error de sintaxis) y la **nota de venta impresa** (datos sin escapar).
+- **Pagos en revisión de Mercado Pago:** ya no se cancelan; se registran solos cuando se aprueban (aviso/webhook o revisión cada 10 min) y la clienta recibe el correo. Migración `2026-10-10_pagos_pendientes.sql`.
+- **README.md** de instalación y `npm run crear-admin` (una base nueva no traía usuarios para entrar).
+- **Menú lateral con 3 modos** (botones al final del menú, se recuerda): *Fijo*, *Solo íconos* y *Oculto* (no ocupa espacio; aparece al acercar el mouse al borde izquierdo o con ☰). En celular sigue siendo el panel ☰.
+- **Página web:** paleta de colores nueva (contraste legible), inicio sin video, "Acceso personal" en el pie, pie corregido y política CSP propia compatible con Mercado Pago.
+- **Módulo Espacios** (*Página Web → Espacios*): nombre, descripción, ícono y hasta 6 fotos (se reducen al subirlas; la primera es la portada). La web los muestra con carrusel de fotos. Migración `2026-10-10_espacios.sql` (carga los 4 espacios que tenía la web).
+- Corregido: *Gestión de Tienda* no recordaba el modo del menú y *Asistencia Facial* no tenía el botón ☰ (la prueba del navegador ahora lo revisa en las 20 pantallas).
+
 ## 6. Base de datos — tablas y columnas nuevas
 
 | Tabla / columna | Para qué |
@@ -120,6 +131,7 @@ está en `INFORME_TECNICO_2026-10-09.md` y el uso de cada pantalla en `MANUAL_DE
 | `ventas.entrega`, `entregado_*`, `recordatorio_en` | Pedidos web para recoger. |
 | `membresias.precio_oferta/oferta_hasta`, `productos.precio_oferta/oferta_hasta` | Ofertas. |
 | `clientes_membresias.catalogo_id` | Vínculo de cada membresía vendida con el catálogo. |
+| `transacciones_pasarela.estado 'Pendiente'`, `pendiente_tipo/datos`, `resuelto_en` | Pagos en línea en revisión. |
 | *Eliminadas:* `log_ingresos`, columnas `two_factor_*` | Funciones abandonadas (login biométrico/2FA). |
 
 ## 7. Pendiente (fuera de esta versión)

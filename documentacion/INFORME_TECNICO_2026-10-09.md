@@ -44,7 +44,8 @@ Convenciones: archivos en camelCase (los modelos en PascalCase, convención de S
 - **Entrada de datos:** lista blanca de campos (`soloCampos`) y `utils/validar.js` (DNI, celular, correo, nombres). Las mismas reglas se aplican en el navegador con `data-validar` (`common.js`).
 - **Límite de intentos por IP:** login, recuperación de contraseña y API pública (`WEB_LIMITE_PAGOS`, `WEB_LIMITE_FALLOS`).
 - **HTML escapado** en todas las vistas (`escaparHTML`).
-- **Cabeceras de seguridad** (`helmet`): X-Frame-Options, nosniff, HSTS, Referrer-Policy y COOP compatible con Mercado Pago. Sin CSP porque las vistas usan scripts en línea (activarla exige moverlos a archivos `.js`).
+- **Cabeceras de seguridad** (`helmet`): X-Frame-Options, nosniff, HSTS, Referrer-Policy y COOP compatible con Mercado Pago.
+- **Content-Security-Policy** en el sistema interno (`app.js`): solo scripts propios y de los CDN, sin código en línea. Los botones usan `data-on-click="funcion"` + `data-args` (manejador central en `common.js`, `accionArgs()` en plantillas); aunque se colara HTML malicioso, el navegador no lo ejecuta. La página web (`paginaweb/`) tiene su propia política: permite Mercado Pago (SDK, campos seguros, huella antifraude) y los mapas, y bloquea los atributos de evento (`script-src-attr 'none'`); sus botones usan `data-web="accion"`.
 - **Registro de errores** (`utils/registroErrores.js`): errores inesperados del API y del proceso en `logs/errores-AAAA-MM-DD.log` (30 días, `LOG_DIR`/`LOG_DIAS`); nunca se registran contraseñas ni cuerpos de peticiones.
 - **Bitácora / Auditoría:** cada acción relevante guarda usuario, módulo, entidad, detalle antes/después e IP.
 
@@ -67,7 +68,7 @@ Decisión del negocio: el sistema interno cobra **solo presencial**; los cobros 
 - **Adaptadores** (`services/pasarela/`): `mercadopago.js` (Checkout API, `/v1/payments`, tarjeta con campos seguros `cardForm` y Yape con `mp.yape`) y `simulador.js` (tarjetas de prueba). Se elige con `PASARELA` en `.env`.
 - **Orquestación** (`pagoOnlineService.js`): cobrar → registrar (membresía/pago/venta) → si el registro falla, **reembolso automático**. Clave de idempotencia por intento (`X-Idempotency-Key` en Mercado Pago); reenviar un intento aprobado devuelve el mismo resultado.
 - **API pública** (`routes/publicoRoutes.js`, `services/webService.js`): planes, productos, sedes, entrenadoras, verificación de correo, inscripción, renovación (DNI + celular o correo registrados, mismo mensaje si no coincide para no revelar socias) y pedidos.
-- **Pagos pendientes** de Mercado Pago se cancelan (sin notificación automática todavía).
+- **Pagos en revisión** (`pagosPendientesService.js`): quedan *Pendiente* con los datos de la compra, sin registrar nada. Se resuelven con el aviso de Mercado Pago (`POST /api/publico/webhooks/mercadopago`, firma `x-signature` con `MP_WEBHOOK_SECRET`) o con la revisión automática cada 10 minutos. Siempre se consulta el estado a Mercado Pago: aprobado → se registra (si el precio cambió, se reembolsa); rechazado → Rechazado; sin resolver en `PAGO_PENDIENTE_HORAS` (48) → se cancela. Un pago aprobado que el sistema dio por rechazado se reembolsa solo.
 - **Anulación:** en *Pagos* reembolsa en la pasarela. **Auditoría → Verificar** compara monto y estado con la pasarela.
 - **Credenciales:** de **prueba** (`TEST-…`, aplicación de tipo *API de Pagos*). Nota: credenciales de una aplicación Checkout Pro/Orders o de un usuario `TESTUSER` sin activar devuelven *"Unauthorized use of live credentials"*.
 
@@ -105,8 +106,8 @@ Sin cambios de diseño respecto al informe del 08/10 (secciones 5 y 5b de `histo
 
 | Tipo | Cómo | Resultado |
 |---|---|---|
-| Automáticas | `npm test` (node:test) sobre `girlfit_test`, recreada desde `database.sql`; pasarela simulada y correo simulado | **101/101** |
-| En el navegador | `npm run test:e2e` (Edge o Chrome sin ventana con puppeteer-core, misma BD de prueba). Ruta del navegador: variable `NAVEGADOR` | **10/10**: 19 pantallas sin errores, paginación y búsqueda, menú por permisos, validaciones, vista celular, inscripción de menor, web (membresías, sedes, inscripción y tienda con verificación de correo y pago) |
+| Automáticas | `npm test` (node:test) sobre `girlfit_test`, recreada desde `database.sql`; pasarela simulada y correo simulado | **110/110** |
+| En el navegador | `npm run test:e2e` (Edge o Chrome sin ventana con puppeteer-core, misma BD de prueba). Ruta del navegador: variable `NAVEGADOR` | **11/11**: 19 pantallas sin errores ni botones rotos, CSP, paginación y búsqueda, menú por permisos, validaciones, vista celular, inscripción de menor, web (membresías, sedes, inscripción y tienda con verificación de correo y pago) |
 | Pasarela real | Sandbox de Mercado Pago: tarjeta aprobada/rechazada, Yape, verificación y reembolso | Correcto |
 
 Archivos de prueba: `backend/test/{acceso,auditoria,consentimiento,correos,dinero,mercadopago,negocio,ofertas,pasarela,sitio,validaciones}.test.js` y `backend/test/e2e/{sistema,web}.e2e.test.js`. Las pruebas usan permisos fijos para la Recepcionista, independientes de los configurados en el sistema real.
@@ -118,6 +119,6 @@ Ver `backend/.env.example`. Obligatorias: `DB_*`, `SESSION_SECRET`. Opcionales: 
 ## 12. Pendiente para producción
 
 1. **HTTPS** (obligatorio para la cámara fuera de `localhost` y para Mercado Pago en producción).
-2. Credenciales de **producción** de Mercado Pago y su **notificación automática** (webhook) para pagos que se aprueban después (p. ej. Yape).
+2. Credenciales de **producción** de Mercado Pago y registrar la URL del aviso (webhook) en su panel con `MP_WEBHOOK_SECRET` (requiere HTTPS público; mientras tanto la revisión cada 10 minutos cubre los pagos en revisión).
 3. **Licencia** de los modelos faciales o migración a YuNet + SFace.
 4. Multi-sede real (stock, caja y asistencias por sede) y comprobantes electrónicos SUNAT.

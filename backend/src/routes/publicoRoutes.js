@@ -17,6 +17,7 @@ router.get('/planes', web.planes);
 router.get('/productos', web.productos);
 router.get('/sedes', web.sedes);
 router.get('/entrenadoras', web.entrenadoras);
+router.get('/espacios', web.espacios);
 
 // Pasarela
 router.get('/pasarela/config', web.configPasarela);
@@ -31,5 +32,9 @@ router.post('/correo/verificar', limiteFallos, web.verificarCodigo);
 router.post('/inscripcion', limiteFallos, limitePagos, web.inscribir);
 router.post('/renovacion', limiteFallos, limitePagos, web.renovar);
 router.post('/pedido', limiteFallos, limitePagos, web.comprar);
+
+// Avisos de Mercado Pago (pagos que estaban en revisión). Solo dispara una consulta a Mercado Pago.
+const limiteAvisos = limitarSolicitudes({ max: 300, ventanaMs: 10 * 60 * 1000, mensaje: 'Demasiadas notificaciones.' });
+router.post('/webhooks/mercadopago', limiteAvisos, web.webhookMercadoPago);
 
 module.exports = router;

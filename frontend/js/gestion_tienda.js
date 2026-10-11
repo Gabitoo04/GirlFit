@@ -19,9 +19,9 @@ async function cargarGaleria() {
 
                 container.innerHTML = files.map(f => `
             <div class="card border p-2 text-center" style="width: 150px; position: relative;">
-                <button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1" onclick="eliminarLogo('${f}')" style="z-index: 10;"><i class="fas fa-trash"></i></button>
+                <button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1" data-on-click="eliminarLogo" data-args="${accionArgs(String(f))}" style="z-index: 10;"><i class="fas fa-trash"></i></button>
                 <img src="/img/logos/${f}" class="img-fluid rounded mb-2" style="max-height: 80px; object-fit: contain;">
-                <button type="button" class="btn btn-sm btn-outline-primary w-100 mt-auto" onclick="seleccionarLogo('${f}')">Usar como activo</button>
+                <button type="button" class="btn btn-sm btn-outline-primary w-100 mt-auto" data-on-click="seleccionarLogo" data-args="${accionArgs(String(f))}">Usar como activo</button>
             </div>
         `).join('');
     } catch (e) {

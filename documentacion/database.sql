@@ -303,6 +303,28 @@ CREATE TABLE `entrenadoras` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `espacios`
+--
+
+DROP TABLE IF EXISTS `espacios`;
+CREATE TABLE `espacios` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(120) NOT NULL,
+  `descripcion` varchar(500) DEFAULT NULL,
+  `icono` varchar(40) NOT NULL DEFAULT 'bi-stars' COMMENT 'Ícono de Bootstrap Icons si no hay fotos',
+  `fotos` mediumtext DEFAULT NULL,
+  `orden` smallint(6) NOT NULL DEFAULT 0,
+  `estado` enum('Activo','Inactivo','Eliminado') NOT NULL DEFAULT 'Activo',
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO `espacios` (`nombre`, `descripcion`, `icono`, `orden`) VALUES
+  ('Zona de pesas','Máquinas y peso libre para entrenamiento de fuerza.','bi-lightning-charge',1),
+  ('Zona cardio','Caminadoras, bicicletas y elípticas de última generación.','bi-heart-pulse',2),
+  ('Sala de clases grupales','Zumba, spinning, yoga y funcional en grupo.','bi-people',3),
+  ('Zona funcional','Espacio abierto para entrenamiento funcional y crossfit.','bi-activity',4);
+
+--
 -- Table structure for table `membresias`
 --
 
@@ -516,12 +538,15 @@ CREATE TABLE `transacciones_pasarela` (
   `metodo` enum('Tarjeta','Yape') NOT NULL,
   `tarjeta_marca` varchar(20) DEFAULT NULL,
   `tarjeta_ultimos4` char(4) DEFAULT NULL,
-  `estado` enum('Aprobado','Rechazado','Reembolsado') NOT NULL,
+  `estado` enum('Aprobado','Rechazado','Reembolsado','Pendiente') NOT NULL,
   `codigo_respuesta` varchar(50) DEFAULT NULL,
   `mensaje` varchar(255) DEFAULT NULL,
+  `pendiente_tipo` varchar(20) DEFAULT NULL COMMENT 'inscripcion | renovacion | pedido',
+  `pendiente_datos` text DEFAULT NULL COMMENT 'Datos para registrar la compra al aprobarse (se borran al resolverse)',
   `creado_por` int(11) DEFAULT NULL,
   `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
   `reembolsado_en` datetime DEFAULT NULL,
+  `resuelto_en` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_transacciones_idempotencia` (`clave_idempotencia`),
   KEY `idx_transacciones_pago` (`pago_id`),
@@ -529,6 +554,7 @@ CREATE TABLE `transacciones_pasarela` (
   KEY `fk_transacciones_cliente` (`cliente_id`),
   KEY `fk_transacciones_usuario` (`creado_por`),
   KEY `idx_transacciones_creado` (`creado_en`),
+  KEY `idx_transacciones_estado` (`estado`),
   CONSTRAINT `fk_transacciones_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_transacciones_pago` FOREIGN KEY (`pago_id`) REFERENCES `pagos` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_transacciones_usuario` FOREIGN KEY (`creado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
@@ -704,6 +730,7 @@ INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (16,'R
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (17,'Cierre de Caja','caja','fas fa-cash-register','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (18,'Sedes','sedes','fas fa-map-marker-alt','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (19,'Entrenadoras','entrenadoras','fas fa-user-tie','Activo');
+INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (20,'Espacios','espacios','fas fa-images','Activo');
 /*!40000 ALTER TABLE `opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -746,6 +773,7 @@ INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,16);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,17);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,18);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,19);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,20);
 /*!40000 ALTER TABLE `perfil_opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 

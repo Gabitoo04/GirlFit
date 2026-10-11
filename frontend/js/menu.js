@@ -16,7 +16,7 @@
       ['historial_ventas', 'fa-receipt', 'Historial Ventas'], ['caja', 'fa-cash-register', 'Cierre de Caja']]],
     ['Página Web', [
       ['gestion_tienda', 'fa-store', 'Gestión de Tienda'], ['sedes', 'fa-map-marker-alt', 'Sedes'],
-      ['entrenadoras', 'fa-user-tie', 'Entrenadoras']]],
+      ['entrenadoras', 'fa-user-tie', 'Entrenadoras'], ['espacios', 'fa-images', 'Espacios']]],
     ['Control', [['reportes', 'fa-chart-line', 'Reportes'], ['auditoria', 'fa-shield-alt', 'Auditoría']]],
     ['Sistema', [['usuarios', 'fa-users', 'Usuarios'], ['perfiles', 'fa-id-badge', 'Perfiles'], ['configuracion', 'fa-cog', 'Configuración']]]
   ];
@@ -34,7 +34,13 @@
       html += `<a href="${ruta}" class="${ruta === actual ? 'active' : ''}"><i class="fas ${icono} me-2"></i> ${texto}</a>`;
     }
   }
-  html += '<a href="#" onclick="handleLogout(); return false;"><i class="fas fa-sign-out-alt me-2"></i> Cerrar Sesión</a>';
+  html += '<a href="#" data-on-click="handleLogout" data-prevenir><i class="fas fa-sign-out-alt me-2"></i> Cerrar Sesión</a>';
+  // Modo del menú (escritorio): fijo, solo íconos u oculto (common.js -> cambiarModoMenu)
+  html += `<div class="menu-modos" role="group" aria-label="Modo del menú">
+      <button type="button" data-modo="fijo" data-on-click="cambiarModoMenu" data-args='["fijo"]' title="Menú fijo"><i class="fas fa-thumbtack"></i></button>
+      <button type="button" data-modo="iconos" data-on-click="cambiarModoMenu" data-args='["iconos"]' title="Solo íconos"><i class="fas fa-bars"></i></button>
+      <button type="button" data-modo="oculto" data-on-click="cambiarModoMenu" data-args='["oculto"]' title="Ocultar (aparece al acercar el mouse a la izquierda)"><i class="fas fa-eye-slash"></i></button>
+    </div>`;
   sidebar.innerHTML = html;
 
   // Mantener la posición del menú al cambiar de pantalla

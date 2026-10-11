@@ -1,5 +1,5 @@
 // =============================================
-// GIRL FIT - Sedes y Entrenadoras (se muestran en la página web)
+// GIRL FIT - Sedes, Entrenadoras y Espacios (se muestran en la página web)
 // =============================================
 // Reglas y validaciones; el acceso a datos está en repositories/sitioRepository.js
 const repo = require('../repositories/sitioRepository');
@@ -53,13 +53,16 @@ async function eliminarSede(id) {
   return s;
 }
 
+// Foto en base64 (PNG/JPG/WEBP) o ruta propia /img/...; nunca otra URL (evita contenido externo en la web)
+function validarFoto(foto) {
+  if (!/^data:image\/(png|jpe?g|webp);base64,/.test(foto) && !/^\/img\//.test(foto)) throw new AppError('La foto debe ser una imagen PNG, JPG o WEBP.');
+  if (foto.length > MAX_FOTO) throw new AppError('La foto es muy pesada (máximo 1.5 MB).');
+}
+
 // ---------- Entrenadoras ----------
 function datosEntrenadora(d) {
   const foto = d.foto === undefined ? undefined : (d.foto || null);
-  if (foto) {
-    if (!/^data:image\/(png|jpe?g|webp);base64,/.test(foto) && !/^\/img\//.test(foto)) throw new AppError('La foto debe ser una imagen PNG, JPG o WEBP.');
-    if (foto.length > MAX_FOTO) throw new AppError('La foto es muy pesada (máximo 1.5 MB).');
-  }
+  if (foto) validarFoto(foto);
   const datos = {
     nombre: validar.nombrePersona(d.nombre, { campo: 'El nombre' }),
     especialidad: validar.textoLibre(d.especialidad, { campo: 'La especialidad', obligatorio: true, max: 120 }),
@@ -94,4 +97,55 @@ async function eliminarEntrenadora(id) {
   return e;
 }
 
-module.exports = { listarSedes, guardarSede, eliminarSede, listarEntrenadoras, guardarEntrenadora, eliminarEntrenadora };
+// ---------- Espacios (zona de pesas, cardio...: con fotos) ----------
+const MAX_FOTOS_ESPACIO = 6;
+const ICONO = /^bi-[a-z0-9-]{1,36}$/; // Bootstrap Icons, se muestra si el espacio no tiene fotos
+
+function datosEspacio(d) {
+  const datos = {
+    nombre: validar.textoLibre(d.nombre, { campo: 'El nombre del espacio', obligatorio: true, max: 120 }),
+    descripcion: validar.textoLibre(d.descripcion, { campo: 'La descripción', max: 500 }),
+    icono: ICONO.test(String(d.icono || '')) ? d.icono : 'bi-stars',
+    orden: orden(d.orden),
+    estado: estado(d.estado)
+  };
+  if (d.fotos !== undefined) { // sin cambio si no se envía
+    if (!Array.isArray(d.fotos)) throw new AppError('Fotos inválidas.');
+    if (d.fotos.length > MAX_FOTOS_ESPACIO) throw new AppError(`Máximo ${MAX_FOTOS_ESPACIO} fotos por espacio.`);
+    d.fotos.forEach(f => validarFoto(String(f)));
+    datos.fotos = d.fotos.length ? JSON.stringify(d.fotos) : null;
+  }
+  return datos;
+}
+
+const conFotos = (e) => {
+  let fotos = [];
+  try { fotos = e.fotos ? JSON.parse(e.fotos) : []; } catch (err) { fotos = []; }
+  return { ...e, fotos: Array.isArray(fotos) ? fotos : [] };
+};
+
+async function listarEspacios({ publicas = false } = {}) {
+  const filas = (await repo.espacios.listar(publicas)).map(conFotos);
+  return publicas ? filas.map(({ estado: _e, orden: _o, ...resto }) => resto) : filas;
+}
+
+async function guardarEspacio(id, datos) {
+  const d = datosEspacio(datos);
+  if (id) {
+    if (!await repo.espacios.actualizar(id, d)) throw new AppError('Espacio no encontrado.', 404);
+    return { id: Number(id), nombre: d.nombre };
+  }
+  return { id: await repo.espacios.crear(d), nombre: d.nombre };
+}
+
+async function eliminarEspacio(id) {
+  const e = await repo.espacios.buscar(id);
+  if (!e) throw new AppError('Espacio no encontrado.', 404);
+  await repo.espacios.eliminar(id);
+  return e;
+}
+
+module.exports = {
+  listarSedes, guardarSede, eliminarSede, listarEntrenadoras, guardarEntrenadora, eliminarEntrenadora,
+  listarEspacios, guardarEspacio, eliminarEspacio
+};

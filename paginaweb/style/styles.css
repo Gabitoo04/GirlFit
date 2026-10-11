@@ -54,15 +54,6 @@ a{ text-decoration:none; }
   color:var(--pink-dark);
 }
 
-.btn-login-link{
-  background:none;
-  border:none;
-  color:var(--text-primary);
-  font-weight:600;
-  font-size:.95rem;
-  cursor:pointer;
-}
-.btn-login-link:hover{ color:var(--pink); }
 
 .btn-inscribete{
   background:linear-gradient(135deg,var(--pink),var(--pink-dark));
@@ -136,6 +127,10 @@ a{ text-decoration:none; }
 .social-row a:hover{ background-color:#fff; border-color:#fff; color:var(--pink-dark); }
 .footer-divider{ border-color:rgba(255,255,255,.3); margin:2.5rem 0 1.5rem; }
 .footer-copy{ color:rgba(255,255,255,.8); font-size:.85rem; text-align:center; margin:0; }
+/* Acceso del personal al sistema interno: discreto (las clientas no tienen cuenta) */
+.footer-staff{ text-align:center; margin:0 0 .5rem; }
+.footer-gf .footer-staff a{ display:inline-block; font-size:.78rem; color:rgba(255,255,255,.6); margin:0; }
+.footer-gf .footer-staff a:hover{ color:var(--yellow); }
 
 /* ===== Login / Registro (paginas propias) ===== */
 .auth-wrapper{
@@ -154,7 +149,7 @@ a{ text-decoration:none; }
   max-width:480px;
   width:100%;
   text-align:center;
-  box-shadow:0 20px 60px rgba(217,63,127,.18);
+  box-shadow:0 20px 60px rgba(173,85,119,.18);
 }
 .auth-brand{
   display:flex;

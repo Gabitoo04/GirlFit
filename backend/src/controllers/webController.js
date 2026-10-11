@@ -3,6 +3,7 @@ const web = require('../services/webService');
 const sitio = require('../services/sitioService');
 const pasarela = require('../services/pasarela');
 const verificacion = require('../services/verificacionCorreoService');
+const pendientes = require('../services/pagosPendientesService');
 
 const responder = (fn) => async (req, res, next) => { try { res.json(await fn(req, req.body || {})); } catch (e) { next(e); } };
 
@@ -11,6 +12,7 @@ module.exports = {
   productos: responder(() => web.productos()),
   sedes: responder(() => sitio.listarSedes({ publicas: true })),
   entrenadoras: responder(() => sitio.listarEntrenadoras({ publicas: true })),
+  espacios: responder(() => sitio.listarEspacios({ publicas: true })),
 
   configPasarela: responder(() => pasarela.configPublica()),
   tokenizar: responder((req, body) => pasarela.tokenizar(body)),
@@ -21,5 +23,8 @@ module.exports = {
 
   inscribir: responder((req, body) => web.inscribir(body, req.ip)),
   renovar: responder((req, body) => web.renovar(body)),
-  comprar: responder((req, body) => web.comprar(body))
+  comprar: responder((req, body) => web.comprar(body)),
+
+  // Aviso de Mercado Pago: si algo falla responde 500 y Mercado Pago lo reintenta más tarde
+  webhookMercadoPago: responder((req, body) => pendientes.notificacionMercadoPago({ query: req.query, body, headers: req.headers }))
 };

@@ -205,6 +205,9 @@ describe('Tienda web', () => {
     assert.equal((await web.post('/api/publico/pedido', { ...d, verificacion: await verificar(d.correo), carrito: [{ id: producto.id, cantidad: p.stock + 1 }], token: await token(), clave: k })).status, 400);
     assert.equal((await transacciones(k)).length, 0);
     assert.equal((await web.post('/api/publico/pedido', { ...d, carrito: [], token: 'x', clave: clave() })).status, 400);
+    // Carrito mal armado (sin id de producto): error claro, no un error interno
+    const otro = `malarmado${Date.now()}@gmail.com`;
+    assert.equal((await web.post('/api/publico/pedido', { ...d, correo: otro, verificacion: await verificar(otro), carrito: [{ producto_id: producto.id, cantidad: 1 }], token: 'x', clave: clave() })).status, 400);
   });
 
   it('anular un pedido web devuelve el stock y reembolsa', async () => {

@@ -1,4 +1,4 @@
-// Sedes y Entrenadoras (permisos: opciones "sedes" y "entrenadoras" en Perfiles)
+// Sedes, Entrenadoras y Espacios (permisos: opciones "sedes", "entrenadoras" y "espacios" en Perfiles)
 const express = require('express');
 const router = express.Router();
 const { requireOpcion } = require('../middlewares/authMiddleware');
@@ -15,5 +15,11 @@ router.get('/entrenadoras', requireOpcion('entrenadoras'), sitio.listarEntrenado
 router.post('/entrenadoras', requireOpcion('entrenadoras'), sitio.crearEntrenadora);
 router.put('/entrenadoras/:id', requireOpcion('entrenadoras'), sitio.editarEntrenadora);
 router.delete('/entrenadoras/:id', requireOpcion('entrenadoras'), sitio.eliminarEntrenadora);
+
+// Espacios (con fotos)
+router.get('/espacios', requireOpcion('espacios'), sitio.listarEspacios);
+router.post('/espacios', requireOpcion('espacios'), sitio.crearEspacio);
+router.put('/espacios/:id', requireOpcion('espacios'), sitio.editarEspacio);
+router.delete('/espacios/:id', requireOpcion('espacios'), sitio.eliminarEspacio);
 
 module.exports = router;

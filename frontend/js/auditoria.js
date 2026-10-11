@@ -13,7 +13,7 @@ const COLOR_ACCION = {
   CREACION: 'bg-success', MODIFICACION: 'bg-primary', ELIMINACION: 'bg-danger', ANULACION: 'bg-danger',
   VENTA_TIENDA: 'bg-success', RECUPERACION: 'bg-warning text-dark', PAGO_EN_LINEA: 'bg-dark', CONGELAMIENTO: 'bg-info text-dark', CONSENTIMIENTO: 'bg-primary'
 };
-const COLOR_TX = { Aprobado: 'bg-success', Rechazado: 'bg-danger', Reembolsado: 'bg-warning text-dark' };
+const COLOR_TX = { Aprobado: 'bg-success', Rechazado: 'bg-danger', Reembolsado: 'bg-warning text-dark', Pendiente: 'bg-info text-dark' };
 const COLOR_ESTADO = { Pagado: 'bg-success', Pendiente: 'bg-warning text-dark', Anulado: 'bg-danger' };
 
 const fechaHora = (f) => f ? new Date(f).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
@@ -59,7 +59,7 @@ async function cargarActividad() {
           <td><span class="badge ${COLOR_ACCION[a.accion] || 'bg-secondary'}">${escaparHTML(a.accion)}</span></td>
           <td>${escaparHTML(a.descripcion)}</td>
           <td class="small text-muted">${escaparHTML(a.ip || '-')}</td>
-          <td>${a.detalle ? `<button class="btn btn-outline-secondary btn-sm aud-detalle-btn" onclick="verDetalle(${i})"><i class="fas fa-eye"></i> Detalle</button>` : ''}</td>
+          <td>${a.detalle ? `<button class="btn btn-outline-secondary btn-sm aud-detalle-btn" data-on-click="verDetalle" data-args="${accionArgs(i)}"><i class="fas fa-eye"></i> Detalle</button>` : ''}</td>
         </tr>`).join('');
     const desde = d.total === 0 ? 0 : (d.pagina - 1) * d.porPagina + 1;
     const hasta = Math.min(d.pagina * d.porPagina, d.total);
@@ -162,7 +162,7 @@ async function cargarPagos() {
           <td>${escaparHTML(p.tipo)}</td>
           <td>${escaparHTML(p.concepto)}</td>
           <td>${escaparHTML(p.metodo_pago || '-')}${p.canal === 'En línea'
-            ? ` <span class="badge bg-dark">En línea</span><div><button class="btn btn-link btn-sm p-0" onclick="verificarPago(${Number(p.id)})"><i class="fas fa-check-double"></i> Verificar</button></div>` : ''}</td>
+            ? ` <span class="badge bg-dark">En línea</span><div><button class="btn btn-link btn-sm p-0" data-on-click="verificarPago" data-args="${accionArgs(Number(p.id))}"><i class="fas fa-check-double"></i> Verificar</button></div>` : ''}</td>
           <td class="text-end fw-bold" ${p.estado === 'Anulado' ? 'style="text-decoration: line-through;"' : ''}>${soles(p.monto)}</td>
           <td><span class="badge ${COLOR_ESTADO[p.estado] || 'bg-secondary'}">${escaparHTML(p.estado)}</span></td>
           <td>${p.registrado_por ? escaparHTML(p.registrado_por) : '<span class="text-muted small">Sin registro</span>'}</td>

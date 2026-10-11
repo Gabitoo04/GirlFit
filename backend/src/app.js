@@ -7,14 +7,59 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Cabeceras de seguridad estándar (clickjacking, rastreo de tipos, referer, etc.).
-// Sin Content-Security-Policy: las vistas usan scripts en línea y onclick; activarla exige moverlos a archivos .js.
 // COOP permite ventanas emergentes (validación bancaria de Mercado Pago).
-app.use(require('helmet')({
-  contentSecurityPolicy: false,
+const helmet = require('helmet');
+app.use(helmet({
+  contentSecurityPolicy: false, // se aplica abajo, distinta para el sistema y para la página web
   crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   crossOriginResourcePolicy: { policy: 'same-site' },
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' } // Mercado Pago valida el origen del pago
 }));
+
+// Content-Security-Policy del sistema interno: solo scripts propios y de los CDN usados, sin código en
+// línea (ni <script> ni onclick): aunque alguien lograra inyectar HTML, el navegador no lo ejecuta.
+// Los botones usan data-on-click (ver common.js). Estilos en línea permitidos (SweetAlert2 y Bootstrap los usan).
+const CDN = ['https://cdn.jsdelivr.net', 'https://cdnjs.cloudflare.com'];
+const cspSistema = helmet.contentSecurityPolicy({
+  useDefaults: false,
+  directives: {
+    defaultSrc: ["'self'"],
+    scriptSrc: ["'self'", ...CDN],
+    scriptSrcAttr: ["'none'"],
+    styleSrc: ["'self'", "'unsafe-inline'", ...CDN, 'https://fonts.googleapis.com'],
+    fontSrc: ["'self'", 'data:', ...CDN, 'https://fonts.gstatic.com'],
+    imgSrc: ["'self'", 'data:', 'blob:'],
+    connectSrc: ["'self'"], // incluye el WebSocket de asistencia facial (mismo servidor)
+    mediaSrc: ["'self'", 'blob:'],
+    objectSrc: ["'none'"],
+    baseUri: ["'self'"],
+    formAction: ["'self'"],
+    frameAncestors: ["'self'"]
+  }
+});
+// Página web pública: lo mismo, más Mercado Pago (SDK, campos seguros en iframes y su API) y los mapas de Locales.
+// El SDK de Mercado Pago inserta un <script> en línea distinto en cada carga (no sirve un hash): se permiten
+// <script> en línea, pero NO los atributos de evento (script-src-attr 'none'), que es por donde entra un HTML
+// inyectado con innerHTML (un <script> insertado así nunca se ejecuta).
+const MP = ['https://*.mercadopago.com', 'https://*.mercadolibre.com', 'https://*.mercadolivre.com', 'https://*.mlstatic.com']; // mercadolivre: huella antifraude
+const cspWeb = helmet.contentSecurityPolicy({
+  useDefaults: false,
+  directives: {
+    defaultSrc: ["'self'"],
+    scriptSrc: ["'self'", "'unsafe-inline'", ...CDN, ...MP],
+    scriptSrcAttr: ["'none'"],
+    styleSrc: ["'self'", "'unsafe-inline'", ...CDN, 'https://fonts.googleapis.com'],
+    fontSrc: ["'self'", 'data:', ...CDN, 'https://fonts.gstatic.com', ...MP],
+    imgSrc: ["'self'", 'data:', 'blob:', ...CDN, 'https://*.tile.openstreetmap.org', ...MP],
+    connectSrc: ["'self'", ...MP],
+    frameSrc: [...MP],
+    objectSrc: ["'none'"],
+    baseUri: ["'self'"],
+    formAction: ["'self'"],
+    frameAncestors: ["'self'"]
+  }
+});
+app.use((req, res, next) => (req.path.startsWith('/paginaweb') ? cspWeb : cspSistema)(req, res, next));
 
 // 10 MB: las fotos de productos ya llegan reducidas (~150 KB); 200 MB permitía saturar el servidor
 app.use(express.json({ limit: "10mb" }));

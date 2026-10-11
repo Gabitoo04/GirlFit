@@ -32,7 +32,7 @@ function renderizarArmador() {
             m.ejercicios.forEach(e => {
                 ejerHtml += `<li class="list-group-item d-flex justify-content-between align-items-center bg-transparent text-dark border">
                     <span><i class="fas fa-play text-gym me-2"></i> ${e}</span>
-                    <button type="button" class="btn btn-sm text-danger" onclick="eliminarEjercicio(${dia.diaSemana}, '${m.nombre}', '${e}')"><i class="fas fa-times"></i></button>
+                    <button type="button" class="btn btn-sm text-danger" data-on-click="eliminarEjercicio" data-args="${accionArgs(dia.diaSemana, String(m.nombre), String(e))}"><i class="fas fa-times"></i></button>
                 </li>`;
             });
         });
@@ -49,7 +49,7 @@ function renderizarArmador() {
                 <div class="accordion-body">
                     ${ejerHtml}
                     <div class="mt-3 text-end">
-                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="eliminarDia(${dia.diaSemana})">Eliminar Día</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" data-on-click="eliminarDia" data-args="${accionArgs(dia.diaSemana)}">Eliminar Día</button>
                     </div>
                 </div>
             </div>
@@ -74,7 +74,7 @@ function abrirSelectorPlantillas() {
                     <h5 class="card-title fw-bold" style="color: var(--gf-pink);">${escaparHTML(p.nombre)}</h5>
                     <h6 class="card-subtitle mb-2 text-warning">${p.nivel}</h6>
                     <p class="card-text small">${p.resumen}</p>
-                    <button type="button" class="btn btn-sm btn-gym w-100" onclick="aplicarPlantilla('${p.id}')">Usar esta Plantilla</button>
+                    <button type="button" class="btn btn-sm btn-gym w-100" data-on-click="aplicarPlantilla" data-args="${accionArgs(String(p.id))}">Usar esta Plantilla</button>
                 </div>
             </div>
         </div>`;
@@ -305,8 +305,8 @@ async function cargarRutinas() {
                         </div>
                     </div>
                     <div class="card-footer bg-white border-top pt-2 pb-3 d-flex gap-2">
-                        <button class="btn btn-sm btn-outline-primary flex-grow-1" onclick="editarRutina(${r.id})"><i class="fas fa-edit me-1"></i> Editar</button>
-                        <button class="btn btn-sm btn-outline-danger" onclick="eliminarRutina(${r.id})"><i class="fas fa-trash"></i></button>
+                        <button class="btn btn-sm btn-outline-primary flex-grow-1" data-on-click="editarRutina" data-args="${accionArgs(r.id)}"><i class="fas fa-edit me-1"></i> Editar</button>
+                        <button class="btn btn-sm btn-outline-danger" data-on-click="eliminarRutina" data-args="${accionArgs(r.id)}"><i class="fas fa-trash"></i></button>
                     </div>
                 </div>
             </div>`;
@@ -329,7 +329,7 @@ function renderizarPlantillasSidebar() {
                 <h6 class="fw-bold mb-1 text-truncate" style="color: var(--gf-pink); font-size: 0.85rem;" title="${escaparHTML(p.nombre)}">${escaparHTML(p.nombre)}</h6>
                 <div class="d-flex justify-content-between align-items-center">
                     <span class="badge bg-secondary" style="font-size: 0.65rem;">${p.nivel}</span>
-                    <button class="btn btn-sm btn-gym p-1 px-2" style="font-size: 0.7rem;" onclick="aplicarPlantilla('${p.id}')">Usar</button>
+                    <button class="btn btn-sm btn-gym p-1 px-2" style="font-size: 0.7rem;" data-on-click="aplicarPlantilla" data-args="${accionArgs(String(p.id))}">Usar</button>
                 </div>
             </div>
         </div>

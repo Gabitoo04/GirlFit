@@ -67,11 +67,11 @@ async function cargarPerfiles() {
         <td>${escaparHTML(item.descripcion || '-')}</td>
         <td><span class="badge bg-info">${countOpciones} Accesos</span></td>
         <td>
-          <button class="btn btn-sm btn-outline-warning" title="Permisos" onclick="abrirModalPermisos(${item.id})"><i class="fas fa-key"></i></button>
-          <button class="btn btn-sm btn-outline-primary" title="Editar" onclick="editarPerfil(${item.id})"><i class="fas fa-edit"></i></button>
+          <button class="btn btn-sm btn-outline-warning" title="Permisos" data-on-click="abrirModalPermisos" data-args="${accionArgs(item.id)}"><i class="fas fa-key"></i></button>
+          <button class="btn btn-sm btn-outline-primary" title="Editar" data-on-click="editarPerfil" data-args="${accionArgs(item.id)}"><i class="fas fa-edit"></i></button>
           ${item.nombre === 'Admin'
             ? `<button class="btn btn-sm btn-outline-secondary" title="El perfil Admin no puede eliminarse" disabled><i class="fas fa-lock"></i></button>`
-            : `<button class="btn btn-sm btn-outline-danger" title="Eliminar" onclick="eliminarPerfil(${item.id})"><i class="fas fa-trash"></i></button>`
+            : `<button class="btn btn-sm btn-outline-danger" title="Eliminar" data-on-click="eliminarPerfil" data-args="${accionArgs(item.id)}"><i class="fas fa-trash"></i></button>`
           }
         </td>
       </tr>`;

@@ -68,10 +68,17 @@ async function cadaHora() {
   await recordarPedidosSinRecoger();
 }
 
+// Pagos en línea en revisión: respaldo del aviso de Mercado Pago (que necesita una URL pública con HTTPS)
+const DIEZ_MINUTOS = 10 * 60 * 1000;
+async function revisarPagosPendientes() {
+  try { return await require('./pagosPendientesService').revisarPendientes(); } catch (e) { console.error('[tareas] Error al revisar pagos pendientes:', e.message); return 0; }
+}
+
 function iniciarTareas() {
   cadaHora();
-  const t = setInterval(cadaHora, UNA_HORA);
-  t.unref(); // no impide que el proceso termine
+  revisarPagosPendientes();
+  setInterval(cadaHora, UNA_HORA).unref(); // no impide que el proceso termine
+  setInterval(revisarPagosPendientes, DIEZ_MINUTOS).unref();
 }
 
 module.exports = { iniciarTareas, marcarMembresiasVencidas, cerrarCongelamientosTerminados, limpiarCodigosRecuperacion, recordarPedidosSinRecoger };

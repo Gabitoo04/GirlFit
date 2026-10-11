@@ -33,37 +33,8 @@ document.addEventListener('DOMContentLoaded', function () {
   }).catch(e => console.log('Error cargando redes sociales.'));
 
 
-  const espacios = [
-    { nombre: "Zona de pesas", icono: "bi-lightning-charge", desc: "M\u00E1quinas y peso libre para entrenamiento de fuerza." },
-    { nombre: "Zona cardio", icono: "bi-heart-pulse", desc: "Caminadoras, bicicletas y el\u00EDpticas de última generación." },
-    { nombre: "Sala de clases grupales", icono: "bi-people", desc: "Zumba, spinning, yoga y funcional en grupo." },
-    { nombre: "Zona funcional", icono: "bi-activity", desc: "Espacio abierto para entrenamiento funcional y crossfit." },
-  ];
-
-  // Entrenadoras y sedes se administran en el sistema (módulos Entrenadoras y Sedes)
-
-
+  // Espacios, entrenadoras y sedes se administran en el sistema (módulos Espacios, Entrenadoras y Sedes).
   // Los planes se cargan del sistema (membresías activas) en compras.js
-
-
-
-  /* ============ RENDER: Espacios (solo si existe el contenedor en la página) ============ */
-  const espaciosGrid = document.getElementById('espaciosGrid');
-  if (espaciosGrid) {
-    espaciosGrid.innerHTML = espacios.map(function (e) {
-      return `
-        <div class="col-md-6 col-lg-3">
-          <div class="espacio-card">
-            <div class="espacio-thumb"><i class="bi ${e.icono}"></i></div>
-            <div class="espacio-body">
-              <h5>${e.nombre}</h5>
-              <p>${e.desc}</p>
-            </div>
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
 
   /* ============ RENDER: Entrenadoras (desde el sistema) ============ */
   const esc = function (t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -86,6 +57,41 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>`;
       }).join('');
     }).catch(function () { entrenadorasGrid.innerHTML = '<p class="text-center text-muted">No se pudo cargar el equipo.</p>'; });
+  }
+
+  /* ============ RENDER: Espacios (desde el sistema, con fotos) ============ */
+  // Una foto: imagen fija. Varias: carrusel de Bootstrap. Sin fotos: el ícono elegido en el sistema.
+  function fotosEspacio(e) {
+    if (!e.fotos || !e.fotos.length) return `<div class="espacio-thumb"><i class="bi ${esc(e.icono || 'bi-stars')}"></i></div>`;
+    if (e.fotos.length === 1) return `<img class="espacio-foto" src="${esc(e.fotos[0])}" alt="${esc(e.nombre)}" loading="lazy">`;
+    const id = 'carrusel-espacio-' + Number(e.id);
+    return `
+      <div id="${id}" class="carousel slide" data-bs-ride="false">
+        <div class="carousel-inner">
+          ${e.fotos.map(function (f, i) { return `<div class="carousel-item${i === 0 ? ' active' : ''}"><img class="espacio-foto" src="${esc(f)}" alt="${esc(e.nombre)} ${i + 1}" loading="lazy"></div>`; }).join('')}
+        </div>
+        <button class="carousel-control-prev" type="button" data-bs-target="#${id}" data-bs-slide="prev"><span class="carousel-control-prev-icon"></span><span class="visually-hidden">Anterior</span></button>
+        <button class="carousel-control-next" type="button" data-bs-target="#${id}" data-bs-slide="next"><span class="carousel-control-next-icon"></span><span class="visually-hidden">Siguiente</span></button>
+        <span class="espacio-contador"><i class="bi bi-images"></i> ${e.fotos.length}</span>
+      </div>`;
+  }
+  const espaciosGrid = document.getElementById('espaciosGrid');
+  if (espaciosGrid) {
+    fetch('/api/publico/espacios').then(function (r) { return r.json(); }).then(function (lista) {
+      if (!Array.isArray(lista) || !lista.length) { espaciosGrid.innerHTML = '<p class="text-center text-muted">Pronto mostraremos nuestros espacios.</p>'; return; }
+      espaciosGrid.innerHTML = lista.map(function (e) {
+        return `
+        <div class="col-md-6 col-lg-3">
+          <div class="espacio-card">
+            ${fotosEspacio(e)}
+            <div class="espacio-body">
+              <h5>${esc(e.nombre)}</h5>
+              <p>${esc(e.descripcion || '')}</p>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }).catch(function () { espaciosGrid.innerHTML = '<p class="text-center text-muted">No se pudieron cargar los espacios.</p>'; });
   }
 
   /* ============ RENDER: Locales + mapa GPS ============ */

@@ -67,10 +67,10 @@ function pintarPagos(data) {
         <td>${escaparHTML(p.comprobante || "-")}</td>
         <td>${fecha}</td>
         <td class="admin-action-col text-end">
-            <button class="btn btn-sm btn-outline-info" title="Imprimir Nota de Venta" onclick="imprimirComprobante(${p.id})"><i class="fas fa-file-invoice"></i></button>
+            <button class="btn btn-sm btn-outline-info" title="Imprimir Nota de Venta" data-on-click="imprimirComprobante" data-args="${accionArgs(p.id)}"><i class="fas fa-file-invoice"></i></button>
             ${anulado ? '' : `
-            <button class="btn btn-sm btn-outline-primary" title="Editar" onclick="editarPago(${p.id})"><i class="fas fa-edit"></i></button>
-            <button class="btn btn-sm btn-outline-danger" title="Anular (no se borra: queda en el historial)" onclick="anularPago(${p.id})"><i class="fas fa-ban"></i></button>`}
+            <button class="btn btn-sm btn-outline-primary" title="Editar" data-on-click="editarPago" data-args="${accionArgs(p.id)}"><i class="fas fa-edit"></i></button>
+            <button class="btn btn-sm btn-outline-danger" title="Anular (no se borra: queda en el historial)" data-on-click="anularPago" data-args="${accionArgs(p.id)}"><i class="fas fa-ban"></i></button>`}
           </td>
       </tr>`;
     }).join('');
@@ -255,9 +255,9 @@ window.imprimirComprobante = async function(id) {
       <body>
         <div class="receipt">
           <div class="header">
-            <img src="${window.location.origin}${logoUrl}" class="logo" alt="Logo" onerror="this.style.display='none'">
+            <img src="${window.location.origin}${escaparHTML(logoUrl)}" class="logo" alt="Logo">
             <p class="title">Nota de Venta</p>
-            <p class="subtitle">N° ${p.comprobante ? p.comprobante : 'GF-000' + p.id}</p>
+            <p class="subtitle">N° ${escaparHTML(p.comprobante ? p.comprobante : 'GF-000' + p.id)}</p>
           </div>
           
           <div class="row">
@@ -266,20 +266,20 @@ window.imprimirComprobante = async function(id) {
           </div>
           <div class="row">
             <span class="label">Cliente:</span>
-            <span class="value">${(p.Cliente ? p.Cliente.nombre : (p.cliente_nombre || 'Desconocido'))}</span>
+            <span class="value">${escaparHTML(p.Cliente ? p.Cliente.nombre : (p.cliente_nombre || 'Desconocido'))}</span>
           </div>
           <div class="row">
             <span class="label">Concepto:</span>
-            <span class="value">${p.concepto}</span>
+            <span class="value">${escaparHTML(p.concepto)}</span>
           </div>
           <div class="row">
             <span class="label">Método:</span>
-            <span class="value">${p.metodo_pago}</span>
+            <span class="value">${escaparHTML(p.metodo_pago)}</span>
           </div>
           <div class="row">
             <span class="label">Estado:</span>
             <span class="value">
-              <span class="badge ${p.estado === 'Pagado' ? 'badge-success' : 'badge-warning'}">${p.estado}</span>
+              <span class="badge ${p.estado === 'Pagado' ? 'badge-success' : 'badge-warning'}">${escaparHTML(p.estado)}</span>
             </span>
           </div>
           
@@ -292,13 +292,14 @@ window.imprimirComprobante = async function(id) {
             <p>¡Gracias por tu preferencia!</p>
           </div>
         </div>
-        <script>
-          setTimeout(() => { window.print(); window.close(); }, 500);
-        </script>
       </body>
     </html>
   `);
   ventana.document.close();
+  // Sin <script> ni onerror dentro de la ventana: la política CSP del sistema también rige ahí
+  const logo = ventana.document.querySelector('.logo');
+  if (logo) logo.addEventListener('error', () => { logo.style.display = 'none'; });
+  setTimeout(() => { ventana.print(); ventana.close(); }, 500);
 };
 
 // =============================================

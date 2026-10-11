@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const nav = require('./navegador');
 
 const PANTALLAS = ['dashboard', 'inscripcion', 'clientes', 'membresias', 'asistencia_live', 'asistencias', 'rutinas',
-  'pagos', 'productos', 'historial_ventas', 'caja', 'gestion_tienda', 'sedes', 'entrenadoras', 'reportes', 'auditoria',
+  'pagos', 'productos', 'historial_ventas', 'caja', 'gestion_tienda', 'sedes', 'entrenadoras', 'espacios', 'reportes', 'auditoria',
   'usuarios', 'perfiles', 'configuracion'];
 
 let e;
@@ -13,18 +13,76 @@ before(async () => { e = await nav.preparar(); });
 after(() => nav.cerrar(e));
 
 describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No se encontró Edge ni Chrome (variable NAVEGADOR)' }, () => {
-  it('las 19 pantallas cargan sin errores de JavaScript ni respuestas de error', async () => {
+  it(`las ${PANTALLAS.length} pantallas cargan sin errores, con el botón ☰ y respetando el modo del menú`, async () => {
     const page = await nav.pagina(e);
     const errores = [];
     page.on('response', r => { if (r.status() >= 400 && r.url().startsWith(e.base) && !r.url().includes('/api/consultas/dni')) errores.push(`${r.status()} ${r.url().replace(e.base, '')}`); });
     await nav.login(page, e.base);
+    await page.evaluate(() => localStorage.setItem('girlfit_menu_modo', 'iconos')); // cada pantalla debe respetarlo (tema.js)
+    const accionesRotas = [];
     for (const p of PANTALLAS) {
       await page.goto(`${e.base}/${p}`, { waitUntil: 'networkidle2' });
       await nav.esperar(400);
       assert.ok(page.url().endsWith('/' + p), `${p}: redirigió a ${page.url()}`);
+      assert.ok(await page.$('#btn-toggle-sidebar'), `${p}: falta el botón ☰`);
+      assert.equal(await page.$eval('.sidebar', s => Math.round(s.getBoundingClientRect().width)), 80, `${p}: no respeta el modo "solo íconos"`);
+      // Cada botón data-on-* debe apuntar a una función que exista (antes un onclick roto fallaba en silencio)
+      const rotas = await page.evaluate(() => [...document.querySelectorAll('[data-on-click],[data-on-change],[data-on-input],[data-on-submit]')]
+        .flatMap(el => ['click', 'change', 'input', 'submit'].map(t => el.getAttribute('data-on-' + t)).filter(Boolean))
+        .filter(n => typeof n.split('.').reduce((o, k) => (o == null ? undefined : o[k]), window) !== 'function'));
+      accionesRotas.push(...rotas.map(n => `${p}: ${n}`));
     }
+    assert.deepEqual(accionesRotas, [], 'botones que llaman a funciones inexistentes');
+    await page.evaluate(() => localStorage.removeItem('girlfit_menu_modo'));
     assert.deepEqual(page.erroresJS, [], 'errores de JavaScript');
     assert.deepEqual(errores, [], 'respuestas con error');
+    await page.cerrar();
+  });
+
+  it('política CSP: el código inyectado no se ejecuta y los botones siguen funcionando', async () => {
+    const page = await nav.pagina(e);
+    await nav.login(page, e.base);
+    const resp = await page.goto(e.base + '/dashboard', { waitUntil: 'networkidle2' });
+    assert.match(resp.headers()['content-security-policy'] || '', /script-src 'self'/);
+    // Simula un dato malicioso que llegara a la pantalla sin escapar: el navegador no ejecuta el atributo
+    await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<img src="/no-existe.png" onerror="window.__xss = 1">'; document.body.appendChild(d); });
+    await nav.esperar(600);
+    assert.equal(await page.evaluate(() => window.__xss), undefined, 'el onerror inyectado no corre');
+    page.erroresJS.length = 0; // esa violación era la esperada
+    await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.click('.card-enlace[data-args=\'["clientes"]\']')]);
+    assert.ok(page.url().endsWith('/clientes'), 'la tarjeta del dashboard navega');
+    await page.goto(e.base + '/rutinas', { waitUntil: 'networkidle2' });
+    await page.type('#buscador-rutinas', 'zzz'); await nav.esperar(300); // antes fallaba por un \' en el oninput
+    assert.deepEqual(page.erroresJS, []);
+    const web = await page.goto(e.base + '/paginaweb/pages/index.html', { waitUntil: 'domcontentloaded' });
+    assert.match(web.headers()['content-security-policy'] || '', /mercadopago/, 'la web pública tiene su propia política (permite Mercado Pago)');
+    await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<img src="/no-existe.png" onerror="window.__xss = 1">'; document.body.appendChild(d); });
+    await nav.esperar(600);
+    assert.equal(await page.evaluate(() => window.__xss), undefined, 'en la web tampoco corre un onerror inyectado');
+    await page.cerrar();
+  });
+
+  it('menú lateral: fijo, solo íconos y oculto (aparece al acercar el mouse a la izquierda)', async () => {
+    const page = await nav.pagina(e);
+    await nav.login(page, e.base);
+    await page.goto(e.base + '/clientes', { waitUntil: 'networkidle2' });
+    const caja = () => page.$eval('.sidebar', s => { const r = s.getBoundingClientRect(); return { izq: Math.round(r.left), der: Math.round(r.right), ancho: Math.round(r.width) }; });
+    assert.equal((await caja()).ancho, 260, 'fijo por defecto');
+    await page.click('.menu-modos [data-modo="iconos"]'); await nav.esperar(400);
+    assert.equal((await caja()).ancho, 80, 'solo íconos');
+    await page.click('.menu-modos [data-modo="oculto"]'); await nav.esperar(400);
+    assert.ok((await caja()).der <= 0, 'oculto');
+    assert.ok(await page.$eval('.content', c => c.getBoundingClientRect().left) < 20, 'el contenido usa todo el ancho');
+    await page.mouse.move(600, 400); await page.mouse.move(4, 400, { steps: 8 }); await nav.esperar(500);
+    assert.equal((await caja()).izq, 0, 'aparece al acercar el mouse al borde');
+    await page.mouse.move(900, 400, { steps: 8 }); await nav.esperar(800);
+    assert.ok((await caja()).der <= 0, 'se esconde al alejarse');
+    await page.reload({ waitUntil: 'networkidle2' });
+    assert.ok((await caja()).der <= 0, 'el modo se recuerda al cambiar de pantalla');
+    await page.click('#btn-toggle-sidebar'); await nav.esperar(400);
+    assert.equal((await caja()).izq, 0, '☰ lo muestra en modo oculto');
+    await page.evaluate(() => cambiarModoMenu('fijo'));
+    assert.deepEqual(page.erroresJS, []);
     await page.cerrar();
   });
 
@@ -102,7 +160,7 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     await page.$eval('#fecha_nacimiento', (x, v) => { x.value = v; x.dispatchEvent(new Event('change')); }, `${anio}-03-10`);
     await page.click('#consentimiento_biometrico'); await nav.esperar(300);
     assert.ok(await page.$eval('#bloque-apoderado', x => !x.classList.contains('d-none')), 'pide al apoderado');
-    await page.click('.btn-biometria[onclick^="iniciarRegistroHuella"]'); await nav.esperar(500);
+    await page.click('.btn-biometria[data-on-click="iniciarRegistroHuella"]'); await nav.esperar(500);
     assert.match(await nav.textoAlerta(page), /padre, madre o tutor/);
     await page.evaluate(() => Swal.close()); await nav.esperar(300);
 
@@ -114,7 +172,7 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     await page.type('#telefono', '987654321'); await page.type('#correo', `menor.${dni}@gmail.com`); await page.type('#direccion', 'Av. Prueba 1');
     const tipo = await page.$eval('#membresia_tipo', s => [...s.options].find(o => o.value).value);
     await page.select('#membresia_tipo', tipo); await page.select('#metodo_pago', 'Efectivo');
-    await page.click('.btn-biometria[onclick^="iniciarRegistroHuella"]');
+    await page.click('.btn-biometria[data-on-click="iniciarRegistroHuella"]');
     await page.waitForSelector('.swal2-confirm'); await page.click('.swal2-confirm');
     await nav.esperarTitulo(page, /Huella Capturada/);
     await page.click('.swal2-confirm'); await nav.esperar(400);

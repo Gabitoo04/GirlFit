@@ -113,15 +113,38 @@ async function crearCargo({ token: tokenPago, monto, descripcion, idempotencia, 
   };
   if (datos.status === 'approved') return { ...base, aprobado: true, mensaje: 'Pago aprobado' };
 
-  // Pendiente (en revisión): para no dejar dinero "en el aire", se cancela y se trata como no aprobado
+  // Pendiente (en revisión): queda a la espera; Mercado Pago avisa cuando se resuelva (pagosPendientesService)
   if (datos.status === 'pending' || datos.status === 'in_process') {
-    await llamar('PUT', `/v1/payments/${referencia}`, { status: 'cancelled' }).catch(() => null);
-    return { ...base, aprobado: false, mensaje: 'El pago quedó pendiente de revisión y se canceló. Intenta con otro medio de pago.' };
+    return { ...base, aprobado: false, pendiente: true, mensaje: MOTIVOS[datos.status_detail] || 'El pago quedó pendiente de revisión.' };
   }
   return { ...base, aprobado: false, mensaje: MOTIVOS[datos.status_detail] || 'El pago fue rechazado. Intenta con otro medio de pago.' };
 }
 
-const ESTADOS = { approved: 'Aprobado', refunded: 'Reembolsado', charged_back: 'Reembolsado', cancelled: 'Rechazado', rejected: 'Rechazado' };
+// Un pago pendiente que nunca se resolvió: se cancela para que no se apruebe después
+async function cancelar(referencia) {
+  const { status, datos } = await llamar('PUT', `/v1/payments/${encodeURIComponent(referencia)}`, { status: 'cancelled' });
+  if (status >= 400) throw new ErrorMP(`Mercado Pago no permitió cancelar el pago: ${datos.message || 'error ' + status}`);
+  return { ok: true };
+}
+
+// Firma de las notificaciones (webhook): x-signature "ts=...,v1=<hmac>" con la clave secreta del panel
+// de Mercado Pago (MP_WEBHOOK_SECRET). Plantilla oficial: "id:<data.id>;request-id:<x-request-id>;ts:<ts>;"
+function verificarFirma({ firma, requestId, dataId, secreto }) {
+  const partes = Object.fromEntries(String(firma || '').split(',').map(p => p.trim().split('=')).filter(p => p.length === 2));
+  if (!partes.ts || !partes.v1) return false;
+  const id = /^[a-z0-9]+$/i.test(String(dataId || '')) ? String(dataId).toLowerCase() : dataId;
+  let plantilla = '';
+  if (id) plantilla += `id:${id};`;
+  if (requestId) plantilla += `request-id:${requestId};`;
+  plantilla += `ts:${partes.ts};`;
+  const esperado = crypto.createHmac('sha256', secreto).update(plantilla).digest('hex');
+  return esperado.length === partes.v1.length && crypto.timingSafeEqual(Buffer.from(esperado), Buffer.from(partes.v1));
+}
+
+const ESTADOS = {
+  approved: 'Aprobado', refunded: 'Reembolsado', charged_back: 'Reembolsado', cancelled: 'Rechazado', rejected: 'Rechazado',
+  pending: 'Pendiente', in_process: 'Pendiente', authorized: 'Pendiente', in_mediation: 'Pendiente'
+};
 
 async function consultarCargo(referencia) {
   const { status, datos } = await llamar('GET', `/v1/payments/${encodeURIComponent(referencia)}`);
@@ -152,7 +175,7 @@ module.exports = {
   nombre: 'mercadopago',
   get modoPrueba() { return _modoPrueba === null ? true : _modoPrueba; },
   esModoPrueba,
-  crearCargo, consultarCargo, reembolsar,
+  crearCargo, consultarCargo, reembolsar, cancelar, verificarFirma,
   configPublica: () => ({ public_key: (process.env.MP_PUBLIC_KEY || '').trim() }),
   datosDePrueba: () => ({
     tarjetas: [
