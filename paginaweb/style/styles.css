@@ -133,6 +133,44 @@ a{ text-decoration:none; }
 .footer-gf .footer-staff a{ display:inline-block; font-size:.78rem; color:rgba(255,255,255,.6); margin:0; }
 .footer-gf .footer-staff a:hover{ color:var(--pink-logo); }
 
+/* ===== Efectos al hacer scroll (script.js) ===== */
+/* 1. Aparición: solo se oculta si el script está activo (html.js-aparecer) */
+.js-aparecer .aparecer{
+  opacity:0;
+  transform:translateY(28px);
+  transition:opacity .6s ease, transform .6s cubic-bezier(.2,.7,.2,1);
+}
+.js-aparecer .aparecer.visible{ opacity:1; transform:none; }
+/* Conserva el efecto de "subir" al pasar el mouse en las tarjetas que lo tienen */
+.js-aparecer .espacio-card.aparecer.visible:hover,
+.js-aparecer .trainer-card.aparecer.visible:hover{ transform:translateY(-4px); }
+.js-aparecer .producto-card.aparecer.visible:hover{ transform:translateY(-3px); }
+/* Una vez visible, el movimiento al pasar el mouse vuelve a ser rápido */
+.js-aparecer .aparecer.visible:hover{ transition-delay:0s; transition-duration:.2s; }
+
+/* 2. Menú superior al bajar: más compacto y con sombra */
+.navbar-gf{ transition:padding .25s ease, box-shadow .25s ease; }
+.navbar-gf .brand-logo{ transition:height .25s ease; }
+.navbar-gf.navbar-bajando{ padding:.2rem 0; box-shadow:0 6px 20px rgba(0,0,0,.08); }
+.navbar-gf.navbar-bajando .brand-logo{ height:50px; }
+
+/* 3. Volver arriba */
+.btn-arriba{
+  position:fixed; right:1.5rem; bottom:1.5rem; z-index:1030;
+  width:46px; height:46px; border:none; border-radius:50%;
+  background:var(--pink); color:#fff; font-size:1.2rem; /* se ve sobre fondo claro y sobre el pie oscuro */
+  box-shadow:0 8px 20px rgba(0,0,0,.25);
+  opacity:0; transform:translateY(16px); pointer-events:none;
+  transition:opacity .25s ease, transform .25s ease, background .2s;
+}
+.btn-arriba.mostrar{ opacity:1; transform:none; pointer-events:auto; }
+.btn-arriba:hover{ background:var(--pink-dark); }
+.btn-arriba.con-carrito{ bottom:6.5rem; } /* Tienda: encima del botón del carrito */
+
+@media (prefers-reduced-motion: reduce){
+  .navbar-gf, .navbar-gf .brand-logo, .btn-arriba{ transition:none; }
+}
+
 /* ===== Login / Registro (paginas propias) ===== */
 .auth-wrapper{
   min-height:100vh;
