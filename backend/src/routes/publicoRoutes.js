@@ -32,4 +32,8 @@ router.post('/inscripcion', limiteFallos, limitePagos, web.inscribir);
 router.post('/renovacion', limiteFallos, limitePagos, web.renovar);
 router.post('/pedido', limiteFallos, limitePagos, web.comprar);
 
+// Avisos de Mercado Pago (pagos que estaban en revisión). Solo dispara una consulta a Mercado Pago.
+const limiteAvisos = limitarSolicitudes({ max: 300, ventanaMs: 10 * 60 * 1000, mensaje: 'Demasiadas notificaciones.' });
+router.post('/webhooks/mercadopago', limiteAvisos, web.webhookMercadoPago);
+
 module.exports = router;

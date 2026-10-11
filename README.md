@@ -104,7 +104,7 @@ datos importantes, es más simple borrarla y volver al paso 3.
 ## 5. Pruebas
 
 ```
-npm test           # 101 pruebas de la API
+npm test           # 110 pruebas de la API
 npm run test:e2e   # 11 pruebas en el navegador (Edge o Chrome)
 ```
 Usan una base aparte (`girlfit_test`) que se crea sola: **nunca tocan la base real**.

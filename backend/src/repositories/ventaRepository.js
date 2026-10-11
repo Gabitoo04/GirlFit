@@ -10,6 +10,7 @@ class VentaRepository {
     for (const item of carrito) {
       const cantidad = parseInt(item.cantidad, 10);
       if (!cantidad || cantidad <= 0) throw new AppError('Cantidad inválida en el carrito.');
+      if (!Number.isInteger(Number(item.id)) || Number(item.id) <= 0) throw new AppError('Producto inválido en el carrito.');
       const [producto] = await sequelize.query(
         "SELECT id, nombre, precio, precio_oferta, oferta_hasta, stock FROM productos WHERE id = ? AND estado = 'Activo'",
         { replacements: [item.id], type: QueryTypes.SELECT }
