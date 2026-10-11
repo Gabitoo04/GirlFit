@@ -10,6 +10,7 @@
     "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
     "respaldo": "node tools/respaldo-bd.js",
     "demo": "node tools/datos-demo.js",
+    "crear-admin": "node tools/crear-admin.js",
     "benchmark-facial": "node tools/benchmark-facial.js",
     "descargar-modelos": "node tools/descargar-modelos.js",
     "test:e2e": "node test/preparar-bd-prueba.js && node --test --test-concurrency=1 \"test/e2e/*.e2e.test.js\""
