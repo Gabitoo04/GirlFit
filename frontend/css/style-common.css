@@ -57,3 +57,6 @@ html.dark-theme body { background-color: #121212 !important; }
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
 }
+
+/* Enlaces sin ruta visible (common.js -> ocultarRutasEnlaces): conservan la mano al pasar el mouse */
+a[role="link"]:not([href]) { cursor: pointer; }

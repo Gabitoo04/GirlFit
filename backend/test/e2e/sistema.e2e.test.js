@@ -71,9 +71,13 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       await nav.login(page, e.base);
       assert.equal(ruta(), '/dashboard');
       let m = await marco();
-      await m.waitForSelector('.sidebar a[href="clientes"]');
-      await Promise.all([m.waitForNavigation({ waitUntil: 'networkidle2' }), m.click('.sidebar a[href="clientes"]')]);
+      await m.waitForSelector('.sidebar a[data-ir="/clientes"]');
+      // Ningún enlace interno deja ver su ruta (barra de estado del navegador) y la pestaña no dice el módulo
+      assert.equal(await m.$$eval('.sidebar a[href]', as => as.length), 0, 'enlaces del menú con href');
+      assert.equal(await page.title(), 'GIRL FIT');
+      await Promise.all([m.waitForNavigation({ waitUntil: 'networkidle2' }), m.click('.sidebar a[data-ir="/clientes"]')]);
       assert.equal(ruta(), '/dashboard', 'cambiar de módulo no cambia la URL');
+      assert.equal(await page.title(), 'GIRL FIT');
       assert.match(m.url(), /\/clientes$/);
       // F5 vuelve al mismo módulo
       await page.reload({ waitUntil: 'networkidle2' });
@@ -87,7 +91,10 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       // Página web: /web
       await page.goto(e.base + '/paginaweb/pages/tienda.html', { waitUntil: 'networkidle2' });
       assert.equal(ruta(), '/web');
-      assert.match((await marco()).url(), /tienda\.html$/);
+      const mw = await marco();
+      assert.match(mw.url(), /tienda\.html$/);
+      await mw.waitForSelector('.nav-gf a[data-ir]');
+      assert.equal(await mw.$$eval('a[href]', as => as.filter(a => a.href.startsWith(location.origin)).length), 0, 'enlaces internos de la web con href');
       // Cerrar sesión dentro del marco lleva al login a pantalla completa
       await page.goto(e.base + '/dashboard', { waitUntil: 'networkidle2' });
       m = await marco();
