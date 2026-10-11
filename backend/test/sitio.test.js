@@ -72,6 +72,30 @@ describe('Entrenadoras', () => {
     assert.equal((await recepcion.post('/api/espacios', { nombre: 'Sin permiso' })).status, 403);
   });
 
+  it('Video del inicio: subir, elegir, publicar en la configuración y eliminar (sin tocar los archivos reales)', async () => {
+    const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypmp42'), Buffer.alloc(64)]);
+    const sub = await admin.binario('/api/videos_inicio', mp4, 'video/mp4');
+    assert.equal(sub.status, 200, JSON.stringify(sub.datos));
+    assert.match(sub.datos.archivo, /^video_\d+\.mp4$/);
+    // Un archivo que no es video se rechaza aunque diga ser video/mp4
+    assert.equal((await admin.binario('/api/videos_inicio', Buffer.from('<script>alert(1)</script>'), 'video/mp4')).status, 400);
+    // Elegirlo lo publica para la web y no borra los enlaces ya guardados
+    await admin.post('/api/config_web', { whatsapp: 'https://wa.me/51987654321' });
+    assert.equal((await admin.put('/api/videos_inicio/activos', { archivos: [sub.datos.archivo] })).status, 200);
+    const cfg = (await web.get('/api/config_web')).datos;
+    assert.deepEqual(cfg.videos_inicio, [sub.datos.archivo]);
+    assert.equal(cfg.whatsapp, 'https://wa.me/51987654321');
+    await admin.post('/api/config_web', { whatsapp: 'https://wa.me/51900000000' });
+    assert.deepEqual((await web.get('/api/config_web')).datos.videos_inicio, [sub.datos.archivo], 'guardar los enlaces conserva los videos');
+    // No se puede elegir un archivo inexistente ni salir de la carpeta
+    assert.equal((await admin.put('/api/videos_inicio/activos', { archivos: ['../../app.js'] })).status, 400);
+    // Eliminar lo quita también de la lista del inicio
+    assert.equal((await admin.del(`/api/videos_inicio/${sub.datos.archivo}`)).status, 200);
+    assert.deepEqual((await web.get('/api/config_web')).datos.videos_inicio, []);
+    // Sin sesión no se puede subir (la página web pública solo lee la configuración)
+    assert.equal((await web.binario('/api/videos_inicio', mp4, 'video/mp4')).status, 401);
+  });
+
   it('valida nombre, foto y sede', async () => {
     assert.equal((await admin.post('/api/entrenadoras', { nombre: 'Ana 123', especialidad: 'Yoga' })).status, 400);
     assert.equal((await admin.post('/api/entrenadoras', { nombre: 'Ana Pérez', especialidad: 'Yoga', foto: 'javascript:alert(1)' })).status, 400);

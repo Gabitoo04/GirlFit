@@ -155,7 +155,99 @@ async function guardarConfiguracion(e) {
     }
 }
 
+// =============================================
+// Video del inicio de la página web
+// =============================================
+// Los marcados se reproducen en el inicio, en el orden de la lista; sin ninguno se ve la foto de portada.
+let videosData = [];
+
+async function cargarVideos() {
+    const galeria = document.getElementById('galeriaVideos');
+    try {
+        const res = await fetch('/api/videos_inicio');
+        videosData = await res.json();
+        if (!res.ok) throw new Error(videosData.error || 'No se pudieron cargar los videos');
+        galeria.innerHTML = !videosData.length
+            ? '<div class="text-secondary">Aún no hay videos. En el inicio se muestra la foto de portada.</div>'
+            : videosData.map(v => `
+            <div class="card shadow-sm" style="width: 220px;">
+                <video src="${escaparHTML(v.url)}" muted preload="metadata" playsinline style="width:100%;height:124px;object-fit:cover;background:#000;border-radius:6px 6px 0 0;"></video>
+                <div class="card-body p-2">
+                    <div class="form-check form-switch mb-1">
+                        <input class="form-check-input" type="checkbox" id="vid_${escaparHTML(v.archivo)}" ${v.activo ? 'checked' : ''} data-on-change="elegirVideosInicio">
+                        <label class="form-check-label small fw-bold" for="vid_${escaparHTML(v.archivo)}">${v.activo ? 'Se muestra en el inicio' : 'Mostrar en el inicio'}</label>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <small class="text-muted">${v.mb} MB</small>
+                        <button type="button" class="btn btn-sm btn-outline-danger" title="Eliminar" data-on-click="eliminarVideoInicio" data-args="${accionArgs(v.archivo)}"><i class="fas fa-trash"></i></button>
+                    </div>
+                </div>
+            </div>`).join('');
+        // Vista previa al pasar el mouse
+        galeria.querySelectorAll('video').forEach(vid => {
+            vid.addEventListener('mouseenter', () => vid.play().catch(() => {}));
+            vid.addEventListener('mouseleave', () => { vid.pause(); vid.currentTime = 0; });
+        });
+    } catch (e) {
+        galeria.innerHTML = `<div class="text-danger">${escaparHTML(e.message)}</div>`;
+    }
+}
+
+async function elegirVideosInicio() {
+    const archivos = videosData.filter(v => document.getElementById('vid_' + v.archivo)?.checked).map(v => v.archivo);
+    const res = await fetch('/api/videos_inicio/activos', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ archivos }) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { showToast(d.error || 'No se pudo guardar', 'error'); return cargarVideos(); }
+    showToast(archivos.length ? `Inicio con ${archivos.length} video(s)` : 'Inicio sin video: se muestra la foto', 'success');
+    cargarVideos();
+}
+
+async function eliminarVideoInicio(archivo) {
+    const r = await Swal.fire({ icon: 'warning', title: 'Eliminar video', text: 'Se borrará el archivo y dejará de verse en la página web.', showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Eliminar', cancelButtonText: 'Cancelar' });
+    if (!r.isConfirmed) return;
+    const res = await fetch('/api/videos_inicio/' + encodeURIComponent(archivo), { method: 'DELETE' });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return showToast(d.error || 'No se pudo eliminar', 'error');
+    showToast('Video eliminado', 'success');
+    cargarVideos();
+}
+
+// Se envía el archivo tal cual (sin base64) mostrando el avance de la subida
+function subirVideoInicio() {
+    const input = document.getElementById('inputVideo');
+    const archivo = input.files[0];
+    if (!archivo) return showToast('Elige un video primero', 'warning');
+    if (!/^video\/(mp4|webm)$/.test(archivo.type)) return showToast('El video debe ser MP4 o WEBM', 'warning');
+    if (archivo.size > 40 * 1024 * 1024) return showToast('El video pesa más de 40 MB', 'warning');
+    const boton = document.getElementById('btnSubirVideo');
+    const barra = document.getElementById('progresoVideo');
+    const relleno = barra.querySelector('.progress-bar');
+    boton.disabled = true;
+    barra.classList.remove('d-none');
+    relleno.style.width = '0%';
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/videos_inicio');
+    xhr.setRequestHeader('Content-Type', archivo.type);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) relleno.style.width = Math.round(e.loaded / e.total * 100) + '%'; };
+    xhr.onloadend = () => {
+        boton.disabled = false;
+        barra.classList.add('d-none');
+        let d = {};
+        try { d = JSON.parse(xhr.responseText); } catch (e) { /* sin cuerpo */ }
+        if (xhr.status >= 200 && xhr.status < 300) {
+            input.value = '';
+            showToast('Video subido. Márcalo para mostrarlo en el inicio.', 'success');
+            cargarVideos();
+        } else {
+            showToast(d.error || 'No se pudo subir el video', 'error');
+        }
+    };
+    xhr.send(archivo);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     cargarConfigWeb();
     cargarGaleria();
+    cargarVideos();
+    document.getElementById('btnSubirVideo').addEventListener('click', subirVideoInicio);
 });

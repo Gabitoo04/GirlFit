@@ -7,7 +7,8 @@ const { AppError } = require('../utils/errores');
 
 const LOGOS_DIR = path.join(__dirname, '../../../frontend/img/logos');
 const LOGO_ACTIVO = path.join(__dirname, '../../../frontend/img/logo.png');
-const CONFIG_FILE = path.join(__dirname, '../config/config_web.json');
+// Las pruebas automáticas apuntan estas rutas a una carpeta temporal (no tocan la configuración real)
+const CONFIG_FILE = process.env.CONFIG_WEB_FILE || path.join(__dirname, '../config/config_web.json');
 const CAMPOS = ['whatsapp', 'instagram', 'tiktok', 'facebook', 'telefono', 'correo'];
 const MAX_LOGO = 3 * 1024 * 1024;
 
@@ -43,13 +44,63 @@ function eliminarLogo(nombre) {
 function leer() {
   return fs.existsSync(CONFIG_FILE) ? JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) : {};
 }
+const escribir = (config) => fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2));
 
-// Solo guarda los campos conocidos (texto corto), no lo que el navegador quiera enviar
+// Solo guarda los campos conocidos (texto corto), no lo que el navegador quiera enviar.
+// Conserva lo demás del archivo (por ejemplo, los videos del inicio).
 function guardar(datos) {
   const limpio = {};
   for (const c of CAMPOS) limpio[c] = String((datos || {})[c] || '').trim().slice(0, 300);
-  fs.writeFileSync(CONFIG_FILE, JSON.stringify(limpio, null, 2));
+  escribir({ ...leer(), ...limpio });
   return limpio;
 }
 
-module.exports = { listarLogos, subirLogo, activarLogo, eliminarLogo, leer, guardar };
+// ---------- Videos del inicio de la web ----------
+// Archivos en paginaweb/assets/videos (no van en Git). config_web.json -> videos_inicio: los que se
+// muestran, en orden (si son varios se reproducen uno tras otro).
+const VIDEOS_DIR = process.env.VIDEOS_INICIO_DIR || path.join(__dirname, '../../../paginaweb/assets/videos');
+const MAX_VIDEO = 40 * 1024 * 1024;
+fs.mkdirSync(VIDEOS_DIR, { recursive: true });
+const rutaVideo = (nombre) => path.join(VIDEOS_DIR, path.basename(String(nombre || '')));
+const esVideo = (f) => /^video_\d+\.(mp4|webm)$/.test(f);
+
+function listarVideos() {
+  const activos = leer().videos_inicio || [];
+  return fs.readdirSync(VIDEOS_DIR).filter(esVideo).sort().map(archivo => ({
+    archivo,
+    url: `/paginaweb/assets/videos/${archivo}`,
+    mb: Math.round(fs.statSync(rutaVideo(archivo)).size / 1024 / 102.4) / 10,
+    activo: activos.includes(archivo)
+  }));
+}
+
+// Se revisa el contenido (no solo el tipo que dice el navegador): MP4 lleva "ftyp" en el byte 4; WEBM empieza con 1A 45 DF A3
+function subirVideo(datos) {
+  if (!Buffer.isBuffer(datos) || !datos.length) throw new AppError('No llegó ningún video.');
+  if (datos.length > MAX_VIDEO) throw new AppError('El video es muy pesado (máximo 40 MB).');
+  const ext = datos.subarray(4, 8).toString('latin1') === 'ftyp' ? 'mp4'
+    : datos.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])) ? 'webm' : null;
+  if (!ext) throw new AppError('El archivo debe ser un video MP4 o WEBM.');
+  const archivo = `video_${Date.now()}.${ext}`;
+  fs.writeFileSync(rutaVideo(archivo), datos);
+  return archivo;
+}
+
+// archivos: los que se muestran en el inicio, en ese orden ([] = sin video, se ve la foto)
+function elegirVideos(archivos) {
+  if (!Array.isArray(archivos)) throw new AppError('Lista de videos inválida.');
+  const lista = [...new Set(archivos.map(a => path.basename(String(a))))];
+  if (lista.some(a => !esVideo(a) || !fs.existsSync(rutaVideo(a)))) throw new AppError('Alguno de los videos ya no existe.');
+  escribir({ ...leer(), videos_inicio: lista });
+  return lista;
+}
+
+function eliminarVideo(nombre) {
+  const archivo = path.basename(String(nombre || ''));
+  if (!esVideo(archivo)) throw new AppError('Archivo no encontrado', 404);
+  if (fs.existsSync(rutaVideo(archivo))) fs.unlinkSync(rutaVideo(archivo));
+  const config = leer();
+  if (Array.isArray(config.videos_inicio)) escribir({ ...config, videos_inicio: config.videos_inicio.filter(a => a !== archivo) });
+}
+
+module.exports = { listarLogos, subirLogo, activarLogo, eliminarLogo, leer, guardar, listarVideos, subirVideo, elegirVideos, eliminarVideo };

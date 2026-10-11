@@ -41,7 +41,18 @@
   position:relative; aspect-ratio:4/3; border-radius:24px; overflow:hidden;
   box-shadow:0 25px 50px rgba(0,0,0,.12);
 }
-.inicio-foto img.foto{ width:100%; height:100%; object-fit:cover; display:block; }
+.inicio-foto .foto{ width:100%; height:100%; object-fit:cover; display:block; background:var(--cream-light); }
+/* Video vertical (formato celular): el recuadro se vuelve alto y angosto para no recortarlo */
+.inicio-foto.vertical{ aspect-ratio:9/16; height:min(72vh, 620px); width:auto; margin:0 auto; }
+/* Botón pausa / reproducir sobre el video */
+.video-control{
+  position:absolute; left:1rem; bottom:1rem; z-index:2;
+  width:44px; height:44px; border:none; border-radius:50%;
+  background:rgba(0,0,0,.55); color:#fff; font-size:1.3rem;
+  display:flex; align-items:center; justify-content:center; transition:background .2s;
+}
+.video-control:hover{ background:rgba(0,0,0,.75); }
+.video-control:focus-visible{ outline:3px solid var(--pink-logo); outline-offset:2px; }
 .inicio-foto::after{ /* detalle de color en una esquina */
   content:''; position:absolute; right:-40px; bottom:-40px; width:140px; height:140px;
   border-radius:50%; background:var(--pink-logo); opacity:.35; pointer-events:none;
