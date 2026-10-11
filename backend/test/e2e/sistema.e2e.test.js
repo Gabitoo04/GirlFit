@@ -62,6 +62,46 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     await page.cerrar();
   });
 
+  it('URL fija: la barra muestra siempre /dashboard (sistema) y /web (página web)', async () => {
+    process.env.URL_FIJA = 'true';
+    const page = await nav.pagina(e);
+    const ruta = () => new URL(page.url()).pathname;
+    const marco = async () => (await page.waitForSelector('#marco')).contentFrame();
+    try {
+      await nav.login(page, e.base);
+      assert.equal(ruta(), '/dashboard');
+      let m = await marco();
+      await m.waitForSelector('.sidebar a[href="clientes"]');
+      await Promise.all([m.waitForNavigation({ waitUntil: 'networkidle2' }), m.click('.sidebar a[href="clientes"]')]);
+      assert.equal(ruta(), '/dashboard', 'cambiar de módulo no cambia la URL');
+      assert.match(m.url(), /\/clientes$/);
+      // F5 vuelve al mismo módulo
+      await page.reload({ waitUntil: 'networkidle2' });
+      m = await marco();
+      await m.waitForSelector('#tabla-clientes');
+      assert.equal(ruta(), '/dashboard');
+      // Escribir una dirección directa abre ese módulo con la URL fija
+      await page.goto(e.base + '/pagos', { waitUntil: 'networkidle2' });
+      assert.equal(ruta(), '/dashboard');
+      assert.match((await marco()).url(), /\/pagos$/);
+      // Página web: /web
+      await page.goto(e.base + '/paginaweb/pages/tienda.html', { waitUntil: 'networkidle2' });
+      assert.equal(ruta(), '/web');
+      assert.match((await marco()).url(), /tienda\.html$/);
+      // Cerrar sesión dentro del marco lleva al login a pantalla completa
+      await page.goto(e.base + '/dashboard', { waitUntil: 'networkidle2' });
+      m = await marco();
+      await m.waitForSelector('.sidebar a[data-on-click="handleLogout"]');
+      await m.click('.sidebar a[data-on-click="handleLogout"]');
+      await page.waitForFunction(() => /login/.test(location.pathname), { timeout: 10000 });
+      assert.ok(!(await page.$('#marco')), 'el login no queda dentro del marco');
+      assert.deepEqual(page.erroresJS, []);
+    } finally {
+      process.env.URL_FIJA = 'false';
+      await page.cerrar();
+    }
+  });
+
   it('menú lateral: fijo, solo íconos y oculto (aparece al acercar el mouse a la izquierda)', async () => {
     const page = await nav.pagina(e);
     await nav.login(page, e.base);

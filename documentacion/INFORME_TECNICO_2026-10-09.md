@@ -39,7 +39,9 @@ Convenciones: archivos en camelCase (los modelos en PascalCase, convención de S
 
 ## 2. Seguridad y permisos
 
-- **Permisos dinámicos:** `requireOpcion(...rutas)` valida cada API contra `perfiles → perfil_opciones → opciones` (caché que se invalida al editar un perfil). El Admin pasa siempre. El navegador además redirige si se abre una página no permitida.
+- **Permisos dinámicos:** `requireOpcion(...rutas)` valida cada API contra `perfiles → perfil_opciones → opciones` (caché que se invalida al editar un perfil). El Admin pasa siempre.
+- **Pantallas protegidas en el servidor:** `destinoPantalla()` (authMiddleware) entrega cada pantalla del sistema solo con sesión y con el permiso de ese módulo; la dirección se normaliza (mayúsculas, `%2E`) antes de compararla. Las pantallas protegidas van con `Cache-Control: no-store`. `test/seguridadUrls.test.js` lee todas las rutas GET de la API y verifica que ninguna responda sin sesión.
+- **URL fija** (`frontend/marco.html` + `js/marco.js`): si una pantalla se abre directamente en la pestaña (`Sec-Fetch-Dest: document`) se envía el marco, que la carga a pantalla completa y deja la barra en `/dashboard` o `/web`. Es solo presentación: la protección real es la validación anterior.
 - **Errores:** `AppError` (mensaje visible) y manejador central; los errores inesperados solo se registran en el servidor.
 - **Entrada de datos:** lista blanca de campos (`soloCampos`) y `utils/validar.js` (DNI, celular, correo, nombres). Las mismas reglas se aplican en el navegador con `data-validar` (`common.js`).
 - **Límite de intentos por IP:** login, recuperación de contraseña y API pública (`WEB_LIMITE_PAGOS`, `WEB_LIMITE_FALLOS`).

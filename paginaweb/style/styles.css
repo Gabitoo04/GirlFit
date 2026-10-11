@@ -134,6 +134,11 @@ a{ text-decoration:none; }
 .footer-gf .footer-staff a{ display:inline-block; font-size:.78rem; color:rgba(255,255,255,.6); margin:0; }
 .footer-gf .footer-staff a:hover{ color:var(--pink-logo); }
 
+/* ===== Cambio de página sin parpadeo (View Transitions: Chrome y Edge) ===== */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root){ animation-duration:.18s; }
+@media (prefers-reduced-motion: reduce){ @view-transition { navigation: none; } }
+
 /* ===== Efectos al hacer scroll (script.js) ===== */
 /* 1. Aparición: solo se oculta si el script está activo (html.js-aparecer) */
 .js-aparecer .aparecer{
