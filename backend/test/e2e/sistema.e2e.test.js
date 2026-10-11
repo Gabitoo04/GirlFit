@@ -51,7 +51,10 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     await page.type('#buscador-rutinas', 'zzz'); await nav.esperar(300); // antes fallaba por un \' en el oninput
     assert.deepEqual(page.erroresJS, []);
     const web = await page.goto(e.base + '/paginaweb/pages/index.html', { waitUntil: 'domcontentloaded' });
-    assert.equal(web.headers()['content-security-policy'], undefined, 'la página web pública no lleva la política del sistema');
+    assert.match(web.headers()['content-security-policy'] || '', /mercadopago/, 'la web pública tiene su propia política (permite Mercado Pago)');
+    await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<img src="/no-existe.png" onerror="window.__xss = 1">'; document.body.appendChild(d); });
+    await nav.esperar(600);
+    assert.equal(await page.evaluate(() => window.__xss), undefined, 'en la web tampoco corre un onerror inyectado');
     await page.cerrar();
   });
 

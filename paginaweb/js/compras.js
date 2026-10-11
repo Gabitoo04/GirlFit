@@ -96,8 +96,8 @@
               <ul class="plan-features">
                 ${(beneficios.length ? beneficios : ['Zona de pesas y cardio', 'Acceso con reconocimiento facial']).map(b => `<li><i class="bi bi-check-circle-fill"></i>${escaparHTML(b)}</li>`).join('')}
               </ul>
-              <button class="btn-plan ${destacado ? 'border-0' : 'btn-plan-outline'} w-100" onclick="GirlfitWeb.inscribir(${Number(p.id)})">Inscribirme</button>
-              <button class="btn btn-link w-100 mt-2 text-decoration-none" style="color: var(--pink);" onclick="GirlfitWeb.renovar(${Number(p.id)})">Ya soy socia, renovar</button>
+              <button class="btn-plan ${destacado ? 'border-0' : 'btn-plan-outline'} w-100" data-web="inscribir" data-id="${Number(p.id)}">Inscribirme</button>
+              <button class="btn btn-link w-100 mt-2 text-decoration-none" style="color: var(--pink);" data-web="renovar" data-id="${Number(p.id)}">Ya soy socia, renovar</button>
             </div>
           </div>`;
       }).join('');
@@ -215,7 +215,7 @@
               <h6 class="mt-1 mb-2">${escaparHTML(p.nombre)}</h6>
               <div class="mt-auto d-flex justify-content-between align-items-center">
                 <span>${p.precio_normal ? `<s class="producto-normal">${soles(p.precio_normal)}</s> ` : ''}<span class="producto-precio">${soles(p.precio)}</span></span>
-                <button class="btn btn-sm btn-agregar" onclick="GirlfitWeb.agregar(${Number(p.id)})" title="Agregar al carrito"><i class="bi bi-plus-lg"></i></button>
+                <button class="btn btn-sm btn-agregar" data-web="agregar" data-id="${Number(p.id)}" title="Agregar al carrito"><i class="bi bi-plus-lg"></i></button>
               </div>
             </div>
           </div>
@@ -319,5 +319,11 @@
   }
 
   window.GirlfitWeb = { inscribir, renovar, agregar, verCarrito };
+  // Botones con data-web="accion" (y data-id): sin onclick en el HTML, que la política CSP bloquea
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-web]');
+    const accion = b && window.GirlfitWeb[b.dataset.web];
+    if (accion) accion(b.dataset.id !== undefined ? Number(b.dataset.id) : undefined);
+  });
   document.addEventListener('DOMContentLoaded', () => { cargarPlanes(); cargarTienda(); pintarBotonCarrito(); });
 })();
