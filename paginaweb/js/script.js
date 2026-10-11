@@ -75,13 +75,11 @@ document.addEventListener('DOMContentLoaded', function () {
         <span class="espacio-contador"><i class="bi bi-images"></i> ${e.fotos.length}</span>
       </div>`;
   }
-  const espaciosGrid = document.getElementById('espaciosGrid');
-  if (espaciosGrid) {
-    fetch('/api/publico/espacios').then(function (r) { return r.json(); }).then(function (lista) {
-      if (!Array.isArray(lista) || !lista.length) { espaciosGrid.innerHTML = '<p class="text-center text-muted">Pronto mostraremos nuestros espacios.</p>'; return; }
-      espaciosGrid.innerHTML = lista.map(function (e) {
-        return `
-        <div class="col-md-6 col-lg-3">
+  function pintarEspacios(contenedor, lista, columnas) {
+    if (!lista.length) { contenedor.innerHTML = '<p class="text-center text-muted">Pronto mostraremos nuestros espacios.</p>'; return; }
+    contenedor.innerHTML = lista.map(function (e) {
+      return `
+        <div class="${columnas}">
           <div class="espacio-card">
             ${fotosEspacio(e)}
             <div class="espacio-body">
@@ -90,9 +88,36 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
           </div>
         </div>`;
-      }).join('');
-    }).catch(function () { espaciosGrid.innerHTML = '<p class="text-center text-muted">No se pudieron cargar los espacios.</p>'; });
+    }).join('');
   }
+  // Página Espacios: todos. Inicio: 3 de muestra (primero los que tienen fotos) y la foto principal.
+  const espaciosGrid = document.getElementById('espaciosGrid');
+  const inicioEspacios = document.getElementById('inicioEspacios');
+  const inicioFoto = document.getElementById('inicioFoto');
+  if (espaciosGrid || inicioEspacios || inicioFoto) {
+    fetch('/api/publico/espacios').then(function (r) { return r.json(); }).then(function (lista) {
+      lista = Array.isArray(lista) ? lista : [];
+      if (espaciosGrid) pintarEspacios(espaciosGrid, lista, 'col-md-6 col-lg-3');
+      const conFotos = lista.filter(function (e) { return e.fotos && e.fotos.length; });
+      if (inicioEspacios) pintarEspacios(inicioEspacios, conFotos.concat(lista.filter(function (e) { return conFotos.indexOf(e) < 0; })).slice(0, 3), 'col-md-4');
+      if (inicioFoto && conFotos.length) inicioFoto.innerHTML = `<img class="foto" src="${esc(conFotos[0].fotos[0])}" alt="${esc(conFotos[0].nombre)}">`;
+    }).catch(function () {
+      [espaciosGrid, inicioEspacios].forEach(function (c) { if (c) c.innerHTML = '<p class="text-center text-muted">No se pudieron cargar los espacios.</p>'; });
+    });
+  }
+
+  // Inicio: cifras reales del sistema (sedes y entrenadoras activas)
+  [['cifraSedes', '/api/publico/sedes'], ['cifraEntrenadoras', '/api/publico/entrenadoras']].forEach(function (c) {
+    const el = document.getElementById(c[0]);
+    if (!el) return;
+    fetch(c[1]).then(function (r) { return r.json(); }).then(function (l) {
+      if (!Array.isArray(l)) return;
+      if (!l.length) { el.parentElement.remove(); return; } // "0 entrenadoras" no suma: se oculta
+      el.textContent = l.length;
+      const texto = el.nextElementSibling; // "1 sede" / "3 sedes"
+      if (l.length === 1 && texto && texto.dataset.singular) texto.textContent = texto.dataset.singular;
+    }).catch(function () {});
+  });
 
   /* ============ RENDER: Locales + mapa GPS ============ */
   function urlGoogleMaps(l) {

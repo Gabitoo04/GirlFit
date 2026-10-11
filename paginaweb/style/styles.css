@@ -16,7 +16,7 @@ a{ text-decoration:none; }
 .navbar-gf{
   background-color:rgba(255,255,255,.92);
   backdrop-filter:blur(10px);
-  border-bottom:2px solid var(--pink-logo);
+  border-bottom:1px solid rgba(0,0,0,.06);
   padding:.6rem 0;
 }
 .brand-logo{
@@ -101,21 +101,22 @@ a{ text-decoration:none; }
 
 
 /* ===== Footer ===== */
+/* Gris oscuro con detalles de la marca: el color principal queda para los acentos */
 .footer-gf{
-  background-color:var(--pink-dark);
+  background-color:var(--gray-dark);
   color:#fff;
   padding:4rem 0 2rem;
 }
-.footer-text{ color:rgba(255,255,255,.85); font-size:.92rem; max-width:320px; }
-.footer-gf h6{ font-weight:700; margin-bottom:1.1rem; font-size:.95rem; color:var(--yellow); }
+.footer-text{ color:rgba(255,255,255,.75); font-size:.92rem; max-width:320px; }
+.footer-gf h6{ font-weight:700; margin-bottom:1.1rem; font-size:.95rem; color:var(--pink-logo); }
 .footer-gf a{
   display:block;
-  color:rgba(255,255,255,.85);
+  color:rgba(255,255,255,.75);
   font-size:.9rem;
   margin-bottom:.7rem;
   transition:.15s;
 }
-.footer-gf a:hover{ color:var(--yellow); }
+.footer-gf a:hover{ color:var(--pink-logo); }
 .social-row a{
   display:flex;align-items:center;justify-content:center;
   width:38px;height:38px;
@@ -124,13 +125,13 @@ a{ text-decoration:none; }
   font-size:1.05rem;
   margin-bottom:0;
 }
-.social-row a:hover{ background-color:#fff; border-color:#fff; color:var(--pink-dark); }
-.footer-divider{ border-color:rgba(255,255,255,.3); margin:2.5rem 0 1.5rem; }
+.social-row a:hover{ background-color:var(--pink-logo); border-color:var(--pink-logo); color:var(--gray-dark); }
+.footer-divider{ border-color:rgba(255,255,255,.15); margin:2.5rem 0 1.5rem; }
 .footer-copy{ color:rgba(255,255,255,.8); font-size:.85rem; text-align:center; margin:0; }
 /* Acceso del personal al sistema interno: discreto (las clientas no tienen cuenta) */
 .footer-staff{ text-align:center; margin:0 0 .5rem; }
 .footer-gf .footer-staff a{ display:inline-block; font-size:.78rem; color:rgba(255,255,255,.6); margin:0; }
-.footer-gf .footer-staff a:hover{ color:var(--yellow); }
+.footer-gf .footer-staff a:hover{ color:var(--pink-logo); }
 
 /* ===== Login / Registro (paginas propias) ===== */
 .auth-wrapper{
