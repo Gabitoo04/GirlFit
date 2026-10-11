@@ -1,22 +1,7 @@
-// authMiddleware.js - Arquitectura Limpia
+// =============================================
+// GIRL FIT - Sesión y permisos (APIs y pantallas)
+// =============================================
 const { pool } = require('../config/db');
-
-function requireRole(...roles) {
-  return (req, res, next) => {
-    // 1. Verificar si hay sesión activa
-    if (!req.session || !req.session.userId) {
-      return res.status(401).json({ error: 'No autorizado. Inicia sesión.' });
-    }
-
-    // 2. Verificar permisos de rol (si se especificaron)
-    if (roles.length > 0 && !roles.includes(req.session.userPerfil)) {
-      return res.status(403).json({ error: 'No tienes permiso para realizar esta acción.' });
-    }
-
-    // 3. Continuar al controlador
-    next();
-  };
-}
 
 // =============================================
 // Permisos dinámicos: perfiles → perfil_opciones → opciones
@@ -79,4 +64,4 @@ async function destinoPantalla(req, pantalla) {
   return primera ? '/' + primera : '/login';
 }
 
-module.exports = { requireRole, requireOpcion, obtenerRutasPerfil, invalidarCachePermisos, destinoPantalla };
+module.exports = { requireOpcion, obtenerRutasPerfil, invalidarCachePermisos, destinoPantalla };

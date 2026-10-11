@@ -141,5 +141,5 @@ async function historial(clienteId) {
 
 module.exports = {
   VERSION, MAYORIA_EDAD, PARENTESCOS, TEXTO, TEXTO_MENOR,
-  edadEn, validarDatos, registrarOtorgado, otorgar, revocar, exigirVigente, historial
+  validarDatos, registrarOtorgado, otorgar, revocar, exigirVigente, historial
 };
