@@ -547,6 +547,58 @@ document.addEventListener('DOMContentLoaded', () => Validar.activar());
 document.addEventListener('shown.bs.modal', (e) => { if (e.target.querySelector('[data-validar]')) Validar.refrescar(e.target); });
 
 // =============================================
+// Campos numéricos (<input type="number">): el navegador deja escribir e, E, +, - y "." porque forman
+// números válidos (1e5 = 100000). Aquí solo se permite lo que cada campo necesita:
+//   - decimales solo si step tiene decimales (step="0.01" precios, "0.000001" coordenadas), con ese máximo
+//   - negativo solo con data-negativos (latitud/longitud) o min negativo
+// También al pegar o arrastrar texto, y la rueda del mouse no cambia el valor por accidente.
+// Aplica a todos los campos, también a los que se crean después (por ejemplo, en ventanas emergentes).
+// =============================================
+(function camposNumericos() {
+  const decimalesDe = (input) => { const s = String(input.getAttribute('step') || ''); return s.includes('.') ? s.split('.')[1].length : 0; };
+  const permiteNegativo = (input) => input.hasAttribute('data-negativos') || Number(input.getAttribute('min')) < 0;
+  // ¿El texto (completo) es un número aceptable para este campo? Vale también a medio escribir ("12." o "-")
+  const valido = (input, texto) => {
+    const dec = decimalesDe(input);
+    const signo = permiteNegativo(input) ? '-?' : '';
+    const decimales = dec ? `(\\.\\d{0,${dec}})?` : '';
+    return new RegExp(`^${signo}\\d*${decimales}$`).test(texto);
+  };
+  const esNumerico = (el) => el && el.tagName === 'INPUT' && el.type === 'number' && !el.readOnly;
+
+  document.addEventListener('keydown', (e) => {
+    const el = e.target;
+    if (!esNumerico(el) || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return; // teclas de control: libres
+    if (/[eE+,]/.test(e.key)) return e.preventDefault();
+    if (e.key === '-' && !permiteNegativo(el)) return e.preventDefault();
+    if (e.key === '.' && !decimalesDe(el)) return e.preventDefault();
+    if (!/[\d.\-]/.test(e.key)) e.preventDefault();
+  });
+  // Pegar o arrastrar: se acepta solo si el resultado sigue siendo válido (el campo number no expone la
+  // selección, así que se valida el texto pegado tal cual: "1e5", "-20" o "12,50" se rechazan)
+  document.addEventListener('beforeinput', (e) => {
+    const el = e.target;
+    if (!esNumerico(el) || !e.data || !/^insert(FromPaste|FromDrop|Text|ReplacementText)$/.test(e.inputType)) return;
+    const texto = e.data.trim();
+    if (e.inputType === 'insertText' ? !/^[\d.\-]$/.test(texto) : !valido(el, texto)) e.preventDefault();
+  });
+  // Si algo se coló igual (tercer decimal, autocompletar, otro navegador) se corta, sin redondear:
+  // 12.345 -> 12.34. Mientras se escribe ("12.") el navegador da value "" y no se toca.
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (!esNumerico(el) || el.value === '' || valido(el, el.value)) return;
+    let v = el.value;
+    if (!permiteNegativo(el)) v = v.replace(/-/g, '');
+    const dec = decimalesDe(el);
+    const [entero, fraccion = ''] = v.split('.');
+    v = dec ? (fraccion ? `${entero}.${fraccion.slice(0, dec)}` : entero) : entero;
+    el.value = valido(el, v) ? v : '';
+  });
+  // La rueda del mouse sobre un campo enfocado cambiaba el valor sin querer al bajar por el formulario
+  document.addEventListener('wheel', (e) => { if (esNumerico(e.target) && document.activeElement === e.target) e.target.blur(); }, { passive: true });
+})();
+
+// =============================================
 // Listados paginados (Clientes, Pagos, Membresías): la API recibe ?pagina=&por_pagina=&q=
 // y devuelve { filas, total, pagina, paginas }. La búsqueda se hace en el servidor (todas las páginas).
 // =============================================

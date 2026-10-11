@@ -14,6 +14,49 @@ before(async () => {
 });
 after(() => ctx.cerrar());
 
+describe('Números (montos y enteros)', () => {
+  it('monto: hasta 2 decimales, sin notación científica, negativos ni redondeos silenciosos', () => {
+    assert.equal(v.monto('49.90'), 49.9);
+    assert.equal(v.monto(49.9), 49.9);
+    assert.equal(v.monto(0.1 + 0.2), 0.3, 'un número calculado con 2 decimales reales se acepta');
+    for (const malo of ['1e3', '10.999', '12,50', '+5', 'abc', ' . ', 10.999]) assert.throws(() => v.monto(malo), /decimales/, String(malo));
+    assert.throws(() => v.monto(-5), /mayor a 0/);
+    assert.throws(() => v.monto('-5'), /mayor a 0/);
+    assert.throws(() => v.monto(0), /mayor a 0/);
+    assert.equal(v.monto(0, { min: 0, permiteMin: true }), 0, 'el efectivo contado en caja puede ser 0');
+    assert.throws(() => v.monto(200000, { max: 100000 }), /no puede pasar/);
+  });
+
+  it('entero: sin decimales ni notación científica, dentro del rango', () => {
+    assert.equal(v.entero('15'), 15);
+    for (const malo of ['2.5', '1e3', '7.9', '+3', 'x']) assert.throws(() => v.entero(malo), /entero/, malo);
+    assert.throws(() => v.entero(-4, { min: 0 }), /entre 0/);
+    assert.equal(v.entero('', { porDefecto: 0 }), 0);
+  });
+
+  it('la API los aplica: productos, planes, sedes, espacios, pagos y caja', async () => {
+    const rechazados = [
+      ['/api/productos', { nombre: 'Num A', categoria: 'Suplementos', precio: '1e3', stock: 3 }],
+      ['/api/productos', { nombre: 'Num B', categoria: 'Suplementos', precio: 10.999, stock: 1 }],
+      ['/api/productos', { nombre: 'Num C', categoria: 'Suplementos', precio: 10, stock: 2.5 }],
+      ['/api/productos', { nombre: 'Num D', categoria: 'Suplementos', precio: 10, precio_oferta: '5e0', stock: 1 }],
+      ['/api/catalogo', { nombre: 'Plan Num', precio: 50, duracion_dias: '30.5' }],
+      ['/api/sedes', { nombre: 'Sede Num', direccion: 'Av. 1', orden: 99999999 }],
+      ['/api/espacios', { nombre: 'Espacio Num', orden: -5 }],
+      ['/api/pagos', { cliente_id: 1, monto: '1e2', metodo_pago: 'Efectivo', concepto: 'x' }],
+      ['/api/caja/cerrar', { fecha: '2026-01-01', declarado_efectivo: '-1' }]
+    ];
+    for (const [url, cuerpo] of rechazados) {
+      const r = await admin.post(url, cuerpo);
+      assert.equal(r.status, 400, `${url} ${JSON.stringify(cuerpo)} -> ${r.status} ${JSON.stringify(r.datos)}`);
+    }
+    // Lo correcto se sigue aceptando (texto con decimales y orden vacío = 0)
+    const ok = await admin.post('/api/productos', { nombre: 'Num Válido', categoria: 'Suplementos', precio: '49.90', stock: '7' });
+    assert.equal(ok.status, 201, JSON.stringify(ok.datos));
+    assert.equal((await admin.post('/api/espacios', { nombre: 'Espacio Válido', orden: '' })).status, 201);
+  });
+});
+
 describe('Reglas', () => {
   it('DNI: 8 dígitos', () => {
     assert.equal(v.dni(' 7123 4567 '), '71234567');

@@ -15,7 +15,8 @@ function numero(v, { campo, min, max }) {
   if (!isFinite(n) || n < min || n > max) throw new AppError(`${campo} inválida.`);
   return n;
 }
-const orden = (v) => (Number.isInteger(Number(v)) ? Number(v) : 0);
+// Posición en la web: entero de 0 a 999 (vacío = 0); antes aceptaba -5 o 99999999 (la columna admite hasta 32767)
+const orden = (v) => validar.entero(v, { campo: 'El orden', min: 0, max: 999, porDefecto: 0 });
 const estado = (v) => (ESTADOS.includes(v) ? v : 'Activo');
 
 // ---------- Sedes ----------

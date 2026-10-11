@@ -109,6 +109,33 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     }
   });
 
+  it('campos numéricos: no dejan escribir e, E, +, signos ni decimales de más', async () => {
+    const page = await nav.pagina(e);
+    await nav.login(page, e.base);
+    await page.goto(e.base + '/productos', { waitUntil: 'networkidle2' });
+    await page.evaluate(() => abrirModalCrearProducto());
+    await page.waitForSelector('#prod_precio', { visible: true }); await nav.esperar(300);
+    const escribir = async (id, texto) => {
+      await page.$eval(id, x => { x.value = ''; x.focus(); });
+      await page.keyboard.type(texto);
+      return page.$eval(id, x => x.value);
+    };
+    assert.equal(await escribir('#prod_precio', '1e+-5.678'), '15.67', 'precio: sin e/+/- y con 2 decimales');
+    assert.equal(await escribir('#prod_stock', '-1.5e3'), '153', 'stock: entero, sin signo ni punto');
+    // Pegar texto con notación científica no entra
+    await page.$eval('#prod_precio', x => { x.value = ''; x.focus(); });
+    await page.evaluate(() => document.execCommand('insertText', false, '1e5'));
+    assert.equal(await page.$eval('#prod_precio', x => x.value), '');
+    // Latitud de una sede: acepta negativo y 6 decimales
+    await page.goto(e.base + '/sedes', { waitUntil: 'networkidle2' });
+    await page.evaluate(() => abrirSede());
+    await page.waitForSelector('#sede_latitud', { visible: true }); await nav.esperar(300);
+    assert.equal(await escribir('#sede_latitud', '-12.12345678e'), '-12.123456');
+    assert.equal(await escribir('#sede_orden', '-7.5'), '75');
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
+
   it('menú lateral: fijo, solo íconos y oculto (aparece al acercar el mouse a la izquierda)', async () => {
     const page = await nav.pagina(e);
     await nav.login(page, e.base);

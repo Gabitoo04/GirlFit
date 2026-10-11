@@ -61,12 +61,12 @@
               <label class="form-label">Horario</label><input class="form-control mb-2" id="sede_horario" maxlength="150" placeholder="Lun-Dom 5:00am - 11:00pm">
               <label class="form-label">Teléfono (opcional)</label><input type="tel" class="form-control mb-2" id="sede_telefono" data-validar="celular" placeholder="9XXXXXXXX">
               <div class="row g-2">
-                <div class="col-6"><label class="form-label">Latitud</label><input type="number" step="0.000001" class="form-control" id="sede_latitud" placeholder="-12.121100"></div>
-                <div class="col-6"><label class="form-label">Longitud</label><input type="number" step="0.000001" class="form-control" id="sede_longitud" placeholder="-77.028200"></div>
+                <div class="col-6"><label class="form-label">Latitud</label><input type="number" step="0.000001" class="form-control" id="sede_latitud" data-negativos min="-90" max="90" placeholder="-12.121100"></div>
+                <div class="col-6"><label class="form-label">Longitud</label><input type="number" step="0.000001" class="form-control" id="sede_longitud" data-negativos min="-180" max="180" placeholder="-77.028200"></div>
               </div>
               <small class="text-muted d-block mb-2">En Google Maps: clic derecho sobre el local y copia los dos números.</small>
               <div class="row g-2">
-                <div class="col-6"><label class="form-label">Orden en la web</label><input type="number" class="form-control" id="sede_orden" value="0"></div>
+                <div class="col-6"><label class="form-label">Orden en la web</label><input type="number" class="form-control" id="sede_orden" min="0" max="999" value="0"></div>
                 <div class="col-6"><label class="form-label">Estado</label><select class="form-select" id="sede_estado"><option>Activo</option><option>Inactivo</option></select></div>
               </div>
             </div>

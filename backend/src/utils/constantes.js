@@ -35,11 +35,11 @@ function validarOferta(datos, precioActual, Error) {
   if (datos.precio_oferta !== undefined) {
     if (datos.precio_oferta === '' || datos.precio_oferta === null) datos.precio_oferta = null;
     else {
-      const o = Number(datos.precio_oferta);
+      // Mismo formato que cualquier monto: hasta 2 decimales, sin "1e3" (lanza AppError con el motivo)
+      const o = require('./validar').monto(datos.precio_oferta, { campo: 'El precio de oferta', max: 100000 });
       const precio = Number(datos.precio !== undefined ? datos.precio : precioActual);
-      if (!isFinite(o) || o <= 0) throw new Error('El precio de oferta debe ser mayor a 0.');
       if (isFinite(precio) && o >= precio) throw new Error('El precio de oferta debe ser menor que el precio normal.');
-      datos.precio_oferta = Math.round(o * 100) / 100;
+      datos.precio_oferta = o;
     }
   }
   if (datos.oferta_hasta !== undefined) {

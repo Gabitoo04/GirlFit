@@ -4,6 +4,7 @@
 const { Membresia } = require('../models');
 const { AppError, soloCampos } = require('../utils/errores');
 const { conPrecioVigente, validarOferta } = require('../utils/constantes');
+const { monto, entero } = require('../utils/validar');
 const { diferencias } = require('./bitacoraService');
 
 const CAMPOS = ['nombre', 'precio', 'precio_oferta', 'oferta_hasta', 'duracion_dias', 'beneficios', 'estado'];
@@ -11,14 +12,8 @@ const CAMPOS = ['nombre', 'precio', 'precio_oferta', 'oferta_hasta', 'duracion_d
 function validar(datos, esNuevo, precioActual) {
   validarOferta(datos, precioActual, AppError);
   if (esNuevo && (!datos.nombre || !String(datos.nombre).trim())) throw new AppError('El nombre del plan es obligatorio.');
-  if (datos.precio !== undefined || esNuevo) {
-    const p = Number(datos.precio);
-    if (!isFinite(p) || p <= 0) throw new AppError('El precio del plan debe ser mayor a 0.');
-  }
-  if (datos.duracion_dias !== undefined || esNuevo) {
-    const d = Number(datos.duracion_dias);
-    if (!Number.isInteger(d) || d <= 0) throw new AppError('La duración debe ser un número entero de días mayor a 0.');
-  }
+  if (datos.precio !== undefined || esNuevo) datos.precio = monto(datos.precio, { campo: 'El precio del plan', max: 100000 });
+  if (datos.duracion_dias !== undefined || esNuevo) datos.duracion_dias = entero(datos.duracion_dias, { campo: 'La duración (días)', min: 1, max: 3650 });
   if (datos.estado !== undefined && !['Activo', 'Inactivo'].includes(datos.estado)) throw new AppError('Estado inválido.');
 }
 

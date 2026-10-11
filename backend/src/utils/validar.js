@@ -49,6 +49,40 @@ function textoLibre(v, { campo = 'El texto', obligatorio = false, max = 255 } = 
   return t;
 }
 
+// Montos en soles: hasta 2 decimales, sin notación científica ("1e3" valía S/ 1000) ni redondeos silenciosos
+// (10.999 se guardaba como 11.00). Acepta número o texto ("49.90"). Devuelve el número o null si es opcional.
+function monto(v, { campo = 'El monto', obligatorio = true, min = 0, permiteMin = false, max = 1000000 } = {}) {
+  if (v === undefined || v === null || v === '') { if (obligatorio) throw new AppError(`${campo} es obligatorio.`); return null; }
+  let n;
+  if (typeof v === 'number') {
+    // Un número calculado (49.900000000001) se acepta si en realidad tiene 2 decimales
+    if (!isFinite(v) || Math.abs(v * 100 - Math.round(v * 100)) > 1e-6) throw new AppError(`${campo} debe tener como máximo 2 decimales (ej. 49.90).`);
+    n = Math.round(v * 100) / 100;
+  } else {
+    const t = String(v).trim();
+    if (/^-\d/.test(t)) throw new AppError(`${campo} debe ser mayor ${permiteMin ? 'o igual ' : ''}a ${min}.`);
+    if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new AppError(`${campo} debe ser un número con hasta 2 decimales (ej. 49.90).`);
+    n = Number(t);
+  }
+  if (permiteMin ? n < min : n <= min) throw new AppError(`${campo} debe ser mayor ${permiteMin ? 'o igual ' : ''}a ${min}.`);
+  if (n > max) throw new AppError(`${campo} no puede pasar de ${max}. Revisa el valor.`);
+  return n;
+}
+
+// Números enteros (stock, días, orden): sin decimales, signos ni notación científica
+function entero(v, { campo = 'El valor', obligatorio = true, min = 0, max = 1000000, porDefecto = null } = {}) {
+  if (v === undefined || v === null || v === '') {
+    if (porDefecto !== null) return porDefecto;
+    if (obligatorio) throw new AppError(`${campo} es obligatorio.`);
+    return null;
+  }
+  const t = String(v).trim();
+  if (!/^-?\d+$/.test(t)) throw new AppError(`${campo} debe ser un número entero (sin decimales).`);
+  const n = Number(t);
+  if (n < min || n > max) throw new AppError(`${campo} debe estar entre ${min} y ${max}.`);
+  return n;
+}
+
 // Datos de una clienta (alta, edición e inscripción). Devuelve solo los campos validados.
 function datosClienta(data, { documentoObligatorio = true } = {}) {
   return {
@@ -60,4 +94,4 @@ function datosClienta(data, { documentoObligatorio = true } = {}) {
   };
 }
 
-module.exports = { texto, nombrePersona, dni, celular, correo, textoLibre, datosClienta };
+module.exports = { texto, nombrePersona, dni, celular, correo, textoLibre, monto, entero, datosClienta };
