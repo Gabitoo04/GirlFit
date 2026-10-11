@@ -35,6 +35,12 @@
     }
   }
   html += '<a href="#" data-on-click="handleLogout" data-prevenir><i class="fas fa-sign-out-alt me-2"></i> Cerrar Sesión</a>';
+  // Modo del menú (escritorio): fijo, solo íconos u oculto (common.js -> cambiarModoMenu)
+  html += `<div class="menu-modos" role="group" aria-label="Modo del menú">
+      <button type="button" data-modo="fijo" data-on-click="cambiarModoMenu" data-args='["fijo"]' title="Menú fijo"><i class="fas fa-thumbtack"></i></button>
+      <button type="button" data-modo="iconos" data-on-click="cambiarModoMenu" data-args='["iconos"]' title="Solo íconos"><i class="fas fa-bars"></i></button>
+      <button type="button" data-modo="oculto" data-on-click="cambiarModoMenu" data-args='["oculto"]' title="Ocultar (aparece al acercar el mouse a la izquierda)"><i class="fas fa-eye-slash"></i></button>
+    </div>`;
   sidebar.innerHTML = html;
 
   // Mantener la posición del menú al cambiar de pantalla

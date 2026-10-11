@@ -356,28 +356,60 @@ document.addEventListener('DOMContentLoaded', () => {
 
 const esCelular = () => window.matchMedia('(max-width: 767.98px)').matches;
 
+// Modo del menú en escritorio (tema.js lo aplica al cargar; menu.js dibuja los 3 botones):
+//   fijo   = abierto con textos | iconos = angosto, solo íconos
+//   oculto = no ocupa espacio; aparece al acercar el mouse al borde izquierdo ("menu-asomado")
+function modoMenu() {
+  const html = document.documentElement.classList;
+  return html.contains('menu-oculto') ? 'oculto' : html.contains('menu-iconos') ? 'iconos' : 'fijo';
+}
+
+function cambiarModoMenu(modo) {
+  const html = document.documentElement.classList;
+  html.remove('menu-iconos', 'menu-oculto', 'menu-asomado');
+  if (modo === 'iconos' || modo === 'oculto') html.add('menu-' + modo);
+  // El botón pulsado queda con foco y :focus-within mantendría visible el menú oculto
+  if (modo === 'oculto' && document.activeElement) document.activeElement.blur();
+  try { localStorage.setItem('girlfit_menu_modo', modo); localStorage.removeItem('girlfit_sidebar_collapsed'); } catch (e) { /* sin almacenamiento */ }
+}
+
 function toggleSidebar() {
   // En celular el menú es un panel que se abre y se cierra (no se guarda la preferencia)
   if (esCelular()) { document.body.classList.toggle('menu-movil-abierto'); return; }
-  const sb = document.querySelector('.sidebar');
-  if(sb) {
-    sb.classList.toggle('collapsed');
-    localStorage.setItem('girlfit_sidebar_collapsed', sb.classList.contains('collapsed'));
-  }
+  // ☰ en escritorio: en modo oculto muestra/esconde el menú; si no, alterna fijo ↔ íconos
+  const modo = modoMenu();
+  if (modo === 'oculto') document.documentElement.classList.toggle('menu-asomado');
+  else cambiarModoMenu(modo === 'fijo' ? 'iconos' : 'fijo');
 }
 
-// Tocar fuera del menú (sobre el fondo oscuro) lo cierra en celular
+// Tocar fuera del menú lo cierra: el panel en celular y el menú asomado en escritorio
 document.addEventListener('click', (e) => {
-  if (!document.body.classList.contains('menu-movil-abierto')) return;
   if (e.target.closest('.sidebar') || e.target.closest('#btn-toggle-sidebar')) return;
   document.body.classList.remove('menu-movil-abierto');
+  document.documentElement.classList.remove('menu-asomado');
 });
 
+// Modo oculto: el menú sale al acercar el mouse al borde izquierdo y se esconde al alejarse
 document.addEventListener('DOMContentLoaded', () => {
-  if(localStorage.getItem('girlfit_sidebar_collapsed') === 'true') {
-    const sb = document.querySelector('.sidebar');
-    if(sb) sb.classList.add('collapsed');
-  }
+  const sidebar = document.querySelector('.sidebar');
+  if (!sidebar) return;
+  const zona = document.createElement('div');
+  zona.className = 'zona-menu';
+  zona.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(zona);
+  const html = document.documentElement.classList;
+  let temporizador = null;
+  zona.addEventListener('mouseenter', () => { if (html.contains('menu-oculto')) html.add('menu-asomado'); });
+  sidebar.addEventListener('mouseenter', () => clearTimeout(temporizador));
+  const esconder = () => {
+    clearTimeout(temporizador);
+    temporizador = setTimeout(() => { if (!sidebar.matches(':hover')) html.remove('menu-asomado'); }, 300);
+  };
+  sidebar.addEventListener('mouseleave', esconder);
+  // Si el mouse salta del borde al contenido sin pasar por el menú, mouseleave no ocurre: se esconde igual
+  document.addEventListener('mousemove', (e) => {
+    if (html.contains('menu-asomado') && e.clientX > sidebar.getBoundingClientRect().right + 20) esconder();
+  }, { passive: true });
 });
 
 
