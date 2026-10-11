@@ -19,8 +19,9 @@ a{ text-decoration:none; }
   border-bottom:1px solid rgba(0,0,0,.06);
   padding:.6rem 0;
 }
+/* logo-recortado.png: sin el espacio transparente del original, el dibujo se ve ~1.6 veces más grande */
 .brand-logo{
-  height:70px;
+  height:62px;
   width:auto;
   object-fit:contain;
 }
@@ -152,7 +153,7 @@ a{ text-decoration:none; }
 .navbar-gf{ transition:padding .25s ease, box-shadow .25s ease; }
 .navbar-gf .brand-logo{ transition:height .25s ease; }
 .navbar-gf.navbar-bajando{ padding:.2rem 0; box-shadow:0 6px 20px rgba(0,0,0,.08); }
-.navbar-gf.navbar-bajando .brand-logo{ height:50px; }
+.navbar-gf.navbar-bajando .brand-logo{ height:46px; }
 
 /* 3. Volver arriba */
 .btn-arriba{
@@ -217,7 +218,7 @@ a{ text-decoration:none; }
 .gf-error.show{ display:block; }
 
 .footer-logo{
-  height:80px;
+  height:72px;
   width:auto;
   object-fit:contain;
 }
@@ -249,6 +250,6 @@ a{ text-decoration:none; }
 @media (max-width: 500px){
   .auth-card{ padding:2.25rem 1.5rem; }
   .page-header-gf h1{ font-size:2rem; }
-  .brand-logo{ height:54px; }
+  .brand-logo{ height:50px; }
 }
 
