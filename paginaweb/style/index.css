@@ -24,7 +24,7 @@
 .hero-overlay{
   position:absolute;
   inset:0;
-  background: transparent;
+  background:transparent;
   z-index:1;
 }
 .hero-pattern{
@@ -58,7 +58,8 @@
   color:#fff;
   text-shadow:0 3px 0 rgba(176,42,99,.45);
 }
-.hero-title span{ color:var(--yellow); }
+.hero-title span{ color:
+  var(--yellow); }
 .hero-subtitle{
   color:#fff;
   font-size:1.1rem;
@@ -78,13 +79,15 @@
 }
 .btn-hero-primary:hover{ background:var(--yellow); color:var(--gray-dark); transform:translateY(-2px); }
 .btn-hero-secondary{
+  background: #fff;
   border:2px solid #fff;
-  color:#fff;
+  color:var(--pink-dark);
   font-weight:700;
   padding:.9rem 2rem;
   border-radius:30px;
-  background:transparent;
+  
   transition:.2s;
   display:inline-block;
+  box-shadow:0 6px 0 rgba(176,42,99,.35);
 }
-.btn-hero-secondary:hover{ background:rgba(255,255,255,.18); color:#fff; }
+.btn-hero-secondary:hover{background:var(--yellow); color:var(--gray-dark); transform:translateY(-2px); }
