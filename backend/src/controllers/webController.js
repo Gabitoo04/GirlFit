@@ -12,6 +12,7 @@ module.exports = {
   productos: responder(() => web.productos()),
   sedes: responder(() => sitio.listarSedes({ publicas: true })),
   entrenadoras: responder(() => sitio.listarEntrenadoras({ publicas: true })),
+  espacios: responder(() => sitio.listarEspacios({ publicas: true })),
 
   configPasarela: responder(() => pasarela.configPublica()),
   tokenizar: responder((req, body) => pasarela.tokenizar(body)),

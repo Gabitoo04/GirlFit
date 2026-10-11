@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const nav = require('./navegador');
 
 const PANTALLAS = ['dashboard', 'inscripcion', 'clientes', 'membresias', 'asistencia_live', 'asistencias', 'rutinas',
-  'pagos', 'productos', 'historial_ventas', 'caja', 'gestion_tienda', 'sedes', 'entrenadoras', 'reportes', 'auditoria',
+  'pagos', 'productos', 'historial_ventas', 'caja', 'gestion_tienda', 'sedes', 'entrenadoras', 'espacios', 'reportes', 'auditoria',
   'usuarios', 'perfiles', 'configuracion'];
 
 let e;
@@ -13,16 +13,19 @@ before(async () => { e = await nav.preparar(); });
 after(() => nav.cerrar(e));
 
 describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No se encontró Edge ni Chrome (variable NAVEGADOR)' }, () => {
-  it('las 19 pantallas cargan sin errores de JavaScript ni respuestas de error', async () => {
+  it(`las ${PANTALLAS.length} pantallas cargan sin errores, con el botón ☰ y respetando el modo del menú`, async () => {
     const page = await nav.pagina(e);
     const errores = [];
     page.on('response', r => { if (r.status() >= 400 && r.url().startsWith(e.base) && !r.url().includes('/api/consultas/dni')) errores.push(`${r.status()} ${r.url().replace(e.base, '')}`); });
     await nav.login(page, e.base);
+    await page.evaluate(() => localStorage.setItem('girlfit_menu_modo', 'iconos')); // cada pantalla debe respetarlo (tema.js)
     const accionesRotas = [];
     for (const p of PANTALLAS) {
       await page.goto(`${e.base}/${p}`, { waitUntil: 'networkidle2' });
       await nav.esperar(400);
       assert.ok(page.url().endsWith('/' + p), `${p}: redirigió a ${page.url()}`);
+      assert.ok(await page.$('#btn-toggle-sidebar'), `${p}: falta el botón ☰`);
+      assert.equal(await page.$eval('.sidebar', s => Math.round(s.getBoundingClientRect().width)), 80, `${p}: no respeta el modo "solo íconos"`);
       // Cada botón data-on-* debe apuntar a una función que exista (antes un onclick roto fallaba en silencio)
       const rotas = await page.evaluate(() => [...document.querySelectorAll('[data-on-click],[data-on-change],[data-on-input],[data-on-submit]')]
         .flatMap(el => ['click', 'change', 'input', 'submit'].map(t => el.getAttribute('data-on-' + t)).filter(Boolean))
@@ -30,6 +33,7 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       accionesRotas.push(...rotas.map(n => `${p}: ${n}`));
     }
     assert.deepEqual(accionesRotas, [], 'botones que llaman a funciones inexistentes');
+    await page.evaluate(() => localStorage.removeItem('girlfit_menu_modo'));
     assert.deepEqual(page.erroresJS, [], 'errores de JavaScript');
     assert.deepEqual(errores, [], 'respuestas con error');
     await page.cerrar();

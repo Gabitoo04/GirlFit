@@ -17,6 +17,7 @@ router.get('/planes', web.planes);
 router.get('/productos', web.productos);
 router.get('/sedes', web.sedes);
 router.get('/entrenadoras', web.entrenadoras);
+router.get('/espacios', web.espacios);
 
 // Pasarela
 router.get('/pasarela/config', web.configPasarela);
