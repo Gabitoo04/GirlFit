@@ -40,5 +40,23 @@ module.exports = {
     const e = await sitio.eliminarEntrenadora(req.params.id);
     await registro(req, 'ELIMINACION', `Eliminó a la entrenadora ${e.nombre}`, 'entrenadoras', req.params.id);
     res.json({ success: true });
+  }),
+
+  // ---------- Espacios ----------
+  listarEspacios: manejar(async (req, res) => res.json(await sitio.listarEspacios())),
+  crearEspacio: manejar(async (req, res) => {
+    const e = await sitio.guardarEspacio(null, req.body || {});
+    await registro(req, 'CREACION', `Creó el espacio "${e.nombre}"`, 'espacios', e.id);
+    res.status(201).json({ id: e.id });
+  }),
+  editarEspacio: manejar(async (req, res) => {
+    const e = await sitio.guardarEspacio(req.params.id, req.body || {});
+    await registro(req, 'MODIFICACION', `Editó el espacio "${e.nombre}"`, 'espacios', e.id);
+    res.json({ id: e.id });
+  }),
+  eliminarEspacio: manejar(async (req, res) => {
+    const e = await sitio.eliminarEspacio(req.params.id);
+    await registro(req, 'ELIMINACION', `Eliminó el espacio "${e.nombre}"`, 'espacios', req.params.id);
+    res.json({ success: true });
   })
 };

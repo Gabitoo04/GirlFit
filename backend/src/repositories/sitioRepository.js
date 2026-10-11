@@ -53,4 +53,28 @@ const entrenadoras = {
   }
 };
 
-module.exports = { sedes, entrenadoras };
+const espacios = {
+  async listar(soloActivos) {
+    const [filas] = await pool.query(
+      `SELECT id, nombre, descripcion, icono, fotos, orden, estado FROM espacios
+       WHERE ${soloActivos ? "estado = 'Activo'" : "estado <> 'Eliminado'"} ORDER BY orden, nombre`);
+    return filas;
+  },
+  async buscar(id) {
+    const [[e]] = await pool.query("SELECT id, nombre FROM espacios WHERE id = ? AND estado <> 'Eliminado'", [id]);
+    return e || null;
+  },
+  async crear(datos) {
+    const [r] = await pool.query('INSERT INTO espacios SET ?', [datos]);
+    return r.insertId;
+  },
+  async actualizar(id, datos) {
+    const [r] = await pool.query("UPDATE espacios SET ? WHERE id = ? AND estado <> 'Eliminado'", [datos, id]);
+    return r.affectedRows > 0;
+  },
+  async eliminar(id) {
+    await pool.query("UPDATE espacios SET estado = 'Eliminado', fotos = NULL WHERE id = ?", [id]);
+  }
+};
+
+module.exports = { sedes, entrenadoras, espacios };

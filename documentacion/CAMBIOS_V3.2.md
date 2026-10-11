@@ -113,6 +113,8 @@ está en `INFORME_TECNICO_2026-10-09.md` y el uso de cada pantalla en `MANUAL_DE
 - **README.md** de instalación y `npm run crear-admin` (una base nueva no traía usuarios para entrar).
 - **Menú lateral con 3 modos** (botones al final del menú, se recuerda): *Fijo*, *Solo íconos* y *Oculto* (no ocupa espacio; aparece al acercar el mouse al borde izquierdo o con ☰). En celular sigue siendo el panel ☰.
 - **Página web:** paleta de colores nueva (contraste legible), inicio sin video, "Acceso personal" en el pie, pie corregido y política CSP propia compatible con Mercado Pago.
+- **Módulo Espacios** (*Página Web → Espacios*): nombre, descripción, ícono y hasta 6 fotos (se reducen al subirlas; la primera es la portada). La web los muestra con carrusel de fotos. Migración `2026-10-10_espacios.sql` (carga los 4 espacios que tenía la web).
+- Corregido: *Gestión de Tienda* no recordaba el modo del menú y *Asistencia Facial* no tenía el botón ☰ (la prueba del navegador ahora lo revisa en las 20 pantallas).
 
 ## 6. Base de datos — tablas y columnas nuevas
 

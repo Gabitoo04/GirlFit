@@ -16,6 +16,13 @@
   color:rgba(255,255,255,.85);
   font-size:2rem;
 }
+/* Fotos subidas desde el sistema (módulo Espacios) */
+.espacio-foto{ width:100%; height:190px; object-fit:cover; display:block; }
+.espacio-card .carousel{ position:relative; }
+.espacio-contador{
+  position:absolute; top:.6rem; right:.6rem; z-index:2;
+  background:rgba(0,0,0,.55); color:#fff; font-size:.75rem; padding:.15rem .5rem; border-radius:20px;
+}
 .espacio-body{ padding:1.5rem; }
 .espacio-body h5{ font-weight:700; margin-bottom:.5rem; }
 .espacio-body p{ color:var(--text-muted); font-size:.92rem; margin:0; }

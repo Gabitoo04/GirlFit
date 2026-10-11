@@ -47,6 +47,31 @@ describe('Entrenadoras', () => {
     assert.equal(despues.sede_id, null);
   });
 
+  it('Espacios: varias fotos, la web solo publica los activos y se valida cada foto', async () => {
+    const foto = (t) => 'data:image/jpeg;base64,' + Buffer.from(t).toString('base64');
+    const e = await admin.post('/api/espacios', { nombre: 'Zona Prueba', descripcion: 'Con fotos', icono: 'bi-heart-pulse', fotos: [foto('a'), foto('b')] });
+    assert.equal(e.status, 201, JSON.stringify(e.datos));
+    const oculto = await admin.post('/api/espacios', { nombre: 'Espacio Oculto', estado: 'Inactivo' });
+    const pub = (await web.get('/api/publico/espacios')).datos;
+    const mio = pub.find(x => x.id === e.datos.id);
+    assert.deepEqual(mio.fotos, [foto('a'), foto('b')]);
+    assert.equal(mio.estado, undefined, 'no publica datos internos');
+    assert.ok(!pub.some(x => x.id === oculto.datos.id));
+    // Editar sin enviar fotos las conserva; enviar [] las quita
+    await admin.put(`/api/espacios/${e.datos.id}`, { nombre: 'Zona Prueba 2' });
+    assert.equal((await admin.get('/api/espacios')).datos.find(x => x.id === e.datos.id).fotos.length, 2);
+    await admin.put(`/api/espacios/${e.datos.id}`, { nombre: 'Zona Prueba 2', fotos: [] });
+    assert.equal((await admin.get('/api/espacios')).datos.find(x => x.id === e.datos.id).fotos.length, 0);
+    // Validaciones: foto que no es imagen, más de 6, ícono raro se reemplaza
+    assert.equal((await admin.post('/api/espacios', { nombre: 'X', fotos: ['https://otro.com/a.jpg'] })).status, 400);
+    assert.equal((await admin.post('/api/espacios', { nombre: 'X', fotos: Array(7).fill(foto('c')) })).status, 400);
+    const raro = await admin.post('/api/espacios', { nombre: 'Ícono raro', icono: '"><script>' });
+    assert.equal((await admin.get('/api/espacios')).datos.find(x => x.id === raro.datos.id).icono, 'bi-stars');
+    assert.equal((await admin.del(`/api/espacios/${e.datos.id}`)).status, 200);
+    assert.ok(!(await web.get('/api/publico/espacios')).datos.some(x => x.id === e.datos.id));
+    assert.equal((await recepcion.post('/api/espacios', { nombre: 'Sin permiso' })).status, 403);
+  });
+
   it('valida nombre, foto y sede', async () => {
     assert.equal((await admin.post('/api/entrenadoras', { nombre: 'Ana 123', especialidad: 'Yoga' })).status, 400);
     assert.equal((await admin.post('/api/entrenadoras', { nombre: 'Ana Pérez', especialidad: 'Yoga', foto: 'javascript:alert(1)' })).status, 400);
