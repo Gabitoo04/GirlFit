@@ -67,6 +67,44 @@ function irA(pagina) {
   }
 })();
 
+// =============================================
+// ENLACES SIN RUTA VISIBLE (URL fija)
+// =============================================
+// El navegador muestra abajo a la izquierda la dirección de cada enlace al pasar el mouse. Los enlaces internos
+// pasan su dirección a data-ir y navegan con JavaScript (Enter y Ctrl+clic siguen funcionando). Es solo
+// presentación: la protección real es que el servidor valida sesión y permiso de cada pantalla.
+function ocultarRutasEnlaces(raiz) {
+  const enlaces = raiz.matches && raiz.matches('a[href]') ? [raiz] : [...(raiz.querySelectorAll ? raiz.querySelectorAll('a[href]') : [])];
+  enlaces.forEach((a) => {
+    const href = a.getAttribute('href');
+    if (!href || /^(mailto|tel):/i.test(href)) return;
+    if (href === '#') { a.removeAttribute('href'); a.setAttribute('role', 'link'); if (!a.hasAttribute('tabindex')) a.tabIndex = 0; return; }
+    let url;
+    try { url = new URL(href, location.href); } catch (e) { return; }
+    if (url.origin !== location.origin || href.startsWith('#')) return; // externos (mapas, redes) y anclas: se dejan
+    a.dataset.ir = url.pathname + url.search + url.hash;
+    if (a.target === '_blank') a.dataset.irNueva = '1';
+    a.removeAttribute('href');
+    a.removeAttribute('target');
+    a.setAttribute('role', 'link');
+    if (!a.hasAttribute('tabindex')) a.tabIndex = 0;
+  });
+}
+(function enlacesSinRuta() {
+  const abrir = (a, nueva) => (nueva || a.dataset.irNueva ? window.open(a.dataset.ir, '_blank', 'noopener') : window.location.assign(a.dataset.ir));
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a[data-ir]');
+    if (!a) return;
+    e.preventDefault();
+    abrir(a, e.ctrlKey || e.metaKey || e.shiftKey);
+  });
+  document.addEventListener('auxclick', (e) => { const a = e.button === 1 && e.target.closest && e.target.closest('a[data-ir]'); if (a) { e.preventDefault(); abrir(a, true); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('a[role="link"]:not([href])')) e.target.click(); });
+  ocultarRutasEnlaces(document);
+  new MutationObserver((cambios) => cambios.forEach((c) => c.addedNodes.forEach((n) => { if (n.nodeType === 1) ocultarRutasEnlaces(n); })))
+    .observe(document.documentElement, { childList: true, subtree: true });
+})();
+
 // Monto en soles con 2 decimales: soles(12.5) -> "S/ 12.50"
 function soles(n) {
   return 'S/ ' + Number(n || 0).toFixed(2);
@@ -133,7 +171,7 @@ async function verificarYAplicarPermisos() {
         const headers = document.querySelectorAll('.sidebar .text-uppercase');
         
         links.forEach(link => {
-          const href = link.getAttribute('href');
+          const href = link.dataset.ir || link.getAttribute('href'); // data-ir: enlace sin ruta visible
           if (!href) return;
           
           // Always allow these

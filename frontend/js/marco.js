@@ -18,6 +18,7 @@
   let destino = pedida || leer();
   if (!valida(destino)) destino = INICIO;
   history.replaceState(null, '', FIJA);
+  document.title = web ? 'Girl Fit | Gimnasio solo para mujeres' : 'GIRL FIT';
 
   const marco = document.getElementById('marco');
   marco.src = destino;
@@ -25,7 +26,7 @@
     try {
       const w = marco.contentWindow;
       const ruta = w.location.pathname + w.location.search + w.location.hash;
-      document.title = w.document.title || 'GIRL FIT';
+      // El título de la pestaña queda fijo (no muestra en qué módulo se está)
       // Si dentro del marco se pasó del sistema a la web (o al revés), la URL fija acompaña
       const ahoraWeb = w.location.pathname.startsWith('/paginaweb');
       if (ahoraWeb === web) guardar(ruta);

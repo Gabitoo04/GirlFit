@@ -40,7 +40,7 @@
       html += `<a href="${ruta}" class="${ruta === actual ? 'active' : ''}"><i class="fas ${icono} me-2"></i> ${texto}</a>`;
     }
   }
-  html += '<a href="#" data-on-click="handleLogout" data-prevenir><i class="fas fa-sign-out-alt me-2"></i> Cerrar Sesión</a>';
+  html += '<a href="#" class="cerrar-sesion" data-on-click="handleLogout" data-prevenir><i class="fas fa-sign-out-alt me-2"></i> Cerrar Sesión</a>';
   // Modo del menú (escritorio): fijo, solo íconos u oculto (common.js -> cambiarModoMenu)
   html += `<div class="menu-modos" role="group" aria-label="Modo del menú">
       <button type="button" data-modo="fijo" data-on-click="cambiarModoMenu" data-args='["fijo"]' title="Menú fijo"><i class="fas fa-thumbtack"></i></button>
@@ -52,8 +52,8 @@
   // Precarga: al pasar el mouse (o tocar) un módulo, el navegador adelanta su descarga y el cambio es casi inmediato
   const precargados = new Set();
   const precargar = (e) => {
-    const a = e.target.closest && e.target.closest('a[href]');
-    const href = a && a.getAttribute('href');
+    const a = e.target.closest && e.target.closest('a[data-ir], a[href]');
+    const href = a && (a.dataset.ir || a.getAttribute('href')); // data-ir: enlace sin ruta visible (common.js)
     if (!href || href === '#' || href.startsWith('http') || href.startsWith('/paginaweb') || precargados.has(href) || a.classList.contains('active')) return;
     precargados.add(href);
     const link = document.createElement('link');

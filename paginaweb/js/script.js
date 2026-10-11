@@ -311,3 +311,47 @@ document.addEventListener('DOMContentLoaded', function () {
   }, { passive: true });
   alBajar();
 })();
+
+/* ============ ENLACES SIN RUTA VISIBLE (URL fija /web) ============ */
+// El navegador muestra abajo a la izquierda la dirección de cada enlace al pasar el mouse. Los enlaces internos
+// pasan su dirección a data-ir y navegan con JavaScript (Enter y Ctrl+clic siguen funcionando). Los externos
+// (WhatsApp, redes, Google Maps) se dejan igual. Mismo criterio que el sistema (frontend/js/common.js).
+(function () {
+  function ocultar(raiz) {
+    const enlaces = raiz.matches && raiz.matches('a[href]') ? [raiz] : Array.from(raiz.querySelectorAll ? raiz.querySelectorAll('a[href]') : []);
+    enlaces.forEach(function (a) {
+      const href = a.getAttribute('href');
+      if (!href || /^(mailto|tel):/i.test(href)) return;
+      if (href === '#') { a.removeAttribute('href'); a.setAttribute('role', 'link'); if (!a.hasAttribute('tabindex')) a.tabIndex = 0; return; }
+      let url;
+      try { url = new URL(href, location.href); } catch (e) { return; }
+      if (url.origin !== location.origin || href.charAt(0) === '#') return;
+      a.dataset.ir = url.pathname + url.search + url.hash;
+      if (a.target === '_blank') a.dataset.irNueva = '1';
+      a.removeAttribute('href');
+      a.removeAttribute('target');
+      a.setAttribute('role', 'link');
+      if (!a.hasAttribute('tabindex')) a.tabIndex = 0;
+    });
+  }
+  function abrir(a, nueva) {
+    if (nueva || a.dataset.irNueva) window.open(a.dataset.ir, '_blank', 'noopener'); else window.location.assign(a.dataset.ir);
+  }
+  document.addEventListener('click', function (e) {
+    const a = e.target.closest && e.target.closest('a[data-ir]');
+    if (!a) return;
+    e.preventDefault();
+    abrir(a, e.ctrlKey || e.metaKey || e.shiftKey);
+  });
+  document.addEventListener('auxclick', function (e) {
+    const a = e.button === 1 && e.target.closest && e.target.closest('a[data-ir]');
+    if (a) { e.preventDefault(); abrir(a, true); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.matches && e.target.matches('a[role="link"]:not([href])')) e.target.click();
+  });
+  ocultar(document);
+  new MutationObserver(function (cambios) {
+    cambios.forEach(function (c) { c.addedNodes.forEach(function (n) { if (n.nodeType === 1) ocultar(n); }); });
+  }).observe(document.documentElement, { childList: true, subtree: true });
+})();

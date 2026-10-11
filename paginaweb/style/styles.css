@@ -118,6 +118,10 @@ a{ text-decoration:none; }
   transition:.15s;
 }
 .footer-gf a:hover{ color:var(--pink-logo); }
+/* Enlaces sin ruta visible (script.js): Bootstrap da otro color a los <a> sin href ni clase */
+a[role="link"]:not([href]){ cursor:pointer; }
+.footer-gf a[role="link"]:not([href]){ color:rgba(255,255,255,.75); }
+.footer-gf a[role="link"]:not([href]):hover{ color:var(--pink-logo); }
 .social-row a{
   display:flex;align-items:center;justify-content:center;
   width:38px;height:38px;
