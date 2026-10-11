@@ -73,10 +73,8 @@ async function obtener(fecha) {
 
 async function cerrar({ fecha, declarado_efectivo, observaciones }, usuarioId) {
   const actual = await calcular(fecha);
-  const declarado = Number(declarado_efectivo);
-  if (declarado_efectivo === '' || declarado_efectivo == null || !isFinite(declarado) || declarado < 0) {
-    throw new AppError('Indica el efectivo contado en caja (0 o más).');
-  }
+  if (declarado_efectivo === '' || declarado_efectivo == null) throw new AppError('Indica el efectivo contado en caja (0 o más).');
+  const declarado = require('../utils/validar').monto(declarado_efectivo, { campo: 'El efectivo contado', min: 0, permiteMin: true, max: 1000000 });
   const diferencia = redondear(declarado - actual.esperadoEfectivo);
   observaciones = String(observaciones || '').trim().slice(0, 500);
   if (diferencia !== 0 && observaciones.length < 5) {

@@ -7,11 +7,8 @@ const { METODOS_PAGO } = require("../utils/constantes");
 
 const ESTADOS_EDITABLES = ['Pagado', 'Pendiente']; // 'Cancelado' solo mediante anular()
 
-function validarMonto(monto) {
-  const n = Number(monto);
-  if (!isFinite(n) || n <= 0) throw new AppError('El monto debe ser mayor a 0.');
-  return Math.round(n * 100) / 100;
-}
+// Hasta 2 decimales, sin "1e3" ni negativos (utils/validar.js)
+const validarMonto = (monto) => require("../utils/validar").monto(monto, { campo: 'El monto', max: 100000 });
 
 class PagoService {
   // Con ?pagina=N devuelve una página { filas, total, pagina, paginas }; sin ella, todos los pagos

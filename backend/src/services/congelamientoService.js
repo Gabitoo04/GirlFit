@@ -31,7 +31,8 @@ async function correrMembresias(m, dias, t) {
 
 class CongelamientoService {
   async congelar(membresiaId, { desde, dias, motivo }, usuarioId) {
-    dias = parseInt(dias, 10);
+    // Entero estricto: parseInt aceptaba "7.9" como 7 y "5e3" como 5
+    dias = require('../utils/validar').entero(dias, { campo: 'Los días', min: 1, max: MAX_DIAS });
     desde = desde || fechaLocal();
     motivo = String(motivo || '').trim();
     if (!Number.isInteger(dias) || dias < 1 || dias > MAX_DIAS) throw new AppError(`Los días deben estar entre 1 y ${MAX_DIAS}.`);
