@@ -201,3 +201,66 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
 });
+
+/* ============ EFECTOS AL HACER SCROLL (todas las páginas) ============ */
+// 1. Las secciones aparecen suavemente al llegar a ellas (también las tarjetas que se cargan después).
+// 2. El menú superior se achica y gana sombra al bajar.
+// 3. Botón "volver arriba".
+// Con "reducir movimiento" activado en el dispositivo no hay animaciones. Si este script falla,
+// todo se ve normal: el contenido solo se oculta cuando <html> tiene la clase "js-aparecer".
+(function () {
+  const sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const SELECTOR = '.section-heading, .beneficio, .espacio-card, .trainer-card, .plan-card, .producto-card, .local-card, .inicio-llamado, .inicio-foto, .inicio-subtitulo';
+
+  // 1. Aparición
+  if (!sinMovimiento && 'IntersectionObserver' in window) {
+    document.documentElement.classList.add('js-aparecer');
+    const observador = new IntersectionObserver(function (entradas) {
+      entradas.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        e.target.classList.add('visible');
+        observador.unobserve(e.target);
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    const preparar = function (raiz) {
+      (raiz.matches && raiz.matches(SELECTOR) ? [raiz] : []).concat(Array.from(raiz.querySelectorAll ? raiz.querySelectorAll(SELECTOR) : []))
+        .forEach(function (el) {
+          if (el.classList.contains('aparecer')) return;
+          el.classList.add('aparecer');
+          // Las tarjetas de una misma fila aparecen una tras otra
+          const columna = el.closest('[class*="col-"]');
+          const posicion = columna && columna.parentElement ? Array.prototype.indexOf.call(columna.parentElement.children, columna) : 0;
+          el.style.transitionDelay = (posicion % 4) * 90 + 'ms';
+          observador.observe(el);
+        });
+    };
+    preparar(document.body);
+    // Planes, productos, espacios, entrenadoras y locales llegan del sistema después de cargar la página
+    new MutationObserver(function (cambios) {
+      cambios.forEach(function (c) { c.addedNodes.forEach(function (n) { if (n.nodeType === 1) preparar(n); }); });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+
+  // 2. Menú superior al bajar
+  const menu = document.querySelector('.navbar-gf');
+  // 3. Volver arriba (en la Tienda va encima del botón del carrito)
+  const arriba = document.createElement('button');
+  arriba.type = 'button';
+  arriba.className = 'btn-arriba' + (document.querySelector('.btn-carrito-flotante') ? ' con-carrito' : '');
+  arriba.setAttribute('aria-label', 'Volver arriba');
+  arriba.innerHTML = '<i class="bi bi-arrow-up"></i>';
+  arriba.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: sinMovimiento ? 'auto' : 'smooth' }); });
+  document.body.appendChild(arriba);
+
+  let pendiente = false;
+  const alBajar = function () {
+    pendiente = false;
+    const y = window.scrollY;
+    if (menu) menu.classList.toggle('navbar-bajando', y > 30);
+    arriba.classList.toggle('mostrar', y > 500);
+  };
+  window.addEventListener('scroll', function () {
+    if (!pendiente) { pendiente = true; requestAnimationFrame(alBajar); }
+  }, { passive: true });
+  alBajar();
+})();
