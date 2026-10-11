@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GIRL FIT</title>
+  <link rel="icon" href="/img/favicon.png" type="image/png">
+  <!-- URL fija: el sistema se ve siempre como /dashboard y la página web como /web.
+       Los módulos se cargan dentro de este marco a pantalla completa (app.js decide cuándo enviar este archivo). -->
+  <style>
+    @view-transition { navigation: auto; } /* del login al sistema, sin parpadeo */
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; }
+    #marco { display: block; width: 100%; height: 100vh; height: 100dvh; border: 0; }
+  </style>
+  <script src="/js/marco.js?v=20261011" defer></script>
+</head>
+<body>
+  <iframe id="marco" title="GIRL FIT" allow="camera; microphone; fullscreen; payment; clipboard-write; publickey-credentials-get; publickey-credentials-create"></iframe>
+</body>
+</html>

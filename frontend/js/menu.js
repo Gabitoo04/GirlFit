@@ -28,7 +28,13 @@
   let html = `
     <a href="dashboard" class="logo-link" style="display:block; text-align:center;"><img src="/img/logo.png" alt="Logo GIRL FIT" class="logo-sidebar"></a>
     <a href="/paginaweb/pages/index.html" target="_blank" class="text-info fw-bold mb-2"><i class="fas fa-globe me-2"></i> Ver Web</a>`;
-  for (const [titulo, modulos] of GRUPOS) {
+  // Módulos permitidos recordados en la pestaña (common.js los guarda al validar la sesión): el menú se arma
+  // ya filtrado y no "salta" al cambiar de módulo. Sin datos (primera carga) se dibuja completo y common.js filtra.
+  let permitidos = null;
+  try { const s = JSON.parse(sessionStorage.getItem('girlfit_sesion_menu') || 'null'); permitidos = s && Array.isArray(s.opciones) ? s.opciones : null; } catch (e) { permitidos = null; }
+  for (const [titulo, todos] of GRUPOS) {
+    const modulos = permitidos ? todos.filter(([ruta]) => permitidos.includes(ruta)) : todos;
+    if (!modulos.length) continue;
     if (titulo) html += `<div class="mt-4 mb-2 ms-4 text-uppercase text-light" style="font-size: 0.70rem; font-weight: 700; letter-spacing: 0.8px;">${titulo}</div>`;
     for (const [ruta, icono, texto] of modulos) {
       html += `<a href="${ruta}" class="${ruta === actual ? 'active' : ''}"><i class="fas ${icono} me-2"></i> ${texto}</a>`;
@@ -42,6 +48,21 @@
       <button type="button" data-modo="oculto" data-on-click="cambiarModoMenu" data-args='["oculto"]' title="Ocultar (aparece al acercar el mouse a la izquierda)"><i class="fas fa-eye-slash"></i></button>
     </div>`;
   sidebar.innerHTML = html;
+
+  // Precarga: al pasar el mouse (o tocar) un módulo, el navegador adelanta su descarga y el cambio es casi inmediato
+  const precargados = new Set();
+  const precargar = (e) => {
+    const a = e.target.closest && e.target.closest('a[href]');
+    const href = a && a.getAttribute('href');
+    if (!href || href === '#' || href.startsWith('http') || href.startsWith('/paginaweb') || precargados.has(href) || a.classList.contains('active')) return;
+    precargados.add(href);
+    const link = document.createElement('link');
+    link.rel = 'prefetch';
+    link.href = href;
+    document.head.appendChild(link);
+  };
+  sidebar.addEventListener('mouseover', precargar);
+  sidebar.addEventListener('touchstart', precargar, { passive: true });
 
   // Mantener la posición del menú al cambiar de pantalla
   const scroll = sessionStorage.getItem('sidebarScrollTop');

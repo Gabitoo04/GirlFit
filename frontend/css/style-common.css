@@ -47,3 +47,13 @@ body.dark-theme #user-display-profile { color: #ccc !important; }
 body.dark-theme .user-display-name { color: #fff !important; }
 
 html.dark-theme body { background-color: #121212 !important; }
+
+/* =========================================
+   CAMBIO DE MÓDULO SIN PARPADEO (View Transitions entre páginas: Chrome y Edge)
+   El contenido cambia con un fundido corto; el menú lateral queda quieto (style-dashboard.css).
+   ========================================= */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.18s; }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}

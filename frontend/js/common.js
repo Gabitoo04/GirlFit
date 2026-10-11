@@ -17,7 +17,7 @@
     if (respuesta.status === 401 && url.includes('/api/') && !PUBLICAS.some(p => url.includes(p))) {
       if (!window.__redirigiendoLogin) {
         window.__redirigiendoLogin = true;
-        window.location.replace('/login.html');
+        window.top.location.replace('/login.html'); // top: sale del marco de la URL fija
       }
       return new Promise(() => {}); // detiene el código que esperaba los datos
     }
@@ -77,6 +77,20 @@ function nombrePagina(ruta) {
   return (ruta || '').split('?')[0].split('#')[0].split('/').pop().replace(/\.html$/, '').toLowerCase();
 }
 
+// Sesión recordada en la pestaña (nombre, perfil y módulos permitidos): al cambiar de módulo el menú se
+// arma ya filtrado (menu.js) y el nombre aparece al instante, sin "Cargando..." ni módulos que se ocultan.
+// No es seguridad: el servidor valida cada permiso igual; aquí solo se evita el parpadeo.
+function guardarSesionMenu(datos) {
+  try { sessionStorage.setItem('girlfit_sesion_menu', JSON.stringify(datos)); } catch (e) { /* sin almacenamiento */ }
+}
+(function mostrarUsuarioRecordado() {
+  let s = null;
+  try { s = JSON.parse(sessionStorage.getItem('girlfit_sesion_menu') || 'null'); } catch (e) { s = null; }
+  if (!s) return;
+  document.querySelectorAll('.user-display-name').forEach(el => { el.textContent = s.nombre || ''; });
+  document.querySelectorAll('#user-display-profile, .user-display-profile').forEach(el => { el.textContent = s.perfil || ''; });
+})();
+
 async function verificarYAplicarPermisos() {
   const isLoginPage = window.location.pathname.includes('login') || window.location.pathname.includes('recuperar') || window.location.pathname.includes('registro') || window.location.pathname === '/';
   
@@ -84,8 +98,9 @@ async function verificarYAplicarPermisos() {
     const res = await fetch('/api/session');
     const data = await res.json();
     
+    if (!data.loggedIn) { try { sessionStorage.removeItem('girlfit_sesion_menu'); } catch (e) { /* sin almacenamiento */ } }
     if (!data.loggedIn && !isLoginPage) {
-      window.location.href = '/login.html';
+      window.top.location.href = '/login.html';
       return;
     }
     
@@ -97,6 +112,7 @@ async function verificarYAplicarPermisos() {
     if (data.loggedIn && data.user) {
       const perfilRaw = data.user.perfil || data.perfil;
       const perfil = perfilRaw.toLowerCase();
+      guardarSesionMenu({ nombre: data.user.nombre, perfil: data.user.perfil, opciones: perfil === 'admin' ? null : data.user.opciones });
       
       // Export profile globally so other scripts (like membresias.js) can use it easily
       window.userSessionProfile = (perfil === 'usuario' || perfil === 'cliente') ? 'Cliente' : perfilRaw;
@@ -187,12 +203,13 @@ async function verificarYAplicarPermisos() {
 // LOGOUT
 // =============================================
 async function handleLogout() {
+  try { sessionStorage.removeItem('girlfit_sesion_menu'); } catch (e) { /* sin almacenamiento */ }
   try {
     await fetch('/api/logout', { method: 'POST' });
   } catch (error) {
     console.error('Error al cerrar sesión:', error);
   }
-  window.location.replace('login.html');
+  window.top.location.replace('/login.html'); // top: con la URL fija la pantalla está dentro de un marco
 }
 
 // =============================================

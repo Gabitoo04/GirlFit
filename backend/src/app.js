@@ -52,7 +52,7 @@ const cspWeb = helmet.contentSecurityPolicy({
     fontSrc: ["'self'", 'data:', ...CDN, 'https://fonts.gstatic.com', ...MP],
     imgSrc: ["'self'", 'data:', 'blob:', ...CDN, 'https://*.tile.openstreetmap.org', ...MP],
     connectSrc: ["'self'", ...MP],
-    frameSrc: [...MP],
+    frameSrc: ["'self'", ...MP], // 'self': la URL fija /web muestra las páginas dentro de un marco
     objectSrc: ["'none'"],
     baseUri: ["'self'"],
     formAction: ["'self'"],
@@ -102,8 +102,43 @@ const sessionMiddleware = session({
 app.use(sessionMiddleware);
 app.set('sessionMiddleware', sessionMiddleware); // El WebSocket de asistencia facial usa la misma sesión
 
+// URL fija (pedido del docente): la barra del navegador muestra siempre /dashboard en el sistema y /web en la
+// página web. Si una pantalla se abre directamente en la pestaña (Sec-Fetch-Dest: document) se envía
+// frontend/marco.html, que la carga dentro de un marco a pantalla completa y deja la URL fija. Dentro del marco
+// (Sec-Fetch-Dest: iframe) se envía la pantalla de siempre. Login y recuperación quedan fuera (no tienen menú).
+// Navegadores que no envían esa cabecera ven la URL normal. URL_FIJA=false la desactiva (pruebas).
+const fs = require('fs');
+const VISTAS = path.join(__dirname, '../../frontend/views');
+const MARCO = path.join(__dirname, '../../frontend/marco.html');
+const SIN_MARCO = new Set(['login', 'recuperar']);
+const pantallas = new Set(fs.readdirSync(VISTAS).filter(f => f.endsWith('.html')).map(f => f.slice(0, -5)).filter(n => !SIN_MARCO.has(n)));
+const { destinoPantalla } = require('./middlewares/authMiddleware');
+app.use(async (req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  // Normalizada: en Windows "/CLIENTES" o "/clientes%2Ehtml" también abrirían el archivo
+  let ruta = req.path;
+  try { ruta = decodeURIComponent(ruta); } catch (e) { return res.status(400).end(); }
+  const pantalla = ruta.toLowerCase().replace(/^\/+|\/+$/g, '').replace(/\.html$/, '');
+  const esPantalla = pantallas.has(pantalla);
+  const esWeb = req.path === '/web' || /^\/paginaweb\/pages\/[\w-]+\.html$/.test(req.path);
+  if (!esPantalla && !esWeb) return next();
+  res.vary('Sec-Fetch-Dest'); // misma dirección, distinto contenido: que la caché del navegador no los mezcle
+  try {
+    // Validación real (la URL fija es solo lo que se ve): sin sesión o sin permiso, la pantalla no se entrega
+    if (esPantalla) {
+      const destino = await destinoPantalla(req, pantalla);
+      if (destino) return res.redirect(destino);
+      res.set('Cache-Control', 'no-store'); // una pantalla protegida no se guarda en la caché del navegador
+    }
+    if (process.env.URL_FIJA === 'false' || req.get('sec-fetch-dest') !== 'document') return next();
+    res.set('Cache-Control', 'no-store');
+    res.sendFile(MARCO);
+  } catch (e) { next(e); }
+});
+app.get('/web', (req, res) => res.redirect('/paginaweb/pages/index.html')); // sin marco (navegadores antiguos)
+
 // Servir archivos estáticos del frontend
-app.use(express.static(path.join(__dirname, '../../frontend/views'), { extensions: ['html'] }));
+app.use(express.static(VISTAS, { extensions: ['html'] }));
 app.use('/css', express.static(path.join(__dirname, '../../frontend/css')));
 app.use('/js', express.static(path.join(__dirname, '../../frontend/js')));
 app.use('/img', express.static(path.join(__dirname, '../../frontend/img')));

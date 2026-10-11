@@ -67,4 +67,16 @@ function requireOpcion(...rutas) {
   };
 }
 
-module.exports = { requireRole, requireOpcion, obtenerRutasPerfil, invalidarCachePermisos };
+// Pantallas del sistema (HTML): el servidor solo las entrega con sesión y si el perfil tiene ese módulo
+// (cada pantalla es una opción en la BD, igual que el menú y las APIs). Devuelve null si puede verla, o la
+// dirección a la que hay que mandarlo: el login, o su primer módulo permitido.
+async function destinoPantalla(req, pantalla) {
+  if (!req.session || !req.session.userId) return '/login';
+  if (req.session.userPerfil === 'Admin') return null;
+  const permitidas = await obtenerRutasPerfil(req.session.userPerfil);
+  if (permitidas.has(pantalla)) return null;
+  const primera = [...permitidas][0];
+  return primera ? '/' + primera : '/login';
+}
+
+module.exports = { requireRole, requireOpcion, obtenerRutasPerfil, invalidarCachePermisos, destinoPantalla };
