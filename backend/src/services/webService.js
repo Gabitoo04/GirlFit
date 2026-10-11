@@ -11,7 +11,7 @@ const { Cliente, Membresia } = require('../models');
 const { AppError } = require('../utils/errores');
 const validar = require('../utils/validar');
 const { precioVigente, conPrecioVigente } = require('../utils/constantes');
-const { cobrarYRegistrar, correoGenerico, intentoAprobado } = require('./pagoOnlineService');
+const { cobrarYRegistrar, correoGenerico, intentoAprobado, intentoPendiente } = require('./pagoOnlineService');
 const inscripcionService = require('./inscripcionService');
 const renovacionService = require('./renovacionService');
 const ventaService = require('./ventaService');
@@ -86,9 +86,45 @@ async function planActivo(planId) {
   return plan;
 }
 
+// ---------- Registro de cada compra ----------
+// Se ejecuta al aprobarse el cobro: en el momento, o más tarde si el pago quedó en revisión
+// (pagosPendientesService). Por eso reciben solo datos guardables en la BD, nunca objetos de la petición.
+const REGISTRAR = {
+  async inscripcion({ datos, fecha_nacimiento, plan_nombre, ip }, metodo) {
+    const res = await inscripcionService.procesarInscripcionCompleta(
+      { ...datos, fecha_nacimiento, membresia_tipo: plan_nombre, metodo_pago: metodo }, null, { canal: 'En línea', ip });
+    await verificacion.marcarCliente(res.cliente.id, datos.correo);
+    return res;
+  },
+  renovacion: ({ cliente_id, plan_id }, metodo) =>
+    renovacionService.renovar({ cliente_id, plan_id, metodo_pago: metodo }, null, { canal: 'En línea' }),
+  async pedido({ cliente_id, datos_nueva, carrito, correo }, metodo) {
+    const id = cliente_id || (await require('./clienteService').crearCliente(datos_nueva, null)).id;
+    const v = await ventaService.procesarVenta(id, carrito, metodo, null, null, { canal: 'En línea', entrega: 'Por recoger' });
+    await verificacion.marcarCliente(id, correo);
+    return { pago: { id: v.pagoId, cliente_id: id }, venta: v };
+  }
+};
+
+// Correo de confirmación tras registrar (la bienvenida de la inscripción la envía inscripcionService)
+const CONFIRMAR = {
+  inscripcion: () => {},
+  renovacion: (pagoId) => correos.renovacion(pagoId),
+  pedido: (pagoId, d) => correos.pedidoWeb(pagoId, d.correo)
+};
+
+// Precio que se cobraría HOY: un pago que estuvo en revisión no se registra si el precio cambió
+const COTIZAR = {
+  inscripcion: async (d) => precioVigente(await planActivo(d.plan_id)),
+  renovacion: async (d) => precioVigente(await planActivo(d.plan_id)),
+  pedido: (d) => require('../repositories/ventaRepository').calcularTotal(d.carrito)
+};
+
 // ---------- Inscripción web (clienta nueva) ----------
-// Reenvío del mismo intento ya pagado: se devuelve el resultado sin validar ni cobrar de nuevo
+// Reenvío del mismo intento: si ya se pagó se devuelve el resultado sin validar ni cobrar de nuevo;
+// si quedó en revisión se repite el aviso.
 async function yaPagado(clave) {
+  await intentoPendiente(clave);
   const tx = await intentoAprobado(clave);
   return tx ? { ...(await resumenPago(tx.pago_id)), referencia: tx.referencia, repetido: true } : null;
 }
@@ -105,15 +141,11 @@ async function inscribir(data, ip) {
   if (data.acepta_terminos !== true && data.acepta_terminos !== 'true') throw new AppError('Debes aceptar los términos y condiciones.');
   await verificacion.exigirToken(datos.correo, data.verificacion);
 
+  const compra = { datos, fecha_nacimiento: data.fecha_nacimiento || null, plan_id: plan.id, plan_nombre: plan.nombre, ip };
   const r = await cobrarYRegistrar(
-    { clave: data.clave, token: data.token, pago: data.pago, email: datos.correo, monto: precioVigente(plan), concepto: `Inscripción web - ${plan.nombre} (${datos.nombre})` },
-    async (metodo) => {
-      const res = await inscripcionService.procesarInscripcionCompleta(
-        { ...datos, fecha_nacimiento: data.fecha_nacimiento, membresia_tipo: plan.nombre, metodo_pago: metodo },
-        null, { canal: 'En línea', ip });
-      await verificacion.marcarCliente(res.cliente.id, datos.correo);
-      return res;
-    });
+    { clave: data.clave, token: data.token, pago: data.pago, email: datos.correo, monto: precioVigente(plan), concepto: `Inscripción web - ${plan.nombre} (${datos.nombre})`,
+      pendiente: { tipo: 'inscripcion', datos: compra } },
+    (metodo) => REGISTRAR.inscripcion(compra, metodo));
   return { ...(await resumenPago(r.transaccion.pago_id)), referencia: r.transaccion.referencia, repetido: r.repetido };
 }
 
@@ -123,11 +155,13 @@ async function renovar(data) {
   if (previo) return previo;
   const cliente = await identificarSocia(data);
   const plan = await planActivo(data.plan_id);
+  const compra = { cliente_id: cliente.id, plan_id: plan.id };
   const r = await cobrarYRegistrar(
-    { clave: data.clave, token: data.token, pago: data.pago, email: cliente.correo || correoGenerico(cliente.id), monto: precioVigente(plan), concepto: `Renovación web - ${plan.nombre} (${cliente.nombre})`, cliente_id: cliente.id },
-    (metodo) => renovacionService.renovar({ cliente_id: cliente.id, plan_id: plan.id, metodo_pago: metodo }, null, { canal: 'En línea' }));
+    { clave: data.clave, token: data.token, pago: data.pago, email: cliente.correo || correoGenerico(cliente.id), monto: precioVigente(plan), concepto: `Renovación web - ${plan.nombre} (${cliente.nombre})`, cliente_id: cliente.id,
+      pendiente: { tipo: 'renovacion', datos: compra } },
+    (metodo) => REGISTRAR.renovacion(compra, metodo));
   const resumen = { ...(await resumenPago(r.transaccion.pago_id)), referencia: r.transaccion.referencia, repetido: r.repetido };
-  if (!r.repetido) correos.renovacion(r.transaccion.pago_id);
+  if (!r.repetido) CONFIRMAR.renovacion(r.transaccion.pago_id, compra);
   return resumen;
 }
 
@@ -155,17 +189,13 @@ async function comprar(data) {
   const correo = correoVerificado;
   const unidades = carrito.reduce((s, x) => s + (parseInt(x.cantidad, 10) || 0), 0);
 
+  const compra = { cliente_id: existente ? existente.id : null, datos_nueva: datosNueva, carrito, correo: correoVerificado };
   const r = await cobrarYRegistrar(
-    { clave: data.clave, token: data.token, pago: data.pago, email: correo, monto: total, concepto: `Pedido web (${unidades} unid.) · ${nombre}`, cliente_id: existente ? existente.id : null },
-    async (metodo) => {
-      let cliente = existente;
-      if (!cliente) cliente = await require('./clienteService').crearCliente(datosNueva, null);
-      const v = await ventaService.procesarVenta(cliente.id, carrito, metodo, null, null, { canal: 'En línea', entrega: 'Por recoger' });
-      await verificacion.marcarCliente(cliente.id, correoVerificado);
-      return { pago: { id: v.pagoId, cliente_id: cliente.id }, venta: v };
-    });
+    { clave: data.clave, token: data.token, pago: data.pago, email: correo, monto: total, concepto: `Pedido web (${unidades} unid.) · ${nombre}`, cliente_id: compra.cliente_id,
+      pendiente: { tipo: 'pedido', datos: compra } },
+    (metodo) => REGISTRAR.pedido(compra, metodo));
   const resumen = { ...(await resumenPago(r.transaccion.pago_id)), referencia: r.transaccion.referencia, repetido: r.repetido };
-  if (!r.repetido) correos.pedidoWeb(r.transaccion.pago_id, correoVerificado);
+  if (!r.repetido) CONFIRMAR.pedido(r.transaccion.pago_id, compra);
   return resumen;
 }
 
@@ -176,4 +206,4 @@ async function resumenPago(pagoId) {
   return p ? { comprobante: p.comprobante, monto: Number(p.monto), concepto: p.concepto, inicio: p.inicio, vence: p.vence } : {};
 }
 
-module.exports = { planes, productos, consultarSocia, inscribir, renovar, comprar };
+module.exports = { planes, productos, consultarSocia, inscribir, renovar, comprar, REGISTRAR, CONFIRMAR, COTIZAR };

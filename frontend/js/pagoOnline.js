@@ -260,6 +260,11 @@
       });
       if (!r.isConfirmed) return null;
       const { ok, status, datos } = r.value;
+      // 202: Mercado Pago dejó el pago en revisión. No es un error ni un pago confirmado todavía.
+      if (status === 202 && datos.pendiente) {
+        await Swal.fire({ icon: 'info', title: 'Pago en revisión', text: datos.mensaje || datos.error, confirmButtonText: 'Entendido' });
+        return { ok: false, pendiente: true, datos, mostrado: true };
+      }
       if (ok) return { ok: true, datos };
       if (status === 402) {
         const otra = await Swal.fire({ icon: 'error', title: 'Pago rechazado', text: datos.error || 'La pasarela rechazó el pago.', showCancelButton: true, confirmButtonText: 'Intentar con otro medio', cancelButtonText: 'Cancelar' });

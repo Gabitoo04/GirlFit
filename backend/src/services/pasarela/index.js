@@ -4,9 +4,10 @@
 // PASARELA=simulador (por defecto, modo prueba sin cuenta externa).
 // Para producción: crear el adaptador del proveedor (culqi.js, izipay.js o mercadopago.js) con la misma
 // interfaz y cambiar PASARELA en el .env:
-//   crearCargo({ token, monto, moneda, email, descripcion, idempotencia }) -> { aprobado, referencia, codigo, mensaje, metodo, marca, ultimos4 }
-//   consultarCargo(referencia) -> { encontrado, estado, monto }
+//   crearCargo({ token, monto, moneda, email, descripcion, idempotencia }) -> { aprobado, pendiente, referencia, codigo, mensaje, metodo, marca, ultimos4 }
+//   consultarCargo(referencia) -> { encontrado, estado (Aprobado|Rechazado|Reembolsado|Pendiente), monto }
 //   reembolsar(referencia) -> { ok }
+//   cancelar(referencia) -> { ok }   (pago pendiente que no se resolvió a tiempo)
 const { AppError } = require('../../utils/errores');
 
 const ADAPTADORES = {

@@ -45,13 +45,33 @@ describe('Mercado Pago', () => {
     assert.match(r.mensaje, /Fondos insuficientes/);
   });
 
-  it('pago pendiente: se cancela y no cuenta como aprobado', async () => {
+  it('pago pendiente: queda en espera (no se cancela) y se consulta como Pendiente', async () => {
     responder(201, { id: 125, status: 'in_process', status_detail: 'pending_contingency', payment_method_id: 'visa' });
-    responder(200, { id: 125, status: 'cancelled' });
     const r = await mp.crearCargo({ token: 'tok', monto: 70, idempotencia: 'k', pago: pagoTarjeta });
     assert.equal(r.aprobado, false);
-    assert.equal(llamadas[1].metodo, 'PUT');
-    assert.deepEqual(llamadas[1].cuerpo, { status: 'cancelled' });
+    assert.equal(r.pendiente, true);
+    assert.equal(r.referencia, '125');
+    assert.equal(llamadas.length, 1, 'no intenta cancelarlo');
+    responder(200, { id: 125, status: 'in_process', transaction_amount: 70 });
+    assert.equal((await mp.consultarCargo('125')).estado, 'Pendiente');
+  });
+
+  it('cancelar un pendiente vencido', async () => {
+    responder(200, { id: 125, status: 'cancelled' });
+    assert.deepEqual(await mp.cancelar('125'), { ok: true });
+    assert.equal(llamadas[0].metodo, 'PUT');
+    assert.deepEqual(llamadas[0].cuerpo, { status: 'cancelled' });
+  });
+
+  it('firma de la notificación: acepta la correcta y rechaza la alterada', () => {
+    const crypto = require('crypto');
+    const secreto = 'clave-secreta-webhook';
+    const ts = '1704908010';
+    const v1 = crypto.createHmac('sha256', secreto).update(`id:125;request-id:req-1;ts:${ts};`).digest('hex');
+    assert.equal(mp.verificarFirma({ firma: `ts=${ts},v1=${v1}`, requestId: 'req-1', dataId: '125', secreto }), true);
+    assert.equal(mp.verificarFirma({ firma: `ts=${ts},v1=${v1}`, requestId: 'req-1', dataId: '999', secreto }), false, 'otro pago');
+    assert.equal(mp.verificarFirma({ firma: `ts=${ts},v1=${'0'.repeat(64)}`, requestId: 'req-1', dataId: '125', secreto }), false);
+    assert.equal(mp.verificarFirma({ firma: '', requestId: 'req-1', dataId: '125', secreto }), false);
   });
 
   it('Yape: una cuota, sin documento, método "yape"', async () => {
