@@ -37,8 +37,29 @@ const cspSistema = helmet.contentSecurityPolicy({
     frameAncestors: ["'self'"]
   }
 });
-// La página web (paginaweb/) la mantiene otro integrante y usa onclick, Mercado Pago y mapas: por ahora sin CSP
-app.use((req, res, next) => (req.path.startsWith('/paginaweb') ? next() : cspSistema(req, res, next)));
+// Página web pública: lo mismo, más Mercado Pago (SDK, campos seguros en iframes y su API) y los mapas de Locales.
+// El SDK de Mercado Pago inserta un <script> en línea distinto en cada carga (no sirve un hash): se permiten
+// <script> en línea, pero NO los atributos de evento (script-src-attr 'none'), que es por donde entra un HTML
+// inyectado con innerHTML (un <script> insertado así nunca se ejecuta).
+const MP = ['https://*.mercadopago.com', 'https://*.mercadolibre.com', 'https://*.mercadolivre.com', 'https://*.mlstatic.com']; // mercadolivre: huella antifraude
+const cspWeb = helmet.contentSecurityPolicy({
+  useDefaults: false,
+  directives: {
+    defaultSrc: ["'self'"],
+    scriptSrc: ["'self'", "'unsafe-inline'", ...CDN, ...MP],
+    scriptSrcAttr: ["'none'"],
+    styleSrc: ["'self'", "'unsafe-inline'", ...CDN, 'https://fonts.googleapis.com'],
+    fontSrc: ["'self'", 'data:', ...CDN, 'https://fonts.gstatic.com', ...MP],
+    imgSrc: ["'self'", 'data:', 'blob:', ...CDN, 'https://*.tile.openstreetmap.org', ...MP],
+    connectSrc: ["'self'", ...MP],
+    frameSrc: [...MP],
+    objectSrc: ["'none'"],
+    baseUri: ["'self'"],
+    formAction: ["'self'"],
+    frameAncestors: ["'self'"]
+  }
+});
+app.use((req, res, next) => (req.path.startsWith('/paginaweb') ? cspWeb : cspSistema)(req, res, next));
 
 // 10 MB: las fotos de productos ya llegan reducidas (~150 KB); 200 MB permitía saturar el servidor
 app.use(express.json({ limit: "10mb" }));

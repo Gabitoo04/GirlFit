@@ -1,15 +1,16 @@
 :root{
   /* Colores del logo */
-  --pink-logo:#F59BBE;
+  --pink-logo:#FF9EC4;
   --yellow:#FFD52E;
   --cream:#E8E2D3;
   --gray:#5B5B5B;
   --gray-dark:#2E2E2E;
 
   /* Extras para que el rosa funcione en textos y botones */
-  --pink:#D93F7F;
-  --pink-dark:#F59BBE;
-  --pink-soft:#FDE8F0;
+  --pink:#AD5577;
+  --pink-dark:#8A2F57;
+  --pink-deep:#650C35;
+  --pink-soft:#FCE4EE;
   --pink-tint:#FFF5F9;
   --cream-light:#F7F4EC;
 
@@ -17,10 +18,10 @@
   --bg-body:#FFFFFF;
   --bg-panel:#FFFFFF;
   --bg-panel-alt:var(--pink-tint);
-  --border-soft:rgba(217,63,127,.14);
-  --border-soft-2:rgba(217,63,127,.28);
+  --border-soft:rgba(173,85,119,.14);
+  --border-soft-2:rgba(173,85,119,.28);
   --text-primary:var(--gray-dark);
   --text-muted:var(--gray);
   --gold:var(--yellow);
-  --shadow-card:0 8px 24px rgba(217,63,127,.10);
+  --shadow-card:0 8px 24px rgba(173,85,119,.10);
 }

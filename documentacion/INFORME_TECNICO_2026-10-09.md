@@ -45,7 +45,7 @@ Convenciones: archivos en camelCase (los modelos en PascalCase, convención de S
 - **Límite de intentos por IP:** login, recuperación de contraseña y API pública (`WEB_LIMITE_PAGOS`, `WEB_LIMITE_FALLOS`).
 - **HTML escapado** en todas las vistas (`escaparHTML`).
 - **Cabeceras de seguridad** (`helmet`): X-Frame-Options, nosniff, HSTS, Referrer-Policy y COOP compatible con Mercado Pago.
-- **Content-Security-Policy** en el sistema interno (`app.js`): solo scripts propios y de los CDN, sin código en línea. Los botones usan `data-on-click="funcion"` + `data-args` (manejador central en `common.js`, `accionArgs()` en plantillas); aunque se colara HTML malicioso, el navegador no lo ejecuta. La página web (`paginaweb/`) aún no lleva CSP.
+- **Content-Security-Policy** en el sistema interno (`app.js`): solo scripts propios y de los CDN, sin código en línea. Los botones usan `data-on-click="funcion"` + `data-args` (manejador central en `common.js`, `accionArgs()` en plantillas); aunque se colara HTML malicioso, el navegador no lo ejecuta. La página web (`paginaweb/`) tiene su propia política: permite Mercado Pago (SDK, campos seguros, huella antifraude) y los mapas, y bloquea los atributos de evento (`script-src-attr 'none'`); sus botones usan `data-web="accion"`.
 - **Registro de errores** (`utils/registroErrores.js`): errores inesperados del API y del proceso en `logs/errores-AAAA-MM-DD.log` (30 días, `LOG_DIR`/`LOG_DIAS`); nunca se registran contraseñas ni cuerpos de peticiones.
 - **Bitácora / Auditoría:** cada acción relevante guarda usuario, módulo, entidad, detalle antes/después e IP.
 
