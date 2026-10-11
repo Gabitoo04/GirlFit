@@ -99,8 +99,9 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await staff.goto(e.base + '/historial_ventas', { waitUntil: 'networkidle2' }); await nav.esperar(800);
     const fila = await staff.$$eval('#tabla-pedidos-web tr', (t, nv) => (t.find(r => r.innerText.includes(nv)) || {}).innerText || '', nv);
     assert.match(fila, /Por recoger/);
-    const id = await staff.$$eval('#tabla-pedidos-web tr', (t, nv) => { const r = t.find(x => x.innerText.includes(nv)); const b = r && r.querySelector('button'); return b ? b.getAttribute('onclick').match(/\d+/)[0] : null; }, nv);
-    await staff.evaluate((id) => { entregarPedido(Number(id)); }, id);
+    // Clic real en "Entregar" (botón con data-on-click, sin onclick: lo permite la política CSP)
+    const hizoClic = await staff.$$eval('#tabla-pedidos-web tr', (t, nv) => { const r = t.find(x => x.innerText.includes(nv)); const b = r && r.querySelector('button[data-on-click="entregarPedido"]'); if (b) b.click(); return !!b; }, nv);
+    assert.ok(hizoClic, 'botón Entregar en la fila del pedido');
     await staff.waitForSelector('.swal2-confirm'); await staff.click('.swal2-confirm'); await nav.esperar(1200);
     const despues = await staff.$$eval('#tabla-pedidos-web tr', (t, nv) => (t.find(r => r.innerText.includes(nv)) || {}).innerText || '', nv);
     assert.match(despues, /Entregado/);

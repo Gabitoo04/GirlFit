@@ -34,7 +34,7 @@
       html += `<a href="${ruta}" class="${ruta === actual ? 'active' : ''}"><i class="fas ${icono} me-2"></i> ${texto}</a>`;
     }
   }
-  html += '<a href="#" onclick="handleLogout(); return false;"><i class="fas fa-sign-out-alt me-2"></i> Cerrar Sesión</a>';
+  html += '<a href="#" data-on-click="handleLogout" data-prevenir><i class="fas fa-sign-out-alt me-2"></i> Cerrar Sesión</a>';
   sidebar.innerHTML = html;
 
   // Mantener la posición del menú al cambiar de pantalla

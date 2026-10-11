@@ -207,7 +207,7 @@ async function cargarPedidosWeb() {
               ? `<span class="badge bg-danger">Sin recoger hace ${p.dias} días</span><div class="small text-danger">Llámala o anula el pago en Pagos (se reembolsa)</div>`
               : `<span class="badge bg-warning text-dark">Por recoger</span><div class="small text-muted">${p.dias ? 'hace ' + p.dias + ' día(s)' : 'hoy'}${p.recordatorio_en ? ' · recordatorio enviado' : ''}</div>`)
           : `<span class="badge bg-success">Entregado</span><div class="small text-muted">${escaparHTML(p.entregado_por || '')}</div>`}</td>
-        <td>${p.entrega === 'Por recoger' ? `<button class="btn btn-sm btn-gym fw-bold" onclick="entregarPedido(${Number(p.id)})"><i class="fas fa-hand-holding me-1"></i>Entregar</button>` : ''}</td>
+        <td>${p.entrega === 'Por recoger' ? `<button class="btn btn-sm btn-gym fw-bold" data-on-click="entregarPedido" data-args="${accionArgs(Number(p.id))}"><i class="fas fa-hand-holding me-1"></i>Entregar</button>` : ''}</td>
       </tr>`).join('');
   } catch (e) {
     bloque.classList.remove('d-none');

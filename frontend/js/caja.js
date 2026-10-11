@@ -113,7 +113,7 @@ async function cargarHistorial() {
       : filas.map(c => {
           const dif = Number(c.diferencia);
           return `<tr>
-            <td><a href="#" onclick="verDia('${c.fecha}'); return false;">${fechaCorta(c.fecha)}</a></td>
+            <td><a href="#" data-on-click="verDia" data-args="${accionArgs(String(c.fecha))}" data-prevenir>${fechaCorta(c.fecha)}</a></td>
             <td class="text-end">${soles(c.total_cobrado)}</td><td class="text-end">${soles(c.esperado_efectivo)}</td><td class="text-end">${soles(c.declarado_efectivo)}</td>
             <td class="text-end fw-bold ${dif < 0 ? 'text-danger' : dif > 0 ? 'text-primary' : 'text-success'}">${dif === 0 ? '—' : soles(dif)}</td>
             <td>${escaparHTML(c.cerrado_por || '-')}</td><td class="small">${escaparHTML(c.observaciones || '')}</td></tr>`;

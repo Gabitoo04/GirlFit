@@ -32,12 +32,13 @@ async function preparar() {
   return { ctx, browser, base: ctx.base };
 }
 
-// Página nueva en una sesión propia; junta los errores de JavaScript
+// Página nueva en una sesión propia; junta los errores de JavaScript y lo que bloquee la política CSP
 async function pagina(entorno) {
   const contexto = await entorno.browser.createBrowserContext();
   const page = await contexto.newPage();
   page.erroresJS = [];
   page.on('pageerror', e => page.erroresJS.push(e.message));
+  page.on('console', m => { if (m.type() === 'error' && /Content Security Policy/i.test(m.text())) page.erroresJS.push('CSP: ' + m.text()); });
   page.cerrar = () => contexto.close();
   return page;
 }

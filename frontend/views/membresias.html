@@ -7,29 +7,20 @@
   <link rel="icon" href="/img/favicon.png" type="image/png">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/style-common.css">
-  <link rel="stylesheet" href="/css/style-dashboard.css?v=1791650000000">
-  <script>
-    if (localStorage.getItem('girlfit_theme') === 'dark') {
-      document.documentElement.classList.add('dark-theme');
-    }
-  </script>
+  <link rel="stylesheet" href="/css/style-common.css?v=20261010">
+  <link rel="stylesheet" href="/css/style-dashboard.css?v=20261010">
+  <script src="/js/tema.js?v=20261010"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-  <script>
-    if (localStorage.getItem('girlfit_sidebar_collapsed') === 'true') {
-      document.documentElement.classList.add('force-collapsed');
-    }
-  </script>
 </head>
 <body class="app-body">
 
   <div class="sidebar"></div>
-  <script src="/js/menu.js?v=1791710000000"></script>
+  <script src="/js/menu.js?v=20261010"></script>
   <div class="content">
     <div class="d-flex justify-content-between align-items-center mb-4">
       <div class="d-flex align-items-center gap-3">
-        <button class="btn btn-outline-secondary border-0" id="btn-toggle-sidebar" onclick="toggleSidebar()" style="font-size: 1.2rem; padding: 0.375rem 0.75rem;">
+        <button class="btn btn-outline-secondary border-0" id="btn-toggle-sidebar" data-on-click="toggleSidebar" style="font-size: 1.2rem; padding: 0.375rem 0.75rem;">
           <i class="fas fa-bars"></i>
         </button>
         <h2 class="text-dark fw-bold">Gestión de Membresías</h2>
@@ -42,7 +33,7 @@
           </div>
           <i class="fas fa-user-circle fa-2x" style="color: var(--gf-pink);"></i>
         </div>
-        <button class="btn btn-gym fw-bold" onclick="abrirCrearPlan()">
+        <button class="btn btn-gym fw-bold" data-on-click="abrirCrearPlan">
           <i class="fas fa-plus me-2"></i> Nueva Membresía (Catálogo)
         </button>
       </div>
@@ -55,7 +46,7 @@
         <span class="input-group-text"><i class="fas fa-search"></i></span>
         <input type="text" class="form-control" id="buscador-membresias" placeholder="Buscar membresía..." autocomplete="off">
       </div>
-      <button class="btn btn-outline-gym fw-bold border-2" style="border-color: var(--gf-pink);" onclick="abrirGestorPlanes()">
+      <button class="btn btn-outline-gym fw-bold border-2" style="border-color: var(--gf-pink);" data-on-click="abrirGestorPlanes">
         <i class="fas fa-tags me-2" style="color: var(--gf-pink);"></i> Gestor de Membresías (Catálogo)
       </button>
     </div>
@@ -191,7 +182,7 @@
             </div>
           </div>
           <div class="modal-footer border-0">
-            <button type="button" class="btn btn-secondary" onclick="volverGestorPlanes()">Cancelar</button>
+            <button type="button" class="btn btn-secondary" data-on-click="volverGestorPlanes">Cancelar</button>
             <button type="submit" class="btn btn-gym text-white fw-bold">Guardar Cambios</button>
           </div>
         </form>
@@ -218,7 +209,7 @@
             </div>
             <div class="mb-3">
               <label class="form-label">Tipo de Membresía</label>
-              <select class="form-select" id="membresia_tipo" required onchange="actualizarPlan()">
+              <select class="form-select" id="membresia_tipo" required data-on-change="actualizarPlan">
                 <option value="Plan interdiario">Plan interdiario (S/. 70)</option>
                 <option value="Mensualidad">Mensualidad (S/. 100)</option>
                 <option value="Plan 2 meses">Plan 2 meses (S/. 180)</option>
@@ -242,7 +233,7 @@
             <div class="row">
               <div class="col-md-6 mb-3">
                 <label class="form-label">Fecha Inicio</label>
-                <input type="date" class="form-control" id="membresia_inicio" required onchange="actualizarPlan()">
+                <input type="date" class="form-control" id="membresia_inicio" required data-on-change="actualizarPlan">
               </div>
               <div class="col-md-6 mb-3">
                 <label class="form-label">Fecha Vencimiento</label>
@@ -264,7 +255,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="/js/common.js?v=1791720000000"></script>
-  <script src="/js/membresias.js?v=1791720000000"></script>
+  <script src="/js/common.js?v=20261010"></script>
+  <script src="/js/membresias.js?v=20261010"></script>
 </body>
 </html>

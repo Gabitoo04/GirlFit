@@ -29,8 +29,8 @@ async function cargarEntrenadoras() {
             <div class="small" style="color: var(--gf-pink);">${escaparHTML(e.especialidad)}</div>
             <div class="small text-muted mt-1">${escaparHTML(e.sede || 'Sin sede')} · <span class="badge ${e.estado === 'Activo' ? 'bg-success' : 'bg-secondary'}">${escaparHTML(e.estado)}</span></div>
             <p class="small mt-2 mb-2">${escaparHTML(e.descripcion || '')}</p>
-            <button class="btn btn-sm btn-outline-primary" onclick="abrirEntrenadora(${e.id})"><i class="fas fa-edit"></i> Editar</button>
-            <button class="btn btn-sm btn-outline-danger" onclick="eliminarEntrenadora(${e.id})"><i class="fas fa-trash"></i></button>
+            <button class="btn btn-sm btn-outline-primary" data-on-click="abrirEntrenadora" data-args="${accionArgs(e.id)}"><i class="fas fa-edit"></i> Editar</button>
+            <button class="btn btn-sm btn-outline-danger" data-on-click="eliminarEntrenadora" data-args="${accionArgs(e.id)}"><i class="fas fa-trash"></i></button>
           </div>
         </div>`).join('');
   } catch (err) {

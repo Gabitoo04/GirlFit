@@ -99,7 +99,7 @@ async function cargarPorVencer() {
           <td><strong>${fechaCorta(f.vence)}</strong><div class="small ${f.dias_restantes <= 1 ? 'text-danger' : 'text-muted'}">${f.dias_restantes <= 0 ? 'vence hoy' : f.dias_restantes === 1 ? 'mañana' : 'en ' + f.dias_restantes + ' días'}</div></td>
           <td class="small">${f.ultimo_aviso ? escaparHTML(f.ultimo_aviso.split(' ')[0].split('-').reverse().join('/') + ' ' + f.ultimo_aviso.split(' ')[1]) : '<span class="text-muted">—</span>'}</td>
           <td class="text-nowrap">
-            ${f.correo ? `<button class="btn btn-sm btn-outline-primary" onclick="recordar(${f.membresia_id}, this)" title="Enviar recordatorio por correo"><i class="fas fa-envelope"></i> Recordar</button>` : ''}
+            ${f.correo ? `<button class="btn btn-sm btn-outline-primary" data-on-click="recordar" data-args="${accionArgs(f.membresia_id, '$el')}" title="Enviar recordatorio por correo"><i class="fas fa-envelope"></i> Recordar</button>` : ''}
             <a class="btn btn-sm btn-outline-success" href="pagos?renovar=${f.cliente_id}"><i class="fas fa-sync-alt"></i> Renovar</a>
           </td></tr>`).join('');
   } catch (e) {

@@ -7,14 +7,38 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Cabeceras de seguridad estándar (clickjacking, rastreo de tipos, referer, etc.).
-// Sin Content-Security-Policy: las vistas usan scripts en línea y onclick; activarla exige moverlos a archivos .js.
 // COOP permite ventanas emergentes (validación bancaria de Mercado Pago).
-app.use(require('helmet')({
-  contentSecurityPolicy: false,
+const helmet = require('helmet');
+app.use(helmet({
+  contentSecurityPolicy: false, // se aplica abajo, distinta para el sistema y para la página web
   crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   crossOriginResourcePolicy: { policy: 'same-site' },
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' } // Mercado Pago valida el origen del pago
 }));
+
+// Content-Security-Policy del sistema interno: solo scripts propios y de los CDN usados, sin código en
+// línea (ni <script> ni onclick): aunque alguien lograra inyectar HTML, el navegador no lo ejecuta.
+// Los botones usan data-on-click (ver common.js). Estilos en línea permitidos (SweetAlert2 y Bootstrap los usan).
+const CDN = ['https://cdn.jsdelivr.net', 'https://cdnjs.cloudflare.com'];
+const cspSistema = helmet.contentSecurityPolicy({
+  useDefaults: false,
+  directives: {
+    defaultSrc: ["'self'"],
+    scriptSrc: ["'self'", ...CDN],
+    scriptSrcAttr: ["'none'"],
+    styleSrc: ["'self'", "'unsafe-inline'", ...CDN, 'https://fonts.googleapis.com'],
+    fontSrc: ["'self'", 'data:', ...CDN, 'https://fonts.gstatic.com'],
+    imgSrc: ["'self'", 'data:', 'blob:'],
+    connectSrc: ["'self'"], // incluye el WebSocket de asistencia facial (mismo servidor)
+    mediaSrc: ["'self'", 'blob:'],
+    objectSrc: ["'none'"],
+    baseUri: ["'self'"],
+    formAction: ["'self'"],
+    frameAncestors: ["'self'"]
+  }
+});
+// La página web (paginaweb/) la mantiene otro integrante y usa onclick, Mercado Pago y mapas: por ahora sin CSP
+app.use((req, res, next) => (req.path.startsWith('/paginaweb') ? next() : cspSistema(req, res, next)));
 
 // 10 MB: las fotos de productos ya llegan reducidas (~150 KB); 200 MB permitía saturar el servidor
 app.use(express.json({ limit: "10mb" }));
