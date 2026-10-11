@@ -58,8 +58,6 @@ function pintarClientes(data) {
                     ? `<span class="badge bg-danger" title="Tiene biometría pero no autorización: el escáner no la reconoce">Falta</span>`
                     : `<span class="badge bg-light text-muted border">No</span>`;
 
-            // Nombre como literal JS seguro dentro de onclick (soporta apóstrofes, p. ej. D'Angelo)
-            const nombreAttr = JSON.stringify(c.nombre).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
             return `
             <tr class="align-middle">
@@ -69,27 +67,27 @@ function pintarClientes(data) {
                 <td>${escaparHTML(c.telefono || '-')}</td>
                 <td>${escaparHTML(c.correo || '-')}${c.correo ? (c.correo_verificado
                     ? ' <i class="fas fa-check-circle text-success" title="Correo verificado"></i>'
-                    : ` <button class="btn btn-link btn-sm p-0 ms-1" onclick="verificarCorreoCliente(${c.id})" title="Enviar código para verificar el correo">Verificar</button>`) : ''}</td>
+                    : ` <button class="btn btn-link btn-sm p-0 ms-1" data-on-click="verificarCorreoCliente" data-args="${accionArgs(c.id)}" title="Enviar código para verificar el correo">Verificar</button>`) : ''}</td>
                 <td class="text-center">${badgeFacial}</td>
                   <td class="text-center">${badgeHuella}</td>
                 <td class="text-center">${badgeConsentimiento}</td>
                 <td style="white-space: nowrap;">
-                    <button class="btn btn-sm btn-outline-dark me-1" onclick="gestionarConsentimiento(${c.id})" title="Autorización de datos biométricos">
+                    <button class="btn btn-sm btn-outline-dark me-1" data-on-click="gestionarConsentimiento" data-args="${accionArgs(c.id)}" title="Autorización de datos biométricos">
                         <i class="fas fa-user-shield"></i>
                     </button>
-                    <button class="btn btn-sm btn-outline-primary me-1" onclick="editarCliente(${c.id})" title="Editar Datos">
+                    <button class="btn btn-sm btn-outline-primary me-1" data-on-click="editarCliente" data-args="${accionArgs(c.id)}" title="Editar Datos">
                         <i class="fas fa-edit"></i>
                     </button>
-                    <button class="btn btn-sm btn-outline-secondary me-1" onclick="abrirRegistroFacial(${c.id}, ${nombreAttr})" title="Agregar patrones faciales">
+                    <button class="btn btn-sm btn-outline-secondary me-1" data-on-click="abrirRegistroFacial" data-args="${accionArgs(c.id, c.nombre)}" title="Agregar patrones faciales">
                         <i class="fas fa-camera"></i>
                     </button>
-                    <button class="btn btn-sm btn-outline-success me-1" onclick="agregarHuellaCliente(${c.id}, ${nombreAttr})" title="Registrar Huella">
+                    <button class="btn btn-sm btn-outline-success me-1" data-on-click="agregarHuellaCliente" data-args="${accionArgs(c.id, c.nombre)}" title="Registrar Huella">
                         <i class="fas fa-fingerprint"></i>
                     </button>
-                    <button class="btn btn-sm btn-outline-warning me-1" onclick="limpiarPatronesRapido(${c.id})" title="Restablecer Datos Biométricos">
+                    <button class="btn btn-sm btn-outline-warning me-1" data-on-click="limpiarPatronesRapido" data-args="${accionArgs(c.id)}" title="Restablecer Datos Biométricos">
                         <i class="fas fa-sync-alt"></i>
                     </button>
-                    <button class="btn btn-sm btn-outline-danger" onclick="eliminarCliente(${c.id})" title="Eliminar Cliente">
+                    <button class="btn btn-sm btn-outline-danger" data-on-click="eliminarCliente" data-args="${accionArgs(c.id)}" title="Eliminar Cliente">
                         <i class="fas fa-trash"></i>
                     </button>
                 </td>

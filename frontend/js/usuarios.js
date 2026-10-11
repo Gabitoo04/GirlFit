@@ -41,8 +41,8 @@ async function cargarUsuarios() {
         <td><span class="badge bg-${item.estado === 'Activo' ? 'success' : 'secondary'}">${item.estado}</span></td>
         <td>${item.fecha_registro ? new Date(item.fecha_registro).toLocaleDateString() : 'N/A'}</td>
         <td>
-          <button class="btn btn-sm btn-outline-primary" onclick="editarUsuario(${item.id})"><i class="fas fa-edit"></i></button>
-          <button class="btn btn-sm btn-outline-danger" onclick="eliminarUsuario(${item.id})"><i class="fas fa-trash"></i></button>
+          <button class="btn btn-sm btn-outline-primary" data-on-click="editarUsuario" data-args="${accionArgs(item.id)}"><i class="fas fa-edit"></i></button>
+          <button class="btn btn-sm btn-outline-danger" data-on-click="eliminarUsuario" data-args="${accionArgs(item.id)}"><i class="fas fa-trash"></i></button>
         </td>
       </tr>
     `).join('');

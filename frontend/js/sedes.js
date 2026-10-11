@@ -22,8 +22,8 @@ async function cargarSedes() {
           <td>${s.entrenadoras}</td>
           <td><span class="badge ${s.estado === 'Activo' ? 'bg-success' : 'bg-secondary'}">${escaparHTML(s.estado)}</span></td>
           <td class="text-nowrap">
-            <button class="btn btn-sm btn-outline-primary" onclick="abrirSede(${s.id})" title="Editar"><i class="fas fa-edit"></i></button>
-            <button class="btn btn-sm btn-outline-danger" onclick="eliminarSede(${s.id})" title="Eliminar"><i class="fas fa-trash"></i></button>
+            <button class="btn btn-sm btn-outline-primary" data-on-click="abrirSede" data-args="${accionArgs(s.id)}" title="Editar"><i class="fas fa-edit"></i></button>
+            <button class="btn btn-sm btn-outline-danger" data-on-click="eliminarSede" data-args="${accionArgs(s.id)}" title="Eliminar"><i class="fas fa-trash"></i></button>
           </td>
         </tr>`).join('');
   } catch (e) {

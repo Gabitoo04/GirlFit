@@ -56,7 +56,7 @@ function pintarMembresias(data) {
     
     if (esCliente) {
       document.getElementById('admin-view').style.display = 'none';
-      const btnNuevo = document.querySelector('button[onclick="abrirModalCrearMembresia()"]');
+      const btnNuevo = document.querySelector('button[data-on-click="abrirModalCrearMembresia"]');
       if(btnNuevo) btnNuevo.style.display = 'none';
       const buscador = document.querySelector('.input-group');
       if(buscador) buscador.style.display = 'none';
@@ -117,10 +117,10 @@ function pintarMembresias(data) {
         <td><span class="badge ${badgeClass}">${escaparHTML(estadoLabel)}</span></td>
         <td class="admin-action-col text-nowrap">
           <a class="btn btn-sm btn-outline-success" href="pagos?renovar=${m.cliente_id}" title="Renovar (cobra y extiende en una sola operación)"><i class="fas fa-sync-alt"></i></a>
-          ${puedeCongelar ? `<button class="btn btn-sm btn-outline-info" onclick="congelarMembresia(${m.id})" title="Congelar (pausar) la membresía"><i class="fas fa-snowflake"></i></button>` : ''}
-          ${g ? `<button class="btn btn-sm btn-info text-dark" onclick="terminarCongelamiento(${g.id}, ${m.id})" title="Terminar el congelamiento"><i class="fas fa-play"></i></button>` : ''}
-          <button class="btn btn-sm btn-outline-primary" onclick="editarMembresia(${m.id})"><i class="fas fa-edit"></i></button>
-          <button class="btn btn-sm btn-outline-danger" onclick="eliminarMembresia(${m.id})"><i class="fas fa-trash"></i></button>
+          ${puedeCongelar ? `<button class="btn btn-sm btn-outline-info" data-on-click="congelarMembresia" data-args="${accionArgs(m.id)}" title="Congelar (pausar) la membresía"><i class="fas fa-snowflake"></i></button>` : ''}
+          ${g ? `<button class="btn btn-sm btn-info text-dark" data-on-click="terminarCongelamiento" data-args="${accionArgs(g.id, m.id)}" title="Terminar el congelamiento"><i class="fas fa-play"></i></button>` : ''}
+          <button class="btn btn-sm btn-outline-primary" data-on-click="editarMembresia" data-args="${accionArgs(m.id)}"><i class="fas fa-edit"></i></button>
+          <button class="btn btn-sm btn-outline-danger" data-on-click="eliminarMembresia" data-args="${accionArgs(m.id)}"><i class="fas fa-trash"></i></button>
         </td>
       </tr>`;
     }).join('');
@@ -284,7 +284,7 @@ async function cargarCatalogo() {
             <ul class="list-unstyled text-dark mt-2 mb-3">
               ${beneficiosHtml}
             </ul>
-            <button class="btn btn-sm btn-gym text-white fw-bold w-100" onclick="editarPlan(${plan.id})">
+            <button class="btn btn-sm btn-gym text-white fw-bold w-100" data-on-click="editarPlan" data-args="${accionArgs(plan.id)}">
               <i class="fas fa-edit me-1"></i> Editar Precio/Detalles
             </button>
           </div>

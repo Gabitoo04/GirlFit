@@ -27,11 +27,45 @@
 
 // Escapa texto para insertarlo en HTML (contenido o atributos entre comillas).
 // Usar SIEMPRE con datos de la BD dentro de innerHTML / plantillas: evita que un nombre como
-// <img src=x onerror=...> ejecute código. Para onclick, pasar solo IDs numéricos.
+// <img src=x onerror=...> ejecute código. Para botones con acción, usar data-on-click + accionArgs().
 const MAPA_ESCAPE = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 function escaparHTML(texto) {
   return texto == null ? '' : String(texto).replace(/[&<>"']/g, (c) => MAPA_ESCAPE[c]);
 }
+
+// =============================================
+// ACCIONES DEL HTML (en lugar de onclick="...")
+// =============================================
+// La política CSP del sistema bloquea el código en atributos (onclick, onchange...). Los botones declaran:
+//   <button data-on-click="editarCliente" data-args="[5]">          -> editarCliente(5)
+//   En plantillas JS: data-args="${accionArgs(c.id, c.nombre)}"     (escapa el JSON para el atributo)
+// Eventos: data-on-click, data-on-change, data-on-input, data-on-submit.
+// Argumentos especiales: "$event" (el evento) y "$el" (el elemento). data-prevenir = preventDefault().
+function accionArgs(...valores) {
+  return escaparHTML(JSON.stringify(valores));
+}
+
+function irA(pagina) {
+  window.location.href = pagina;
+}
+
+(function delegarAcciones() {
+  const buscarFuncion = (nombre) => nombre.split('.').reduce((obj, k) => (obj == null ? undefined : obj[k]), window);
+  for (const tipo of ['click', 'change', 'input', 'submit']) {
+    document.addEventListener(tipo, (evento) => {
+      const el = evento.target.closest && evento.target.closest(`[data-on-${tipo}]`);
+      if (!el) return;
+      if (el.hasAttribute('data-prevenir')) evento.preventDefault();
+      const nombre = el.getAttribute(`data-on-${tipo}`);
+      if (!nombre) return;
+      const fn = buscarFuncion(nombre);
+      if (typeof fn !== 'function') { console.warn(`Acción no encontrada: ${nombre}`); return; }
+      let args = [];
+      try { args = JSON.parse(el.getAttribute('data-args') || '[]'); } catch (e) { console.warn('data-args inválido en', el); }
+      return fn(...args.map(a => (a === '$event' ? evento : a === '$el' ? el : a)));
+    });
+  }
+})();
 
 // Monto en soles con 2 decimales: soles(12.5) -> "S/ 12.50"
 function soles(n) {

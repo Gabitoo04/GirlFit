@@ -39,7 +39,7 @@ window.renderizarPresentacionesDOM = function() {
             <span class="fw-bold text-dark">${escaparHTML(k)}</span>
             <div>
                 <span class="text-gym fw-bold me-3">S/ ${window._presentacionesActuales[k].toFixed(2)}</span>
-                <button type="button" class="btn btn-sm btn-outline-danger border-0" onclick="eliminarPresentacionDOM(${i})"><i class="fas fa-trash"></i></button>
+                <button type="button" class="btn btn-sm btn-outline-danger border-0" data-on-click="eliminarPresentacionDOM" data-args="${accionArgs(i)}"><i class="fas fa-trash"></i></button>
             </div>
         </div>
     `).join('');
@@ -160,9 +160,9 @@ function renderizarTablaAdmin(data) {
   tbody.innerHTML = data.map(p => {
     const urlsStr = encodeURIComponent(JSON.stringify(p.imagenes || (p.imagen ? [p.imagen] : [])));
       const cleanNombre = escaparHTML(p.nombre).replace(/'/g, "\'");
-      const imgHtml = p.imagen ? `<div style="width:55px;height:55px;background:#fff;border:1px solid #ddd;border-radius:5px;padding:3px;cursor:pointer;box-sizing:border-box;" onclick="verGaleria(${p.id})">
+      const imgHtml = p.imagen ? `<div style="width:55px;height:55px;background:#fff;border:1px solid #ddd;border-radius:5px;padding:3px;cursor:pointer;box-sizing:border-box;" data-on-click="verGaleria" data-args="${accionArgs(p.id)}">
     <img src="${p.imagen}" style="width:100%;height:100%;object-fit:contain;display:block;">
-</div>` : `<div style="width:55px;height:55px;background:#f8f9fa;border:1px solid #ddd;border-radius:5px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-sizing:border-box;" onclick="verGaleria(${p.id})"><i class="fas fa-box text-muted"></i></div>`;
+</div>` : `<div style="width:55px;height:55px;background:#f8f9fa;border:1px solid #ddd;border-radius:5px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-sizing:border-box;" data-on-click="verGaleria" data-args="${accionArgs(p.id)}"><i class="fas fa-box text-muted"></i></div>`;
     const precioNormal = `S/. ${Number(p.precio).toFixed(2)}`;
     const precioOferta = p.precio_oferta ? `<br><small class="${p.en_oferta ? 'text-success' : 'text-muted text-decoration-line-through'} fw-bold" title="${p.en_oferta ? 'Oferta vigente' : 'Oferta vencida'}">Oferta: S/. ${Number(p.precio_oferta).toFixed(2)}${p.oferta_hasta ? ' hasta ' + p.oferta_hasta.split('-').reverse().join('/') : ''}</small>` : '';
     
@@ -176,8 +176,8 @@ function renderizarTablaAdmin(data) {
       <td>${p.stock}</td>
       <td><span class="badge ${badgeClass}">${p.estado}</span></td>
       <td class="admin-action-col">
-        <button class="btn btn-sm btn-outline-primary" onclick="editarProducto(${p.id})"><i class="fas fa-edit"></i></button>
-        <button class="btn btn-sm btn-outline-danger" onclick="eliminarProducto(${p.id})"><i class="fas fa-trash"></i></button>
+        <button class="btn btn-sm btn-outline-primary" data-on-click="editarProducto" data-args="${accionArgs(p.id)}"><i class="fas fa-edit"></i></button>
+        <button class="btn btn-sm btn-outline-danger" data-on-click="eliminarProducto" data-args="${accionArgs(p.id)}"><i class="fas fa-trash"></i></button>
       </td>
     </tr>`;
   }).join('');
@@ -192,9 +192,6 @@ window.alternarModoVenta = function() {
   document.getElementById('cliente-view').style.display = modoVenta ? 'block' : 'none';
   const btnNuevo = document.getElementById('btn-nuevo-prod');
   if (btnNuevo) btnNuevo.style.display = modoVenta ? 'none' : '';
-  // El historial flotante es de la antigua vista de clientas; el staff usa "Historial Ventas"
-  const btnHistorial = document.querySelector('#cliente-view .cart-btn[onclick="abrirHistorialCompras()"]');
-  if (btnHistorial) btnHistorial.style.display = 'none';
   document.getElementById('titulo-modulo').textContent = modoVenta ? 'Venta de Productos' : 'Inventario de Productos';
   document.getElementById('btn-modo-venta').innerHTML = modoVenta
     ? '<i class="fas fa-boxes me-2"></i> Ver Inventario'
@@ -232,7 +229,7 @@ function renderizarTiendaCliente(data, todasLasCategorias = false) {
                 ${tachado}
                 <span class="fs-5 fw-bold" style="color: var(--gf-pink);">S/. ${Number(precioActivo).toFixed(2)}</span>
               </div>
-              <button class="btn btn-sm btn-dark rounded-circle" style="width:40px;height:40px;flex-shrink:0;" onclick="agregarAlCarrito(${p.id}, ${Number(precioActivo)})" title="Añadir al carrito">
+              <button class="btn btn-sm btn-dark rounded-circle" style="width:40px;height:40px;flex-shrink:0;" data-on-click="agregarAlCarrito" data-args="${accionArgs(p.id, Number(precioActivo))}" title="Añadir al carrito">
                 <i class="fas fa-plus"></i>
               </button>
             </div>
@@ -299,7 +296,7 @@ window.abrirCarrito = function() {
           </div>
           <div class="d-flex align-items-center gap-3">
             <span>S/. ${sub.toFixed(2)}</span>
-            <button class="btn btn-sm btn-outline-danger" onclick="quitarDelCarrito(${index})"><i class="fas fa-times"></i></button>
+            <button class="btn btn-sm btn-outline-danger" data-on-click="quitarDelCarrito" data-args="${accionArgs(index)}"><i class="fas fa-times"></i></button>
           </div>
         </div>
       `;
@@ -585,6 +582,13 @@ window.eliminarMiniatura = function(index) {
 };
 
 
+// Galería: precio de la presentación elegida y miniatura que pasa a imagen principal
+window.mostrarPrecioGaleria = function(precio) {
+    document.getElementById('galeriaPrecio').innerText = 'S/ ' + Number(precio).toFixed(2);
+};
+window.mostrarImagenGaleria = function(i) {
+    document.getElementById('imgPrincipalModal').src = window._urlsModalActuales[i];
+};
 
 window.verGaleria = function(id) {
     const p = (window._productosData || []).find(x => x.id === id);
@@ -622,7 +626,7 @@ window.verGaleria = function(id) {
     if (llavesPrecios.length > 0) {
         opcionesContainer.style.display = 'block';
         opcionesBotones.innerHTML = llavesPrecios.map((k, idx) => `
-            <input type="radio" class="btn-check" name="galeriaPresOptions" id="gpo_${idx}" value="${k}" autocomplete="off" ${idx === 0 ? 'checked' : ''} onchange="document.getElementById('galeriaPrecio').innerText = 'S/ ' + parseFloat(${preciosObj[k]}).toFixed(2)">
+            <input type="radio" class="btn-check" name="galeriaPresOptions" id="gpo_${idx}" value="${k}" autocomplete="off" ${idx === 0 ? 'checked' : ''} data-on-change="mostrarPrecioGaleria" data-args="${accionArgs(Number(preciosObj[k]))}">
             <label class="btn btn-outline-primary rounded-pill px-4" for="gpo_${idx}">${k}</label>
         `).join('');
         // Marcar el primer precio
@@ -649,9 +653,8 @@ window.verGaleria = function(id) {
             thumbsHtml = '<div class="d-flex gap-2 mt-3 overflow-auto justify-content-center">';
             urls.forEach((url, i) => {
                 thumbsHtml += `
-                    <div onclick="document.getElementById('imgPrincipalModal').src=window._urlsModalActuales[${i}]" 
-                         style="width:70px; height:70px; border:2px solid #ddd; border-radius:6px; overflow:hidden; cursor:pointer; background:#fff; flex-shrink:0; transition: 0.2s;"
-                         onmouseover="this.style.borderColor='var(--gf-pink)'" onmouseout="this.style.borderColor='#ddd'">
+                    <div class="galeria-miniatura" data-on-click="mostrarImagenGaleria" data-args="${accionArgs(i)}"
+                         style="width:70px; height:70px; border:2px solid #ddd; border-radius:6px; overflow:hidden; cursor:pointer; background:#fff; flex-shrink:0; transition: 0.2s;">
                         <img src="${url}" style="width:100%; height:100%; object-fit:contain; padding:2px;">
                     </div>
                 `;
