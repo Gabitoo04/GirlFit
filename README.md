@@ -113,7 +113,7 @@ Usan una base aparte (`girlfit_test`) que se crea sola: **nunca tocan la base re
 
 | Mensaje | Solución |
 |---|---|
-| `Error al conectar a MySQL` / `ECONNREFUSED` | Encender MySQL en XAMPP. |
+| `No se pudo conectar a MySQL` / `ECONNREFUSED` | Encender MySQL en XAMPP. |
 | `Configuración incompleta en backend/.env` | Falta el `.env` o una variable obligatoria (paso 4). |
 | `Unknown column ...` / `Table ... doesn't exist` | Tu base está desactualizada: aplicar las migraciones nuevas o recrearla (paso 3). |
 | `Cannot find module ...` | Correr `npm install` en la raíz. |

@@ -39,4 +39,4 @@ function limpiarRegistrosAntiguos() {
   } catch (e) { return 0; }
 }
 
-module.exports = { registrarError, limpiarRegistrosAntiguos, DIRECTORIO };
+module.exports = { registrarError, limpiarRegistrosAntiguos };

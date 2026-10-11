@@ -81,4 +81,4 @@ function iniciarTareas() {
   setInterval(revisarPagosPendientes, DIEZ_MINUTOS).unref();
 }
 
-module.exports = { iniciarTareas, marcarMembresiasVencidas, cerrarCongelamientosTerminados, limpiarCodigosRecuperacion, recordarPedidosSinRecoger };
+module.exports = { iniciarTareas, recordarPedidosSinRecoger };

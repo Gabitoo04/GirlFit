@@ -78,4 +78,4 @@ async function enviarRecordatorioManual(membresiaId, usuarioId, { enviar } = {})
   return m;
 }
 
-module.exports = { procesarAvisosAutomaticos, enviarRecordatorioManual, SQL_PENDIENTES, DIAS_ANTES };
+module.exports = { procesarAvisosAutomaticos, enviarRecordatorioManual, SQL_PENDIENTES };

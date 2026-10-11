@@ -15,19 +15,6 @@ const pool = mysql.createPool({
   queueLimit: 0
 });
 
-// Verificar conexión al iniciar
-async function testConnection() {
-  try {
-    const connection = await pool.getConnection();
-    console.log('✅ Conectado a MySQL (XAMPP) - Base de datos:', process.env.DB_NAME || 'girlfit_db');
-    connection.release();
-    return true;
-  } catch (error) {
-    console.error('❌ Error al conectar a MySQL:', error.message);
-    console.error('   Asegúrate de que XAMPP (MySQL) esté encendido y la BD "girlfit_db" exista.');
-    return false;
-  }
-}
-
-module.exports = { pool, testConnection };
+// La conexión se comprueba al arrancar en server.js
+module.exports = { pool };
 
