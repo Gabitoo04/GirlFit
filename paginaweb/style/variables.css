@@ -24,5 +24,5 @@
   --text-primary:var(--gray-dark);
   --text-muted:var(--gray);
   --gold:var(--yellow);
-  --shadow-card:0 8px 24px rgba(173,85,119,.10);
+  --shadow-card:0 1px 3px rgba(101,12,53,.06); /* sombras mínimas */
 }

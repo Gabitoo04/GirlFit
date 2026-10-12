@@ -1,4 +1,4 @@
-@import url("../style/variables.css?v=20261012");
+@import url("../style/variables.css?v=20261012b");
 
 /* =========================================================
    INICIO
@@ -39,7 +39,7 @@
 /* Foto principal: la portada del primer espacio con fotos (o el logo si aún no hay) */
 .inicio-foto{
   position:relative; aspect-ratio:4/3; border-radius:24px; overflow:hidden;
-  box-shadow:0 25px 50px rgba(0,0,0,.12);
+  box-shadow:0 2px 10px rgba(0,0,0,.06);
 }
 .inicio-foto .foto{ width:100%; height:100%; object-fit:cover; display:block; background:var(--cream-light); }
 /* Video vertical (formato celular): el recuadro se vuelve alto y angosto para no recortarlo */
@@ -85,10 +85,10 @@
 .beneficio{
   display:flex; gap:1.1rem; align-items:flex-start;
   background:#fff; border-radius:20px; padding:1.5rem 1.6rem;
-  box-shadow:0 12px 30px rgba(0,0,0,.07); border:1px solid rgba(0,0,0,.04);
+  box-shadow:0 1px 3px rgba(101,12,53,.06); border:1px solid rgba(0,0,0,.04);
   transition:transform .2s, box-shadow .2s;
 }
-.beneficio:hover{ box-shadow:0 18px 40px rgba(0,0,0,.1); }
+.beneficio:hover{ box-shadow:0 4px 12px rgba(101,12,53,.08); }
 .beneficio > i{
   flex-shrink:0; display:inline-flex; align-items:center; justify-content:center;
   width:54px; height:54px; border-radius:16px;
@@ -123,7 +123,7 @@
 .inicio-foto .carrusel-fondo{ position:absolute; inset:0; background:linear-gradient(135deg,var(--pink),var(--pink-deep)); }
 .inicio-foto .carrusel-producto{ /* oferta de la tienda: el producto en una tarjeta blanca, arriba a la derecha */
   position:absolute; right:6%; top:9%; height:52%; width:36%; object-fit:contain;
-  background:#fff; border-radius:18px; padding:10px; box-shadow:0 14px 30px rgba(0,0,0,.3);
+  background:#fff; border-radius:18px; padding:10px; box-shadow:0 4px 12px rgba(0,0,0,.18);
 }
 .inicio-foto .carousel-item.con-producto .carrusel-texto h3,
 .inicio-foto .carousel-item.con-producto .carrusel-texto p{ max-width:58%; }

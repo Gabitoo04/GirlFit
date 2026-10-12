@@ -1,4 +1,4 @@
-@import url("../style/variables.css?v=20261012");
+@import url("../style/variables.css?v=20261012b");
 
 
 /* ============ TIENDA ============ */
@@ -13,7 +13,7 @@
 .btn-agregar{ background:linear-gradient(135deg,var(--pink),var(--pink-dark)); color:#fff; border-radius:50%; width:38px; height:38px; }
 .btn-agregar:hover{ color:#fff; filter:brightness(1.08); }
 .btn-carrito-flotante{ position:fixed; right:22px; bottom:22px; width:62px; height:62px; border-radius:50%; border:0; z-index:1030;
-  background:linear-gradient(135deg,var(--pink),var(--pink-dark)); color:#fff; font-size:1.5rem; box-shadow:0 10px 25px rgba(173,85,119,.45); }
+  background:linear-gradient(135deg,var(--pink),var(--pink-dark)); color:#fff; font-size:1.5rem; box-shadow:0 3px 10px rgba(173,85,119,.3); }
 .carrito-contador{ position:absolute; top:-4px; right:-4px; background:var(--yellow); color:var(--gray-dark); border-radius:999px; font-size:.8rem; font-weight:800; min-width:24px; height:24px; line-height:24px; padding:0 6px; }
 
 /* Ventanas de pago */
