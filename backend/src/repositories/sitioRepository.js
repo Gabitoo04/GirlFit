@@ -77,4 +77,30 @@ const espacios = {
   }
 };
 
-module.exports = { sedes, entrenadoras, espacios };
+// Diapositivas del carrusel del inicio de la web
+const carrusel = {
+  async listar(soloActivas) {
+    const [filas] = await pool.query(
+      `SELECT id, titulo, texto, foto, boton_texto, boton_destino,
+              DATE_FORMAT(desde, '%Y-%m-%d') AS desde, DATE_FORMAT(hasta, '%Y-%m-%d') AS hasta, orden, estado
+       FROM carrusel_inicio WHERE ${soloActivas ? "estado = 'Activo'" : "estado <> 'Eliminado'"} ORDER BY orden, id`);
+    return filas;
+  },
+  async buscar(id) {
+    const [[d]] = await pool.query("SELECT id, titulo FROM carrusel_inicio WHERE id = ? AND estado <> 'Eliminado'", [id]);
+    return d || null;
+  },
+  async crear(datos) {
+    const [r] = await pool.query('INSERT INTO carrusel_inicio SET ?', [datos]);
+    return r.insertId;
+  },
+  async actualizar(id, datos) {
+    const [r] = await pool.query("UPDATE carrusel_inicio SET ? WHERE id = ? AND estado <> 'Eliminado'", [datos, id]);
+    return r.affectedRows > 0;
+  },
+  async eliminar(id) {
+    await pool.query("UPDATE carrusel_inicio SET estado = 'Eliminado', foto = NULL WHERE id = ?", [id]);
+  }
+};
+
+module.exports = { sedes, entrenadoras, espacios, carrusel };

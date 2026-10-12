@@ -1,4 +1,4 @@
-// Sedes, Entrenadoras y Espacios (permisos: opciones "sedes", "entrenadoras" y "espacios" en Perfiles)
+// Sedes, Entrenadoras, Espacios y Carrusel del inicio (permisos: opciones del mismo nombre en Perfiles)
 const express = require('express');
 const router = express.Router();
 const { requireOpcion } = require('../middlewares/authMiddleware');
@@ -21,5 +21,13 @@ router.get('/espacios', requireOpcion('espacios'), sitio.listarEspacios);
 router.post('/espacios', requireOpcion('espacios'), sitio.crearEspacio);
 router.put('/espacios/:id', requireOpcion('espacios'), sitio.editarEspacio);
 router.delete('/espacios/:id', requireOpcion('espacios'), sitio.eliminarEspacio);
+
+// Carrusel del inicio (diapositivas y ofertas automáticas)
+const carrusel = require('../controllers/carruselController');
+router.get('/carrusel', requireOpcion('carrusel'), carrusel.listar);
+router.post('/carrusel', requireOpcion('carrusel'), carrusel.crear);
+router.put('/carrusel/ofertas', requireOpcion('carrusel'), carrusel.ofertasAutomaticas);
+router.put('/carrusel/:id', requireOpcion('carrusel'), carrusel.editar);
+router.delete('/carrusel/:id', requireOpcion('carrusel'), carrusel.eliminar);
 
 module.exports = router;

@@ -162,39 +162,51 @@ document.addEventListener('DOMContentLoaded', function () {
   if (inicioFoto) {
     Promise.all([
       espaciosPromesa.catch(function () { return []; }),
-      fetch('/api/config_web').then(function (r) { return r.json(); }).catch(function () { return {}; })
-    ]).then(function (r) { portadaInicio(r[0], Array.isArray(r[1].videos_inicio) ? r[1].videos_inicio : []); });
+      fetch('/api/config_web').then(function (r) { return r.json(); }).catch(function () { return {}; }),
+      fetch('/api/publico/carrusel').then(function (r) { return r.json(); }).catch(function () { return []; })
+    ]).then(function (r) { portadaInicio(r[0], Array.isArray(r[1].videos_inicio) ? r[1].videos_inicio : [], Array.isArray(r[2]) ? r[2] : []); });
   }
   // Carrusel de la portada: avanza solo y despacio (5,5 s), se pausa con el mouse encima, con flechas y
   // puntos. Con "reducir movimiento" no avanza solo (se cambia con las flechas).
-  function carruselInicio(fotos) {
+  // items: { src, etiqueta, titulo, texto, boton_texto, boton_destino, producto }
+  //   - diapositivas del sistema (Carrusel del inicio): título, texto y botón sobre la foto
+  //   - ofertas de productos: el producto sobre un fondo de color (no es una foto de ambiente)
+  //   - fotos de Espacios: solo la foto con el nombre del espacio
+  const DESTINOS_WEB = { membresias: 'membresias.html', tienda: 'tienda.html', espacios: 'espacios.html', entrenadoras: 'entrenadoras.html', locales: 'locales.html' };
+  function diapositivaHTML(d, i) {
+    const fondo = !d.src ? '<div class="carrusel-fondo"></div>'
+      : d.producto ? `<div class="carrusel-fondo"></div><img class="carrusel-producto" src="${esc(d.src)}" alt=""${i ? ' loading="lazy"' : ''}>`
+      : `<img class="foto" src="${esc(d.src)}" alt="${esc(d.titulo || d.etiqueta || '')}"${i ? ' loading="lazy"' : ''}>`;
+    const boton = d.boton_texto && DESTINOS_WEB[d.boton_destino] ? `<a href="${DESTINOS_WEB[d.boton_destino]}" class="carrusel-boton">${esc(d.boton_texto)}</a>` : '';
+    const texto = d.titulo ? `<div class="carrusel-texto"><h3>${esc(d.titulo)}</h3>${d.texto ? `<p>${esc(d.texto)}</p>` : ''}${boton}</div>` : '';
+    return `<div class="carousel-item${i === 0 ? ' active' : ''}${d.titulo ? ' con-texto' : ''}${d.producto ? ' con-producto' : ''}">${fondo}${d.etiqueta ? `<span class="carrusel-nombre">${esc(d.etiqueta)}</span>` : ''}${texto}</div>`;
+  }
+  function carruselInicio(items) {
     const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const varios = items.length > 1;
     inicioFoto.innerHTML = `
       <div id="carruselInicio" class="carousel slide carousel-fade">
-        <div class="carousel-indicators">
-          ${fotos.map(function (_, i) { return `<button type="button" data-bs-target="#carruselInicio" data-bs-slide-to="${i}"${i === 0 ? ' class="active" aria-current="true"' : ''} aria-label="Foto ${i + 1}"></button>`; }).join('')}
-        </div>
-        <div class="carousel-inner">
-          ${fotos.map(function (f, i) { return `<div class="carousel-item${i === 0 ? ' active' : ''}"><img class="foto" src="${esc(f.src)}" alt="${esc(f.nombre)}"${i ? ' loading="lazy"' : ''}><span class="carrusel-nombre">${esc(f.nombre)}</span></div>`; }).join('')}
-        </div>
-        <button class="carousel-control-prev" type="button" data-bs-target="#carruselInicio" data-bs-slide="prev"><span class="carousel-control-prev-icon"></span><span class="visually-hidden">Anterior</span></button>
-        <button class="carousel-control-next" type="button" data-bs-target="#carruselInicio" data-bs-slide="next"><span class="carousel-control-next-icon"></span><span class="visually-hidden">Siguiente</span></button>
+        ${varios ? `<div class="carousel-indicators">${items.map(function (_, i) { return `<button type="button" data-bs-target="#carruselInicio" data-bs-slide-to="${i}"${i === 0 ? ' class="active" aria-current="true"' : ''} aria-label="Diapositiva ${i + 1}"></button>`; }).join('')}</div>` : ''}
+        <div class="carousel-inner">${items.map(diapositivaHTML).join('')}</div>
+        ${varios ? `<button class="carousel-control-prev" type="button" data-bs-target="#carruselInicio" data-bs-slide="prev"><span class="carousel-control-prev-icon"></span><span class="visually-hidden">Anterior</span></button>
+        <button class="carousel-control-next" type="button" data-bs-target="#carruselInicio" data-bs-slide="next"><span class="carousel-control-next-icon"></span><span class="visually-hidden">Siguiente</span></button>` : ''}
       </div>`;
-    if (window.bootstrap) {
+    if (varios && window.bootstrap) {
       window.bootstrap.Carousel.getOrCreateInstance(document.getElementById('carruselInicio'), { interval: quieto ? false : 5500, ride: quieto ? false : 'carousel', pause: 'hover', touch: true });
     }
   }
 
-  function portadaInicio(espacios, videos) {
+  function portadaInicio(espacios, videos, diapositivas) {
     const conFoto = espacios.find(function (e) { return e.fotos && e.fotos.length; });
-    // Todas las fotos de los espacios (máx. 10), cada una con el nombre de su espacio
-    const fotos = [];
-    espacios.forEach(function (e) { (e.fotos || []).forEach(function (f) { if (fotos.length < 10) fotos.push({ src: f, nombre: e.nombre }); }); });
+    // Prioridad: diapositivas del sistema (promociones, frases y ofertas); si no hay, las fotos de Espacios (máx. 10)
+    let items = (diapositivas || []).map(function (d) {
+      return { src: d.foto, titulo: d.titulo, texto: d.texto, boton_texto: d.boton_texto, boton_destino: d.boton_destino, producto: d.tipo === 'oferta' && !!d.foto };
+    });
+    if (!items.length) espacios.forEach(function (e) { (e.fotos || []).forEach(function (f) { if (items.length < 10) items.push({ src: f, etiqueta: e.nombre }); }); });
     const ponerFoto = function () {
       inicioFoto.classList.remove('vertical');
-      if (!fotos.length) { inicioFoto.innerHTML = '<div class="inicio-foto-vacia"><img src="../assets/logo.png" alt="Girl Fit"></div>'; return; }
-      if (fotos.length === 1) { inicioFoto.innerHTML = `<img class="foto" src="${esc(fotos[0].src)}" alt="${esc(fotos[0].nombre)}"><span class="carrusel-nombre">${esc(fotos[0].nombre)}</span>`; return; }
-      carruselInicio(fotos);
+      if (!items.length) { inicioFoto.innerHTML = '<div class="inicio-foto-vacia"><img src="../assets/logo.png" alt="Girl Fit"></div>'; return; }
+      carruselInicio(items);
     };
     const lista = videos.filter(function (v) { return /^video_\d+\.(mp4|webm)$/.test(v); }).map(function (v) { return '/paginaweb/assets/videos/' + v; });
     if (!lista.length) return ponerFoto();

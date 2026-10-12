@@ -55,6 +55,13 @@ function guardar(datos) {
   return limpio;
 }
 
+// Ajustes de la web que no son texto (solo los conocidos; el resto del archivo se conserva)
+const AJUSTES = { carrusel_ofertas: 'boolean' };
+function guardarAjuste(clave, valor) {
+  if (AJUSTES[clave] !== typeof valor) throw new AppError('Ajuste inválido.');
+  escribir({ ...leer(), [clave]: valor });
+}
+
 // ---------- Videos del inicio de la web ----------
 // Archivos en paginaweb/assets/videos (no van en Git). config_web.json -> videos_inicio: los que se
 // muestran, en orden (si son varios se reproducen uno tras otro).
@@ -103,4 +110,4 @@ function eliminarVideo(nombre) {
   if (Array.isArray(config.videos_inicio)) escribir({ ...config, videos_inicio: config.videos_inicio.filter(a => a !== archivo) });
 }
 
-module.exports = { listarLogos, subirLogo, activarLogo, eliminarLogo, leer, guardar, listarVideos, subirVideo, elegirVideos, eliminarVideo };
+module.exports = { listarLogos, subirLogo, activarLogo, eliminarLogo, leer, guardar, guardarAjuste, listarVideos, subirVideo, elegirVideos, eliminarVideo };

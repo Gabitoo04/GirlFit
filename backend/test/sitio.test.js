@@ -96,6 +96,44 @@ describe('Entrenadoras', () => {
     assert.equal((await web.binario('/api/videos_inicio', mp4, 'video/mp4')).status, 401);
   });
 
+  it('Carrusel del inicio: fechas desde/hasta, validaciones y ofertas automáticas', async () => {
+    const dia = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+    const vigente = await admin.post('/api/carrusel', { titulo: 'Promo vigente', texto: 'Solo esta semana', boton_texto: 'Inscríbete', boton_destino: 'membresias', desde: dia(-1), hasta: dia(3) });
+    assert.equal(vigente.status, 201, JSON.stringify(vigente.datos));
+    const futura = await admin.post('/api/carrusel', { titulo: 'Promo futura', desde: dia(5) });
+    const vencida = await admin.post('/api/carrusel', { titulo: 'Promo vencida', hasta: dia(-2) });
+    const pausada = await admin.post('/api/carrusel', { titulo: 'Promo pausada', estado: 'Inactivo' });
+    assert.ok([futura, vencida, pausada].every(r => r.status === 201));
+    let pub = (await web.get('/api/publico/carrusel')).datos;
+    const titulos = pub.map(d => d.titulo);
+    assert.ok(titulos.includes('Promo vigente'));
+    assert.ok(!titulos.some(t => ['Promo futura', 'Promo vencida', 'Promo pausada'].includes(t)), 'solo se publica lo vigente');
+    assert.equal(pub.find(d => d.titulo === 'Promo vigente').boton_destino, 'membresias');
+    // Validaciones
+    assert.equal((await admin.post('/api/carrusel', { titulo: '' })).status, 400);
+    assert.equal((await admin.post('/api/carrusel', { titulo: 'X', desde: dia(3), hasta: dia(1) })).status, 400, 'hasta antes de desde');
+    assert.equal((await admin.post('/api/carrusel', { titulo: 'X', boton_texto: 'Ir' })).status, 400, 'botón sin destino');
+    assert.equal((await admin.post('/api/carrusel', { titulo: 'X', foto: 'https://otro.com/a.jpg' })).status, 400);
+    // Ofertas automáticas: un plan con oferta vigente aparece solo; al desactivar el interruptor, no
+    const [[plan]] = await ctx.pool.query("SELECT id, nombre, precio FROM membresias WHERE estado = 'Activo' ORDER BY precio DESC LIMIT 1");
+    await ctx.pool.query('UPDATE membresias SET precio_oferta = ?, oferta_hasta = ? WHERE id = ?', [Number(plan.precio) - 10, dia(7), plan.id]);
+    try {
+      assert.equal((await admin.put('/api/carrusel/ofertas', { activo: true })).status, 200);
+      pub = (await web.get('/api/publico/carrusel')).datos;
+      const oferta = pub.find(d => d.tipo === 'oferta' && d.titulo.startsWith(plan.nombre));
+      assert.ok(oferta, 'la oferta vigente se agrega sola');
+      assert.equal(oferta.boton_destino, 'membresias');
+      await admin.put('/api/carrusel/ofertas', { activo: false });
+      assert.ok(!(await web.get('/api/publico/carrusel')).datos.some(d => d.tipo === 'oferta'));
+    } finally {
+      await ctx.pool.query('UPDATE membresias SET precio_oferta = NULL, oferta_hasta = NULL WHERE id = ?', [plan.id]);
+      await admin.put('/api/carrusel/ofertas', { activo: true });
+    }
+    assert.equal((await admin.del(`/api/carrusel/${vigente.datos.id}`)).status, 200);
+    assert.ok(!(await web.get('/api/publico/carrusel')).datos.some(d => d.titulo === 'Promo vigente'));
+    assert.equal((await recepcion.post('/api/carrusel', { titulo: 'Sin permiso' })).status, 403);
+  });
+
   it('valida nombre, foto y sede', async () => {
     assert.equal((await admin.post('/api/entrenadoras', { nombre: 'Ana 123', especialidad: 'Yoga' })).status, 400);
     assert.equal((await admin.post('/api/entrenadoras', { nombre: 'Ana Pérez', especialidad: 'Yoga', foto: 'javascript:alert(1)' })).status, 400);

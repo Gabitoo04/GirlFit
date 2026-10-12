@@ -1,0 +1,101 @@
+// =============================================
+// GIRL FIT - Carrusel del inicio de la página web
+// =============================================
+// Diapositivas que arma el dueño (promociones, frases motivacionales, eventos) + las ofertas vigentes de
+// membresías y productos, que se agregan solas mientras duran (interruptor: config_web.json -> carrusel_ofertas).
+const repo = require('../repositories/sitioRepository');
+const configWeb = require('./configWebService');
+const { AppError } = require('../utils/errores');
+const validar = require('../utils/validar');
+const { fechaLocal } = require('../utils/constantes');
+
+const DESTINOS = ['membresias', 'tienda', 'espacios', 'entrenadoras', 'locales'];
+const MAX_FOTO = 3 * 1024 * 1024; // ~2 MB de imagen en base64 (llega reducida a 1600 px)
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+
+function datos(d) {
+  const fecha = (v, campo) => {
+    if (v === undefined || v === null || v === '') return null;
+    if (!FECHA.test(String(v))) throw new AppError(`${campo} inválida.`);
+    return String(v);
+  };
+  const r = {
+    titulo: validar.textoLibre(d.titulo, { campo: 'El título', obligatorio: true, max: 90 }),
+    texto: validar.textoLibre(d.texto, { campo: 'El texto', max: 160 }),
+    boton_texto: validar.textoLibre(d.boton_texto, { campo: 'El texto del botón', max: 30 }),
+    boton_destino: DESTINOS.includes(d.boton_destino) ? d.boton_destino : null,
+    desde: fecha(d.desde, 'La fecha "desde"'),
+    hasta: fecha(d.hasta, 'La fecha "hasta"'),
+    orden: validar.entero(d.orden, { campo: 'El orden', min: 0, max: 999, porDefecto: 0 }),
+    estado: ['Activo', 'Inactivo'].includes(d.estado) ? d.estado : 'Activo'
+  };
+  if (r.desde && r.hasta && r.hasta < r.desde) throw new AppError('La fecha "hasta" no puede ser anterior a "desde".');
+  if (r.boton_texto && !r.boton_destino) throw new AppError('Elige a qué página lleva el botón.');
+  if (!r.boton_texto) r.boton_destino = null;
+  if (d.foto !== undefined) { // sin cambio si no se envía
+    const foto = d.foto || null;
+    if (foto) {
+      if (!/^data:image\/(png|jpe?g|webp);base64,/.test(foto)) throw new AppError('La foto debe ser una imagen PNG, JPG o WEBP.');
+      if (foto.length > MAX_FOTO) throw new AppError('La foto es muy pesada (máximo 2 MB).');
+    }
+    r.foto = foto;
+  }
+  return r;
+}
+
+const ofertasAutomaticas = () => configWeb.leer().carrusel_ofertas !== false;
+
+async function listar() {
+  return { diapositivas: await repo.carrusel.listar(false), ofertas_automaticas: ofertasAutomaticas() };
+}
+
+async function guardar(id, d) {
+  const r = datos(d);
+  if (id) {
+    if (!await repo.carrusel.actualizar(id, r)) throw new AppError('Diapositiva no encontrada.', 404);
+    return { id: Number(id), titulo: r.titulo };
+  }
+  return { id: await repo.carrusel.crear(r), titulo: r.titulo };
+}
+
+async function eliminar(id) {
+  const d = await repo.carrusel.buscar(id);
+  if (!d) throw new AppError('Diapositiva no encontrada.', 404);
+  await repo.carrusel.eliminar(id);
+  return d;
+}
+
+function elegirOfertasAutomaticas(activo) {
+  configWeb.guardarAjuste('carrusel_ofertas', !!activo);
+  return { ofertas_automaticas: !!activo };
+}
+
+// ---------- Para la página web ----------
+const soles = (n) => 'S/ ' + Number(n).toFixed(2).replace(/\.00$/, '');
+const fechaCorta = (f) => (f ? String(f).slice(8, 10) + '/' + String(f).slice(5, 7) : '');
+
+// Diapositivas vigentes hoy (las del dueño primero, por orden) + una por cada oferta vigente
+async function publicas() {
+  const hoy = fechaLocal();
+  const manuales = (await repo.carrusel.listar(true))
+    .filter(d => (!d.desde || d.desde <= hoy) && (!d.hasta || d.hasta >= hoy))
+    .map(({ titulo, texto, foto, boton_texto, boton_destino }) => ({ tipo: 'manual', titulo, texto, foto, boton_texto, boton_destino }));
+  if (!ofertasAutomaticas()) return manuales;
+
+  const web = require('./webService'); // aquí: webService usa otros servicios que cargan este módulo
+  const [planes, productos] = await Promise.all([web.planes(), web.productos()]);
+  const hasta = (o) => (o.oferta_hasta ? ` · hasta el ${fechaCorta(o.oferta_hasta)}` : '');
+  const ofertas = [
+    ...planes.filter(p => p.precio_normal).map(p => ({
+      tipo: 'oferta', titulo: `${p.nombre} a ${soles(p.precio)}`, texto: `Antes ${soles(p.precio_normal)}${hasta(p)}`,
+      foto: null, boton_texto: 'Inscríbete', boton_destino: 'membresias'
+    })),
+    ...productos.filter(p => p.precio_normal).map(p => ({
+      tipo: 'oferta', titulo: `${p.nombre} a ${soles(p.precio)}`, texto: `Antes ${soles(p.precio_normal)}${hasta(p)}`,
+      foto: p.imagen || null, boton_texto: 'Comprar', boton_destino: 'tienda'
+    }))
+  ];
+  return [...manuales, ...ofertas];
+}
+
+module.exports = { listar, guardar, eliminar, elegirOfertasAutomaticas, publicas, DESTINOS };

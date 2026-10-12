@@ -1,0 +1,157 @@
+// =============================================
+// GIRL FIT - Carrusel del inicio de la página web (diapositivas + ofertas automáticas)
+// =============================================
+let diapositivas = [];
+let fotoActual = undefined; // undefined = no cambiar; null = quitar; 'data:...' = nueva
+const $id = (id) => document.getElementById(id);
+const DESTINOS = { membresias: 'Membresías', tienda: 'Tienda', espacios: 'Espacios', entrenadoras: 'Entrenadoras', locales: 'Locales' };
+const fecha = (f) => (f ? f.split('-').reverse().join('/') : '');
+const hoy = () => new Date().toLocaleDateString('en-CA'); // AAAA-MM-DD local
+
+// Estado según las fechas: lo que la web mostraría hoy
+function vigencia(d) {
+  if (d.estado !== 'Activo') return ['Inactiva', 'bg-secondary'];
+  if (d.desde && d.desde > hoy()) return [`Desde el ${fecha(d.desde)}`, 'bg-info text-dark'];
+  if (d.hasta && d.hasta < hoy()) return ['Vencida', 'bg-warning text-dark'];
+  return ['En la web', 'bg-success'];
+}
+
+// La vista previa se arma con textContent / style (sin innerHTML de datos)
+function pintarDiapo(el, d) {
+  el.style.backgroundImage = d.foto ? `url("${d.foto}")` : '';
+  el.querySelector('h5').textContent = d.titulo || 'Título de la diapositiva';
+  el.querySelector('p').textContent = d.texto || '';
+  const b = el.querySelector('.diapo-boton');
+  b.textContent = d.boton_texto || '';
+  b.style.display = d.boton_texto ? '' : 'none';
+}
+
+async function cargarCarrusel() {
+  const grid = $id('grid-carrusel');
+  try {
+    const res = await fetch('/api/carrusel');
+    const datos = await res.json();
+    if (!res.ok) throw new Error(datos.error || 'No se pudo cargar el carrusel');
+    diapositivas = datos.diapositivas;
+    $id('ofertasAuto').checked = datos.ofertas_automaticas;
+    if (!diapositivas.length) { grid.innerHTML = '<div class="col-12 text-center text-muted py-4">Aún no hay diapositivas. En la web se mostrarán las fotos de Espacios (y las ofertas, si está activado).</div>'; return; }
+    grid.innerHTML = diapositivas.map(d => {
+      const [estado, color] = vigencia(d);
+      return `
+        <div class="col-sm-6 col-lg-4 col-xl-3">
+          <div class="table-container h-100 p-2 d-flex flex-column">
+            <div class="diapo" data-diapo="${d.id}"><span class="badge ${color}">${escaparHTML(estado)}</span><div class="diapo-texto"><h5></h5><p></p><span class="diapo-boton"></span></div></div>
+            <div class="px-1 pt-2 small text-muted flex-grow-1">
+              ${d.boton_destino ? `<div><i class="fas fa-link me-1"></i>Botón a ${escaparHTML(DESTINOS[d.boton_destino])}</div>` : ''}
+              ${d.desde || d.hasta ? `<div><i class="far fa-calendar me-1"></i>${d.desde ? 'Del ' + fecha(d.desde) : ''} ${d.hasta ? 'al ' + fecha(d.hasta) : ''}</div>` : ''}
+              <div>Orden ${d.orden}</div>
+            </div>
+            <div class="px-1 pt-2">
+              <button class="btn btn-sm btn-outline-primary" data-on-click="abrirDiapositiva" data-args="${accionArgs(d.id)}"><i class="fas fa-edit"></i> Editar</button>
+              <button class="btn btn-sm btn-outline-danger" data-on-click="eliminarDiapositiva" data-args="${accionArgs(d.id)}"><i class="fas fa-trash"></i></button>
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+    grid.querySelectorAll('[data-diapo]').forEach(el => pintarDiapo(el, diapositivas.find(x => x.id === Number(el.dataset.diapo))));
+  } catch (err) {
+    grid.innerHTML = `<div class="col-12 text-center text-danger py-4">${escaparHTML(err.message)}</div>`;
+  }
+}
+
+function vistaPrevia() {
+  const d = diapositivas.find(x => x.id === Number($id('car_id').value)) || {};
+  pintarDiapo($id('car_vista'), {
+    foto: fotoActual === undefined ? d.foto : fotoActual,
+    titulo: $id('car_titulo').value, texto: $id('car_texto').value, boton_texto: $id('car_boton_texto').value
+  });
+}
+
+window.abrirDiapositiva = function (id) {
+  const d = diapositivas.find(x => x.id === id) || {};
+  $id('formDiapositiva').reset();
+  fotoActual = undefined;
+  $id('tituloDiapositiva').textContent = d.id ? 'Editar diapositiva' : 'Nueva diapositiva';
+  $id('car_id').value = d.id || '';
+  $id('car_titulo').value = d.titulo || '';
+  $id('car_texto').value = d.texto || '';
+  $id('car_boton_texto').value = d.boton_texto || '';
+  $id('car_boton_destino').value = d.boton_destino || '';
+  $id('car_desde').value = d.desde || '';
+  $id('car_hasta').value = d.hasta || '';
+  $id('car_orden').value = d.orden ?? (diapositivas.length + 1);
+  $id('car_estado').value = d.estado || 'Activo';
+  vistaPrevia();
+  bootstrap.Modal.getOrCreateInstance($id('modalDiapositiva')).show();
+};
+
+window.eliminarDiapositiva = async function (id) {
+  const d = diapositivas.find(x => x.id === id);
+  const r = await Swal.fire({ icon: 'warning', title: 'Eliminar diapositiva', html: `¿Eliminar <b>${escaparHTML(d.titulo)}</b>? Dejará de verse en la web.`, showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Eliminar', cancelButtonText: 'Cancelar' });
+  if (!r.isConfirmed) return;
+  const res = await fetch(`/api/carrusel/${id}`, { method: 'DELETE' });
+  const datos = await res.json().catch(() => ({}));
+  if (!res.ok) return Swal.fire('Error', datos.error || 'No se pudo eliminar', 'error');
+  showToast('Diapositiva eliminada', 'success');
+  cargarCarrusel();
+};
+
+window.cambiarOfertasAutomaticas = async function () {
+  const activo = $id('ofertasAuto').checked;
+  const res = await fetch('/api/carrusel/ofertas', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activo }) });
+  if (!res.ok) { $id('ofertasAuto').checked = !activo; return showToast('No se pudo guardar', 'error'); }
+  showToast(activo ? 'Las ofertas vigentes se mostrarán en el carrusel' : 'Las ofertas ya no se agregan solas', 'success');
+};
+
+// Foto de fondo reducida a 1600 px (JPG): nítida en pantallas grandes y liviana
+function reducirFoto(archivo) {
+  return new Promise((ok, falla) => {
+    if (!/^image\/(png|jpeg|webp)$/.test(archivo.type)) return falla(new Error('La foto debe ser PNG, JPG o WEBP.'));
+    if (archivo.size > 15 * 1024 * 1024) return falla(new Error('La imagen es muy pesada (máx. 15 MB).'));
+    const img = new Image();
+    img.onload = () => {
+      const lado = 1600, escala = Math.min(1, lado / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * escala); c.height = Math.round(img.height * escala);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      ok(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => falla(new Error('No se pudo leer la imagen.'));
+    img.src = URL.createObjectURL(archivo);
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  cargarCarrusel();
+  ['car_titulo', 'car_texto', 'car_boton_texto'].forEach(id => $id(id).addEventListener('input', vistaPrevia));
+  $id('car_foto').addEventListener('change', async (ev) => {
+    const archivo = ev.target.files[0];
+    if (!archivo) return;
+    try { fotoActual = await reducirFoto(archivo); vistaPrevia(); }
+    catch (e) { ev.target.value = ''; Swal.fire('Foto', e.message, 'warning'); }
+  });
+  $id('car_quitar_foto').addEventListener('click', () => { fotoActual = null; $id('car_foto').value = ''; vistaPrevia(); });
+  $id('formDiapositiva').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = $id('car_id').value;
+    const datos = {
+      titulo: $id('car_titulo').value, texto: $id('car_texto').value,
+      boton_texto: $id('car_boton_texto').value, boton_destino: $id('car_boton_destino').value,
+      desde: $id('car_desde').value, hasta: $id('car_hasta').value,
+      orden: $id('car_orden').value, estado: $id('car_estado').value
+    };
+    if (fotoActual !== undefined) datos.foto = fotoActual;
+    $id('car_guardar').disabled = true;
+    try {
+      const res = await fetch(id ? `/api/carrusel/${id}` : '/api/carrusel', { method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) });
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok) return Swal.fire('Revisa los datos', r.error || 'No se pudo guardar', 'warning');
+      bootstrap.Modal.getInstance($id('modalDiapositiva')).hide();
+      showToast('Diapositiva guardada', 'success');
+      cargarCarrusel();
+    } finally {
+      $id('car_guardar').disabled = false;
+    }
+  });
+});
