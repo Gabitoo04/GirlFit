@@ -1,24 +1,52 @@
-
 @import url("../style/variables.css");
+
+/* =========================================================
+   ENTRENADORAS: tarjetas sin fondo (foto, nombre, especialidad). Al hacer clic se abre una ventana
+   con su información (script.js). Si la foto viene recortada (sin fondo) va sobre un círculo suave.
+   ========================================================= */
 .trainer-card{
-  background-color:var(--bg-panel);
-  border:1px solid var(--border-soft);
-  border-radius:16px;
-  overflow:hidden;
-  height:100%;
-  text-align:center;
-  box-shadow:var(--shadow-card);
-  transition:transform .2s, border-color .2s;
+  display:block; width:100%; padding:0; border:0; background:none; color:inherit;
+  text-align:center; cursor:pointer; border-radius:24px;
 }
-.trainer-card:hover{ transform:translateY(-4px); border-color:var(--pink-logo); }
+.trainer-card:focus-visible{ outline:3px solid var(--pink-logo); outline-offset:6px; }
+
 .trainer-photo{
-  height:230px;
-  background:linear-gradient(135deg,var(--cream-light),var(--pink-logo));
-  display:flex;align-items:center;justify-content:center;
-  color:rgba(255,255,255,.9);
-  font-size:2.5rem;
+  position:relative; aspect-ratio:4/5; margin-bottom:1rem;
+  border-radius:24px; overflow:hidden;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--pink-tint); color:var(--pink-logo); font-size:3.5rem; /* sin foto: ícono */
 }
-.trainer-body{ padding:1.5rem; }
-.trainer-body h5{ font-weight:700; margin-bottom:.25rem; }
-.trainer-body .trainer-role{ color:var(--pink); font-size:.85rem; font-weight:600; margin-bottom:.75rem; }
-.trainer-body p{ color:var(--text-muted); font-size:.88rem; margin:0; }
+.trainer-photo img{ width:100%; height:100%; object-fit:cover; display:block; }
+
+/* Foto recortada (sin fondo): sin recuadro; la persona "de pie" sobre un círculo de color suave */
+.trainer-photo.recortada{ background:none; overflow:visible; }
+.trainer-photo.recortada::before{
+  content:''; position:absolute; left:6%; right:6%; bottom:0; aspect-ratio:1/1;
+  border-radius:50%; background:var(--pink-tint); transition:background .25s;
+}
+.trainer-photo.recortada img{ position:relative; object-fit:contain; object-position:center bottom; }
+.trainer-card:hover .trainer-photo.recortada::before{ background:var(--pink-soft); }
+
+.trainer-card h5{ font-weight:700; margin-bottom:.15rem; color:var(--gray-dark); }
+.trainer-card .trainer-role, .entrenadora-modal .trainer-role{ color:var(--pink); font-size:.85rem; font-weight:600; }
+.trainer-ver{
+  display:inline-block; margin-top:.4rem; font-size:.8rem; font-weight:600; color:var(--text-muted);
+  opacity:0; transform:translateY(4px); transition:opacity .2s, transform .2s;
+}
+.trainer-card:hover .trainer-ver, .trainer-card:focus-visible .trainer-ver{ opacity:1; transform:none; }
+@media (hover: none){ .trainer-ver{ opacity:1; transform:none; } } /* en celular siempre visible */
+
+/* ===== Ventana con la información ===== */
+.entrenadora-modal{ border:0; border-radius:24px; overflow:hidden; }
+.entrenadora-modal .btn-close{
+  position:absolute; top:.85rem; right:.85rem; z-index:3;
+  background-color:#fff; border-radius:50%; padding:.6rem; opacity:.9;
+}
+.entrenadora-modal-foto{ aspect-ratio:4/3; margin:0; border-radius:0; font-size:5rem; }
+.entrenadora-modal-foto img{ object-position:center 20%; }
+.entrenadora-modal-foto.recortada{ background:var(--pink-tint); padding-top:1.5rem; }
+.entrenadora-modal-foto.recortada::before{ left:20%; right:20%; background:var(--pink-soft); }
+.entrenadora-modal-cuerpo{ padding:1.5rem 1.75rem 1.75rem; }
+.entrenadora-modal-cuerpo h3{ font-weight:800; color:var(--gray-dark); margin:.15rem 0 .4rem; }
+.entrenadora-modal-sede{ color:var(--text-muted); font-size:.9rem; margin-bottom:.75rem; }
+.entrenadora-modal-desc{ color:var(--gray-dark); margin-bottom:1.25rem; line-height:1.6; }

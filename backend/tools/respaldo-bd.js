@@ -31,7 +31,14 @@ async function respaldar() {
   fs.mkdirSync(DESTINO, { recursive: true });
   if (!fs.existsSync(MYSQLDUMP)) throw new Error(`No se encontró mysqldump en ${MYSQLDUMP} (configura MYSQLDUMP_PATH en .env)`);
 
-  const archivo = path.join(DESTINO, `${PREFIJO}${marcaDeTiempo()}.sql`);
+  // Se escribe en ".parcial" y solo al verificarlo pasa a ".sql": si el respaldo se corta (se apaga o
+  // suspende la PC), no queda un .sql vacío que parezca bueno. Los ".parcial" de un corte anterior se anotan y borran.
+  for (const f of fs.readdirSync(DESTINO).filter(f => f.startsWith(PREFIJO) && f.endsWith('.parcial'))) {
+    fs.unlinkSync(path.join(DESTINO, f));
+    log(`ERROR respaldo interrumpido ${f.replace('.parcial', '')} (se cortó antes de terminar; se descartó)`);
+  }
+  const final = path.join(DESTINO, `${PREFIJO}${marcaDeTiempo()}.sql`);
+  const archivo = final + '.parcial';
   const args = [
     '-h', process.env.DB_HOST || 'localhost',
     '-P', String(process.env.DB_PORT || 3306),
@@ -60,7 +67,8 @@ async function respaldar() {
     fs.unlinkSync(archivo);
     throw new Error('El respaldo quedó incompleto y se descartó');
   }
-  log(`OK ${path.basename(archivo)} (${(tam / 1024).toFixed(0)} KB)`);
+  fs.renameSync(archivo, final);
+  log(`OK ${path.basename(final)} (${(tam / 1024).toFixed(0)} KB)`);
 
   // Rotación: solo los automáticos; los respaldos manuales no se tocan
   const automaticos = fs.readdirSync(DESTINO).filter(f => f.startsWith(PREFIJO) && f.endsWith('.sql')).sort();
@@ -68,7 +76,7 @@ async function respaldar() {
     fs.unlinkSync(path.join(DESTINO, viejo));
     log(`Eliminado respaldo antiguo ${viejo}`);
   }
-  return archivo;
+  return final;
 }
 
 if (require.main === module) {

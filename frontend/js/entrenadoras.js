@@ -65,18 +65,23 @@ window.eliminarEntrenadora = async function (id) {
   cargarEntrenadoras();
 };
 
-// Reduce la foto a 400 px (JPG) antes de enviarla: menos peso en la BD y en la web
+// Reduce la foto a 700 px antes de enviarla (menos peso en la BD y en la web). Las fotos recortadas
+// (PNG/WEBP con fondo transparente) conservan la transparencia: se guardan en WEBP (o PNG si el navegador
+// no sabe crear WEBP). Las demás, en JPG.
 function reducirFoto(archivo) {
   return new Promise((ok, falla) => {
     if (archivo.size > 8 * 1024 * 1024) return falla(new Error('La imagen es muy pesada (máx. 8 MB).'));
+    const transparente = /^image\/(png|webp)$/.test(archivo.type);
     const img = new Image();
     img.onload = () => {
-      const lado = 400, escala = Math.min(1, lado / Math.max(img.width, img.height));
+      const lado = 700, escala = Math.min(1, lado / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * escala); c.height = Math.round(img.height * escala);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(img.src);
-      ok(c.toDataURL('image/jpeg', 0.85));
+      if (!transparente) return ok(c.toDataURL('image/jpeg', 0.85));
+      const webp = c.toDataURL('image/webp', 0.9);
+      ok(webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/png'));
     };
     img.onerror = () => falla(new Error('No se pudo leer la imagen.'));
     img.src = URL.createObjectURL(archivo);

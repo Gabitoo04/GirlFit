@@ -37,26 +37,77 @@ document.addEventListener('DOMContentLoaded', function () {
   // Los planes se cargan del sistema (membresías activas) en compras.js
 
   /* ============ RENDER: Entrenadoras (desde el sistema) ============ */
+  // Tarjetas sin fondo: foto, nombre y especialidad. Al hacer clic se abre una ventana con la foto y su
+  // información. Si la foto viene recortada (PNG/WEBP con fondo transparente) se muestra sobre un círculo suave.
   const esc = function (t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  // ¿Foto recortada? Se miran las dos esquinas de arriba: transparentes = sin fondo (en una foto normal
+  // nunca lo son). El centro no, porque la cabeza de la persona suele tocar el borde superior.
+  function esRecortada(img) {
+    try {
+      const lado = 24, c = document.createElement('canvas');
+      c.width = lado; c.height = lado;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, lado, lado);
+      const d = ctx.getImageData(0, 0, lado, lado).data;
+      const alfa = function (x, y) { return d[(y * lado + x) * 4 + 3]; };
+      return alfa(0, 0) < 20 && alfa(lado - 1, 0) < 20;
+    } catch (e) { return false; }
+  }
+  function marcarRecorte(img) {
+    const aplicar = function () { if (esRecortada(img)) img.parentElement.classList.add('recortada'); };
+    if (img.complete && img.naturalWidth) aplicar(); else img.addEventListener('load', aplicar, { once: true });
+  }
   const entrenadorasGrid = document.getElementById('entrenadorasGrid');
   if (entrenadorasGrid) {
+    let equipo = [];
     fetch('/api/publico/entrenadoras').then(function (r) { return r.json(); }).then(function (lista) {
       if (!Array.isArray(lista) || !lista.length) { entrenadorasGrid.innerHTML = '<p class="text-center text-muted">Pronto presentaremos a nuestro equipo.</p>'; return; }
-      entrenadorasGrid.innerHTML = lista.map(function (t) {
+      equipo = lista;
+      entrenadorasGrid.innerHTML = lista.map(function (t, i) {
         return `
-        <div class="col-md-6 col-lg-3">
-          <div class="trainer-card">
-            <div class="trainer-photo">${t.foto ? `<img src="${esc(t.foto)}" alt="${esc(t.nombre)}" style="width:100%;height:100%;object-fit:cover;">` : '<i class="bi bi-person-fill"></i>'}</div>
-            <div class="trainer-body">
-              <h5>${esc(t.nombre)}</h5>
-              <div class="trainer-role">${esc(t.especialidad)}</div>
-              <p>${esc(t.descripcion || '')}</p>
-              ${t.sede ? `<small class="text-muted"><i class="bi bi-geo-alt"></i> ${esc(t.sede)}</small>` : ''}
-            </div>
-          </div>
+        <div class="col-6 col-md-4 col-lg-3">
+          <button type="button" class="trainer-card" data-entrenadora="${i}" aria-label="Ver información de ${esc(t.nombre)}">
+            <div class="trainer-photo">${t.foto ? `<img src="${esc(t.foto)}" alt="${esc(t.nombre)}">` : '<i class="bi bi-person-fill"></i>'}</div>
+            <h5>${esc(t.nombre)}</h5>
+            <div class="trainer-role">${esc(t.especialidad)}</div>
+            <span class="trainer-ver">Ver más <i class="bi bi-arrow-right"></i></span>
+          </button>
         </div>`;
       }).join('');
+      entrenadorasGrid.querySelectorAll('.trainer-photo img').forEach(marcarRecorte);
     }).catch(function () { entrenadorasGrid.innerHTML = '<p class="text-center text-muted">No se pudo cargar el equipo.</p>'; });
+
+    // Ventana con la información (una sola, se llena según la entrenadora elegida)
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="modal fade" id="modalEntrenadora" tabindex="-1" aria-labelledby="modalEntrenadoraNombre" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content entrenadora-modal">
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            <div class="trainer-photo entrenadora-modal-foto" id="modalEntrenadoraFoto"></div>
+            <div class="entrenadora-modal-cuerpo">
+              <div class="trainer-role" id="modalEntrenadoraRol"></div>
+              <h3 id="modalEntrenadoraNombre"></h3>
+              <p class="entrenadora-modal-sede" id="modalEntrenadoraSede"></p>
+              <p class="entrenadora-modal-desc" id="modalEntrenadoraDesc"></p>
+              <a href="membresias.html" class="btn-inscribete">Entrena con nosotras</a>
+            </div>
+          </div>
+        </div>
+      </div>`);
+    entrenadorasGrid.addEventListener('click', function (e) {
+      const boton = e.target.closest('[data-entrenadora]');
+      const t = boton && equipo[Number(boton.dataset.entrenadora)];
+      if (!t) return;
+      const foto = document.getElementById('modalEntrenadoraFoto');
+      foto.classList.remove('recortada');
+      foto.innerHTML = t.foto ? `<img src="${esc(t.foto)}" alt="${esc(t.nombre)}">` : '<i class="bi bi-person-fill"></i>';
+      if (t.foto) marcarRecorte(foto.querySelector('img'));
+      document.getElementById('modalEntrenadoraRol').textContent = t.especialidad || '';
+      document.getElementById('modalEntrenadoraNombre').textContent = t.nombre;
+      document.getElementById('modalEntrenadoraSede').innerHTML = t.sede ? `<i class="bi bi-geo-alt"></i> ${esc(t.sede)}` : '';
+      document.getElementById('modalEntrenadoraDesc').textContent = t.descripcion || 'Pronto compartiremos más sobre ella.';
+      window.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEntrenadora')).show();
+    });
   }
 
   /* ============ RENDER: Espacios (desde el sistema, con fotos) ============ */
@@ -114,12 +165,37 @@ document.addEventListener('DOMContentLoaded', function () {
       fetch('/api/config_web').then(function (r) { return r.json(); }).catch(function () { return {}; })
     ]).then(function (r) { portadaInicio(r[0], Array.isArray(r[1].videos_inicio) ? r[1].videos_inicio : []); });
   }
+  // Carrusel de la portada: avanza solo y despacio (5,5 s), se pausa con el mouse encima, con flechas y
+  // puntos. Con "reducir movimiento" no avanza solo (se cambia con las flechas).
+  function carruselInicio(fotos) {
+    const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    inicioFoto.innerHTML = `
+      <div id="carruselInicio" class="carousel slide carousel-fade">
+        <div class="carousel-indicators">
+          ${fotos.map(function (_, i) { return `<button type="button" data-bs-target="#carruselInicio" data-bs-slide-to="${i}"${i === 0 ? ' class="active" aria-current="true"' : ''} aria-label="Foto ${i + 1}"></button>`; }).join('')}
+        </div>
+        <div class="carousel-inner">
+          ${fotos.map(function (f, i) { return `<div class="carousel-item${i === 0 ? ' active' : ''}"><img class="foto" src="${esc(f.src)}" alt="${esc(f.nombre)}"${i ? ' loading="lazy"' : ''}><span class="carrusel-nombre">${esc(f.nombre)}</span></div>`; }).join('')}
+        </div>
+        <button class="carousel-control-prev" type="button" data-bs-target="#carruselInicio" data-bs-slide="prev"><span class="carousel-control-prev-icon"></span><span class="visually-hidden">Anterior</span></button>
+        <button class="carousel-control-next" type="button" data-bs-target="#carruselInicio" data-bs-slide="next"><span class="carousel-control-next-icon"></span><span class="visually-hidden">Siguiente</span></button>
+      </div>`;
+    if (window.bootstrap) {
+      window.bootstrap.Carousel.getOrCreateInstance(document.getElementById('carruselInicio'), { interval: quieto ? false : 5500, ride: quieto ? false : 'carousel', pause: 'hover', touch: true });
+    }
+  }
+
   function portadaInicio(espacios, videos) {
     const conFoto = espacios.find(function (e) { return e.fotos && e.fotos.length; });
-    const foto = conFoto
-      ? `<img class="foto" src="${esc(conFoto.fotos[0])}" alt="${esc(conFoto.nombre)}">`
-      : '<div class="inicio-foto-vacia"><img src="../assets/logo.png" alt="Girl Fit"></div>';
-    const ponerFoto = function () { inicioFoto.classList.remove('vertical'); inicioFoto.innerHTML = foto; };
+    // Todas las fotos de los espacios (máx. 10), cada una con el nombre de su espacio
+    const fotos = [];
+    espacios.forEach(function (e) { (e.fotos || []).forEach(function (f) { if (fotos.length < 10) fotos.push({ src: f, nombre: e.nombre }); }); });
+    const ponerFoto = function () {
+      inicioFoto.classList.remove('vertical');
+      if (!fotos.length) { inicioFoto.innerHTML = '<div class="inicio-foto-vacia"><img src="../assets/logo.png" alt="Girl Fit"></div>'; return; }
+      if (fotos.length === 1) { inicioFoto.innerHTML = `<img class="foto" src="${esc(fotos[0].src)}" alt="${esc(fotos[0].nombre)}"><span class="carrusel-nombre">${esc(fotos[0].nombre)}</span>`; return; }
+      carruselInicio(fotos);
+    };
     const lista = videos.filter(function (v) { return /^video_\d+\.(mp4|webm)$/.test(v); }).map(function (v) { return '/paginaweb/assets/videos/' + v; });
     if (!lista.length) return ponerFoto();
 
