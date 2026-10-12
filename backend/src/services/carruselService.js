@@ -13,6 +13,13 @@ const DESTINOS = ['membresias', 'tienda', 'espacios', 'entrenadoras', 'locales']
 const MAX_FOTO = 3 * 1024 * 1024; // ~2 MB de imagen en base64 (llega reducida a 1600 px)
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
+// "X% Y%" con valores de 0 a 100 (se usa como object-position en la web); cualquier otra cosa = centrado
+function encuadre(v) {
+  const m = String(v || '').match(/^(\d{1,3}(?:\.\d+)?)% (\d{1,3}(?:\.\d+)?)%$/);
+  if (!m || Number(m[1]) > 100 || Number(m[2]) > 100) return '50% 50%';
+  return `${Math.round(Number(m[1]))}% ${Math.round(Number(m[2]))}%`;
+}
+
 function datos(d) {
   const fecha = (v, campo) => {
     if (v === undefined || v === null || v === '') return null;
@@ -24,6 +31,8 @@ function datos(d) {
     texto: validar.textoLibre(d.texto, { campo: 'El texto', max: 160 }),
     boton_texto: validar.textoLibre(d.boton_texto, { campo: 'El texto del botón', max: 30 }),
     boton_destino: DESTINOS.includes(d.boton_destino) ? d.boton_destino : null,
+    // Qué punto de la foto queda a la vista en el recuadro horizontal ("X% Y%"; se elige arrastrando la foto)
+    encuadre: encuadre(d.encuadre),
     desde: fecha(d.desde, 'La fecha "desde"'),
     hasta: fecha(d.hasta, 'La fecha "hasta"'),
     orden: validar.entero(d.orden, { campo: 'El orden', min: 0, max: 999, porDefecto: 0 }),
@@ -79,7 +88,7 @@ async function publicas() {
   const hoy = fechaLocal();
   const manuales = (await repo.carrusel.listar(true))
     .filter(d => (!d.desde || d.desde <= hoy) && (!d.hasta || d.hasta >= hoy))
-    .map(({ titulo, texto, foto, boton_texto, boton_destino }) => ({ tipo: 'manual', titulo, texto, foto, boton_texto, boton_destino }));
+    .map(({ titulo, texto, foto, encuadre, boton_texto, boton_destino }) => ({ tipo: 'manual', titulo, texto, foto, encuadre, boton_texto, boton_destino }));
   if (!ofertasAutomaticas()) return manuales;
 
   const web = require('./webService'); // aquí: webService usa otros servicios que cargan este módulo

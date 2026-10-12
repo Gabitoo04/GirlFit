@@ -114,6 +114,12 @@ describe('Entrenadoras', () => {
     assert.equal((await admin.post('/api/carrusel', { titulo: 'X', desde: dia(3), hasta: dia(1) })).status, 400, 'hasta antes de desde');
     assert.equal((await admin.post('/api/carrusel', { titulo: 'X', boton_texto: 'Ir' })).status, 400, 'botón sin destino');
     assert.equal((await admin.post('/api/carrusel', { titulo: 'X', foto: 'https://otro.com/a.jpg' })).status, 400);
+    // Encuadre de la foto: "X% Y%" entre 0 y 100; cualquier otra cosa queda centrada (se usa como CSS en la web)
+    const enc = await admin.post('/api/carrusel', { titulo: 'Encuadre', encuadre: '50% 20%' });
+    const malo = await admin.post('/api/carrusel', { titulo: 'Encuadre malo', encuadre: '50% 20%; background:url(x)' });
+    const lista = (await admin.get('/api/carrusel')).datos.diapositivas;
+    assert.equal(lista.find(d => d.id === enc.datos.id).encuadre, '50% 20%');
+    assert.equal(lista.find(d => d.id === malo.datos.id).encuadre, '50% 50%');
     // Ofertas automáticas: un plan con oferta vigente aparece solo; al desactivar el interruptor, no
     const [[plan]] = await ctx.pool.query("SELECT id, nombre, precio FROM membresias WHERE estado = 'Activo' ORDER BY precio DESC LIMIT 1");
     await ctx.pool.query('UPDATE membresias SET precio_oferta = ?, oferta_hasta = ? WHERE id = ?', [Number(plan.precio) - 10, dia(7), plan.id]);

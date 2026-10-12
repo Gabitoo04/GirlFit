@@ -13,7 +13,8 @@
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <style>
     /* Vista previa: igual a como se ve en la web (texto sobre la foto con sombra degradada) */
-    .diapo { position: relative; aspect-ratio: 16/10; border-radius: 14px; overflow: hidden; color: #fff;
+    /* 4:3, igual que el recuadro de la portada: lo que se ve aquí es lo que se recorta en la web */
+    .diapo { position: relative; aspect-ratio: 4/3; border-radius: 14px; overflow: hidden; color: #fff;
              background: linear-gradient(135deg, #AD5577, #650C35); background-size: cover; background-position: center; }
     .diapo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.75) 0%, rgba(0,0,0,.15) 60%, transparent 100%); }
     .diapo-texto { position: absolute; left: 0; right: 0; bottom: 0; padding: 1rem 1.1rem; z-index: 1; }
@@ -21,6 +22,9 @@
     .diapo-texto p { margin: 0 0 .5rem; font-size: .85rem; opacity: .92; }
     .diapo-boton { display: inline-block; background: #fff; color: #8A2F57; font-weight: 700; font-size: .78rem; padding: .3rem .8rem; border-radius: 20px; }
     .diapo .badge { position: absolute; top: .6rem; right: .6rem; z-index: 1; }
+    .diapo.encuadrable { cursor: grab; touch-action: none; user-select: none; }
+    .diapo.encuadrable.arrastrando { cursor: grabbing; }
+    .diapo.encuadrable::after { pointer-events: none; }
   </style>
 </head>
 <body class="app-body">
@@ -95,11 +99,15 @@
                   </div>
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label">Foto de fondo <small class="text-muted">(horizontal; sin foto se usa un degradado)</small></label>
-                  <input type="file" class="form-control form-control-sm mb-1" id="car_foto" accept="image/png,image/jpeg,image/webp">
+                  <label class="form-label">Foto de fondo <small class="text-muted">(horizontal 4:3, ej. 1600×1200; sin foto se usa un degradado)</small></label>
+                  <input type="file" class="form-control form-control-sm mb-1" id="car_foto" accept="image/*">
                   <button type="button" class="btn btn-link btn-sm p-0 text-danger mb-2" id="car_quitar_foto">Quitar foto</button>
-                  <label class="form-label d-block mb-1">Vista previa</label>
-                  <div class="diapo" id="car_vista"><div class="diapo-texto"><h5></h5><p></p><span class="diapo-boton"></span></div></div>
+                  <div class="d-flex justify-content-between align-items-end mb-1">
+                    <label class="form-label mb-0">Vista previa</label>
+                    <button type="button" class="btn btn-link btn-sm p-0" id="car_centrar"><i class="fas fa-crosshairs me-1"></i>Centrar</button>
+                  </div>
+                  <div class="diapo encuadrable" id="car_vista" title="Arrastra la foto para elegir qué parte se ve"><div class="diapo-texto"><h5></h5><p></p><span class="diapo-boton"></span></div></div>
+                  <small class="text-muted d-block mt-1"><i class="fas fa-hand-pointer me-1"></i>Arrastra la foto para encuadrarla (por ejemplo, que se vea la cara). Así se verá en la web.</small>
                 </div>
               </div>
             </div>
