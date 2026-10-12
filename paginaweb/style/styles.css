@@ -165,7 +165,8 @@ a[role="link"]:not([href]){ cursor:pointer; }
 .navbar-gf.navbar-bajando .brand-logo{ height:46px; }
 
 /* Menú de "vidrio líquido": translúcido, desenfoca lo que pasa por detrás y tiene brillo en los bordes.
-   En computadora es una cápsula flotante que, sin el mouse encima, se encoge a solo íconos; al pasar
+   En computadora es una cápsula flotante a lo largo de la página (logo a la izquierda, enlaces a la
+   derecha) que, sin el mouse encima, muestra solo los íconos; al pasar
    el mouse (o al llegar con Tab) se abre con los nombres. En celular es la barra de siempre, con vidrio. */
 .nav-gf .nav-link, .btn-inscribete{ display:inline-flex; align-items:center; gap:.5rem; }
 .nav-gf .nav-link i{ font-size:1.05rem; }
@@ -186,8 +187,8 @@ a[role="link"]:not([href]){ cursor:pointer; }
     border:0; box-shadow:none; padding:.9rem 0 0; pointer-events:none; /* solo la cápsula recibe el mouse */
   }
   .navbar-gf > .container{
-    position:relative; width:max-content; max-width:calc(100% - 2rem);
-    padding:.35rem .45rem; gap:.25rem; border-radius:999px; pointer-events:auto;
+    position:relative; /* largo: el ancho del contenido de la página */
+    padding:.35rem .6rem .35rem 1rem; gap:.25rem; border-radius:999px; pointer-events:auto;
     background:linear-gradient(135deg, rgba(255,255,255,.72), rgba(255,245,249,.42));
     -webkit-backdrop-filter:blur(22px) saturate(190%); backdrop-filter:blur(22px) saturate(190%);
     border:1px solid rgba(255,255,255,.75);
@@ -204,7 +205,7 @@ a[role="link"]:not([href]){ cursor:pointer; }
   }
   .navbar-gf .navbar-brand{ margin-right:.25rem; padding:0 .35rem; }
   .navbar-gf .brand-logo, .navbar-gf.navbar-bajando .brand-logo{ height:44px; transition:height .35s ease; }
-  .navbar-gf .navbar-nav{ margin:0 !important; gap:.1rem; }
+  .navbar-gf .navbar-nav{ margin:0 0 0 auto !important; /* enlaces a la derecha, logo a la izquierda */ gap:.1rem; }
   .navbar-gf .nav-gf .nav-link{ padding:.55rem .95rem !important; border-radius:999px; gap:0; transition:padding .35s ease, gap .35s ease, background .2s, color .2s; }
   .navbar-gf .nav-gf .nav-link.active{ background:rgba(252,228,238,.85); box-shadow:inset 0 1px 0 rgba(255,255,255,.9); }
   .navbar-gf .nav-gf .nav-link:hover{ background:rgba(255,255,255,.6); }
@@ -219,7 +220,7 @@ a[role="link"]:not([href]){ cursor:pointer; }
   /* Abierto: mouse encima o navegando con el teclado. Al salir espera un momento antes de encogerse. */
   .navbar-gf > .container:not(:hover):not(:focus-within), .navbar-gf > .container:not(:hover):not(:focus-within) *{ transition-delay:.25s; }
   .navbar-gf > .container:hover, .navbar-gf > .container:focus-within{
-    padding:.45rem .6rem;
+    padding:.45rem .6rem .45rem 1rem;
     box-shadow:inset 0 1px 1px rgba(255,255,255,.95), inset 0 -1px 1px rgba(173,85,119,.10), 0 16px 40px rgba(101,12,53,.18), 0 2px 6px rgba(101,12,53,.06);
   }
   .navbar-gf > .container:hover .brand-logo, .navbar-gf > .container:focus-within .brand-logo{ height:54px; }
