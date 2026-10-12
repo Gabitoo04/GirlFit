@@ -325,6 +325,29 @@ INSERT INTO `espacios` (`nombre`, `descripcion`, `icono`, `orden`) VALUES
   ('Zona funcional','Espacio abierto para entrenamiento funcional y crossfit.','bi-activity',4);
 
 --
+-- Table structure for table `carrusel_inicio`
+--
+
+DROP TABLE IF EXISTS `carrusel_inicio`;
+CREATE TABLE `carrusel_inicio` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `titulo` varchar(90) NOT NULL,
+  `texto` varchar(160) DEFAULT NULL,
+  `foto` mediumtext DEFAULT NULL,
+  `boton_texto` varchar(30) DEFAULT NULL,
+  `boton_destino` enum('membresias','tienda','espacios','entrenadoras','locales') DEFAULT NULL,
+  `desde` date DEFAULT NULL,
+  `hasta` date DEFAULT NULL,
+  `orden` smallint(6) NOT NULL DEFAULT 0,
+  `estado` enum('Activo','Inactivo','Eliminado') NOT NULL DEFAULT 'Activo',
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_carrusel_estado` (`estado`,`orden`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO `carrusel_inicio` (`titulo`, `texto`, `boton_texto`, `boton_destino`, `orden`) VALUES
+  ('Tu única competencia eres tú','Un espacio pensado 100% para mujeres. Empieza hoy.','Ver membresías','membresias',1);
+
+--
 -- Table structure for table `membresias`
 --
 
@@ -731,6 +754,7 @@ INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (17,'C
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (18,'Sedes','sedes','fas fa-map-marker-alt','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (19,'Entrenadoras','entrenadoras','fas fa-user-tie','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (20,'Espacios','espacios','fas fa-images','Activo');
+INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (21,'Carrusel del inicio','carrusel','fas fa-photo-film','Activo');
 /*!40000 ALTER TABLE `opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -774,6 +798,7 @@ INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,17);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,18);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,19);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,20);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,21);
 /*!40000 ALTER TABLE `perfil_opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 

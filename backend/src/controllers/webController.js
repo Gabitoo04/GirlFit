@@ -13,6 +13,7 @@ module.exports = {
   sedes: responder(() => sitio.listarSedes({ publicas: true })),
   entrenadoras: responder(() => sitio.listarEntrenadoras({ publicas: true })),
   espacios: responder(() => sitio.listarEspacios({ publicas: true })),
+  carrusel: responder(() => require('../services/carruselService').publicas()),
 
   configPasarela: responder(() => pasarela.configPublica()),
   tokenizar: responder((req, body) => pasarela.tokenizar(body)),

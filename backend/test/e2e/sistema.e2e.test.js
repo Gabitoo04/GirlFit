@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const nav = require('./navegador');
 
 const PANTALLAS = ['dashboard', 'inscripcion', 'clientes', 'membresias', 'asistencia_live', 'asistencias', 'rutinas',
-  'pagos', 'productos', 'historial_ventas', 'caja', 'gestion_tienda', 'sedes', 'entrenadoras', 'espacios', 'reportes', 'auditoria',
+  'pagos', 'productos', 'historial_ventas', 'caja', 'gestion_tienda', 'carrusel', 'sedes', 'entrenadoras', 'espacios', 'reportes', 'auditoria',
   'usuarios', 'perfiles', 'configuracion'];
 
 let e;
