@@ -334,6 +334,7 @@ CREATE TABLE `carrusel_inicio` (
   `titulo` varchar(90) NOT NULL,
   `texto` varchar(160) DEFAULT NULL,
   `foto` mediumtext DEFAULT NULL,
+  `encuadre` varchar(20) NOT NULL DEFAULT '50% 50%',
   `boton_texto` varchar(30) DEFAULT NULL,
   `boton_destino` enum('membresias','tienda','espacios','entrenadoras','locales') DEFAULT NULL,
   `desde` date DEFAULT NULL,

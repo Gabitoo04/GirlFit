@@ -19,6 +19,7 @@ function vigencia(d) {
 // La vista previa se arma con textContent / style (sin innerHTML de datos)
 function pintarDiapo(el, d) {
   el.style.backgroundImage = d.foto ? `url("${d.foto}")` : '';
+  el.style.backgroundPosition = d.encuadre || '50% 50%';
   el.querySelector('h5').textContent = d.titulo || 'Título de la diapositiva';
   el.querySelector('p').textContent = d.texto || '';
   const b = el.querySelector('.diapo-boton');
@@ -59,10 +60,56 @@ async function cargarCarrusel() {
   }
 }
 
-function vistaPrevia() {
+// ---------- Encuadre: arrastrar la foto en la vista previa ----------
+// La foto llena el recuadro (4:3) y se recorta lo que sobra; el encuadre ("X% Y%") dice qué parte queda a la
+// vista, igual que en la web (object-position). Para que la foto siga al mouse se calcula cuánto sobra.
+let encuadre = { x: 50, y: 50 };
+let proporcionFoto = null; // ancho / alto de la foto actual
+const textoEncuadre = () => `${Math.round(encuadre.x)}% ${Math.round(encuadre.y)}%`;
+function fotoDelFormulario() {
   const d = diapositivas.find(x => x.id === Number($id('car_id').value)) || {};
+  return fotoActual === undefined ? d.foto : fotoActual;
+}
+function medirFoto(src) {
+  proporcionFoto = null;
+  if (!src) return;
+  const img = new Image();
+  img.onload = () => { proporcionFoto = img.width / img.height; };
+  img.src = src;
+}
+function leerEncuadre(texto) {
+  const m = String(texto || '').match(/^(\d+)% (\d+)%$/);
+  encuadre = m ? { x: Number(m[1]), y: Number(m[2]) } : { x: 50, y: 50 };
+}
+function activarArrastre() {
+  const vista = $id('car_vista');
+  let inicio = null;
+  vista.addEventListener('pointerdown', (e) => {
+    if (!fotoDelFormulario() || !proporcionFoto) return;
+    inicio = { px: e.clientX, py: e.clientY, x: encuadre.x, y: encuadre.y };
+    vista.setPointerCapture(e.pointerId);
+    vista.classList.add('arrastrando');
+  });
+  vista.addEventListener('pointermove', (e) => {
+    if (!inicio) return;
+    const caja = vista.getBoundingClientRect();
+    // Tamaño de la foto dentro del recuadro (cubriéndolo) y cuánto sobra en cada eje
+    const escala = Math.max(caja.width / (caja.height * proporcionFoto), 1);
+    const anchoFoto = caja.height * proporcionFoto * escala, altoFoto = caja.height * escala;
+    const sobraX = anchoFoto - caja.width, sobraY = altoFoto - caja.height;
+    const limitar = (v) => Math.min(100, Math.max(0, v));
+    if (sobraX > 1) encuadre.x = limitar(inicio.x - (e.clientX - inicio.px) / sobraX * 100);
+    if (sobraY > 1) encuadre.y = limitar(inicio.y - (e.clientY - inicio.py) / sobraY * 100);
+    vista.style.backgroundPosition = textoEncuadre();
+  });
+  const soltar = () => { inicio = null; vista.classList.remove('arrastrando'); };
+  vista.addEventListener('pointerup', soltar);
+  vista.addEventListener('pointercancel', soltar);
+}
+
+function vistaPrevia() {
   pintarDiapo($id('car_vista'), {
-    foto: fotoActual === undefined ? d.foto : fotoActual,
+    foto: fotoDelFormulario(), encuadre: textoEncuadre(),
     titulo: $id('car_titulo').value, texto: $id('car_texto').value, boton_texto: $id('car_boton_texto').value
   });
 }
@@ -81,6 +128,8 @@ window.abrirDiapositiva = function (id) {
   $id('car_hasta').value = d.hasta || '';
   $id('car_orden').value = d.orden ?? (diapositivas.length + 1);
   $id('car_estado').value = d.estado || 'Activo';
+  leerEncuadre(d.encuadre);
+  medirFoto(d.foto);
   vistaPrevia();
   bootstrap.Modal.getOrCreateInstance($id('modalDiapositiva')).show();
 };
@@ -106,7 +155,8 @@ window.cambiarOfertasAutomaticas = async function () {
 // Foto de fondo reducida a 1600 px (JPG): nítida en pantallas grandes y liviana
 function reducirFoto(archivo) {
   return new Promise((ok, falla) => {
-    if (!/^image\/(png|jpeg|webp)$/.test(archivo.type)) return falla(new Error('La foto debe ser PNG, JPG o WEBP.'));
+    // Cualquier imagen que el navegador sepa abrir (JPG, PNG, WEBP, AVIF, GIF...): se convierte a JPG
+    if (!/^image\//.test(archivo.type)) return falla(new Error('El archivo no es una imagen.'));
     if (archivo.size > 15 * 1024 * 1024) return falla(new Error('La imagen es muy pesada (máx. 15 MB).'));
     const img = new Image();
     img.onload = () => {
@@ -117,7 +167,7 @@ function reducirFoto(archivo) {
       URL.revokeObjectURL(img.src);
       ok(c.toDataURL('image/jpeg', 0.82));
     };
-    img.onerror = () => falla(new Error('No se pudo leer la imagen.'));
+    img.onerror = () => falla(new Error('No se pudo abrir la imagen (si es una foto HEIC del iPhone, compártela como JPG).'));
     img.src = URL.createObjectURL(archivo);
   });
 }
@@ -128,10 +178,22 @@ document.addEventListener('DOMContentLoaded', () => {
   $id('car_foto').addEventListener('change', async (ev) => {
     const archivo = ev.target.files[0];
     if (!archivo) return;
-    try { fotoActual = await reducirFoto(archivo); vistaPrevia(); }
+    $id('car_guardar').disabled = true; // no se guarda sin la foto mientras se procesa
+    try {
+      fotoActual = await reducirFoto(archivo);
+      // Foto nueva: centrada; si es vertical, un poco hacia arriba (donde suele estar la cara)
+      const img = new Image();
+      await new Promise((ok) => { img.onload = ok; img.onerror = ok; img.src = fotoActual; });
+      proporcionFoto = img.width / img.height;
+      encuadre = { x: 50, y: proporcionFoto < 1 ? 22 : 50 };
+      vistaPrevia();
+    }
     catch (e) { ev.target.value = ''; Swal.fire('Foto', e.message, 'warning'); }
+    finally { $id('car_guardar').disabled = false; }
   });
-  $id('car_quitar_foto').addEventListener('click', () => { fotoActual = null; $id('car_foto').value = ''; vistaPrevia(); });
+  $id('car_quitar_foto').addEventListener('click', () => { fotoActual = null; proporcionFoto = null; $id('car_foto').value = ''; vistaPrevia(); });
+  $id('car_centrar').addEventListener('click', () => { encuadre = { x: 50, y: 50 }; vistaPrevia(); });
+  activarArrastre();
   $id('formDiapositiva').addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = $id('car_id').value;
@@ -139,7 +201,8 @@ document.addEventListener('DOMContentLoaded', () => {
       titulo: $id('car_titulo').value, texto: $id('car_texto').value,
       boton_texto: $id('car_boton_texto').value, boton_destino: $id('car_boton_destino').value,
       desde: $id('car_desde').value, hasta: $id('car_hasta').value,
-      orden: $id('car_orden').value, estado: $id('car_estado').value
+      orden: $id('car_orden').value, estado: $id('car_estado').value,
+      encuadre: textoEncuadre()
     };
     if (fotoActual !== undefined) datos.foto = fotoActual;
     $id('car_guardar').disabled = true;

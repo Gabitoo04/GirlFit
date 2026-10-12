@@ -81,7 +81,7 @@ const espacios = {
 const carrusel = {
   async listar(soloActivas) {
     const [filas] = await pool.query(
-      `SELECT id, titulo, texto, foto, boton_texto, boton_destino,
+      `SELECT id, titulo, texto, foto, encuadre, boton_texto, boton_destino,
               DATE_FORMAT(desde, '%Y-%m-%d') AS desde, DATE_FORMAT(hasta, '%Y-%m-%d') AS hasta, orden, estado
        FROM carrusel_inicio WHERE ${soloActivas ? "estado = 'Activo'" : "estado <> 'Eliminado'"} ORDER BY orden, id`);
     return filas;
