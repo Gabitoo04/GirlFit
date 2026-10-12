@@ -75,7 +75,7 @@ a{ text-decoration:none; }
 .page-header-gf{
   padding:9rem 0 3rem;
   text-align:center;
-  background:linear-gradient(180deg,var(--pink-soft),#fff);
+  background:linear-gradient(180deg,var(--bg-alt),var(--bg-body));
 }
 .page-header-gf .section-tag{ display:block; margin-bottom:.75rem; }
 .page-header-gf h1{ font-weight:900; font-size:2.6rem; margin-bottom:.75rem; text-transform:uppercase; }
@@ -83,7 +83,7 @@ a{ text-decoration:none; }
 
 /* ===== Sections ===== */
 .section-gf{ padding:5.5rem 0; }
-.section-alt{ background-color:var(--pink-tint); }
+.section-alt{ background-color:var(--bg-alt); }
 
 .section-heading{ max-width:600px; margin:0 auto 3.5rem; }
 .section-tag{

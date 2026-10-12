@@ -15,7 +15,8 @@
   --cream-light:#F7F4EC;
 
   /* Variables que ya usaban tus otras paginas */
-  --bg-body:#FFFFFF;
+  --bg-body:#FDF0F5;     /* rosa pastel del logo, muy suave: las tarjetas blancas resaltan encima */
+  --bg-alt:#FAE3EC;      /* secciones alternadas, un poco más rosadas */
   --bg-panel:#FFFFFF;
   --bg-panel-alt:var(--pink-tint);
   --border-soft:rgba(173,85,119,.14);

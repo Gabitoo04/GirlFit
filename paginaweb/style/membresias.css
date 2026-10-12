@@ -1,4 +1,4 @@
-@import url("../style/variables.css");
+@import url("../style/variables.css?v=20261012");
 .plan-card{
   background-color:var(--bg-panel);
   border:1px solid var(--border-soft-2);

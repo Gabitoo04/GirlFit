@@ -1,4 +1,4 @@
-@import url("../style/variables.css");
+@import url("../style/variables.css?v=20261012");
 
 /* =========================================================
    INICIO
@@ -9,7 +9,7 @@
 /* ===== Portada ===== */
 .inicio-hero{
   padding:9.5rem 0 5rem;
-  background:linear-gradient(180deg,var(--cream-light) 0%,#fff 100%);
+  background:linear-gradient(180deg,var(--bg-alt) 0%,var(--bg-body) 100%);
 }
 .inicio-badge{
   display:inline-flex; align-items:center; gap:.5rem;
