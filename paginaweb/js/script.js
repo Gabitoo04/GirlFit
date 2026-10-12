@@ -141,19 +141,50 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>`;
     }).join('');
   }
-  // Página Espacios: todos. Inicio: 3 de muestra (primero los que tienen fotos).
-  const espaciosGrid = document.getElementById('espaciosGrid');
+  // Página Espacios: cada espacio a todo el ancho, foto en una mitad y descripción en la otra, alternando
+  // lados (como la escalera). Con varias fotos, su mitad es un carrusel (sin avance automático).
+  function pintarFilasEspacios(contenedor, lista) {
+    if (!lista.length) { contenedor.innerHTML = '<p class="text-center text-muted py-5">Pronto mostraremos nuestros espacios.</p>'; return; }
+    const media = function (e) {
+      const fotos = e.fotos || [];
+      if (!fotos.length) return `<div class="espacio-fila-icono"><i class="bi ${esc(e.icono || 'bi-stars')}"></i></div>`;
+      if (fotos.length === 1) return `<img src="${esc(fotos[0])}" alt="${esc(e.nombre)}" loading="lazy">`;
+      const id = 'fila-espacio-' + Number(e.id);
+      return `
+        <div id="${id}" class="carousel slide carousel-fade h-100">
+          <div class="carousel-indicators">${fotos.map(function (_, i) { return `<button type="button" data-bs-target="#${id}" data-bs-slide-to="${i}"${i === 0 ? ' class="active" aria-current="true"' : ''} aria-label="Foto ${i + 1}"></button>`; }).join('')}</div>
+          <div class="carousel-inner h-100">${fotos.map(function (f, i) { return `<div class="carousel-item h-100${i === 0 ? ' active' : ''}"><img src="${esc(f)}" alt="${esc(e.nombre)} ${i + 1}" loading="lazy"></div>`; }).join('')}</div>
+          <button class="carousel-control-prev" type="button" data-bs-target="#${id}" data-bs-slide="prev"><span class="carousel-control-prev-icon"></span><span class="visually-hidden">Anterior</span></button>
+          <button class="carousel-control-next" type="button" data-bs-target="#${id}" data-bs-slide="next"><span class="carousel-control-next-icon"></span><span class="visually-hidden">Siguiente</span></button>
+        </div>`;
+    };
+    contenedor.innerHTML = lista.map(function (e, i) {
+      const n = (e.fotos || []).length;
+      return `
+        <article class="espacio-fila${i % 2 ? ' invertida' : ''}">
+          <div class="espacio-fila-media">${media(e)}</div>
+          <div class="espacio-fila-texto">
+            <span class="espacio-fila-num">${String(i + 1).padStart(2, '0')}</span>
+            <h2>${esc(e.nombre)}</h2>
+            <p>${esc(e.descripcion || '')}</p>
+            ${n > 1 ? `<span class="espacio-fila-fotos"><i class="bi bi-images"></i> ${n} fotos</span>` : ''}
+          </div>
+        </article>`;
+    }).join('');
+  }
+  // Página Espacios: todos en filas. Inicio: 3 de muestra (primero los que tienen fotos).
+  const espaciosFilas = document.getElementById('espaciosFilas');
   const inicioEspacios = document.getElementById('inicioEspacios');
   const inicioFoto = document.getElementById('inicioFoto');
-  const espaciosPromesa = (espaciosGrid || inicioEspacios || inicioFoto)
+  const espaciosPromesa = (espaciosFilas || inicioEspacios || inicioFoto)
     ? fetch('/api/publico/espacios').then(function (r) { return r.json(); }).then(function (l) { return Array.isArray(l) ? l : []; })
     : Promise.resolve([]);
   espaciosPromesa.then(function (lista) {
-    if (espaciosGrid) pintarEspacios(espaciosGrid, lista, 'col-md-6 col-lg-3');
+    if (espaciosFilas) pintarFilasEspacios(espaciosFilas, lista);
     const conFotos = lista.filter(function (e) { return e.fotos && e.fotos.length; });
     if (inicioEspacios) pintarEspacios(inicioEspacios, conFotos.concat(lista.filter(function (e) { return conFotos.indexOf(e) < 0; })).slice(0, 3), 'col-md-4');
   }).catch(function () {
-    [espaciosGrid, inicioEspacios].forEach(function (c) { if (c) c.innerHTML = '<p class="text-center text-muted">No se pudieron cargar los espacios.</p>'; });
+    [espaciosFilas, inicioEspacios].forEach(function (c) { if (c) c.innerHTML = '<p class="text-center text-muted">No se pudieron cargar los espacios.</p>'; });
   });
 
   // Inicio: videos elegidos en el sistema (Gestión de Tienda → Video del inicio), uno tras otro y con
@@ -345,7 +376,7 @@ document.addEventListener('DOMContentLoaded', function () {
 // todo se ve normal: el contenido solo se oculta cuando <html> tiene la clase "js-aparecer".
 (function () {
   const sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const SELECTOR = '.section-heading, .beneficio, .espacio-card, .trainer-card, .plan-card, .producto-card, .local-card, .inicio-llamado, .inicio-foto, .inicio-subtitulo';
+  const SELECTOR = '.section-heading, .beneficio, .espacio-card, .trainer-card, .plan-card, .producto-card, .local-card, .inicio-llamado, .inicio-foto, .inicio-subtitulo, .espacio-fila-media, .espacio-fila-texto';
 
   // 1. Aparición
   if (!sinMovimiento && 'IntersectionObserver' in window) {
