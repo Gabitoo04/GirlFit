@@ -40,21 +40,62 @@ document.addEventListener('DOMContentLoaded', function () {
   // Tarjetas sin fondo: foto, nombre y especialidad. Al hacer clic se abre una ventana con la foto y su
   // información. Si la foto viene recortada (PNG/WEBP con fondo transparente) se muestra sobre un círculo suave.
   const esc = function (t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  // ¿Foto recortada? Se miran las dos esquinas de arriba: transparentes = sin fondo (en una foto normal
-  // nunca lo son). El centro no, porque la cabeza de la persona suele tocar el borde superior.
-  function esRecortada(img) {
+  // ¿Foto sin fondo? Se miran las dos esquinas de arriba (el centro no, porque la cabeza suele tocar el
+  // borde): transparentes = PNG recortado; casi blancas = fondo blanco, que se vuelve transparente
+  // rellenando desde los bordes (el blanco de la ropa, rodeado por la persona, no se toca).
+  // Luego se recorta el espacio vacío alrededor, para que todas las personas se vean del mismo tamaño.
+  // Devuelve la foto procesada (data URL) o null si es una foto normal con fondo.
+  const recortes = {};
+  function quitarFondo(img) {
     try {
-      const lado = 24, c = document.createElement('canvas');
-      c.width = lado; c.height = lado;
+      const escala = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.round(img.naturalWidth * escala), h = Math.round(img.naturalHeight * escala);
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
       const ctx = c.getContext('2d');
-      ctx.drawImage(img, 0, 0, lado, lado);
-      const d = ctx.getImageData(0, 0, lado, lado).data;
-      const alfa = function (x, y) { return d[(y * lado + x) * 4 + 3]; };
-      return alfa(0, 0) < 20 && alfa(lado - 1, 0) < 20;
-    } catch (e) { return false; }
+      ctx.drawImage(img, 0, 0, w, h);
+      const datos = ctx.getImageData(0, 0, w, h), d = datos.data;
+      const alfa = function (i) { return d[i * 4 + 3]; };
+      const blanco = function (i) { return alfa(i) > 20 && Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) > 228; };
+      const esquinas = [0, w - 1];
+      if (esquinas.every(function (i) { return alfa(i) < 20; })) {
+        // ya es transparente
+      } else if (esquinas.every(blanco)) {
+        const visto = new Uint8Array(w * h), pila = [];
+        for (let x = 0; x < w; x++) pila.push(x, (h - 1) * w + x);
+        for (let y = 0; y < h; y++) pila.push(y * w, y * w + w - 1);
+        while (pila.length) {
+          const i = pila.pop();
+          if (visto[i] || !blanco(i)) continue;
+          visto[i] = 1; d[i * 4 + 3] = 0;
+          const x = i % w;
+          if (x > 0) pila.push(i - 1);
+          if (x < w - 1) pila.push(i + 1);
+          if (i >= w) pila.push(i - w);
+          if (i < w * (h - 1)) pila.push(i + w);
+        }
+        ctx.putImageData(datos, 0, 0);
+      } else return null;
+      // Caja que encierra a la persona
+      let x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (d[(y * w + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      if (x1 < 0) return null;
+      const r = document.createElement('canvas');
+      r.width = x1 - x0 + 1; r.height = y1 - y0 + 1;
+      r.getContext('2d').drawImage(c, x0, y0, r.width, r.height, 0, 0, r.width, r.height);
+      return r.toDataURL('image/png');
+    } catch (e) { return null; }
   }
   function marcarRecorte(img) {
-    const aplicar = function () { if (esRecortada(img)) img.parentElement.classList.add('recortada'); };
+    const aplicar = function () {
+      const original = img.src;
+      if (!(original in recortes)) recortes[original] = quitarFondo(img);
+      if (!recortes[original]) return;
+      img.src = recortes[original];
+      img.parentElement.classList.add('recortada');
+    };
     if (img.complete && img.naturalWidth) aplicar(); else img.addEventListener('load', aplicar, { once: true });
   }
   const entrenadorasGrid = document.getElementById('entrenadorasGrid');
@@ -67,7 +108,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return `
         <div class="col-6 col-md-4 col-lg-3">
           <button type="button" class="trainer-card" data-entrenadora="${i}" aria-label="Ver información de ${esc(t.nombre)}">
-            <div class="trainer-photo">${t.foto ? `<img src="${esc(t.foto)}" alt="${esc(t.nombre)}">` : '<i class="bi bi-person-fill"></i>'}</div>
+            <div class="trainer-photo${t.foto ? '' : ' sin-foto'}">${t.foto ? `<img src="${esc(t.foto)}" alt="${esc(t.nombre)}">` : '<i class="bi bi-person-fill"></i>'}</div>
             <h5>${esc(t.nombre)}</h5>
             <div class="trainer-role">${esc(t.especialidad)}</div>
             <span class="trainer-ver">Ver más <i class="bi bi-arrow-right"></i></span>

@@ -11,21 +11,23 @@
 .trainer-card:focus-visible{ outline:3px solid var(--pink-logo); outline-offset:6px; }
 
 .trainer-photo{
-  position:relative; aspect-ratio:4/5; margin-bottom:1rem;
+  position:relative; aspect-ratio:4/5; min-height:0; margin-bottom:1rem; /* min-height: la foto no estira el cuadro */
   border-radius:24px; overflow:hidden;
   display:flex; align-items:center; justify-content:center;
   background:var(--pink-tint); color:var(--pink-logo); font-size:3.5rem; /* sin foto: ícono */
 }
 .trainer-photo img{ width:100%; height:100%; object-fit:cover; display:block; }
 
-/* Foto recortada (sin fondo): sin recuadro; la persona "de pie" sobre un círculo de color suave */
-.trainer-photo.recortada{ background:none; overflow:visible; }
-.trainer-photo.recortada::before{
+/* Foto recortada (sin fondo) o sin foto: sin recuadro; la persona "de pie" sobre un círculo de color suave.
+   script.js ya quitó el espacio vacío de la foto, así que todas se muestran a la misma altura. */
+.trainer-photo.recortada, .trainer-photo.sin-foto{ background:none; overflow:visible; align-items:flex-end; }
+.trainer-photo.recortada::before, .trainer-photo.sin-foto::before{
   content:''; position:absolute; left:6%; right:6%; bottom:0; aspect-ratio:1/1;
   border-radius:50%; background:var(--pink-tint); transition:background .25s;
 }
-.trainer-photo.recortada img{ position:relative; object-fit:contain; object-position:center bottom; }
-.trainer-card:hover .trainer-photo.recortada::before{ background:var(--pink-soft); }
+.trainer-photo.recortada img{ position:relative; height:94%; object-fit:contain; object-position:center bottom; }
+.trainer-photo.sin-foto i{ position:relative; font-size:5rem; line-height:1; margin-bottom:calc(44% - 2.5rem); } /* centrado en el círculo */
+.trainer-card:hover .trainer-photo.recortada::before, .trainer-card:hover .trainer-photo.sin-foto::before{ background:var(--pink-soft); }
 
 .trainer-card h5{ font-weight:700; margin-bottom:.15rem; color:var(--gray-dark); }
 .trainer-card .trainer-role, .entrenadora-modal .trainer-role{ color:var(--pink); font-size:.85rem; font-weight:600; }
@@ -44,7 +46,7 @@
 }
 .entrenadora-modal-foto{ aspect-ratio:4/3; margin:0; border-radius:0; font-size:5rem; }
 .entrenadora-modal-foto img{ object-position:center 20%; }
-.entrenadora-modal-foto.recortada{ background:var(--pink-tint); padding-top:1.5rem; }
+.entrenadora-modal-foto.recortada{ background:var(--pink-tint); padding-top:1.5rem; overflow:hidden; }
 .entrenadora-modal-foto.recortada::before{ left:20%; right:20%; background:var(--pink-soft); }
 .entrenadora-modal-cuerpo{ padding:1.5rem 1.75rem 1.75rem; }
 .entrenadora-modal-cuerpo h3{ font-weight:800; color:var(--gray-dark); margin:.15rem 0 .4rem; }
