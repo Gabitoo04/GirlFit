@@ -23,6 +23,51 @@
   position:absolute; top:.6rem; right:.6rem; z-index:2;
   background:rgba(0,0,0,.55); color:#fff; font-size:.75rem; padding:.15rem .5rem; border-radius:20px;
 }
+/* =========================================================
+   PÁGINA ESPACIOS: cada espacio a todo el ancho. Foto en una mitad y descripción en la otra, alternando
+   lados (filas pares: foto a la derecha). Al bajar, la foto entra desde su lado y el texto sube.
+   En celular: foto arriba y texto abajo.
+   ========================================================= */
+.espacio-fila{
+  display:grid; grid-template-columns:1fr 1fr; min-height:min(82vh, 760px);
+  overflow:hidden; /* la entrada lateral no genera scroll horizontal */
+}
+.espacio-fila:nth-child(even) .espacio-fila-texto{ background:var(--cream-light); }
+.espacio-fila.invertida .espacio-fila-media{ order:2; }
+.espacio-fila-media{ position:relative; min-height:360px; background:var(--pink-tint); }
+.espacio-fila-media > img, .espacio-fila-media .carousel-item img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.espacio-fila-media .carousel{ position:absolute; inset:0; }
+.espacio-fila-media .carousel-item{ position:relative; }
+.espacio-fila-icono{
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(135deg,var(--pink-soft),var(--pink-logo)); color:#fff; font-size:6rem;
+}
+.espacio-fila-texto{
+  display:flex; flex-direction:column; justify-content:center;
+  padding:clamp(2.5rem, 6vw, 6rem); background:#fff;
+}
+.espacio-fila-num{
+  font-weight:900; font-size:clamp(3rem, 7vw, 5.5rem); line-height:1;
+  color:transparent; -webkit-text-stroke:2px var(--pink-logo); margin-bottom:.75rem;
+}
+.espacio-fila-texto h2{ font-weight:800; font-size:clamp(1.8rem, 3.2vw, 2.8rem); color:var(--gray-dark); margin-bottom:1rem; }
+.espacio-fila-texto p{ color:var(--text-muted); font-size:1.1rem; line-height:1.75; max-width:480px; margin:0; }
+.espacio-fila-fotos{ margin-top:1.5rem; font-size:.85rem; font-weight:600; color:var(--pink); }
+
+/* Entrada al hacer scroll (script.js): la foto desde su lado, el texto desde abajo */
+.js-aparecer .espacio-fila .espacio-fila-media.aparecer{ transform:translateX(-70px); }
+.js-aparecer .espacio-fila.invertida .espacio-fila-media.aparecer{ transform:translateX(70px); }
+.js-aparecer .espacio-fila .espacio-fila-media.aparecer.visible{ transform:none; }
+
+@media (max-width: 767.98px){
+  .espacio-fila{ grid-template-columns:1fr; min-height:0; }
+  .espacio-fila.invertida .espacio-fila-media{ order:0; }
+  .espacio-fila-media{ min-height:0; aspect-ratio:4/3; }
+  .espacio-fila-texto{ padding:2rem 1.25rem 2.75rem; }
+  .js-aparecer .espacio-fila .espacio-fila-media.aparecer,
+  .js-aparecer .espacio-fila.invertida .espacio-fila-media.aparecer{ transform:translateY(24px); }
+}
+
 .espacio-body{ padding:1.5rem; }
 .espacio-body h5{ font-weight:700; margin-bottom:.5rem; }
 .espacio-body p{ color:var(--text-muted); font-size:.92rem; margin:0; }

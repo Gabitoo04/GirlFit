@@ -1,4 +1,4 @@
-# GIRL FIT — Registro de cambios (versión 3.2)
+﻿# GIRL FIT — Registro de cambios (versión 3.2)
 
 **Período:** 08/10/2026 – 09/10/2026 · **Rama:** `v3.1-correcciones` → `main`
 **Pruebas automáticas:** 101 de la API + 10 en el navegador (todas en verde) · **Migraciones aplicadas:** carpeta `documentacion/migraciones/`
@@ -118,6 +118,7 @@ está en `INFORME_TECNICO_2026-10-09.md` y el uso de cada pantalla en `MANUAL_DE
 - **Validación real de direcciones**: el servidor solo entrega cada pantalla del sistema con sesión y con el permiso de ese módulo (aunque se escriba `/CLIENTES` o `/clientes%2Ehtml`); si no, al login o al primer módulo permitido. Prueba automática que lee todas las rutas GET de la API y comprueba que ninguna responde sin sesión (salvo las públicas de la web).
 - **Carrusel del inicio** (*Página Web → Carrusel del inicio*): diapositivas con foto, título, texto, botón y fechas desde/hasta (aparecen y desaparecen solas), con vista previa al editarlas. Las **ofertas vigentes** de membresías y productos se agregan solas (interruptor). Sin diapositivas, la portada muestra las fotos de Espacios. Migración `2026-10-12_carrusel_inicio.sql`.
 - **Portada** con el carrusel a la izquierda; **beneficios en escalera** (izquierda/derecha, entrando desde su lado al bajar); **entrenadoras** sin fondo, con ventana de información al hacer clic y fotos recortadas (PNG sin fondo) que conservan la transparencia.
+- **Página Espacios** a pantalla completa: cada espacio con su foto (o carrusel de fotos) en una mitad y su descripción en la otra, alternando lados; en celular, foto arriba y texto abajo.
 - **MySQL más resistente:** registro de InnoDB de 48 MB, respaldo automático que nunca deja archivos vacíos si se corta y `apagar-mysql.bat` para apagarlo de forma segura (el *Stop* de XAMPP lo cierra a la fuerza).
 - **Inicio de la web** rediseñado (fondo claro, marca solo en acentos, beneficios, vista previa de espacios, pie gris oscuro) con efectos al hacer scroll y botón "volver arriba".
 - **Video del inicio** (*Gestión de Tienda → Video del inicio*): subir videos MP4/WEBM (máx. 40 MB, se verifica que sean video), elegir cuáles se muestran (varios = uno tras otro) y eliminarlos. En la web, botón de pausa; el recuadro se adapta a videos verticales. Sin video elegido se muestra la foto de portada. Los videos se guardan en `paginaweb/assets/videos/` (fuera de Git).
