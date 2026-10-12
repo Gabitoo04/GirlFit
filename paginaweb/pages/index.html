@@ -38,10 +38,17 @@
 </nav>
 
 
-<!-- Portada: texto a la izquierda, foto real del gimnasio a la derecha (portada del primer espacio con fotos) -->
+<!-- Portada: carrusel con las fotos de Espacios a la izquierda (en celular, arriba) y el texto a la derecha -->
 <section class="inicio-hero">
   <div class="container">
     <div class="row align-items-center g-4 g-lg-5">
+      <div class="col-lg-6">
+        <div class="inicio-foto" id="inicioFoto">
+          <!-- script.js pone aquí el carrusel con las fotos de Espacios (o el video elegido en
+               Gestión de Tienda → Video del inicio); sin fotos se ve el logo -->
+          <div class="inicio-foto-vacia"><img src="../assets/logo.png" alt="Girl Fit"></div>
+        </div>
+      </div>
       <div class="col-lg-6">
         <span class="inicio-badge"><i class="bi bi-gender-female"></i> Un espacio solo para mujeres</span>
         <h1 class="inicio-titulo">Entrena. Supera. <span>Brilla.</span></h1>
@@ -59,25 +66,22 @@
           <div><strong id="cifraEntrenadoras">—</strong><span data-singular="entrenadora">entrenadoras</span></div>
         </div>
       </div>
-      <div class="col-lg-6">
-        <div class="inicio-foto" id="inicioFoto">
-          <!-- script.js pone aquí los videos elegidos en el sistema (Gestión de Tienda → Video del inicio)
-               con un botón de pausa; sin videos se ve la portada de Espacios o el logo -->
-          <div class="inicio-foto-vacia"><img src="../assets/logo.png" alt="Girl Fit"></div>
-        </div>
-      </div>
     </div>
   </div>
 </section>
 
-<!-- Por qué Girl Fit -->
+<!-- Por qué Girl Fit: tarjetas en escalera (izquierda, derecha, izquierda...) unidas por una línea -->
 <section class="section-gf">
   <div class="container">
-    <div class="row g-4">
-      <div class="col-sm-6 col-lg-3"><div class="beneficio"><i class="bi bi-gender-female"></i><h5>Solo mujeres</h5><p>Entrena con comodidad y confianza, en un ambiente pensado para ti.</p></div></div>
-      <div class="col-sm-6 col-lg-3"><div class="beneficio"><i class="bi bi-award"></i><h5>Entrenadoras certificadas</h5><p>Te acompañan con rutinas según tu objetivo y tu nivel.</p></div></div>
-      <div class="col-sm-6 col-lg-3"><div class="beneficio"><i class="bi bi-person-bounding-box"></i><h5>Ingreso con tu rostro</h5><p>Marca tu asistencia sin tarjetas: el sistema te reconoce al llegar.</p></div></div>
-      <div class="col-sm-6 col-lg-3"><div class="beneficio"><i class="bi bi-phone"></i><h5>Inscríbete en línea</h5><p>Paga tu membresía con tarjeta o Yape desde tu celular.</p></div></div>
+    <div class="text-center mb-5">
+      <span class="section-tag">Por qué Girl Fit</span>
+      <h2 class="inicio-subtitulo">Pensado para ti</h2>
+    </div>
+    <div class="escalera">
+      <div class="escalon izq"><div class="beneficio"><i class="bi bi-gender-female"></i><div><h5>Solo mujeres</h5><p>Entrena con comodidad y confianza, en un ambiente pensado para ti.</p></div></div></div>
+      <div class="escalon der"><div class="beneficio"><i class="bi bi-award"></i><div><h5>Entrenadoras certificadas</h5><p>Te acompañan con rutinas según tu objetivo y tu nivel.</p></div></div></div>
+      <div class="escalon izq"><div class="beneficio"><i class="bi bi-person-bounding-box"></i><div><h5>Ingreso con tu rostro</h5><p>Marca tu asistencia sin tarjetas: el sistema te reconoce al llegar.</p></div></div></div>
+      <div class="escalon der"><div class="beneficio"><i class="bi bi-phone"></i><div><h5>Inscríbete en línea</h5><p>Paga tu membresía con tarjeta o Yape desde tu celular.</p></div></div></div>
     </div>
   </div>
 </section>

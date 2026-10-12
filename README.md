@@ -119,4 +119,4 @@ Usan una base aparte (`girlfit_test`) que se crea sola: **nunca tocan la base re
 | `Cannot find module ...` | Correr `npm install` en la raíz. |
 | No puedo iniciar sesión en una base nueva | Crear el Admin (paso 5). |
 | La asistencia facial no detecta | Descargar los modelos (paso 6). |
-| MySQL de XAMPP no arranca tras un apagado brusco | Restaurar el último respaldo de `backups/` (se crea solo cada noche). Para evitarlo: *Stop* de MySQL antes de apagar la PC. |
+| MySQL de XAMPP no arranca ("shutdown unexpectedly") | El registro de InnoDB se dañó por un cierre brusco. Restaurar el último respaldo de `backups/` (se crea solo cada noche). **Para evitarlo:** antes de apagar o suspender la PC, doble clic en `apagar-mysql.bat` (el botón *Stop* de XAMPP cierra MySQL a la fuerza). |

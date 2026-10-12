@@ -63,16 +63,43 @@
 }
 .inicio-foto-vacia img{ width:45%; max-width:240px; opacity:.9; }
 
-/* ===== Beneficios ===== */
-.beneficio{ padding:1.5rem; border-radius:16px; height:100%; transition:.2s; }
-.beneficio:hover{ background:var(--pink-tint); }
-.beneficio i{
-  display:inline-flex; align-items:center; justify-content:center;
-  width:52px; height:52px; border-radius:14px; margin-bottom:1rem;
+/* ===== Beneficios en escalera =====
+   Una tarjeta a la izquierda, la siguiente a la derecha y un poco más abajo, unidas por una línea central
+   con un punto por escalón. Al bajar, cada tarjeta entra deslizándose desde su lado (script.js).
+   En celular: una debajo de otra, con la línea a la izquierda. */
+.escalera{ position:relative; max-width:960px; margin:0 auto; }
+.escalera::before{ /* línea que une los escalones */
+  content:''; position:absolute; top:0; bottom:0; left:50%; width:2px; transform:translateX(-50%);
+  background:linear-gradient(180deg, transparent, var(--pink-logo) 12%, var(--pink-logo) 88%, transparent);
+}
+.escalon{ position:relative; width:50%; padding:0 2.75rem; }
+.escalon + .escalon{ margin-top:-1.75rem; } /* se solapan un poco: efecto escalera */
+.escalon.izq{ margin-right:auto; }
+.escalon.der{ margin-left:auto; }
+.escalon::after{ /* punto sobre la línea, a la altura de la tarjeta */
+  content:''; position:absolute; top:2rem; width:16px; height:16px; border-radius:50%;
+  background:#fff; border:4px solid var(--pink); z-index:1;
+}
+.escalon.izq::after{ right:-8px; }
+.escalon.der::after{ left:-8px; }
+.beneficio{
+  display:flex; gap:1.1rem; align-items:flex-start;
+  background:#fff; border-radius:20px; padding:1.5rem 1.6rem;
+  box-shadow:0 12px 30px rgba(0,0,0,.07); border:1px solid rgba(0,0,0,.04);
+  transition:transform .2s, box-shadow .2s;
+}
+.beneficio:hover{ box-shadow:0 18px 40px rgba(0,0,0,.1); }
+.beneficio > i{
+  flex-shrink:0; display:inline-flex; align-items:center; justify-content:center;
+  width:54px; height:54px; border-radius:16px;
   background:var(--pink-soft); color:var(--pink-dark); font-size:1.5rem;
 }
-.beneficio h5{ font-weight:700; margin-bottom:.4rem; color:var(--gray-dark); }
-.beneficio p{ color:var(--text-muted); font-size:.92rem; margin:0; }
+.beneficio h5{ font-weight:700; margin-bottom:.35rem; color:var(--gray-dark); }
+.beneficio p{ color:var(--text-muted); font-size:.95rem; margin:0; }
+/* Entrada desde su lado al hacer scroll (la regla general .aparecer sube desde abajo) */
+.js-aparecer .escalon.izq .beneficio.aparecer{ transform:translateX(-48px); }
+.js-aparecer .escalon.der .beneficio.aparecer{ transform:translateX(48px); }
+.js-aparecer .escalon .beneficio.aparecer.visible{ transform:none; }
 
 /* ===== Espacios (vista previa) ===== */
 .inicio-subtitulo{ font-weight:800; font-size:2rem; margin:0; color:var(--gray-dark); }
@@ -85,8 +112,26 @@
 .inicio-llamado h2{ font-weight:800; margin-bottom:.35rem; }
 .inicio-llamado p{ color:rgba(255,255,255,.75); margin:0; }
 
+/* ===== Carrusel de la portada (fotos de Espacios) ===== */
+.inicio-foto .carousel, .inicio-foto .carousel-inner, .inicio-foto .carousel-item{ height:100%; }
+.inicio-foto .carousel-indicators{ margin-bottom:.9rem; }
+.inicio-foto .carousel-indicators [data-bs-target]{ width:8px; height:8px; border-radius:50%; border:0; margin:0 4px; }
+.inicio-foto .carousel-control-prev, .inicio-foto .carousel-control-next{ width:12%; opacity:0; transition:opacity .2s; }
+.inicio-foto:hover .carousel-control-prev, .inicio-foto:hover .carousel-control-next,
+.inicio-foto .carousel-control-prev:focus-visible, .inicio-foto .carousel-control-next:focus-visible{ opacity:.9; }
+.inicio-foto .carrusel-nombre{ /* nombre del espacio sobre la foto */
+  position:absolute; left:1rem; top:1rem; z-index:2;
+  background:rgba(0,0,0,.55); color:#fff; font-size:.8rem; font-weight:600;
+  padding:.3rem .75rem; border-radius:20px;
+}
+
 /* ===== Celular ===== */
 @media (max-width: 767.98px){
+  .escalera::before{ left:12px; transform:none; }
+  .escalon, .escalon.izq, .escalon.der{ width:100%; padding:0 0 0 2.5rem; margin:0; }
+  .escalon + .escalon{ margin-top:1.25rem; }
+  .escalon.izq::after, .escalon.der::after{ left:5px; right:auto; }
+  .js-aparecer .escalon.izq .beneficio.aparecer, .js-aparecer .escalon.der .beneficio.aparecer{ transform:translateY(24px); }
   .inicio-hero{ padding:7.5rem 0 3rem; }
   .inicio-titulo{ font-size:2.4rem; }
   .inicio-cifras{ gap:1.5rem; }
