@@ -71,7 +71,7 @@ describe('Catálogo público', () => {
 });
 
 describe('Inscripción web', () => {
-  const datos = () => ({ documento: dniNuevo(), nombre: 'Nueva Web', telefono: '912345678', correo: `nueva${Date.now()}@gmail.com`, plan_id: plan.id, acepta_terminos: true });
+  const datos = () => ({ documento: dniNuevo(), nombre: 'Nueva Web', telefono: '912345678', correo: `nueva${Date.now()}@gmail.com`, plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: '1995-05-05' });
 
   it('cobra el precio del catálogo y crea clienta + membresía + pago "En línea" (Página web)', async () => {
     const k = clave();

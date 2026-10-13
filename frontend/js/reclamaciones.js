@@ -27,7 +27,7 @@ async function cargarReclamos() {
           <td><strong>${escaparHTML(r.codigo)}</strong></td>
           <td class="small">${new Date(r.creado_en).toLocaleDateString('es-PE')}</td>
           <td><span class="badge ${r.tipo === 'Reclamo' ? 'bg-primary' : 'bg-info text-dark'}">${escaparHTML(r.tipo)}</span></td>
-          <td>${escaparHTML(r.nombre)}<div class="small text-muted">${escaparHTML(r.correo)}</div></td>
+          <td>${escaparHTML(r.nombre)}${r.cliente_id ? ' <span class="badge bg-success" title="Su DNI está registrado como socia">Socia</span>' : ''}<div class="small text-muted">${escaparHTML(r.correo)}</div></td>
           <td class="small" style="max-width: 280px;">${escaparHTML(r.detalle.length > 90 ? r.detalle.slice(0, 90) + '…' : r.detalle)}</td>
           <td>${plazo(r)}</td>
           <td><span class="badge ${r.estado === 'Respondido' ? 'bg-success' : 'bg-secondary'}">${escaparHTML(r.estado)}</span></td>
@@ -46,7 +46,7 @@ window.abrirReclamo = function (id) {
   $id('reclamo_id').value = r.id;
   $id('detalleReclamo').innerHTML = `<table class="table table-sm mb-0">
     ${fila('Fecha', new Date(r.creado_en).toLocaleString('es-PE'))}
-    ${fila('Consumidora', r.nombre)}${fila('Documento', `${r.documento_tipo} ${r.documento}`)}
+    ${fila('Consumidora', r.nombre + (r.cliente_id ? ' (socia registrada)' : ''))}${fila('Documento', `${r.documento_tipo} ${r.documento}`)}
     ${fila('Domicilio', r.domicilio)}${fila('Celular', r.telefono)}${fila('Correo', r.correo)}
     ${r.menor ? fila('Padre/madre/tutor', r.apoderado) : ''}
     ${fila('Bien contratado', `${r.bien_tipo}: ${r.bien_descripcion}`)}

@@ -20,7 +20,7 @@ before(async () => {
 after(() => ctx.cerrar());
 
 describe('Inscripción con biometría', () => {
-  const base = () => ({ documento: dniNuevo(), nombre: 'Clienta Consentimiento', membresia_tipo: plan.nombre, metodo_pago: 'Efectivo', huella_capturada: true });
+  const base = () => ({ acepta_terminos: true, fecha_nacimiento: '1995-05-05', documento: dniNuevo(), nombre: 'Clienta Consentimiento', membresia_tipo: plan.nombre, metodo_pago: 'Efectivo', huella_capturada: true });
 
   it('sin autorización no se registra huella ni rostro', async () => {
     const r = await admin.post('/api/inscripcion', { ...base(), fecha_nacimiento: fechaHaceAnios(25) });

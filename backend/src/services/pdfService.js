@@ -28,7 +28,7 @@ class PdfService {
         // Contenido (el mismo texto publicado en la página web: legalService)
         doc.fontSize(10).font('Helvetica').text(`Bienvenida ${nombreCliente}. Al inscribirte aceptaste estos términos; también puedes leerlos en la página web, junto con la Política de privacidad.`, { align: 'justify' });
         doc.moveDown();
-        for (const seccion of legal.TERMINOS) {
+        for (const seccion of legal.terminos()) {
           doc.font('Helvetica-Bold').text(seccion.titulo);
           doc.font('Helvetica');
           for (const parrafo of seccion.texto) doc.text(parrafo, { align: 'justify' });

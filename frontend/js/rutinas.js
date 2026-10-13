@@ -304,7 +304,9 @@ async function cargarRutinas() {
                             <p class="small mb-0 text-dark" style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">${ejerciciosText}</p>
                         </div>
                     </div>
-                    <div class="card-footer bg-white border-top pt-2 pb-3 d-flex gap-2">
+                    <div class="card-footer bg-white border-top pt-2 pb-3 d-flex flex-wrap gap-2">
+                        ${r.estado === 'Activa' ? `<button class="btn btn-sm btn-gym" data-on-click="abrirAsignar" data-args="${accionArgs(r.id)}"><i class="fas fa-user-plus me-1"></i> Asignar</button>` : ''}
+                        <button class="btn btn-sm btn-outline-secondary" data-on-click="verClientasRutina" data-args="${accionArgs(r.id)}" title="Clientas con esta rutina"><i class="fas fa-users me-1"></i> ${r.clientas || 0}</button>
                         <button class="btn btn-sm btn-outline-primary flex-grow-1" data-on-click="editarRutina" data-args="${accionArgs(r.id)}"><i class="fas fa-edit me-1"></i> Editar</button>
                         <button class="btn btn-sm btn-outline-danger" data-on-click="eliminarRutina" data-args="${accionArgs(r.id)}"><i class="fas fa-trash"></i></button>
                     </div>
@@ -461,4 +463,119 @@ window.eliminarRutina = async function(id) {
 document.addEventListener('DOMContentLoaded', () => {
     const formRutina = document.getElementById('formRutina');
     if(formRutina) formRutina.addEventListener('submit', guardarRutinaBasica);
+});
+
+
+
+// =============================================
+// RUTINAS ASIGNADAS A CLIENTAS
+// =============================================
+const hoyLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+let buscarClientaTimer = null;
+
+window.abrirAsignar = function (rutinaId) {
+    const r = (window._rutinasData || []).find(x => x.id === rutinaId);
+    if (!r) return;
+    document.getElementById('formAsignar').reset();
+    document.getElementById('tituloAsignar').textContent = `Asignar "${r.nombre}"`;
+    document.getElementById('asig_rutina').value = r.id;
+    document.getElementById('asig_cliente').value = '';
+    document.getElementById('asig_resultados').innerHTML = '';
+    document.getElementById('asig_elegida').classList.add('d-none');
+    document.getElementById('asig_desde').value = hoyLocal();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAsignar')).show();
+    setTimeout(() => document.getElementById('asig_buscar').focus(), 400);
+};
+
+window.elegirClientaRutina = function (id, nombre, documento, actual) {
+    document.getElementById('asig_cliente').value = id;
+    document.getElementById('asig_resultados').innerHTML = '';
+    document.getElementById('asig_buscar').value = nombre;
+    const caja = document.getElementById('asig_elegida');
+    caja.innerHTML = `<i class="fas fa-user-check text-success me-2"></i><strong>${escaparHTML(nombre)}</strong> · DNI ${escaparHTML(documento || '-')}` +
+        (actual ? `<div class="small text-muted mt-1">Rutina actual: ${escaparHTML(actual)} (pasará a su historial)</div>` : '');
+    caja.classList.remove('d-none');
+};
+
+async function buscarClientaRutina() {
+    const q = document.getElementById('asig_buscar').value.trim();
+    const lista = document.getElementById('asig_resultados');
+    document.getElementById('asig_cliente').value = '';
+    document.getElementById('asig_elegida').classList.add('d-none');
+    if (q.length < 2) { lista.innerHTML = ''; return; }
+    try {
+        const res = await fetch('/api/rutinas/clientas?q=' + encodeURIComponent(q));
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        lista.innerHTML = data.length ? data.map(c => `
+            <button type="button" class="list-group-item list-group-item-action" data-on-click="elegirClientaRutina" data-args="${accionArgs(c.id, c.nombre, c.documento || '', c.rutina_actual || '')}">
+                <strong>${escaparHTML(c.nombre)}</strong> <small class="text-muted">DNI ${escaparHTML(c.documento || '-')}</small>
+                ${c.rutina_actual ? `<small class="d-block text-muted">Rutina actual: ${escaparHTML(c.rutina_actual)}</small>` : ''}
+            </button>`).join('') : '<div class="list-group-item text-muted small">Sin resultados (solo clientas activas)</div>';
+    } catch (e) {
+        lista.innerHTML = '<div class="list-group-item text-danger small">No se pudo buscar</div>';
+    }
+}
+
+window.verClientasRutina = async function (rutinaId) {
+    const r = (window._rutinasData || []).find(x => x.id === rutinaId);
+    document.getElementById('tituloClientasRutina').textContent = `Clientas con "${r ? r.nombre : 'la rutina'}"`;
+    const cuerpo = document.getElementById('cuerpoClientasRutina');
+    cuerpo.innerHTML = '<p class="text-center text-muted py-3">Cargando...</p>';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalClientasRutina')).show();
+    try {
+        const res = await fetch(`/api/rutinas/asignaciones?rutina_id=${rutinaId}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        cuerpo.innerHTML = !data.length ? '<p class="text-center text-muted py-3">Ninguna clienta tiene esta rutina todavía.</p>' : `
+            <table class="table table-sm align-middle mb-0">
+              <thead><tr><th>Clienta</th><th>Desde</th><th>Hasta</th><th>Indicaciones</th><th>Asignó</th><th></th></tr></thead>
+              <tbody>${data.map(a => `
+                <tr class="${a.estado === 'Activa' ? '' : 'text-muted'}">
+                  <td>${escaparHTML(a.cliente)}<div class="small text-muted">DNI ${escaparHTML(a.documento || '-')}</div></td>
+                  <td class="small">${a.desde.split('-').reverse().join('/')}</td>
+                  <td class="small">${a.hasta ? a.hasta.split('-').reverse().join('/') : '<span class="badge bg-success">Activa</span>'}</td>
+                  <td class="small">${escaparHTML(a.observaciones || '-')}</td>
+                  <td class="small">${escaparHTML(a.asignado_por || '-')}</td>
+                  <td>${a.estado === 'Activa' ? `<button class="btn btn-sm btn-outline-danger" data-on-click="finalizarAsignacion" data-args="${accionArgs(a.id, rutinaId)}">Terminar</button>` : ''}</td>
+                </tr>`).join('')}</tbody>
+            </table>`;
+    } catch (e) {
+        cuerpo.innerHTML = '<p class="text-center text-danger py-3">No se pudo cargar la lista</p>';
+    }
+};
+
+window.finalizarAsignacion = async function (id, rutinaId) {
+    const r = await Swal.fire({ icon: 'question', title: 'Terminar rutina', text: 'La clienta quedará sin esta rutina (se guarda en su historial).', showCancelButton: true, confirmButtonText: 'Terminar', cancelButtonText: 'Cancelar' });
+    if (!r.isConfirmed) return;
+    const res = await fetch(`/api/rutinas/asignaciones/${id}/finalizar`, { method: 'PUT' });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return Swal.fire('No se pudo', d.error || 'Intenta de nuevo', 'warning');
+    showToast('Rutina terminada', 'success');
+    verClientasRutina(rutinaId);
+    cargarRutinas();
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    const buscar = document.getElementById('asig_buscar');
+    if (buscar) buscar.addEventListener('input', () => { clearTimeout(buscarClientaTimer); buscarClientaTimer = setTimeout(buscarClientaRutina, 250); });
+    const form = document.getElementById('formAsignar');
+    if (!form) return;
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const cliente_id = document.getElementById('asig_cliente').value;
+        if (!cliente_id) return Swal.fire('Elige una clienta', 'Busca por nombre o DNI y selecciónala de la lista.', 'info');
+        const boton = document.getElementById('asig_guardar');
+        boton.disabled = true;
+        try {
+            const res = await fetch('/api/rutinas/asignaciones', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+                rutina_id: document.getElementById('asig_rutina').value, cliente_id,
+                desde: document.getElementById('asig_desde').value, observaciones: document.getElementById('asig_obs').value }) });
+            const d = await res.json().catch(() => ({}));
+            if (!res.ok) return Swal.fire('No se pudo asignar', d.error || 'Intenta de nuevo', 'warning');
+            bootstrap.Modal.getInstance(document.getElementById('modalAsignar')).hide();
+            showToast(`Rutina asignada a ${d.cliente}`, 'success');
+            cargarRutinas();
+        } finally { boton.disabled = false; }
+    });
 });

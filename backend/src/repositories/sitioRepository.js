@@ -25,6 +25,7 @@ const sedes = {
   async eliminar(id) {
     await pool.query("UPDATE sedes SET estado = 'Eliminado' WHERE id = ?", [id]);
     await pool.query('UPDATE entrenadoras SET sede_id = NULL WHERE sede_id = ?', [id]);
+    await pool.query('UPDATE espacios SET sede_id = NULL WHERE sede_id = ?', [id]);
   }
 };
 
@@ -56,8 +57,9 @@ const entrenadoras = {
 const espacios = {
   async listar(soloActivos) {
     const [filas] = await pool.query(
-      `SELECT id, nombre, descripcion, icono, fotos, orden, estado FROM espacios
-       WHERE ${soloActivos ? "estado = 'Activo'" : "estado <> 'Eliminado'"} ORDER BY orden, nombre`);
+      `SELECT e.id, e.nombre, e.descripcion, e.icono, e.fotos, e.orden, e.estado, e.sede_id, s.nombre AS sede
+       FROM espacios e LEFT JOIN sedes s ON s.id = e.sede_id AND s.estado <> 'Eliminado'
+       WHERE ${soloActivos ? "e.estado = 'Activo'" : "e.estado <> 'Eliminado'"} ORDER BY e.orden, e.nombre`);
     return filas;
   },
   async buscar(id) {

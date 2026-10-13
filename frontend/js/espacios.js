@@ -7,6 +7,17 @@ let fotosCambiadas = false;
 const MAX_FOTOS = 6;
 const $id = (id) => document.getElementById(id);
 
+// Sedes para el selector del formulario
+async function cargarSedesEspacio() {
+  try {
+    const res = await fetch('/api/sedes');
+    const sedes = await res.json();
+    if (!res.ok) return;
+    $id('esp_sede').innerHTML = '<option value="">Todas / sin sede</option>' +
+      sedes.map(s => `<option value="${s.id}">${escaparHTML(s.nombre)}</option>`).join('');
+  } catch (e) { /* sin sedes: queda "Todas" */ }
+}
+
 async function cargarEspacios() {
   const grid = $id('grid-espacios');
   try {
@@ -24,6 +35,7 @@ async function cargarEspacios() {
             </div>
             <div class="p-3 d-flex flex-column flex-grow-1">
               <h6 class="fw-bold mb-1">${escaparHTML(e.nombre)} <span class="badge ${e.estado === 'Activo' ? 'bg-success' : 'bg-secondary'} align-middle">${escaparHTML(e.estado)}</span></h6>
+              ${e.sede ? `<div class="small mb-1" style="color:var(--gf-pink);"><i class="fas fa-map-marker-alt me-1"></i>${escaparHTML(e.sede)}</div>` : ''}
               <p class="small text-muted mb-2 flex-grow-1">${escaparHTML(e.descripcion || '')}</p>
               <div>
                 <button class="btn btn-sm btn-outline-primary" data-on-click="abrirEspacio" data-args="${accionArgs(e.id)}"><i class="fas fa-edit"></i> Editar</button>
@@ -70,6 +82,7 @@ window.abrirEspacio = function (id) {
   $id('esp_descripcion').value = e.descripcion || '';
   $id('esp_icono').value = e.icono || 'bi-stars';
   $id('esp_icono_vista').className = 'bi ' + $id('esp_icono').value;
+  $id('esp_sede').value = e.sede_id || '';
   $id('esp_orden').value = e.orden ?? (espaciosData.length + 1);
   $id('esp_estado').value = e.estado || 'Activo';
   fotosEspacio = [...(e.fotos || [])];
@@ -87,6 +100,7 @@ window.eliminarEspacio = async function (id) {
   if (!res.ok) return Swal.fire('Error', d.error || 'No se pudo eliminar', 'error');
   showToast('Espacio eliminado', 'success');
   cargarEspacios();
+  cargarSedesEspacio();
 };
 
 // Reduce cada foto a 1200 px (JPG) antes de enviarla: se ve nítida en la web y pesa poco
@@ -133,7 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const id = $id('esp_id').value;
     const datos = {
       nombre: $id('esp_nombre').value, descripcion: $id('esp_descripcion').value, icono: $id('esp_icono').value,
-      orden: $id('esp_orden').value, estado: $id('esp_estado').value
+      sede_id: $id('esp_sede').value, orden: $id('esp_orden').value, estado: $id('esp_estado').value
     };
     if (fotosCambiadas || !id) datos.fotos = fotosEspacio; // al editar sin tocar fotos no se reenvían
     $id('esp_guardar').disabled = true;

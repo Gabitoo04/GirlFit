@@ -39,7 +39,7 @@ describe('Planes en oferta', () => {
     assert.equal(Number(pago.monto), oferta);
 
     const dni = String(77100000 + Math.floor(Math.random() * 99999));
-    const ins = await admin.post('/api/inscripcion', { documento: dni, nombre: 'Socia Oferta', membresia_tipo: plan.nombre, metodo_pago: 'Yape' });
+    const ins = await admin.post('/api/inscripcion', { acepta_terminos: true, fecha_nacimiento: '1995-05-05',  documento: dni, nombre: 'Socia Oferta', membresia_tipo: plan.nombre, metodo_pago: 'Yape' });
     const [[p2]] = await ctx.pool.query('SELECT monto FROM pagos WHERE cliente_id = ?', [ins.datos.cliente_id]);
     assert.equal(Number(p2.monto), oferta);
 

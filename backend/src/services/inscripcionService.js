@@ -26,7 +26,15 @@ class InscripcionService {
     const hayPatrones = Array.isArray(data.patrones_faciales) && data.patrones_faciales.length > 0;
     // Rostro o huella = datos sensibles: exigen consentimiento (y del apoderado si es menor)
     const consentido = (hayPatrones || data.huella_capturada) ? consentimiento.validarDatos(data, data.documento) : null;
-    const nacimiento = /^\d{4}-\d{2}-\d{2}$/.test(String(data.fecha_nacimiento || '')) ? data.fecha_nacimiento : null;
+    // Contrato: en recepción se confirma que la clienta (o su apoderado) aceptó los términos; en la web lo marca ella.
+    // La fecha de nacimiento es obligatoria: una menor se inscribe con su padre, madre o tutor (y nunca en línea).
+    if (canal !== 'En línea' && data.acepta_terminos !== true && data.acepta_terminos !== 'true') {
+      throw new AppError('Confirma que la clienta (o su apoderado) leyó y acepta los términos y condiciones.');
+    }
+    const edad = consentimiento.validarEdadYApoderado(data, data.documento);
+    if (edad.esMenor && canal === 'En línea') throw new AppError('Las menores de edad se inscriben en la sede, con su madre, padre o tutor.');
+    const nacimiento = edad.fecha_nacimiento;
+    const apoderado = { apoderado_nombre: edad.apoderado.nombre, apoderado_documento: edad.apoderado.documento, apoderado_parentesco: edad.apoderado.parentesco };
     if (hayPatrones) {
       const existente = await Cliente.findOne({ where: { documento: data.documento } });
       ({ modelo: modeloFacial } = await validarPatrones(data.patrones_faciales, existente ? existente.id : null));
@@ -55,6 +63,7 @@ class InscripcionService {
             fecha_nacimiento: nacimiento,
             estado: 'Activo',
             consentimiento_biometrico: false, // el consentimiento anterior no se hereda
+            ...apoderado,
             ...terminosAceptados()
           }, { transaction: t });
           await sequelize.query('DELETE FROM patrones_faciales WHERE cliente_id = ?', { replacements: [clienteExistente.id], transaction: t });
@@ -74,6 +83,7 @@ class InscripcionService {
           direccion: data.direccion,
           fecha_nacimiento: nacimiento,
           estado: 'Activo',
+          ...apoderado,
           ...terminosAceptados()
         }, { transaction: t });
       }

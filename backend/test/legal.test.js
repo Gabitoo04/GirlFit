@@ -37,7 +37,7 @@ describe('Términos y privacidad', () => {
 
   it('la clienta inscrita guarda la versión de los términos que aceptó', async () => {
     const [[plan]] = await ctx.pool.query("SELECT nombre FROM membresias WHERE estado = 'Activo' LIMIT 1");
-    const r = await admin.post('/api/inscripcion', { documento: String(75000000 + Math.floor(Math.random() * 999999)), nombre: 'Clienta Terminos', membresia_tipo: plan.nombre, metodo_pago: 'Efectivo' });
+    const r = await admin.post('/api/inscripcion', { acepta_terminos: true, fecha_nacimiento: '1995-05-05',  documento: String(75000000 + Math.floor(Math.random() * 999999)), nombre: 'Clienta Terminos', membresia_tipo: plan.nombre, metodo_pago: 'Efectivo' });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
     const [[c]] = await ctx.pool.query('SELECT terminos_version, terminos_aceptados_en FROM clientes WHERE id = ?', [r.datos.cliente_id]);
     assert.equal(c.terminos_version, legal.VERSION);
@@ -88,5 +88,51 @@ describe('Libro de Reclamaciones', () => {
     const [[fila]] = await ctx.pool.query('SELECT estado, respondido_por FROM libro_reclamaciones WHERE id = ?', [mia.id]);
     assert.equal(fila.estado, 'Respondido');
     assert.ok(fila.respondido_por);
+  });
+});
+
+describe('Contrato: términos obligatorios, menores y datos del negocio', () => {
+  const dni = () => String(77000000 + Math.floor(Math.random() * 999999));
+  const hace = (anios) => { const d = new Date(); d.setFullYear(d.getFullYear() - anios); d.setDate(d.getDate() - 1); return d.toLocaleDateString('en-CA'); };
+  let plan;
+  before(async () => { [[plan]] = await ctx.pool.query("SELECT id, nombre FROM membresias WHERE estado = 'Activo' LIMIT 1"); });
+
+  it('en recepción no se inscribe sin aceptar los términos ni sin fecha de nacimiento', async () => {
+    const base = { documento: dni(), nombre: 'Clienta Contrato', membresia_tipo: plan.nombre, metodo_pago: 'Efectivo' };
+    const sinTerminos = await admin.post('/api/inscripcion', { ...base, fecha_nacimiento: hace(30) });
+    assert.equal(sinTerminos.status, 400);
+    assert.match(sinTerminos.datos.error, /términos/);
+    assert.equal((await admin.post('/api/inscripcion', { ...base, acepta_terminos: true })).status, 400, 'sin fecha de nacimiento');
+  });
+
+  it('una menor sin biometría igual necesita a su apoderado, que queda en su ficha', async () => {
+    const base = { documento: dni(), nombre: 'Menor Sin Biometria', membresia_tipo: plan.nombre, metodo_pago: 'Efectivo', acepta_terminos: true, fecha_nacimiento: hace(15) };
+    const sin = await admin.post('/api/inscripcion', base);
+    assert.equal(sin.status, 400);
+    assert.match(sin.datos.error, /padre, madre o tutor/);
+    const con = await admin.post('/api/inscripcion', { ...base, apoderado_nombre: 'Carmen Ruiz Soto', apoderado_documento: '40123456', apoderado_parentesco: 'Madre' });
+    assert.equal(con.status, 200, JSON.stringify(con.datos));
+    const [[c]] = await ctx.pool.query('SELECT apoderado_nombre, apoderado_parentesco, consentimiento_biometrico FROM clientes WHERE id = ?', [con.datos.cliente_id]);
+    assert.deepEqual([c.apoderado_nombre, c.apoderado_parentesco, c.consentimiento_biometrico], ['Carmen Ruiz Soto', 'Madre', 0]);
+  });
+
+  it('en la web una menor no puede inscribirse ni pagar (se le indica ir a la sede)', async () => {
+    const r = await web.post('/api/publico/inscripcion', { documento: dni(), nombre: 'Menor Web', telefono: '912345678', correo: `menor${Date.now()}@gmail.com`, plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: hace(16), token: 'x', clave: `menor-${Date.now()}` });
+    assert.equal(r.status, 400);
+    assert.match(r.datos.error, /sede/);
+    assert.equal((await web.post('/api/publico/inscripcion', { documento: dni(), nombre: 'Sin Fecha', telefono: '912345678', correo: `sinfecha${Date.now()}@gmail.com`, plan_id: plan.id, acepta_terminos: true, token: 'x', clave: `sf-${Date.now()}` })).status, 400);
+  });
+
+  it('Configuración -> Datos del Gimnasio: valida el RUC y los textos legales usan los datos guardados', async () => {
+    assert.equal((await web.get('/api/empresa')).status, 401, 'sin sesión');
+    assert.equal((await admin.get('/api/empresa')).datos.ejemplo, true, 'sin configurar: datos de ejemplo');
+    const datos = { razon_social: 'Inversiones Girl Fit E.I.R.L.', ruc: '20512345678', direccion: 'Jr. Real 456, Huancayo', telefono: '+51 987 654 321', correo: 'contacto@girlfit.pe' };
+    assert.equal((await admin.put('/api/empresa', { ...datos, ruc: '123' })).status, 400);
+    assert.equal((await admin.put('/api/empresa', { ...datos, ruc: '30512345678' })).status, 400, 'RUC que no empieza con 10/15/17/20');
+    assert.equal((await web.put('/api/empresa', datos)).status, 401);
+    assert.equal((await admin.put('/api/empresa', datos)).status, 200);
+    const pub = (await web.get('/api/publico/legal')).datos;
+    assert.equal(pub.empresa.ruc, '20512345678');
+    assert.match(JSON.stringify(pub.terminos), /Inversiones Girl Fit E\.I\.R\.L\., RUC 20512345678/);
   });
 });

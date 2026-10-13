@@ -119,7 +119,7 @@ describe('Clientes', () => {
 
 describe('Inscripción y Usuarios', () => {
   it('inscripción con celular inválido se rechaza', async () => {
-    const r = await admin.post('/api/inscripcion', { documento: dniNuevo(), nombre: 'Nueva Socia', telefono: '12', membresia_tipo: plan.nombre, metodo_pago: 'Efectivo' });
+    const r = await admin.post('/api/inscripcion', { acepta_terminos: true, fecha_nacimiento: '1995-05-05',  documento: dniNuevo(), nombre: 'Nueva Socia', telefono: '12', membresia_tipo: plan.nombre, metodo_pago: 'Efectivo' });
     assert.equal(r.status, 400);
     assert.match(r.datos.error, /teléfono/);
   });

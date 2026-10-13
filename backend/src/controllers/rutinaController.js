@@ -46,6 +46,27 @@ class RutinaController {
       next(error);
     }
   }
+  // ---------- Rutinas asignadas a clientas ----------
+  async asignaciones(req, res, next) {
+    try { res.json(await RutinaService.asignaciones(req.query)); } catch (error) { next(error); }
+  }
+  async buscarClientas(req, res, next) {
+    try { res.json(await RutinaService.buscarClientas(req.query.q)); } catch (error) { next(error); }
+  }
+  async asignar(req, res, next) {
+    try {
+      const a = await RutinaService.asignar(req.body || {}, req.session.userId);
+      await bitacoraService.desdeReq(req, 'CREACION', `Asignó la rutina "${a.rutina}" a ${a.cliente}`, { modulo: 'rutinas', entidad: 'cliente_rutinas', entidad_id: a.id });
+      res.status(201).json(a);
+    } catch (error) { next(error); }
+  }
+  async finalizar(req, res, next) {
+    try {
+      const a = await RutinaService.finalizar(req.params.id);
+      await bitacoraService.desdeReq(req, 'MODIFICACION', `Finalizó la rutina "${a.rutina}" de ${a.cliente}`, { modulo: 'rutinas', entidad: 'cliente_rutinas', entidad_id: a.id });
+      res.json({ success: true });
+    } catch (error) { next(error); }
+  }
   async delete(req, res, next) {
     try {
       const record = await RutinaService.getById(req.params.id);

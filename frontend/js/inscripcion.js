@@ -123,8 +123,8 @@ function actualizarConsentimiento() {
     const acepta = document.getElementById('consentimiento_biometrico').checked;
     document.getElementById('edad_texto').innerText = edad === null ? '' : (edad < 0 ? 'Fecha inválida' : `${edad} años${edad < MAYORIA_EDAD ? ' · menor de edad' : ''}`);
     const menor = edad !== null && edad >= 0 && edad < MAYORIA_EDAD;
-    document.getElementById('bloque-apoderado').classList.toggle('d-none', !(acepta && menor));
-    if (menor) document.getElementById('aviso-menor').innerHTML = `<i class="fas fa-child"></i> Menor de edad (${edad} años): la autorización la da su <b>padre, madre o tutor legal</b>, que debe estar presente.`;
+    document.getElementById('bloque-apoderado').classList.toggle('d-none', !menor);
+    if (menor) document.getElementById('aviso-menor').innerHTML = `<i class="fas fa-child"></i> Menor de edad (${edad} años): su <b>padre, madre o tutor legal</b> debe estar presente. Acepta los términos y, si lo desea, autoriza el rostro/huella.`;
     document.querySelectorAll('.btn-biometria').forEach(b => { b.disabled = !acepta; });
     // Si retira la autorización, se descarta lo capturado
     if (!acepta && (faceDescriptors.length || huellaCapturada)) {
@@ -154,6 +154,19 @@ async function mostrarTextoConsentimiento() {
 }
 
 // Valida en el navegador antes de capturar o enviar (el servidor vuelve a validar)
+// Contrato: términos aceptados, fecha de nacimiento y, si es menor, su apoderado (aunque no autorice biometría)
+function validarContratoLocal() {
+    const edad = edadDesde(document.getElementById('fecha_nacimiento').value);
+    if (edad === null || edad < 0) return 'Indica la fecha de nacimiento (para saber si es menor de edad).';
+    if (edad < MAYORIA_EDAD) {
+        if (document.getElementById('apoderado_nombre').value.trim().length < 5) return `Tiene ${edad} años: indica el nombre completo de su padre, madre o tutor.`;
+        if (!/^[A-Za-z0-9]{8,12}$/.test(document.getElementById('apoderado_documento').value.trim())) return 'Indica el DNI o CE del apoderado.';
+        if (!document.getElementById('apoderado_parentesco').value) return 'Indica el parentesco del apoderado.';
+    }
+    if (!document.getElementById('acepta_terminos').checked) return 'Marca que la clienta (o su apoderado) acepta los términos y condiciones.';
+    return null;
+}
+
 function validarConsentimientoLocal() {
     if (!document.getElementById('consentimiento_biometrico').checked) return 'Marca la autorización de datos biométricos antes de capturar.';
     const edad = edadDesde(document.getElementById('fecha_nacimiento').value);
@@ -309,6 +322,7 @@ async function procesarInscripcion(e) {
         huella_capturada: huellaCapturada, // booleano
         fecha_nacimiento: document.getElementById('fecha_nacimiento').value,
         acepta: document.getElementById('consentimiento_biometrico').checked,
+        acepta_terminos: document.getElementById('acepta_terminos').checked,
         apoderado_nombre: document.getElementById('apoderado_nombre').value.trim(),
         apoderado_documento: document.getElementById('apoderado_documento').value.trim(),
         apoderado_parentesco: document.getElementById('apoderado_parentesco').value
@@ -318,6 +332,9 @@ async function procesarInscripcion(e) {
         Swal.fire('Datos incompletos', 'Llena DNI, Nombre, Tipo de Membresía y Método de Pago', 'warning');
         return;
     }
+
+    const problemaContrato = validarContratoLocal();
+    if (problemaContrato) return Swal.fire('Falta información', problemaContrato, 'warning');
 
     if (faceDescriptors.length === 0 && !huellaCapturada) {
         // La biometría es voluntaria (Ley 29733): se puede inscribir sin ella

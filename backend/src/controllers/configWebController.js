@@ -13,6 +13,14 @@ module.exports = {
   leer: accion(() => configWeb.leer()),
   guardar: accion(async (req) => { configWeb.guardar(req.body); await registro(req, 'Actualizó los enlaces y el contacto de la página web'); return { success: true }; }),
 
+  // Datos del negocio (módulo Configuración)
+  empresa: accion(() => configWeb.leerEmpresa()),
+  guardarEmpresa: accion(async (req) => {
+    const e = configWeb.guardarEmpresa(req.body);
+    await bitacoraService.desdeReq(req, 'MODIFICACION', `Actualizó los datos del negocio (${e.razon_social}, RUC ${e.ruc})`, { modulo: 'configuracion', entidad: 'config_web' });
+    return e;
+  }),
+
   // Videos del inicio de la web
   videos: accion(() => configWeb.listarVideos()),
   subirVideo: accion(async (req) => { const archivo = configWeb.subirVideo(req.body); await registro(req, `Subió el video ${archivo}`); return { success: true, archivo }; }),

@@ -140,6 +140,14 @@ está en `INFORME_TECNICO_2026-10-09.md` y el uso de cada pantalla en `MANUAL_DE
 - Cada clienta guarda **qué versión de los términos aceptó y cuándo** (`clientes.terminos_version`, `terminos_aceptados_en`).
 - Migración: `documentacion/migraciones/2026-10-12_legal_reclamaciones.sql`. Pruebas: `test/legal.test.js`.
 
+## 5h. Relaciones nuevas, contrato y datos del negocio (12/10/2026)
+
+- **Rutinas asignadas a clientas** (`cliente_rutinas`): en Rutinas, botón *Asignar* (busca por nombre o DNI) y contador de clientas por rutina. Una clienta tiene una rutina activa; la anterior pasa a su historial. La clienta recibe la rutina por correo y en Clientes se ve su rutina actual.
+- **Espacios por sede** (`espacios.sede_id`) y **reclamos vinculados a la socia** (`libro_reclamaciones.cliente_id`, por DNI).
+- **Datos del Gimnasio** en Configuración (razón social, RUC, dirección, teléfono, correo; `config_web.json -> empresa`): se usan en términos, privacidad, PDF y Libro de Reclamaciones.
+- **Términos obligatorios en recepción** (casilla) y **fecha de nacimiento obligatoria**. Toda menor necesita a su padre, madre o tutor (queda en `clientes.apoderado_*`), autorice o no la biometría, que sigue siendo opcional. En la web las menores no pueden inscribirse ni pagar: se les indica ir a la sede.
+- Migraciones: `2026-10-12_relaciones.sql` y `2026-10-12_apoderado_clientes.sql`. Pruebas: `test/relaciones.test.js` y nuevas en `test/legal.test.js`.
+
 ## 6. Base de datos — tablas y columnas nuevas
 
 | Tabla / columna | Para qué |

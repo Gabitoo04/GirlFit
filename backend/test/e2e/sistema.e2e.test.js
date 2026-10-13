@@ -232,6 +232,8 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     assert.ok(await page.$$eval('.btn-biometria', bs => bs.every(b => b.disabled)), 'sin autorización no se captura biometría');
     const anio = new Date().getFullYear() - 15;
     await page.$eval('#fecha_nacimiento', (x, v) => { x.value = v; x.dispatchEvent(new Event('change')); }, `${anio}-03-10`);
+    await nav.esperar(300);
+    assert.ok(await page.$eval('#bloque-apoderado', x => !x.classList.contains('d-none')), 'una menor siempre necesita apoderado, aunque no autorice biometría');
     await page.click('#consentimiento_biometrico'); await nav.esperar(300);
     assert.ok(await page.$eval('#bloque-apoderado', x => !x.classList.contains('d-none')), 'pide al apoderado');
     await page.click('.btn-biometria[data-on-click="iniciarRegistroHuella"]'); await nav.esperar(500);
@@ -250,6 +252,7 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     await page.waitForSelector('.swal2-confirm'); await page.click('.swal2-confirm');
     await nav.esperarTitulo(page, /Huella Capturada/);
     await page.click('.swal2-confirm'); await nav.esperar(400);
+    await page.click('#acepta_terminos'); // el apoderado acepta los términos (obligatorio)
     await page.click('#formInscripcion button[type=submit]');
     await nav.esperarTitulo(page, /Inscripción Exitosa|Error/);
     assert.match(await nav.textoAlerta(page), /Inscripción Exitosa/);

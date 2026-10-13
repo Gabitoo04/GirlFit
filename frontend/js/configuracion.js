@@ -28,3 +28,42 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 });
+
+
+// ===== Datos del Gimnasio (razón social, RUC...) =====
+async function cargarEmpresa() {
+    const form = document.getElementById('formEmpresa');
+    if (!form) return;
+    try {
+        const res = await fetch('/api/empresa');
+        const e = await res.json();
+        if (!res.ok) throw new Error(e.error);
+        document.getElementById('emp_razon').value = e.razon_social || '';
+        document.getElementById('emp_ruc').value = e.ruc || '';
+        document.getElementById('emp_tel').value = e.telefono || '';
+        document.getElementById('emp_dir').value = e.direccion || '';
+        document.getElementById('emp_correo').value = e.correo || '';
+        document.getElementById('empresa-ejemplo').classList.toggle('d-none', !e.ejemplo);
+    } catch (err) { /* sin permiso o sin conexión: el formulario queda vacío */ }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    cargarEmpresa();
+    const form = document.getElementById('formEmpresa');
+    if (!form) return;
+    form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const boton = document.getElementById('emp_guardar');
+        boton.disabled = true;
+        try {
+            const res = await fetch('/api/empresa', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+                razon_social: document.getElementById('emp_razon').value, ruc: document.getElementById('emp_ruc').value,
+                telefono: document.getElementById('emp_tel').value, direccion: document.getElementById('emp_dir').value,
+                correo: document.getElementById('emp_correo').value }) });
+            const d = await res.json().catch(() => ({}));
+            if (!res.ok) return Swal.fire('Revisa los datos', d.error || 'No se pudo guardar', 'warning');
+            document.getElementById('empresa-ejemplo').classList.add('d-none');
+            showToast('Datos del gimnasio guardados', 'success');
+        } finally { boton.disabled = false; }
+    });
+});

@@ -63,7 +63,7 @@ function pintarClientes(data) {
             <tr class="align-middle">
                 <td>${c.id}</td>
                 <td class="fw-bold">${escaparHTML(c.documento || '-')}</td>
-                <td>${escaparHTML(c.nombre)}</td>
+                <td>${escaparHTML(c.nombre)}${c.rutina_actual ? `<div class="small text-muted"><i class="fas fa-dumbbell me-1"></i>${escaparHTML(c.rutina_actual)}</div>` : ''}</td>
                 <td>${escaparHTML(c.telefono || '-')}</td>
                 <td>${escaparHTML(c.correo || '-')}${c.correo ? (c.correo_verificado
                     ? ' <i class="fas fa-check-circle text-success" title="Correo verificado"></i>'
