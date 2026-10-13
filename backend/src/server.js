@@ -3,7 +3,7 @@
 // =============================================
 // Uso: npm start / npm run dev (raíz o backend/). Ver backend/.env.example para la configuración.
 const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '../.env') });
+require('dotenv').config({ quiet: true, path: path.join(__dirname, '../.env') });
 
 const PORT = process.env.PORT || 3000;
 

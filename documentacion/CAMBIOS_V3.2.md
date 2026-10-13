@@ -125,6 +125,12 @@ está en `INFORME_TECNICO_2026-10-09.md` y el uso de cada pantalla en `MANUAL_DE
 - Corregido: el formulario de redes y contacto de *Gestión de Tienda* no tenía botón Guardar ni sus etiquetas de cierre, y guardarlo borraba cualquier otro dato de la configuración web.
 - Corregido: *Gestión de Tienda* no recordaba el modo del menú y *Asistencia Facial* no tenía el botón ☰ (la prueba del navegador ahora lo revisa en las 20 pantallas).
 
+## 5f. Librerías al día (12/10/2026)
+
+- `npm audit` queda en **0 vulnerabilidades**. Se actualizaron `nodemailer` 6 → 10, `@simplewebauthn/server` 9 → 14 (la huella usa el nuevo formato `credential`), `bcryptjs` 3, `dotenv` 18 (con `quiet: true`), `express`, `mysql2` y `sharp`.
+- `express-mysql-session` y `sequelize` traían copias viejas de `mysql2` y `uuid`; se fuerzan versiones seguras con `overrides` en `package.json`.
+- **Dependabot** (`.github/dependabot.yml`): cada lunes revisa las librerías del backend y abre un Pull Request con las versiones nuevas (las menores juntas, las grandes por separado). Nada se instala solo: se prueba y se acepta a mano.
+
 ## 6. Base de datos — tablas y columnas nuevas
 
 | Tabla / columna | Para qué |

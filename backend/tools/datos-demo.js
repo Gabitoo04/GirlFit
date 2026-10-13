@@ -7,7 +7,7 @@
 // Todo lo de demo se reconoce por: DNI que empieza en 990, correo @demo.girlfit.pe y rutinas "(demo)".
 // No toca productos, usuarios ni configuración. Volver a ejecutarlo reemplaza los datos demo anteriores.
 // Las clientas demo no tienen rostro registrado (no se inventan datos biométricos).
-require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+require('dotenv').config({ quiet: true, path: require('path').join(__dirname, '../.env') });
 const mysql = require('mysql2/promise');
 
 const BORRAR = process.argv.includes('--borrar');
