@@ -7,11 +7,10 @@ const repo = require('../repositories/sitioRepository');
 const configWeb = require('./configWebService');
 const { AppError } = require('../utils/errores');
 const validar = require('../utils/validar');
-const { fechaLocal } = require('../utils/constantes');
+const { fechaLocal, FECHA } = require('../utils/constantes');
 
 const DESTINOS = ['membresias', 'tienda', 'espacios', 'entrenadoras', 'locales'];
 const MAX_FOTO = 3 * 1024 * 1024; // ~2 MB de imagen en base64 (llega reducida a 1600 px)
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
 // "X% Y%" con valores de 0 a 100 (se usa como object-position en la web); cualquier otra cosa = centrado
 function encuadre(v) {

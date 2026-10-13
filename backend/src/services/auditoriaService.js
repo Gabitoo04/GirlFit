@@ -5,7 +5,7 @@ const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
 const { generarCSV } = require('../utils/csv');
 
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const { FECHA } = require('../utils/constantes');
 const POR_PAGINA = 50;
 const MAX_EXPORTAR = 10000;
 

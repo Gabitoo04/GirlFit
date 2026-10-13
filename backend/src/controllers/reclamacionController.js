@@ -2,7 +2,7 @@
 const reclamaciones = require('../services/reclamacionService');
 const bitacoraService = require('../services/bitacoraService');
 
-const manejar = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
+const { manejar } = require('../utils/controlador');
 
 module.exports = {
   registrar: manejar(async (req, res) => res.status(201).json(await reclamaciones.registrar(req.body || {}, req.ip))),

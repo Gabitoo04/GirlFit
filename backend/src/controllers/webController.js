@@ -5,7 +5,7 @@ const pasarela = require('../services/pasarela');
 const verificacion = require('../services/verificacionCorreoService');
 const pendientes = require('../services/pagosPendientesService');
 
-const responder = (fn) => async (req, res, next) => { try { res.json(await fn(req, req.body || {})); } catch (e) { next(e); } };
+const { json: responder } = require('../utils/controlador');
 
 module.exports = {
   planes: responder(() => web.planes()),

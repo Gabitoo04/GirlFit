@@ -3,7 +3,7 @@ const carrusel = require('../services/carruselService');
 const bitacoraService = require('../services/bitacoraService');
 
 const registro = (req, accion, texto, id) => bitacoraService.desdeReq(req, accion, texto, { modulo: 'carrusel', entidad: 'carrusel_inicio', entidad_id: id ? Number(id) : null });
-const manejar = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
+const { manejar } = require('../utils/controlador');
 
 module.exports = {
   listar: manejar(async (req, res) => res.json(await carrusel.listar())),

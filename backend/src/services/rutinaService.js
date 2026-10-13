@@ -75,7 +75,7 @@ class RutinaService {
   // Correo con la rutina por días (formato del armador) o el texto libre de la rutina
   async enviarRutina(clienta, rutina, observaciones) {
     const DIAS = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 7: 'Domingo' };
-    const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esc = require('../utils/html').escaparHtml;
     let detalle = '';
     try {
       const dias = JSON.parse(rutina.ejercicios || '');

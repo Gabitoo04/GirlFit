@@ -2,6 +2,8 @@
 const METODOS_PAGO = ['Efectivo', 'Yape', 'Plin', 'Transferencia', 'Tarjeta'];
 
 // Fechas como 'YYYY-MM-DD' en hora LOCAL (toISOString usaría UTC y después de las 19:00 daría el día siguiente)
+const FECHA = /^\d{4}-\d{2}-\d{2}$/; // texto 'AAAA-MM-DD'
+
 function fechaLocal(fecha = new Date()) {
   const d = new Date(fecha);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -48,4 +50,4 @@ function validarOferta(datos, precioActual, Error) {
   }
 }
 
-module.exports = { METODOS_PAGO, fechaLocal, sumarDias, precioVigente, conPrecioVigente, validarOferta };
+module.exports = { METODOS_PAGO, FECHA, fechaLocal, sumarDias, precioVigente, conPrecioVigente, validarOferta };

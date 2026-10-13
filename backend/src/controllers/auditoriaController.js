@@ -3,7 +3,7 @@ const auditoria = require('../services/auditoriaService');
 const pagoOnlineService = require('../services/pagoOnlineService');
 const { enviarCSV } = require('../utils/csv');
 
-const consulta = (fn) => async (req, res, next) => { try { res.json(await fn(req)); } catch (e) { next(e); } };
+const { json: consulta } = require('../utils/controlador');
 
 module.exports = {
   actividad: consulta((req) => auditoria.listarActividad(req.query)),
