@@ -1,4 +1,5 @@
 const PDFDocument = require('pdfkit');
+const legal = require('./legalService');
 
 class PdfService {
   /**
@@ -21,31 +22,19 @@ class PdfService {
 
         // Título
         doc.fontSize(14).font('Helvetica-Bold').text('TÉRMINOS Y CONDICIONES DEL SERVICIO', { align: 'center' });
+        doc.fontSize(8).font('Helvetica').fillColor('#666666').text(`Versión ${legal.VERSION} · actualizada el ${legal.ACTUALIZADO}`, { align: 'center' }).fillColor('black');
         doc.moveDown();
 
-        // Contenido
-        doc.fontSize(10).font('Helvetica').text(`Bienvenida ${nombreCliente}, al aceptar tu inscripción, confirmas conocer y aceptar las siguientes normativas:`, { align: 'justify' });
+        // Contenido (el mismo texto publicado en la página web: legalService)
+        doc.fontSize(10).font('Helvetica').text(`Bienvenida ${nombreCliente}. Al inscribirte aceptaste estos términos; también puedes leerlos en la página web, junto con la Política de privacidad.`, { align: 'justify' });
         doc.moveDown();
-
-        doc.font('Helvetica-Bold').text('1. Membresía Intransferible:');
-        doc.font('Helvetica').text('El acceso al gimnasio es personal y exclusivo para la titular registrada mediante su validación biométrica (rostro/huella). No está permitido transferir el acceso ni solicitar congelamientos fuera de las políticas establecidas.', { align: 'justify' });
-        doc.moveDown();
-
-        doc.font('Helvetica-Bold').text('2. Espacio Exclusivo:');
-        doc.font('Helvetica').text('GIRL FIT es un ambiente exclusivo para mujeres. No se permite el acceso a acompañantes masculinos en la zona de entrenamiento bajo ninguna circunstancia, para garantizar la comodidad y privacidad de todas nuestras clientas.', { align: 'justify' });
-        doc.moveDown();
-
-        doc.font('Helvetica-Bold').text('3. Pagos y Mensualidades:');
-        doc.font('Helvetica').text('Para acceder a las instalaciones, la membresía debe estar pagada y activa. Las renovaciones deben realizarse puntualmente para evitar el bloqueo automático en el sistema de ingreso.', { align: 'justify' });
-        doc.moveDown();
-
-        doc.font('Helvetica-Bold').text('4. Normas de Convivencia:');
-        doc.font('Helvetica').text('Es de uso obligatorio traer toalla personal para limpiar las máquinas después de su uso. Asimismo, cada clienta está en la obligación de regresar los equipos (pesas, colchonetas, bandas) a su lugar original al terminar su rutina.', { align: 'justify' });
-        doc.moveDown();
-
-        doc.font('Helvetica-Bold').text('5. Objetos Personales:');
-        doc.font('Helvetica').text('El uso de casilleros es estrictamente temporal y válido solo durante el tiempo de entrenamiento. El gimnasio no se hace responsable por pérdida o robo de artículos de valor dejados en las instalaciones o en los lockers.', { align: 'justify' });
-        doc.moveDown(3);
+        for (const seccion of legal.TERMINOS) {
+          doc.font('Helvetica-Bold').text(seccion.titulo);
+          doc.font('Helvetica');
+          for (const parrafo of seccion.texto) doc.text(parrafo, { align: 'justify' });
+          doc.moveDown(0.6);
+        }
+        doc.moveDown(2);
 
         // Firma electrónica
         doc.font('Helvetica-Bold').text('Documento Aceptado Electrónicamente', { align: 'center' });
@@ -80,32 +69,13 @@ class PdfService {
         doc.moveDown(2);
 
         // Título
-        doc.fontSize(14).font('Helvetica-Bold').text('DECLARACIÓN DE RESPONSABILIDAD PERSONAL', { align: 'center' });
+        doc.fontSize(14).font('Helvetica-Bold').text('DECLARACIÓN DE SALUD Y RIESGOS DEL EJERCICIO', { align: 'center' });
         doc.moveDown();
 
-        // Contenido Principal
-        doc.fontSize(10).font('Helvetica').text(
-          `Mediante la presente, yo, ${nombreCliente}, identificada con DNI ${documento}, declaro voluntariamente que utilizo las instalaciones, máquinas y servicios de GIRL FIT bajo mi propia y exclusiva responsabilidad.`,
-          { align: 'justify' }
-        );
-        doc.moveDown();
-
-        doc.text(
-          `Confirmo y garantizo que me encuentro en condiciones de salud óptimas, apta para realizar actividad física, rutinas de fuerza y ejercicio cardiovascular. Declaro no poseer condiciones médicas preexistentes que pudieran agravarse por el esfuerzo físico, o, en caso de poseerlas, cuento con la debida autorización de mi médico tratante.`,
-          { align: 'justify' }
-        );
-        doc.moveDown();
-
-        doc.text(
-          `Libero expresa y formalmente a GIRL FIT, su administración y a su personal de entrenadoras de cualquier responsabilidad civil, penal o indemnizatoria por lesiones, accidentes, desgarros o problemas de salud que puedan surgir durante mi entrenamiento dentro de las instalaciones. Entiendo que los resultados de accidentes derivados de un uso negligente de los equipos, sobreesfuerzo, o de condiciones médicas preexistentes no informadas corren por mi cuenta.`,
-          { align: 'justify' }
-        );
-        doc.moveDown();
-
-        doc.text(
-          `Me comprometo a seguir las instrucciones de las entrenadoras y a usar los equipos con precaución para garantizar mi integridad física y la de las demás socias en el local.`,
-          { align: 'justify' }
-        );
+        // Asume los riesgos propios del ejercicio, sin liberar al gimnasio de su responsabilidad (Código Civil art. 1328)
+        const [primero, ...resto] = legal.RESPONSABILIDAD;
+        doc.fontSize(10).font('Helvetica').text(`Yo, ${nombreCliente}, identificada con DNI ${documento}, ${primero}`, { align: 'justify' });
+        for (const parrafo of resto) { doc.moveDown(0.6); doc.text(parrafo, { align: 'justify' }); }
 
         if (consentido) {
           const { TEXTO, TEXTO_MENOR, VERSION } = require('./consentimientoService');

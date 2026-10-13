@@ -144,6 +144,8 @@ CREATE TABLE `clientes` (
   `direccion` varchar(255) DEFAULT NULL,
   `fecha_nacimiento` date DEFAULT NULL,
   `consentimiento_biometrico` tinyint(1) NOT NULL DEFAULT 0,
+  `terminos_version` varchar(20) DEFAULT NULL,
+  `terminos_aceptados_en` datetime DEFAULT NULL,
   `estado` enum('Activo','Inactivo','Eliminado') DEFAULT 'Activo',
   `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
@@ -347,6 +349,42 @@ CREATE TABLE `carrusel_inicio` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT INTO `carrusel_inicio` (`titulo`, `texto`, `boton_texto`, `boton_destino`, `orden`) VALUES
   ('Tu única competencia eres tú','Un espacio pensado 100% para mujeres. Empieza hoy.','Ver membresías','membresias',1);
+
+--
+-- Table structure for table `libro_reclamaciones`
+--
+
+DROP TABLE IF EXISTS `libro_reclamaciones`;
+CREATE TABLE `libro_reclamaciones` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `codigo` varchar(20) NOT NULL,
+  `tipo` enum('Reclamo','Queja') NOT NULL,
+  `nombre` varchar(150) NOT NULL,
+  `documento_tipo` enum('DNI','CE','Pasaporte') NOT NULL DEFAULT 'DNI',
+  `documento` varchar(20) NOT NULL,
+  `domicilio` varchar(255) NOT NULL,
+  `telefono` varchar(20) DEFAULT NULL,
+  `correo` varchar(150) NOT NULL,
+  `menor` tinyint(1) NOT NULL DEFAULT 0,
+  `apoderado` varchar(150) DEFAULT NULL,
+  `bien_tipo` enum('Servicio','Producto') NOT NULL DEFAULT 'Servicio',
+  `monto` decimal(10,2) DEFAULT NULL,
+  `bien_descripcion` varchar(255) NOT NULL,
+  `detalle` text NOT NULL,
+  `pedido` text NOT NULL,
+  `estado` enum('Pendiente','Respondido') NOT NULL DEFAULT 'Pendiente',
+  `respuesta` text DEFAULT NULL,
+  `respondido_por` int(11) DEFAULT NULL,
+  `respondido_en` datetime DEFAULT NULL,
+  `fecha_limite` date NOT NULL,
+  `ip` varchar(45) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_reclamo_codigo` (`codigo`),
+  KEY `idx_reclamo_estado` (`estado`,`creado_en`),
+  KEY `fk_reclamo_usuario` (`respondido_por`),
+  CONSTRAINT `fk_reclamo_usuario` FOREIGN KEY (`respondido_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Table structure for table `membresias`
@@ -756,6 +794,7 @@ INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (18,'S
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (19,'Entrenadoras','entrenadoras','fas fa-user-tie','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (20,'Espacios','espacios','fas fa-images','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (21,'Carrusel del inicio','carrusel','fas fa-photo-film','Activo');
+INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (22,'Libro de Reclamaciones','reclamaciones','fas fa-book','Activo');
 /*!40000 ALTER TABLE `opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 

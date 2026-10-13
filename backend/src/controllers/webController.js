@@ -14,6 +14,7 @@ module.exports = {
   entrenadoras: responder(() => sitio.listarEntrenadoras({ publicas: true })),
   espacios: responder(() => sitio.listarEspacios({ publicas: true })),
   carrusel: responder(() => require('../services/carruselService').publicas()),
+  legal: responder(() => require('../services/legalService').publico()),
 
   configPasarela: responder(() => pasarela.configPublica()),
   tokenizar: responder((req, body) => pasarela.tokenizar(body)),

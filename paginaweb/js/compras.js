@@ -119,7 +119,7 @@
           ${campo('w_correo', 'Correo (te enviamos la confirmación)', 'type="email" maxlength="150"')}
           ${campo('w_nac', 'Fecha de nacimiento (opcional)', 'type="date"')}
           <div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="w_terminos">
-            <label class="form-check-label small" for="w_terminos">Acepto los términos y condiciones y la declaración de responsabilidad (te llegan por correo).</label></div>
+            <label class="form-check-label small" for="w_terminos">Leí y acepto los <a href="terminos.html" target="_blank">términos y condiciones</a> y la <a href="privacidad.html" target="_blank">política de privacidad</a>, y declaro estar apta para hacer ejercicio (te enviamos una copia por correo).</label></div>
           <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-person-bounding-box"></i> En tu primera visita registramos tu rostro en recepción para que entres sin carné (es opcional y necesita tu autorización).</div>
         </div>`,
       showCancelButton: true, confirmButtonText: 'Continuar al pago', cancelButtonText: 'Cancelar', focusConfirm: false,

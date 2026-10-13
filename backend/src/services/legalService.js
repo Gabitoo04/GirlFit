@@ -1,0 +1,115 @@
+// =============================================
+// GIRL FIT - Textos legales (Términos y condiciones, Privacidad y Declaración de salud)
+// =============================================
+// Única fuente de los textos: los muestra la página web (/api/publico/legal) y los usan los PDF que
+// recibe cada clienta al inscribirse. Al cambiar algo importante, subir VERSION: cada clienta guarda la
+// versión que aceptó (clientes.terminos_version).
+// Base legal: Código de Protección y Defensa del Consumidor (Ley 29571), Ley de Protección de Datos
+// Personales (Ley 29733) y su reglamento (D.S. 016-2024-JUS), Código Civil (art. 1328) y Libro de
+// Reclamaciones (D.S. 011-2011-PCM). Orientativo: revisar con un abogado antes de operar.
+
+const VERSION = 'v2-2026-10';
+const ACTUALIZADO = '12/10/2026';
+
+// DATOS DE EJEMPLO: reemplazar por los reales del negocio (razón social y RUC de SUNAT)
+const EMPRESA = {
+  razon_social: 'GIRL FIT S.A.C.',
+  ruc: '20600000001',
+  direccion: 'Av. Ejemplo 123, Miraflores, Lima',
+  correo: 'hola@girlfit.com',
+  telefono: '+51 900 000 000'
+};
+
+// Reglas del negocio que aparecen en los términos (ajustables)
+const REGLAS = {
+  dias_maximos_congelamiento: parseInt(process.env.CONGELAMIENTO_MAX_DIAS, 10) || 60, // el mismo límite que congelamientoService
+  dias_desistimiento: 7 // devolución total si no usó la membresía
+};
+
+const TERMINOS = [
+  { titulo: '1. Quiénes somos', texto: [
+    `El servicio lo presta ${EMPRESA.razon_social}, RUC ${EMPRESA.ruc}, con domicilio en ${EMPRESA.direccion} (en adelante, "GIRL FIT"). Contacto: ${EMPRESA.correo} / ${EMPRESA.telefono}.`
+  ] },
+  { titulo: '2. Espacio exclusivo para mujeres', texto: [
+    'GIRL FIT es un gimnasio exclusivo para mujeres por razones objetivas de privacidad, seguridad y comodidad de sus usuarias. Por ello no se permite el ingreso de acompañantes a la zona de entrenamiento.'
+  ] },
+  { titulo: '3. Membresías, precios y pagos', texto: [
+    'Los precios se muestran en soles (S/) e incluyen el IGV. Se paga en recepción (efectivo, tarjeta o Yape) o en la página web con tarjeta, Yape o Mercado Pago.',
+    'Cada membresía dura el número de días indicado en su plan, contado desde la fecha de inicio. No se renueva ni se cobra automáticamente: al vencer, la clienta decide si renueva.',
+    'La membresía es personal e intransferible. El acceso se valida con el DNI y, si la clienta lo autoriza, con su rostro o huella.'
+  ] },
+  { titulo: '4. Congelamiento', texto: [
+    `La clienta puede congelar su membresía vigente hasta ${REGLAS.dias_maximos_congelamiento} días cada vez, solicitándolo en recepción con el motivo. Los días congelados se suman a la fecha de vencimiento.`
+  ] },
+  { titulo: '5. Cancelación y devoluciones', texto: [
+    `Si la clienta no ha usado su membresía, puede cancelarla dentro de los ${REGLAS.dias_desistimiento} días siguientes a la compra y recibir la devolución total por el mismo medio de pago.`,
+    'Si por una lesión o enfermedad acreditada con certificado médico no puede entrenar, la membresía se congela por el tiempo indicado o se devuelve la parte no usada.',
+    'Si GIRL FIT cierra la sede o deja de prestar el servicio, devuelve la parte no usada de la membresía.',
+    'Las solicitudes se presentan en recepción o al correo de contacto y se responden en un plazo máximo de 15 días hábiles.'
+  ] },
+  { titulo: '6. Horarios y tarifas', texto: [
+    'Los cambios de horario o de tarifas se avisan con al menos 7 días de anticipación en la sede y en la página web. Un cambio de tarifa no afecta a las membresías ya pagadas.'
+  ] },
+  { titulo: '7. Salud y seguridad', texto: [
+    'Antes de inscribirse, la clienta declara que se encuentra apta para hacer ejercicio físico y se compromete a informar cualquier condición de salud (embarazo, lesiones, enfermedades cardiacas, etc.). Se recomienda contar con una evaluación médica.',
+    'La clienta asume los riesgos propios de la actividad física: sobreesfuerzo, no seguir las indicaciones de las entrenadoras o no informar una condición de salud.',
+    'GIRL FIT responde por los daños que se deban a su culpa: equipos o instalaciones en mal estado, o indicaciones inadecuadas de su personal. Ninguna cláusula de estos términos limita esa responsabilidad.'
+  ] },
+  { titulo: '8. Normas de convivencia', texto: [
+    'Usar toalla personal y limpiar las máquinas después de usarlas, devolver los equipos (pesas, colchonetas, bandas) a su lugar y respetar a las demás socias y al personal. Ante faltas graves o reiteradas, GIRL FIT puede suspender el acceso, devolviendo la parte no usada de la membresía.'
+  ] },
+  { titulo: '9. Casilleros y objetos personales', texto: [
+    'Los casilleros son de uso temporal, solo durante el entrenamiento. GIRL FIT mantiene medidas razonables de seguridad y recomienda no dejar objetos de valor. Responde por la pérdida o el daño de objetos cuando se deba a una falla de su parte (por ejemplo, un casillero dañado o sin la vigilancia ofrecida).'
+  ] },
+  { titulo: '10. Menores de edad', texto: [
+    'Las menores de 18 años se inscriben con la autorización de su padre, madre o tutor legal, quien acepta estos términos en su nombre y queda registrado en el sistema.'
+  ] },
+  { titulo: '11. Datos personales', texto: [
+    'El tratamiento de los datos de la clienta se rige por la Política de privacidad publicada en la página web. Los datos biométricos (rostro y huella) solo se usan con su autorización expresa, que puede revocar en cualquier momento.'
+  ] },
+  { titulo: '12. Reclamos', texto: [
+    'Contamos con un Libro de Reclamaciones físico en la sede y uno virtual en la página web. Respondemos en un plazo máximo de 15 días hábiles. La clienta también puede acudir al INDECOPI.'
+  ] }
+];
+
+const PRIVACIDAD = [
+  { titulo: '1. Responsable', texto: [
+    `${EMPRESA.razon_social} (RUC ${EMPRESA.ruc}), ${EMPRESA.direccion}. Para cualquier consulta sobre tus datos: ${EMPRESA.correo}.`
+  ] },
+  { titulo: '2. Qué datos tratamos', texto: [
+    'Identificación y contacto: nombre, DNI, fecha de nacimiento, celular, correo y dirección.',
+    'Servicio: membresías, pagos, asistencias y rutinas.',
+    'Datos biométricos (rostro y huella), solo si los autorizas expresamente. Se guardan como números (patrones), no como fotografías.',
+    'Si eres menor de edad: los datos de tu padre, madre o tutor que autoriza la inscripción.'
+  ] },
+  { titulo: '3. Para qué los usamos', texto: [
+    'Gestionar tu membresía, registrar tus pagos y asistencias, enviarte comprobantes y avisos de vencimiento, y atender tus solicitudes y reclamos.',
+    'Solo te enviaremos promociones si lo aceptas por separado; puedes dejar de recibirlas cuando quieras.'
+  ] },
+  { titulo: '4. Con quién los compartimos', texto: [
+    'Con Mercado Pago, únicamente para procesar los pagos en línea (GIRL FIT no guarda los datos de tu tarjeta), y con las autoridades cuando la ley lo exija. No vendemos tus datos.'
+  ] },
+  { titulo: '5. Cuánto tiempo los guardamos', texto: [
+    'Mientras seas socia y luego el tiempo que exigen las normas contables y tributarias. Los datos biométricos se eliminan apenas revocas tu autorización o dejas de ser socia.'
+  ] },
+  { titulo: '6. Tus derechos (ARCO)', texto: [
+    `Puedes pedir acceso, rectificación, cancelación u oposición sobre tus datos en recepción o escribiendo a ${EMPRESA.correo}. Respondemos en los plazos de ley. Si no estás conforme, puedes acudir a la Autoridad Nacional de Protección de Datos Personales.`
+  ] },
+  { titulo: '7. Seguridad', texto: [
+    'Aplicamos medidas técnicas y organizativas para proteger tus datos: acceso con contraseña y permisos por cargo, conexiones cifradas y registro de actividad del personal.'
+  ] }
+];
+
+// Declaración de salud y riesgos (PDF que firma la clienta al inscribirse)
+const RESPONSABILIDAD = [
+  'declaro que me encuentro apta para realizar actividad física, rutinas de fuerza y ejercicio cardiovascular, y que he informado a GIRL FIT cualquier condición de salud que pueda agravarse con el esfuerzo físico (o que cuento con la autorización de mi médico).',
+  'Entiendo y asumo los riesgos propios del ejercicio: lesiones por sobreesfuerzo, por no seguir las indicaciones de las entrenadoras o por condiciones de salud que no haya informado.',
+  'GIRL FIT mantiene sus equipos e instalaciones en buen estado y responde por los daños que se deban a su culpa, conforme a ley. Nada en esta declaración limita esa responsabilidad.',
+  'Me comprometo a seguir las indicaciones de las entrenadoras, usar los equipos con precaución y avisar al personal si sufro alguna molestia durante el entrenamiento.'
+];
+
+function publico() {
+  return { version: VERSION, actualizado: ACTUALIZADO, empresa: EMPRESA, terminos: TERMINOS, privacidad: PRIVACIDAD };
+}
+
+module.exports = { VERSION, ACTUALIZADO, EMPRESA, REGLAS, TERMINOS, PRIVACIDAD, RESPONSABILIDAD, publico };
