@@ -10,11 +10,11 @@ from modulos import MODULOS, CARRILES
 SALIDA = sys.argv[1]
 os.makedirs(SALIDA, exist_ok=True)
 
-COL = 175          # ancho de columna
+COL = 190          # ancho de columna
 TW, TH = 130, 72   # tarea
 GW = 50            # rombo
 EV = 36            # evento
-ROWH = 175         # alto de cada fila (una por acción) dentro de cada carril
+ROWH = 215         # alto de cada fila (una por acción) dentro de cada carril
 POOL_X, POOL_Y = 40, 40
 LANE_X = POOL_X + 30
 X0 = LANE_X + 40
@@ -40,7 +40,7 @@ def generar(mod):
         cont[0] += 1; return f'{p}_{cont[0]}'
     def cy(carril, fila=None):
         if fila is None: return top[carril] + alto_carril[carril] / 2
-        return top[carril] + fila * ROWH + 62
+        return top[carril] + fila * ROWH + 85
     def colx(c): return X0 + c * COL + COL / 2
     def nodo(tipo, nombre, carril, col, fila=None, dy=0):
         i = nid({'startEvent': 'Inicio', 'endEvent': 'Fin', 'exclusiveGateway': 'Compuerta'}.get(tipo, 'Tarea'))
@@ -79,7 +79,7 @@ def generar(mod):
             if tipo == '?':   # decisión: Sí continúa, No termina en un evento de fin
                 _, carril, pregunta, si_no = paso
                 g = nodo('exclusiveGateway', pregunta, carril, c, fila); flujo(previo, g, nombre_flujo)
-                e = nodo('endEvent', si_no, carril, c, fila, dy=72); flujo(g, e, 'No')
+                e = nodo('endEvent', si_no, carril, c, fila, dy=70); flujo(g, e, 'No')
                 previo, nombre_flujo = g, 'Sí'; c += 1
             elif tipo == 'si':  # paso opcional: solo si se cumple la condición
                 _, carril, pregunta, texto = paso
@@ -88,7 +88,7 @@ def generar(mod):
                 m = nodo('exclusiveGateway', '', carril, c + 2, fila); flujo(t, m)
                 gx, gy = colx(c), cy(carril, fila)
                 mx = colx(c + 2)
-                flujo(g, m, 'No', [(gx, gy - GW / 2), (gx, gy - 60), (mx, gy - 60), (mx, gy - GW / 2)])
+                flujo(g, m, 'No', [(gx, gy - GW / 2), (gx, gy - 82), (mx, gy - 82), (mx, gy - GW / 2)])
                 previo, nombre_flujo = m, ''; c += 3
             else:
                 carril, texto = paso
@@ -171,9 +171,9 @@ def generar(mod):
         extra = ' isMarkerVisible="true"' if n[1] == 'exclusiveGateway' else ''
         etiqueta = ''
         if n[1] == 'exclusiveGateway' and n[2]:   # la pregunta va encima del rombo (debajo sale el "No")
-            etiqueta = f'<bpmndi:BPMNLabel><dc:Bounds x="{x + w / 2 - 60:.0f}" y="{y - 34:.0f}" width="120" height="30" /></bpmndi:BPMNLabel>'
+            etiqueta = f'<bpmndi:BPMNLabel><dc:Bounds x="{x + w / 2 - 80:.0f}" y="{y - 50:.0f}" width="160" height="46" /></bpmndi:BPMNLabel>'
         elif n[1] in ('startEvent', 'endEvent') and n[2]:
-            etiqueta = f'<bpmndi:BPMNLabel><dc:Bounds x="{x + w / 2 - 60:.0f}" y="{y + h + 4:.0f}" width="120" height="28" /></bpmndi:BPMNLabel>'
+            etiqueta = f'<bpmndi:BPMNLabel><dc:Bounds x="{x + w / 2 - 80:.0f}" y="{y + h + 4:.0f}" width="160" height="44" /></bpmndi:BPMNLabel>'
         L.append(f'      <bpmndi:BPMNShape id="{n[0]}_di" bpmnElement="{n[0]}"{extra}><dc:Bounds x="{x:.0f}" y="{y:.0f}" width="{w:.0f}" height="{h:.0f}" />{etiqueta}</bpmndi:BPMNShape>')
     for i, a, b, nombre, pts in flujos:
         pts = pts or puntos(a, b)
