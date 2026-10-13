@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Girl Fit | Libro de Reclamaciones</title>
+<link rel="icon" type="image/png" href="../assets/logo.png">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../style/styles.css?v=20261012b">
+<link rel="stylesheet" href="../style/legal.css?v=20261012">
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-gf fixed-top">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center" href="index.html">
+     <img src="../assets/logo-recortado.png" alt="GirlFit" class="brand-logo">
+      </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navGf">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navGf">
+      <ul class="navbar-nav mx-auto nav-gf">
+        <li class="nav-item"><a class="nav-link" href="index.html"><i class="bi bi-house-heart"></i><span>Inicio</span></a></li>
+        <li class="nav-item"><a class="nav-link" href="espacios.html"><i class="bi bi-building"></i><span>Espacios</span></a></li>
+        <li class="nav-item"><a class="nav-link" href="entrenadoras.html"><i class="bi bi-person-hearts"></i><span>Entrenadoras</span></a></li>
+        <li class="nav-item"><a class="nav-link" href="membresias.html"><i class="bi bi-gem"></i><span>Membresías</span></a></li>
+        <li class="nav-item"><a class="nav-link" href="locales.html"><i class="bi bi-geo-alt"></i><span>Locales</span></a></li>
+        <li class="nav-item"><a class="nav-link" href="tienda.html"><i class="bi bi-bag-heart"></i><span>Tienda</span></a></li>
+      </ul>
+      <div class="d-flex align-items-center gap-3 mt-3 mt-lg-0">
+        <a href="membresias.html" class="btn-inscribete" aria-label="Inscríbete"><i class="bi bi-lightning-charge-fill"></i><span>Inscríbete</span></a>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<div class="page-header-gf">
+  <div class="container">
+    <span class="section-tag">Atención a clientas</span>
+    <h1>Libro de Reclamaciones</h1>
+    <p>Si algo no salió bien, cuéntanos. Te respondemos en máximo 15 días hábiles.</p>
+  </div>
+</div>
+
+<section class="section-gf pt-4">
+  <div class="container legal-doc">
+    <div class="reclamo-aviso">
+      <i class="bi bi-book"></i>
+      <div>
+        <strong>Libro de Reclamaciones virtual</strong>
+        <span id="reclamoEmpresa">Conforme a lo establecido en el Código de Protección y Defensa del Consumidor.</span>
+      </div>
+    </div>
+
+    <form id="formReclamo" class="reclamo-form" novalidate>
+      <h2>1. Tus datos</h2>
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label" for="r_nombre">Nombre completo</label><input class="form-control" id="r_nombre" required maxlength="150" autocomplete="name"></div>
+        <div class="col-4 col-md-2"><label class="form-label" for="r_doc_tipo">Documento</label><select class="form-select" id="r_doc_tipo"><option>DNI</option><option value="CE">C.E.</option><option>Pasaporte</option></select></div>
+        <div class="col-8 col-md-4"><label class="form-label" for="r_documento">Número</label><input class="form-control" id="r_documento" required maxlength="12" inputmode="numeric"></div>
+        <div class="col-md-6"><label class="form-label" for="r_domicilio">Domicilio</label><input class="form-control" id="r_domicilio" required maxlength="255" autocomplete="street-address"></div>
+        <div class="col-md-3"><label class="form-label" for="r_telefono">Celular</label><input class="form-control" id="r_telefono" maxlength="12" inputmode="tel" placeholder="9XXXXXXXX"></div>
+        <div class="col-md-3"><label class="form-label" for="r_correo">Correo</label><input type="email" class="form-control" id="r_correo" required maxlength="150" autocomplete="email"></div>
+        <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="r_menor"><label class="form-check-label" for="r_menor">Soy menor de edad</label></div></div>
+        <div class="col-md-6 d-none" id="r_bloque_apoderado"><label class="form-label" for="r_apoderado">Nombre del padre, madre o tutor</label><input class="form-control" id="r_apoderado" maxlength="150"></div>
+      </div>
+
+      <h2>2. Servicio o producto contratado</h2>
+      <div class="row g-3">
+        <div class="col-md-3"><label class="form-label" for="r_bien">Tipo</label><select class="form-select" id="r_bien"><option>Servicio</option><option>Producto</option></select></div>
+        <div class="col-md-3"><label class="form-label" for="r_monto">Monto reclamado (S/)</label><input class="form-control" id="r_monto" inputmode="decimal" placeholder="Opcional"></div>
+        <div class="col-md-6"><label class="form-label" for="r_bien_desc">Descripción</label><input class="form-control" id="r_bien_desc" required maxlength="255" placeholder="Ej.: Membresía mensual, proteína 1 kg"></div>
+      </div>
+
+      <h2>3. Detalle</h2>
+      <div class="reclamo-tipos" role="radiogroup" aria-label="Tipo">
+        <label class="reclamo-tipo"><input type="radio" name="r_tipo" value="Reclamo" required><span><strong>Reclamo</strong><small>Disconformidad con el servicio o producto.</small></span></label>
+        <label class="reclamo-tipo"><input type="radio" name="r_tipo" value="Queja"><span><strong>Queja</strong><small>Malestar con la atención, sin relación directa con el servicio o producto.</small></span></label>
+      </div>
+      <label class="form-label mt-3" for="r_detalle">Cuéntanos qué pasó</label>
+      <textarea class="form-control" id="r_detalle" rows="4" required maxlength="2000"></textarea>
+      <label class="form-label mt-3" for="r_pedido">¿Qué solución esperas?</label>
+      <textarea class="form-control" id="r_pedido" rows="2" required maxlength="1000"></textarea>
+
+      <div class="form-check mt-4"><input class="form-check-input" type="checkbox" id="r_acepta" required><label class="form-check-label small" for="r_acepta">Declaro que los datos son verdaderos. Recibiré una copia de esta hoja en mi correo.</label></div>
+      <p class="reclamo-nota">La formulación del reclamo no impide acudir a otras vías de solución de controversias ni es requisito previo para interponer una denuncia ante el INDECOPI. Responderemos en un plazo máximo de 15 días hábiles.</p>
+      <div class="reclamo-error d-none" id="r_error" role="alert"></div>
+      <button type="submit" class="btn-inscribete" id="r_enviar">Enviar hoja</button>
+    </form>
+
+    <div class="reclamo-listo d-none" id="r_listo" role="status">
+      <i class="bi bi-check-circle-fill"></i>
+      <h2>Hoja registrada</h2>
+      <p>Tu código es <strong id="r_codigo"></strong>. Te enviamos una copia a tu correo y te responderemos a más tardar el <strong id="r_plazo"></strong>.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="footer-gf">
+  <div class="container">
+    <div class="row gy-4">
+      <div class="col-lg-4">
+        <div class="mb-3">
+          <img src="../assets/logo-recortado.png" alt="GirlFit" class="footer-logo">
+        </div>
+        <p class="footer-text">El gimnasio pensado exclusivamente para mujeres. Entrena segura, entrena fuerte.</p>
+      </div>
+      <div class="col-lg-2 col-6">
+        <h6>Sitio</h6>
+        <a href="espacios.html">Espacios</a>
+        <a href="entrenadoras.html">Entrenadoras</a>
+        <a href="membresias.html">Membresías</a>
+        <a href="locales.html">Locales</a>
+        <a href="tienda.html">Tienda</a>
+      </div>
+      <div class="col-lg-3 col-6">
+        <h6>Contacto</h6>
+        <a href="#"><i class="bi bi-whatsapp me-2"></i>+51 900 000 000</a>
+        <a href="#"><i class="bi bi-envelope me-2"></i>hola@girlfit.com</a>
+      </div>
+      <div class="col-lg-3">
+        <h6>Síguenos</h6>
+        <div class="d-flex gap-3 social-row">
+          <a href="#"><i class="bi bi-instagram"></i></a>
+          <a href="#"><i class="bi bi-tiktok"></i></a>
+          <a href="#"><i class="bi bi-facebook"></i></a>
+        </div>
+      </div>
+    </div>
+    <hr class="footer-divider">
+    <p class="footer-legal">
+      <a href="terminos.html">Términos y condiciones</a>
+      <a href="privacidad.html">Política de privacidad</a>
+      <a href="reclamaciones.html" class="footer-libro"><i class="bi bi-book me-1"></i>Libro de Reclamaciones</a>
+    </p>
+    <p class="footer-staff"><a href="/login"><i class="bi bi-lock-fill me-1"></i>Acceso personal</a></p>
+    <p class="footer-copy">© 2026 Girl Fit. Todos los derechos reservados.</p>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="../js/script.js?v=20261012"></script>
+<script src="../js/legal.js?v=20261012"></script>
+</body>
+</html>

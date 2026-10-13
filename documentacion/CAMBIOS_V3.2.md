@@ -131,6 +131,15 @@ está en `INFORME_TECNICO_2026-10-09.md` y el uso de cada pantalla en `MANUAL_DE
 - `express-mysql-session` y `sequelize` traían copias viejas de `mysql2` y `uuid`; se fuerzan versiones seguras con `overrides` en `package.json`.
 - **Dependabot** (`.github/dependabot.yml`): cada lunes revisa las librerías del backend y abre un Pull Request con las versiones nuevas (las menores juntas, las grandes por separado). Nada se instala solo: se prueba y se acepta a mano.
 
+## 5g. Términos legales y Libro de Reclamaciones (12/10/2026)
+
+- **Textos legales en un solo lugar** (`backend/src/services/legalService.js`): Términos y condiciones, Política de privacidad y Declaración de salud. Los usan la web y los PDF de bienvenida. Datos del negocio (razón social, RUC, dirección) **de ejemplo**, a reemplazar por los reales.
+- Corregidas las cláusulas abusivas (Ley 29571 art. 50; Código Civil art. 1328): ya no se "libera" al gimnasio de toda responsabilidad por lesiones ni por objetos perdidos. Se agregan precios con IGV, no renovación automática, congelamiento, devoluciones, cambios de tarifa, menores, datos personales (ARCO, Mercado Pago) y reclamos.
+- **Páginas nuevas en la web**: `terminos.html`, `privacidad.html` y `reclamaciones.html`, enlazadas en el pie de todas las páginas. El checkbox de inscripción en línea enlaza a los términos (antes llegaban recién por correo).
+- **Libro de Reclamaciones virtual** (D.S. 011-2011-PCM): la consumidora llena la hoja, recibe por correo la copia con código correlativo `LR-AAAA-000001` y la fecha límite (15 días hábiles). El personal responde desde el módulo **Libro de Reclamaciones** (permiso `reclamaciones`); la respuesta llega por correo y queda en la bitácora. Máximo 5 hojas por hora por conexión.
+- Cada clienta guarda **qué versión de los términos aceptó y cuándo** (`clientes.terminos_version`, `terminos_aceptados_en`).
+- Migración: `documentacion/migraciones/2026-10-12_legal_reclamaciones.sql`. Pruebas: `test/legal.test.js`.
+
 ## 6. Base de datos — tablas y columnas nuevas
 
 | Tabla / columna | Para qué |

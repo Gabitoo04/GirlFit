@@ -20,6 +20,11 @@ router.get('/entrenadoras', web.entrenadoras);
 router.get('/espacios', web.espacios);
 router.get('/carrusel', web.carrusel);
 
+// Términos, privacidad y Libro de Reclamaciones virtual (pocas hojas por IP: evita llenar el libro con spam)
+const limiteReclamos = limitarSolicitudes({ max: Number(process.env.WEB_LIMITE_RECLAMOS) || 5, ventanaMs: 60 * 60 * 1000, mensaje: 'Ya registraste varias hojas desde tu conexión. Si necesitas otra, escríbenos o acércate a la sede.' });
+router.get('/legal', web.legal);
+router.post('/reclamaciones', limiteReclamos, require('../controllers/reclamacionController').registrar);
+
 // Pasarela
 router.get('/pasarela/config', web.configPasarela);
 router.post('/pasarela/tokenizar', limiteFallos, web.tokenizar);

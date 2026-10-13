@@ -9,6 +9,10 @@ const { METODOS_PAGO, fechaLocal, sumarDias, precioVigente } = require('../utils
 const { AppError } = require('../utils/errores');
 const consentimiento = require('./consentimientoService');
 const { datosClienta } = require('../utils/validar');
+const legal = require('./legalService');
+
+// Versión de los términos que acepta la clienta al inscribirse (web: checkbox; recepción: se le entregan por correo)
+const terminosAceptados = () => ({ terminos_version: legal.VERSION, terminos_aceptados_en: new Date() });
 
 class InscripcionService {
   // canal 'En línea' = ya cobrado por la pasarela (pagoOnlineService)
@@ -50,7 +54,8 @@ class InscripcionService {
             direccion: data.direccion,
             fecha_nacimiento: nacimiento,
             estado: 'Activo',
-            consentimiento_biometrico: false // el consentimiento anterior no se hereda
+            consentimiento_biometrico: false, // el consentimiento anterior no se hereda
+            ...terminosAceptados()
           }, { transaction: t });
           await sequelize.query('DELETE FROM patrones_faciales WHERE cliente_id = ?', { replacements: [clienteExistente.id], transaction: t });
           await sequelize.query('DELETE FROM credenciales_huella_clientes WHERE cliente_id = ?', { replacements: [clienteExistente.id], transaction: t });
@@ -68,7 +73,8 @@ class InscripcionService {
           correo: data.correo,
           direccion: data.direccion,
           fecha_nacimiento: nacimiento,
-          estado: 'Activo'
+          estado: 'Activo',
+          ...terminosAceptados()
         }, { transaction: t });
       }
 
