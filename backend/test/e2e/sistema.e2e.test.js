@@ -75,7 +75,12 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       // Ningún enlace interno deja ver su ruta (barra de estado del navegador) y la pestaña no dice el módulo
       assert.equal(await m.$$eval('.sidebar a[href]', as => as.length), 0, 'enlaces del menú con href');
       assert.equal(await page.title(), 'GIRL FIT');
+      // El menú va por grupos (acordeón): en el Dashboard "Clientas" empieza cerrado y se abre con un clic
+      assert.equal(await m.$eval('.menu-grupo[data-grupo="Clientas"]', g => g.classList.contains('abierto')), false, 'grupos cerrados en el Dashboard');
+      await m.click('.menu-grupo[data-grupo="Clientas"] .menu-grupo-titulo'); await nav.esperar(400);
+      assert.equal(await m.$$eval('.menu-grupo.abierto', gs => gs.map(g => g.dataset.grupo).join()), 'Clientas');
       await Promise.all([m.waitForNavigation({ waitUntil: 'networkidle2' }), m.click('.sidebar a[data-ir="/clientes"]')]);
+      assert.equal(await m.$eval('.menu-grupo[data-grupo="Clientas"]', g => g.classList.contains('abierto')), true, 'se abre el grupo de la pantalla actual');
       assert.equal(ruta(), '/dashboard', 'cambiar de módulo no cambia la URL');
       assert.equal(await page.title(), 'GIRL FIT');
       assert.match(m.url(), /\/clientes$/);
