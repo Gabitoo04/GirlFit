@@ -6,10 +6,9 @@
 const { sequelize } = require('../models');
 const { QueryTypes } = require('sequelize');
 const { AppError } = require('../utils/errores');
-const { fechaLocal, sumarDias } = require('../utils/constantes');
+const { fechaLocal, sumarDias, FECHA } = require('../utils/constantes');
 
 const MAX_DIAS = parseInt(process.env.CONGELAMIENTO_MAX_DIAS, 10) || 60;
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
 const consulta = (sql, replacements, t, type = QueryTypes.SELECT) => sequelize.query(sql, { replacements, transaction: t, type });
 

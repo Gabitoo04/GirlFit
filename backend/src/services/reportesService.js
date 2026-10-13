@@ -3,10 +3,9 @@
 // =============================================
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
-const { fechaLocal, sumarDias } = require('../utils/constantes');
+const { fechaLocal, sumarDias, FECHA } = require('../utils/constantes');
 const { SQL_PENDIENTES } = require('./avisosService');
 
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
 // Rango por defecto: últimos 30 días. Máximo 2 años por consulta.
 function rango(q) {

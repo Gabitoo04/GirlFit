@@ -6,7 +6,7 @@ const { Membresia } = require("../models");
 // Membresías vendidas (clientes_membresias). Para renovar con cobro usar renovacionService.
 const CAMPOS = ['cliente_id', 'tipo', 'precio', 'fecha_inicio', 'fecha_vencimiento', 'estado', 'observaciones'];
 const ESTADOS = ['Activa', 'Vencida', 'Cancelada'];
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const { FECHA } = require('../utils/constantes');
 
 function validar(datos, actual = {}) {
   const inicio = datos.fecha_inicio ?? actual.fecha_inicio;

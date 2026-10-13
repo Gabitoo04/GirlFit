@@ -3,7 +3,7 @@ const sitio = require('../services/sitioService');
 const bitacoraService = require('../services/bitacoraService');
 
 const registro = (req, accion, texto, entidad, id) => bitacoraService.desdeReq(req, accion, texto, { modulo: entidad, entidad, entidad_id: Number(id) });
-const manejar = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
+const { manejar } = require('../utils/controlador');
 
 module.exports = {
   // ---------- Sedes ----------

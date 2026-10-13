@@ -9,7 +9,7 @@ const LOGO_CID = 'logo-girlfit';
 const LOGO_ARCHIVO = path.join(__dirname, '../../../paginaweb/assets/logo-recortado.png');
 let logoCache = null;
 
-const escaparHtml = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const { escaparHtml } = require('../utils/html');
 
 // Franja blanca con el logo (el rosa del logo se perdería sobre el fondo rosado) y el título en rosado
 const encabezado = (titulo) =>
@@ -86,7 +86,7 @@ class EmailService {
   // Recordatorio de vencimiento (lo usa avisosService). Devuelve true si se envió.
   async enviarAvisoVencimiento({ nombre, correo, tipo, vence, diasRestantes }) {
     if (!correo || !process.env.GMAIL_USER) return false;
-    const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const esc = escaparHtml;
     const fecha = vence.split('-').reverse().join('/');
     const cuando = diasRestantes <= 0 ? 'hoy' : diasRestantes === 1 ? 'mañana' : `en ${diasRestantes} días`;
     const html = '<div style="font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #ddd; border-radius: 10px; overflow: hidden;">' +

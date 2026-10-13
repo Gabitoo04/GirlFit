@@ -6,9 +6,8 @@
 // Si después del cierre se anula o registra un pago de ese día, el cierre lo señala.
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
-const { fechaLocal } = require('../utils/constantes');
+const { fechaLocal, FECHA } = require('../utils/constantes');
 
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const redondear = (n) => Math.round(Number(n || 0) * 100) / 100;
 
 function validarFecha(fecha) {

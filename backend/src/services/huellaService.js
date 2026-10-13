@@ -8,8 +8,7 @@ const { generateAuthenticationOptions, verifyAuthenticationResponse } = require(
 const { AppError } = require('../utils/errores');
 
 function base64urlABytes(texto) {
-  const relleno = '='.repeat((4 - texto.length % 4) % 4);
-  return Uint8Array.from(Buffer.from((texto + relleno).replace(/-/g, '+').replace(/_/g, '/'), 'base64'));
+  return Uint8Array.from(Buffer.from(texto, 'base64url'));
 }
 
 function opcionesLogin(rpID) {

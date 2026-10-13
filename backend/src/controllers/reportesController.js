@@ -4,7 +4,8 @@ const avisos = require('../services/avisosService');
 const bitacoraService = require('../services/bitacoraService');
 const { enviarCSV } = require('../utils/csv');
 
-const consulta = (fn) => async (req, res, next) => { try { res.json(await fn(req.query)); } catch (e) { next(e); } };
+const { json } = require('../utils/controlador');
+const consulta = (fn) => json((req) => fn(req.query));
 
 module.exports = {
   ingresos: consulta(reportes.ingresos),

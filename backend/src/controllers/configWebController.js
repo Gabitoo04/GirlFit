@@ -2,7 +2,7 @@
 const configWeb = require('../services/configWebService');
 const bitacoraService = require('../services/bitacoraService');
 
-const accion = (fn) => async (req, res, next) => { try { res.json(await fn(req)); } catch (e) { next(e); } };
+const { json: accion } = require('../utils/controlador');
 const registro = (req, texto) => bitacoraService.desdeReq(req, 'MODIFICACION', texto, { modulo: 'gestion_tienda', entidad: 'config_web' });
 
 module.exports = {
