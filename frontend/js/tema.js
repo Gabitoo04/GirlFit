@@ -18,3 +18,15 @@ if (localStorage.getItem('girlfit_theme') === 'dark') {
     (localStorage.getItem('girlfit_sidebar_collapsed') === 'true' ? 'iconos' : 'fijo');
   if (modo === 'iconos' || modo === 'oculto') document.documentElement.classList.add('menu-' + modo);
 })();
+// Transición entre pantallas (CSS @view-transition): si se cambia de pantalla muy rápido, el navegador
+// cancela la animación y rechaza sus promesas ("Transition was aborted... Page already revealed").
+// No afecta a la usuaria, pero sin atenderlas aparecen como errores de JavaScript en la consola.
+(function () {
+  function atender(e) {
+    var t = e.viewTransition;
+    if (!t) return;
+    ['ready', 'finished', 'updateCallbackDone'].forEach(function (p) { if (t[p] && t[p].catch) t[p].catch(function () {}); });
+  }
+  window.addEventListener('pagereveal', atender);
+  window.addEventListener('pageswap', atender);
+})();
