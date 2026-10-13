@@ -186,19 +186,12 @@ async function verificarYAplicarPermisos() {
           }
         });
         
+        // Grupos del menú (menu.js) que quedan sin ningún módulo permitido
         headers.forEach(header => {
-           let next = header.nextElementSibling;
-           let hasVisibleLink = false;
-           while(next && !next.classList.contains('text-uppercase')) {
-             if (next.tagName === 'A' && next.style.display !== 'none') {
-                hasVisibleLink = true;
-                break;
-             }
-             next = next.nextElementSibling;
-           }
-           if (!hasVisibleLink) {
-             header.style.display = 'none';
-           }
+          const grupo = header.closest('.menu-grupo');
+          if (!grupo) return;
+          const hayVisible = [...grupo.querySelectorAll('a')].some(a => a.style.display !== 'none');
+          grupo.style.display = hayVisible ? '' : 'none';
         });
       }
 
