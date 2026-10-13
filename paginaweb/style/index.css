@@ -120,6 +120,9 @@
 .inicio-foto:hover .carousel-control-prev, .inicio-foto:hover .carousel-control-next,
 .inicio-foto .carousel-control-prev:focus-visible, .inicio-foto .carousel-control-next:focus-visible{ opacity:.9; }
 /* Diapositivas con texto (Carrusel del inicio): sombra degradada para que se lea sobre cualquier foto */
+/* Diapositiva "completa" (banner o foto vertical): la imagen entera sobre ella misma desenfocada */
+.inicio-foto .foto-desenfocada{ position:absolute; inset:-30px; width:calc(100% + 60px); height:calc(100% + 60px); object-fit:cover; filter:blur(22px) brightness(.78); }
+.inicio-foto .foto.completa{ position:relative; z-index:1; object-fit:contain; background:transparent; }
 .inicio-foto .carrusel-fondo{ position:absolute; inset:0; background:linear-gradient(135deg,var(--pink),var(--pink-deep)); }
 .inicio-foto .carrusel-producto{ /* oferta de la tienda: el producto en una tarjeta blanca, arriba a la derecha */
   position:absolute; right:6%; top:9%; height:52%; width:36%; object-fit:contain;

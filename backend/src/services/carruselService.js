@@ -27,12 +27,14 @@ function datos(d) {
     return String(v);
   };
   const r = {
-    titulo: validar.textoLibre(d.titulo, { campo: 'El título', obligatorio: true, max: 90 }),
+    titulo: validar.textoLibre(d.titulo, { campo: 'El título', max: 90 }), // opcional si hay imagen (banner)
     texto: validar.textoLibre(d.texto, { campo: 'El texto', max: 160 }),
     boton_texto: validar.textoLibre(d.boton_texto, { campo: 'El texto del botón', max: 30 }),
     boton_destino: DESTINOS.includes(d.boton_destino) ? d.boton_destino : null,
     // Qué punto de la foto queda a la vista en el recuadro horizontal ("X% Y%"; se elige arrastrando la foto)
     encuadre: encuadre(d.encuadre),
+    // Recortar: llena el recuadro 4:3. Completa: la imagen entera (banners, fotos verticales) sin recortar
+    ajuste: d.ajuste === 'Completa' ? 'Completa' : 'Recortar',
     desde: fecha(d.desde, 'La fecha "desde"'),
     hasta: fecha(d.hasta, 'La fecha "hasta"'),
     orden: validar.entero(d.orden, { campo: 'El orden', min: 0, max: 999, porDefecto: 0 }),
@@ -60,11 +62,17 @@ async function listar() {
 
 async function guardar(id, d) {
   const r = datos(d);
+  // Sin título debe tener imagen (un banner que ya trae su texto); sin ninguno no habría nada que mostrar
+  if (!r.titulo) {
+    const foto = r.foto !== undefined ? r.foto : (id ? await repo.carrusel.tieneFoto(id) : false);
+    if (!foto) throw new AppError('Escribe un título o sube una imagen.');
+  }
+  const nombre = r.titulo || 'Banner sin título';
   if (id) {
     if (!await repo.carrusel.actualizar(id, r)) throw new AppError('Diapositiva no encontrada.', 404);
-    return { id: Number(id), titulo: r.titulo };
+    return { id: Number(id), titulo: nombre };
   }
-  return { id: await repo.carrusel.crear(r), titulo: r.titulo };
+  return { id: await repo.carrusel.crear(r), titulo: nombre };
 }
 
 async function eliminar(id) {
@@ -88,7 +96,7 @@ async function publicas() {
   const hoy = fechaLocal();
   const manuales = (await repo.carrusel.listar(true))
     .filter(d => (!d.desde || d.desde <= hoy) && (!d.hasta || d.hasta >= hoy))
-    .map(({ titulo, texto, foto, encuadre, boton_texto, boton_destino }) => ({ tipo: 'manual', titulo, texto, foto, encuadre, boton_texto, boton_destino }));
+    .map(({ titulo, texto, foto, encuadre, ajuste, boton_texto, boton_destino }) => ({ tipo: 'manual', titulo, texto, foto, encuadre, ajuste, boton_texto, boton_destino }));
   if (!ofertasAutomaticas()) return manuales;
 
   const web = require('./webService'); // aquí: webService usa otros servicios que cargan este módulo

@@ -25,6 +25,13 @@
     .diapo.encuadrable { cursor: grab; touch-action: none; user-select: none; }
     .diapo.encuadrable.arrastrando { cursor: grabbing; }
     .diapo.encuadrable::after { pointer-events: none; }
+    /* Imagen completa: entera (contain) sobre la misma imagen desenfocada */
+    .diapo .diapo-img { display: none; }
+    .diapo.completa { background-image: none !important; }
+    .diapo.completa::before { content: ''; position: absolute; inset: -24px; background: var(--foto) center / cover; filter: blur(18px) brightness(.72); }
+    .diapo.completa .diapo-img { display: block; position: absolute; inset: 0; background: var(--foto) center / contain no-repeat; }
+    .diapo.completa.encuadrable { cursor: default; }
+    .diapo.sin-texto::after, .diapo.sin-texto .diapo-texto { display: none; } /* banner: sin título encima */
   </style>
 </head>
 <body class="app-body">
@@ -76,8 +83,8 @@
               <input type="hidden" id="car_id">
               <div class="row g-3">
                 <div class="col-md-6">
-                  <label class="form-label">Título</label>
-                  <input class="form-control mb-2" id="car_titulo" required maxlength="90" placeholder="¡50% en tu primer mes!">
+                  <label class="form-label">Título <small class="text-muted">(opcional si subes una imagen tipo banner)</small></label>
+                  <input class="form-control mb-2" id="car_titulo" maxlength="90" placeholder="¡50% en tu primer mes!">
                   <label class="form-label">Texto corto <small class="text-muted">(opcional)</small></label>
                   <input class="form-control mb-2" id="car_texto" maxlength="160" placeholder="Solo hasta el 31 de octubre">
                   <div class="row g-2 mb-2">
@@ -99,15 +106,20 @@
                   </div>
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label">Foto de fondo <small class="text-muted">(horizontal 4:3, ej. 1600×1200; sin foto se usa un degradado)</small></label>
+                  <label class="form-label">Imagen <small class="text-muted">(foto o banner, vertical u horizontal; sin imagen se usa un degradado)</small></label>
                   <input type="file" class="form-control form-control-sm mb-1" id="car_foto" accept="image/*">
                   <button type="button" class="btn btn-link btn-sm p-0 text-danger mb-2" id="car_quitar_foto">Quitar foto</button>
+                  <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" id="car_completa">
+                    <label class="form-check-label" for="car_completa"><b>Mostrar la imagen completa</b> (sin recortar)</label>
+                    <small class="text-muted d-block">Para banners que ya traen su texto o fotos verticales: se ve entera y el espacio sobrante se rellena con la misma imagen desenfocada.</small>
+                  </div>
                   <div class="d-flex justify-content-between align-items-end mb-1">
                     <label class="form-label mb-0">Vista previa</label>
                     <button type="button" class="btn btn-link btn-sm p-0" id="car_centrar"><i class="fas fa-crosshairs me-1"></i>Centrar</button>
                   </div>
                   <div class="diapo encuadrable" id="car_vista" title="Arrastra la foto para elegir qué parte se ve"><div class="diapo-texto"><h5></h5><p></p><span class="diapo-boton"></span></div></div>
-                  <small class="text-muted d-block mt-1"><i class="fas fa-hand-pointer me-1"></i>Arrastra la foto para encuadrarla (por ejemplo, que se vea la cara). Así se verá en la web.</small>
+                  <small class="text-muted d-block mt-1" id="car_ayuda_encuadre"><i class="fas fa-hand-pointer me-1"></i>Arrastra la foto para encuadrarla (por ejemplo, que se vea la cara). Así se verá en la web.</small>
                 </div>
               </div>
             </div>
@@ -121,6 +133,6 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
   <script src="/js/common.js?v=20261012"></script>
   <script src="/js/auth.js?v=20261012"></script>
-  <script src="/js/carrusel.js?v=20261012"></script>
+  <script src="/js/carrusel.js?v=20261012c"></script>
 </body>
 </html>
