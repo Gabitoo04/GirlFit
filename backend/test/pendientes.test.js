@@ -27,7 +27,7 @@ const avisar = (referencia, cabeceras = {}) =>
 
 async function inscripcionPendiente() {
   const k = clave();
-  const d = { documento: dniNuevo(), nombre: 'Pendiente Web', telefono: '912345678', correo: `pend${Date.now()}${Math.floor(Math.random() * 1e4)}@gmail.com`, plan_id: plan.id, acepta_terminos: true };
+  const d = { documento: dniNuevo(), nombre: 'Pendiente Web', telefono: '912345678', correo: `pend${Date.now()}${Math.floor(Math.random() * 1e4)}@gmail.com`, plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: '1995-05-05' };
   d.verificacion = await verificar(d.correo);
   const r = await web.post('/api/publico/inscripcion', { ...d, token: await token(), clave: k });
   return { k, d, r, tx: await transaccion(k) };

@@ -63,7 +63,9 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.waitForSelector('#w_dni');
     const dni = String(78900000 + Math.floor(Math.random() * 99999));
     await page.type('#w_dni', dni); await page.type('#w_nombre', 'Socia Navegador'); await page.type('#w_cel', '912345678');
-    await page.type('#w_correo', `socia.${dni}@gmail.com`); await page.click('#w_terminos');
+    await page.type('#w_correo', `socia.${dni}@gmail.com`);
+    await page.$eval('#w_nac', x => { x.value = '1996-04-20'; }); // fecha obligatoria (las menores se inscriben en la sede)
+    await page.click('#w_terminos');
     await page.click('.swal2-confirm');
     await verificarCorreo(page);
     await pagarConTarjeta(page);

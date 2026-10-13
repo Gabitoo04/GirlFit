@@ -32,14 +32,16 @@ class ClienteService {
   }
 
   async conBiometria(clientes) {
-    const { patrones, huellas } = await clienteRepository.conteosBiometria(nombreModelo());
+    const [{ patrones, huellas }, rutinas] = await Promise.all([
+      clienteRepository.conteosBiometria(nombreModelo()), require('../repositories/asignacionRutinaRepository').activasPorCliente()]);
     const porCliente = new Map(patrones.map(r => [r.cliente_id, r]));
     const huellasPorCliente = new Map(huellas.map(r => [r.cliente_id, r.c]));
     return clientes.map(c => ({
       ...c.toJSON(),
       patrones_count: Number(porCliente.get(c.id)?.actuales || 0),
       patrones_antiguos: Number(porCliente.get(c.id)?.antiguos || 0),
-      huella_count: huellasPorCliente.get(c.id) || 0
+      huella_count: huellasPorCliente.get(c.id) || 0,
+      rutina_actual: rutinas.get(c.id) || null
     }));
   }
 

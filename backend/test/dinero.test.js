@@ -15,7 +15,7 @@ after(() => ctx.cerrar());
 describe('Inscripción', () => {
   it('crea clienta, membresía y pago con el precio del catálogo (no el del navegador)', async () => {
     const dni = String(71000000 + Math.floor(Math.random() * 999999));
-    const r = await admin.post('/api/inscripcion', {
+    const r = await admin.post('/api/inscripcion', { acepta_terminos: true, fecha_nacimiento: '1995-05-05', 
       documento: dni, nombre: 'Inscrita Prueba', correo: '', telefono: '', direccion: '',
       membresia_tipo: planMensual.nombre, monto_pago: 1, metodo_pago: 'Yape'
     });
@@ -32,21 +32,21 @@ describe('Inscripción', () => {
 
   it('rechaza DNI repetido de una clienta activa', async () => {
     const c = await ctx.crearClienta();
-    const r = await admin.post('/api/inscripcion', { documento: c.dni, nombre: 'Otra', membresia_tipo: planMensual.nombre, metodo_pago: 'Yape' });
+    const r = await admin.post('/api/inscripcion', { acepta_terminos: true, fecha_nacimiento: '1995-05-05',  documento: c.dni, nombre: 'Otra', membresia_tipo: planMensual.nombre, metodo_pago: 'Yape' });
     assert.equal(r.status, 400);
   });
 
   it('reinscribir a una clienta eliminada con membresía vigente no la superpone', async () => {
     const c = await ctx.crearClienta({ conMembresia: true, dias: 10 });
     await ctx.pool.query("UPDATE clientes SET estado = 'Eliminado' WHERE id = ?", [c.id]);
-    const r = await admin.post('/api/inscripcion', { documento: c.dni, nombre: 'Vuelve', membresia_tipo: planMensual.nombre, metodo_pago: 'Efectivo' });
+    const r = await admin.post('/api/inscripcion', { acepta_terminos: true, fecha_nacimiento: '1995-05-05',  documento: c.dni, nombre: 'Vuelve', membresia_tipo: planMensual.nombre, metodo_pago: 'Efectivo' });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
     const [[m]] = await ctx.pool.query("SELECT DATE_FORMAT(fecha_inicio, '%Y-%m-%d') ini, DATE_FORMAT(CURDATE() + INTERVAL 11 DAY, '%Y-%m-%d') esperado FROM clientes_membresias WHERE cliente_id = ? ORDER BY id DESC LIMIT 1", [c.id]);
     assert.equal(m.ini, m.esperado);
   });
 
   it('rechaza métodos de pago inválidos', async () => {
-    const r = await admin.post('/api/inscripcion', { documento: '79999990', nombre: 'X', membresia_tipo: planMensual.nombre, metodo_pago: 'POS' });
+    const r = await admin.post('/api/inscripcion', { acepta_terminos: true, fecha_nacimiento: '1995-05-05',  documento: '79999990', nombre: 'X', membresia_tipo: planMensual.nombre, metodo_pago: 'POS' });
     assert.equal(r.status, 400);
   });
 });

@@ -139,9 +139,11 @@ async function inscribir(data, ip) {
   const activa = await Cliente.findOne({ where: { documento: datos.documento, estado: 'Activo' } });
   if (activa) throw new AppError('Ese DNI ya está registrado como socia. Usa la opción "Ya soy socia, renovar".');
   if (data.acepta_terminos !== true && data.acepta_terminos !== 'true') throw new AppError('Debes aceptar los términos y condiciones.');
+  const { fecha, edad } = require('./consentimientoService').validarNacimiento(data.fecha_nacimiento);
+  if (edad < require('./consentimientoService').MAYORIA_EDAD) throw new AppError('Las menores de edad se inscriben en la sede, junto a su madre, padre o tutor.');
   await verificacion.exigirToken(datos.correo, data.verificacion);
 
-  const compra = { datos, fecha_nacimiento: data.fecha_nacimiento || null, plan_id: plan.id, plan_nombre: plan.nombre, ip };
+  const compra = { datos, fecha_nacimiento: fecha, plan_id: plan.id, plan_nombre: plan.nombre, ip };
   const r = await cobrarYRegistrar(
     { clave: data.clave, token: data.token, pago: data.pago, email: datos.correo, monto: precioVigente(plan), concepto: `Inscripción web - ${plan.nombre} (${datos.nombre})`,
       pendiente: { tipo: 'inscripcion', datos: compra } },

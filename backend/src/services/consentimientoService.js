@@ -45,6 +45,11 @@ function validarDatos(datos = {}, documentoClienta = null) {
   if (datos.acepta !== true && datos.acepta !== 'true') {
     throw new AppError('Para registrar rostro o huella se necesita el consentimiento expreso para datos biométricos.');
   }
+  return validarEdadYApoderado(datos, documentoClienta);
+}
+
+// Fecha de nacimiento y, si es menor, su padre, madre o tutor (acepta el contrato y, aparte, la biometría)
+function validarEdadYApoderado(datos = {}, documentoClienta = null) {
   const { fecha, edad } = validarNacimiento(datos.fecha_nacimiento);
   const esMenor = edad < MAYORIA_EDAD;
   let apoderado = { nombre: null, documento: null, parentesco: null };
@@ -140,6 +145,6 @@ async function historial(clienteId) {
 }
 
 module.exports = {
-  VERSION, MAYORIA_EDAD, PARENTESCOS, TEXTO, TEXTO_MENOR,
+  VERSION, MAYORIA_EDAD, PARENTESCOS, TEXTO, TEXTO_MENOR, validarEdadYApoderado, validarNacimiento,
   validarDatos, registrarOtorgado, otorgar, revocar, exigirVigente, historial
 };

@@ -1,7 +1,7 @@
 // Acceso a datos del Libro de Reclamaciones
 const { pool } = require('../config/db');
 
-const CAMPOS = `id, codigo, tipo, nombre, documento_tipo, documento, domicilio, telefono, correo, menor, apoderado,
+const CAMPOS = `id, codigo, cliente_id, tipo, nombre, documento_tipo, documento, domicilio, telefono, correo, menor, apoderado,
   bien_tipo, monto, bien_descripcion, detalle, pedido, estado, respuesta, respondido_en,
   DATE_FORMAT(fecha_limite, '%Y-%m-%d') AS fecha_limite, creado_en`;
 
@@ -22,6 +22,10 @@ module.exports = {
     } finally {
       conn.release();
     }
+  },
+  async socia(dni) {
+    const [[c]] = await pool.query("SELECT id FROM clientes WHERE documento = ? AND estado <> 'Eliminado'", [dni]);
+    return c ? c.id : null;
   },
   async listar() {
     const [filas] = await pool.query(`SELECT ${CAMPOS}, (SELECT u.nombre FROM usuarios u WHERE u.id = respondido_por) AS respondido_por

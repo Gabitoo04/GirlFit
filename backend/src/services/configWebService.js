@@ -62,6 +62,33 @@ function guardarAjuste(clave, valor) {
   escribir({ ...leer(), [clave]: valor });
 }
 
+// ---------- Datos del negocio (razón social, RUC...) ----------
+// Salen en los términos, la política de privacidad, los PDF y el Libro de Reclamaciones.
+// Mientras no se configuren se usan datos de ejemplo (la web lo indica).
+const EMPRESA_EJEMPLO = { razon_social: 'GIRL FIT S.A.C.', ruc: '20600000001', direccion: 'Av. Ejemplo 123, Miraflores, Lima', telefono: '+51 900 000 000', correo: 'hola@girlfit.com' };
+
+function leerEmpresa() {
+  const e = leer().empresa;
+  return e && e.ruc ? { ...EMPRESA_EJEMPLO, ...e, ejemplo: false } : { ...EMPRESA_EJEMPLO, ejemplo: true };
+}
+
+function guardarEmpresa(d = {}) {
+  const validar = require('../utils/validar');
+  const ruc = String(d.ruc || '').trim();
+  if (!/^(10|15|17|20)\d{9}$/.test(ruc)) throw new AppError('El RUC debe tener 11 dígitos y empezar con 10, 15, 17 o 20.');
+  const empresa = {
+    razon_social: validar.textoLibre(d.razon_social, { campo: 'La razón social', obligatorio: true, max: 150 }),
+    ruc,
+    direccion: validar.textoLibre(d.direccion, { campo: 'La dirección', obligatorio: true, max: 255 }),
+    telefono: validar.textoLibre(d.telefono, { campo: 'El teléfono', obligatorio: true, max: 30 }),
+    correo: validar.correo(d.correo, { campo: 'El correo', obligatorio: true })
+  };
+  if (empresa.razon_social.length < 3) throw new AppError('La razón social es muy corta.');
+  if (!/^[+\d][\d\s-]{5,}$/.test(empresa.telefono)) throw new AppError('El teléfono solo puede tener números, espacios, guiones y +.');
+  escribir({ ...leer(), empresa });
+  return { ...empresa, ejemplo: false };
+}
+
 // ---------- Videos del inicio de la web ----------
 // Archivos en paginaweb/assets/videos (no van en Git). config_web.json -> videos_inicio: los que se
 // muestran, en orden (si son varios se reproducen uno tras otro).
@@ -110,4 +137,4 @@ function eliminarVideo(nombre) {
   if (Array.isArray(config.videos_inicio)) escribir({ ...config, videos_inicio: config.videos_inicio.filter(a => a !== archivo) });
 }
 
-module.exports = { listarLogos, subirLogo, activarLogo, eliminarLogo, leer, guardar, guardarAjuste, listarVideos, subirVideo, elegirVideos, eliminarVideo };
+module.exports = { listarLogos, subirLogo, activarLogo, eliminarLogo, leer, guardar, guardarAjuste, listarVideos, subirVideo, elegirVideos, eliminarVideo, leerEmpresa, guardarEmpresa };

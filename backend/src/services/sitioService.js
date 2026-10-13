@@ -107,6 +107,7 @@ function datosEspacio(d) {
     nombre: validar.textoLibre(d.nombre, { campo: 'El nombre del espacio', obligatorio: true, max: 120 }),
     descripcion: validar.textoLibre(d.descripcion, { campo: 'La descripción', max: 500 }),
     icono: ICONO.test(String(d.icono || '')) ? d.icono : 'bi-stars',
+    sede_id: d.sede_id ? Number(d.sede_id) : null,
     orden: orden(d.orden),
     estado: estado(d.estado)
   };
@@ -127,11 +128,12 @@ const conFotos = (e) => {
 
 async function listarEspacios({ publicas = false } = {}) {
   const filas = (await repo.espacios.listar(publicas)).map(conFotos);
-  return publicas ? filas.map(({ estado: _e, orden: _o, ...resto }) => resto) : filas;
+  return publicas ? filas.map(({ estado: _e, orden: _o, sede_id: _s, ...resto }) => resto) : filas;
 }
 
 async function guardarEspacio(id, datos) {
   const d = datosEspacio(datos);
+  if (d.sede_id && !await repo.sedes.buscar(d.sede_id)) throw new AppError('La sede elegida no existe.');
   if (id) {
     if (!await repo.espacios.actualizar(id, d)) throw new AppError('Espacio no encontrado.', 404);
     return { id: Number(id), nombre: d.nombre };

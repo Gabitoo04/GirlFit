@@ -11,14 +11,8 @@
 const VERSION = 'v2-2026-10';
 const ACTUALIZADO = '12/10/2026';
 
-// DATOS DE EJEMPLO: reemplazar por los reales del negocio (razón social y RUC de SUNAT)
-const EMPRESA = {
-  razon_social: 'GIRL FIT S.A.C.',
-  ruc: '20600000001',
-  direccion: 'Av. Ejemplo 123, Miraflores, Lima',
-  correo: 'hola@girlfit.com',
-  telefono: '+51 900 000 000'
-};
+// Razón social, RUC, dirección y contacto: se editan en Configuración -> Datos del Gimnasio
+const empresa = () => require('./configWebService').leerEmpresa();
 
 // Reglas del negocio que aparecen en los términos (ajustables)
 const REGLAS = {
@@ -26,7 +20,7 @@ const REGLAS = {
   dias_desistimiento: 7 // devolución total si no usó la membresía
 };
 
-const TERMINOS = [
+const terminos = (EMPRESA = empresa()) => [
   { titulo: '1. Quiénes somos', texto: [
     `El servicio lo presta ${EMPRESA.razon_social}, RUC ${EMPRESA.ruc}, con domicilio en ${EMPRESA.direccion} (en adelante, "GIRL FIT"). Contacto: ${EMPRESA.correo} / ${EMPRESA.telefono}.`
   ] },
@@ -72,7 +66,7 @@ const TERMINOS = [
   ] }
 ];
 
-const PRIVACIDAD = [
+const privacidad = (EMPRESA = empresa()) => [
   { titulo: '1. Responsable', texto: [
     `${EMPRESA.razon_social} (RUC ${EMPRESA.ruc}), ${EMPRESA.direccion}. Para cualquier consulta sobre tus datos: ${EMPRESA.correo}.`
   ] },
@@ -109,7 +103,8 @@ const RESPONSABILIDAD = [
 ];
 
 function publico() {
-  return { version: VERSION, actualizado: ACTUALIZADO, empresa: EMPRESA, terminos: TERMINOS, privacidad: PRIVACIDAD };
+  const e = empresa();
+  return { version: VERSION, actualizado: ACTUALIZADO, empresa: e, terminos: terminos(e), privacidad: privacidad(e) };
 }
 
-module.exports = { VERSION, ACTUALIZADO, EMPRESA, REGLAS, TERMINOS, PRIVACIDAD, RESPONSABILIDAD, publico };
+module.exports = { VERSION, ACTUALIZADO, REGLAS, RESPONSABILIDAD, empresa, terminos, privacidad, publico };

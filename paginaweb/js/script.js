@@ -208,7 +208,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <span class="espacio-fila-num">${String(i + 1).padStart(2, '0')}</span>
             <h2>${esc(e.nombre)}</h2>
             <p>${esc(e.descripcion || '')}</p>
-            ${n > 1 ? `<span class="espacio-fila-fotos"><i class="bi bi-images"></i> ${n} fotos</span>` : ''}
+            ${e.sede ? `<span class="espacio-fila-fotos"><i class="bi bi-geo-alt"></i> ${esc(e.sede)}</span> ` : ''}${n > 1 ? `<span class="espacio-fila-fotos"><i class="bi bi-images"></i> ${n} fotos</span>` : ''}
           </div>
         </article>`;
     }).join('');

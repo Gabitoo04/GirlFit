@@ -146,6 +146,9 @@ CREATE TABLE `clientes` (
   `consentimiento_biometrico` tinyint(1) NOT NULL DEFAULT 0,
   `terminos_version` varchar(20) DEFAULT NULL,
   `terminos_aceptados_en` datetime DEFAULT NULL,
+  `apoderado_nombre` varchar(150) DEFAULT NULL,
+  `apoderado_documento` varchar(12) DEFAULT NULL,
+  `apoderado_parentesco` varchar(20) DEFAULT NULL,
   `estado` enum('Activo','Inactivo','Eliminado') DEFAULT 'Activo',
   `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
@@ -153,6 +156,30 @@ CREATE TABLE `clientes` (
   UNIQUE KEY `correo` (`correo`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `cliente_rutinas`
+--
+
+DROP TABLE IF EXISTS `cliente_rutinas`;
+CREATE TABLE `cliente_rutinas` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `cliente_id` int(11) NOT NULL,
+  `rutina_id` int(11) NOT NULL,
+  `asignado_por` int(11) DEFAULT NULL,
+  `desde` date NOT NULL,
+  `hasta` date DEFAULT NULL,
+  `estado` enum('Activa','Finalizada') NOT NULL DEFAULT 'Activa',
+  `observaciones` varchar(255) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_cliente_rutina_estado` (`cliente_id`,`estado`),
+  KEY `idx_rutina_estado` (`rutina_id`,`estado`),
+  KEY `fk_cliente_rutinas_usuario` (`asignado_por`),
+  CONSTRAINT `fk_cliente_rutinas_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_cliente_rutinas_rutina` FOREIGN KEY (`rutina_id`) REFERENCES `rutinas` (`id`),
+  CONSTRAINT `fk_cliente_rutinas_usuario` FOREIGN KEY (`asignado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Table structure for table `clientes_membresias`
@@ -314,11 +341,14 @@ CREATE TABLE `espacios` (
   `nombre` varchar(120) NOT NULL,
   `descripcion` varchar(500) DEFAULT NULL,
   `icono` varchar(40) NOT NULL DEFAULT 'bi-stars' COMMENT 'Ícono de Bootstrap Icons si no hay fotos',
+  `sede_id` int(11) DEFAULT NULL,
   `fotos` mediumtext DEFAULT NULL,
   `orden` smallint(6) NOT NULL DEFAULT 0,
   `estado` enum('Activo','Inactivo','Eliminado') NOT NULL DEFAULT 'Activo',
   `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `fk_espacios_sede` (`sede_id`),
+  CONSTRAINT `fk_espacios_sede` FOREIGN KEY (`sede_id`) REFERENCES `sedes` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT INTO `espacios` (`nombre`, `descripcion`, `icono`, `orden`) VALUES
   ('Zona de pesas','Máquinas y peso libre para entrenamiento de fuerza.','bi-lightning-charge',1),
@@ -358,6 +388,7 @@ DROP TABLE IF EXISTS `libro_reclamaciones`;
 CREATE TABLE `libro_reclamaciones` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `codigo` varchar(20) NOT NULL,
+  `cliente_id` int(11) DEFAULT NULL,
   `tipo` enum('Reclamo','Queja') NOT NULL,
   `nombre` varchar(150) NOT NULL,
   `documento_tipo` enum('DNI','CE','Pasaporte') NOT NULL DEFAULT 'DNI',
@@ -383,6 +414,8 @@ CREATE TABLE `libro_reclamaciones` (
   UNIQUE KEY `uk_reclamo_codigo` (`codigo`),
   KEY `idx_reclamo_estado` (`estado`,`creado_en`),
   KEY `fk_reclamo_usuario` (`respondido_por`),
+  KEY `fk_reclamo_cliente` (`cliente_id`),
+  CONSTRAINT `fk_reclamo_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_reclamo_usuario` FOREIGN KEY (`respondido_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

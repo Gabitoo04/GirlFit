@@ -8,7 +8,7 @@ const validar = require('../utils/validar');
 const { AppError } = require('../utils/errores');
 const { fechaLocal } = require('../utils/constantes');
 const emailService = require('./emailService');
-const { EMPRESA } = require('./legalService');
+const legal = require('./legalService');
 
 const TIPOS = ['Reclamo', 'Queja'];
 const DOCUMENTOS = ['DNI', 'CE', 'Pasaporte'];
@@ -71,10 +71,13 @@ async function registrar(d, ip) {
   const hoja = datosHoja(d || {});
   if (d.acepta !== true && d.acepta !== 'true') throw new AppError('Confirma que los datos son verdaderos.');
   hoja.fecha_limite = sumarDiasHabiles(fechaLocal(), DIAS_HABILES);
-  const { id, codigo } = await repo.crear({ ...hoja, ip: String(ip || '').slice(0, 45) });
+  // Si quien reclama ya es socia (mismo DNI), la hoja queda vinculada a su ficha
+  const cliente_id = hoja.documento_tipo === 'DNI' ? await repo.socia(hoja.documento) : null;
+  const { id, codigo } = await repo.crear({ ...hoja, cliente_id, ip: String(ip || '').slice(0, 45) });
 
   // Copia a la consumidora y aviso al negocio (en segundo plano: un correo caído no anula la hoja)
   const filas = filasHoja(hoja, codigo);
+  const EMPRESA = legal.empresa();
   const cuerpo = emailService.plantilla(`${hoja.tipo} registrado`,
     `<p>Registramos tu ${hoja.tipo.toLowerCase()} en nuestro Libro de Reclamaciones virtual. Te responderemos a este correo en un plazo máximo de ${DIAS_HABILES} días hábiles.</p>` +
     emailService.detalle(filas) +

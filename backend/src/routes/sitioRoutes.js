@@ -5,7 +5,7 @@ const { requireOpcion } = require('../middlewares/authMiddleware');
 const sitio = require('../controllers/sitioController');
 
 // Sedes (la lista también la usa el formulario de Entrenadoras)
-router.get('/sedes', requireOpcion('sedes', 'entrenadoras'), sitio.listarSedes);
+router.get('/sedes', requireOpcion('sedes', 'entrenadoras', 'espacios'), sitio.listarSedes);
 router.post('/sedes', requireOpcion('sedes'), sitio.crearSede);
 router.put('/sedes/:id', requireOpcion('sedes'), sitio.editarSede);
 router.delete('/sedes/:id', requireOpcion('sedes'), sitio.eliminarSede);
