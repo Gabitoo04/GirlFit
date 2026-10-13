@@ -1,0 +1,290 @@
+# Contenido de los diagramas: un módulo por archivo. Pasos:
+#   (carril, 'texto')                      tarea
+#   ('?', carril, 'pregunta', 'si no...')   decisión: Sí continúa; No termina
+#   ('si', carril, 'pregunta', 'texto')    paso que solo ocurre si se cumple la condición
+CARRILES = {
+    'U': 'Usuario (Administrador / Recepción)',
+    'S': 'Sistema GIRL FIT',
+    'C': 'Clienta',
+    'D': 'Servicio de consulta DNI',
+    'M': 'Mercado Pago',
+    'G': 'Correo electrónico',
+}
+
+MODULOS = [
+{
+ 'archivo': '01_Acceso_al_sistema', 'nombre': 'Acceso al sistema (login)', 'carriles': ['U', 'S', 'G'],
+ 'inicio_libre': 'Abre la pantalla de acceso',
+ 'descripcion': 'Inicio de sesión del personal con bloqueo por intentos fallidos, recuperación de contraseña por código y cierre de sesión.',
+ 'acciones': [
+  ('Iniciar sesión', [('U', 'Ingresa correo y contraseña'), ('S', 'Valida credenciales (contraseña cifrada)'),
+     ('?', 'S', '¿Credenciales correctas y cuenta activa?', 'Suma intento fallido (5 = bloqueo de 15 min y aviso por correo)'),
+     ('S', 'Crea la sesión y carga los módulos de su perfil'), ('U', 'Entra a su primer módulo permitido')]),
+  ('Recuperar contraseña', [('U', 'Solicita recuperar con su correo'), ('S', 'Genera un código de 6 dígitos'),
+     ('G', 'Envía el código al correo'), ('U', 'Ingresa el código'),
+     ('?', 'S', '¿Código válido y vigente?', 'Rechaza el código'), ('U', 'Escribe la nueva contraseña'),
+     ('S', 'Guarda la contraseña cifrada')]),
+  ('Cerrar sesión', [('U', 'Pulsa "Cerrar sesión"'), ('S', 'Destruye la sesión y vuelve al login')]),
+ ]},
+{
+ 'archivo': '02_Dashboard', 'nombre': 'Módulo Dashboard', 'carriles': ['U', 'S'],
+ 'carga': 'Calcula indicadores del día',
+ 'descripcion': 'Panel de control con indicadores del día, ingresos de la semana, nuevas clientas y actividad reciente del personal.',
+ 'acciones': [
+  ('Revisar indicadores', [('S', 'Muestra usuarios, ingresos de hoy, clientas activas y stock bajo'), ('S', 'Grafica los ingresos de los últimos 7 días'), ('U', 'Revisa los indicadores')]),
+  ('Ver actividad reciente', [('S', 'Lista las últimas acciones de la bitácora'), ('U', 'Revisa quién hizo qué y cuándo')]),
+  ('Ver nuevas clientas', [('S', 'Lista las últimas clientas inscritas'), ('U', 'Revisa las nuevas inscripciones')]),
+ ]},
+{
+ 'archivo': '03_Inscripcion', 'nombre': 'Módulo Inscripción', 'carriles': ['U', 'S', 'C', 'D', 'G'],
+ 'carga': 'Carga los planes vigentes (con ofertas)',
+ 'descripcion': 'Inscripción presencial: datos de la clienta, apoderado si es menor, plan y pago, biometría opcional con autorización y aceptación obligatoria de los términos.',
+ 'acciones': [
+  ('Inscribir clienta', [('U', 'Ingresa el DNI de la clienta'), ('D', 'Consulta el nombre en RENIEC'),
+     ('U', 'Completa celular, correo, dirección y fecha de nacimiento'),
+     ('si', 'U', '¿Es menor de edad?', 'Registra a su padre, madre o tutor'),
+     ('U', 'Elige plan y método de pago'),
+     ('si', 'C', '¿Autoriza sus datos biométricos?', 'Registra su rostro y/o huella'),
+     ('U', 'Marca que acepta los términos y condiciones'),
+     ('S', 'Valida datos, edad, apoderado y términos'),
+     ('?', 'S', '¿Datos válidos?', 'Muestra el error a corregir'),
+     ('S', 'Crea clienta, membresía y pago; guarda versión de términos y consentimiento'),
+     ('G', 'Envía bienvenida con PDF de términos y declaración de salud')]),
+ ]},
+{
+ 'archivo': '04_Clientes', 'nombre': 'Módulo Clientes', 'carriles': ['U', 'S', 'C', 'G'],
+ 'carga': 'Lista clientas con su biometría y rutina',
+ 'descripcion': 'Ficha de cada clienta: datos, verificación de correo, autorización biométrica (otorgar o revocar), registro de rostro y huella, y baja.',
+ 'acciones': [
+  ('Editar datos', [('U', 'Modifica DNI, celular, correo o dirección'), ('S', 'Valida formato y que no esté repetido'),
+     ('?', 'S', '¿Datos válidos?', 'Muestra el error'), ('S', 'Guarda y registra en la bitácora')]),
+  ('Verificar correo', [('S', 'Genera un código de verificación'), ('G', 'Envía el código a la clienta'),
+     ('C', 'Dicta el código recibido'), ('U', 'Ingresa el código'), ('?', 'S', '¿Código correcto?', 'Rechaza el código'),
+     ('S', 'Marca el correo como verificado')]),
+  ('Otorgar autorización biométrica', [('U', 'Muestra el texto de la autorización'), ('C', 'Acepta (o su apoderado si es menor)'),
+     ('S', 'Registra la autorización con versión, fecha e IP')]),
+  ('Registrar rostro', [('U', 'Abre la cámara'), ('C', 'Se coloca frente a la cámara'), ('S', 'Analiza el rostro (InsightFace)'),
+     ('?', 'S', '¿Autorizada y rostro no registrado a otra clienta?', 'Rechaza el registro'), ('S', 'Guarda los patrones faciales')]),
+  ('Registrar huella', [('C', 'Coloca su huella en el lector'), ('?', 'S', '¿Tiene autorización vigente?', 'Rechaza el registro'),
+     ('S', 'Guarda la credencial de huella')]),
+  ('Revocar autorización', [('C', 'Pide revocar su autorización'), ('U', 'Registra la revocación'),
+     ('S', 'Borra rostro y huella y guarda el historial')]),
+  ('Eliminar clienta', [('U', 'Confirma la eliminación'), ('S', 'Cancela sus membresías activas y la da de baja')]),
+ ]},
+{
+ 'archivo': '05_Membresias', 'nombre': 'Módulo Membresías', 'carriles': ['U', 'S'],
+ 'carga': 'Carga el catálogo de planes y las membresías',
+ 'descripcion': 'Catálogo de planes (precio, duración y ofertas con fecha) y gestión de la membresía de cada clienta, incluido el congelamiento.',
+ 'acciones': [
+  ('Crear o editar plan', [('U', 'Ingresa nombre, precio, duración y oferta'), ('S', 'Valida precio, oferta menor al precio y fecha'),
+     ('?', 'S', '¿Datos válidos?', 'Muestra el error'), ('S', 'Guarda el plan (se publica en la web)')]),
+  ('Consultar membresía', [('U', 'Busca a la clienta'), ('S', 'Muestra plan, vencimiento, estado y congelamientos')]),
+  ('Congelar membresía', [('U', 'Indica desde cuándo, días y motivo'),
+     ('S', 'Valida que esté vigente, días máximos y sin cruce'), ('?', 'S', '¿Se puede congelar?', 'Muestra el motivo'),
+     ('S', 'Registra el congelamiento y corre el vencimiento')]),
+  ('Terminar congelamiento', [('U', 'Termina el congelamiento antes'), ('S', 'Devuelve al vencimiento los días no usados')]),
+  ('Editar o eliminar membresía', [('U', 'Corrige o elimina la membresía'), ('S', 'Guarda el cambio y lo registra en la bitácora')]),
+ ]},
+{
+ 'archivo': '06_Asistencia_facial', 'nombre': 'Módulo Asistencia Facial (en vivo)', 'carriles': ['U', 'S', 'C'],
+ 'carga': 'Carga los rostros de las clientas autorizadas',
+ 'descripcion': 'Pantalla de recepción con cámara: reconoce a la clienta, valida su membresía y registra el ingreso automáticamente.',
+ 'acciones': [
+  ('Registrar ingreso con el rostro', [('U', 'Inicia la cámara de recepción'), ('C', 'Se acerca a la cámara'),
+     ('S', 'Detecta y compara el rostro'), ('?', 'S', '¿Rostro reconocido?', 'Pide registrar la asistencia con el DNI'),
+     ('S', 'Verifica la membresía'), ('?', 'S', '¿Membresía vigente y no congelada?', 'Registra ingreso denegado y avisa'),
+     ('S', 'Registra el ingreso exitoso'), ('U', 'Ve el aviso con el nombre de la clienta')]),
+ ]},
+{
+ 'archivo': '07_Asistencias', 'nombre': 'Módulo Asistencias', 'carriles': ['U', 'S', 'C'],
+ 'carga': 'Lista las asistencias de hoy',
+ 'descripcion': 'Registro de asistencia manual (por DNI o nombre) o con huella, y consulta de las asistencias del día.',
+ 'acciones': [
+  ('Registrar asistencia manual', [('U', 'Busca a la clienta por DNI o nombre'), ('S', 'Verifica la membresía'),
+     ('?', 'S', '¿Membresía vigente?', 'Registra ingreso denegado'), ('S', 'Registra el ingreso')]),
+  ('Registrar asistencia con huella', [('C', 'Coloca su huella'), ('S', 'Verifica la huella (WebAuthn)'),
+     ('?', 'S', '¿Huella válida y autorizada?', 'Rechaza la huella'), ('S', 'Verifica la membresía y registra el ingreso')]),
+  ('Consultar asistencias de hoy', [('S', 'Lista ingresos y denegados del día'), ('U', 'Revisa la lista')]),
+ ]},
+{
+ 'archivo': '08_Rutinas', 'nombre': 'Módulo Rutinas', 'carriles': ['U', 'S', 'G'],
+ 'carga': 'Lista las rutinas con sus clientas asignadas',
+ 'descripcion': 'Creación de rutinas (manual o desde plantillas) y asignación a clientas, con historial y envío por correo.',
+ 'acciones': [
+  ('Crear rutina', [('U', 'Arma la rutina por días o usa una plantilla'), ('S', 'Guarda la rutina')]),
+  ('Editar o eliminar rutina', [('U', 'Modifica o elimina la rutina'), ('S', 'Guarda; al eliminar termina sus asignaciones')]),
+  ('Asignar rutina a una clienta', [('U', 'Busca a la clienta por nombre o DNI'), ('U', 'Indica desde cuándo e indicaciones'),
+     ('?', 'S', '¿Clienta activa y rutina activa?', 'Muestra el error'),
+     ('S', 'Pasa la rutina anterior al historial y asigna la nueva'), ('G', 'Envía la rutina a la clienta')]),
+  ('Terminar una asignación', [('U', 'Revisa las clientas de la rutina'), ('S', 'Finaliza la asignación (queda en el historial)')]),
+ ]},
+{
+ 'archivo': '09_Pagos', 'nombre': 'Módulo Pagos', 'carriles': ['U', 'S', 'G'],
+ 'carga': 'Lista los pagos registrados',
+ 'descripcion': 'Renovación de membresías en recepción, consulta de pagos y anulación con motivo y trazabilidad.',
+ 'acciones': [
+  ('Renovar membresía', [('U', 'Busca a la clienta y elige el plan'), ('S', 'Calcula fechas y precio (con oferta vigente)'),
+     ('U', 'Cobra y elige el método de pago'), ('S', 'Registra el pago y extiende la membresía'),
+     ('G', 'Envía el comprobante')]),
+  ('Consultar pagos', [('U', 'Filtra por clienta, fecha o tipo'), ('S', 'Muestra los pagos con su detalle')]),
+  ('Anular pago', [('U', 'Indica el motivo de anulación'), ('?', 'S', '¿Motivo válido y pago no anulado antes?', 'Muestra el error'),
+     ('S', 'Anula, revierte stock o membresía y guarda quién lo hizo')]),
+ ]},
+{
+ 'archivo': '10_Productos', 'nombre': 'Módulo Productos (tienda en recepción)', 'carriles': ['U', 'S', 'G'],
+ 'carga': 'Lista los productos con su stock',
+ 'descripcion': 'Catálogo de productos (precio, oferta, stock e imagen) y venta en recepción.',
+ 'acciones': [
+  ('Crear o editar producto', [('U', 'Ingresa nombre, precio, oferta, stock e imagen'), ('S', 'Valida los datos'),
+     ('?', 'S', '¿Datos válidos?', 'Muestra el error'), ('S', 'Guarda el producto (se publica en la tienda web)')]),
+  ('Vender en recepción', [('U', 'Agrega productos al carrito'), ('si', 'U', '¿La compradora es socia?', 'Asocia la venta a la clienta'),
+     ('U', 'Elige el método de pago'), ('S', 'Verifica el stock'), ('?', 'S', '¿Hay stock suficiente?', 'Avisa qué producto falta'),
+     ('S', 'Registra venta y pago, y descuenta stock'), ('G', 'Envía el comprobante (si tiene correo)')]),
+  ('Eliminar producto', [('U', 'Confirma la eliminación'), ('S', 'Da de baja el producto')]),
+ ]},
+{
+ 'archivo': '11_Historial_ventas', 'nombre': 'Módulo Historial de Ventas', 'carriles': ['U', 'S', 'C', 'G'],
+ 'carga': 'Lista ventas y pedidos web',
+ 'descripcion': 'Consulta de ventas y entrega de los pedidos hechos en la tienda web para recoger en la sede.',
+ 'acciones': [
+  ('Consultar ventas', [('U', 'Filtra por fecha o canal'), ('S', 'Muestra ventas con su detalle')]),
+  ('Entregar pedido web', [('C', 'Llega a recoger su pedido con su DNI'), ('U', 'Busca el pedido pendiente'),
+     ('?', 'U', '¿Los datos coinciden?', 'No entrega el pedido'), ('U', 'Marca el pedido como entregado'),
+     ('S', 'Registra quién y cuándo lo entregó')]),
+  ('Recordar pedido no recogido', [('S', 'Detecta pedidos pendientes de recoger'), ('G', 'Envía el recordatorio a la clienta')]),
+ ]},
+{
+ 'archivo': '12_Cierre_de_caja', 'nombre': 'Módulo Cierre de Caja', 'carriles': ['U', 'S'],
+ 'carga': 'Carga los cobros del día',
+ 'descripcion': 'Cuadre diario: el sistema calcula lo esperado por método de pago y se registra el efectivo contado.',
+ 'acciones': [
+  ('Cerrar caja', [('U', 'Elige la fecha'), ('S', 'Calcula lo cobrado y el efectivo esperado'), ('U', 'Cuenta y declara el efectivo'),
+     ('S', 'Calcula la diferencia'), ('?', 'S', '¿El día no fue cerrado antes?', 'Muestra el cierre existente'),
+     ('S', 'Guarda el cierre con quién lo hizo')]),
+  ('Consultar cierres anteriores', [('S', 'Lista los últimos 30 cierres'), ('U', 'Revisa diferencias y totales')]),
+ ]},
+{
+ 'archivo': '13_Carrusel_inicio', 'nombre': 'Módulo Carrusel del inicio (página web)', 'carriles': ['U', 'S'],
+ 'carga': 'Carga las diapositivas',
+ 'descripcion': 'Diapositivas de la portada web con foto, encuadre, texto, botón y fechas; las ofertas vigentes se agregan solas.',
+ 'acciones': [
+  ('Crear o editar diapositiva', [('U', 'Sube la foto y ajusta el encuadre'), ('U', 'Escribe título, texto, botón y fechas'),
+     ('S', 'Valida imagen, encuadre y fechas'), ('?', 'S', '¿Datos válidos?', 'Muestra el error'),
+     ('S', 'Guarda; la web la muestra entre sus fechas')]),
+  ('Activar ofertas automáticas', [('U', 'Activa o desactiva el interruptor'), ('S', 'Agrega solas las ofertas vigentes al carrusel')]),
+  ('Eliminar diapositiva', [('U', 'Confirma la eliminación'), ('S', 'La quita de la web')]),
+ ]},
+{
+ 'archivo': '14_Gestion_tienda', 'nombre': 'Módulo Gestión de Tienda (página web)', 'carriles': ['U', 'S'],
+ 'carga': 'Carga logos, enlaces y videos',
+ 'descripcion': 'Logos del sistema, enlaces de contacto y redes, y videos de la portada de la página web.',
+ 'acciones': [
+  ('Cambiar el logo', [('U', 'Sube un logo nuevo'), ('S', 'Valida que sea una imagen'), ('U', 'Elige el logo activo'), ('S', 'Lo aplica en el sistema y la web')]),
+  ('Actualizar enlaces de contacto', [('U', 'Edita WhatsApp, redes, teléfono y correo'), ('S', 'Guarda; la web los usa')]),
+  ('Gestionar videos del inicio', [('U', 'Sube un video'), ('?', 'S', '¿Es un video real (MP4/WEBM)?', 'Rechaza el archivo'),
+     ('U', 'Elige qué videos se muestran'), ('S', 'Los publica en la portada')]),
+ ]},
+{
+ 'archivo': '15_Sedes', 'nombre': 'Módulo Sedes', 'carriles': ['U', 'S'],
+ 'descripcion': 'Locales del gimnasio con dirección, horario y ubicación en el mapa de la web.',
+ 'acciones': [
+  ('Crear o editar sede', [('U', 'Ingresa nombre, dirección, horario y coordenadas'), ('S', 'Valida datos y coordenadas'),
+     ('?', 'S', '¿Datos válidos?', 'Muestra el error'), ('S', 'Guarda; la web la muestra en el mapa')]),
+  ('Eliminar sede', [('U', 'Confirma la eliminación'), ('S', 'La quita; sus entrenadoras y espacios quedan sin sede')]),
+ ]},
+{
+ 'archivo': '16_Entrenadoras', 'nombre': 'Módulo Entrenadoras', 'carriles': ['U', 'S'],
+ 'descripcion': 'Equipo de entrenadoras que se publica en la web, con foto (sin fondo), especialidad y sede.',
+ 'acciones': [
+  ('Crear o editar entrenadora', [('U', 'Ingresa nombre, especialidad, descripción y sede'), ('U', 'Sube su foto (idealmente sin fondo)'),
+     ('S', 'Reduce la foto y valida los datos'), ('?', 'S', '¿Datos válidos?', 'Muestra el error'), ('S', 'Guarda; la web la muestra')]),
+  ('Eliminar entrenadora', [('U', 'Confirma la eliminación'), ('S', 'La quita de la web')]),
+ ]},
+{
+ 'archivo': '17_Espacios', 'nombre': 'Módulo Espacios', 'carriles': ['U', 'S'],
+ 'descripcion': 'Zonas del gimnasio (pesas, cardio, clases) con hasta 6 fotos y su sede.',
+ 'acciones': [
+  ('Crear o editar espacio', [('U', 'Ingresa nombre, descripción, ícono y sede'), ('U', 'Sube hasta 6 fotos y elige la portada'),
+     ('S', 'Valida fotos y sede'), ('?', 'S', '¿Datos válidos?', 'Muestra el error'), ('S', 'Guarda; la web lo muestra')]),
+  ('Eliminar espacio', [('U', 'Confirma la eliminación'), ('S', 'Lo quita de la web')]),
+ ]},
+{
+ 'archivo': '18_Reportes', 'nombre': 'Módulo Reportes', 'carriles': ['U', 'S', 'G'],
+ 'carga': 'Calcula los reportes del rango elegido',
+ 'descripcion': 'Ingresos, asistencias, horas de mayor afluencia, membresías por vencer y clientas inactivas, con exportación a Excel.',
+ 'acciones': [
+  ('Ver ingresos y asistencias', [('U', 'Elige el rango de fechas'), ('S', 'Calcula ingresos, pago promedio, asistencias y horas pico'), ('U', 'Revisa los gráficos')]),
+  ('Exportar a Excel', [('U', 'Pulsa "Excel" en un reporte'), ('S', 'Genera el archivo para descargar')]),
+  ('Recordar vencimiento', [('S', 'Lista las membresías por vencer'), ('U', 'Elige a quién recordar'), ('G', 'Envía el recordatorio a la clienta')]),
+  ('Ver clientas inactivas', [('S', 'Lista clientas sin asistir hace tiempo'), ('U', 'Decide a quién contactar')]),
+ ]},
+{
+ 'archivo': '19_Auditoria', 'nombre': 'Módulo Auditoría', 'carriles': ['U', 'S', 'M'],
+ 'carga': 'Carga la bitácora del personal',
+ 'descripcion': 'Control del personal: bitácora de acciones con filtros y exportación, y verificación de los pagos en línea.',
+ 'acciones': [
+  ('Revisar actividad del personal', [('U', 'Filtra por usuario, módulo, acción y fecha'), ('S', 'Muestra quién hizo qué, con antes y después'), ('U', 'Exporta si lo necesita')]),
+  ('Verificar un pago', [('U', 'Elige el pago a verificar'), ('M', 'Informa el estado real de la transacción'),
+     ('S', 'Compara el pago registrado con la transacción'), ('U', 'Revisa si coinciden')]),
+  ('Revisar transacciones en línea', [('S', 'Lista aprobados, rechazados, pendientes y reembolsos'), ('U', 'Revisa las transacciones')]),
+ ]},
+{
+ 'archivo': '20_Libro_reclamaciones', 'nombre': 'Libro de Reclamaciones', 'carriles': ['U', 'S', 'C', 'G'],
+ 'inicio_libre': 'Llega un reclamo o el personal entra al módulo',
+ 'descripcion': 'Libro de Reclamaciones virtual (Ley 29571, D.S. 011-2011-PCM): la consumidora registra su hoja en la web y el personal responde en máximo 15 días hábiles.',
+ 'acciones': [
+  ('Registrar hoja (página web)', [('C', 'Llena la hoja: datos, bien contratado, detalle y pedido'), ('S', 'Valida la hoja (y apoderado si es menor)'),
+     ('?', 'S', '¿Datos válidos?', 'Muestra el error'),
+     ('S', 'Genera el código LR y la fecha límite (15 días hábiles); la vincula si es socia'),
+     ('G', 'Envía la copia a la consumidora y aviso al gimnasio')]),
+  ('Responder hoja (sistema)', [('S', 'Verifica permiso y lista hojas pendientes y vencidas'), ('U', 'Revisa la hoja'),
+     ('U', 'Escribe la respuesta y las acciones tomadas'), ('?', 'S', '¿Sigue pendiente?', 'Ya fue respondida'),
+     ('S', 'Guarda la respuesta (no se modifica) en la bitácora'), ('G', 'Envía la respuesta a la consumidora')]),
+ ]},
+{
+ 'archivo': '21_Usuarios', 'nombre': 'Módulo Usuarios', 'carriles': ['U', 'S'],
+ 'carga': 'Lista los usuarios del personal',
+ 'descripcion': 'Cuentas del personal con su perfil (permisos) y contraseña cifrada.',
+ 'acciones': [
+  ('Crear usuario', [('U', 'Ingresa nombre, correo, contraseña y perfil'), ('S', 'Valida correo único y contraseña (8+ caracteres, letras y números)'),
+     ('?', 'S', '¿Datos válidos?', 'Muestra el error'), ('S', 'Guarda con la contraseña cifrada')]),
+  ('Editar usuario', [('U', 'Cambia datos, perfil o estado'), ('S', 'Guarda y registra en la bitácora')]),
+  ('Eliminar usuario', [('U', 'Confirma la eliminación'), ('?', 'S', '¿No es su propia cuenta ni un Administrador?', 'No permite eliminarla'), ('S', 'Da de baja la cuenta')]),
+ ]},
+{
+ 'archivo': '22_Perfiles', 'nombre': 'Módulo Perfiles (permisos)', 'carriles': ['U', 'S'],
+ 'carga': 'Lista perfiles y módulos disponibles',
+ 'descripcion': 'Perfiles del personal y los módulos que cada uno puede usar; el sistema lo valida en el servidor.',
+ 'acciones': [
+  ('Crear o editar perfil', [('U', 'Escribe el nombre del perfil'), ('U', 'Marca los módulos que puede usar'),
+     ('S', 'Guarda los permisos y actualiza los accesos al momento')]),
+  ('Eliminar perfil', [('U', 'Confirma la eliminación'), ('?', 'S', '¿No es el perfil Administrador?', 'El perfil Administrador no se puede eliminar'),
+     ('S', 'Da de baja el perfil')]),
+ ]},
+{
+ 'archivo': '23_Configuracion', 'nombre': 'Módulo Configuración', 'carriles': ['U', 'S'],
+ 'carga': 'Carga la apariencia y los datos del gimnasio',
+ 'descripcion': 'Apariencia del sistema (modo claro u oscuro) y datos del negocio usados en los documentos legales.',
+ 'acciones': [
+  ('Cambiar apariencia', [('U', 'Elige modo claro u oscuro'), ('S', 'Aplica y recuerda el tema')]),
+  ('Actualizar datos del gimnasio', [('U', 'Ingresa razón social, RUC, dirección, teléfono y correo'),
+     ('S', 'Valida el RUC (11 dígitos) y el correo'), ('?', 'S', '¿Datos válidos?', 'Muestra el error'),
+     ('S', 'Guarda; términos, privacidad, PDF y reclamos los usan')]),
+ ]},
+{
+ 'archivo': '24_Pagina_web_clienta', 'nombre': 'Página web (clienta)', 'carriles': ['C', 'S', 'M', 'G'],
+ 'inicio_libre': 'Entra a la página web',
+ 'descripcion': 'Lo que la clienta puede hacer en línea: inscribirse, renovar y comprar en la tienda, pagando con Mercado Pago.',
+ 'acciones': [
+  ('Inscribirse en línea', [('C', 'Elige un plan e ingresa sus datos y fecha de nacimiento'), ('?', 'S', '¿Es mayor de edad?', 'Le indica inscribirse en la sede con su apoderado'),
+     ('C', 'Acepta términos y política de privacidad'), ('G', 'Envía un código para verificar su correo'),
+     ('C', 'Ingresa el código y paga'), ('M', 'Procesa el pago (tarjeta o Yape)'), ('?', 'M', '¿Pago aprobado?', 'Pago rechazado: puede intentar de nuevo'),
+     ('S', 'Crea clienta, membresía y pago'), ('G', 'Envía bienvenida con sus documentos')]),
+  ('Renovar en línea', [('C', 'Ingresa su DNI'), ('?', 'S', '¿Es socia registrada?', 'Le indica inscribirse'),
+     ('C', 'Elige el plan y paga'), ('M', 'Procesa el pago'), ('?', 'M', '¿Pago aprobado?', 'Pago rechazado'),
+     ('S', 'Extiende su membresía'), ('G', 'Envía el comprobante')]),
+  ('Comprar en la tienda', [('C', 'Arma su carrito'), ('S', 'Verifica stock y precios vigentes'), ('C', 'Paga'),
+     ('M', 'Procesa el pago'), ('?', 'M', '¿Pago aprobado?', 'Pago rechazado'),
+     ('S', 'Registra el pedido para recoger y descuenta stock'), ('G', 'Envía el comprobante con su código de pedido')]),
+ ]},
+]
