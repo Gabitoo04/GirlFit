@@ -43,7 +43,7 @@ async function cargarIngresosYAsistencias() {
     const dias = ing.porPeriodo.length || 1;
     document.getElementById('rep_kpis').innerHTML =
       kpi('Ingresos cobrados', soles(ing.resumen.total), `${ing.resumen.cantidad} pago(s)`, 'fa-coins') +
-      kpi('Ticket promedio', soles(ing.resumen.cantidad ? ing.resumen.total / ing.resumen.cantidad : 0), 'por pago', 'fa-receipt') +
+      kpi('Pago promedio', soles(ing.resumen.cantidad ? ing.resumen.total / ing.resumen.cantidad : 0), 'lo que paga cada clienta por cobro', 'fa-receipt') +
       kpi('Asistencias', Number(asis.resumen.ingresos || 0), `${asis.resumen.clientas || 0} clienta(s) distintas`, 'fa-door-open') +
       kpi('Ingresos denegados', Number(asis.resumen.denegados || 0), 'membresía vencida o congelada', 'fa-ban');
 
