@@ -3,7 +3,7 @@
 // =============================================
 // Uso:  npm run descargar-modelos      (necesario en cada PC nueva: los modelos no van en git)
 // Descarga los paquetes oficiales de InsightFace y conserva solo los 4 modelos que usa el sistema.
-// LICENCIA: modelos solo para uso NO comercial (ver documentacion/INFORME_TECNICO).
+// LICENCIA: modelos solo para uso NO comercial (ver documentacion/GIRLFIT_Informe_General.docx).
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
