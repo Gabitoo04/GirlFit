@@ -1,0 +1,21 @@
+# Dependabot: revisa cada semana si hay versiones nuevas de las librerías del backend y abre un
+# Pull Request con la actualización. Las de seguridad llegan apenas se publica la falla.
+# Nada se instala solo: cada PR se revisa, se prueba (npm test y npm run test:e2e) y recién se acepta.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "America/Lima"
+    open-pull-requests-limit: 5
+    labels: ["dependencias"]
+    commit-message:
+      prefix: "Dependencias"
+    groups:
+      # Arreglos y mejoras chicas (no rompen nada): todas juntas en un solo PR por semana
+      menores:
+        update-types: ["minor", "patch"]
+    # Las versiones grandes (que pueden cambiar cómo se usa la librería) llegan en PRs separados

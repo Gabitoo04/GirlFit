@@ -7,7 +7,7 @@
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
-require('dotenv').config({ path: path.join(__dirname, '../.env') });
+require('dotenv').config({ quiet: true, path: path.join(__dirname, '../.env') });
 
 const DB = process.env.DB_NAME || 'girlfit_db';
 const MYSQLDUMP = process.env.MYSQLDUMP_PATH || 'C:/xampp/mysql/bin/mysqldump.exe';

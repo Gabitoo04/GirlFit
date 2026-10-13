@@ -24,7 +24,7 @@ async function verificarLogin({ respuesta, challenge, origin, rpID }) {
 
   const verificacion = await verifyAuthenticationResponse({
     response: respuesta, expectedChallenge: challenge, expectedOrigin: origin, expectedRPID: rpID,
-    authenticator: { credentialID: base64urlABytes(cred.credential_id), credentialPublicKey: base64urlABytes(cred.public_key), counter: cred.counter }
+    credential: { id: cred.credential_id, publicKey: base64urlABytes(cred.public_key), counter: cred.counter }
   });
   if (!verificacion.verified) throw new AppError('Fallo al verificar la huella');
 

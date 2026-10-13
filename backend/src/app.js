@@ -1,4 +1,4 @@
-require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
+require('dotenv').config({ quiet: true, path: require('path').resolve(__dirname, '../.env') });
 const express = require('express');
 const session = require('express-session');
 const path = require('path');
