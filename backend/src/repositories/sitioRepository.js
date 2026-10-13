@@ -83,13 +83,17 @@ const espacios = {
 const carrusel = {
   async listar(soloActivas) {
     const [filas] = await pool.query(
-      `SELECT id, titulo, texto, foto, encuadre, boton_texto, boton_destino,
+      `SELECT id, titulo, texto, foto, encuadre, ajuste, boton_texto, boton_destino,
               DATE_FORMAT(desde, '%Y-%m-%d') AS desde, DATE_FORMAT(hasta, '%Y-%m-%d') AS hasta, orden, estado
        FROM carrusel_inicio WHERE ${soloActivas ? "estado = 'Activo'" : "estado <> 'Eliminado'"} ORDER BY orden, id`);
     return filas;
   },
+  async tieneFoto(id) {
+    const [[d]] = await pool.query('SELECT foto IS NOT NULL AS hay FROM carrusel_inicio WHERE id = ?', [id]);
+    return !!(d && d.hay);
+  },
   async buscar(id) {
-    const [[d]] = await pool.query("SELECT id, titulo FROM carrusel_inicio WHERE id = ? AND estado <> 'Eliminado'", [id]);
+    const [[d]] = await pool.query("SELECT id, COALESCE(titulo, 'Banner sin título') AS titulo FROM carrusel_inicio WHERE id = ? AND estado <> 'Eliminado'", [id]);
     return d || null;
   },
   async crear(datos) {

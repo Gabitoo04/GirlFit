@@ -1,7 +1,16 @@
 {
   "whatsapp": "",
-  "instagram": "",
+  "instagram": "https://www.instagram.com/girlfit.cix?srtk=MWU5MDJjaTk2anE3Mw==",
   "tiktok": "",
-  "facebook": "",
-  "videos_inicio": []
+  "facebook": "https://www.facebook.com/share/19k6fRg2Hn/",
+  "videos_inicio": [],
+  "empresa": {
+    "razon_social": "GIRL FIT S.A.C.",
+    "ruc": "20600000001",
+    "direccion": "Miraflores, Lima",
+    "telefono": "+51 900 000 000",
+    "correo": "hola@girlfit.com"
+  },
+  "telefono": "",
+  "correo": ""
 }

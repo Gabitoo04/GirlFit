@@ -20,6 +20,12 @@ function vigencia(d) {
 function pintarDiapo(el, d) {
   el.style.backgroundImage = d.foto ? `url("${d.foto}")` : '';
   el.style.backgroundPosition = d.encuadre || '50% 50%';
+  // Imagen completa: se dibuja entera sobre la misma imagen desenfocada (igual que en la web)
+  if (!el.querySelector('.diapo-img')) el.insertAdjacentHTML('afterbegin', '<div class="diapo-img"></div>');
+  const completa = !!d.foto && d.ajuste === 'Completa';
+  el.classList.toggle('completa', completa);
+  if (completa) el.style.setProperty('--foto', `url("${d.foto}")`); else el.style.removeProperty('--foto');
+  el.classList.toggle('sin-texto', !!d.foto && !d.titulo); // banner: sin título ni sombra encima
   el.querySelector('h5').textContent = d.titulo || 'Título de la diapositiva';
   el.querySelector('p').textContent = d.texto || '';
   const b = el.querySelector('.diapo-boton');
@@ -85,7 +91,7 @@ function activarArrastre() {
   const vista = $id('car_vista');
   let inicio = null;
   vista.addEventListener('pointerdown', (e) => {
-    if (!fotoDelFormulario() || !proporcionFoto) return;
+    if (!fotoDelFormulario() || !proporcionFoto || $id('car_completa').checked) return; // completa: no se recorta
     inicio = { px: e.clientX, py: e.clientY, x: encuadre.x, y: encuadre.y };
     vista.setPointerCapture(e.pointerId);
     vista.classList.add('arrastrando');
@@ -108,8 +114,11 @@ function activarArrastre() {
 }
 
 function vistaPrevia() {
+  const completa = $id('car_completa').checked; // entera: no hay nada que encuadrar
+  $id('car_centrar').classList.toggle('d-none', completa);
+  $id('car_ayuda_encuadre').classList.toggle('d-none', completa);
   pintarDiapo($id('car_vista'), {
-    foto: fotoDelFormulario(), encuadre: textoEncuadre(),
+    foto: fotoDelFormulario(), encuadre: textoEncuadre(), ajuste: $id('car_completa').checked ? 'Completa' : 'Recortar',
     titulo: $id('car_titulo').value, texto: $id('car_texto').value, boton_texto: $id('car_boton_texto').value
   });
 }
@@ -128,6 +137,7 @@ window.abrirDiapositiva = function (id) {
   $id('car_hasta').value = d.hasta || '';
   $id('car_orden').value = d.orden ?? (diapositivas.length + 1);
   $id('car_estado').value = d.estado || 'Activo';
+  $id('car_completa').checked = d.ajuste === 'Completa';
   leerEncuadre(d.encuadre);
   medirFoto(d.foto);
   vistaPrevia();
@@ -186,6 +196,8 @@ document.addEventListener('DOMContentLoaded', () => {
       await new Promise((ok) => { img.onload = ok; img.onerror = ok; img.src = fotoActual; });
       proporcionFoto = img.width / img.height;
       encuadre = { x: 50, y: proporcionFoto < 1 ? 22 : 50 };
+      // Muy distinta del recuadro 4:3 (vertical o muy alargada): se recortaría mucho, mejor mostrarla completa
+      if (proporcionFoto < 1.1 || proporcionFoto > 1.65) $id('car_completa').checked = true;
       vistaPrevia();
     }
     catch (e) { ev.target.value = ''; Swal.fire('Foto', e.message, 'warning'); }
@@ -193,6 +205,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $id('car_quitar_foto').addEventListener('click', () => { fotoActual = null; proporcionFoto = null; $id('car_foto').value = ''; vistaPrevia(); });
   $id('car_centrar').addEventListener('click', () => { encuadre = { x: 50, y: 50 }; vistaPrevia(); });
+  $id('car_completa').addEventListener('change', vistaPrevia);
   activarArrastre();
   $id('formDiapositiva').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -202,7 +215,7 @@ document.addEventListener('DOMContentLoaded', () => {
       boton_texto: $id('car_boton_texto').value, boton_destino: $id('car_boton_destino').value,
       desde: $id('car_desde').value, hasta: $id('car_hasta').value,
       orden: $id('car_orden').value, estado: $id('car_estado').value,
-      encuadre: textoEncuadre()
+      encuadre: textoEncuadre(), ajuste: $id('car_completa').checked ? 'Completa' : 'Recortar'
     };
     if (fotoActual !== undefined) datos.foto = fotoActual;
     $id('car_guardar').disabled = true;

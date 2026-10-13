@@ -248,7 +248,9 @@ document.addEventListener('DOMContentLoaded', function () {
   function diapositivaHTML(d, i) {
     const fondo = !d.src ? '<div class="carrusel-fondo"></div>'
       : d.producto ? `<div class="carrusel-fondo"></div><img class="carrusel-producto" src="${esc(d.src)}" alt=""${i ? ' loading="lazy"' : ''}>`
-      : `<img class="foto" src="${esc(d.src)}" alt="${esc(d.titulo || d.etiqueta || '')}"${i ? ' loading="lazy"' : ''}${/^\d{1,3}% \d{1,3}%$/.test(d.encuadre || '') ? ` style="object-position:${d.encuadre}"` : ''}>`; // encuadre elegido en el sistema
+      : d.ajuste === 'Completa' // banner o foto vertical: entera, sobre la misma imagen desenfocada
+        ? `<img class="foto-desenfocada" src="${esc(d.src)}" alt="" aria-hidden="true"${i ? ' loading="lazy"' : ''}><img class="foto completa" src="${esc(d.src)}" alt="${esc(d.titulo || 'Promoción Girl Fit')}"${i ? ' loading="lazy"' : ''}>`
+        : `<img class="foto" src="${esc(d.src)}" alt="${esc(d.titulo || d.etiqueta || '')}"${i ? ' loading="lazy"' : ''}${/^\d{1,3}% \d{1,3}%$/.test(d.encuadre || '') ? ` style="object-position:${d.encuadre}"` : ''}>`; // encuadre elegido en el sistema
     const boton = d.boton_texto && DESTINOS_WEB[d.boton_destino] ? `<a href="${DESTINOS_WEB[d.boton_destino]}" class="carrusel-boton">${esc(d.boton_texto)}</a>` : '';
     const texto = d.titulo ? `<div class="carrusel-texto"><h3>${esc(d.titulo)}</h3>${d.texto ? `<p>${esc(d.texto)}</p>` : ''}${boton}</div>` : '';
     return `<div class="carousel-item${i === 0 ? ' active' : ''}${d.titulo ? ' con-texto' : ''}${d.producto ? ' con-producto' : ''}">${fondo}${d.etiqueta ? `<span class="carrusel-nombre">${esc(d.etiqueta)}</span>` : ''}${texto}</div>`;
@@ -272,7 +274,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const conFoto = espacios.find(function (e) { return e.fotos && e.fotos.length; });
     // Prioridad: diapositivas del sistema (promociones, frases y ofertas); si no hay, las fotos de Espacios (máx. 10)
     let items = (diapositivas || []).map(function (d) {
-      return { src: d.foto, encuadre: d.encuadre, titulo: d.titulo, texto: d.texto, boton_texto: d.boton_texto, boton_destino: d.boton_destino, producto: d.tipo === 'oferta' && !!d.foto };
+      return { src: d.foto, encuadre: d.encuadre, ajuste: d.ajuste, titulo: d.titulo, texto: d.texto, boton_texto: d.boton_texto, boton_destino: d.boton_destino, producto: d.tipo === 'oferta' && !!d.foto };
     });
     if (!items.length) espacios.forEach(function (e) { (e.fotos || []).forEach(function (f) { if (items.length < 10) items.push({ src: f, etiqueta: e.nombre }); }); });
     const ponerFoto = function () {

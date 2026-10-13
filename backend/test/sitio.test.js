@@ -120,6 +120,16 @@ describe('Entrenadoras', () => {
     const lista = (await admin.get('/api/carrusel')).datos.diapositivas;
     assert.equal(lista.find(d => d.id === enc.datos.id).encuadre, '50% 20%');
     assert.equal(lista.find(d => d.id === malo.datos.id).encuadre, '50% 50%');
+    // Banner: imagen sin título (ya trae su texto) y mostrada completa; sin título ni imagen no se acepta
+    const img = 'data:image/jpeg;base64,' + Buffer.from('banner').toString('base64');
+    assert.equal((await admin.post('/api/carrusel', { titulo: '', texto: 'solo texto' })).status, 400, 'sin título ni imagen');
+    const banner = await admin.post('/api/carrusel', { titulo: '', foto: img, ajuste: 'Completa' });
+    assert.equal(banner.status, 201, JSON.stringify(banner.datos));
+    assert.equal((await admin.put(`/api/carrusel/${banner.datos.id}`, { titulo: '', ajuste: 'Completa' })).status, 200, 'editar sin reenviar la imagen');
+    const pubBanner = (await web.get('/api/publico/carrusel')).datos.find(d => d.foto === img);
+    assert.equal(pubBanner.ajuste, 'Completa');
+    assert.equal(pubBanner.titulo, null);
+    await admin.del(`/api/carrusel/${banner.datos.id}`);
     // Ofertas automáticas: un plan con oferta vigente aparece solo; al desactivar el interruptor, no
     const [[plan]] = await ctx.pool.query("SELECT id, nombre, precio FROM membresias WHERE estado = 'Activo' ORDER BY precio DESC LIMIT 1");
     await ctx.pool.query('UPDATE membresias SET precio_oferta = ?, oferta_hasta = ? WHERE id = ?', [Number(plan.precio) - 10, dia(7), plan.id]);
