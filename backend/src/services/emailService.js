@@ -1,7 +1,20 @@
 const nodemailer = require('nodemailer');
 require('dotenv').config({ quiet: true, path: require('path').join(__dirname, '../../.env') });
 
+const path = require('path');
+
+// Logo en los correos: va incrustado (cid), no como enlace externo, así Gmail lo muestra sin "mostrar imágenes".
+// Se reduce una sola vez a 280 px de ancho (~20 KB) desde el logo de la página web.
+const LOGO_CID = 'logo-girlfit';
+const LOGO_ARCHIVO = path.join(__dirname, '../../../paginaweb/assets/logo-recortado.png');
+let logoCache = null;
+
 const escaparHtml = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Franja blanca con el logo (el rosa del logo se perdería sobre el fondo rosado) y el título en rosado
+const encabezado = (titulo) =>
+  '<div style="background-color: #ffffff; padding: 18px 20px 12px; text-align: center;"><img src="cid:' + LOGO_CID + '" alt="GIRL FIT" width="140" style="display: inline-block; width: 140px; max-width: 60%; height: auto; border: 0;"></div>' +
+  '<div style="background-color: #f192b9; padding: 16px 20px; text-align: center;"><h1 style="color: #fff; margin: 0; font-size: 22px;">' + titulo + '</h1></div>';
 
 class EmailService {
   constructor() {
@@ -23,9 +36,7 @@ class EmailService {
     }
 
     const htmlContent = '<div style="font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #ddd; border-radius: 10px; overflow: hidden;">' +
-      '<div style="background-color: #f192b9; padding: 20px; text-align: center;">' +
-        '<h1 style="color: #fff; margin: 0;">¡Bienvenida a GIRL FIT! 💪🏻</h1>' +
-      '</div>' +
+      encabezado('¡Bienvenida a GIRL FIT! 💪🏻') +
       '<div style="padding: 20px;">' +
         '<h2 style="color: #333335;">Hola, ' + escaparHtml(clienteNombre) + '</h2>' +
         '<p>¡Qué emoción tenerte con nosotras! Te confirmamos que tu inscripción ha sido un éxito.</p>' +
@@ -69,14 +80,7 @@ class EmailService {
       });
     }
 
-    try {
-      const info = await this.transporter.sendMail(mailOptions);
-      console.log("Correo enviado: %s", info.messageId);
-      return true;
-    } catch (error) {
-      console.error("Error al enviar el correo:", error);
-      return false;
-    }
+    return this.enviar(mailOptions);
   }
 
   // Recordatorio de vencimiento (lo usa avisosService). Devuelve true si se envió.
@@ -86,7 +90,7 @@ class EmailService {
     const fecha = vence.split('-').reverse().join('/');
     const cuando = diasRestantes <= 0 ? 'hoy' : diasRestantes === 1 ? 'mañana' : `en ${diasRestantes} días`;
     const html = '<div style="font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #ddd; border-radius: 10px; overflow: hidden;">' +
-      '<div style="background-color: #f192b9; padding: 20px; text-align: center;"><h1 style="color: #fff; margin: 0;">Tu membresía vence ' + cuando + '</h1></div>' +
+      encabezado('Tu membresía vence ' + cuando) +
       '<div style="padding: 20px;">' +
         '<h2 style="color: #333335;">Hola, ' + esc(nombre) + '</h2>' +
         '<p>Te recordamos que tu <strong>' + esc(tipo) + '</strong> vence el <strong>' + esc(fecha) + '</strong>.</p>' +
@@ -95,18 +99,7 @@ class EmailService {
       '</div>' +
       '<div style="background-color: #333335; color: #fff; text-align: center; padding: 10px; font-size: 12px;">© ' + new Date().getFullYear() + ' GIRL FIT</div>' +
     '</div>';
-    try {
-      await this.transporter.sendMail({
-        from: '"GIRL FIT Gym" <' + process.env.GMAIL_USER + '>',
-        to: correo,
-        subject: `Tu membresía GIRL FIT vence ${cuando} (${fecha})`,
-        html
-      });
-      return true;
-    } catch (error) {
-      console.error('Error enviando aviso de vencimiento:', error.message);
-      return false;
-    }
+    return this.enviar({ to: correo, subject: `Tu membresía GIRL FIT vence ${cuando} (${fecha})`, html });
   }
 
   // ---------- Envío común ----------
@@ -122,7 +115,12 @@ class EmailService {
     }
     if (!process.env.GMAIL_USER) { console.log(`[correo] omitido (sin GMAIL_USER): ${subject} -> ${to}`); return false; }
     try {
-      await this.transporter.sendMail({ from: '"GIRL FIT Gym" <' + process.env.GMAIL_USER + '>', to, subject, html, attachments });
+      const adjuntos = [...(attachments || [])];
+      if (html && html.includes('cid:' + LOGO_CID)) {
+        const logo = await this.logo();
+        if (logo) adjuntos.push({ filename: 'logo-girlfit.png', content: logo, cid: LOGO_CID, contentType: 'image/png' });
+      }
+      await this.transporter.sendMail({ from: '"GIRL FIT Gym" <' + process.env.GMAIL_USER + '>', to, subject, html, attachments: adjuntos });
       return true;
     } catch (error) {
       console.error(`[correo] error enviando "${subject}" a ${to}:`, error.message);
@@ -130,9 +128,17 @@ class EmailService {
     }
   }
 
+  async logo() {
+    if (!logoCache) {
+      logoCache = require('sharp')(LOGO_ARCHIVO).resize({ width: 280 }).png({ compressionLevel: 9, palette: true }).toBuffer()
+        .catch(e => { console.error('[correo] no se pudo preparar el logo:', e.message); logoCache = null; return null; });
+    }
+    return logoCache;
+  }
+
   plantilla(titulo, cuerpo) {
     return '<div style="font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #ddd; border-radius: 10px; overflow: hidden;">' +
-      '<div style="background-color: #f192b9; padding: 20px; text-align: center;"><h1 style="color: #fff; margin: 0; font-size: 22px;">' + escaparHtml(titulo) + '</h1></div>' +
+      encabezado(escaparHtml(titulo)) +
       '<div style="padding: 20px;">' + cuerpo + '<p style="margin-top: 30px;">Con cariño,<br><strong>El equipo de GIRL FIT</strong></p></div>' +
       '<div style="background-color: #333335; color: #fff; text-align: center; padding: 10px; font-size: 12px;">© ' + new Date().getFullYear() + ' GIRL FIT</div>' +
     '</div>';
