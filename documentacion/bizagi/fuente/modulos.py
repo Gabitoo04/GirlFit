@@ -18,7 +18,7 @@ MODULOS = [
  'descripcion': 'Inicio de sesión del personal con bloqueo por intentos fallidos, recuperación de contraseña por código y cierre de sesión.',
  'acciones': [
   ('Iniciar sesión', [('U', 'Ingresa correo y contraseña'), ('S', 'Valida credenciales (contraseña cifrada)'),
-     ('?', 'S', '¿Credenciales correctas y cuenta activa?', 'Suma intento fallido (5 = bloqueo de 15 min y aviso por correo)'),
+     ('?', 'S', '¿Credenciales correctas y cuenta activa?', 'Suma intento fallido (3 = bloqueo de 15 min y aviso por correo)'),
      ('S', 'Crea la sesión y carga los módulos de su perfil'), ('U', 'Entra a su primer módulo permitido')]),
   ('Recuperar contraseña', [('U', 'Solicita recuperar con su correo'), ('S', 'Genera un código de 6 dígitos'),
      ('G', 'Envía el código al correo'), ('U', 'Ingresa el código'),

@@ -2,7 +2,7 @@
 // GIRL FIT - Respaldo de la base de datos
 // =============================================
 // Uso:  npm run respaldo           (desde la raíz o desde backend/)
-// Lo ejecuta también la tarea programada de Windows (ver documentacion/INFORME_TECNICO).
+// Lo ejecuta también la tarea programada de Windows (ver documentacion/GIRLFIT_Informe_General.docx).
 // Genera backups/girlfit_db_AAAAMMDD_HHMM.sql, verifica que esté completo y conserva los últimos N.
 const path = require('path');
 const fs = require('fs');

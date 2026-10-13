@@ -38,7 +38,7 @@
     <userTask id="Tarea_4" name="Ingresa correo y contraseña"><incoming>Flujo_5</incoming><outgoing>Flujo_7</outgoing></userTask>
     <serviceTask id="Tarea_6" name="Valida credenciales (contraseña cifrada)"><incoming>Flujo_7</incoming><outgoing>Flujo_9</outgoing></serviceTask>
     <exclusiveGateway id="Compuerta_8" name="¿Credenciales correctas y cuenta activa?"><incoming>Flujo_9</incoming><outgoing>Flujo_11</outgoing><outgoing>Flujo_13</outgoing></exclusiveGateway>
-    <endEvent id="Fin_10" name="Suma intento fallido (5 = bloqueo de 15 min y aviso por correo)"><incoming>Flujo_11</incoming></endEvent>
+    <endEvent id="Fin_10" name="Suma intento fallido (3 = bloqueo de 15 min y aviso por correo)"><incoming>Flujo_11</incoming></endEvent>
     <serviceTask id="Tarea_12" name="Crea la sesión y carga los módulos de su perfil"><incoming>Flujo_13</incoming><outgoing>Flujo_15</outgoing></serviceTask>
     <userTask id="Tarea_14" name="Entra a su primer módulo permitido"><incoming>Flujo_15</incoming><outgoing>Flujo_37</outgoing></userTask>
     <userTask id="Tarea_16" name="Solicita recuperar con su correo"><incoming>Flujo_17</incoming><outgoing>Flujo_19</outgoing></userTask>
