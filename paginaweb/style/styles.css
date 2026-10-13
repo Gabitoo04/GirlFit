@@ -102,45 +102,51 @@ a{ text-decoration:none; }
 
 
 /* ===== Footer ===== */
-/* Gris oscuro con detalles de la marca: el color principal queda para los acentos */
+/* Diseño de la rama pagina-web (Gustavo): degradado rosa → vino con títulos subrayados en amarillo
+   y franja vino con el copyright; los enlaces legales van separados por una línea fina */
 .footer-gf{
-  background-color:var(--gray-dark);
+  --wine:#7A1E48;
+  background:linear-gradient(160deg,var(--pink) 0%,var(--pink-dark) 100%);
   color:#fff;
-  padding:4rem 0 2rem;
+  padding:4rem 0 0;
+  overflow:hidden; /* la franja del copyright ocupa todo el ancho sin crear scroll horizontal */
 }
-.footer-text{ color:rgba(255,255,255,.75); font-size:.92rem; max-width:320px; }
-.footer-gf h6{ font-weight:700; margin-bottom:1.1rem; font-size:.95rem; color:var(--pink-logo); }
+.footer-text{ color:#fff; font-size:.95rem; line-height:1.6; max-width:320px; }
+.footer-gf h6{ color:#fff; font-weight:700; font-size:1rem; margin-bottom:1.4rem; }
+.footer-gf h6::after{ content:""; display:block; width:36px; height:3px; margin-top:.5rem; border-radius:2px; background:var(--yellow); }
 .footer-gf a{
   display:block;
-  color:rgba(255,255,255,.75);
-  font-size:.9rem;
+  color:rgba(255,255,255,.88);
+  font-size:.92rem;
   margin-bottom:.7rem;
-  transition:.15s;
+  transition:color .15s, transform .15s;
 }
-.footer-gf a:hover{ color:var(--pink-logo); }
+.footer-gf a:hover{ color:var(--yellow); }
 /* Enlaces sin ruta visible (script.js): Bootstrap da otro color a los <a> sin href ni clase */
 a[role="link"]:not([href]){ cursor:pointer; }
-.footer-gf a[role="link"]:not([href]){ color:rgba(255,255,255,.75); }
-.footer-gf a[role="link"]:not([href]):hover{ color:var(--pink-logo); }
-.social-row a{
-  display:flex;align-items:center;justify-content:center;
-  width:38px;height:38px;
-  border-radius:50%;
-  border:1px solid rgba(255,255,255,.6);
-  font-size:1.05rem;
-  margin-bottom:0;
+.footer-gf a[role="link"]:not([href]){ color:rgba(255,255,255,.88); }
+.footer-gf a[role="link"]:not([href]):hover{ color:var(--yellow); }
+.footer-gf .social-row a{
+  display:flex; align-items:center; justify-content:center;
+  width:46px; height:46px; border-radius:50%;
+  border:2px solid rgba(255,255,255,.75);
+  color:#fff; font-size:1.2rem; margin-bottom:0;
+  transition:transform .2s, background-color .2s, color .2s, border-color .2s;
 }
-.social-row a:hover{ background-color:var(--pink-logo); border-color:var(--pink-logo); color:var(--gray-dark); }
-.footer-divider{ border-color:rgba(255,255,255,.15); margin:2.5rem 0 1.5rem; }
-.footer-copy{ color:rgba(255,255,255,.8); font-size:.85rem; text-align:center; margin:0; }
+.footer-gf .social-row a:hover{ background-color:#fff; border-color:#fff; color:var(--pink-dark); transform:translateY(-4px) scale(1.08); }
+.footer-divider{ border-color:rgba(255,255,255,.3); opacity:1; margin:2.5rem 0 1.5rem; }
 /* Acceso del personal al sistema interno: discreto (las clientas no tienen cuenta) */
-.footer-staff{ text-align:center; margin:0 0 .5rem; }
+.footer-staff{ text-align:center; margin:0; }
 /* Enlaces legales (Términos, Privacidad y Libro de Reclamaciones, obligatorio y visible) */
 .footer-legal{ display:flex; flex-wrap:wrap; justify-content:center; gap:.4rem 1.5rem; margin:0 0 1rem; }
-.footer-gf .footer-legal a{ display:inline-block; margin:0; font-size:.85rem; }
-.footer-gf .footer-legal .footer-libro{ border:1px solid rgba(255,255,255,.35); border-radius:999px; padding:.15rem .8rem; }
-.footer-gf .footer-staff a{ display:inline-block; font-size:.78rem; color:rgba(255,255,255,.6); margin:0; }
-.footer-gf .footer-staff a:hover{ color:var(--pink-logo); }
+.footer-gf .footer-legal a{ display:inline-block; margin:0; font-size:.88rem; }
+.footer-gf .footer-legal .footer-libro{ border:1px solid rgba(255,255,255,.6); border-radius:999px; padding:.15rem .8rem; }
+.footer-gf .footer-staff a{ display:inline-block; font-size:.78rem; color:rgba(255,255,255,.7); margin:0; }
+.footer-gf .footer-staff a:hover{ color:var(--yellow); }
+/* Franja vino con el copyright, de borde a borde */
+.footer-copy{ position:relative; z-index:0; margin:1.5rem 0 0; padding:1.1rem 0; text-align:center; color:#fff; font-size:.85rem; }
+.footer-copy::before{ content:""; position:absolute; top:0; bottom:0; left:50%; width:100vw; transform:translateX(-50%); background:var(--wine); z-index:-1; }
+@media (max-width:576px){ .footer-gf{ padding-top:3rem; } .footer-logo{ height:64px; } }
 
 /* ===== Cambio de página sin parpadeo (View Transitions: Chrome y Edge) ===== */
 @view-transition { navigation: auto; }
@@ -297,31 +303,10 @@ a[role="link"]:not([href]){ cursor:pointer; }
 .gf-error.show{ display:block; }
 
 .footer-logo{
-  height:72px;
+  height:80px;
   width:auto;
   object-fit:contain;
 }
-.btn-gf-submit{
-  width:100%;
-  background:linear-gradient(135deg,var(--pink),var(--pink-dark));
-  color:#fff;
-  font-weight:700;
-  border:none;
-  border-radius:10px;
-  padding:.85rem;
-  font-size:.95rem;
-  cursor:pointer;
-  margin-top:.5rem;
-}
-.btn-gf-submit:hover{ filter:brightness(1.08); }
-
-.auth-switch{ color:var(--text-muted); font-size:.9rem; margin-top:1.5rem; margin-bottom:0; }
-.auth-switch a{ color:var(--pink); font-weight:700; }
-.auth-switch a:hover{ text-decoration:underline; }
-
-.auth-back{ display:inline-block; color:var(--text-muted); font-size:.88rem; margin-top:1rem; }
-.auth-back:hover{ color:var(--pink); }
-
 @media (max-width: 991px){
   .hero-title{ font-size:2.5rem; }
   .hero-gf{ padding:8rem 0 5rem; }
