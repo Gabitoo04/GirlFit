@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>GIRL FIT</title>
+<link rel="icon" href="../frontend/img/app/girlfit-192.png">
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; align-items: center; justify-content: center; background: #FDF0F5; font-family: 'Segoe UI', system-ui, sans-serif; color: #2E2E2E; }
+  .caja { text-align: center; padding: 2rem; }
+  img { width: 150px; height: auto; }
+  h1 { color: #8A2F57; font-size: 1.35rem; margin: 1.2rem 0 .4rem; }
+  p { color: #5B5B5B; margin: .3rem 0; }
+  .barra { width: 220px; height: 6px; margin: 1.4rem auto 0; background: #F4D3E0; border-radius: 6px; overflow: hidden; }
+  .barra div { width: 40%; height: 100%; background: #AD5577; border-radius: 6px; animation: ir 1.2s ease-in-out infinite; }
+  @keyframes ir { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  .error { display: none; max-width: 380px; margin: 1.2rem auto 0; color: #a12a3a; font-size: .9rem; }
+</style>
+</head>
+<body>
+  <div class="caja">
+    <img src="../frontend/img/app/girlfit-512.png" alt="GIRL FIT">
+    <h1>Iniciando GIRL FIT…</h1>
+    <p id="estado">Encendiendo la base de datos y el servidor</p>
+    <div class="barra"><div></div></div>
+    <p class="error" id="error">Está tardando más de lo normal. Cierra esta ventana y vuelve a abrir <b>Iniciar GIRL FIT</b>. Si sigue igual, revisa la carpeta <b>logs</b> del proyecto.</p>
+  </div>
+<script>
+  // Espera a que el servidor responda y entra al sistema. Se prueba cargando una imagen del servidor
+  // (funciona desde un archivo local, a diferencia de fetch).
+  var puerto = (new URLSearchParams(location.search).get('puerto') || '3000').replace(/\D/g, '');
+  var base = 'http://localhost:' + puerto, inicio = Date.now();
+  function probar() {
+    var img = new Image();
+    img.onload = function () { document.getElementById('estado').textContent = 'Listo, entrando…'; location.replace(base + '/login'); };
+    img.onerror = function () {
+      if (Date.now() - inicio > 60000) document.getElementById('error').style.display = 'block';
+      setTimeout(probar, 700);
+    };
+    img.src = base + '/img/favicon.png?t=' + Date.now();
+  }
+  probar();
+</script>
+</body>
+</html>

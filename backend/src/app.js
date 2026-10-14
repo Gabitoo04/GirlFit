@@ -137,6 +137,11 @@ app.use(async (req, res, next) => {
 });
 app.get('/web', (req, res) => res.redirect('/paginaweb/pages/index.html')); // sin marco (navegadores antiguos)
 
+// App instalable (PWA): nombre, ícono y colores; el service worker va en la raíz para cubrir todo el sitio
+const APP = path.join(__dirname, '../../frontend/app');
+app.get('/manifest.webmanifest', (req, res) => res.type('application/manifest+json').sendFile(path.join(APP, 'manifest.webmanifest')));
+app.get('/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('application/javascript').sendFile(path.join(APP, 'sw.js')); });
+
 // Servir archivos estáticos del frontend
 app.use(express.static(VISTAS, { extensions: ['html'] }));
 app.use('/css', express.static(path.join(__dirname, '../../frontend/css')));
