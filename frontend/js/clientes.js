@@ -501,7 +501,7 @@ window.gestionarConsentimiento = async function(id) {
             <div id="cs_apoderado" class="d-none border rounded p-2 mb-2">
               <div class="alert alert-warning py-1 small mb-2">${escaparHTML(texto.texto_menor)}</div>
               <input id="cs_ap_nombre" class="form-control form-control-sm mb-1" placeholder="Nombre completo del padre, madre o tutor" maxlength="150">
-              <div class="row g-1"><div class="col-6"><input id="cs_ap_doc" class="form-control form-control-sm" placeholder="DNI / CE del apoderado" maxlength="12"></div>
+              <div class="row g-1"><div class="col-6"><input id="cs_ap_doc" class="form-control form-control-sm" placeholder="DNI / CE del apoderado" maxlength="12" data-solo="documento"></div>
               <div class="col-6"><select id="cs_ap_par" class="form-select form-select-sm"><option value="">Parentesco...</option>${texto.parentescos.map(p => `<option>${escaparHTML(p)}</option>`).join('')}</select></div></div>
             </div>
             <div class="form-check"><input class="form-check-input" type="checkbox" id="cs_acepta"><label class="form-check-label" for="cs_acepta">La clienta (o su apoderado) <b>autoriza</b> el tratamiento descrito.</label></div>
@@ -546,7 +546,7 @@ window.verificarCorreoCliente = async function(id) {
   const r = await Swal.fire({
     title: 'Verificar correo',
     html: `Enviamos un código de 6 dígitos a <b>${escaparHTML(c.correo)}</b>.<br><small class="text-muted">Pídele a la clienta que lo revise y te lo dicte.</small>`,
-    input: 'text', inputAttributes: { inputmode: 'numeric', maxlength: 6 }, inputPlaceholder: '000000',
+    input: 'text', inputAttributes: { inputmode: 'numeric', maxlength: 6, 'data-solo': 'digitos' }, inputPlaceholder: '000000',
     showCancelButton: true, confirmButtonText: 'Verificar', cancelButtonText: 'Cancelar', showLoaderOnConfirm: true,
     preConfirm: async (codigo) => {
       const res = await fetch(`/api/clientes/${id}/correo/verificar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo: String(codigo || '').trim() }) });

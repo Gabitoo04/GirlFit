@@ -43,12 +43,12 @@
                 <h4 class="text-center fw-bold mb-3" style="color: var(--gf-dark, #434547);">Ingresa el Código</h4>
                 <p class="text-center mb-4 text-muted">Hemos enviado un código de 6 dígitos a tu correo</p>
                 <div class="otp-container d-flex justify-content-center gap-2 mb-3">
-                    <input type="text" class="form-control otp-input text-center" id="otp-1" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
-                    <input type="text" class="form-control otp-input text-center" id="otp-2" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
-                    <input type="text" class="form-control otp-input text-center" id="otp-3" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
-                    <input type="text" class="form-control otp-input text-center" id="otp-4" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
-                    <input type="text" class="form-control otp-input text-center" id="otp-5" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
-                    <input type="text" class="form-control otp-input text-center" id="otp-6" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
+                    <input type="text" class="form-control otp-input text-center" data-solo="digitos" id="otp-1" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
+                    <input type="text" class="form-control otp-input text-center" data-solo="digitos" id="otp-2" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
+                    <input type="text" class="form-control otp-input text-center" data-solo="digitos" id="otp-3" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
+                    <input type="text" class="form-control otp-input text-center" data-solo="digitos" id="otp-4" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
+                    <input type="text" class="form-control otp-input text-center" data-solo="digitos" id="otp-5" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
+                    <input type="text" class="form-control otp-input text-center" data-solo="digitos" id="otp-6" maxlength="1" inputmode="numeric" style="width: 45px; height: 50px; font-size: 1.5rem;">
                 </div>
                 <div id="code-error" class="alert-message mb-3" ></div>
                 <button type="button" class="btn btn-gym w-100 fw-bold" style="background-color: var(--gf-pink, #f192b9); color: white; border: none; padding: 10px;" data-on-click="handleVerificarCodigo">Verificar Código</button>
@@ -74,7 +74,7 @@
         </div>
     </div>
     
-    <script src="/js/common.js?v=20261012"></script>
+    <script src="/js/common.js?v=20261014"></script>
 <script src="/js/auth.js?v=20261010"></script>
 <script src="/js/recuperar.js?v=20261010"></script>
 </body>

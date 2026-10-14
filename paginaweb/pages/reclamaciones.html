@@ -59,9 +59,9 @@
       <div class="row g-3">
         <div class="col-md-6"><label class="form-label" for="r_nombre">Nombre completo</label><input class="form-control" id="r_nombre" required maxlength="150" autocomplete="name"></div>
         <div class="col-4 col-md-2"><label class="form-label" for="r_doc_tipo">Documento</label><select class="form-select" id="r_doc_tipo"><option>DNI</option><option value="CE">C.E.</option><option>Pasaporte</option></select></div>
-        <div class="col-8 col-md-4"><label class="form-label" for="r_documento">Número</label><input class="form-control" id="r_documento" required maxlength="12" inputmode="numeric"></div>
+        <div class="col-8 col-md-4"><label class="form-label" for="r_documento">Número</label><input class="form-control" id="r_documento" required maxlength="8" inputmode="numeric" data-solo="digitos"></div>
         <div class="col-md-6"><label class="form-label" for="r_domicilio">Domicilio</label><input class="form-control" id="r_domicilio" required maxlength="255" autocomplete="street-address"></div>
-        <div class="col-md-3"><label class="form-label" for="r_telefono">Celular</label><input class="form-control" id="r_telefono" maxlength="12" inputmode="tel" placeholder="9XXXXXXXX"></div>
+        <div class="col-md-3"><label class="form-label" for="r_telefono">Celular</label><input class="form-control" id="r_telefono" maxlength="9" inputmode="numeric" data-solo="digitos" placeholder="9XXXXXXXX"></div>
         <div class="col-md-3"><label class="form-label" for="r_correo">Correo</label><input type="email" class="form-control" id="r_correo" required maxlength="150" autocomplete="email"></div>
         <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="r_menor"><label class="form-check-label" for="r_menor">Soy menor de edad</label></div></div>
         <div class="col-md-6 d-none" id="r_bloque_apoderado"><label class="form-label" for="r_apoderado">Nombre del padre, madre o tutor</label><input class="form-control" id="r_apoderado" maxlength="150"></div>
@@ -70,7 +70,7 @@
       <h2>2. Servicio o producto contratado</h2>
       <div class="row g-3">
         <div class="col-md-3"><label class="form-label" for="r_bien">Tipo</label><select class="form-select" id="r_bien"><option>Servicio</option><option>Producto</option></select></div>
-        <div class="col-md-3"><label class="form-label" for="r_monto">Monto reclamado (S/)</label><input class="form-control" id="r_monto" inputmode="decimal" placeholder="Opcional"></div>
+        <div class="col-md-3"><label class="form-label" for="r_monto">Monto reclamado (S/)</label><input class="form-control" id="r_monto" inputmode="decimal" data-solo="decimal" maxlength="10" placeholder="Opcional"></div>
         <div class="col-md-6"><label class="form-label" for="r_bien_desc">Descripción</label><input class="form-control" id="r_bien_desc" required maxlength="255" placeholder="Ej.: Membresía mensual, proteína 1 kg"></div>
       </div>
 
@@ -141,7 +141,7 @@
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
-<script src="../js/script.js?v=20261012c"></script>
-<script src="../js/legal.js?v=20261012"></script>
+<script src="../js/script.js?v=20261014"></script>
+<script src="../js/legal.js?v=20261014"></script>
 </body>
 </html>

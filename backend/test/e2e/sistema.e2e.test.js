@@ -137,6 +137,13 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     await page.waitForSelector('#sede_latitud', { visible: true }); await nav.esperar(300);
     assert.equal(await escribir('#sede_latitud', '-12.12345678e'), '-12.123456');
     assert.equal(await escribir('#sede_orden', '-7.5'), '75');
+    // Campos de texto que solo aceptan ciertos caracteres (data-solo): RUC, teléfono y DNI/CE del apoderado
+    await page.goto(e.base + '/configuracion', { waitUntil: 'networkidle2' });
+    assert.equal(await escribir('#emp_ruc', 'aB-20e5.1+2'), '20512', 'RUC: solo dígitos');
+    assert.equal(await escribir('#emp_tel', '+51 9a8b7-6e5'), '+51 987-65', 'teléfono: números, espacios, guion y +');
+    await page.goto(e.base + '/inscripcion', { waitUntil: 'networkidle2' });
+    await page.$eval('#bloque-apoderado', x => x.classList.remove('d-none'));
+    assert.equal(await escribir('#apoderado_documento', 'ab-12.3 4c'), 'AB1234C', 'documento: letras y números en mayúsculas');
     assert.deepEqual(page.erroresJS, []);
     await page.cerrar();
   });

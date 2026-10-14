@@ -110,4 +110,21 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     assert.deepEqual(staff.erroresJS, []);
     await staff.cerrar();
   });
+
+  it('Libro de Reclamaciones: DNI, celular y monto solo aceptan lo que corresponde', async () => {
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/reclamaciones.html', { waitUntil: 'networkidle2' });
+    const escribir = async (id, texto) => {
+      await page.$eval(id, x => { x.value = ''; x.focus(); });
+      await page.keyboard.type(texto);
+      return page.$eval(id, x => x.value);
+    };
+    assert.equal(await escribir('#r_documento', 'a1-2e3.45678+9'), '12345678', 'DNI: solo 8 dígitos');
+    assert.equal(await escribir('#r_telefono', '9a8-7e6 5432+1'), '987654321', 'celular: solo 9 dígitos');
+    assert.equal(await escribir('#r_monto', '-1e2,5.678'), '125.67', 'monto: sin signos ni e, 2 decimales');
+    await page.select('#r_doc_tipo', 'CE');
+    assert.equal(await escribir('#r_documento', 'ce-00 12x'), 'CE0012X', 'carné de extranjería: letras y números');
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
 });
