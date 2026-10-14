@@ -1,20 +1,12 @@
 ﻿# =============================================
-# GIRL FIT - Cerrar el sistema de forma segura (ícono "Cerrar GIRL FIT")
+# GIRL FIT - Apagar todo (emergencia)
 # =============================================
-# Primero detiene el servidor (ya no llegan cambios) y luego apaga MySQL con "mysqladmin shutdown":
-# MySQL guarda todo y se cierra solo. Nunca se fuerza el cierre de MySQL (eso daña la base de datos).
+# Normalmente no hace falta: al cerrar la ventana de GIRL FIT se apaga solo. Úsalo si quedó algo
+# encendido (por ejemplo, si se cerró la sesión de Windows con la app abierta): detiene el servidor
+# (también un "npm run dev") y apaga MySQL de forma segura.
 . (Join-Path $PSScriptRoot 'comun.ps1')
 Add-Type -AssemblyName PresentationFramework
-
-$servidor = @(ProcesosServidor)
-foreach ($p in $servidor) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue; Registrar "Servidor detenido (proceso $($p.ProcessId))." }
-Remove-Item $PidFile -ErrorAction SilentlyContinue
-
-$mensaje = 'GIRL FIT se cerró correctamente. Ya puedes apagar la computadora.'
-if (MySqlEncendido) {
-  & "$MySqlBin\mysqladmin.exe" -u root shutdown 2>$null | Out-Null
-  for ($i = 0; $i -lt 40 -and (MySqlEncendido); $i++) { Start-Sleep -Milliseconds 500 }
-  if (MySqlEncendido) { $mensaje = 'El servidor se cerró, pero MySQL sigue encendido. Espera unos segundos y vuelve a intentar.'; Registrar 'AVISO: MySQL no se apagó.' }
-  else { Registrar 'MySQL apagado de forma segura.' }
-}
+DetenerServidor
+$ok = ApagarMySql
+$mensaje = if ($ok) { 'GIRL FIT se apagó correctamente. Ya puedes apagar la computadora.' } else { 'El servidor se detuvo, pero MySQL sigue encendido. Espera unos segundos y vuelve a intentar.' }
 [System.Windows.MessageBox]::Show($mensaje, 'GIRL FIT', 'OK', 'Information') | Out-Null

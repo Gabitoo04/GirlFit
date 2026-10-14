@@ -1,23 +1,22 @@
 ﻿# =============================================
-# GIRL FIT - Crear los íconos "Iniciar GIRL FIT" y "Cerrar GIRL FIT"
+# GIRL FIT - Crear el ícono "GIRL FIT" (escritorio y menú Inicio)
 # =============================================
-# En el escritorio y en el menú Inicio. Se puede volver a ejecutar sin problema (los reemplaza).
-# Uso: clic derecho -> "Ejecutar con PowerShell", o en una terminal: powershell -ExecutionPolicy Bypass -File crear-accesos.ps1
+# Un solo ícono: abre el sistema y, al cerrar la ventana, lo apaga todo de forma segura.
+# Se puede volver a ejecutar sin problema (reemplaza el ícono y quita los antiguos "Iniciar/Cerrar").
+# Uso: clic derecho -> "Ejecutar con PowerShell", o: powershell -ExecutionPolicy Bypass -File crear-accesos.ps1
 $aqui = $PSScriptRoot
 $icono = Join-Path (Split-Path -Parent $aqui) 'frontend\img\app\girlfit.ico'
 $shell = New-Object -ComObject WScript.Shell
 $destinos = @([Environment]::GetFolderPath('Desktop'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'GIRL FIT'))
 New-Item -ItemType Directory -Force -Path $destinos[1] | Out-Null
 foreach ($carpeta in $destinos) {
-  foreach ($par in @(@('Iniciar GIRL FIT', 'iniciar.vbs', 'Abre el sistema GIRL FIT (enciende la base de datos y el servidor)'),
-                     @('Cerrar GIRL FIT', 'cerrar.vbs', 'Cierra GIRL FIT y apaga la base de datos de forma segura'))) {
-    $acceso = $shell.CreateShortcut((Join-Path $carpeta ($par[0] + '.lnk')))
-    $acceso.TargetPath = "$env:WINDIR\System32\wscript.exe"
-    $acceso.Arguments = '"' + (Join-Path $aqui $par[1]) + '"'
-    $acceso.WorkingDirectory = $aqui
-    $acceso.IconLocation = "$icono,0"
-    $acceso.Description = $par[2]
-    $acceso.Save()
-  }
+  Remove-Item (Join-Path $carpeta 'Iniciar GIRL FIT.lnk'), (Join-Path $carpeta 'Cerrar GIRL FIT.lnk') -ErrorAction SilentlyContinue
+  $acceso = $shell.CreateShortcut((Join-Path $carpeta 'GIRL FIT.lnk'))
+  $acceso.TargetPath = "$env:WINDIR\System32\wscript.exe"
+  $acceso.Arguments = '"' + (Join-Path $aqui 'iniciar.vbs') + '"'
+  $acceso.WorkingDirectory = $aqui
+  $acceso.IconLocation = "$icono,0"
+  $acceso.Description = 'Abre GIRL FIT. Al cerrar la ventana, se apaga todo de forma segura.'
+  $acceso.Save()
 }
-Write-Host "Listo: íconos creados en el escritorio y en el menú Inicio (carpeta GIRL FIT)."
+Write-Host 'Listo: ícono "GIRL FIT" en el escritorio y en el menú Inicio.'

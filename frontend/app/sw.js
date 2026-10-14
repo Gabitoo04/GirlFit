@@ -10,7 +10,7 @@ body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:c
 h1{color:#8A2F57;font-size:1.4rem;margin:.8rem 0 .5rem}p{color:#5B5B5B;line-height:1.5;margin:.4rem 0}
 button{margin-top:1.2rem;background:#AD5577;color:#fff;border:0;border-radius:30px;padding:.7rem 1.6rem;font-weight:700;font-size:.95rem;cursor:pointer}
 </style></head><body><div class="caja"><div style="font-size:2.6rem">💪</div><h1>GIRL FIT no está encendido</h1>
-<p>Abre el ícono <b>Iniciar GIRL FIT</b> del escritorio: enciende la base de datos y el servidor.</p>
+<p>Abre el ícono <b>GIRL FIT</b> del escritorio: enciende la base de datos y el servidor.</p>
 <p>Si ya lo abriste, espera unos segundos.</p><button id="reintentar">Reintentar</button></div>
 <script>document.getElementById('reintentar').onclick=function(){location.reload()};setTimeout(function(){location.reload()},5000)</script>
 </body></html>`;
