@@ -1,6 +1,9 @@
 document.addEventListener('DOMContentLoaded', function () {
 
   /* ============ CARGAR CONFIGURACIÓN WEB (REDES) ============ */
+  // Todas las secciones se dibujan con funciones: se vuelven a llamar cuando el sistema avisa un cambio
+  // (tiempo real, ver el final de este bloque)
+  function cargarContacto() {
   fetch('/api/config_web').then(r => r.json()).then(cfg => {
     if(cfg.whatsapp) {
       const wa = document.getElementById('web-wa');
@@ -31,6 +34,8 @@ document.addEventListener('DOMContentLoaded', function () {
       if(fb) { fb.href = cfg.facebook; fb.target = "_blank"; }
     }
   }).catch(e => console.log('Error cargando redes sociales.'));
+  }
+  cargarContacto();
 
 
   // Espacios, entrenadoras y sedes se administran en el sistema (módulos Espacios, Entrenadoras y Sedes).
@@ -99,8 +104,9 @@ document.addEventListener('DOMContentLoaded', function () {
     if (img.complete && img.naturalWidth) aplicar(); else img.addEventListener('load', aplicar, { once: true });
   }
   const entrenadorasGrid = document.getElementById('entrenadorasGrid');
-  if (entrenadorasGrid) {
-    let equipo = [];
+  let equipo = [];
+  function cargarEntrenadoras() {
+    if (!entrenadorasGrid) return;
     fetch('/api/publico/entrenadoras').then(function (r) { return r.json(); }).then(function (lista) {
       if (!Array.isArray(lista) || !lista.length) { entrenadorasGrid.innerHTML = '<p class="text-center text-muted">Pronto presentaremos a nuestro equipo.</p>'; return; }
       equipo = lista;
@@ -117,7 +123,9 @@ document.addEventListener('DOMContentLoaded', function () {
       }).join('');
       entrenadorasGrid.querySelectorAll('.trainer-photo img').forEach(marcarRecorte);
     }).catch(function () { entrenadorasGrid.innerHTML = '<p class="text-center text-muted">No se pudo cargar el equipo.</p>'; });
-
+  }
+  cargarEntrenadoras();
+  if (entrenadorasGrid) {
     // Ventana con la información (una sola, se llena según la entrenadora elegida)
     document.body.insertAdjacentHTML('beforeend', `
       <div class="modal fade" id="modalEntrenadora" tabindex="-1" aria-labelledby="modalEntrenadoraNombre" aria-hidden="true">
@@ -217,10 +225,13 @@ document.addEventListener('DOMContentLoaded', function () {
   const espaciosFilas = document.getElementById('espaciosFilas');
   const inicioEspacios = document.getElementById('inicioEspacios');
   const inicioFoto = document.getElementById('inicioFoto');
+  // areas: null = todo; si no, solo lo que cambió ('espacios' y/o 'portada')
+  function cargarEspaciosYPortada(areas) {
+  const toca = function (a) { return !areas || areas.indexOf(a) >= 0; };
   const espaciosPromesa = (espaciosFilas || inicioEspacios || inicioFoto)
     ? fetch('/api/publico/espacios').then(function (r) { return r.json(); }).then(function (l) { return Array.isArray(l) ? l : []; })
     : Promise.resolve([]);
-  espaciosPromesa.then(function (lista) {
+  if (toca('espacios')) espaciosPromesa.then(function (lista) {
     if (espaciosFilas) pintarFilasEspacios(espaciosFilas, lista);
     const conFotos = lista.filter(function (e) { return e.fotos && e.fotos.length; });
     if (inicioEspacios) pintarEspacios(inicioEspacios, conFotos.concat(lista.filter(function (e) { return conFotos.indexOf(e) < 0; })).slice(0, 3), 'col-md-4');
@@ -231,13 +242,15 @@ document.addEventListener('DOMContentLoaded', function () {
   // Inicio: videos elegidos en el sistema (Gestión de Tienda → Video del inicio), uno tras otro y con
   // botón de pausa. Sin videos (o si fallan) se ve la portada de Espacios o el logo.
   // Con "reducir movimiento" el video no arranca solo: queda en pausa y se reproduce con el botón.
-  if (inicioFoto) {
+  if (inicioFoto && toca('portada')) {
     Promise.all([
       espaciosPromesa.catch(function () { return []; }),
       fetch('/api/config_web').then(function (r) { return r.json(); }).catch(function () { return {}; }),
       fetch('/api/publico/carrusel').then(function (r) { return r.json(); }).catch(function () { return []; })
     ]).then(function (r) { portadaInicio(r[0], Array.isArray(r[1].videos_inicio) ? r[1].videos_inicio : [], Array.isArray(r[2]) ? r[2] : []); });
   }
+  }
+  cargarEspaciosYPortada(null);
   // Carrusel de la portada: avanza solo y despacio (5,5 s), se pausa con el mouse encima, con flechas y
   // puntos. Con "reducir movimiento" no avanza solo (se cambia con las flechas).
   // items: { src, etiqueta, titulo, texto, boton_texto, boton_destino, producto }
@@ -256,6 +269,9 @@ document.addEventListener('DOMContentLoaded', function () {
     return `<div class="carousel-item${i === 0 ? ' active' : ''}${d.titulo ? ' con-texto' : ''}${d.producto ? ' con-producto' : ''}">${fondo}${d.etiqueta ? `<span class="carrusel-nombre">${esc(d.etiqueta)}</span>` : ''}${texto}</div>`;
   }
   function carruselInicio(items) {
+    // Al redibujar (cambio en tiempo real) se libera el carrusel anterior
+    const previo = document.getElementById('carruselInicio');
+    if (previo && window.bootstrap) { const c = window.bootstrap.Carousel.getInstance(previo); if (c) c.dispose(); }
     const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const varios = items.length > 1;
     inicioFoto.innerHTML = `
@@ -316,17 +332,20 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // Inicio: cifras reales del sistema (sedes y entrenadoras activas)
+  function cargarCifras() {
   [['cifraSedes', '/api/publico/sedes'], ['cifraEntrenadoras', '/api/publico/entrenadoras']].forEach(function (c) {
     const el = document.getElementById(c[0]);
     if (!el) return;
     fetch(c[1]).then(function (r) { return r.json(); }).then(function (l) {
       if (!Array.isArray(l)) return;
-      if (!l.length) { el.parentElement.remove(); return; } // "0 entrenadoras" no suma: se oculta
+      el.parentElement.classList.toggle('d-none', !l.length); // "0 entrenadoras" no suma: se oculta
       el.textContent = l.length;
       const texto = el.nextElementSibling; // "1 sede" / "3 sedes"
       if (l.length === 1 && texto && texto.dataset.singular) texto.textContent = texto.dataset.singular;
     }).catch(function () {});
   });
+  }
+  cargarCifras();
 
   /* ============ RENDER: Locales + mapa GPS ============ */
   function urlGoogleMaps(l) {
@@ -337,7 +356,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
   const localesGrid = document.getElementById('localesGrid');
   const mapContainer = document.getElementById('localesMap');
-  if (localesGrid || mapContainer) {
+  let mapa = null;
+  function cargarLocales() {
+    if (!localesGrid && !mapContainer) return;
     fetch('/api/publico/sedes').then(function (r) { return r.json(); }).then(function (sedes) {
       const locales = (Array.isArray(sedes) ? sedes : []).map(function (x) {
         return { nombre: esc(x.nombre), direccion: esc(x.direccion), horario: esc(x.horario || ''), telefono: esc(x.telefono || ''), lat: x.latitud, lng: x.longitud };
@@ -345,6 +366,7 @@ document.addEventListener('DOMContentLoaded', function () {
       pintarLocales(locales);
     }).catch(function () { if (localesGrid) localesGrid.innerHTML = '<p class="text-center text-muted">No se pudieron cargar las sedes.</p>'; });
   }
+  cargarLocales();
 
   function pintarLocales(locales) {
   if (localesGrid) {
@@ -367,12 +389,13 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   const conMapa = locales.filter(function (l) { return l.lat !== null && l.lat !== undefined; });
+  if (mapa) { mapa.remove(); mapa = null; } // al redibujar, el mapa anterior se reemplaza
   if (mapContainer && typeof L !== 'undefined' && conMapa.length) {
     locales = conMapa;
     const centroLat = locales.reduce(function (acc, l) { return acc + l.lat; }, 0) / locales.length;
     const centroLng = locales.reduce(function (acc, l) { return acc + l.lng; }, 0) / locales.length;
 
-    const mapa = L.map('localesMap', { scrollWheelZoom: false }).setView([centroLat, centroLng], 12);
+    mapa = L.map('localesMap', { scrollWheelZoom: false }).setView([centroLat, centroLng], 12);
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
@@ -398,6 +421,37 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
   }
+
+  /* ============ TIEMPO REAL: los cambios del sistema aparecen sin recargar ============ */
+  // El servidor avisa qué áreas cambiaron (backend/src/sockets/web.js) y aquí se redibujan solo esas.
+  // Planes y productos los dibuja compras.js, y los textos legales legal.js: se les avisa con el evento
+  // "gf:actualizado". Si la conexión se corta (servidor reiniciado), al volver se actualiza todo.
+  const TODAS = ['contacto', 'entrenadoras', 'espacios', 'portada', 'sedes', 'planes', 'productos', 'legal'];
+  function actualizar(areas) {
+    const toca = function (a) { return areas.indexOf(a) >= 0; };
+    if (toca('contacto')) cargarContacto();
+    if (toca('entrenadoras') || toca('sedes')) cargarEntrenadoras();
+    if (toca('espacios') || toca('portada')) cargarEspaciosYPortada(areas);
+    if (toca('sedes')) cargarLocales();
+    if (toca('sedes') || toca('entrenadoras')) cargarCifras();
+    document.dispatchEvent(new CustomEvent('gf:actualizado', { detail: { areas: areas } }));
+  }
+  window.GF_actualizar = actualizar;
+  (function conectarTiempoReal() {
+    const iniciar = function () {
+      if (!window.io) return;
+      const socket = window.io('/web', { transports: ['websocket', 'polling'] });
+      let seCorto = false;
+      socket.on('actualizado', function (d) { actualizar(Array.isArray(d && d.areas) ? d.areas : TODAS); });
+      socket.on('disconnect', function () { seCorto = true; });
+      socket.on('connect', function () { if (seCorto) { seCorto = false; actualizar(TODAS); } });
+    };
+    if (window.io) return iniciar();
+    const s = document.createElement('script'); // cliente de socket.io: lo sirve el mismo servidor
+    s.src = '/socket.io/socket.io.js';
+    s.onload = iniciar;
+    document.head.appendChild(s);
+  })();
 
   /* ============ Cerrar el menú móvil al hacer clic en un link ============ */
   document.querySelectorAll('.nav-gf .nav-link').forEach(function (link) {

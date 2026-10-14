@@ -74,7 +74,8 @@
   async function cargarPlanes() {
     const grid = document.getElementById('planesGrid');
     if (!grid) return;
-    grid.innerHTML = '<div class="text-center text-muted py-5">Cargando membresías...</div>';
+    if (!grid.dataset.cargado) grid.innerHTML = '<div class="text-center text-muted py-5">Cargando membresías...</div>';
+    grid.dataset.cargado = '1';
     try {
       _planes = await api('/api/publico/planes');
       if (!_planes.length) { grid.innerHTML = '<div class="text-center text-muted py-5">Pronto publicaremos nuestras membresías.</div>'; return; }
@@ -203,7 +204,8 @@
   async function cargarTienda() {
     const grid = document.getElementById('productosGrid');
     if (!grid) return;
-    grid.innerHTML = '<div class="text-center text-muted py-5">Cargando productos...</div>';
+    if (!grid.dataset.cargado) grid.innerHTML = '<div class="text-center text-muted py-5">Cargando productos...</div>';
+    grid.dataset.cargado = '1';
     try {
       _productos = await api('/api/publico/productos');
       // Quitar del carrito lo que ya no está disponible y ajustar cantidades al stock
@@ -330,4 +332,10 @@
     if (accion) accion(b.dataset.id !== undefined ? Number(b.dataset.id) : undefined);
   });
   document.addEventListener('DOMContentLoaded', () => { cargarPlanes(); cargarTienda(); pintarBotonCarrito(); });
+  // Tiempo real (script.js): el sistema cambió planes o productos (precio, oferta, stock)
+  document.addEventListener('gf:actualizado', (e) => {
+    const areas = (e.detail && e.detail.areas) || [];
+    if (areas.includes('planes')) cargarPlanes();
+    if (areas.includes('productos')) cargarTienda();
+  });
 })();

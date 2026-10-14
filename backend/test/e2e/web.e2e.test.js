@@ -127,4 +127,33 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     assert.deepEqual(page.erroresJS, []);
     await page.cerrar();
   });
+
+  it('tiempo real: lo que cambia el administrador aparece en la web abierta sin recargar', async () => {
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/membresias.html', { waitUntil: 'networkidle2' });
+    await page.waitForSelector('#planesGrid .plan-card');
+    await page.waitForFunction(() => window.io && document.querySelector('script[src="/socket.io/socket.io.js"]'), { timeout: 8000 });
+    await nav.esperar(800); // conexión del WebSocket
+    await page.evaluate(() => { window.__sinRecargar = true; });
+    const [[plan]] = await e.ctx.pool.query("SELECT id, nombre, precio, duracion_dias, beneficios FROM membresias WHERE estado = 'Activo' ORDER BY id LIMIT 1");
+    const nuevo = Number(plan.precio) + 7;
+    try {
+      const r = await admin.put(`/api/catalogo/${plan.id}`, { nombre: plan.nombre, precio: nuevo, duracion_dias: plan.duracion_dias, beneficios: plan.beneficios, estado: 'Activo' });
+      assert.equal(r.status, 200, JSON.stringify(r.datos));
+      await page.waitForFunction((n) => [...document.querySelectorAll('#planesGrid .plan-price')].some(x => x.textContent.includes(n)), { timeout: 8000 }, nuevo.toFixed(2));
+      assert.equal(await page.evaluate(() => window.__sinRecargar), true, 'la página no se recargó');
+    } finally {
+      await e.ctx.pool.query('UPDATE membresias SET precio = ? WHERE id = ?', [plan.precio, plan.id]);
+    }
+    // Una sede nueva aparece en Locales mientras la página está abierta
+    await page.goto(e.base + '/paginaweb/pages/locales.html', { waitUntil: 'networkidle2' });
+    await page.waitForFunction(() => window.io, { timeout: 8000 }); await nav.esperar(800);
+    await page.evaluate(() => { window.__sinRecargar = true; });
+    const sede = await admin.post('/api/sedes', { nombre: 'Sede Tiempo Real', direccion: 'Av. En Vivo 123', latitud: -12.05, longitud: -77.04 });
+    assert.equal(sede.status, 201);
+    await page.waitForFunction(() => [...document.querySelectorAll('#localesGrid h5')].some(x => x.innerText === 'Sede Tiempo Real'), { timeout: 8000 });
+    assert.equal(await page.evaluate(() => window.__sinRecargar), true, 'la página no se recargó');
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
 });
