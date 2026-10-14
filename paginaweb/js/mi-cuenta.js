@@ -2,6 +2,7 @@
 // GIRL FIT - Mi cuenta (clientas): membresía, rutina, asistencias y pagos
 // =============================================
 // Ingreso: DNI + celular o correo -> código de 6 dígitos al correo -> panel. La sesión dura 2 horas.
+// Un apoderado entra con SU documento y ve a los menores a su cargo (y su propia cuenta, si también es socia).
 (function () {
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,7 +20,7 @@
   const ocupado = (boton, si, texto) => { boton.disabled = si; if (texto) boton.textContent = texto; };
 
   // ---------- Ingreso en dos pasos ----------
-  let dniActual = '';
+  let dniActual = '', contactoActual = '';
   $('mcFormCodigo').addEventListener('submit', async (e) => {
     e.preventDefault();
     mensaje('mcMensaje1', '');
@@ -28,6 +29,7 @@
     try {
       const r = await api('/api/publico/mi-cuenta/codigo', { documento: $('mcDni').value, contacto: $('mcContacto').value });
       dniActual = $('mcDni').value.trim();
+      contactoActual = $('mcContacto').value.trim();
       $('mcCorreo').textContent = r.correo;
       $('mcVence').textContent = r.vence_minutos || 15;
       $('mcPaso1').classList.add('d-none');
@@ -45,7 +47,7 @@
     const boton = $('mcEntrar');
     ocupado(boton, true, 'Entrando…');
     try {
-      pintar(await api('/api/publico/mi-cuenta/ingresar', { documento: dniActual, codigo: $('mcCodigo').value }));
+      pintar(await api('/api/publico/mi-cuenta/ingresar', { documento: dniActual, contacto: contactoActual, codigo: $('mcCodigo').value }));
     } catch (err) {
       mensaje('mcMensaje2', err.message);
     } finally { ocupado(boton, false, 'Entrar'); }
@@ -66,7 +68,13 @@
   function pintar(d) {
     $('mcIngreso').classList.add('d-none');
     $('mcPanel').classList.remove('d-none');
+    const cuenta = (d.cuentas || []).find(x => x.id === d.id);
+    $('mcSaludo').textContent = cuenta && cuenta.menor ? 'Cuenta de ' : '¡Hola, ';
     $('mcNombre').textContent = d.nombre.split(' ')[0];
+    $('mcCierre').textContent = cuenta && cuenta.menor ? '' : '!';
+    // Varias cuentas (apoderado): botones para pasar de una a otra
+    $('mcCuentas').classList.toggle('d-none', !(d.cuentas && d.cuentas.length > 1));
+    $('mcCuentas').innerHTML = (d.cuentas || []).map(x => `<button type="button" class="mc-cuenta${x.id === d.id ? ' activa' : ''}" data-id="${x.id}"><i class="bi ${x.menor ? 'bi-emoji-smile' : 'bi-person'}"></i> ${esc(x.nombre.split(' ')[0])}</button>`).join('');
 
     const m = d.membresia;
     $('mcMembresia').innerHTML = !m
@@ -103,13 +111,20 @@
       : `<ul class="mc-lista">${d.pagos.map(p => `<li><span>${fecha(p.fecha)} · ${esc(p.concepto)}<small>${esc(p.metodo_pago)}${p.comprobante ? ' · ' + esc(p.comprobante) : ''}</small></span>
           <strong class="${p.estado === 'Cancelado' ? 'anulado' : ''}">${soles(p.monto)}${p.estado === 'Cancelado' ? ' (anulado)' : ''}</strong></li>`).join('')}</ul>`;
 
-    $('mcDatos').innerHTML = `<p><i class="bi bi-envelope"></i> ${esc(d.correo || '-')}</p><p><i class="bi bi-phone"></i> ${esc(d.celular || '-')}</p>
-      <p><i class="bi bi-person-bounding-box"></i> Ingreso con rostro/huella: <strong>${d.biometria ? 'autorizado' : 'no autorizado'}</strong></p>
+    const ap = d.apoderado;
+    $('mcDatos').innerHTML = (ap ? `<p><i class="bi bi-people"></i> Apoderado: <strong>${esc(ap.nombre)}</strong> (${esc((ap.parentesco || '').toLowerCase())})</p>
+      <p><i class="bi bi-envelope"></i> ${esc(ap.correo || '-')}</p>
+      <p><i class="bi bi-camera"></i> Aviso con foto en cada ingreso: <strong>${ap.aviso_ingreso ? 'activado' : 'no activado'}</strong></p>`
+      : `<p><i class="bi bi-envelope"></i> ${esc(d.correo || '-')}</p><p><i class="bi bi-phone"></i> ${esc(d.celular || '-')}</p>`) +
+      `<p><i class="bi bi-person-bounding-box"></i> Ingreso con rostro/huella: <strong>${d.biometria ? 'autorizado' : 'no autorizado'}</strong></p>
       <p class="mc-sub">¿Algún dato está mal? Acércate a recepción para corregirlo.</p>`;
   }
 
+  let actual = null;
+  const cargar = (id) => api('/api/publico/mi-cuenta' + (id ? '?cliente=' + encodeURIComponent(id) : '')).then((d) => { actual = d.id; pintar(d); });
+  $('mcCuentas').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) cargar(b.dataset.id).catch(() => {}); });
   // Si ya había ingresado (la sesión dura 2 horas), se muestra el panel directo
-  api('/api/publico/mi-cuenta').then(pintar).catch(() => {});
+  cargar().catch(() => {});
   // Tiempo real (script.js): un pago o renovación desde el sistema actualiza el panel abierto
-  document.addEventListener('gf:actualizado', () => { if (!$('mcPanel').classList.contains('d-none')) api('/api/publico/mi-cuenta').then(pintar).catch(() => {}); });
+  document.addEventListener('gf:actualizado', () => { if (!$('mcPanel').classList.contains('d-none')) cargar(actual).catch(() => {}); });
 })();

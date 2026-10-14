@@ -8,7 +8,7 @@
 <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
 <link rel="stylesheet" href="../style/styles.css?v=20261013">
-<link rel="stylesheet" href="../style/mi-cuenta.css?v=20261014">
+<link rel="stylesheet" href="../style/mi-cuenta.css?v=20261014b">
 </head>
 <body>
 
@@ -52,9 +52,10 @@
       <div id="mcPaso1">
         <h2>Ingresa a tu cuenta</h2>
         <p>Escribe tu DNI y el celular o correo que registraste en el gimnasio. Te enviaremos un código a tu correo.</p>
+        <p class="mc-nota"><i class="bi bi-people"></i> ¿Eres madre, padre o tutor de un menor inscrito? Usa <strong>tu</strong> DNI y el correo o celular que diste en su inscripción.</p>
         <form id="mcFormCodigo" novalidate>
-          <label class="form-label" for="mcDni">DNI</label>
-          <input id="mcDni" class="form-control mb-3" inputmode="numeric" maxlength="8" data-solo="digitos" autocomplete="off" required>
+          <label class="form-label" for="mcDni">DNI o carné de extranjería</label>
+          <input id="mcDni" class="form-control mb-3" maxlength="12" data-solo="documento" autocomplete="off" required>
           <label class="form-label" for="mcContacto">Celular o correo</label>
           <input id="mcContacto" class="form-control" maxlength="100" autocomplete="email" required>
           <button id="mcEnviar" type="submit" class="btn-inscribete">Enviarme el código</button>
@@ -80,16 +81,17 @@
 
     <div id="mcPanel" class="d-none">
       <div class="mc-hola">
-        <h2>¡Hola, <span id="mcNombre"></span>!</h2>
+        <h2><span id="mcSaludo">¡Hola, </span><span id="mcNombre"></span><span id="mcCierre">!</span></h2>
         <button id="mcSalir" type="button" class="mc-salir"><i class="bi bi-box-arrow-right me-1"></i>Salir</button>
       </div>
+      <div id="mcCuentas" class="mc-cuentas d-none"></div>
       <div class="row g-4">
-        <div class="col-lg-7"><div class="mc-tarjeta"><h4><i class="bi bi-gem"></i>Mi membresía</h4><div id="mcMembresia"></div></div></div>
-        <div class="col-lg-5"><div class="mc-tarjeta"><h4><i class="bi bi-person-vcard"></i>Mis datos</h4><div id="mcDatos"></div></div></div>
-        <div class="col-12"><div class="mc-tarjeta"><h4><i class="bi bi-clipboard2-pulse"></i>Mi rutina</h4><div id="mcRutina"></div></div></div>
-        <div class="col-lg-5"><div class="mc-tarjeta"><h4><i class="bi bi-calendar-check"></i>Mis asistencias</h4>
+        <div class="col-lg-7"><div class="mc-tarjeta"><h4><i class="bi bi-gem"></i>Membresía</h4><div id="mcMembresia"></div></div></div>
+        <div class="col-lg-5"><div class="mc-tarjeta"><h4><i class="bi bi-person-vcard"></i>Datos</h4><div id="mcDatos"></div></div></div>
+        <div class="col-12"><div class="mc-tarjeta"><h4><i class="bi bi-clipboard2-pulse"></i>Rutina</h4><div id="mcRutina"></div></div></div>
+        <div class="col-lg-5"><div class="mc-tarjeta"><h4><i class="bi bi-calendar-check"></i>Asistencias</h4>
           <p class="mc-sub"><span id="mcAsistMes" class="mc-numero"></span> ingresos este mes</p><div id="mcAsistencias"></div></div></div>
-        <div class="col-lg-7"><div class="mc-tarjeta"><h4><i class="bi bi-receipt"></i>Mis pagos</h4><div id="mcPagos"></div></div></div>
+        <div class="col-lg-7"><div class="mc-tarjeta"><h4><i class="bi bi-receipt"></i>Pagos</h4><div id="mcPagos"></div></div></div>
       </div>
     </div>
 
@@ -141,6 +143,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
 <script src="../js/script.js?v=20261014b"></script>
-<script src="../js/mi-cuenta.js?v=20261014"></script>
+<script src="../js/mi-cuenta.js?v=20261014b"></script>
 </body>
 </html>

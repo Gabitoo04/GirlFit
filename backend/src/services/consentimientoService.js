@@ -52,7 +52,7 @@ function validarDatos(datos = {}, documentoClienta = null) {
 function validarEdadYApoderado(datos = {}, documentoClienta = null) {
   const { fecha, edad } = validarNacimiento(datos.fecha_nacimiento);
   const esMenor = edad < MAYORIA_EDAD;
-  let apoderado = { nombre: null, documento: null, parentesco: null };
+  let apoderado = { nombre: null, documento: null, parentesco: null, correo: null, telefono: null, aviso: false };
   if (esMenor) {
     const nombre = String(datos.apoderado_nombre || '').trim().replace(/\s+/g, ' ');
     const documento = String(datos.apoderado_documento || '').trim();
@@ -62,7 +62,13 @@ function validarEdadYApoderado(datos = {}, documentoClienta = null) {
     if (!/^[A-Za-z0-9]{8,12}$/.test(documento)) throw new AppError('Indica el DNI o carné de extranjería del padre, madre o tutor.');
     if (documentoClienta && documento === String(documentoClienta).trim()) throw new AppError('El documento del apoderado no puede ser el de la menor.');
     if (!PARENTESCOS.includes(parentesco)) throw new AppError('Indica el parentesco del apoderado (Madre, Padre o Tutor legal).');
-    apoderado = { nombre: nombre.slice(0, 150), documento, parentesco };
+    // Contacto del apoderado: entra a "Mi cuenta" con él y, si autoriza, recibe un aviso con foto cada vez que el menor ingresa
+    const validar = require('../utils/validar');
+    const correo = validar.correo(datos.apoderado_correo, { campo: 'El correo del apoderado' });
+    const telefono = validar.celular(datos.apoderado_telefono, { campo: 'El celular del apoderado' });
+    const aviso = datos.aviso_ingreso_apoderado === true || datos.aviso_ingreso_apoderado === 'true';
+    if (aviso && !correo) throw new AppError('Para enviar el aviso de cada ingreso, indica el correo del apoderado.');
+    apoderado = { nombre: nombre.slice(0, 150), documento, parentesco, correo, telefono, aviso };
   }
   return { fecha_nacimiento: fecha, edad, esMenor, apoderado };
 }

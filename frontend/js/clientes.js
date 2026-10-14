@@ -72,6 +72,9 @@ function pintarClientes(data) {
                   <td class="text-center">${badgeHuella}</td>
                 <td class="text-center">${badgeConsentimiento}</td>
                 <td style="white-space: nowrap;">
+                    ${edad !== null && edad < MAYORIA_EDAD ? `<button class="btn btn-sm ${c.apoderado_correo ? 'btn-outline-info' : 'btn-warning'} me-1" data-on-click="gestionarApoderado" data-args="${accionArgs(c.id)}" title="${c.apoderado_correo ? 'Apoderado' + (c.aviso_ingreso_apoderado ? ' (aviso con foto activado)' : '') : 'Falta el correo del apoderado'}">
+                        <i class="fas fa-child"></i>
+                    </button>` : ''}
                     <button class="btn btn-sm btn-outline-dark me-1" data-on-click="gestionarConsentimiento" data-args="${accionArgs(c.id)}" title="Autorización de datos biométricos">
                         <i class="fas fa-user-shield"></i>
                     </button>
@@ -446,6 +449,47 @@ function tieneConsentimiento(id) {
     }).then(r => { if (r.isConfirmed) gestionarConsentimiento(id); });
     return false;
 }
+
+// Apoderado de un menor: datos, correo para "Mi cuenta" y aviso con foto en cada ingreso
+window.gestionarApoderado = async function(id) {
+    const c = (window._clientesData || []).find(x => x.id === id);
+    if (!c) return;
+    const v = (x) => escaparHTML(x || '');
+    const r = await Swal.fire({
+        title: 'Apoderado de ' + escaparHTML(c.nombre.split(' ')[0]),
+        html: `<div class="text-start small">
+            <label class="form-label fw-bold mb-1" for="ap_nombre">Nombre completo del padre, madre o tutor</label>
+            <input id="ap_nombre" class="form-control form-control-sm mb-2" maxlength="150" value="${v(c.apoderado_nombre)}">
+            <div class="row g-2 mb-2">
+              <div class="col-6"><label class="form-label fw-bold mb-1" for="ap_doc">DNI / CE</label><input id="ap_doc" class="form-control form-control-sm" maxlength="12" data-solo="documento" value="${v(c.apoderado_documento)}"></div>
+              <div class="col-6"><label class="form-label fw-bold mb-1" for="ap_par">Parentesco</label><select id="ap_par" class="form-select form-select-sm">${['Madre', 'Padre', 'Tutor legal'].map(p => `<option${c.apoderado_parentesco === p ? ' selected' : ''}>${p}</option>`).join('')}</select></div>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-7"><label class="form-label fw-bold mb-1" for="ap_correo">Correo</label><input id="ap_correo" type="email" class="form-control form-control-sm" maxlength="150" value="${v(c.apoderado_correo)}"></div>
+              <div class="col-5"><label class="form-label fw-bold mb-1" for="ap_tel">Celular</label><input id="ap_tel" class="form-control form-control-sm" maxlength="15" data-solo="telefono" value="${v(c.apoderado_telefono)}"></div>
+            </div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="ap_aviso"${c.aviso_ingreso_apoderado ? ' checked' : ''}>
+              <label class="form-check-label" for="ap_aviso">El apoderado <b>autoriza</b> recibir un correo en cada ingreso, con la hora y una foto de la cámara de ingreso (recortada al rostro; no se guarda).</label></div>
+            <p class="text-muted mt-2 mb-0">Con su DNI y este correo, el apoderado entra a <b>Mi cuenta</b> en la página web y ve la membresía, rutina, asistencias y pagos del menor.</p>
+          </div>`,
+        showCancelButton: true, confirmButtonText: 'Guardar', cancelButtonText: 'Cancelar', focusConfirm: false,
+        preConfirm: async () => {
+            const cuerpo = {
+                apoderado_nombre: document.getElementById('ap_nombre').value.trim(),
+                apoderado_documento: document.getElementById('ap_doc').value.trim(),
+                apoderado_parentesco: document.getElementById('ap_par').value,
+                apoderado_correo: document.getElementById('ap_correo').value.trim(),
+                apoderado_telefono: document.getElementById('ap_tel').value.trim(),
+                aviso_ingreso_apoderado: document.getElementById('ap_aviso').checked
+            };
+            const res = await fetch(`/api/clientes/${id}/apoderado`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+            const d = await res.json().catch(() => ({}));
+            if (!res.ok) { Swal.showValidationMessage(d.error || 'No se pudo guardar'); return false; }
+            return true;
+        }
+    });
+    if (r.isConfirmed) { showToast('Datos del apoderado guardados', 'success'); cargarClientes(); }
+};
 
 window.gestionarConsentimiento = async function(id) {
     const c = (window._clientesData || []).find(x => x.id === id);

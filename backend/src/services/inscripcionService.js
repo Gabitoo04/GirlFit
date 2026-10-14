@@ -34,7 +34,10 @@ class InscripcionService {
     const edad = consentimiento.validarEdadYApoderado(data, data.documento);
     if (edad.esMenor && canal === 'En línea') throw new AppError('Las menores de edad se inscriben en la sede, con su madre, padre o tutor.');
     const nacimiento = edad.fecha_nacimiento;
-    const apoderado = { apoderado_nombre: edad.apoderado.nombre, apoderado_documento: edad.apoderado.documento, apoderado_parentesco: edad.apoderado.parentesco };
+    const apoderado = {
+      apoderado_nombre: edad.apoderado.nombre, apoderado_documento: edad.apoderado.documento, apoderado_parentesco: edad.apoderado.parentesco,
+      apoderado_correo: edad.apoderado.correo, apoderado_telefono: edad.apoderado.telefono, aviso_ingreso_apoderado: edad.apoderado.aviso
+    };
     if (hayPatrones) {
       const existente = await Cliente.findOne({ where: { documento: data.documento } });
       ({ modelo: modeloFacial } = await validarPatrones(data.patrones_faciales, existente ? existente.id : null));

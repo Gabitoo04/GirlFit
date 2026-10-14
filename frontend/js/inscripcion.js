@@ -162,6 +162,7 @@ function validarContratoLocal() {
         if (document.getElementById('apoderado_nombre').value.trim().length < 5) return `Tiene ${edad} años: indica el nombre completo de su padre, madre o tutor.`;
         if (!/^[A-Za-z0-9]{8,12}$/.test(document.getElementById('apoderado_documento').value.trim())) return 'Indica el DNI o CE del apoderado.';
         if (!document.getElementById('apoderado_parentesco').value) return 'Indica el parentesco del apoderado.';
+        if (!/^\S+@\S+\.\S+$/.test(document.getElementById('apoderado_correo').value.trim())) return 'Indica el correo del apoderado: con él entra a Mi cuenta y recibe los avisos.';
     }
     if (!document.getElementById('acepta_terminos').checked) return 'Marca que la clienta (o su apoderado) acepta los términos y condiciones.';
     return null;
@@ -325,7 +326,10 @@ async function procesarInscripcion(e) {
         acepta_terminos: document.getElementById('acepta_terminos').checked,
         apoderado_nombre: document.getElementById('apoderado_nombre').value.trim(),
         apoderado_documento: document.getElementById('apoderado_documento').value.trim(),
-        apoderado_parentesco: document.getElementById('apoderado_parentesco').value
+        apoderado_parentesco: document.getElementById('apoderado_parentesco').value,
+        apoderado_correo: document.getElementById('apoderado_correo').value.trim(),
+        apoderado_telefono: document.getElementById('apoderado_telefono').value.trim(),
+        aviso_ingreso_apoderado: document.getElementById('aviso_ingreso_apoderado').checked
     };
 
     if (!datosRegistro.documento || !datosRegistro.nombre || !datosRegistro.membresia_tipo || !datosRegistro.metodo_pago) {

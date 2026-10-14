@@ -164,7 +164,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     const page = await nav.pagina(e);
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
     assert.equal(await page.$eval('.nav-gf .nav-link.active', a => a.innerText.trim()), 'Mi cuenta', 'el menú marca "Mi cuenta"');
-    await page.type('#mcDni', 'a' + s.dni + '9'); // solo acepta 8 dígitos
+    await page.type('#mcDni', s.dni.slice(0, 4) + '-' + s.dni.slice(4)); // DNI o CE: sin guiones ni espacios
     assert.equal(await page.$eval('#mcDni', x => x.value), s.dni);
     await page.type('#mcContacto', 'otra@correo.com');
     await page.click('#mcEnviar');

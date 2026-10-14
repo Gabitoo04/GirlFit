@@ -11,10 +11,13 @@ const Cliente = sequelize.define('Cliente', {
   direccion: { type: DataTypes.STRING(255) },
   fecha_nacimiento: { type: DataTypes.DATEONLY },
   consentimiento_biometrico: { type: DataTypes.BOOLEAN, defaultValue: false }, // vigente (historial en consentimientos_biometricos)
-  terminos_version: { type: DataTypes.STRING(20) },
   apoderado_nombre: { type: DataTypes.STRING(150) }, // menores: padre, madre o tutor que firmó la inscripción
   apoderado_documento: { type: DataTypes.STRING(12) },
-  apoderado_parentesco: { type: DataTypes.STRING(20) }, // versión de los términos que aceptó (legalService.VERSION)
+  apoderado_parentesco: { type: DataTypes.STRING(20) },
+  apoderado_correo: { type: DataTypes.STRING(150) }, // con él entra a "Mi cuenta" y recibe los avisos
+  apoderado_telefono: { type: DataTypes.STRING(20) },
+  aviso_ingreso_apoderado: { type: DataTypes.BOOLEAN, defaultValue: false }, // autorizó el correo con foto al ingresar
+  terminos_version: { type: DataTypes.STRING(20) }, // versión de los términos que aceptó (legalService.VERSION)
   terminos_aceptados_en: { type: DataTypes.DATE },
   estado: { type: DataTypes.ENUM('Activo', 'Inactivo', 'Eliminado'), defaultValue: 'Activo' },
   fecha_registro: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }

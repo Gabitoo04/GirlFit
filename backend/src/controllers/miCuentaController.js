@@ -1,27 +1,33 @@
-// "Mi cuenta" de las clientas: pedir código, ingresar, ver su resumen y salir
+// "Mi cuenta" de las clientas y de los apoderados de menores: pedir código, ingresar, ver resúmenes y salir
 const miCuenta = require('../services/miCuentaService');
 const { manejar } = require('../utils/controlador');
+
+// Resumen de una de las cuentas permitidas (la primera si no se indica) y la lista para cambiar entre ellas
+async function responder(req, res, id) {
+  const ids = req.session.cuentas || [];
+  const actual = id ? Number(id) : ids[0];
+  if (!ids.includes(actual)) return res.status(ids.length ? 403 : 401).json({ error: ids.length ? 'No tienes acceso a esa cuenta.' : 'Ingresa con tu documento para ver tu cuenta.' });
+  res.json({ ...(await miCuenta.resumen(actual)), cuentas: await miCuenta.cuentas(ids) });
+}
 
 module.exports = {
   codigo: manejar(async (req, res) => res.json(await miCuenta.solicitarCodigo(req.body || {}, req.ip))),
 
   ingresar: manejar(async (req, res) => {
-    const clienteId = await miCuenta.ingresar(req.body || {});
-    const entrar = () => { req.session.clienteId = clienteId; }; // express-session la guarda al responder
+    const ids = await miCuenta.ingresar(req.body || {});
+    if (!ids.length) return res.status(404).json({ error: 'No hay cuentas activas ligadas a ese correo.' });
+    const entrar = () => { req.session.cuentas = ids; }; // express-session la guarda al responder
     // Sesión nueva al ingresar (evita reutilizar un id de sesión previo). Si en este navegador hay personal
-    // conectado al sistema, se conserva su sesión y solo se agrega la de la clienta.
+    // conectado al sistema, se conserva su sesión y solo se agrega la de "Mi cuenta".
     if (req.session.userId) entrar();
     else await new Promise((ok, mal) => req.session.regenerate((e) => (e ? mal(e) : (entrar(), ok()))));
-    res.json(await miCuenta.resumen(clienteId));
+    await responder(req, res);
   }),
 
-  resumen: manejar(async (req, res) => {
-    if (!req.session.clienteId) return res.status(401).json({ error: 'Ingresa con tu DNI para ver tu cuenta.' });
-    res.json(await miCuenta.resumen(req.session.clienteId));
-  }),
+  resumen: manejar(async (req, res) => responder(req, res, req.query.cliente)),
 
   salir: manejar(async (req, res) => {
-    delete req.session.clienteId;
+    delete req.session.cuentas;
     res.json({ success: true });
   })
 };

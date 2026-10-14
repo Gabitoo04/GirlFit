@@ -83,7 +83,7 @@ function registrarVoto(t, resultado) {
   return { confirmado: false };
 }
 
-async function registrarAsistencia(socket, cliente) {
+async function registrarAsistencia(socket, cliente, foto) {
   const ahora = Date.now();
   const previo = ultimoRegistro.get(cliente.cliente_id);
   if (previo && ahora - previo < COOLDOWN_REGISTRO_MS) return;
@@ -91,7 +91,7 @@ async function registrarAsistencia(socket, cliente) {
 
   const evento = { cliente_id: cliente.cliente_id, nombre: cliente.nombre, similitud: +cliente.similitud.toFixed(3), hora: new Date().toISOString() };
   try {
-    const r = await asistenciaService.registrarIngreso(cliente.cliente_id, 'Facial');
+    const r = await asistenciaService.registrarIngreso(cliente.cliente_id, 'Facial', { foto });
     if (r.estado === 'Aprobado') socket.emit('asistencia', { ...evento, resultado: 'exito', mensaje: r.notas });
     else if (r.estado === 'Duplicado') socket.emit('asistencia', { ...evento, resultado: 'ya_registrada', mensaje: r.notas });
     else socket.emit('asistencia', { ...evento, resultado: 'denegado', mensaje: r.notas });
@@ -117,7 +117,7 @@ async function procesarCuadro(socket, seguidor, jpeg) {
       const t = pendientes[i];
       const resultado = await galeria.identificar(descriptores[i]);
       const { confirmado } = registrarVoto(t, resultado);
-      if (confirmado) registrarAsistencia(socket, t.cliente); // no se espera: no frena el video
+      if (confirmado) registrarAsistencia(socket, t.cliente, { jpeg, caja: t.box }); // no se espera: no frena el video
     }
   }
 

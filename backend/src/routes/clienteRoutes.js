@@ -23,4 +23,7 @@ router.get('/consentimiento/texto', requireOpcion('clientes', 'inscripcion'), cl
 router.get('/:id/consentimiento', requireOpcion('clientes'), clienteController.historialConsentimiento);
 router.post('/:id/consentimiento', requireOpcion('clientes'), clienteController.otorgarConsentimiento);
 router.post('/:id/consentimiento/revocar', requireOpcion('clientes'), clienteController.revocarConsentimiento);
+
+// Apoderado de un menor: contacto, acceso a "Mi cuenta" y aviso con foto al ingresar
+router.put('/:id/apoderado', requireOpcion('clientes'), clienteController.actualizarApoderado);
 module.exports = router;
