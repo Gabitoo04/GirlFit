@@ -67,3 +67,60 @@ document.addEventListener('DOMContentLoaded', () => {
         } finally { boton.disabled = false; }
     });
 });
+
+// ===== Facturación electrónica SUNAT (solo lectura: el modo se cambia en el .env) =====
+const FACT_MODOS = {
+    desactivado: ['Desactivada', 'bg-secondary', 'No se emiten boletas electrónicas: cada pago lleva solo su nota de venta interna (NV-...). Para activarla, el técnico configura FACTURACION_MODO en el archivo .env del servidor.'],
+    pruebas: ['Modo pruebas', 'bg-warning text-dark', 'Las boletas se emiten en la cuenta de PRUEBA del proveedor: no llegan a SUNAT ni tienen validez. Sirve para revisar que todo funcione antes de pasar a producción.'],
+    produccion: ['Producción', 'bg-success', 'Cada pago cobrado genera su boleta electrónica real en SUNAT.']
+};
+const FACT_ESTADOS = { Pendiente: 'bg-secondary', Enviado: 'bg-info text-dark', Aceptado: 'bg-success', Rechazado: 'bg-danger', Error: 'bg-warning text-dark' };
+
+async function cargarFacturacion() {
+    const modo = document.getElementById('fact-modo');
+    if (!modo) return;
+    let f;
+    try {
+        const res = await fetch('/api/facturacion');
+        f = await res.json();
+        if (!res.ok) throw new Error(f.error);
+    } catch (e) { modo.textContent = 'Sin acceso'; return; }
+    const [nombre, clase, texto] = FACT_MODOS[f.modo] || [f.modo, 'bg-danger', ''];
+    modo.textContent = nombre;
+    modo.className = 'badge ms-2 ' + clase;
+    document.getElementById('fact-explicacion').textContent = texto + (f.activo ? ` Desde el ${f.desde.split('-').reverse().join('/')}, series ${f.series.boleta} (boletas) y ${f.series.nota} (notas de crédito), proveedor ${f.proveedor}.` : '');
+    const problemas = document.getElementById('fact-problemas');
+    problemas.innerHTML = f.problemas.map(p => `<li>${escaparHTML(p)}</li>`).join('');
+    problemas.classList.toggle('d-none', !f.problemas.length);
+    document.getElementById('fact-procesar').classList.toggle('d-none', !f.activo);
+
+    const resumen = {};
+    f.resumen.filter(r => r.modo === (f.modo === 'desactivado' ? r.modo : f.modo)).forEach(r => { resumen[r.estado] = (resumen[r.estado] || 0) + r.cantidad; });
+    document.getElementById('fact-resumen').innerHTML = Object.keys(resumen).map(e => `<span class="badge ${FACT_ESTADOS[e] || 'bg-secondary'} fs-6 fw-normal">${escaparHTML(e)}: <b>${resumen[e]}</b></span>`).join('');
+
+    document.getElementById('fact-tabla-caja').classList.toggle('d-none', !f.ultimos.length);
+    document.getElementById('fact-tabla').innerHTML = f.ultimos.map(c => `<tr>
+        <td class="text-nowrap"><b>${escaparHTML(c.tipo)} ${escaparHTML(c.serie)}-${c.numero}</b>${c.modifica ? `<br><span class="text-muted">anula ${escaparHTML(c.modifica)}</span>` : ''}${c.modo === 'pruebas' ? ' <span class="badge bg-warning text-dark">prueba</span>' : ''}</td>
+        <td>${escaparHTML(c.cliente_nombre)}</td>
+        <td class="text-nowrap">${escaparHTML(c.nota_venta || '')}</td>
+        <td class="text-end text-nowrap">${soles(c.total)}</td>
+        <td><span class="badge ${FACT_ESTADOS[c.estado] || 'bg-secondary'}">${escaparHTML(c.estado)}</span>${c.enlace_pdf ? ` <a href="${escaparHTML(c.enlace_pdf)}" target="_blank" rel="noopener">PDF</a>` : ''}</td>
+        <td class="text-muted" style="max-width: 280px;">${escaparHTML(c.respuesta || '')}</td>
+    </tr>`).join('');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    cargarFacturacion();
+    const boton = document.getElementById('fact-procesar');
+    if (!boton) return;
+    boton.addEventListener('click', async () => {
+        boton.disabled = true;
+        try {
+            const res = await fetch('/api/facturacion/procesar', { method: 'POST' });
+            const r = await res.json().catch(() => ({}));
+            if (!res.ok) return Swal.fire('No se pudo enviar', r.error || 'Intenta de nuevo', 'warning');
+            showToast(r.error ? 'Error: ' + r.error : `Enviados: ${r.enviados || 0} · Aceptados: ${r.aceptados || 0}${r.errores ? ' · Con error: ' + r.errores : ''}`, r.error || r.errores ? 'warning' : 'success');
+            cargarFacturacion();
+        } finally { boton.disabled = false; }
+    });
+});

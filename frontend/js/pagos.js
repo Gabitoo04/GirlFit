@@ -139,7 +139,7 @@ window.anularPago = async function(id) {
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.error || 'No se pudo anular el pago');
-    const extra = [d.membresiaCancelada ? `Membresía "${d.membresiaCancelada.tipo}" cancelada` : '', d.stockDevuelto ? 'Stock devuelto' : '', d.reembolsado ? 'Reembolsado en la pasarela' : ''].filter(Boolean).join(' · ');
+    const extra = [d.membresiaCancelada ? `Membresía "${d.membresiaCancelada.tipo}" cancelada` : '', d.stockDevuelto ? 'Stock devuelto' : '', d.reembolsado ? 'Reembolsado en la pasarela' : '', ...(d.notasCredito || []).map(n => `Nota de crédito ${n.serie}-${n.numero} para la boleta ${n.boleta}`)].filter(Boolean).join(' · ');
     if (typeof showToast === 'function') showToast('Pago anulado' + (extra ? ` · ${extra}` : ''), 'success');
     cargarPagos();
   } catch (err) {

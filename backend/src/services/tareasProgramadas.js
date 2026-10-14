@@ -79,6 +79,10 @@ function iniciarTareas() {
   revisarPagosPendientes();
   setInterval(cadaHora, UNA_HORA).unref(); // no impide que el proceso termine
   setInterval(revisarPagosPendientes, DIEZ_MINUTOS).unref();
+  // Boletas y notas de crédito electrónicas (solo si FACTURACION_MODO no es "desactivado")
+  const facturar = () => require('./facturacion').procesar();
+  facturar();
+  setInterval(facturar, DIEZ_MINUTOS).unref();
 }
 
 module.exports = { iniciarTareas, recordarPedidosSinRecoger };

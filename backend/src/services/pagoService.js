@@ -101,7 +101,10 @@ class PagoService {
       // Cobrado en línea: devolver el dinero en la pasarela (si falla, no se anula nada)
       const reembolso = await require('./pagoOnlineService').reembolsarPago(pago, t);
 
-      return { pago, membresiaCancelada, stockDevuelto: detalles, reembolso };
+      // Con boleta electrónica: se agrega su nota de crédito (la boleta nunca se borra)
+      const notasCredito = await require('./facturacion').alAnular(pago, motivo, t);
+
+      return { pago, membresiaCancelada, stockDevuelto: detalles, reembolso, notasCredito };
     });
   }
 }

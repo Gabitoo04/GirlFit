@@ -54,10 +54,12 @@ class PagoController {
       if (r.membresiaCancelada) extras.push(`membresía "${r.membresiaCancelada.tipo}" cancelada`);
       if (r.stockDevuelto.length) extras.push(`stock devuelto de ${r.stockDevuelto.length} producto(s)`);
       if (r.reembolso) extras.push(`reembolsado en la pasarela (${r.reembolso.referencia})`);
+      for (const n of r.notasCredito) extras.push(`nota de crédito ${n.serie}-${n.numero} para la boleta ${n.boleta}${n.modo === 'pruebas' ? ' (pruebas)' : ''}`);
       await bitacoraService.desdeReq(req, 'ANULACION',
         `Anuló el pago ${r.pago.comprobante || '#' + r.pago.id} (S/ ${r.pago.monto}). Motivo: ${r.pago.anulado_motivo}${extras.length ? ' · ' + extras.join(', ') : ''}`,
-        { modulo: 'pagos', entidad: 'pagos', entidad_id: r.pago.id, detalle: { motivo: r.pago.anulado_motivo, monto: r.pago.monto, membresia: r.membresiaCancelada, stock_devuelto: r.stockDevuelto, reembolso: r.reembolso } });
-      res.json({ success: true, membresiaCancelada: r.membresiaCancelada, stockDevuelto: r.stockDevuelto.length, reembolsado: !!r.reembolso });
+        { modulo: 'pagos', entidad: 'pagos', entidad_id: r.pago.id, detalle: { motivo: r.pago.anulado_motivo, monto: r.pago.monto, membresia: r.membresiaCancelada, stock_devuelto: r.stockDevuelto, reembolso: r.reembolso, notas_credito: r.notasCredito } });
+      res.json({ success: true, membresiaCancelada: r.membresiaCancelada, stockDevuelto: r.stockDevuelto.length, reembolsado: !!r.reembolso, notasCredito: r.notasCredito });
+      if (r.notasCredito.length) require('../services/facturacion').procesar(); // se envía sin esperar
     } catch (error) {
       next(error);
     }

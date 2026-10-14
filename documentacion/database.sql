@@ -614,6 +614,44 @@ CREATE TABLE `sedes` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `comprobantes_electronicos`
+--
+
+DROP TABLE IF EXISTS `comprobantes_electronicos`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `comprobantes_electronicos` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `pago_id` int(11) NOT NULL,
+  `tipo` enum('Boleta','Nota de crédito') NOT NULL,
+  `modo` enum('pruebas','produccion') NOT NULL,
+  `proveedor` varchar(20) NOT NULL,
+  `serie` char(4) NOT NULL,
+  `numero` int(11) NOT NULL,
+  `modifica_id` int(11) DEFAULT NULL,
+  `motivo` varchar(255) DEFAULT NULL,
+  `cliente_documento` varchar(15) NOT NULL,
+  `cliente_nombre` varchar(150) NOT NULL,
+  `descripcion` varchar(250) NOT NULL,
+  `total` decimal(10,2) NOT NULL,
+  `estado` enum('Pendiente','Enviado','Aceptado','Rechazado','Error') NOT NULL DEFAULT 'Pendiente',
+  `intentos` int(11) NOT NULL DEFAULT 0,
+  `respuesta` varchar(500) DEFAULT NULL,
+  `enlace_pdf` varchar(500) DEFAULT NULL,
+  `codigo_hash` varchar(100) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  `enviado_en` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_comprobante_numero` (`modo`,`tipo`,`serie`,`numero`),
+  UNIQUE KEY `uq_comprobante_pago` (`pago_id`,`tipo`,`modo`),
+  KEY `idx_comprobante_estado` (`estado`),
+  KEY `fk_comprobante_modifica` (`modifica_id`),
+  CONSTRAINT `fk_comprobante_modifica` FOREIGN KEY (`modifica_id`) REFERENCES `comprobantes_electronicos` (`id`),
+  CONSTRAINT `fk_comprobante_pago` FOREIGN KEY (`pago_id`) REFERENCES `pagos` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `transacciones_pasarela`
 --
 
