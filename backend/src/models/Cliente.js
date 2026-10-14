@@ -19,6 +19,7 @@ const Cliente = sequelize.define('Cliente', {
   aviso_ingreso_apoderado: { type: DataTypes.BOOLEAN, defaultValue: false }, // autorizó el correo con foto al ingresar
   terminos_version: { type: DataTypes.STRING(20) }, // versión de los términos que aceptó (legalService.VERSION)
   terminos_aceptados_en: { type: DataTypes.DATE },
+  terminos_medio: { type: DataTypes.STRING(200) }, // cómo aceptó: código al correo, hoja firmada o web
   estado: { type: DataTypes.ENUM('Activo', 'Inactivo', 'Eliminado'), defaultValue: 'Activo' },
   fecha_registro: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
 }, { tableName: 'clientes', timestamps: false });

@@ -12,7 +12,8 @@ const { datosClienta } = require('../utils/validar');
 const legal = require('./legalService');
 
 // Versión de los términos que acepta la clienta al inscribirse (web: checkbox; recepción: se le entregan por correo)
-const terminosAceptados = () => ({ terminos_version: legal.VERSION, terminos_aceptados_en: new Date() });
+// medio: cómo aceptó (código al correo, hoja firmada o web): constancia del contrato
+const terminosAceptados = (medio) => ({ terminos_version: legal.VERSION, terminos_aceptados_en: new Date(), terminos_medio: medio });
 
 class InscripcionService {
   // canal 'En línea' = ya cobrado por la pasarela (pagoOnlineService)
@@ -26,10 +27,11 @@ class InscripcionService {
     const hayPatrones = Array.isArray(data.patrones_faciales) && data.patrones_faciales.length > 0;
     // Rostro o huella = datos sensibles: exigen consentimiento (y del apoderado si es menor)
     const consentido = (hayPatrones || data.huella_capturada) ? consentimiento.validarDatos(data, data.documento) : null;
-    // Contrato: en recepción se confirma que la clienta (o su apoderado) aceptó los términos; en la web lo marca ella.
+    // Contrato: en recepción la clienta (o su apoderado) acepta con el código que le llegó al correo junto con los
+    // términos, o firmando la hoja impresa (aceptacionTerminosService); en la web lo marca ella con su correo verificado.
     // La fecha de nacimiento es obligatoria: una menor se inscribe con su padre, madre o tutor (y nunca en línea).
-    if (canal !== 'En línea' && data.acepta_terminos !== true && data.acepta_terminos !== 'true') {
-      throw new AppError('Confirma que la clienta (o su apoderado) leyó y acepta los términos y condiciones.');
+    if (canal !== 'En línea' && !data.codigo_terminos && data.acepta_terminos !== true && data.acepta_terminos !== 'true') {
+      throw new AppError('Falta la aceptación de los términos: envía el código al correo o marca que firmó la hoja impresa.');
     }
     const edad = consentimiento.validarEdadYApoderado(data, data.documento);
     if (edad.esMenor && canal === 'En línea') throw new AppError('Las menores de edad se inscriben en la sede, con su madre, padre o tutor.');
@@ -42,6 +44,11 @@ class InscripcionService {
       const existente = await Cliente.findOne({ where: { documento: data.documento } });
       ({ modelo: modeloFacial } = await validarPatrones(data.patrones_faciales, existente ? existente.id : null));
     }
+
+    // Al final de las validaciones (el código se consume al verificarlo)
+    const aceptacion = canal === 'En línea'
+      ? { medio: 'Página web (correo verificado)', correo: data.correo }
+      : await require('./aceptacionTerminosService').exigir({ ...data, apoderado_correo: apoderado.apoderado_correo });
 
     const t = await sequelize.transaction();
     let nuevoCliente;
@@ -67,7 +74,7 @@ class InscripcionService {
             estado: 'Activo',
             consentimiento_biometrico: false, // el consentimiento anterior no se hereda
             ...apoderado,
-            ...terminosAceptados()
+            ...terminosAceptados(aceptacion.medio)
           }, { transaction: t });
           await sequelize.query('DELETE FROM patrones_faciales WHERE cliente_id = ?', { replacements: [clienteExistente.id], transaction: t });
           await sequelize.query('DELETE FROM credenciales_huella_clientes WHERE cliente_id = ?', { replacements: [clienteExistente.id], transaction: t });
@@ -87,7 +94,7 @@ class InscripcionService {
           fecha_nacimiento: nacimiento,
           estado: 'Activo',
           ...apoderado,
-          ...terminosAceptados()
+          ...terminosAceptados(aceptacion.medio)
         }, { transaction: t });
       }
 
@@ -168,6 +175,8 @@ class InscripcionService {
       // -----------------------------------
       await t.commit();
       galeria.invalidar(); // La nueva clienta ya puede ser reconocida en la asistencia en vivo
+      // Dictó el código que llegó a SU correo: queda verificado
+      if (aceptacion.correo && aceptacion.correo === nuevoCliente.correo) await require('./verificacionCorreoService').marcarCliente(nuevoCliente.id, nuevoCliente.correo);
 
       
       // Enviar correo y PDFs en background

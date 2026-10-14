@@ -162,15 +162,43 @@
             </div>
 
             <!-- Términos y condiciones (obligatorio: es el contrato del servicio) -->
-            <div class="border rounded p-3 mt-4 bg-light">
-              <div class="form-check">
-                <input class="form-check-input" type="checkbox" id="acepta_terminos" required>
-                <label class="form-check-label" for="acepta_terminos">
-                  <b>La clienta (o su apoderado) leyó y acepta los términos y condiciones</b> y declara estar apta para hacer ejercicio.
-                  <a href="/paginaweb/pages/terminos.html" target="_blank" rel="noopener">Ver términos</a>
-                </label>
+            <div class="border rounded p-3 mt-4 bg-light" id="bloque-terminos">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                <b>Términos y condiciones <span class="text-danger">*</span></b>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-imprimir-terminos"><i class="fas fa-print me-1"></i>Imprimir para firmar</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-cartel-terminos"><i class="fas fa-qrcode me-1"></i>Cartel con QR</button>
+                </div>
               </div>
-              <small class="text-muted d-block mt-1">Obligatorio. Se le envía una copia por correo junto con su declaración de salud.</small>
+              <p class="small text-muted mb-2">La clienta (o su apoderado) debe <b>leerlos antes de aceptarlos</b>. Elige cómo:</p>
+
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="medio_terminos" id="medio_codigo" value="codigo" checked>
+                <label class="form-check-label" for="medio_codigo"><b>Código al correo</b> (recomendado): le llegan los términos y un código de 6 dígitos; los lee en su celular y te dicta el código.</label>
+              </div>
+              <div id="zona-codigo" class="ms-4 my-2">
+                <div class="input-group input-group-sm mb-2">
+                  <span class="input-group-text">Enviar a</span>
+                  <select class="form-select" id="correo_terminos"></select>
+                  <button type="button" class="btn btn-gym" id="btn-enviar-terminos"><i class="fas fa-paper-plane me-1"></i>Enviar términos y código</button>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <input class="form-control form-control-sm" id="codigo_terminos" maxlength="6" inputmode="numeric" data-solo="digitos" placeholder="Código de 6 dígitos" style="max-width: 190px;">
+                  <small id="estado-terminos" class="text-muted"></small>
+                </div>
+              </div>
+
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="medio_terminos" id="medio_hoja" value="hoja">
+                <label class="form-check-label" for="medio_hoja"><b>Hoja impresa firmada</b>: para quien no tiene correo. Imprímela, que la firme y guárdala.</label>
+              </div>
+              <div id="zona-hoja" class="ms-4 my-2 d-none">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="acepta_terminos">
+                  <label class="form-check-label" for="acepta_terminos">La clienta (o su apoderado) <b>firmó la hoja</b> de términos y declara estar apta para hacer ejercicio.</label>
+                </div>
+              </div>
+              <small class="text-muted d-block mt-1">Al terminar se le envía una copia por correo junto con su declaración de salud. <a href="/paginaweb/pages/terminos.html" target="_blank" rel="noopener">Ver términos en la web</a></small>
             </div>
 
             <div class="text-end mt-4">
@@ -212,6 +240,6 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
   <script src="/js/common.js?v=20261014b"></script>
   <script src="/js/escaneoFacial.js?v=20261010"></script>
-  <script src="../js/inscripcion.js?v=20261014b"></script>
+  <script src="../js/inscripcion.js?v=20261014c"></script>
 </body>
 </html>

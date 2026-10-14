@@ -147,6 +147,7 @@ CREATE TABLE `clientes` (
   `consentimiento_biometrico` tinyint(1) NOT NULL DEFAULT 0,
   `terminos_version` varchar(20) DEFAULT NULL,
   `terminos_aceptados_en` datetime DEFAULT NULL,
+  `terminos_medio` varchar(200) DEFAULT NULL,
   `apoderado_nombre` varchar(150) DEFAULT NULL,
   `apoderado_documento` varchar(12) DEFAULT NULL,
   `apoderado_parentesco` varchar(20) DEFAULT NULL,
