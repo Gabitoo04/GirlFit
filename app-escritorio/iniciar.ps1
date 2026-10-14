@@ -27,7 +27,7 @@ try {
     if (-not (MySqlEncendido)) {
       Registrar 'Encendiendo MySQL...'
       Start-Process "$MySqlBin\mysqld.exe" -ArgumentList "--defaults-file=`"$MySqlBin\my.ini`"", '--standalone' -WindowStyle Hidden
-      for ($i = 0; $i -lt 60 -and -not (MySqlEncendido); $i++) { Start-Sleep -Milliseconds 500 }
+      for ($i = 0; $i -lt 150 -and -not (MySqlEncendido); $i++) { Start-Sleep -Milliseconds 200 }
       if (-not (MySqlEncendido)) { Registrar 'ERROR: MySQL no encendió en 30 s. Revisar C:\xampp\mysql\data\mysql_error.log'; exit 1 }
       $encendiMySql = $true
       Registrar 'MySQL encendido.'
@@ -41,7 +41,7 @@ try {
             -RedirectStandardOutput (Join-Path $Logs 'servidor.log') -RedirectStandardError (Join-Path $Logs 'servidor-errores.log')
       Set-Content -Path $PidFile -Value $p.Id
       $encendiServidor = $true; $idServidor = $p.Id
-      for ($i = 0; $i -lt 60 -and -not (ServidorEncendido); $i++) { Start-Sleep -Milliseconds 500 }
+      for ($i = 0; $i -lt 150 -and -not (ServidorEncendido); $i++) { Start-Sleep -Milliseconds 200 }
       if (ServidorEncendido) { Registrar "Servidor listo en $Url (proceso $($p.Id))." }
       else { Registrar 'ERROR: el servidor no respondió en 30 s. Revisar logs\servidor-errores.log' }
     }
