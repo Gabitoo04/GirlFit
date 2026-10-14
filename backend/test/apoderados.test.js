@@ -68,6 +68,24 @@ describe('Apoderado: datos', () => {
   });
 });
 
+describe('Apoderado: inscripción de menor', () => {
+  it('un menor sin celular ni correo propios se inscribe; la bienvenida llega al apoderado', async () => {
+    const [[plan]] = await ctx.pool.query("SELECT nombre FROM membresias WHERE estado = 'Activo' LIMIT 1");
+    const dni = String(76000000 + Math.floor(Math.random() * 999999));
+    const correo = `papa.${dni}@prueba.com`;
+    const r = await admin.post('/api/inscripcion', {
+      acepta_terminos: true, documento: dni, nombre: 'Thiago Prueba Sin Correo', fecha_nacimiento: nacimiento(7), membresia_tipo: plan.nombre, metodo_pago: 'Efectivo',
+      telefono: '', correo: '', direccion: '',
+      apoderado_nombre: 'Jorge Prueba Padre', apoderado_documento: '40999888', apoderado_parentesco: 'Padre', apoderado_correo: correo, apoderado_telefono: '998877665'
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    const [[c]] = await ctx.pool.query('SELECT telefono, correo, apoderado_correo FROM clientes WHERE documento = ?', [dni]);
+    assert.deepEqual([c.telefono, c.correo, c.apoderado_correo], [null, null, correo]);
+    for (let i = 0; i < 50 && !correosA(correo).length; i++) await new Promise(ok => setTimeout(ok, 100)); // se envía en segundo plano
+    assert.ok(correosA(correo).length, 'la bienvenida le llegó al apoderado');
+  });
+});
+
 describe('Apoderado: aviso de ingreso', () => {
   it('ingreso en recepción: correo al apoderado con la hora (sin foto) y constancia', async () => {
     const m = await menor();
