@@ -17,6 +17,12 @@ router.post('/config_web', puedeEditar, configWeb.guardar);
 router.get('/empresa', requireOpcion('configuracion'), configWeb.empresa);
 router.put('/empresa', requireOpcion('configuracion'), configWeb.guardarEmpresa);
 
+// Facturación electrónica SUNAT: estado y envío manual de pendientes (el modo solo se cambia en el .env)
+const facturacion = require('../services/facturacion');
+const { json } = require('../utils/controlador');
+router.get('/facturacion', requireOpcion('configuracion'), json(() => facturacion.estado()));
+router.post('/facturacion/procesar', requireOpcion('configuracion'), json(() => facturacion.procesar()));
+
 // Videos del inicio de la web (el archivo llega tal cual, sin base64; máximo 40 MB)
 router.get('/videos_inicio', puedeEditar, configWeb.videos);
 router.post('/videos_inicio', puedeEditar, express.raw({ type: ['video/mp4', 'video/webm'], limit: '40mb' }), configWeb.subirVideo);
