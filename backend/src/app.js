@@ -176,6 +176,9 @@ const configWebRoutes = require('./routes/configWebRoutes');
 // Los routers con permisos distintos por endpoint los validan internamente.
 const { requireOpcion } = require('./middlewares/authMiddleware');
 
+// Página web en tiempo real: los cambios que la web muestra se avisan por WebSocket (sockets/web.js)
+app.use(require('./sockets/web').avisarCambiosWeb);
+
 // Públicas: login, recuperación de contraseña y config de la web (las protegidas se validan dentro)
 app.use('/api/publico', require('./routes/publicoRoutes')); // página web: sin login
 app.use('/api', authRoutes);

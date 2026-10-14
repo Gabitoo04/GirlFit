@@ -5,12 +5,14 @@
 (function () {
   const esc = function (t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   const $ = function (id) { return document.getElementById(id); };
-  const legal = fetch('/api/publico/legal').then(function (r) { if (!r.ok) throw new Error(); return r.json(); });
+  const pedir = function () { return fetch('/api/publico/legal').then(function (r) { if (!r.ok) throw new Error(); return r.json(); }); };
+  const legal = pedir();
 
   // ---------- Términos y Privacidad ----------
   const contenido = $('legalContenido');
-  if (contenido) {
-    legal.then(function (d) {
+  const pintarLegal = function (promesa) {
+    if (!contenido) return;
+    promesa.then(function (d) {
       const secciones = d[contenido.dataset.legal] || [];
       const e = d.empresa;
       contenido.innerHTML =
@@ -20,7 +22,15 @@
         }).join('') +
         `<p class="legal-pie">${esc(e.razon_social)} · RUC ${esc(e.ruc)} · ${esc(e.direccion)} · ${esc(e.correo)}</p>`;
     }).catch(function () { contenido.innerHTML = '<p class="text-center text-muted">No se pudo cargar el documento. Intenta de nuevo en unos minutos.</p>'; });
-  }
+  };
+  pintarLegal(legal);
+  // Tiempo real (script.js): cambiaron los datos del negocio en Configuración
+  document.addEventListener('gf:actualizado', function (e) {
+    if (((e.detail && e.detail.areas) || []).indexOf('legal') < 0) return;
+    const nuevo = pedir();
+    pintarLegal(nuevo);
+    if ($('reclamoEmpresa')) nuevo.then(function (d) { const x = d.empresa; $('reclamoEmpresa').textContent = `${x.razon_social} · RUC ${x.ruc} · ${x.direccion}`; }).catch(function () {});
+  });
 
   // ---------- Libro de Reclamaciones ----------
   const form = $('formReclamo');
