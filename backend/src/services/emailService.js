@@ -110,7 +110,7 @@ class EmailService {
     if (!to) return false;
     if (process.env.CORREO_SIMULADO === '1') {
       this.enviados = this.enviados || [];
-      this.enviados.push({ to, subject, html });
+      this.enviados.push({ to, subject, html, attachments });
       return true;
     }
     if (!process.env.GMAIL_USER) { console.log(`[correo] omitido (sin GMAIL_USER): ${subject} -> ${to}`); return false; }

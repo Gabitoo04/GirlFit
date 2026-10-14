@@ -4,7 +4,8 @@ const { pool } = require('../config/db');
 const METODOS = ['Manual', 'Facial', 'Biométrico'];
 
 class AsistenciaService {
-  async registrarIngreso(cliente_id, metodo) {
+  // foto: { jpeg, caja } del reconocimiento facial, solo para el aviso al apoderado (no se guarda)
+  async registrarIngreso(cliente_id, metodo, { foto = null } = {}) {
     if (!METODOS.includes(metodo)) metodo = 'Manual';
     try {
       // 0. Verificar si ya registró asistencia exitosa HOY
@@ -59,6 +60,12 @@ class AsistenciaService {
         INSERT INTO asistencias (cliente_id, estado, observaciones) 
         VALUES (?, ?, ?)
       `, [cliente_id, estadoDb, notas]);
+
+      // Menor con aviso autorizado: correo al apoderado con la hora (y la foto, si fue facial). No se espera.
+      if (estadoLogico === 'Aprobado') {
+        const aviso = require('./apoderadoService').avisarIngreso(resultado.insertId, cliente_id, { metodo, foto });
+        if (process.env.CORREO_SIMULADO === '1') await aviso; // correo simulado (pruebas): se espera para poder revisarlo
+      }
 
       return { estado: estadoLogico, notas, registro: resultado.insertId };
     } catch (e) {

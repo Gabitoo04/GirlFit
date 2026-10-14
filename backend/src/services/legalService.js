@@ -8,7 +8,7 @@
 // Personales (Ley 29733) y su reglamento (D.S. 016-2024-JUS), Código Civil (art. 1328) y Libro de
 // Reclamaciones (D.S. 011-2011-PCM). Orientativo: revisar con un abogado antes de operar.
 
-const VERSION = 'v2-2026-10';
+const VERSION = 'v3-2026-10';
 const ACTUALIZADO = '12/10/2026';
 
 // Razón social, RUC, dirección y contacto: se editan en Configuración -> Datos del Gimnasio
@@ -74,11 +74,12 @@ const privacidad = (EMPRESA = empresa()) => [
     'Identificación y contacto: nombre, DNI, fecha de nacimiento, celular, correo y dirección.',
     'Servicio: membresías, pagos, asistencias y rutinas.',
     'Datos biométricos (rostro y huella), solo si los autorizas expresamente. Se guardan como números (patrones), no como fotografías.',
-    'Si eres menor de edad: los datos de tu padre, madre o tutor que autoriza la inscripción.'
+    'Si eres menor de edad: los datos de tu padre, madre o tutor que autoriza la inscripción (nombre, documento, parentesco, correo y celular).'
   ] },
   { titulo: '3. Para qué los usamos', texto: [
     'Gestionar tu membresía, registrar tus pagos y asistencias, enviarte comprobantes y avisos de vencimiento, y atender tus solicitudes y reclamos.',
-    'Solo te enviaremos promociones si lo aceptas por separado; puedes dejar de recibirlas cuando quieras.'
+    'Solo te enviaremos promociones si lo aceptas por separado; puedes dejar de recibirlas cuando quieras.',
+    'Menores de edad: su padre, madre o tutor puede ver en "Mi cuenta" la membresía, rutina, asistencias y pagos del menor. Si lo autoriza por separado, recibe un correo cada vez que el menor ingresa, con la hora y una foto tomada por la cámara de ingreso, recortada a su rostro. Esa foto no se guarda en el sistema: solo se envía en ese correo. La autorización puede retirarse en cualquier momento en recepción.'
   ] },
   { titulo: '4. Con quién los compartimos', texto: [
     'Con Mercado Pago, únicamente para procesar los pagos en línea (GIRL FIT no guarda los datos de tu tarjeta), y con las autoridades cuando la ley lo exija. No vendemos tus datos.'

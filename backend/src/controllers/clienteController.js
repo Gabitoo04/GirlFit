@@ -130,6 +130,18 @@ class ClienteController {
     } catch (e) { next(e); }
   }
 
+  // PUT /api/clientes/:id/apoderado { apoderado_nombre, apoderado_documento, apoderado_parentesco, apoderado_correo, apoderado_telefono, aviso_ingreso_apoderado }
+  async actualizarApoderado(req, res, next) {
+    try {
+      const r = await require('../services/apoderadoService').actualizar(req.params.id, req.body || {});
+      const a = r.apoderado;
+      await bitacoraService.desdeReq(req, 'MODIFICACION',
+        `Actualizó el apoderado de ${r.cliente.nombre}: su ${a.parentesco.toLowerCase()} ${a.nombre} (DNI ${a.documento})${a.correo ? ', ' + a.correo : ''}. Aviso con foto al ingresar: ${a.aviso ? 'autorizado' : 'no'}`,
+        { modulo: 'clientes', entidad: 'clientes', entidad_id: r.cliente.id, detalle: { aviso_ingreso: a.aviso } });
+      res.json({ success: true });
+    } catch (e) { next(e); }
+  }
+
   // POST /api/clientes/:id/consentimiento/revocar { motivo }
   async revocarConsentimiento(req, res, next) {
     try {

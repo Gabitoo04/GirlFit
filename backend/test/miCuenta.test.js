@@ -20,7 +20,7 @@ async function socia(opciones = {}) {
 async function ingresar(navegador, s) {
   const r1 = await navegador.post('/api/publico/mi-cuenta/codigo', { documento: s.dni, contacto: s.celular });
   assert.equal(r1.status, 200, JSON.stringify(r1.datos));
-  return navegador.post('/api/publico/mi-cuenta/ingresar', { documento: s.dni, codigo: '123456' });
+  return navegador.post('/api/publico/mi-cuenta/ingresar', { documento: s.dni, contacto: s.celular, codigo: '123456' });
 }
 
 describe('Mi cuenta: ingreso', () => {
@@ -60,7 +60,7 @@ describe('Mi cuenta: ingreso', () => {
     const s = await socia();
     const web = ctx.cliente();
     await web.post('/api/publico/mi-cuenta/codigo', { documento: s.dni, contacto: s.celular });
-    const r = await web.post('/api/publico/mi-cuenta/ingresar', { documento: s.dni, codigo: '000000' });
+    const r = await web.post('/api/publico/mi-cuenta/ingresar', { documento: s.dni, contacto: s.celular, codigo: '000000' });
     assert.equal(r.status, 400);
     assert.equal((await web.get('/api/publico/mi-cuenta')).status, 401);
   });

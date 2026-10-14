@@ -44,6 +44,7 @@ CREATE TABLE `asistencias` (
   `fecha_hora` datetime NOT NULL DEFAULT current_timestamp(),
   `estado` enum('Ingreso Exitoso','Denegado por Membresia') NOT NULL DEFAULT 'Ingreso Exitoso',
   `observaciones` varchar(255) DEFAULT NULL,
+  `aviso_apoderado_en` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_asistencias_fecha` (`fecha_hora`),
   KEY `idx_asistencias_cliente_fecha` (`cliente_id`,`fecha_hora`),
@@ -149,9 +150,13 @@ CREATE TABLE `clientes` (
   `apoderado_nombre` varchar(150) DEFAULT NULL,
   `apoderado_documento` varchar(12) DEFAULT NULL,
   `apoderado_parentesco` varchar(20) DEFAULT NULL,
+  `apoderado_correo` varchar(150) DEFAULT NULL,
+  `apoderado_telefono` varchar(20) DEFAULT NULL,
+  `aviso_ingreso_apoderado` tinyint(1) NOT NULL DEFAULT 0,
   `estado` enum('Activo','Inactivo','Eliminado') DEFAULT 'Activo',
   `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
+  KEY `idx_clientes_apoderado` (`apoderado_documento`),
   UNIQUE KEY `documento` (`documento`),
   UNIQUE KEY `correo` (`correo`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

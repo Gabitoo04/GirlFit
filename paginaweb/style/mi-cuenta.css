@@ -56,3 +56,7 @@
 .mc-lista .anulado{ color:var(--text-muted); text-decoration:line-through; }
 #mcDatos i{ color:var(--pink); margin-right:.4rem; }
 @media (max-width:575.98px){ .mc-membresia{ flex-direction:column; align-items:flex-start; } .mc-dias{ text-align:left; } }
+.mc-cuentas{ display:flex; flex-wrap:wrap; gap:.5rem; margin:-.5rem 0 1.25rem; }
+.mc-cuenta{ background:var(--bg-panel); border:1px solid var(--border-soft-2); color:var(--pink-dark); border-radius:30px; padding:.4rem 1rem; font-weight:600; font-size:.9rem; }
+.mc-cuenta.activa{ background:var(--pink-dark); border-color:var(--pink-dark); color:#fff; }
+.mc-ingreso .mc-nota{ color:var(--text-primary); font-size:.85rem; }

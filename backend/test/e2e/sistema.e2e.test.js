@@ -255,6 +255,8 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     const dni = String(78800000 + Math.floor(Math.random() * 99999));
     await page.type('#apoderado_nombre', 'Elena Prueba Mamani'); await page.type('#apoderado_documento', '41567899');
     await page.select('#apoderado_parentesco', 'Madre');
+    await page.type('#apoderado_correo', `elena.${dni}@gmail.com`); await page.type('#apoderado_telefono', '912345678');
+    await page.click('#aviso_ingreso_apoderado'); // autoriza el aviso con foto en cada ingreso
     await page.type('#documento', dni); await nav.esperar(1200); await page.evaluate(() => Swal.close()); await nav.esperar(300);
     await page.$eval('#nombre', x => { x.value = 'Menor Prueba Navegador'; });
     await page.type('#telefono', '987654321'); await page.type('#correo', `menor.${dni}@gmail.com`); await page.type('#direccion', 'Av. Prueba 1');
@@ -271,6 +273,8 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     const [[k]] = await e.ctx.pool.query('SELECT k.es_menor, k.apoderado_parentesco FROM consentimientos_biometricos k JOIN clientes c ON c.id = k.cliente_id WHERE c.documento = ?', [dni]);
     assert.equal(k.es_menor, 1);
     assert.equal(k.apoderado_parentesco, 'Madre');
+    const [[ap]] = await e.ctx.pool.query('SELECT apoderado_correo, aviso_ingreso_apoderado FROM clientes WHERE documento = ?', [dni]);
+    assert.deepEqual([ap.apoderado_correo, ap.aviso_ingreso_apoderado], [`elena.${dni}@gmail.com`, 1]);
     assert.deepEqual(page.erroresJS, []);
     await page.cerrar();
   });
