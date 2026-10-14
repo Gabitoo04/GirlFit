@@ -157,6 +157,30 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.cerrar();
   });
 
+  it('Mi cuenta: cada ejercicio de la rutina abre su guía con fotos, pasos y mapa del cuerpo', async () => {
+    const s = await e.ctx.crearClienta({ conMembresia: true });
+    const correo = `guia.${s.dni}@prueba.com`;
+    await e.ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '9' + s.dni, s.id]);
+    const ejercicios = JSON.stringify([{ diaSemana: 1, musculos: [{ nombre: 'Glúteos', ejercicios: ['Sentadilla con barra'] }] }]);
+    const [rut] = await e.ctx.pool.query("INSERT INTO rutinas (nombre, dias_semana, grupos_musculares, ejercicios, estado) VALUES ('Rutina Guía Web', 'Lunes', 'Piernas', ?, 'Activa')", [ejercicios]);
+    await e.ctx.pool.query('INSERT INTO cliente_rutinas (cliente_id, rutina_id, desde) VALUES (?, ?, CURDATE())', [s.id, rut.insertId]);
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
+    await page.type('#mcDni', s.dni); await page.type('#mcContacto', correo); await page.click('#mcEnviar');
+    await page.waitForSelector('#mcPaso2:not(.d-none)', { timeout: 8000 });
+    await page.type('#mcCodigo', '123456'); await page.click('#mcEntrar');
+    await page.waitForSelector('#mcPanel:not(.d-none)', { timeout: 8000 });
+    await page.$eval('.mc-dia', d => { d.open = true; });
+    await page.click('.mc-ejercicio[data-ejercicio="Sentadilla con barra"]');
+    await page.waitForSelector('#mcGuia.show .mc-guia-fotos img', { timeout: 8000 });
+    assert.equal(await page.$$eval('#mcGuiaCuerpo .mc-guia-fotos img', imgs => imgs.length), 2);
+    await page.waitForFunction(() => [...document.querySelectorAll('#mcGuiaCuerpo img')].every(i => i.complete && i.naturalWidth > 0), { timeout: 8000 });
+    assert.ok(await page.$('#mcGuiaCuerpo svg'), 'mapa del cuerpo');
+    assert.ok((await page.$$eval('#mcGuiaCuerpo .mc-guia-pasos li', l => l.length)) >= 3, 'pasos');
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
+
   it('Mi cuenta: la clienta entra con su DNI y el código, ve su membresía y sale', async () => {
     const s = await e.ctx.crearClienta({ conMembresia: true, dias: 20 });
     const correo = `navegador.${s.dni}@prueba.com`;

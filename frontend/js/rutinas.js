@@ -10,6 +10,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 });
 
+// Guía de un ejercicio: fotos (inicio y final), pasos y mapa de los músculos que trabaja
+window.verGuiaEjercicio = async function(nombre) {
+    try {
+        const res = await fetch('/api/publico/ejercicios/guia?nombre=' + encodeURIComponent(nombre));
+        const g = await res.json();
+        if (!res.ok) throw new Error(g.error || 'No se encontró el ejercicio');
+        Swal.fire({
+            title: escaparHTML(g.nombre), width: 760, confirmButtonText: 'Cerrar',
+            html: `<div class="text-start">
+                ${g.fotos.length ? `<div class="row g-2 mb-3">${g.fotos.map((f, i) => `<div class="col-6 text-center"><img src="${escaparHTML(f)}" class="img-fluid rounded" alt="${i ? 'Final' : 'Inicio'}"><div class="small text-muted">${i ? 'Final' : 'Inicio'}</div></div>`).join('')}</div>` : ''}
+                <div class="row g-3 align-items-start">
+                  <div class="col-md-5 text-center">${MapaCuerpo.svg(g.musculo, g.secundarios)}<div class="small text-muted">${MapaCuerpo.leyenda()}</div></div>
+                  <div class="col-md-7 small">
+                    <p class="mb-1"><b>Trabaja:</b> ${escaparHTML(g.musculo)}</p>
+                    ${g.secundarios.length ? `<p class="mb-1"><b>También:</b> ${escaparHTML(g.secundarios.join(', '))}</p>` : ''}
+                    <p><b>Equipo:</b> ${escaparHTML(g.equipo || '-')}</p>
+                    ${g.pasos ? `<ol class="ps-3">${g.pasos.map(p => `<li class="mb-1">${escaparHTML(p)}</li>`).join('')}</ol>` : '<p class="text-muted">Este ejercicio aún no tiene pasos escritos: muéstrale la técnica a la clienta.</p>'}
+                  </div>
+                </div>
+                ${g.fuente_fotos ? `<p class="small text-muted mt-2 mb-0">Fotos: ${escaparHTML(g.fuente_fotos)}.</p>` : ''}
+            </div>`
+        });
+    } catch (e) { Swal.fire('Guía no disponible', e.message, 'info'); }
+};
+
 // Renderizar el armador de días en el modal
 function renderizarArmador() {
     const container = document.getElementById('armador-dias');
@@ -31,8 +56,9 @@ function renderizarArmador() {
         dia.musculos.forEach(m => {
             m.ejercicios.forEach(e => {
                 ejerHtml += `<li class="list-group-item d-flex justify-content-between align-items-center bg-transparent text-dark border">
-                    <span><i class="fas fa-play text-gym me-2"></i> ${e}</span>
-                    <button type="button" class="btn btn-sm text-danger" data-on-click="eliminarEjercicio" data-args="${accionArgs(dia.diaSemana, String(m.nombre), String(e))}"><i class="fas fa-times"></i></button>
+                    <span><i class="fas fa-play text-gym me-2"></i> ${escaparHTML(e)}</span>
+                    <span class="text-nowrap"><button type="button" class="btn btn-sm text-secondary" title="Cómo se hace y qué músculos trabaja" data-on-click="verGuiaEjercicio" data-args="${accionArgs(String(e))}"><i class="fas fa-info-circle"></i></button>
+                    <button type="button" class="btn btn-sm text-danger" data-on-click="eliminarEjercicio" data-args="${accionArgs(dia.diaSemana, String(m.nombre), String(e))}"><i class="fas fa-times"></i></button></span>
                 </li>`;
             });
         });
