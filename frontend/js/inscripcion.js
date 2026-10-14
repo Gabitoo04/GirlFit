@@ -23,6 +23,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // 2a. Términos: se leen ANTES de aceptar (código al correo u hoja impresa firmada)
+    iniciarTerminos();
+
     // 2. Tipo de inscripción (adulto / menor), consentimiento biométrico y menores de edad
     document.querySelectorAll('input[name="tipo_inscripcion"]').forEach(r => r.addEventListener('change', aplicarTipoInscripcion));
     aplicarTipoInscripcion();
@@ -120,6 +123,75 @@ function edadDesde(fecha) {
     return h.getFullYear() - a - ((h.getMonth() + 1 < m || (h.getMonth() + 1 === m && h.getDate() < d)) ? 1 : 0);
 }
 
+// =============================================
+// TÉRMINOS: la clienta o su apoderado los lee en su celular (código al correo) o en papel (hoja firmada)
+// =============================================
+const medioTerminos = () => (document.getElementById('medio_hoja').checked ? 'hoja' : 'codigo');
+const correoValido = (c) => /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(c);
+const conApoderado = () => !document.getElementById('bloque-apoderado').classList.contains('d-none');
+
+// Correos a los que se puede enviar el código: el de la clienta y, si es menor, el de su apoderado
+function actualizarCorreosTerminos() {
+    const select = document.getElementById('correo_terminos');
+    const propio = document.getElementById('correo').value.trim().toLowerCase();
+    const apoderado = document.getElementById('apoderado_correo').value.trim().toLowerCase();
+    const opciones = [];
+    if (conApoderado() && correoValido(apoderado)) opciones.push([apoderado, `Apoderado: ${apoderado}`]);
+    if (correoValido(propio) && propio !== apoderado) opciones.push([propio, `${conApoderado() ? 'Menor' : 'Clienta'}: ${propio}`]);
+    const anterior = select.value;
+    select.innerHTML = opciones.length
+        ? opciones.map(([v, t]) => `<option value="${escaparHTML(v)}">${escaparHTML(t)}</option>`).join('')
+        : '<option value="">Primero escribe el correo</option>';
+    if (opciones.some(([v]) => v === anterior)) select.value = anterior;
+}
+
+function iniciarTerminos() {
+    const cambiarMedio = () => {
+        document.getElementById('zona-codigo').classList.toggle('d-none', medioTerminos() !== 'codigo');
+        document.getElementById('zona-hoja').classList.toggle('d-none', medioTerminos() !== 'hoja');
+    };
+    document.querySelectorAll('input[name="medio_terminos"]').forEach(r => r.addEventListener('change', cambiarMedio));
+    ['correo', 'apoderado_correo'].forEach(id => document.getElementById(id).addEventListener('input', actualizarCorreosTerminos));
+    document.getElementById('correo_terminos').addEventListener('focus', actualizarCorreosTerminos);
+    actualizarCorreosTerminos();
+
+    document.getElementById('btn-imprimir-terminos').addEventListener('click', () => {
+        const nombre = document.getElementById('nombre').value.trim();
+        window.open('/api/inscripcion/terminos/pdf?modo=firma&nombre=' + encodeURIComponent(nombre), '_blank');
+    });
+
+    document.getElementById('btn-cartel-terminos').addEventListener('click', async () => {
+        const r = await fetch('/api/inscripcion/terminos/enlace').then(x => x.json()).catch(() => null);
+        if (r && r.local) {
+            const s = await Swal.fire({ icon: 'warning', title: 'El QR solo funcionará en esta PC',
+                html: `Apunta a <code>${escaparHTML(r.url)}</code>, que los celulares no pueden abrir. Pide al técnico configurar <b>WEB_URL_PUBLICA</b> en el .env con la dirección pública de la página web.`,
+                showCancelButton: true, confirmButtonText: 'Abrir igual', cancelButtonText: 'Cancelar' });
+            if (!s.isConfirmed) return;
+        }
+        window.open('/api/inscripcion/terminos/cartel', '_blank');
+    });
+
+    const boton = document.getElementById('btn-enviar-terminos');
+    boton.addEventListener('click', async () => {
+        actualizarCorreosTerminos();
+        const correo = document.getElementById('correo_terminos').value;
+        const estado = document.getElementById('estado-terminos');
+        if (!correo) return Swal.fire('Falta el correo', 'Escribe el correo de la clienta o, si es menor, el de su apoderado. Si no tiene correo, usa la hoja impresa.', 'warning');
+        // Si va al apoderado, el correo lo saluda a él
+        const alApoderado = conApoderado() && correo === document.getElementById('apoderado_correo').value.trim().toLowerCase();
+        const nombre = document.getElementById(alApoderado ? 'apoderado_nombre' : 'nombre').value.trim();
+        boton.disabled = true;
+        try {
+            const res = await fetch('/api/inscripcion/terminos/codigo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ correo, nombre }) });
+            const d = await res.json().catch(() => ({}));
+            if (!res.ok) { boton.disabled = false; return Swal.fire('No se pudo enviar', d.error || 'Intenta de nuevo', 'warning'); }
+            estado.innerHTML = `<i class="fas fa-check-circle text-success me-1"></i>Enviado a <b>${escaparHTML(d.correo)}</b>. Vence en ${d.vence_minutos} min.`;
+            document.getElementById('codigo_terminos').focus();
+            setTimeout(() => { boton.disabled = false; }, 60000); // un código por minuto
+        } catch (e) { boton.disabled = false; Swal.fire('Error', 'No se pudo enviar el correo', 'error'); }
+    });
+}
+
 // Adulto: celular, correo y dirección propios obligatorios. Menor: son opcionales (muchos no tienen) y se
 // piden el correo y el celular de su apoderado, que recibe todo (bienvenida, Mi cuenta y avisos).
 const esInscripcionMenor = () => document.getElementById('tipo_menor').checked;
@@ -149,6 +221,7 @@ function actualizarConsentimiento() {
     document.getElementById('edad_texto').innerText = edad === null ? '' : (edad < 0 ? 'Fecha inválida' : `${edad} años${edad < MAYORIA_EDAD ? ' · menor de edad' : ''}`);
     const menor = esInscripcionMenor() || (edad !== null && edad >= 0 && edad < MAYORIA_EDAD);
     document.getElementById('bloque-apoderado').classList.toggle('d-none', !menor);
+    if (document.getElementById('correo_terminos')) actualizarCorreosTerminos();
     if (menor && (edad === null || edad < 0)) document.getElementById('aviso-menor').innerHTML = '<i class="fas fa-child"></i> Inscripción de menor: su <b>padre, madre o tutor legal</b> debe estar presente. Indica la fecha de nacimiento del menor.';
     else if (menor) document.getElementById('aviso-menor').innerHTML = `<i class="fas fa-child"></i> Menor de edad (${edad} años): su <b>padre, madre o tutor legal</b> debe estar presente. Acepta los términos y, si lo desea, autoriza el rostro/huella.`;
     document.querySelectorAll('.btn-biometria').forEach(b => { b.disabled = !acepta; });
@@ -192,7 +265,12 @@ function validarContratoLocal() {
         if (!/^\S+@\S+\.\S+$/.test(document.getElementById('apoderado_correo').value.trim())) return 'Indica el correo del apoderado: con él entra a Mi cuenta y recibe los avisos.';
         if (!/^(\+?51)?9\d{8}$/.test(document.getElementById('apoderado_telefono').value.replace(/[\s-]/g, ''))) return 'Indica el celular del apoderado (9 dígitos, empieza con 9).';
     }
-    if (!document.getElementById('acepta_terminos').checked) return 'Marca que la clienta (o su apoderado) acepta los términos y condiciones.';
+    if (medioTerminos() === 'hoja') {
+        if (!document.getElementById('acepta_terminos').checked) return 'Marca que la clienta (o su apoderado) firmó la hoja de términos.';
+    } else {
+        if (!document.getElementById('correo_terminos').value) return 'Envía los términos y el código al correo de la clienta o de su apoderado (o usa la hoja impresa).';
+        if (!/^\d{6}$/.test(document.getElementById('codigo_terminos').value.trim())) return 'Escribe el código de 6 dígitos que le llegó con los términos.';
+    }
     return null;
 }
 
@@ -351,7 +429,9 @@ async function procesarInscripcion(e) {
         huella_capturada: huellaCapturada, // booleano
         fecha_nacimiento: document.getElementById('fecha_nacimiento').value,
         acepta: document.getElementById('consentimiento_biometrico').checked,
-        acepta_terminos: document.getElementById('acepta_terminos').checked,
+        acepta_terminos: medioTerminos() === 'hoja' && document.getElementById('acepta_terminos').checked,
+        codigo_terminos: medioTerminos() === 'codigo' ? document.getElementById('codigo_terminos').value.trim() : '',
+        correo_terminos: medioTerminos() === 'codigo' ? document.getElementById('correo_terminos').value : '',
         apoderado_nombre: document.getElementById('apoderado_nombre').value.trim(),
         apoderado_documento: document.getElementById('apoderado_documento').value.trim(),
         apoderado_parentesco: document.getElementById('apoderado_parentesco').value,

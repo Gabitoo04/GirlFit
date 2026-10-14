@@ -17,7 +17,8 @@ const MAX_INTENTOS = 5;
 const sha = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const hashCodigo = (correo, codigo) => sha(`${correo}:${codigo}`);
 
-async function solicitar(correoTexto, ip = null) {
+// enviar(correo, codigo): correo propio en lugar del genérico (por ejemplo, los términos con el código)
+async function solicitar(correoTexto, ip = null, { enviar = null } = {}) {
   const correo = validar.correo(correoTexto, { obligatorio: true });
   const [[ultimos]] = await pool.query(
     `SELECT SUM(creado_en > NOW() - INTERVAL 1 MINUTE) AS minuto, COUNT(*) AS hora
@@ -28,7 +29,7 @@ async function solicitar(correoTexto, ip = null) {
   const fijo = process.env.CORREO_SIMULADO === '1' && process.env.VERIFICACION_CODIGO_FIJO;
   const codigo = fijo || String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   if (!emailService.correoConfigurado()) throw new AppError('El envío de correos no está configurado en el gimnasio. Intenta más tarde.', 503);
-  const enviado = await emailService.enviarCodigoVerificacion(correo, codigo);
+  const enviado = enviar ? await enviar(correo, codigo) : await emailService.enviarCodigoVerificacion(correo, codigo);
   if (!enviado) throw new AppError('No pudimos enviar el correo. Revisa que esté bien escrito.', 502);
 
   await pool.query(

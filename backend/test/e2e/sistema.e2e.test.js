@@ -269,7 +269,11 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     await page.waitForSelector('.swal2-confirm'); await page.click('.swal2-confirm');
     await nav.esperarTitulo(page, /Huella Capturada/);
     await page.click('.swal2-confirm'); await nav.esperar(400);
-    await page.click('#acepta_terminos'); // el apoderado acepta los términos (obligatorio)
+    // Términos: se envían al correo del apoderado con un código; él los lee en su celular y lo dicta
+    assert.equal(await page.$eval('#correo_terminos', x => x.value), `elena.${dni}@gmail.com`, 'por defecto, al apoderado');
+    await page.click('#btn-enviar-terminos');
+    await page.waitForFunction(() => document.getElementById('estado-terminos').textContent.includes('Enviado'), { timeout: 8000 });
+    await page.type('#codigo_terminos', '123456');
     await page.click('#formInscripcion button[type=submit]');
     await nav.esperarTitulo(page, /Inscripción Exitosa|Error/);
     assert.match(await nav.textoAlerta(page), /Inscripción Exitosa/);
@@ -278,6 +282,8 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     assert.equal(k.apoderado_parentesco, 'Madre');
     const [[ap]] = await e.ctx.pool.query('SELECT apoderado_correo, aviso_ingreso_apoderado FROM clientes WHERE documento = ?', [dni]);
     assert.deepEqual([ap.apoderado_correo, ap.aviso_ingreso_apoderado], [`elena.${dni}@gmail.com`, 1]);
+    const [[tm]] = await e.ctx.pool.query('SELECT terminos_medio FROM clientes WHERE documento = ?', [dni]);
+    assert.equal(tm.terminos_medio, `Código al correo (elena.${dni}@gmail.com)`);
     assert.deepEqual(page.erroresJS, []);
     await page.cerrar();
   });
