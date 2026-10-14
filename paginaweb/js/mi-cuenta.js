@@ -98,7 +98,7 @@
         ${r.indicaciones ? `<p class="mc-nota"><i class="bi bi-chat-heart"></i> ${esc(r.indicaciones)}</p>` : ''}
         ${r.dias ? `<div class="mc-dias-rutina">${r.dias.map(dia => `
           <details class="mc-dia"><summary>${esc(dia.dia)}</summary>
-            ${dia.musculos.map(mu => `<p><strong>${esc(mu.nombre)}:</strong> ${esc(mu.ejercicios.join(', '))}</p>`).join('')}
+            ${dia.musculos.map(mu => `<p><strong>${esc(mu.nombre)}:</strong> ${mu.ejercicios.map(ej => `<button type="button" class="mc-ejercicio" data-ejercicio="${esc(ej)}"><i class="bi bi-play-circle"></i> ${esc(ej)}</button>`).join(' ')}</p>`).join('')}
           </details>`).join('')}</div>` : `<p class="mc-texto">${esc(r.texto || '')}</p>`}`;
 
     $('mcAsistMes').textContent = d.asistencias_mes;
@@ -119,6 +119,31 @@
       `<p><i class="bi bi-person-bounding-box"></i> Ingreso con rostro/huella: <strong>${d.biometria ? 'autorizado' : 'no autorizado'}</strong></p>
       <p class="mc-sub">¿Algún dato está mal? Acércate a recepción para corregirlo.</p>`;
   }
+
+  // ---------- Guía de cada ejercicio: fotos, pasos y músculos que trabaja ----------
+  const modal = () => bootstrap.Modal.getOrCreateInstance($('mcGuia'));
+  async function verGuia(nombre) {
+    $('mcGuiaTitulo').textContent = nombre;
+    $('mcGuiaCuerpo').innerHTML = '<p class="mc-vacio">Cargando…</p>';
+    modal().show();
+    try {
+      const g = await api('/api/publico/ejercicios/guia?nombre=' + encodeURIComponent(nombre));
+      $('mcGuiaCuerpo').innerHTML = `
+        ${g.fotos.length ? `<div class="mc-guia-fotos">${g.fotos.map((f, i) => `<figure><img src="${esc(f)}" alt="${esc(g.nombre)}: ${i ? 'final' : 'inicio'}" loading="lazy"><figcaption>${i ? 'Final' : 'Inicio'}</figcaption></figure>`).join('')}</div>` : ''}
+        <div class="mc-guia-info">
+          <div class="mc-guia-mapa">${window.MapaCuerpo ? MapaCuerpo.svg(g.musculo, g.secundarios) : ''}<div class="mc-sub">${window.MapaCuerpo ? MapaCuerpo.leyenda() : ''}</div></div>
+          <div>
+            <p><strong>Trabaja:</strong> ${esc(g.musculo)}${g.secundarios.length ? `<br><span class="mc-sub">También: ${esc(g.secundarios.join(', '))}</span>` : ''}</p>
+            <p><strong>Equipo:</strong> ${esc(g.equipo || '-')}</p>
+            ${g.pasos ? `<ol class="mc-guia-pasos">${g.pasos.map(p => `<li>${esc(p)}</li>`).join('')}</ol>` : '<p class="mc-sub">Pide a tu entrenadora que te muestre la técnica la primera vez.</p>'}
+          </div>
+        </div>
+        ${g.fuente_fotos ? `<p class="mc-sub mc-guia-fuente">Fotos: ${esc(g.fuente_fotos)}.</p>` : ''}`;
+    } catch (err) {
+      $('mcGuiaCuerpo').innerHTML = `<p class="mc-vacio">${esc(err.message)}</p>`;
+    }
+  }
+  $('mcRutina').addEventListener('click', (e) => { const b = e.target.closest('[data-ejercicio]'); if (b) verGuia(b.dataset.ejercicio); });
 
   let actual = null;
   const cargar = (id) => api('/api/publico/mi-cuenta' + (id ? '?cliente=' + encodeURIComponent(id) : '')).then((d) => { actual = d.id; pintar(d); });

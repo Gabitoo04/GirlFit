@@ -61,7 +61,8 @@ class RutinaService {
     const clienta = await asignaciones.clientaActiva(clienteId || 0);
     if (!clienta) throw new AppError('Elige una clienta activa.');
     const id = await asignaciones.asignar({ clienteId, rutinaId: rutina.id, desde, observaciones, usuarioId });
-    if (clienta.correo) this.enviarRutina(clienta, rutina, observaciones).catch(e => console.error('[rutinas] correo:', e.message));
+    // Menor sin correo propio: la rutina le llega a su apoderado
+    if (clienta.correo || clienta.apoderado_correo) this.enviarRutina(clienta, rutina, observaciones).catch(e => console.error('[rutinas] correo:', e.message));
     return { id, cliente: clienta.nombre, rutina: rutina.nombre };
   }
 
@@ -85,11 +86,18 @@ class RutinaService {
     } catch (e) {
       detalle = `<p style="white-space:pre-line;">${esc(rutina.ejercicios || '')}</p>`;
     }
+    // Cómo hacer cada ejercicio: fotos, pasos y músculos en "Mi cuenta" de la página web
+    const web = (process.env.WEB_URL_PUBLICA || '').replace(/\/+$/, '');
+    const guia = '<p style="margin-top:18px;">Toca cada ejercicio en <strong>Mi cuenta</strong> de nuestra página web para ver fotos de cómo se hace, los pasos y los músculos que trabaja.' +
+      (web ? ` <a href="${esc(web)}/paginaweb/pages/mi-cuenta.html" style="color:#d6578f;">Abrir Mi cuenta</a>` : '') + '</p>';
+    const alApoderado = !clienta.correo;
     await emailService.enviar({
-      to: clienta.correo, subject: `Tu nueva rutina: ${rutina.nombre} · GIRL FIT`,
-      html: emailService.plantilla('Tu nueva rutina',
-        `<h2 style="color:#333335;">Hola, ${esc(clienta.nombre)}</h2><p>Tu entrenadora te asignó la rutina <strong>${esc(rutina.nombre)}</strong>.</p>` +
-        emailService.detalle([['Días', rutina.dias_semana], ['Enfoque', rutina.grupos_musculares], ['Indicaciones', observaciones]]) + detalle)
+      to: clienta.correo || clienta.apoderado_correo, subject: `${alApoderado ? 'Nueva rutina de ' + clienta.nombre.split(' ')[0] : 'Tu nueva rutina: ' + rutina.nombre} · GIRL FIT`,
+      html: emailService.plantilla(alApoderado ? 'Nueva rutina' : 'Tu nueva rutina',
+        (alApoderado
+          ? `<h2 style="color:#333335;">Hola${clienta.apoderado_nombre ? ', ' + esc(clienta.apoderado_nombre.split(' ')[0]) : ''}</h2><p>La entrenadora le asignó a <strong>${esc(clienta.nombre)}</strong> la rutina <strong>${esc(rutina.nombre)}</strong>.</p>`
+          : `<h2 style="color:#333335;">Hola, ${esc(clienta.nombre)}</h2><p>Tu entrenadora te asignó la rutina <strong>${esc(rutina.nombre)}</strong>.</p>`) +
+        emailService.detalle([['Días', rutina.dias_semana], ['Enfoque', rutina.grupos_musculares], ['Indicaciones', observaciones]]) + detalle + guia)
     });
   }
 }

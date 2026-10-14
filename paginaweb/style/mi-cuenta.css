@@ -60,3 +60,19 @@
 .mc-cuenta{ background:var(--bg-panel); border:1px solid var(--border-soft-2); color:var(--pink-dark); border-radius:30px; padding:.4rem 1rem; font-weight:600; font-size:.9rem; }
 .mc-cuenta.activa{ background:var(--pink-dark); border-color:var(--pink-dark); color:#fff; }
 .mc-ingreso .mc-nota{ color:var(--text-primary); font-size:.85rem; }
+
+/* Guía de ejercicios */
+.mc-ejercicio{ background:var(--pink-tint); border:1px solid var(--border-soft-2); color:var(--pink-dark); border-radius:20px; padding:.15rem .7rem; margin:.15rem .1rem; font-size:.85rem; font-weight:600; }
+.mc-ejercicio:hover{ background:var(--pink-soft); }
+.mc-guia{ border-radius:20px; border:0; }
+.mc-guia .modal-title{ font-weight:800; color:var(--gray-dark); }
+.mc-guia-fotos{ display:grid; grid-template-columns:1fr 1fr; gap:.75rem; margin-bottom:1rem; }
+.mc-guia-fotos figure{ margin:0; }
+.mc-guia-fotos img{ width:100%; border-radius:14px; display:block; }
+.mc-guia-fotos figcaption{ text-align:center; font-size:.8rem; color:var(--text-muted); margin-top:.25rem; }
+.mc-guia-info{ display:grid; grid-template-columns:220px 1fr; gap:1.25rem; align-items:start; }
+.mc-guia-mapa{ text-align:center; }
+.mc-guia-pasos{ padding-left:1.2rem; margin:0; }
+.mc-guia-pasos li{ margin-bottom:.4rem; }
+.mc-guia-fuente{ margin:.75rem 0 0; font-size:.75rem !important; }
+@media (max-width:575.98px){ .mc-guia-info{ grid-template-columns:1fr; } .mc-guia-fotos{ grid-template-columns:1fr 1fr; } }

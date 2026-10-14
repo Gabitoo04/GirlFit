@@ -55,7 +55,7 @@ module.exports = {
     return new Map(filas.map(f => [f.cliente_id, f.nombre]));
   },
   async clientaActiva(id) {
-    const [[c]] = await pool.query("SELECT id, nombre, correo FROM clientes WHERE id = ? AND estado = 'Activo'", [id]);
+    const [[c]] = await pool.query("SELECT id, nombre, correo, apoderado_correo, apoderado_nombre FROM clientes WHERE id = ? AND estado = 'Activo'", [id]);
     return c || null;
   },
   // Buscador de clientas para asignar (sin requerir el permiso del módulo Clientes)

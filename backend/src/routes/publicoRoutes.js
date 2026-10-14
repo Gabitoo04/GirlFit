@@ -18,6 +18,11 @@ router.get('/productos', web.productos);
 router.get('/sedes', web.sedes);
 router.get('/entrenadoras', web.entrenadoras);
 router.get('/espacios', web.espacios);
+// Guía de un ejercicio (fotos, pasos y músculos): ?nombre=Sentadilla con barra
+router.get('/ejercicios/guia', require('../utils/controlador').manejar(async (req, res) => {
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.json(require('../services/guiaEjerciciosService').guia(req.query.nombre));
+}));
 router.get('/carrusel', web.carrusel);
 
 // Términos, privacidad y Libro de Reclamaciones virtual (pocas hojas por IP: evita llenar el libro con spam)
