@@ -1,0 +1,115 @@
+// =============================================
+// GIRL FIT - Mi cuenta (clientas): membresía, rutina, asistencias y pagos
+// =============================================
+// Ingreso: DNI + celular o correo -> código de 6 dígitos al correo -> panel. La sesión dura 2 horas.
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fecha = (f) => (f ? String(f).slice(0, 10).split('-').reverse().join('/') : '-');
+  const soles = (n) => 'S/ ' + Number(n || 0).toFixed(2);
+  if (!$('mcIngreso')) return;
+
+  async function api(url, cuerpo) {
+    const res = await fetch(url, cuerpo === undefined ? undefined : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+    const datos = await res.json().catch(() => ({}));
+    if (!res.ok) { const e = new Error(datos.error || 'No se pudo completar. Intenta de nuevo.'); e.status = res.status; throw e; }
+    return datos;
+  }
+  const mensaje = (id, texto, tipo) => { const el = $(id); el.textContent = texto || ''; el.className = 'mc-mensaje' + (texto ? ' ' + (tipo || 'error') : ''); };
+  const ocupado = (boton, si, texto) => { boton.disabled = si; if (texto) boton.textContent = texto; };
+
+  // ---------- Ingreso en dos pasos ----------
+  let dniActual = '';
+  $('mcFormCodigo').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    mensaje('mcMensaje1', '');
+    const boton = $('mcEnviar');
+    ocupado(boton, true, 'Enviando…');
+    try {
+      const r = await api('/api/publico/mi-cuenta/codigo', { documento: $('mcDni').value, contacto: $('mcContacto').value });
+      dniActual = $('mcDni').value.trim();
+      $('mcCorreo').textContent = r.correo;
+      $('mcVence').textContent = r.vence_minutos || 15;
+      $('mcPaso1').classList.add('d-none');
+      $('mcPaso2').classList.remove('d-none');
+      $('mcCodigo').value = '';
+      $('mcCodigo').focus();
+    } catch (err) {
+      mensaje('mcMensaje1', err.message);
+    } finally { ocupado(boton, false, 'Enviarme el código'); }
+  });
+
+  $('mcFormIngresar').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    mensaje('mcMensaje2', '');
+    const boton = $('mcEntrar');
+    ocupado(boton, true, 'Entrando…');
+    try {
+      pintar(await api('/api/publico/mi-cuenta/ingresar', { documento: dniActual, codigo: $('mcCodigo').value }));
+    } catch (err) {
+      mensaje('mcMensaje2', err.message);
+    } finally { ocupado(boton, false, 'Entrar'); }
+  });
+
+  $('mcVolver').addEventListener('click', () => { $('mcPaso2').classList.add('d-none'); $('mcPaso1').classList.remove('d-none'); mensaje('mcMensaje2', ''); });
+  $('mcReenviar').addEventListener('click', () => $('mcFormCodigo').requestSubmit());
+  $('mcSalir').addEventListener('click', async () => {
+    await api('/api/publico/mi-cuenta/salir', {}).catch(() => {});
+    $('mcPanel').classList.add('d-none');
+    $('mcIngreso').classList.remove('d-none');
+    $('mcVolver').click();
+    $('mcFormCodigo').reset();
+  });
+
+  // ---------- Panel ----------
+  const SITUACION = { 'Vigente': 'ok', 'Por vencer': 'aviso', 'Congelada': 'info', 'Vencida': 'mal' };
+  function pintar(d) {
+    $('mcIngreso').classList.add('d-none');
+    $('mcPanel').classList.remove('d-none');
+    $('mcNombre').textContent = d.nombre.split(' ')[0];
+
+    const m = d.membresia;
+    $('mcMembresia').innerHTML = !m
+      ? '<p class="mc-vacio">Aún no tienes una membresía. <a href="membresias.html">Elige un plan</a>.</p>'
+      : `<div class="mc-membresia">
+          <div>
+            <span class="mc-etiqueta ${SITUACION[m.situacion] || ''}">${esc(m.situacion)}</span>
+            <h3>${esc(m.plan)}</h3>
+            <p>Del ${fecha(m.desde)} al <strong>${fecha(m.vence)}</strong></p>
+            ${m.congelamiento ? `<p class="mc-nota"><i class="bi bi-snow"></i> Congelada del ${fecha(m.congelamiento.desde)} al ${fecha(m.congelamiento.hasta)}</p>` : ''}
+          </div>
+          <div class="mc-dias"><span>${m.situacion === 'Vencida' ? 0 : m.dias_restantes}</span>día${m.dias_restantes === 1 ? '' : 's'} restante${m.dias_restantes === 1 ? '' : 's'}</div>
+        </div>
+        ${m.situacion === 'Vigente' ? '' : '<a class="btn-inscribete mc-renovar" href="membresias.html"><i class="bi bi-arrow-repeat"></i><span>Renovar mi membresía</span></a>'}`;
+
+    const r = d.rutina;
+    $('mcRutina').innerHTML = !r
+      ? '<p class="mc-vacio">Aún no tienes una rutina asignada. Pídesela a tu entrenadora en el gimnasio.</p>'
+      : `<h3>${esc(r.nombre)}</h3>
+        <p class="mc-sub">${esc(r.dias_semana || '')}${r.enfoque ? ' · ' + esc(r.enfoque) : ''} · desde el ${fecha(r.desde)}</p>
+        ${r.indicaciones ? `<p class="mc-nota"><i class="bi bi-chat-heart"></i> ${esc(r.indicaciones)}</p>` : ''}
+        ${r.dias ? `<div class="mc-dias-rutina">${r.dias.map(dia => `
+          <details class="mc-dia"><summary>${esc(dia.dia)}</summary>
+            ${dia.musculos.map(mu => `<p><strong>${esc(mu.nombre)}:</strong> ${esc(mu.ejercicios.join(', '))}</p>`).join('')}
+          </details>`).join('')}</div>` : `<p class="mc-texto">${esc(r.texto || '')}</p>`}`;
+
+    $('mcAsistMes').textContent = d.asistencias_mes;
+    $('mcAsistencias').innerHTML = !d.asistencias.length
+      ? '<p class="mc-vacio">Todavía no hay asistencias registradas.</p>'
+      : `<ul class="mc-lista">${d.asistencias.map(a => `<li><span>${fecha(a.fecha)} · ${esc(a.fecha.slice(11))}</span>${a.estado === 'Ingreso Exitoso' ? '<i class="bi bi-check-circle-fill ok"></i>' : '<span class="mc-etiqueta mal">Denegado</span>'}</li>`).join('')}</ul>`;
+
+    $('mcPagos').innerHTML = !d.pagos.length
+      ? '<p class="mc-vacio">Aún no hay pagos registrados.</p>'
+      : `<ul class="mc-lista">${d.pagos.map(p => `<li><span>${fecha(p.fecha)} · ${esc(p.concepto)}<small>${esc(p.metodo_pago)}${p.comprobante ? ' · ' + esc(p.comprobante) : ''}</small></span>
+          <strong class="${p.estado === 'Cancelado' ? 'anulado' : ''}">${soles(p.monto)}${p.estado === 'Cancelado' ? ' (anulado)' : ''}</strong></li>`).join('')}</ul>`;
+
+    $('mcDatos').innerHTML = `<p><i class="bi bi-envelope"></i> ${esc(d.correo || '-')}</p><p><i class="bi bi-phone"></i> ${esc(d.celular || '-')}</p>
+      <p><i class="bi bi-person-bounding-box"></i> Ingreso con rostro/huella: <strong>${d.biometria ? 'autorizado' : 'no autorizado'}</strong></p>
+      <p class="mc-sub">¿Algún dato está mal? Acércate a recepción para corregirlo.</p>`;
+  }
+
+  // Si ya había ingresado (la sesión dura 2 horas), se muestra el panel directo
+  api('/api/publico/mi-cuenta').then(pintar).catch(() => {});
+  // Tiempo real (script.js): un pago o renovación desde el sistema actualiza el panel abierto
+  document.addEventListener('gf:actualizado', () => { if (!$('mcPanel').classList.contains('d-none')) api('/api/publico/mi-cuenta').then(pintar).catch(() => {}); });
+})();

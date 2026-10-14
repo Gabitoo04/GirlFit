@@ -1,0 +1,58 @@
+@import url("../style/variables.css?v=20261012b");
+
+/* =========================================================
+   MI CUENTA (clientas): ingreso con código y panel personal
+   ========================================================= */
+.mc-ingreso{ max-width:440px; margin:0 auto; background:var(--bg-panel); border:1px solid var(--border-soft); border-radius:22px; padding:2rem 1.75rem; box-shadow:var(--shadow-card); }
+.mc-ingreso h2{ font-size:1.25rem; font-weight:800; color:var(--gray-dark); margin-bottom:.4rem; }
+.mc-ingreso p{ color:var(--text-muted); font-size:.92rem; }
+.mc-ingreso .form-label{ font-size:.85rem; font-weight:600; color:var(--gray-dark); margin-bottom:.3rem; }
+.mc-ingreso .form-control:focus{ border-color:var(--pink); box-shadow:0 0 0 3px var(--pink-soft); }
+.mc-ingreso .btn-inscribete{ width:100%; margin-top:1rem; padding:.75rem; justify-content:center; }
+.mc-privacidad a{ color:var(--pink); font-weight:600; }
+.mc-ingreso .btn-inscribete:disabled{ opacity:.6; cursor:wait; }
+.mc-codigo{ font-size:1.6rem; letter-spacing:.5rem; text-align:center; font-weight:700; }
+.mc-enlaces{ display:flex; justify-content:space-between; margin-top:.9rem; }
+.mc-enlaces button{ background:none; border:0; color:var(--pink); font-weight:600; font-size:.88rem; padding:0; }
+.mc-mensaje{ display:none; margin-top:.9rem; border-radius:12px; padding:.6rem .9rem; font-size:.88rem; }
+.mc-mensaje.error{ display:block; background:#fdecee; color:#a12a3a; }
+.mc-privacidad{ margin-top:1.2rem; font-size:.78rem !important; text-align:center; }
+
+.mc-hola{ display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1.5rem; }
+.mc-hola h2{ font-weight:800; color:var(--gray-dark); margin:0; }
+.mc-salir{ background:var(--bg-panel); border:1px solid var(--border-soft-2); color:var(--pink-dark); border-radius:30px; padding:.45rem 1.1rem; font-weight:600; font-size:.88rem; }
+.mc-tarjeta{ background:var(--bg-panel); border:1px solid var(--border-soft); border-radius:20px; padding:1.4rem 1.5rem; box-shadow:var(--shadow-card); height:100%; }
+.mc-tarjeta > h4{ font-size:.78rem; font-weight:700; letter-spacing:.8px; text-transform:uppercase; color:var(--pink); margin-bottom:1rem; }
+.mc-tarjeta > h4 i{ margin-right:.35rem; }
+.mc-tarjeta h3{ font-size:1.25rem; font-weight:800; color:var(--gray-dark); margin:.4rem 0 .3rem; }
+.mc-tarjeta p{ margin-bottom:.4rem; color:var(--text-primary); }
+.mc-sub{ color:var(--text-muted) !important; font-size:.88rem; }
+.mc-vacio{ color:var(--text-muted) !important; margin:0; }
+.mc-nota{ background:var(--pink-tint); border-radius:12px; padding:.5rem .8rem; font-size:.9rem; }
+.mc-nota i{ color:var(--pink); margin-right:.3rem; }
+
+.mc-membresia{ display:flex; justify-content:space-between; align-items:center; gap:1rem; }
+.mc-dias{ text-align:center; color:var(--text-muted); font-size:.82rem; min-width:110px; }
+.mc-dias span{ display:block; font-size:2.6rem; font-weight:800; color:var(--pink-dark); line-height:1; }
+.mc-renovar{ margin-top:1rem; display:inline-flex; gap:.4rem; align-items:center; }
+.mc-etiqueta{ display:inline-block; font-size:.75rem; font-weight:700; padding:.2rem .65rem; border-radius:20px; background:var(--pink-soft); color:var(--pink-dark); }
+.mc-etiqueta.ok{ background:#e3f6ec; color:#1f7a4d; }
+.mc-etiqueta.aviso{ background:#fff4d6; color:#8a6100; }
+.mc-etiqueta.info{ background:#e3f0fb; color:#1f5f8a; }
+.mc-etiqueta.mal{ background:#fdecee; color:#a12a3a; }
+
+.mc-dias-rutina{ display:grid; gap:.5rem; margin-top:.8rem; }
+.mc-dia{ border:1px solid var(--border-soft); border-radius:12px; padding:.55rem .9rem; }
+.mc-dia summary{ font-weight:700; color:var(--pink-dark); cursor:pointer; }
+.mc-dia p{ font-size:.9rem; margin:.4rem 0 0; }
+.mc-texto{ white-space:pre-line; font-size:.92rem; }
+
+.mc-numero{ font-size:2.2rem; font-weight:800; color:var(--pink-dark); line-height:1; }
+.mc-lista{ list-style:none; padding:0; margin:0; }
+.mc-lista li{ display:flex; justify-content:space-between; align-items:center; gap:.75rem; padding:.55rem 0; border-bottom:1px solid var(--border-soft); font-size:.9rem; }
+.mc-lista li:last-child{ border-bottom:0; }
+.mc-lista small{ display:block; color:var(--text-muted); font-size:.78rem; }
+.mc-lista .ok{ color:#2e9e6b; }
+.mc-lista .anulado{ color:var(--text-muted); text-decoration:line-through; }
+#mcDatos i{ color:var(--pink); margin-right:.4rem; }
+@media (max-width:575.98px){ .mc-membresia{ flex-direction:column; align-items:flex-start; } .mc-dias{ text-align:left; } }
