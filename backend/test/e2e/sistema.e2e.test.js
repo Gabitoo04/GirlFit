@@ -246,6 +246,9 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     await page.$eval('#fecha_nacimiento', (x, v) => { x.value = v; x.dispatchEvent(new Event('change')); }, `${anio}-03-10`);
     await nav.esperar(300);
     assert.ok(await page.$eval('#bloque-apoderado', x => !x.classList.contains('d-none')), 'una menor siempre necesita apoderado, aunque no autorice biometría');
+    // Con fecha de menor el formulario pasa solo a "Menor de edad": celular y correo del menor opcionales, los del apoderado obligatorios
+    assert.equal(await page.$eval('#tipo_menor', x => x.checked), true);
+    assert.deepEqual(await page.$$eval('#telefono, #correo, #apoderado_correo, #apoderado_telefono', xs => xs.map(x => x.required)), [false, false, true, true]);
     await page.click('#consentimiento_biometrico'); await nav.esperar(300);
     assert.ok(await page.$eval('#bloque-apoderado', x => !x.classList.contains('d-none')), 'pide al apoderado');
     await page.click('.btn-biometria[data-on-click="iniciarRegistroHuella"]'); await nav.esperar(500);

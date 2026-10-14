@@ -23,7 +23,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 2. Consentimiento biométrico y menores de edad
+    // 2. Tipo de inscripción (adulto / menor), consentimiento biométrico y menores de edad
+    document.querySelectorAll('input[name="tipo_inscripcion"]').forEach(r => r.addEventListener('change', aplicarTipoInscripcion));
+    aplicarTipoInscripcion();
     ['fecha_nacimiento', 'consentimiento_biometrico'].forEach(id =>
         document.getElementById(id).addEventListener('change', actualizarConsentimiento));
     document.getElementById('ver-texto-consentimiento').addEventListener('click', (e) => { e.preventDefault(); mostrarTextoConsentimiento(); });
@@ -118,13 +120,37 @@ function edadDesde(fecha) {
     return h.getFullYear() - a - ((h.getMonth() + 1 < m || (h.getMonth() + 1 === m && h.getDate() < d)) ? 1 : 0);
 }
 
+// Adulto: celular, correo y dirección propios obligatorios. Menor: son opcionales (muchos no tienen) y se
+// piden el correo y el celular de su apoderado, que recibe todo (bienvenida, Mi cuenta y avisos).
+const esInscripcionMenor = () => document.getElementById('tipo_menor').checked;
+
+function aplicarTipoInscripcion() {
+    const menor = esInscripcionMenor();
+    ['telefono', 'correo', 'direccion'].forEach(id => { document.getElementById(id).required = !menor; });
+    ['apoderado_correo', 'apoderado_telefono'].forEach(id => { document.getElementById(id).required = menor; });
+    document.querySelectorAll('.opcional-menor').forEach(x => x.classList.toggle('d-none', !menor));
+    document.getElementById('titulo-datos').textContent = menor ? 'Datos del menor' : 'Datos Personales';
+    document.getElementById('tipo-ayuda').innerHTML = menor
+        ? '<i class="fas fa-info-circle me-1"></i>El celular y el correo del menor son opcionales. Los del <b>apoderado</b> son obligatorios: a su correo llegan la bienvenida, el acceso a Mi cuenta y los avisos de ingreso.'
+        : '<i class="fas fa-info-circle me-1"></i>Para mayores de 18 años. Si la fecha de nacimiento es de un menor, el formulario cambia solo a "Menor de edad".';
+    document.querySelectorAll('#formInscripcion [data-validar]').forEach(i => Validar.revisar(i, !!i.dataset.tocado));
+    actualizarConsentimiento();
+}
+
 function actualizarConsentimiento() {
     const edad = edadDesde(document.getElementById('fecha_nacimiento').value);
+    // Fecha de un menor con "Adulto" elegido: se pasa solo a la inscripción de menor
+    if (edad !== null && edad >= 0 && edad < MAYORIA_EDAD && !esInscripcionMenor()) {
+        document.getElementById('tipo_menor').checked = true;
+        showToast(`Tiene ${edad} años: se cambió a inscripción de menor`, 'info');
+        return aplicarTipoInscripcion();
+    }
     const acepta = document.getElementById('consentimiento_biometrico').checked;
     document.getElementById('edad_texto').innerText = edad === null ? '' : (edad < 0 ? 'Fecha inválida' : `${edad} años${edad < MAYORIA_EDAD ? ' · menor de edad' : ''}`);
-    const menor = edad !== null && edad >= 0 && edad < MAYORIA_EDAD;
+    const menor = esInscripcionMenor() || (edad !== null && edad >= 0 && edad < MAYORIA_EDAD);
     document.getElementById('bloque-apoderado').classList.toggle('d-none', !menor);
-    if (menor) document.getElementById('aviso-menor').innerHTML = `<i class="fas fa-child"></i> Menor de edad (${edad} años): su <b>padre, madre o tutor legal</b> debe estar presente. Acepta los términos y, si lo desea, autoriza el rostro/huella.`;
+    if (menor && (edad === null || edad < 0)) document.getElementById('aviso-menor').innerHTML = '<i class="fas fa-child"></i> Inscripción de menor: su <b>padre, madre o tutor legal</b> debe estar presente. Indica la fecha de nacimiento del menor.';
+    else if (menor) document.getElementById('aviso-menor').innerHTML = `<i class="fas fa-child"></i> Menor de edad (${edad} años): su <b>padre, madre o tutor legal</b> debe estar presente. Acepta los términos y, si lo desea, autoriza el rostro/huella.`;
     document.querySelectorAll('.btn-biometria').forEach(b => { b.disabled = !acepta; });
     // Si retira la autorización, se descarta lo capturado
     if (!acepta && (faceDescriptors.length || huellaCapturada)) {
@@ -158,11 +184,13 @@ async function mostrarTextoConsentimiento() {
 function validarContratoLocal() {
     const edad = edadDesde(document.getElementById('fecha_nacimiento').value);
     if (edad === null || edad < 0) return 'Indica la fecha de nacimiento (para saber si es menor de edad).';
+    if (esInscripcionMenor() && edad >= MAYORIA_EDAD) return `Tiene ${edad} años: elige "Adulto" arriba (la inscripción de menor es para menores de 18).`;
     if (edad < MAYORIA_EDAD) {
         if (document.getElementById('apoderado_nombre').value.trim().length < 5) return `Tiene ${edad} años: indica el nombre completo de su padre, madre o tutor.`;
         if (!/^[A-Za-z0-9]{8,12}$/.test(document.getElementById('apoderado_documento').value.trim())) return 'Indica el DNI o CE del apoderado.';
         if (!document.getElementById('apoderado_parentesco').value) return 'Indica el parentesco del apoderado.';
         if (!/^\S+@\S+\.\S+$/.test(document.getElementById('apoderado_correo').value.trim())) return 'Indica el correo del apoderado: con él entra a Mi cuenta y recibe los avisos.';
+        if (!/^(\+?51)?9\d{8}$/.test(document.getElementById('apoderado_telefono').value.replace(/[\s-]/g, ''))) return 'Indica el celular del apoderado (9 dígitos, empieza con 9).';
     }
     if (!document.getElementById('acepta_terminos').checked) return 'Marca que la clienta (o su apoderado) acepta los términos y condiciones.';
     return null;

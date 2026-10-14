@@ -29,8 +29,9 @@ class EmailService {
     });
   }
 
-  async enviarBienvenida(clienteNombre, clienteCorreo, membresiaTipo, montoPago, pdfTerminos, pdfResponsabilidad) {
-    if (!clienteCorreo || !process.env.GMAIL_USER || process.env.GMAIL_USER === 'tu_correo@gmail.com') {
+  // apoderado: nombre del padre, madre o tutor cuando el correo va a él (menor sin correo propio)
+  async enviarBienvenida(clienteNombre, clienteCorreo, membresiaTipo, montoPago, pdfTerminos, pdfResponsabilidad, apoderado = null) {
+    if (!clienteCorreo || !this.correoConfigurado() || process.env.GMAIL_USER === 'tu_correo@gmail.com') {
       console.log('Envio de correo omitido');
       return false;
     }
@@ -38,8 +39,11 @@ class EmailService {
     const htmlContent = '<div style="font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #ddd; border-radius: 10px; overflow: hidden;">' +
       encabezado('¡Bienvenida a GIRL FIT! 💪🏻') +
       '<div style="padding: 20px;">' +
-        '<h2 style="color: #333335;">Hola, ' + escaparHtml(clienteNombre) + '</h2>' +
-        '<p>¡Qué emoción tenerte con nosotras! Te confirmamos que tu inscripción ha sido un éxito.</p>' +
+        (apoderado
+          ? '<h2 style="color: #333335;">Hola, ' + escaparHtml(apoderado) + '</h2>' +
+            '<p>Te confirmamos la inscripción de <strong>' + escaparHtml(clienteNombre) + '</strong>. Con tu DNI y este correo puedes ver su membresía, rutina y asistencias en <strong>Mi cuenta</strong> de nuestra página web.</p>'
+          : '<h2 style="color: #333335;">Hola, ' + escaparHtml(clienteNombre) + '</h2>' +
+            '<p>¡Qué emoción tenerte con nosotras! Te confirmamos que tu inscripción ha sido un éxito.</p>') +
         '<div style="background-color: #ebe5d9; padding: 15px; border-radius: 8px; margin: 20px 0;">' +
           '<h3 style="margin-top: 0; color: #333335;">Detalles de tu Plan:</h3>' +
           '<ul style="list-style-type: none; padding-left: 0;">' +

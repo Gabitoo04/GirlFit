@@ -176,7 +176,9 @@ class InscripcionService {
           const pdfService = require('./pdfService');
           const pdfTerminos = await pdfService.generarTerminosYCondiciones(nuevoCliente.nombre);
           const pdfResponsabilidad = await pdfService.generarDeclaracionResponsabilidad(nuevoCliente.nombre, nuevoCliente.documento || 'S/D', consentido);
-          await emailService.enviarBienvenida(nuevoCliente.nombre, nuevoCliente.correo, data.membresia_tipo, parseFloat(data.monto_pago), pdfTerminos, pdfResponsabilidad);
+          // Menor sin correo propio: la bienvenida (con los PDF) le llega a su apoderado
+          await emailService.enviarBienvenida(nuevoCliente.nombre, nuevoCliente.correo || apoderado.apoderado_correo, data.membresia_tipo, parseFloat(data.monto_pago), pdfTerminos, pdfResponsabilidad,
+            nuevoCliente.correo ? null : apoderado.apoderado_nombre);
         } catch (e) {
           console.error("Fallo al generar PDFs o enviar correo en background:", e);
         }
