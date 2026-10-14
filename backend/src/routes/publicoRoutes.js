@@ -34,6 +34,13 @@ router.post('/socia', limiteFallos, web.consultarSocia);
 router.post('/correo/codigo', limiteFallos, web.solicitarCodigo);
 router.post('/correo/verificar', limiteFallos, web.verificarCodigo);
 
+// Mi cuenta (clientas): DNI + celular o correo -> código al correo -> ver su membresía, rutina, asistencias y pagos
+const miCuenta = require('../controllers/miCuentaController');
+router.post('/mi-cuenta/codigo', limiteFallos, miCuenta.codigo);
+router.post('/mi-cuenta/ingresar', limiteFallos, miCuenta.ingresar);
+router.get('/mi-cuenta', miCuenta.resumen);
+router.post('/mi-cuenta/salir', miCuenta.salir);
+
 // Cobros
 router.post('/inscripcion', limiteFallos, limitePagos, web.inscribir);
 router.post('/renovacion', limiteFallos, limitePagos, web.renovar);

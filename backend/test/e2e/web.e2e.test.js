@@ -156,4 +156,36 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     assert.deepEqual(page.erroresJS, []);
     await page.cerrar();
   });
+
+  it('Mi cuenta: la clienta entra con su DNI y el código, ve su membresía y sale', async () => {
+    const s = await e.ctx.crearClienta({ conMembresia: true, dias: 20 });
+    const correo = `navegador.${s.dni}@prueba.com`;
+    await e.ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '9' + s.dni, s.id]);
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
+    assert.equal(await page.$eval('.nav-gf .nav-link.active', a => a.innerText.trim()), 'Mi cuenta', 'el menú marca "Mi cuenta"');
+    await page.type('#mcDni', 'a' + s.dni + '9'); // solo acepta 8 dígitos
+    assert.equal(await page.$eval('#mcDni', x => x.value), s.dni);
+    await page.type('#mcContacto', 'otra@correo.com');
+    await page.click('#mcEnviar');
+    await page.waitForFunction(() => document.querySelector('#mcMensaje1').textContent.length > 0, { timeout: 8000 });
+    await page.$eval('#mcContacto', x => { x.value = ''; });
+    await page.type('#mcContacto', correo);
+    await page.click('#mcEnviar');
+    await page.waitForSelector('#mcPaso2:not(.d-none)', { timeout: 8000 });
+    assert.ok(!(await page.$eval('#mcCorreo', x => x.textContent)).includes(s.dni), 'el correo se muestra oculto');
+    await page.type('#mcCodigo', '123456');
+    await page.click('#mcEntrar');
+    await page.waitForSelector('#mcPanel:not(.d-none)', { timeout: 8000 });
+    assert.equal(await page.$eval('#mcNombre', x => x.textContent), 'Clienta');
+    assert.match(await page.$eval('#mcMembresia', x => x.innerText), /Vigente[\s\S]*20\s*días restantes/);
+    // Al recargar sigue dentro (sesión de 2 horas) y al salir vuelve al ingreso
+    await page.reload({ waitUntil: 'networkidle2' });
+    await page.waitForSelector('#mcPanel:not(.d-none)', { timeout: 8000 });
+    await page.click('#mcSalir');
+    await page.waitForSelector('#mcIngreso:not(.d-none) #mcPaso1:not(.d-none)', { timeout: 8000 });
+    assert.equal((await e.ctx.cliente().get('/api/publico/mi-cuenta')).status, 401);
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
 });
