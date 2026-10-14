@@ -665,3 +665,9 @@ function crearListadoPaginado({ url, buscadorId, contenedorId, porPagina = 25, p
   }
   return { cargar, recargar: () => cargar(estado.pagina) };
 }
+
+// App instalable (PWA): registra el service worker (backend/src/app.js -> /sw.js). Si el servidor está
+// apagado, la app muestra cómo encenderlo en vez del error del navegador.
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
