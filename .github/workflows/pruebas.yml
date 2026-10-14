@@ -1,0 +1,49 @@
+# Pruebas automáticas en cada cambio: si algo se rompe, GitHub lo marca en rojo antes de unirlo a main.
+# Usa una base MariaDB temporal (como la de XAMPP) y Chrome para las pruebas en el navegador.
+name: Pruebas
+
+on:
+  push:
+    branches: [main, v3.1-correcciones]
+  pull_request:
+    branches: [main]
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mariadb:10.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          TZ: America/Lima
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=3s --health-retries=20
+    env:
+      # Solo para las pruebas (base temporal que se borra al terminar); las claves reales nunca van aquí
+      DB_HOST: 127.0.0.1
+      DB_USER: root
+      DB_PASSWORD: ''
+      DB_NAME: girlfit_test
+      SESSION_SECRET: clave-solo-para-las-pruebas-de-github
+      NAVEGADOR: /usr/bin/google-chrome
+      TZ: America/Lima
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Instalar dependencias
+        run: npm ci
+        working-directory: backend
+      - name: Pruebas de la API
+        run: npm test
+        working-directory: backend
+      - name: Pruebas en el navegador
+        run: npm run test:e2e
+        working-directory: backend

@@ -26,7 +26,8 @@ async function preparar() {
   const ctx = await iniciar();
   const browser = await puppeteer.launch({
     executablePath: ruta, headless: 'new',
-    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+    // En GitHub Actions (Linux) Chrome necesita --no-sandbox para arrancar (en Windows, Edge se cierra con él)
+    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
     defaultViewport: { width: 1366, height: 900 }
   });
   return { ctx, browser, base: ctx.base };
