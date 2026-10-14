@@ -1,9 +1,9 @@
 // =============================================
 // GIRL FIT - Pasarela de pagos (pieza intercambiable)
 // =============================================
-// PASARELA=simulador (por defecto, modo prueba sin cuenta externa).
-// Para producción: crear el adaptador del proveedor (culqi.js, izipay.js o mercadopago.js) con la misma
-// interfaz y cambiar PASARELA en el .env:
+// PASARELA=simulador (por defecto, modo prueba sin cuenta externa) o mercadopago.
+// culqi.js e izipay.js están PREPARADOS para migrar, pero no se pueden activar todavía (ver PREPARADAS).
+// Cada adaptador tiene la misma interfaz:
 //   crearCargo({ token, monto, moneda, email, descripcion, idempotencia }) -> { aprobado, pendiente, referencia, codigo, mensaje, metodo, marca, ultimos4 }
 //   consultarCargo(referencia) -> { encontrado, estado (Aprobado|Rechazado|Reembolsado|Pendiente), monto }
 //   reembolsar(referencia) -> { ok }
@@ -15,8 +15,13 @@ const ADAPTADORES = {
   mercadopago: () => require('./mercadopago')
 };
 
+// Adaptadores listos del lado del servidor, pero sin el formulario de pago de la web ni pruebas con la cuenta
+// real del proveedor. Al completarlos, se pasan a ADAPTADORES.
+const PREPARADAS = { culqi: 'Culqi', izipay: 'Izipay' };
+
 function obtenerPasarela() {
   const nombre = (process.env.PASARELA || 'simulador').toLowerCase();
+  if (PREPARADAS[nombre]) throw new AppError(`${PREPARADAS[nombre]} está preparada pero aún no activada: falta su formulario de pago en la web y probarla con la cuenta del gimnasio. Usa PASARELA=mercadopago o simulador.`, 503);
   const crear = ADAPTADORES[nombre];
   if (!crear) throw new Error(`Pasarela "${nombre}" no implementada (PASARELA en el .env)`);
   return crear();
