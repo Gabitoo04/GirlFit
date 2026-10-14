@@ -57,9 +57,9 @@
   const camposYape = `
       <div id="po_yape" class="text-start d-none">
         <label class="form-label small mb-1">Celular Yape</label>
-        <input id="po_celular" class="form-control mb-2" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="9XXXXXXXX">
+        <input id="po_celular" class="form-control mb-2" inputmode="numeric" data-solo="digitos" autocomplete="off" maxlength="9" placeholder="9XXXXXXXX">
         <label class="form-label small mb-1">Código de aprobación (6 dígitos, en la app Yape)</label>
-        <input id="po_codigo" class="form-control" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000">
+        <input id="po_codigo" class="form-control" inputmode="numeric" data-solo="digitos" autocomplete="off" maxlength="6" placeholder="000000">
       </div>`;
 
   function enlazarPestanas(popup) {
@@ -82,7 +82,7 @@
         <input id="po_numero" class="form-control mb-2" inputmode="numeric" autocomplete="off" maxlength="23" placeholder="0000 0000 0000 0000">
         <div class="row g-2">
           <div class="col-6"><label class="form-label small mb-1">Vence (MM/AA)</label><input id="po_venc" class="form-control" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="MM/AA"></div>
-          <div class="col-6"><label class="form-label small mb-1">CVV</label><input id="po_cvv" class="form-control" inputmode="numeric" autocomplete="off" maxlength="4" type="password" placeholder="123"></div>
+          <div class="col-6"><label class="form-label small mb-1">CVV</label><input id="po_cvv" class="form-control" inputmode="numeric" data-solo="digitos" autocomplete="off" maxlength="4" type="password" placeholder="123"></div>
         </div>
       </div>${camposYape}`,
     async montar(popup) {

@@ -517,3 +517,27 @@ document.addEventListener('DOMContentLoaded', function () {
     cambios.forEach(function (c) { c.addedNodes.forEach(function (n) { if (n.nodeType === 1) ocultar(n); }); });
   }).observe(document.documentElement, { childList: true, subtree: true });
 })();
+
+// =============================================
+// Campos de texto que solo aceptan ciertos caracteres: <input data-solo="...">
+//   digitos   -> solo números (códigos, RUC, celular, CVV)
+//   documento -> letras y números sin espacios ni signos (DNI o carné de extranjería), en mayúsculas
+//   telefono  -> números, espacios, guiones y "+" (teléfonos fijos o con +51)
+//   decimal   -> monto con punto y hasta 2 decimales (sin "e", signos ni negativos)
+// Se aplica al escribir, pegar o autocompletar, también en ventanas que se crean después (SweetAlert).
+// El servidor vuelve a validar siempre.
+// =============================================
+(function soloCaracteres() {
+  const limpiar = {
+    digitos: (v) => v.replace(/\D/g, ''),
+    documento: (v) => v.replace(/[^A-Za-z0-9]/g, '').toUpperCase(),
+    telefono: (v) => v.replace(/[^\d+\s-]/g, ''),
+    decimal: (v) => { const [e, ...d] = v.replace(/[^\d.]/g, '').split('.'); return d.length ? `${e}.${d.join('').slice(0, 2)}` : e; }
+  };
+  document.addEventListener('input', (e) => {
+    const el = e.target, regla = el && el.dataset && limpiar[el.dataset.solo];
+    if (!regla) return;
+    const limpio = regla(el.value);
+    if (limpio !== el.value) el.value = limpio;
+  });
+})();

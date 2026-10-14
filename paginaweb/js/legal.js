@@ -35,8 +35,12 @@
     $('r_apoderado').required = this.checked;
   });
   $('r_doc_tipo').addEventListener('change', function () {
-    $('r_documento').inputMode = this.value === 'DNI' ? 'numeric' : 'text';
-    $('r_documento').maxLength = this.value === 'DNI' ? 8 : 12;
+    const dni = this.value === 'DNI';
+    const campo = $('r_documento');
+    campo.inputMode = dni ? 'numeric' : 'text';
+    campo.maxLength = dni ? 8 : 12;
+    campo.dataset.solo = dni ? 'digitos' : 'documento';
+    campo.value = (dni ? campo.value.replace(/\D/g, '') : campo.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase()).slice(0, campo.maxLength);
   });
 
   const error = function (texto) {

@@ -48,7 +48,7 @@
       title: 'Verifica tu correo',
       html: `<p class="mb-2">Te enviamos un código de 6 dígitos a<br><b>${escaparHTML(c)}</b></p>
              <p class="small text-muted mb-0">Revisa también la carpeta de spam. Vence en 15 minutos.</p>`,
-      input: 'text', inputAttributes: { inputmode: 'numeric', maxlength: 6, autocomplete: 'one-time-code' }, inputPlaceholder: '000000',
+      input: 'text', inputAttributes: { inputmode: 'numeric', maxlength: 6, autocomplete: 'one-time-code', 'data-solo': 'digitos' }, inputPlaceholder: '000000',
       showCancelButton: true, confirmButtonText: 'Verificar', cancelButtonText: 'Cancelar',
       showDenyButton: true, denyButtonText: 'Reenviar código', returnInputValueOnDeny: false,
       showLoaderOnConfirm: true,
