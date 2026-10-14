@@ -16,17 +16,18 @@ if (Test-Path $envFile) {
 if ($env:GIRLFIT_PUERTO) { $Puerto = [int]$env:GIRLFIT_PUERTO }   # para pruebas (otro puerto)
 $Url = "http://localhost:$Puerto"
 
-function Registrar($texto) { Add-Content -Path (Join-Path $Logs 'app-escritorio.log') -Value ("[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $texto) -Encoding UTF8 }
+function Registrar($texto) { Add-Content -Path (Join-Path $Logs 'app-escritorio.log') -Value ("[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff'), $texto) -Encoding UTF8 }
 
-function MySqlEncendido {
-  & "$MySqlBin\mysqladmin.exe" -u root ping 2>$null | Out-Null
-  return ($LASTEXITCODE -eq 0)
+# ¿Hay algo escuchando en ese puerto? Se revisa el puerto directamente: tarda menos de medio segundo.
+# (Antes se preguntaba con mysqladmin y con una petición web: con todo apagado tardaban 4 s y 2 s cada vez.)
+function PuertoAbierto([int]$puerto) {
+  $c = New-Object Net.Sockets.TcpClient
+  try { return ($c.ConnectAsync('127.0.0.1', $puerto).Wait(400) -and $c.Connected) } catch { return $false } finally { $c.Close() }
 }
-
-function ServidorEncendido {
-  try { $r = Invoke-WebRequest "$Url/login" -UseBasicParsing -TimeoutSec 2 -MaximumRedirection 0 -ErrorAction Stop; return $true }
-  catch { return [bool]($_.Exception.Response) }   # una redirección o error HTTP también significa que responde
-}
+$PuertoMySql = 3306
+function MySqlEncendido { return (PuertoAbierto $PuertoMySql) }
+# El servidor abre su puerto recién después de conectarse a la base: puerto abierto = listo para usar
+function ServidorEncendido { return (PuertoAbierto $Puerto) }
 
 # Proceso del servidor GIRL FIT: el que guardó iniciar.ps1 o uno con "src/server.js" (también npm run dev)
 function ProcesosServidor {
@@ -61,7 +62,7 @@ function DetenerServidor([int]$soloId = 0) {
 function ApagarMySql {
   if (-not (MySqlEncendido)) { return $true }
   & "$MySqlBin\mysqladmin.exe" -u root shutdown 2>$null | Out-Null
-  for ($i = 0; $i -lt 40 -and (MySqlEncendido); $i++) { Start-Sleep -Milliseconds 500 }
+  for ($i = 0; $i -lt 100 -and (MySqlEncendido); $i++) { Start-Sleep -Milliseconds 200 }
   $ok = -not (MySqlEncendido)
   Registrar ($(if ($ok) { 'MySQL apagado de forma segura.' } else { 'AVISO: MySQL no se apagó.' }))
   return $ok

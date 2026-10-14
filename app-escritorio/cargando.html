@@ -35,7 +35,7 @@
     img.onload = function () { document.getElementById('estado').textContent = 'Listo, entrando…'; location.replace(base + '/login'); };
     img.onerror = function () {
       if (Date.now() - inicio > 60000) document.getElementById('error').style.display = 'block';
-      setTimeout(probar, 700);
+      setTimeout(probar, 250);
     };
     img.src = base + '/img/favicon.png?t=' + Date.now();
   }
