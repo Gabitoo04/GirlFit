@@ -14,7 +14,7 @@ const AREAS = [
   [/^\/api\/entrenadoras/, ['entrenadoras']],
   [/^\/api\/espacios/, ['espacios', 'portada']],                       // la portada usa sus fotos si no hay carrusel
   [/^\/api\/carrusel/, ['portada']],
-  [/^\/api\/(config_web|logos|videos_inicio)/, ['contacto', 'portada']],
+  [/^\/api\/(config_web|logos|videos_inicio)/, ['contacto', 'portada', 'logo']],
   [/^\/api\/empresa/, ['legal']],
   // "Mi cuenta" de las clientas y apoderados: rutina asignada, pagos, renovaciones, congelamientos y asistencias.
   // Solo viaja el nombre del área: cada página abierta vuelve a pedir SU resumen con su propia sesión.

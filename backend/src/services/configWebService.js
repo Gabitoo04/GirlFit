@@ -5,14 +5,30 @@ const fs = require('fs');
 const path = require('path');
 const { AppError } = require('../utils/errores');
 
-const LOGOS_DIR = path.join(__dirname, '../../../frontend/img/logos');
-const LOGO_ACTIVO = path.join(__dirname, '../../../frontend/img/logo.png');
+// Carpeta de imágenes del sistema (las pruebas usan una temporal con LOGOS_IMG_DIR: no tocan los logos reales)
+const IMG_DIR = process.env.LOGOS_IMG_DIR || path.join(__dirname, '../../../frontend/img');
+const LOGOS_DIR = path.join(IMG_DIR, 'logos');
+const LOGO_ACTIVO = path.join(IMG_DIR, 'logo.png');
+// Versión para la web y los correos: sin los bordes vacíos (si no, se ve chiquito en el menú). Se genera al
+// activar un logo; mientras no se active ninguno, es el logo recortado original de la web.
+const LOGO_WEB = path.join(IMG_DIR, 'logo-web.png');
+const LOGO_WEB_ORIGINAL = path.join(__dirname, '../../../paginaweb/assets/logo-recortado.png');
+fs.mkdirSync(IMG_DIR, { recursive: true });
+if (!fs.existsSync(LOGO_WEB) && fs.existsSync(LOGO_WEB_ORIGINAL)) fs.copyFileSync(LOGO_WEB_ORIGINAL, LOGO_WEB);
 // Las pruebas automáticas apuntan estas rutas a una carpeta temporal (no tocan la configuración real)
 const CONFIG_FILE = process.env.CONFIG_WEB_FILE || path.join(__dirname, '../config/config_web.json');
 const CAMPOS = ['whatsapp', 'instagram', 'tiktok', 'facebook', 'telefono', 'correo'];
 const MAX_LOGO = 3 * 1024 * 1024;
 
 fs.mkdirSync(LOGOS_DIR, { recursive: true });
+
+// Archivo del logo activo: 'logo.png' (panel) o 'logo-web.png' (web y correos); si falta, el original
+const LOGO_PANEL_ORIGINAL = path.join(__dirname, '../../../paginaweb/assets/logo.png');
+function archivoLogo(nombre) {
+  const web = nombre === 'logo-web.png';
+  const activo = web ? LOGO_WEB : LOGO_ACTIVO;
+  return fs.existsSync(activo) ? activo : (web ? LOGO_WEB_ORIGINAL : LOGO_PANEL_ORIGINAL);
+}
 // Solo el nombre del archivo: evita rutas como ../../app.js
 const rutaLogo = (nombre) => path.join(LOGOS_DIR, path.basename(String(nombre || '')));
 
@@ -30,10 +46,16 @@ function subirLogo(base64) {
   return nombre;
 }
 
-function activarLogo(nombre) {
+// Activa un logo de la galería en el panel, la página web y los correos (por ejemplo, uno navideño)
+async function activarLogo(nombre) {
   const origen = rutaLogo(nombre);
   if (!fs.existsSync(origen)) throw new AppError('Archivo no encontrado', 404);
+  const web = await require('sharp')(origen).trim({ threshold: 20 }).resize({ width: 600, withoutEnlargement: true }).png({ compressionLevel: 9 }).toBuffer()
+    .catch(() => { throw new AppError('No se pudo procesar la imagen del logo.'); });
   fs.copyFileSync(origen, LOGO_ACTIVO);
+  fs.writeFileSync(LOGO_WEB, web);
+  escribir({ ...leer(), logo_version: Date.now() });
+  require('./emailService').reiniciarLogo();
 }
 
 function eliminarLogo(nombre) {
@@ -137,4 +159,4 @@ function eliminarVideo(nombre) {
   if (Array.isArray(config.videos_inicio)) escribir({ ...config, videos_inicio: config.videos_inicio.filter(a => a !== archivo) });
 }
 
-module.exports = { listarLogos, subirLogo, activarLogo, eliminarLogo, leer, guardar, guardarAjuste, listarVideos, subirVideo, elegirVideos, eliminarVideo, leerEmpresa, guardarEmpresa };
+module.exports = { archivoLogo, listarLogos, subirLogo, activarLogo, eliminarLogo, leer, guardar, guardarAjuste, listarVideos, subirVideo, elegirVideos, eliminarVideo, leerEmpresa, guardarEmpresa };

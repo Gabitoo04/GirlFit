@@ -181,6 +181,23 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.cerrar();
   });
 
+  it('logo: al activar otro en el sistema, la web abierta lo cambia sin recargar', async () => {
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/index.html', { waitUntil: 'networkidle2' });
+    await page.waitForFunction(() => window.io, { timeout: 8000 }); await nav.esperar(800);
+    await page.evaluate(() => { window.__sinRecargar = true; });
+    assert.equal(await page.$eval('.brand-logo', x => x.getAttribute('src')), '/img/logo-web.png');
+    const png = await require('sharp')({ create: { width: 400, height: 200, channels: 4, background: { r: 30, g: 140, b: 60, alpha: 1 } } }).png().toBuffer();
+    const subida = await admin.post('/api/logos/upload', { logo_base64: 'data:image/png;base64,' + png.toString('base64') });
+    assert.equal((await admin.post('/api/logos/set_active', { filename: subida.datos.filename })).status, 200);
+    await page.waitForFunction(() => /\/img\/logo-web\.png\?v=\d+/.test(document.querySelector('.brand-logo').getAttribute('src')), { timeout: 8000 });
+    await page.waitForFunction(() => { const i = document.querySelector('.brand-logo'); return i.complete && i.naturalWidth === 400; }, { timeout: 8000 });
+    assert.match(await page.$eval('.footer-logo', x => x.getAttribute('src')), /\?v=\d+/, 'también el del pie');
+    assert.equal(await page.evaluate(() => window.__sinRecargar), true, 'la página no se recargó');
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
+
   it('Mi cuenta en tiempo real: una rutina asignada y una asistencia aparecen sin recargar', async () => {
     const s = await e.ctx.crearClienta({ conMembresia: true });
     const correo = `vivo.${s.dni}@prueba.com`;
