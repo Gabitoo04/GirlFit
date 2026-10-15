@@ -32,7 +32,7 @@ const sedes = {
 const entrenadoras = {
   async listar(soloActivas) {
     const [filas] = await pool.query(
-      `SELECT e.id, e.nombre, e.especialidad, e.descripcion, e.foto, e.sede_id, e.orden, e.estado, s.nombre AS sede
+      `SELECT e.id, e.nombre, e.genero, e.especialidad, e.descripcion, e.foto, e.sede_id, e.orden, e.estado, s.nombre AS sede
        FROM entrenadoras e LEFT JOIN sedes s ON s.id = e.sede_id AND s.estado <> 'Eliminado'
        WHERE ${soloActivas ? "e.estado = 'Activo'" : "e.estado <> 'Eliminado'"} ORDER BY e.orden, e.nombre`);
     return filas;

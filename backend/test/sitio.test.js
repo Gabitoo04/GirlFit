@@ -154,5 +154,15 @@ describe('Entrenadoras', () => {
     assert.equal((await admin.post('/api/entrenadoras', { nombre: 'Ana 123', especialidad: 'Yoga' })).status, 400);
     assert.equal((await admin.post('/api/entrenadoras', { nombre: 'Ana Pérez', especialidad: 'Yoga', foto: 'javascript:alert(1)' })).status, 400);
     assert.equal((await admin.post('/api/entrenadoras', { nombre: 'Ana Pérez', especialidad: 'Yoga', sede_id: 999999 })).status, 400);
+    assert.equal((await admin.post('/api/entrenadoras', { nombre: 'Ana Pérez', especialidad: 'Yoga', genero: 'Otro' })).status, 400);
+  });
+
+  it('entrenadores hombres: el género se guarda y la web lo recibe (por defecto, Femenino)', async () => {
+    const h = await admin.post('/api/entrenadoras', { nombre: 'Carlos Ruiz', genero: 'Masculino', especialidad: 'Funcional' });
+    assert.ok(h.status < 300, JSON.stringify(h.datos));
+    const m = await admin.post('/api/entrenadoras', { nombre: 'Rosa Vega', especialidad: 'Baile' });
+    const web = (await ctx.cliente().get('/api/publico/entrenadoras')).datos;
+    assert.equal(web.find(x => x.id === h.datos.id).genero, 'Masculino');
+    assert.equal(web.find(x => x.id === m.datos.id).genero, 'Femenino');
   });
 });

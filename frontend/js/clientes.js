@@ -72,27 +72,20 @@ function pintarClientes(data) {
                   <td class="text-center">${badgeHuella}</td>
                 <td class="text-center">${badgeConsentimiento}</td>
                 <td style="white-space: nowrap;">
-                    ${edad !== null && edad < MAYORIA_EDAD ? `<button class="btn btn-sm ${c.apoderado_correo ? 'btn-outline-info' : 'btn-warning'} me-1" data-on-click="gestionarApoderado" data-args="${accionArgs(c.id)}" title="${c.apoderado_correo ? 'Apoderado' + (c.aviso_ingreso_apoderado ? ' (aviso con foto activado)' : '') : 'Falta el correo del apoderado'}">
-                        <i class="fas fa-child"></i>
-                    </button>` : ''}
-                    <button class="btn btn-sm btn-outline-dark me-1" data-on-click="gestionarConsentimiento" data-args="${accionArgs(c.id)}" title="Autorización de datos biométricos">
-                        <i class="fas fa-user-shield"></i>
-                    </button>
-                    <button class="btn btn-sm btn-outline-primary me-1" data-on-click="editarCliente" data-args="${accionArgs(c.id)}" title="Editar Datos">
-                        <i class="fas fa-edit"></i>
-                    </button>
-                    <button class="btn btn-sm btn-outline-secondary me-1" data-on-click="abrirRegistroFacial" data-args="${accionArgs(c.id, c.nombre)}" title="Agregar patrones faciales">
-                        <i class="fas fa-camera"></i>
-                    </button>
-                    <button class="btn btn-sm btn-outline-success me-1" data-on-click="agregarHuellaCliente" data-args="${accionArgs(c.id, c.nombre)}" title="Registrar Huella">
-                        <i class="fas fa-fingerprint"></i>
-                    </button>
-                    <button class="btn btn-sm btn-outline-warning me-1" data-on-click="limpiarPatronesRapido" data-args="${accionArgs(c.id)}" title="Restablecer Datos Biométricos">
-                        <i class="fas fa-sync-alt"></i>
-                    </button>
-                    <button class="btn btn-sm btn-outline-danger" data-on-click="eliminarCliente" data-args="${accionArgs(c.id)}" title="Eliminar Cliente">
-                        <i class="fas fa-trash"></i>
-                    </button>
+                    ${edad !== null && edad < MAYORIA_EDAD && !c.apoderado_correo ? `<button class="btn btn-sm btn-warning me-1" data-on-click="gestionarApoderado" data-args="${accionArgs(c.id)}" title="Falta el correo del apoderado"><i class="fas fa-child"></i></button>` : ''}
+                    <button class="btn btn-sm btn-outline-primary me-1" data-on-click="editarCliente" data-args="${accionArgs(c.id)}" title="Editar datos"><i class="fas fa-edit"></i></button>
+                    <button class="btn btn-sm btn-outline-secondary me-1" data-on-click="abrirRegistroFacial" data-args="${accionArgs(c.id, c.nombre)}" title="Registrar rostro"><i class="fas fa-camera"></i></button>
+                    <div class="dropdown d-inline-block">
+                        <button class="btn btn-sm btn-outline-dark" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Más opciones" data-bs-popper-config='{"strategy":"fixed"}'><i class="fas fa-ellipsis-v px-1"></i></button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                            ${edad !== null && edad < MAYORIA_EDAD ? `<li><button class="dropdown-item" data-on-click="gestionarApoderado" data-args="${accionArgs(c.id)}"><i class="fas fa-child fa-fw me-2 text-info"></i>Apoderado${c.aviso_ingreso_apoderado ? ' <small class="text-muted">(aviso con foto)</small>' : ''}</button></li>` : ''}
+                            <li><button class="dropdown-item" data-on-click="gestionarConsentimiento" data-args="${accionArgs(c.id)}"><i class="fas fa-user-shield fa-fw me-2"></i>Autorización biométrica</button></li>
+                            <li><button class="dropdown-item" data-on-click="agregarHuellaCliente" data-args="${accionArgs(c.id, c.nombre)}"><i class="fas fa-fingerprint fa-fw me-2 text-success"></i>Registrar huella</button></li>
+                            <li><button class="dropdown-item" data-on-click="limpiarPatronesRapido" data-args="${accionArgs(c.id)}"><i class="fas fa-sync-alt fa-fw me-2 text-warning"></i>Restablecer biometría</button></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><button class="dropdown-item text-danger" data-on-click="eliminarCliente" data-args="${accionArgs(c.id)}"><i class="fas fa-trash fa-fw me-2"></i>Eliminar clienta</button></li>
+                        </ul>
+                    </div>
                 </td>
             </tr>
             `;

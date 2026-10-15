@@ -324,6 +324,7 @@ DROP TABLE IF EXISTS `entrenadoras`;
 CREATE TABLE `entrenadoras` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `nombre` varchar(150) NOT NULL,
+  `genero` enum('Femenino','Masculino') NOT NULL DEFAULT 'Femenino',
   `especialidad` varchar(120) NOT NULL,
   `descripcion` varchar(500) DEFAULT NULL,
   `foto` mediumtext DEFAULT NULL,
