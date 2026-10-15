@@ -676,6 +676,28 @@ CREATE TABLE `reservas_clases` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `entrenamientos`
+--
+
+DROP TABLE IF EXISTS `entrenamientos`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `entrenamientos` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `cliente_id` int(11) NOT NULL,
+  `fecha` date NOT NULL,
+  `minutos` smallint(6) NOT NULL,
+  `rutina_id` int(11) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_entrenamiento_dia` (`cliente_id`,`fecha`),
+  KEY `fk_entrenamiento_rutina` (`rutina_id`),
+  CONSTRAINT `fk_entrenamiento_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`),
+  CONSTRAINT `fk_entrenamiento_rutina` FOREIGN KEY (`rutina_id`) REFERENCES `rutinas` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `comprobantes_electronicos`
 --
 

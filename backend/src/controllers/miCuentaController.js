@@ -50,6 +50,23 @@ module.exports = {
     res.json(await require('../services/clasesService').cancelar(id, req.params.id));
   }),
 
+  // Progreso: entrenamientos marcados por la clienta
+  progreso: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../services/progresoService').resumen(id));
+  }),
+  marcarEntrenamiento: manejar(async (req, res) => {
+    const id = permitida(req, req.body && req.body.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../services/progresoService').marcar(id, req.body || {}));
+  }),
+  deshacerEntrenamiento: manejar(async (req, res) => {
+    const id = permitida(req, req.body && req.body.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../services/progresoService').deshacer(id));
+  }),
+
   salir: manejar(async (req, res) => {
     delete req.session.cuentas;
     res.json({ success: true });
