@@ -45,8 +45,8 @@
           </div>
         </div>
     </div>
-    
-    
+
+
     <!-- Buscador -->
     <div class="mb-3">
       <div class="input-group" style="max-width: 400px;">
@@ -54,10 +54,10 @@
         <input type="text" class="form-control" id="buscador-rutinas" placeholder="Buscar..." data-on-input="filtrarTarjetas" data-args='["buscador-rutinas","grid-rutinas"]'>
       </div>
     </div>
-    
-      
-      
-      
+
+
+
+
           <h5 class="fw-bold mb-3"><i class="fas fa-dumbbell me-2" style="color: var(--gf-pink);"></i> Mis Rutinas</h5>
           <div class="row" id="grid-rutinas">
             <div class="col-12 text-center text-muted py-5">
@@ -65,8 +65,8 @@
               <p>Cargando rutinas...</p>
             </div>
           </div>
-        
-      
+
+
   </div>
 
   <!-- Modal para Crear/Editar Rutina -->
@@ -80,12 +80,12 @@
         <form id="formRutina">
           <div class="modal-body">
             <input type="hidden" id="rutina_id">
-            
+
             <div class="mb-3">
               <label class="form-label fw-bold">Nombre de la Rutina</label>
               <input type="text" class="form-control" id="nombreRutina" placeholder="Ej: Full Body Principiantes" required>
             </div>
-            
+
             <div class="row mb-3">
               <div class="col-md-6">
                 <label class="form-label fw-bold"><i class="far fa-calendar-alt me-1"></i> Días de la Semana</label>
@@ -99,7 +99,7 @@
                   <div class="form-check"><input class="form-check-input" type="checkbox" name="diaRutina" value="Domingo" id="dDom"><label class="form-check-label" for="dDom">Domingo</label></div>
                 </div>
               </div>
-              
+
               <div class="col-md-6">
                 <label class="form-label fw-bold"><i class="fas fa-dumbbell me-1"></i> Grupos Musculares</label>
                 <div class="d-flex flex-wrap gap-2">
@@ -119,7 +119,7 @@
               <label class="form-label fw-bold">Lista de Ejercicios</label>
               <textarea class="form-control" id="ejerciciosRutina" rows="4" placeholder="1. Press de Banca (4x12)&#10;2. Sentadillas (4x10)..."></textarea>
             </div>
-            
+
             <div class="mb-3">
               <label class="form-label fw-bold">Estado</label>
               <select class="form-select" id="estadoRutina" required>
@@ -148,12 +148,12 @@
           <form id="formArmador" data-on-submit="guardarRutinaArmador" data-args='["$event"]'>
             <div class="modal-body">
               <input type="hidden" id="armador_rutina_id">
-              
+
               <div class="mb-3">
                 <label class="form-label fw-bold">Nombre de la Rutina</label>
                 <input type="text" class="form-control" id="armadorNombreRutina" required>
               </div>
-              
+
               <h6 class="fw-bold mb-3 mt-4"><i class="far fa-calendar-check me-2"></i> Armador Semanal</h6>
               <div id="armador-dias">
                 <!-- Se inyecta desde armadorRutinas.js -->
@@ -221,8 +221,8 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
   <script src="/js/common.js?v=20261014b"></script>
   <script src="/js/mapaCuerpo.js?v=20261014"></script>
-  <script src="/js/rutinas.js?v=20261014"></script>
+  <script src="/js/rutinas.js?v=20261014b"></script>
   <script src="/js/data/plantillas.js?v=20261010"></script>
-  
+
 </body>
 </html>

@@ -1,6 +1,36 @@
 let dbEjercicios = [];
 let rutinaDias = []; // Array de días con sus ejercicios
 
+// Foto de portada de cada ejercicio con guía: { 'Sentadilla con barra': { foto, musculo } }
+let fotosEjercicios = {};
+const fotosListas = fetch('/api/publico/ejercicios/fotos').then(r => r.json()).then(d => { fotosEjercicios = d || {}; }).catch(() => {});
+const DIAS_SEMANA = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 7: 'Domingo' };
+
+// Miniatura del ejercicio (o un ícono si aún no tiene foto)
+function miniaturaEjercicio(nombre, lado = 44) {
+    const f = fotosEjercicios[nombre];
+    return f
+        ? `<img src="${escaparHTML(f.foto)}" alt="" loading="lazy" class="rounded flex-shrink-0" style="width:${lado}px;height:${lado}px;object-fit:cover;">`
+        : `<span class="rounded d-inline-flex align-items-center justify-content-center flex-shrink-0 bg-light text-muted" style="width:${lado}px;height:${lado}px;"><i class="fas fa-dumbbell"></i></span>`;
+}
+
+// Fila de un ejercicio: foto, nombre, músculo y botón de guía (extra: botones a la derecha)
+function filaEjercicio(nombre, musculo, extra = '') {
+    return `<li class="list-group-item d-flex align-items-center gap-2 bg-transparent text-dark border">
+        ${miniaturaEjercicio(nombre)}
+        <span class="flex-grow-1 lh-sm">${escaparHTML(nombre)}${musculo ? `<br><small class="text-muted">${escaparHTML(musculo)}</small>` : ''}</span>
+        <span class="text-nowrap"><button type="button" class="btn btn-sm text-secondary" title="Cómo se hace y qué músculos trabaja" data-on-click="verGuiaEjercicio" data-args="${accionArgs(String(nombre))}"><i class="fas fa-info-circle"></i></button>${extra}</span>
+    </li>`;
+}
+
+// Tira de fotos de los primeros ejercicios (vista rápida de una plantilla o rutina)
+function tiraFotos(nombres, max = 6) {
+    const conFoto = [...new Set(nombres)].filter(n => fotosEjercicios[n]);
+    if (!conFoto.length) return '';
+    const resto = conFoto.length - max;
+    return `<div class="d-flex flex-wrap gap-1 mb-2">${conFoto.slice(0, max).map(n => `<span title="${escaparHTML(n)}">${miniaturaEjercicio(n, 52)}</span>`).join('')}${resto > 0 ? `<span class="rounded bg-light text-muted small d-inline-flex align-items-center justify-content-center" style="width:52px;height:52px;">+${resto}</span>` : ''}</div>`;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     try {
         const res = await fetch('/js/data/ejercicios.json');
@@ -39,7 +69,7 @@ window.verGuiaEjercicio = async function(nombre) {
 function renderizarArmador() {
     const container = document.getElementById('armador-dias');
     if (!container) return;
-    
+
     if (rutinaDias.length === 0) {
         container.innerHTML = '<div class="text-center text-muted my-4"><i class="fas fa-dumbbell fa-3x mb-3"></i><p>No hay días configurados. Puedes añadir un día manualmente o usar una plantilla científica.</p></div>';
         return;
@@ -51,15 +81,12 @@ function renderizarArmador() {
     rutinaDias.sort((a,b) => a.diaSemana - b.diaSemana).forEach((dia, index) => {
         const nombreDia = mapDias[dia.diaSemana] || 'Día ' + dia.diaSemana;
         const musculos = dia.musculos.map(m => `<span class="badge bg-secondary me-1">${escaparHTML(m.nombre)}</span>`).join('');
-        
+
         let ejerHtml = '<ul class="list-group list-group-flush mt-3">';
         dia.musculos.forEach(m => {
             m.ejercicios.forEach(e => {
-                ejerHtml += `<li class="list-group-item d-flex justify-content-between align-items-center bg-transparent text-dark border">
-                    <span><i class="fas fa-play text-gym me-2"></i> ${escaparHTML(e)}</span>
-                    <span class="text-nowrap"><button type="button" class="btn btn-sm text-secondary" title="Cómo se hace y qué músculos trabaja" data-on-click="verGuiaEjercicio" data-args="${accionArgs(String(e))}"><i class="fas fa-info-circle"></i></button>
-                    <button type="button" class="btn btn-sm text-danger" data-on-click="eliminarEjercicio" data-args="${accionArgs(dia.diaSemana, String(m.nombre), String(e))}"><i class="fas fa-times"></i></button></span>
-                </li>`;
+                ejerHtml += filaEjercicio(e, m.nombre,
+                    `<button type="button" class="btn btn-sm text-danger" title="Quitar" data-on-click="eliminarEjercicio" data-args="${accionArgs(dia.diaSemana, String(m.nombre), String(e))}"><i class="fas fa-times"></i></button>`);
             });
         });
         ejerHtml += '</ul>';
@@ -82,32 +109,41 @@ function renderizarArmador() {
         </div>`;
     });
     html += '</div>';
-    
+
     container.innerHTML = html;
 }
 
-function abrirSelectorPlantillas() {
+async function abrirSelectorPlantillas() {
     const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPlantillas'));
-    
+    await fotosListas;
     const container = document.getElementById('lista-plantillas');
     let html = '<div class="row">';
-    
-    window.PLANTILLAS.forEach(p => {
+
+    window.PLANTILLAS.forEach((p, i) => {
+        const todos = p.dias.flatMap(d => d.musculos.flatMap(m => m.ejercicios));
+        const dias = [...p.dias].sort((a, b) => a.diaSemana - b.diaSemana).map(d => `
+            <div class="fw-bold small mt-2 mb-1" style="color: var(--gf-pink);">${DIAS_SEMANA[d.diaSemana] || 'Día ' + d.diaSemana}</div>
+            <ul class="list-group list-group-flush">${d.musculos.flatMap(m => m.ejercicios.map(e => filaEjercicio(e, m.nombre))).join('')}</ul>`).join('');
         html += `
         <div class="col-md-6 mb-3">
             <div class="card bg-white text-dark border h-100">
-                <div class="card-body">
+                <div class="card-body d-flex flex-column">
                     <h5 class="card-title fw-bold" style="color: var(--gf-pink);">${escaparHTML(p.nombre)}</h5>
-                    <h6 class="card-subtitle mb-2 text-warning">${p.nivel}</h6>
-                    <p class="card-text small">${p.resumen}</p>
-                    <button type="button" class="btn btn-sm btn-gym w-100" data-on-click="aplicarPlantilla" data-args="${accionArgs(String(p.id))}">Usar esta Plantilla</button>
+                    <h6 class="card-subtitle mb-2 text-warning">${escaparHTML(p.nivel)}</h6>
+                    <p class="card-text small mb-2">${escaparHTML(p.resumen)}</p>
+                    ${tiraFotos(todos)}
+                    <button type="button" class="btn btn-sm btn-outline-secondary w-100 mb-2" data-bs-toggle="collapse" data-bs-target="#plantilla-ej-${i}">
+                        <i class="fas fa-list me-1"></i> Ver ejercicios (${new Set(todos).size})
+                    </button>
+                    <div class="collapse mb-2" id="plantilla-ej-${i}">${dias}</div>
+                    <button type="button" class="btn btn-sm btn-gym w-100 mt-auto" data-on-click="aplicarPlantilla" data-args="${accionArgs(String(p.id))}">Usar esta Plantilla</button>
                 </div>
             </div>
         </div>`;
     });
     html += '</div>';
     container.innerHTML = html;
-    
+
     modal.show();
 }
 
@@ -117,12 +153,12 @@ function abrirSelectorPlantillas() {
 window.aplicarPlantilla = async function(id) {
     const plantilla = window.PLANTILLAS.find(p => p.id === id);
     if (!plantilla) return;
-    
+
     const mapDias = {1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo"};
-    
+
     let diasList = [];
     let musculosSet = new Set();
-    
+
     plantilla.dias.forEach(d => {
         diasList.push(mapDias[d.diaSemana]);
         d.musculos.forEach(m => {
@@ -137,14 +173,14 @@ window.aplicarPlantilla = async function(id) {
         ejercicios: JSON.stringify(plantilla.dias),
         estado: 'Activa'
     };
-    
+
     try {
         const res = await fetch('/api/rutinas', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data)
         });
-        
+
         if (res.ok) {
             const modalEl = document.getElementById('modalPlantillas');
             if (modalEl) {
@@ -162,19 +198,19 @@ window.aplicarPlantilla = async function(id) {
 
 window.guardarRutinaArmador = async function(e) {
     if(e) e.preventDefault();
-    
+
     if(!window.rutinaDias || window.rutinaDias.length === 0) {
         if(typeof showToast === 'function') showToast('No hay días configurados', 'error');
         return;
     }
-    
+
     const nombre = document.getElementById('armadorNombreRutina')?.value || 'Rutina Nueva';
     const id = document.getElementById('armador_rutina_id')?.value;
-    
+
     const mapDias = {1: "Lunes", 2: "Martes", 3: "Miércoles", 4: "Jueves", 5: "Viernes", 6: "Sábado", 7: "Domingo"};
     let diasList = [];
     let musculosSet = new Set();
-    
+
     window.rutinaDias.forEach(d => {
         diasList.push(mapDias[d.diaSemana]);
         d.musculos.forEach(m => {
@@ -189,17 +225,17 @@ window.guardarRutinaArmador = async function(e) {
         ejercicios: JSON.stringify(window.rutinaDias),
         estado: 'Activa'
     };
-    
+
     try {
         const url = id ? `/api/rutinas/${id}` : '/api/rutinas';
         const method = id ? 'PUT' : 'POST';
-        
+
         const res = await fetch(url, {
             method: method,
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data)
         });
-        
+
         if (res.ok) {
             const modalEl = document.getElementById('modalArmadorRutina');
             if (modalEl) {
@@ -247,10 +283,10 @@ const oldAbrir = window.abrirModalCrearRutina;
 window.abrirModalCrearRutinaBase = function() {
     const form = document.getElementById('formRutina');
     if(form) form.reset();
-    
+
     const idInput = document.getElementById('rutina_id');
     if(idInput) idInput.value = '';
-    
+
     const modalEl = document.getElementById('modalRutina');
     if(modalEl) {
         const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
@@ -274,12 +310,13 @@ window.abrirModalCrearRutina = function() {
 
 async function cargarRutinas() {
     try {
+        await fotosListas;
         const res = await fetch('/api/rutinas');
         let data = await res.json();
       data = data.filter(r => r.estado !== 'Eliminada');
         const container = document.getElementById('grid-rutinas');
         if (!container) return;
-        
+
         if (data.length === 0) {
             container.innerHTML = '<div class="col-12 text-center text-muted py-5"><i class="fas fa-dumbbell fa-3x mb-3"></i><p>No hay rutinas creadas aún.</p></div>';
             return;
@@ -290,12 +327,13 @@ async function cargarRutinas() {
             const estadoBadge = r.estado === 'Activa' ? '<span class="badge bg-success">Activa</span>' : '<span class="badge bg-danger">Inactiva</span>';
             const diasArr = r.dias_semana ? r.dias_semana.split(',').map(d => d.trim().substring(0,3)) : [];
             const musculosArr = r.grupos_musculares ? r.grupos_musculares.split(',').map(m => m.trim()) : [];
-            
+
             let diasHtml = diasArr.map(d => `<span class="badge bg-light text-dark border me-1 mb-1">${d}</span>`).join('');
             let musculosHtml = musculosArr.map(m => `<span class="badge text-dark me-1 mb-1" style="background-color: var(--gf-pink);">${m}</span>`).join('');
 
             // Intentar parsear ejercicios si es JSON (para el formato del armador)
             let ejerciciosText = r.ejercicios || 'Sin ejercicios descritos.';
+            let fotosRutina = '';
             try {
                 if (ejerciciosText.startsWith('[')) {
                     const parsed = JSON.parse(ejerciciosText);
@@ -305,7 +343,8 @@ async function cargarRutinas() {
                             exerList.push(...m.ejercicios);
                         });
                     });
-                    ejerciciosText = exerList.join(', ');
+                    fotosRutina = tiraFotos(exerList, 7);
+                    ejerciciosText = [...new Set(exerList)].join(', ');
                 }
             } catch(e) {}
 
@@ -327,7 +366,8 @@ async function cargarRutinas() {
                         </div>
                         <div>
                             <small class="text-muted text-uppercase fw-bold d-block mb-1" style="font-size: 0.7rem;">Ejercicios Principales</small>
-                            <p class="small mb-0 text-dark" style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">${ejerciciosText}</p>
+                            ${fotosRutina}
+                            <p class="small mb-0 text-dark" style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">${escaparHTML(ejerciciosText)}</p>
                         </div>
                     </div>
                     <div class="card-footer bg-white border-top pt-2 pb-3 d-flex flex-wrap gap-2">
@@ -347,10 +387,10 @@ async function cargarRutinas() {
 function renderizarPlantillasSidebar() {
     const container = document.getElementById('sidebar-plantillas');
     if (!container || !window.PLANTILLAS) return;
-    
+
     // Tomamos solo las primeras 3 plantillas para el sidebar
     const destacadas = window.PLANTILLAS.slice(0, 3);
-    
+
     container.innerHTML = destacadas.map(p => `
         <div class="card bg-white text-dark border mb-2 shadow-sm">
             <div class="card-body p-2">
@@ -379,18 +419,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function guardarRutinaBasica(e) {
     if(e) e.preventDefault();
-    
+
     const id = document.getElementById('rutina_id')?.value;
     const nombre = document.getElementById('nombreRutina')?.value;
     const estado = document.getElementById('estadoRutina')?.value;
     const ejercicios = document.getElementById('ejerciciosRutina')?.value;
-    
+
     // Recolectar checkboxes
     const dias = Array.from(document.querySelectorAll('input[name="diaRutina"]:checked')).map(cb => cb.value).join(', ');
     const musculos = Array.from(document.querySelectorAll('input[name="musculoRutina"]:checked')).map(cb => cb.value).join(', ');
-    
+
     const data = { nombre, dias_semana: dias, grupos_musculares: musculos, ejercicios, estado };
-    
+
     try {
         const res = await fetch(id ? `/api/rutinas/${id}` : '/api/rutinas', {
             method: id ? 'PUT' : 'POST',
@@ -418,12 +458,12 @@ window.editarRutina = function(id) {
     if(!window._rutinasData) return;
     const r = window._rutinasData.find(x => x.id === id);
     if(!r) return;
-    
+
     document.getElementById('formRutina').reset();
     document.getElementById('rutina_id').value = r.id;
     document.getElementById('nombreRutina').value = r.nombre;
     document.getElementById('estadoRutina').value = r.estado;
-    
+
     let ejerciciosText = r.ejercicios || '';
     try {
         if (ejerciciosText.startsWith('[')) {
@@ -442,7 +482,7 @@ window.editarRutina = function(id) {
     } catch(e) {}
     document.getElementById('ejerciciosRutina').value = ejerciciosText;
 
-    
+
     // Marcar checkboxes
     if(r.dias_semana) {
         const dias = r.dias_semana.split(',').map(s=>s.trim());
@@ -456,7 +496,7 @@ window.editarRutina = function(id) {
             if(musculos.includes(cb.value)) cb.checked = true;
         });
     }
-    
+
     const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalRutina'));
     modal.show();
 }

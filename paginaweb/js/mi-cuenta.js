@@ -150,6 +150,9 @@
   $('mcCuentas').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) cargar(b.dataset.id).catch(() => {}); });
   // Si ya había ingresado (la sesión dura 2 horas), se muestra el panel directo
   cargar().catch(() => {});
-  // Tiempo real (script.js): un pago o renovación desde el sistema actualiza el panel abierto
-  document.addEventListener('gf:actualizado', () => { if (!$('mcPanel').classList.contains('d-none')) cargar(actual).catch(() => {}); });
+  // Tiempo real: la entrenadora asigna una rutina, se registra un pago o una asistencia -> el panel se actualiza solo
+  document.addEventListener('gf:actualizado', (e) => {
+    const areas = (e.detail && e.detail.areas) || [];
+    if (areas.includes('cuentas') && !$('mcPanel').classList.contains('d-none')) cargar(actual).catch(() => {});
+  });
 })();

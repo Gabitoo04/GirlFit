@@ -181,6 +181,32 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.cerrar();
   });
 
+  it('Mi cuenta en tiempo real: una rutina asignada y una asistencia aparecen sin recargar', async () => {
+    const s = await e.ctx.crearClienta({ conMembresia: true });
+    const correo = `vivo.${s.dni}@prueba.com`;
+    await e.ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '9' + s.dni, s.id]);
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
+    await page.type('#mcDni', s.dni); await page.type('#mcContacto', correo); await page.click('#mcEnviar');
+    await page.waitForSelector('#mcPaso2:not(.d-none)', { timeout: 8000 });
+    await page.type('#mcCodigo', '123456'); await page.click('#mcEntrar');
+    await page.waitForSelector('#mcPanel:not(.d-none)', { timeout: 8000 });
+    await page.waitForFunction(() => window.io, { timeout: 8000 }); await nav.esperar(800); // WebSocket conectado
+    await page.evaluate(() => { window.__sinRecargar = true; });
+    assert.match(await page.$eval('#mcRutina', x => x.innerText), /Aún no tienes una rutina/);
+    // La entrenadora le asigna una rutina desde el sistema
+    const rutina = (await admin.post('/api/rutinas', { nombre: 'Rutina En Vivo', dias_semana: 'Lunes', grupos_musculares: 'Piernas',
+      ejercicios: JSON.stringify([{ diaSemana: 1, musculos: [{ nombre: 'Glúteos', ejercicios: ['Sentadilla con barra'] }] }]), estado: 'Activa' })).datos;
+    assert.equal((await admin.post('/api/rutinas/asignaciones', { rutina_id: rutina.id, cliente_id: s.id })).status, 201);
+    await page.waitForFunction(() => document.getElementById('mcRutina').innerText.includes('Rutina En Vivo'), { timeout: 8000 });
+    // Y registra su asistencia en recepción
+    assert.equal((await admin.post('/api/asistencias/registrar', { cliente_id: s.id, metodo: 'Manual' })).status, 200);
+    await page.waitForFunction(() => document.getElementById('mcAsistMes').textContent === '1', { timeout: 8000 });
+    assert.equal(await page.evaluate(() => window.__sinRecargar), true, 'la página no se recargó');
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
+
   it('Mi cuenta: la clienta entra con su DNI y el código, ve su membresía y sale', async () => {
     const s = await e.ctx.crearClienta({ conMembresia: true, dias: 20 });
     const correo = `navegador.${s.dni}@prueba.com`;
