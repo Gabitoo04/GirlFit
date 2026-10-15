@@ -622,6 +622,58 @@ CREATE TABLE `sedes` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `clases`
+--
+
+DROP TABLE IF EXISTS `clases`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `clases` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(100) NOT NULL,
+  `descripcion` varchar(300) DEFAULT NULL,
+  `entrenadora_id` int(11) DEFAULT NULL,
+  `sede_id` int(11) DEFAULT NULL,
+  `dia_semana` tinyint(4) NOT NULL,
+  `hora_inicio` time NOT NULL,
+  `duracion_min` smallint(6) NOT NULL DEFAULT 60,
+  `cupos` smallint(6) NOT NULL DEFAULT 20,
+  `estado` enum('Activa','Inactiva','Eliminada') NOT NULL DEFAULT 'Activa',
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_clases_dia` (`dia_semana`,`estado`),
+  KEY `fk_clases_entrenadora` (`entrenadora_id`),
+  KEY `fk_clases_sede` (`sede_id`),
+  CONSTRAINT `fk_clases_entrenadora` FOREIGN KEY (`entrenadora_id`) REFERENCES `entrenadoras` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_clases_sede` FOREIGN KEY (`sede_id`) REFERENCES `sedes` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `reservas_clases`
+--
+
+DROP TABLE IF EXISTS `reservas_clases`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `reservas_clases` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `clase_id` int(11) NOT NULL,
+  `cliente_id` int(11) NOT NULL,
+  `fecha` date NOT NULL,
+  `estado` enum('Reservada','En espera','Cancelada') NOT NULL DEFAULT 'Reservada',
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  `cancelado_en` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_reserva` (`clase_id`,`cliente_id`,`fecha`),
+  KEY `idx_reserva_sesion` (`clase_id`,`fecha`,`estado`),
+  KEY `idx_reserva_cliente` (`cliente_id`,`fecha`),
+  CONSTRAINT `fk_reserva_clase` FOREIGN KEY (`clase_id`) REFERENCES `clases` (`id`),
+  CONSTRAINT `fk_reserva_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `comprobantes_electronicos`
 --
 
@@ -875,6 +927,7 @@ INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (19,'E
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (20,'Espacios','espacios','fas fa-images','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (21,'Carrusel del inicio','carrusel','fas fa-photo-film','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (22,'Libro de Reclamaciones','reclamaciones','fas fa-book','Activo');
+INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (23,'Clases','clases','fas fa-calendar-alt','Activo');
 /*!40000 ALTER TABLE `opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -885,6 +938,7 @@ UNLOCK TABLES;
 LOCK TABLES `perfil_opciones` WRITE;
 /*!40000 ALTER TABLE `perfil_opciones` DISABLE KEYS */;
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,1);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,23);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,2);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,3);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,4);

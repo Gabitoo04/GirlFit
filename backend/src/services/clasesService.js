@@ -1,0 +1,211 @@
+// =============================================
+// GIRL FIT - Clases grupales y reservas
+// =============================================
+// - El horario es semanal (clases): "Baile · lunes 19:00 · 60 min · 20 cupos".
+// - Cada clase se repite en fechas concretas (sesiones). La clienta reserva desde "Mi cuenta" las de los
+//   próximos 7 días, si su membresía está vigente (y no congelada) ese día.
+// - Llena -> queda "En espera". Al cancelar una reserva, sube la primera de la lista de espera (y se le avisa).
+// - Las reservas nunca se borran: se cancelan. Se puede cancelar hasta que empieza la clase.
+const { pool } = require('../config/db');
+const { AppError } = require('../utils/errores');
+const validar = require('../utils/validar');
+const { fechaLocal, sumarDias, FECHA } = require('../utils/constantes');
+const emailService = require('./emailService');
+
+const DIAS = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 7: 'Domingo' };
+const DIAS_RESERVA = 7;
+
+const diaSemana = (fecha) => { const [a, m, d] = fecha.split('-').map(Number); return ((new Date(a, m - 1, d).getDay() + 6) % 7) + 1; };
+const ahora = () => { const d = new Date(); return `${fechaLocal(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`; };
+const hora = (h) => String(h).slice(0, 5);
+const avisar = (areas) => require('../sockets/web').avisarWeb(areas);
+
+// ---------- Horario (panel) ----------
+function datosClase(d) {
+  const nombre = validar.textoLibre(d.nombre, { campo: 'El nombre de la clase', obligatorio: true, max: 100 });
+  if (nombre.length < 3) throw new AppError('El nombre de la clase es muy corto.');
+  const dia = validar.entero(d.dia_semana, { campo: 'El día', min: 1, max: 7 });
+  const h = String(d.hora_inicio || '').trim();
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(h)) throw new AppError('Indica la hora de inicio (HH:MM).');
+  return {
+    nombre, dia_semana: dia, hora_inicio: h + ':00',
+    descripcion: validar.textoLibre(d.descripcion, { campo: 'La descripción', max: 300 }),
+    duracion_min: validar.entero(d.duracion_min, { campo: 'La duración', min: 15, max: 240 }),
+    cupos: validar.entero(d.cupos, { campo: 'Los cupos', min: 1, max: 500 }),
+    entrenadora_id: d.entrenadora_id ? validar.entero(d.entrenadora_id, { campo: 'La entrenadora', min: 1 }) : null,
+    sede_id: d.sede_id ? validar.entero(d.sede_id, { campo: 'La sede', min: 1 }) : null,
+    estado: d.estado === 'Inactiva' ? 'Inactiva' : 'Activa'
+  };
+}
+
+async function listar() {
+  const [filas] = await pool.query(
+    `SELECT c.*, TIME_FORMAT(c.hora_inicio, '%H:%i') AS hora, e.nombre AS entrenadora, s.nombre AS sede
+     FROM clases c LEFT JOIN entrenadoras e ON e.id = c.entrenadora_id LEFT JOIN sedes s ON s.id = c.sede_id
+     WHERE c.estado <> 'Eliminada' ORDER BY c.dia_semana, c.hora_inicio`);
+  return filas.map(c => ({ ...c, dia: DIAS[c.dia_semana] }));
+}
+
+async function crear(d) {
+  const datos = datosClase(d);
+  const [r] = await pool.query('INSERT INTO clases SET ?', [datos]);
+  avisar(['clases']);
+  return { id: r.insertId, ...datos };
+}
+
+async function actualizar(id, d) {
+  const datos = datosClase(d);
+  const [r] = await pool.query("UPDATE clases SET ? WHERE id = ? AND estado <> 'Eliminada'", [datos, id]);
+  if (!r.affectedRows) throw new AppError('Clase no encontrada.', 404);
+  avisar(['clases', 'cuentas']);
+  return { id: Number(id), ...datos };
+}
+
+// Se marca como eliminada y se cancelan las reservas futuras (se avisa a esas clientas)
+async function eliminar(id) {
+  const [[c]] = await pool.query("SELECT * FROM clases WHERE id = ? AND estado <> 'Eliminada'", [id]);
+  if (!c) throw new AppError('Clase no encontrada.', 404);
+  const [futuras] = await pool.query(
+    `SELECT r.id, r.fecha, cl.nombre, cl.correo, cl.apoderado_correo FROM reservas_clases r JOIN clientes cl ON cl.id = r.cliente_id
+     WHERE r.clase_id = ? AND r.estado <> 'Cancelada' AND r.fecha >= CURDATE()`, [id]);
+  await pool.query("UPDATE clases SET estado = 'Eliminada' WHERE id = ?", [id]);
+  if (futuras.length) await pool.query("UPDATE reservas_clases SET estado = 'Cancelada', cancelado_en = NOW() WHERE id IN (?)", [futuras.map(f => f.id)]);
+  for (const f of futuras) correo(f, `Se canceló la clase ${c.nombre}`, `La clase <strong>${esc(c.nombre)}</strong> del ${fechaTexto(String(f.fecha).slice(0, 10))} ya no se dictará. Disculpa las molestias.`);
+  avisar(['clases', 'cuentas']);
+  return { clase: c.nombre, reservas_canceladas: futuras.length };
+}
+
+// ---------- Sesiones (fechas concretas de los próximos días) ----------
+async function sesiones({ dias = DIAS_RESERVA, clienteId = null } = {}) {
+  const hoy = fechaLocal();
+  const hasta = sumarDias(hoy, dias - 1);
+  const [clases] = await pool.query(
+    `SELECT c.id, c.nombre, c.descripcion, c.dia_semana, TIME_FORMAT(c.hora_inicio, '%H:%i') AS hora, c.duracion_min, c.cupos,
+            e.nombre AS entrenadora, s.nombre AS sede
+     FROM clases c LEFT JOIN entrenadoras e ON e.id = c.entrenadora_id LEFT JOIN sedes s ON s.id = c.sede_id
+     WHERE c.estado = 'Activa'`);
+  const [conteos] = await pool.query(
+    `SELECT clase_id, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, SUM(estado = 'Reservada') AS reservadas, SUM(estado = 'En espera') AS espera
+     FROM reservas_clases WHERE fecha BETWEEN ? AND ? AND estado <> 'Cancelada' GROUP BY clase_id, fecha`, [hoy, hasta]);
+  let mias = [];
+  if (clienteId) {
+    [mias] = await pool.query(
+      `SELECT id, clase_id, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, estado,
+              (SELECT COUNT(*) FROM reservas_clases e WHERE e.clase_id = r.clase_id AND e.fecha = r.fecha AND e.estado = 'En espera' AND e.id <= r.id) AS puesto
+       FROM reservas_clases r WHERE cliente_id = ? AND fecha BETWEEN ? AND ? AND estado <> 'Cancelada'`, [clienteId, hoy, hasta]);
+  }
+  const momento = ahora();
+  const lista = [];
+  for (let i = 0; i < dias; i++) {
+    const fecha = sumarDias(hoy, i);
+    const dia = diaSemana(fecha);
+    for (const c of clases.filter(x => x.dia_semana === dia)) {
+      if (`${fecha} ${c.hora}:00` <= momento) continue; // ya empezó
+      const n = conteos.find(x => x.clase_id === c.id && x.fecha === fecha) || { reservadas: 0, espera: 0 };
+      const mia = mias.find(x => x.clase_id === c.id && x.fecha === fecha);
+      lista.push({
+        clase_id: c.id, nombre: c.nombre, descripcion: c.descripcion, entrenadora: c.entrenadora, sede: c.sede,
+        fecha, dia: DIAS[dia], hora: c.hora, duracion_min: c.duracion_min, cupos: c.cupos,
+        reservadas: Number(n.reservadas), en_espera: Number(n.espera), disponibles: Math.max(0, c.cupos - Number(n.reservadas)),
+        ...(clienteId ? { mi_reserva: mia ? { id: mia.id, estado: mia.estado, puesto: mia.estado === 'En espera' ? Number(mia.puesto) : null } : null } : {})
+      });
+    }
+  }
+  return lista.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
+}
+
+// ---------- Reservas (Mi cuenta) ----------
+async function reservar(clienteId, { clase_id, fecha }) {
+  fecha = String(fecha || '');
+  if (!FECHA.test(fecha)) throw new AppError('Fecha inválida.');
+  const hoy = fechaLocal();
+  if (fecha < hoy || fecha > sumarDias(hoy, DIAS_RESERVA - 1)) throw new AppError(`Solo puedes reservar clases de los próximos ${DIAS_RESERVA} días.`);
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[c]] = await conn.query("SELECT id, nombre, dia_semana, TIME_FORMAT(hora_inicio, '%H:%i') AS hora, cupos FROM clases WHERE id = ? AND estado = 'Activa' FOR UPDATE", [clase_id]);
+    if (!c) throw new AppError('Esa clase no está disponible.', 404);
+    if (diaSemana(fecha) !== c.dia_semana) throw new AppError('Esa clase no se dicta ese día.');
+    if (`${fecha} ${c.hora}:00` <= ahora()) throw new AppError('Esa clase ya empezó.');
+    // Membresía vigente ese día y sin congelar
+    const [[m]] = await conn.query(
+      `SELECT cm.id FROM clientes_membresias cm WHERE cm.cliente_id = ? AND cm.estado = 'Activa' AND ? BETWEEN cm.fecha_inicio AND cm.fecha_vencimiento
+         AND NOT EXISTS (SELECT 1 FROM congelamientos g WHERE g.membresia_id = cm.id AND g.estado = 'Activo' AND ? BETWEEN g.desde AND g.hasta) LIMIT 1`,
+      [clienteId, fecha, fecha]);
+    if (!m) throw new AppError('Necesitas una membresía vigente (sin congelar) ese día para reservar. Puedes renovarla en Membresías.', 403);
+    const [[ya]] = await conn.query('SELECT id, estado FROM reservas_clases WHERE clase_id = ? AND cliente_id = ? AND fecha = ?', [c.id, clienteId, fecha]);
+    if (ya && ya.estado !== 'Cancelada') throw new AppError(ya.estado === 'En espera' ? 'Ya estás en la lista de espera de esa clase.' : 'Ya tienes una reserva en esa clase.');
+    const [[{ ocupados }]] = await conn.query("SELECT COUNT(*) AS ocupados FROM reservas_clases WHERE clase_id = ? AND fecha = ? AND estado = 'Reservada'", [c.id, fecha]);
+    const estado = Number(ocupados) < c.cupos ? 'Reservada' : 'En espera';
+    let id;
+    if (ya) { // la había cancelado: vuelve al final de la cola
+      await conn.query("UPDATE reservas_clases SET estado = ?, creado_en = NOW(), cancelado_en = NULL WHERE id = ?", [estado, ya.id]);
+      id = ya.id;
+    } else {
+      const [r] = await conn.query('INSERT INTO reservas_clases (clase_id, cliente_id, fecha, estado) VALUES (?, ?, ?, ?)', [c.id, clienteId, fecha, estado]);
+      id = r.insertId;
+    }
+    await conn.commit();
+    avisar(['clases', 'cuentas']);
+    return { id, estado, clase: c.nombre, fecha, hora: c.hora };
+  } catch (e) {
+    await conn.rollback();
+    if (e.code === 'ER_DUP_ENTRY') throw new AppError('Ya tienes una reserva en esa clase.');
+    throw e;
+  } finally { conn.release(); }
+}
+
+async function cancelar(clienteId, reservaId) {
+  const conn = await pool.getConnection();
+  let ascendida = null, r;
+  try {
+    await conn.beginTransaction();
+    [[r]] = await conn.query(
+      `SELECT r.id, r.clase_id, DATE_FORMAT(r.fecha, '%Y-%m-%d') AS fecha, r.estado, c.nombre, TIME_FORMAT(c.hora_inicio, '%H:%i') AS hora
+       FROM reservas_clases r JOIN clases c ON c.id = r.clase_id WHERE r.id = ? AND r.cliente_id = ? FOR UPDATE`, [reservaId, clienteId]);
+    if (!r || r.estado === 'Cancelada') throw new AppError('Reserva no encontrada.', 404);
+    if (`${r.fecha} ${r.hora}:00` <= ahora()) throw new AppError('La clase ya empezó: ya no se puede cancelar.');
+    await conn.query("UPDATE reservas_clases SET estado = 'Cancelada', cancelado_en = NOW() WHERE id = ?", [r.id]);
+    // Liberó un cupo: sube la primera de la lista de espera
+    if (r.estado === 'Reservada') {
+      const [[siguiente]] = await conn.query(
+        "SELECT id, cliente_id FROM reservas_clases WHERE clase_id = ? AND fecha = ? AND estado = 'En espera' ORDER BY creado_en, id LIMIT 1 FOR UPDATE", [r.clase_id, r.fecha]);
+      if (siguiente) {
+        await conn.query("UPDATE reservas_clases SET estado = 'Reservada' WHERE id = ?", [siguiente.id]);
+        ascendida = siguiente;
+      }
+    }
+    await conn.commit();
+  } catch (e) {
+    await conn.rollback();
+    throw e;
+  } finally { conn.release(); }
+  if (ascendida) {
+    const [[cl]] = await pool.query('SELECT nombre, correo, apoderado_correo FROM clientes WHERE id = ?', [ascendida.cliente_id]);
+    if (cl) correo(cl, `¡Tienes cupo en ${r.nombre}!`, `Se liberó un cupo y tu reserva en <strong>${esc(r.nombre)}</strong> del ${fechaTexto(r.fecha)} a las ${r.hora} quedó <strong>confirmada</strong>. Si ya no puedes asistir, cancélala en Mi cuenta para dejar el cupo a otra persona.`);
+  }
+  avisar(['clases', 'cuentas']);
+  return { cancelada: true, ascendio: !!ascendida };
+}
+
+// Reservas de una sesión (panel: lista para recepción)
+async function reservasDeSesion(claseId, fecha) {
+  if (!FECHA.test(String(fecha || ''))) throw new AppError('Fecha inválida.');
+  const [filas] = await pool.query(
+    `SELECT r.id, r.estado, r.creado_en, cl.nombre, cl.documento, cl.telefono
+     FROM reservas_clases r JOIN clientes cl ON cl.id = r.cliente_id
+     WHERE r.clase_id = ? AND r.fecha = ? AND r.estado <> 'Cancelada' ORDER BY r.estado = 'En espera', r.creado_en, r.id`, [claseId, fecha]);
+  return filas;
+}
+
+// ---------- Correos ----------
+const esc = (t) => require('../utils/html').escaparHtml(t);
+const fechaTexto = (f) => { const [a, m, d] = f.split('-').map(Number); return new Date(a, m - 1, d).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' }); };
+function correo(cl, asunto, texto) {
+  const destino = cl.correo || cl.apoderado_correo;
+  if (!destino) return;
+  emailService.enviar({ to: destino, subject: `${asunto} · GIRL FIT`, html: emailService.plantilla(asunto, `<p>Hola, ${esc(String(cl.nombre).split(' ')[0])}:</p><p>${texto}</p>`) })
+    .catch(e => console.error('[clases] correo:', e.message));
+}
+
+module.exports = { DIAS, listar, crear, actualizar, eliminar, sesiones, reservar, cancelar, reservasDeSesion };

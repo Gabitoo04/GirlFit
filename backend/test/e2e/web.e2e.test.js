@@ -181,6 +181,35 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.cerrar();
   });
 
+  it('clases: la clienta reserva desde Mi cuenta y luego cancela', async () => {
+    const { fechaLocal, sumarDias } = require('../../src/utils/constantes');
+    const manana = sumarDias(fechaLocal(), 1);
+    const [a, m, d] = manana.split('-').map(Number);
+    const dia = ((new Date(a, m - 1, d).getDay() + 6) % 7) + 1;
+    const cl = (await admin.post('/api/clases', { nombre: 'Baile Navegador', dia_semana: dia, hora_inicio: '18:30', duracion_min: 60, cupos: 12 })).datos;
+    const s = await e.ctx.crearClienta({ conMembresia: true });
+    const correo = `clase.web.${s.dni}@prueba.com`;
+    await e.ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '9' + s.dni, s.id]);
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
+    await page.type('#mcDni', s.dni); await page.type('#mcContacto', correo); await page.click('#mcEnviar');
+    await page.waitForSelector('#mcPaso2:not(.d-none)', { timeout: 8000 });
+    await page.type('#mcCodigo', '123456'); await page.click('#mcEntrar');
+    const boton = `[data-reservar="${cl.id}"][data-fecha="${manana}"]`;
+    await page.waitForSelector(boton, { timeout: 8000 });
+    await page.click(boton);
+    await page.waitForFunction(() => /Reservaste/.test((document.getElementById('mcAvisoClases') || {}).textContent || ''), { timeout: 8000 });
+    await page.waitForSelector('[data-cancelar]', { timeout: 8000 });
+    const [[r]] = await e.ctx.pool.query('SELECT estado FROM reservas_clases WHERE clase_id = ? AND cliente_id = ?', [cl.id, s.id]);
+    assert.equal(r.estado, 'Reservada');
+    await page.click('[data-cancelar]');
+    await page.waitForSelector(boton, { timeout: 8000 });
+    const [[c]] = await e.ctx.pool.query('SELECT estado FROM reservas_clases WHERE clase_id = ? AND cliente_id = ?', [cl.id, s.id]);
+    assert.equal(c.estado, 'Cancelada');
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
+
   it('aforo en vivo: un ingreso en recepción sube el número en la web abierta sin recargar', async () => {
     await admin.put('/api/aforo', { activo: true, maximo: 40, minutos: 90 });
     const page = await nav.pagina(e);

@@ -10,6 +10,13 @@ async function responder(req, res, id) {
   res.json({ ...(await miCuenta.resumen(actual)), cuentas: await miCuenta.cuentas(ids) });
 }
 
+// Cuenta sobre la que se actúa: una de las de la sesión (la primera si no se indica); null si no puede
+function permitida(req, id) {
+  const ids = req.session.cuentas || [];
+  const elegida = id ? Number(id) : ids[0];
+  return ids.includes(elegida) ? elegida : null;
+}
+
 module.exports = {
   codigo: manejar(async (req, res) => res.json(await miCuenta.solicitarCodigo(req.body || {}, req.ip))),
 
@@ -25,6 +32,23 @@ module.exports = {
   }),
 
   resumen: manejar(async (req, res) => responder(req, res, req.query.cliente)),
+
+  // Clases de los próximos días con el estado de la reserva de esa cuenta
+  clases: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento para reservar.' });
+    res.json(await require('../services/clasesService').sesiones({ clienteId: id }));
+  }),
+  reservar: manejar(async (req, res) => {
+    const id = permitida(req, req.body && req.body.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento para reservar.' });
+    res.json(await require('../services/clasesService').reservar(id, req.body || {}));
+  }),
+  cancelarReserva: manejar(async (req, res) => {
+    const id = permitida(req, req.body && req.body.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento para reservar.' });
+    res.json(await require('../services/clasesService').cancelar(id, req.params.id));
+  }),
 
   salir: manejar(async (req, res) => {
     delete req.session.cuentas;
