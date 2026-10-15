@@ -8,17 +8,21 @@ class AsistenciaService {
   async registrarIngreso(cliente_id, metodo, { foto = null } = {}) {
     if (!METODOS.includes(metodo)) metodo = 'Manual';
     try {
-      // 0. Verificar si ya registró asistencia exitosa HOY
-      const [yaIngreso] = await pool.execute(`
-        SELECT id FROM asistencias
+      // 0. ¿Ya está dentro? Un ingreso de hoy sin salida bloquea otro ingreso. Si recepción ya marcó su salida,
+      //    puede volver a entrar el mismo día (reingreso).
+      const [ingresosHoy] = await pool.execute(`
+        SELECT DATE_FORMAT(fecha_hora, '%H:%i') AS hora, salida_en FROM asistencias
         WHERE cliente_id = ?
         AND DATE(fecha_hora) = CURDATE()
         AND estado = 'Ingreso Exitoso'
+        ORDER BY fecha_hora DESC
       `, [cliente_id]);
 
-      if (yaIngreso.length > 0) {
-        return { estado: 'Duplicado', notas: 'El cliente ya registró asistencia el día de hoy.' };
+      const abierto = ingresosHoy.find(i => !i.salida_en);
+      if (abierto) {
+        return { estado: 'Duplicado', notas: `Ya registró su ingreso hoy a las ${abierto.hora} y sigue dentro. Si salió y volvió, registra primero su salida en Asistencias.` };
       }
+      const reingreso = ingresosHoy.length > 0;
 
       // 0b. Membresía congelada (pausa): no puede ingresar mientras dure
       const [congelada] = await pool.execute(`
@@ -46,7 +50,7 @@ class AsistenciaService {
       `, [cliente_id]);
 
       let estadoDb = 'Ingreso Exitoso';
-      let notas = 'Ingreso correcto mediante: ' + metodo;
+      let notas = (reingreso ? 'Reingreso correcto mediante: ' : 'Ingreso correcto mediante: ') + metodo;
       let estadoLogico = 'Aprobado';
 
       if (membresias.length === 0) {
