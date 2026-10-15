@@ -24,12 +24,17 @@ const ultimoRegistro = new Map(); // cliente_id (o "u<id>" del personal) -> time
 // El personal se distingue de las clientas con la clave "u<id>" (reconocido por su foto de perfil)
 const esPersonal = (clave) => typeof clave === 'string' && clave.startsWith('u');
 
-// Clienta o trabajador: el que más se parezca
+// Clienta o trabajador: el que más se parezca. Si la clienta reconocida es también del personal (mismo DNI),
+// cuenta como personal: se registra su entrada o salida de trabajo (su ingreso como clienta lo marca recepción)
 async function identificarRostro(descriptor) {
   const clienta = await galeria.identificar(descriptor);
   const personal = await galeria.identificarPersonal(descriptor);
   if (personal && (!clienta || personal.similitud > clienta.similitud)) {
     return { cliente_id: 'u' + personal.usuario_id, nombre: personal.nombre, similitud: personal.similitud };
+  }
+  if (clienta && clienta.similitud >= CONFIG.umbral) {
+    const trabajador = await galeria.personalDeClienta(clienta.cliente_id);
+    if (trabajador) return { cliente_id: 'u' + trabajador.usuario_id, nombre: trabajador.nombre, similitud: clienta.similitud };
   }
   return clienta;
 }
@@ -100,8 +105,19 @@ function registrarVoto(t, resultado) {
 async function registrarAsistencia(socket, cliente, foto) {
   const ahora = Date.now();
   const previo = ultimoRegistro.get(cliente.cliente_id);
-  if (previo && ahora - previo < COOLDOWN_REGISTRO_MS) return;
+  if (previo && ahora - previo < COOLDOWN_REGISTRO_MS) {
+    // Ya se registró hace poco (quizá en otra pantalla o antes de recargar): no se guarda de nuevo, pero esta
+    // pantalla igual lo muestra, una vez por persona
+    const avisados = socket.data.avisados || (socket.data.avisados = new Map());
+    const aviso = avisados.get(cliente.cliente_id);
+    if (aviso && ahora - aviso < COOLDOWN_REGISTRO_MS) return;
+    avisados.set(cliente.cliente_id, ahora);
+    const hace = Math.max(1, Math.round((ahora - previo) / 60000));
+    socket.emit('asistencia', { personal: esPersonal(cliente.cliente_id), nombre: cliente.nombre, similitud: +cliente.similitud.toFixed(3), hora: new Date().toISOString(), resultado: 'ya_registrada', mensaje: `Ya se registró hace ${hace} min` });
+    return;
+  }
   ultimoRegistro.set(cliente.cliente_id, ahora);
+  (socket.data.avisados || (socket.data.avisados = new Map())).set(cliente.cliente_id, ahora);
   if (esPersonal(cliente.cliente_id)) return registrarPersonal(socket, cliente);
 
   const evento = { cliente_id: cliente.cliente_id, nombre: cliente.nombre, similitud: +cliente.similitud.toFixed(3), hora: new Date().toISOString() };
@@ -208,4 +224,4 @@ function iniciarSocketAsistencia(io, sessionMiddleware) {
   });
 }
 
-module.exports = { iniciarSocketAsistencia };
+module.exports = { iniciarSocketAsistencia, identificarRostro };

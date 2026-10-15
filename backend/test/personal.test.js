@@ -128,6 +128,31 @@ describe('Asistencia del personal con la cámara', () => {
     assert.equal((await admin.get('/api/personal/asistencias?desde=2026-10-10&hasta=2026-10-01')).status, 400);
   });
 
+  it('si también es clienta (mismo DNI), la cámara la registra como personal; sin la opción activada, como clienta', async () => {
+    const { identificarRostro } = require('../src/sockets/asistenciaFacial');
+    const galeria = require('../src/services/facial/galeria');
+    const otro = Array.from({ length: 512 }, (_, i) => Math.cos(i * 3 + 1));
+    const n = Math.hypot(...otro);
+    const ROSTRO = otro.map(x => +(x / n).toFixed(6));
+    const c = await ctx.crearClienta();
+    await ctx.pool.query('UPDATE clientes SET consentimiento_biometrico = 1 WHERE id = ?', [c.id]);
+    await ctx.pool.query('INSERT INTO patrones_faciales (cliente_id, modelo, descriptor_json) VALUES (?, ?, ?)', [c.id, nombreModelo(), JSON.stringify(ROSTRO)]);
+    try {
+      await ctx.pool.query('UPDATE usuarios SET dni = ? WHERE id = ?', [c.dni, yo.id]);
+      await recepcion.put('/api/mi-perfil/asistencia-facial', { acepto: true });
+      galeria.invalidar();
+      const r = await identificarRostro(Float32Array.from(ROSTRO));
+      assert.equal(r.cliente_id, 'u' + yo.id, 'cuenta como personal');
+      await recepcion.put('/api/mi-perfil/asistencia-facial', { acepto: false });
+      galeria.invalidar();
+      assert.equal((await identificarRostro(Float32Array.from(ROSTRO))).cliente_id, c.id, 'sin la opción, es la clienta');
+    } finally {
+      await ctx.pool.query('UPDATE usuarios SET dni = NULL WHERE id = ?', [yo.id]);
+      await ctx.pool.query('DELETE FROM clientes WHERE id = ?', [c.id]);
+      galeria.invalidar();
+    }
+  });
+
   it('quitar la foto borra también el patrón del rostro', async () => {
     const r = await recepcion.del('/api/mi-perfil/foto');
     assert.equal(r.datos.tiene_foto, false);
