@@ -78,13 +78,13 @@ async function cargarMembresiasCatalogo() {
         const res = await fetch('/api/catalogo');
         if (!res.ok) return;
         const planes = await res.json();
-        
+
         const select = document.getElementById('membresia_tipo');
         if (!select) return;
-        
+
         // Mantener la primera opción
         select.innerHTML = '<option value="">Selecciona un plan...</option>';
-        
+
         planes.filter(p => p.estado === 'Activo').forEach(plan => {
             const opt = document.createElement('option');
             opt.value = plan.nombre; // Usamos el nombre como identificador que espera el backend
@@ -293,12 +293,11 @@ window.abrirRegistroFacialSplit = async function() {
     document.getElementById('zona-biometria').classList.remove('d-none');
 
     const btnIniciar = document.getElementById('btn-iniciar-escaneo');
-    const instruccionEl = document.getElementById('scan-instruction-text');
-    const progresoEl = document.getElementById('scan-progress-text');
+    const guia = EscaneoFacial.crearGuia(document.getElementById('scan-guia'));
     btnIniciar.disabled = true;
     btnIniciar.innerText = 'Preparando cámara...';
-    progresoEl.innerText = '0%';
-    instruccionEl.innerText = 'Encendiendo cámara...';
+    guia.texto('Preparando cámara...', 0);
+    guia.texto('Encendiendo cámara...');
 
     try {
         if (!videoStreamSplit) videoStreamSplit = await EscaneoFacial.abrirCamara(document.getElementById('videoElement'));
@@ -310,7 +309,7 @@ window.abrirRegistroFacialSplit = async function() {
     }
 
     try {
-        instruccionEl.innerText = 'Conectando con el motor facial...';
+        guia.texto('Conectando con el motor facial...');
         await EscaneoFacial.verificarMotor();
     } catch (e) {
         console.error('Motor facial:', e);
@@ -321,7 +320,7 @@ window.abrirRegistroFacialSplit = async function() {
 
     btnIniciar.disabled = false;
     btnIniciar.innerText = faceDescriptors.length > 0 ? 'Repetir Escaneo' : 'Iniciar Escaneo';
-    instruccionEl.innerText = 'Listo. Pulse "Iniciar Escaneo"';
+    guia.texto('Listo. Pulse "Iniciar Escaneo"');
 }
 
 window.cerrarRegistroFacialSplit = function() {
@@ -350,8 +349,7 @@ window.iniciarEscaneoGuiadoSplit = async function() {
         return;
     }
 
-    const instruccionEl = document.getElementById('scan-instruction-text');
-    const progresoEl = document.getElementById('scan-progress-text');
+    const guia = EscaneoFacial.crearGuia(document.getElementById('scan-guia'));
     const btnIniciar = document.getElementById('btn-iniciar-escaneo');
     btnIniciar.disabled = true;
     btnIniciar.innerText = 'Escaneando rostro...';
@@ -360,12 +358,11 @@ window.iniciarEscaneoGuiadoSplit = async function() {
     const control = controlEscaneo = { cancelado: false };
     try {
         const descriptores = await EscaneoFacial.escaneoGuiado({
-            videoEl, canvasEl, control,
-            onProgreso: (pct, texto) => { progresoEl.innerText = `${Math.round(pct)}%`; instruccionEl.innerText = texto; }
+            videoEl, canvasEl, control, guia
         });
         if (!descriptores) return; // cancelado al cerrar el panel
         faceDescriptors = descriptores;
-        instruccionEl.innerText = '¡Rostro registrado!';
+        guia.texto('¡Rostro registrado!', 100);
         btnIniciar.innerText = 'Completado';
         Swal.fire('Éxito', `Se capturaron ${descriptores.length} ángulos del rostro.`, 'success');
         setTimeout(cerrarRegistroFacialSplit, 1500);
@@ -392,14 +389,14 @@ window.iniciarRegistroHuella = async function() {
         confirmButtonText: 'Sí, capturar huella',
         cancelButtonText: 'Cancelar'
     });
-    
+
     if (res.isConfirmed) {
         Swal.fire({
             title: 'Leyendo huella...',
             allowOutsideClick: false,
             didOpen: () => { Swal.showLoading() }
         });
-        
+
         setTimeout(() => {
             huellaCapturada = true;
             Swal.fire('Huella Capturada', 'Se asociará al guardar la inscripción.', 'success');
@@ -476,7 +473,7 @@ async function procesarInscripcion(e) {
             body: JSON.stringify(datosRegistro)
         });
         const result = await res.json();
-        
+
         if (result.success) {
             Swal.fire({
                 icon: 'success',
