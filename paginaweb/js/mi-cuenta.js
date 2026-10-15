@@ -21,6 +21,7 @@
 
   // ---------- Ingreso en dos pasos ----------
   let dniActual = '', contactoActual = '';
+  let actual = null; // id de la cuenta que se está viendo (propia o de un menor a cargo)
   $('mcFormCodigo').addEventListener('submit', async (e) => {
     e.preventDefault();
     mensaje('mcMensaje1', '');
@@ -66,6 +67,9 @@
   // ---------- Panel ----------
   const SITUACION = { 'Vigente': 'ok', 'Por vencer': 'aviso', 'Congelada': 'info', 'Vencida': 'mal' };
   function pintar(d) {
+    // Cuenta que se está viendo (al ingresar, al cambiar de cuenta o al actualizarse) y sus clases de la semana
+    actual = d.id;
+    cargarClases();
     $('mcIngreso').classList.add('d-none');
     $('mcPanel').classList.remove('d-none');
     const cuenta = (d.cuentas || []).find(x => x.id === d.id);
@@ -145,14 +149,65 @@
   }
   $('mcRutina').addEventListener('click', (e) => { const b = e.target.closest('[data-ejercicio]'); if (b) verGuia(b.dataset.ejercicio); });
 
-  let actual = null;
-  const cargar = (id) => api('/api/publico/mi-cuenta' + (id ? '?cliente=' + encodeURIComponent(id) : '')).then((d) => { actual = d.id; pintar(d); });
+  // ---------- Clases de la semana: reservar, cancelar o esperar cupo ----------
+  const fechaClase = (f) => { const [a, m, d] = f.split('-').map(Number); const t = new Date(a, m - 1, d).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1); };
+  async function cargarClases() {
+    const caja = $('mcClases');
+    try {
+      const lista = await api('/api/publico/mi-cuenta/clases' + (actual ? '?cliente=' + encodeURIComponent(actual) : ''));
+      if (!lista.length) { caja.innerHTML = '<p class="mc-vacio">Esta semana no hay clases programadas.</p>'; return; }
+      const porDia = {};
+      lista.forEach(s => { (porDia[s.fecha] = porDia[s.fecha] || []).push(s); });
+      caja.innerHTML = Object.entries(porDia).map(([fecha, sesiones]) => `
+        <div class="mc-clase-dia">${esc(fechaClase(fecha))}</div>
+        ${sesiones.map(s => {
+          const r = s.mi_reserva;
+          const boton = r
+            ? `<button type="button" class="mc-clase-btn cancelar" data-cancelar="${r.id}">${r.estado === 'Reservada' ? 'Cancelar' : 'Salir de la espera'}</button>`
+            : `<button type="button" class="mc-clase-btn" data-reservar="${s.clase_id}" data-fecha="${s.fecha}">${s.disponibles > 0 ? 'Reservar' : 'Unirme a la espera'}</button>`;
+          const estado = r ? (r.estado === 'Reservada' ? '<span class="mc-etiqueta ok">Reservada</span>' : `<span class="mc-etiqueta aviso">En espera · puesto ${r.puesto}</span>`)
+            : `<span class="mc-sub">${s.disponibles > 0 ? `${s.disponibles} cupo${s.disponibles === 1 ? '' : 's'} libre${s.disponibles === 1 ? '' : 's'}` : `Llena${s.en_espera ? ` · ${s.en_espera} en espera` : ''}`}</span>`;
+          return `<div class="mc-clase">
+            <div class="mc-clase-hora">${esc(s.hora)}</div>
+            <div class="mc-clase-info"><strong>${esc(s.nombre)}</strong><span class="mc-sub">${s.duracion_min} min${s.entrenadora ? ' · ' + esc(s.entrenadora) : ''}${s.sede ? ' · ' + esc(s.sede) : ''}</span>${estado}</div>
+            ${boton}
+          </div>`;
+        }).join('')}`).join('');
+    } catch (err) { caja.innerHTML = `<p class="mc-vacio">${esc(err.message)}</p>`; }
+  }
+  $('mcClases').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-reservar], [data-cancelar]');
+    if (!b) return;
+    b.disabled = true;
+    try {
+      if (b.dataset.reservar) {
+        const r = await api('/api/publico/mi-cuenta/reservas', { cliente_id: actual, clase_id: Number(b.dataset.reservar), fecha: b.dataset.fecha });
+        mostrarAviso(r.estado === 'Reservada' ? `¡Listo! Reservaste ${r.clase} a las ${r.hora}.` : `La clase está llena: quedaste en la lista de espera de ${r.clase}. Te avisaremos por correo si se libera un cupo.`);
+      } else {
+        await api('/api/publico/mi-cuenta/reservas/' + b.dataset.cancelar + '/cancelar', { cliente_id: actual });
+        mostrarAviso('Reserva cancelada. ¡Gracias por liberar el cupo!');
+      }
+    } catch (err) { mostrarAviso(err.message, true); }
+    cargarClases();
+  });
+  function mostrarAviso(texto, error) {
+    const a = $('mcAvisoClases') || Object.assign(document.createElement('div'), { id: 'mcAvisoClases' });
+    a.className = 'mc-aviso-clases' + (error ? ' error' : '');
+    a.textContent = texto;
+    $('mcClases').before(a);
+    clearTimeout(mostrarAviso.t);
+    mostrarAviso.t = setTimeout(() => a.remove(), 6000);
+  }
+
+  const cargar = (id) => api('/api/publico/mi-cuenta' + (id ? '?cliente=' + encodeURIComponent(id) : '')).then(pintar);
   $('mcCuentas').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) cargar(b.dataset.id).catch(() => {}); });
   // Si ya había ingresado (la sesión dura 2 horas), se muestra el panel directo
   cargar().catch(() => {});
   // Tiempo real: la entrenadora asigna una rutina, se registra un pago o una asistencia -> el panel se actualiza solo
   document.addEventListener('gf:actualizado', (e) => {
     const areas = (e.detail && e.detail.areas) || [];
-    if (areas.includes('cuentas') && !$('mcPanel').classList.contains('d-none')) cargar(actual).catch(() => {});
+    if ($('mcPanel').classList.contains('d-none')) return;
+    if (areas.includes('cuentas')) cargar(actual).catch(() => {});
+    else if (areas.includes('clases')) cargarClases(); // otra clienta reservó o canceló: cambian los cupos
   });
 })();

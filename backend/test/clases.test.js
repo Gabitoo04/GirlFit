@@ -1,0 +1,107 @@
+// Clases grupales con reservas: horario semanal, reservas desde Mi cuenta, cupos, lista de espera y cancelación.
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { iniciar } = require('./helpers/entorno');
+const { fechaLocal, sumarDias } = require('../src/utils/constantes');
+
+let ctx, admin, email;
+before(async () => { ctx = await iniciar(); admin = await ctx.cliente().login('admin'); email = require('../src/services/emailService'); });
+after(() => ctx.cerrar());
+
+// Fecha de mañana y su día de la semana (1 = lunes ... 7 = domingo)
+const manana = sumarDias(fechaLocal(), 1);
+const diaDe = (f) => { const [a, m, d] = f.split('-').map(Number); return ((new Date(a, m - 1, d).getDay() + 6) % 7) + 1; };
+
+async function clase(cupos, extra = {}) {
+  const r = await admin.post('/api/clases', { nombre: `Baile ${Date.now()}`, dia_semana: diaDe(manana), hora_inicio: '19:00', duracion_min: 60, cupos, ...extra });
+  assert.equal(r.status, 200, JSON.stringify(r.datos));
+  return r.datos;
+}
+
+// Socia con membresía y sesión de Mi cuenta
+async function socia({ conMembresia = true } = {}) {
+  const c = await ctx.crearClienta({ conMembresia, dias: 30 });
+  const correo = `clase.${c.dni}@prueba.com`;
+  await ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '9' + c.dni, c.id]);
+  const web = ctx.cliente();
+  assert.equal((await web.post('/api/publico/mi-cuenta/codigo', { documento: c.dni, contacto: correo })).status, 200);
+  assert.equal((await web.post('/api/publico/mi-cuenta/ingresar', { documento: c.dni, contacto: correo, codigo: '123456' })).status, 200);
+  return { ...c, correo, web };
+}
+const reservar = (s, cl, fecha = manana) => s.web.post('/api/publico/mi-cuenta/reservas', { clase_id: cl.id, fecha });
+
+describe('Clases: horario', () => {
+  it('se valida y solo el personal con permiso lo administra', async () => {
+    assert.equal((await admin.post('/api/clases', { nombre: 'Yoga', dia_semana: 8, hora_inicio: '07:00', duracion_min: 60, cupos: 10 })).status, 400);
+    assert.equal((await admin.post('/api/clases', { nombre: 'Yoga', dia_semana: 1, hora_inicio: '25:00', duracion_min: 60, cupos: 10 })).status, 400);
+    assert.equal((await admin.post('/api/clases', { nombre: 'Yoga', dia_semana: 1, hora_inicio: '07:00', duracion_min: 60, cupos: 0 })).status, 400);
+    assert.equal((await ctx.cliente().get('/api/clases')).status, 401);
+    const c = await clase(10);
+    assert.ok((await admin.get('/api/clases')).datos.some(x => x.id === c.id));
+    const ses = (await admin.get('/api/clases/sesiones')).datos;
+    assert.ok(ses.some(s => s.clase_id === c.id && s.fecha === manana), 'aparece la sesión de mañana');
+  });
+});
+
+describe('Clases: reservas desde Mi cuenta', () => {
+  it('reserva con cupo; llena pasa a lista de espera; al cancelar sube la primera y se le avisa', async () => {
+    const cl = await clase(1);
+    const a = await socia(), b = await socia(), c = await socia();
+    const ra = await reservar(a, cl);
+    assert.equal(ra.status, 200, JSON.stringify(ra.datos));
+    assert.equal(ra.datos.estado, 'Reservada');
+    const rb = await reservar(b, cl);
+    assert.equal(rb.datos.estado, 'En espera');
+    assert.equal((await reservar(c, cl)).datos.estado, 'En espera');
+    assert.equal((await reservar(a, cl)).status, 400, 'no puede reservar dos veces');
+
+    let vista = (await b.web.get('/api/publico/mi-cuenta/clases')).datos.find(s => s.clase_id === cl.id && s.fecha === manana);
+    assert.deepEqual([vista.disponibles, vista.en_espera, vista.mi_reserva.estado, vista.mi_reserva.puesto], [0, 2, 'En espera', 1]);
+
+    const cancel = await a.web.post(`/api/publico/mi-cuenta/reservas/${ra.datos.id}/cancelar`, {});
+    assert.equal(cancel.status, 200);
+    assert.equal(cancel.datos.ascendio, true);
+    vista = (await b.web.get('/api/publico/mi-cuenta/clases')).datos.find(s => s.clase_id === cl.id && s.fecha === manana);
+    assert.equal(vista.mi_reserva.estado, 'Reservada', 'la primera de la lista sube');
+    for (let i = 0; i < 20 && !(email.enviados || []).some(x => x.to === b.correo && /Tienes cupo/.test(x.subject)); i++) await new Promise(ok => setTimeout(ok, 50));
+    assert.ok((email.enviados || []).some(x => x.to === b.correo && /Tienes cupo/.test(x.subject)), 'le llega el aviso');
+    const vc = (await c.web.get('/api/publico/mi-cuenta/clases')).datos.find(s => s.clase_id === cl.id && s.fecha === manana);
+    assert.deepEqual([vc.mi_reserva.estado, vc.mi_reserva.puesto], ['En espera', 1], 'la siguiente pasa al puesto 1');
+
+    const lista = (await admin.get(`/api/clases/${cl.id}/reservas?fecha=${manana}`)).datos;
+    assert.deepEqual(lista.map(r => r.estado), ['Reservada', 'En espera']);
+  });
+
+  it('sin membresía vigente no reserva; fechas fuera de rango o de otro día tampoco', async () => {
+    const cl = await clase(5);
+    const s = await socia({ conMembresia: false });
+    const r = await reservar(s, cl);
+    assert.equal(r.status, 403);
+    assert.match(r.datos.error, /membresía vigente/);
+    const v = await socia();
+    assert.equal((await reservar(v, cl, sumarDias(manana, 1))).status, 400, 'esa clase no se dicta ese día');
+    assert.equal((await reservar(v, cl, sumarDias(fechaLocal(), 14))).status, 400, 'solo los próximos 7 días');
+  });
+
+  it('una cuenta no puede reservar ni cancelar por otra; sin sesión, nada', async () => {
+    const cl = await clase(5);
+    const a = await socia(), b = await socia();
+    assert.equal((await a.web.post('/api/publico/mi-cuenta/reservas', { cliente_id: b.id, clase_id: cl.id, fecha: manana })).status, 401);
+    const rb = await reservar(b, cl);
+    assert.equal((await a.web.post(`/api/publico/mi-cuenta/reservas/${rb.datos.id}/cancelar`, {})).status, 404);
+    assert.equal((await ctx.cliente().get('/api/publico/mi-cuenta/clases')).status, 401);
+  });
+
+  it('eliminar una clase cancela sus reservas futuras y avisa a las clientas', async () => {
+    const cl = await clase(5);
+    const a = await socia();
+    await reservar(a, cl);
+    const r = await admin.del(`/api/clases/${cl.id}`);
+    assert.equal(r.status, 200);
+    assert.equal(r.datos.reservas_canceladas, 1);
+    const [[res]] = await ctx.pool.query('SELECT estado FROM reservas_clases WHERE clase_id = ?', [cl.id]);
+    assert.equal(res.estado, 'Cancelada', 'la reserva no se borra: se cancela');
+    for (let i = 0; i < 20 && !(email.enviados || []).some(x => x.to === a.correo && /Se canceló/.test(x.subject)); i++) await new Promise(ok => setTimeout(ok, 50));
+    assert.ok((email.enviados || []).some(x => x.to === a.correo && /Se canceló/.test(x.subject)));
+  });
+});

@@ -216,6 +216,7 @@ app.use('/api/pagos', requireOpcion('pagos', 'historial_ventas'), pagosRoutes);
 app.use('/api/productos', requireOpcion('productos', 'gestion_tienda'), productosRoutes);
 app.use('/api/ventas', requireOpcion('productos', 'historial_ventas'), ventaRoutes);
 app.use('/api/rutinas', requireOpcion('rutinas'), rutinasRoutes);
+app.use('/api/clases', requireOpcion('clases'), require('./routes/clasesRoutes'));
 app.use('/api/asistencias', asistenciaRoutes);
 app.use('/api/dashboard', requireOpcion('dashboard'), dashboardRoutes);
 app.use('/api/facial', require('./routes/facialRoutes'));
