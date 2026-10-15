@@ -43,6 +43,24 @@ describe('Aforo en vivo', () => {
     assert.equal((await ctx.cliente().post(`/api/asistencias/${a.id}/salida`)).status, 401);
   });
 
+  it('reingreso el mismo día: bloqueado mientras está dentro, permitido tras registrar su salida (nuevo registro)', async () => {
+    const c = await ctx.crearClienta({ conMembresia: true });
+    const registrar = () => admin.post('/api/asistencias/registrar', { cliente_id: c.id, metodo: 'Manual' });
+    assert.equal((await registrar()).status, 200);
+    const dentro = await registrar();
+    assert.equal(dentro.status, 409, 'sigue dentro');
+    assert.match(dentro.datos.error, /registra primero su salida/);
+    const [[a]] = await ctx.pool.query("SELECT id FROM asistencias WHERE cliente_id = ? AND estado = 'Ingreso Exitoso'", [c.id]);
+    assert.equal((await admin.post(`/api/asistencias/${a.id}/salida`)).status, 200);
+    const otra = await registrar();
+    assert.equal(otra.status, 200, JSON.stringify(otra.datos));
+    assert.match(otra.datos.mensaje, /Reingreso/);
+    const [filas] = await ctx.pool.query("SELECT id, salida_en FROM asistencias WHERE cliente_id = ? AND estado = 'Ingreso Exitoso' ORDER BY id", [c.id]);
+    assert.equal(filas.length, 2, 'la primera no se reabre: se crea otra');
+    assert.ok(filas[0].salida_en && !filas[1].salida_en);
+    assert.equal((await registrar()).status, 409, 'de nuevo dentro');
+  });
+
   it('el nivel depende de la capacidad: con capacidad 1 ya está lleno', async () => {
     await admin.put('/api/aforo', { activo: true, maximo: 1, minutos: 90 });
     const r = (await publico()).datos;
