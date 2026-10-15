@@ -70,6 +70,7 @@
     // Cuenta que se está viendo (al ingresar, al cambiar de cuenta o al actualizarse) y sus clases de la semana
     actual = d.id;
     cargarClases();
+    cargarProgreso();
     $('mcIngreso').classList.add('d-none');
     $('mcPanel').classList.remove('d-none');
     const cuenta = (d.cuentas || []).find(x => x.id === d.id);
@@ -148,6 +149,69 @@
     }
   }
   $('mcRutina').addEventListener('click', (e) => { const b = e.target.closest('[data-ejercicio]'); if (b) verGuia(b.dataset.ejercicio); });
+
+  // ---------- Mi progreso: "Hice mi entrenamiento de hoy", racha y calorías aproximadas ----------
+  // Calorías ≈ MET (entrenamiento con pesas moderado: 5) × peso (kg) × horas. El peso solo se guarda en este
+  // dispositivo (localStorage); si no lo pone, se usan 60 kg. Siempre se muestra como aproximado.
+  const MET = 5;
+  const clavePeso = () => 'gf_peso_' + actual;
+  const leerPeso = () => { try { return Number(localStorage.getItem(clavePeso())) || null; } catch (e) { return null; } };
+  const guardarPeso = (kg) => { try { kg ? localStorage.setItem(clavePeso(), String(kg)) : localStorage.removeItem(clavePeso()); } catch (e) { /* sin almacenamiento */ } };
+  const calorias = (minutos) => Math.round(MET * (leerPeso() || 60) * minutos / 60);
+  const semanaCorta = (f) => { const [, m, d] = f.split('-').map(Number); return `${d}/${m}`; };
+
+  async function cargarProgreso() {
+    const caja = $('mcProgreso');
+    try {
+      const p = await api('/api/publico/mi-cuenta/progreso' + (actual ? '?cliente=' + encodeURIComponent(actual) : ''));
+      const maxSes = Math.max(3, ...p.semanas.map(s => s.sesiones));
+      const peso = leerPeso();
+      caja.innerHTML = `
+        <div class="mc-progreso-hoy">
+          ${p.hoy
+            ? `<div><span class="mc-etiqueta ok"><i class="bi bi-check-circle-fill"></i> Entrenaste hoy · ${p.hoy.minutos} min</span>
+                <span class="mc-sub ms-2">≈ ${calorias(p.hoy.minutos)} kcal</span></div>
+               <button type="button" class="mc-clase-btn cancelar" data-deshacer>Deshacer</button>`
+            : `<div><strong>¿Ya entrenaste hoy?</strong><div class="mc-sub">Márcalo para ver tu avance.</div></div>
+               <div class="mc-progreso-marcar">
+                 <select id="mcMinutos" aria-label="Duración del entrenamiento"><option value="30">30 min</option><option value="45">45 min</option><option value="60" selected>60 min</option><option value="90">90 min</option></select>
+                 <button type="button" class="mc-clase-btn" data-marcar><i class="bi bi-lightning-charge-fill"></i> Hice mi entrenamiento</button>
+               </div>`}
+        </div>
+        <div class="mc-progreso-cifras">
+          <div><span>${p.este_mes.sesiones}</span>entrenamientos este mes</div>
+          <div><span>${p.este_mes.minutos}</span>minutos este mes</div>
+          <div><span>${p.racha_semanas}</span>semana${p.racha_semanas === 1 ? '' : 's'} seguida${p.racha_semanas === 1 ? '' : 's'} 🔥</div>
+          <div><span>≈ ${calorias(p.este_mes.minutos).toLocaleString('es-PE')}</span>kcal este mes</div>
+        </div>
+        <div class="mc-progreso-grafico" aria-label="Entrenamientos por semana">
+          ${p.semanas.map(s => `<div class="mc-barra" title="Semana del ${semanaCorta(s.inicio)}: ${s.sesiones} entrenamiento(s), ${s.minutos} min">
+            <div class="mc-barra-valor" style="height:${Math.round((s.sesiones / maxSes) * 100)}%"><span>${s.sesiones || ''}</span></div>
+            <small>${semanaCorta(s.inicio)}</small></div>`).join('')}
+        </div>
+        <div class="mc-progreso-peso">
+          <label for="mcPeso">Tu peso para estimar calorías (opcional):</label>
+          <input id="mcPeso" type="number" min="25" max="250" step="0.5" inputmode="decimal" placeholder="kg" value="${peso || ''}">
+          <span class="mc-sub">Solo se guarda en este dispositivo. ${peso ? '' : 'Sin peso se calcula con 60 kg.'} Las calorías son un estimado.</span>
+        </div>`;
+    } catch (err) { caja.innerHTML = `<p class="mc-vacio">${esc(err.message)}</p>`; }
+  }
+  $('mcProgreso').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-marcar], [data-deshacer]');
+    if (!b) return;
+    b.disabled = true;
+    try {
+      if (b.dataset.marcar !== undefined) await api('/api/publico/mi-cuenta/entrenamientos', { cliente_id: actual, minutos: Number($('mcMinutos').value) });
+      else await api('/api/publico/mi-cuenta/entrenamientos/deshacer', { cliente_id: actual });
+    } catch (err) { b.disabled = false; return; }
+    cargarProgreso();
+  });
+  $('mcProgreso').addEventListener('change', (e) => {
+    if (e.target.id !== 'mcPeso') return;
+    const kg = Number(e.target.value);
+    guardarPeso(kg >= 25 && kg <= 250 ? kg : null);
+    cargarProgreso();
+  });
 
   // ---------- Clases de la semana: reservar, cancelar o esperar cupo ----------
   const fechaClase = (f) => { const [a, m, d] = f.split('-').map(Number); const t = new Date(a, m - 1, d).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1); };

@@ -59,6 +59,10 @@ router.post('/mi-cuenta/salir', miCuenta.salir);
 router.get('/mi-cuenta/clases', miCuenta.clases);
 router.post('/mi-cuenta/reservas', limiteFallos, miCuenta.reservar);
 router.post('/mi-cuenta/reservas/:id/cancelar', miCuenta.cancelarReserva);
+// Progreso: "Hice mi entrenamiento de hoy"
+router.get('/mi-cuenta/progreso', miCuenta.progreso);
+router.post('/mi-cuenta/entrenamientos', miCuenta.marcarEntrenamiento);
+router.post('/mi-cuenta/entrenamientos/deshacer', miCuenta.deshacerEntrenamiento);
 
 // Cobros
 router.post('/inscripcion', limiteFallos, limitePagos, web.inscribir);
