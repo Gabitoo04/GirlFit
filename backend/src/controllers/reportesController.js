@@ -11,6 +11,8 @@ module.exports = {
   ingresos: consulta(reportes.ingresos),
   asistencias: consulta(reportes.asistencias),
   porVencer: consulta(reportes.porVencer),
+  retencion: consulta(reportes.retencion),
+  noRenovaron: consulta(reportes.noRenovaron),
   inactivas: consulta(reportes.inactivas),
 
   // GET /api/reportes/:reporte/exportar -> CSV para Excel
