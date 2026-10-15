@@ -53,9 +53,65 @@ const EscaneoFacial = (() => {
     ctx.strokeRect(r.box[0], r.box[1], r.box[2] - r.box[0], r.box[3] - r.box[1]);
   }
 
+  // ---------- Guía visual (debajo del video, nunca encima de la cara) ----------
+  // Una "mira": la bolita sigue la cabeza (giro e inclinación que calcula el servidor) y el aro marca a dónde
+  // llevarla en cada paso. Debajo, la instrucción, el porcentaje y los 5 pasos con su ✓.
+  // Vista en espejo: si la persona gira hacia SU izquierda, la bolita va a la izquierda de la pantalla.
+  const OBJETIVO = { FRENTE: [0, 0], IZQUIERDA: [-0.6, 0], DERECHA: [0.6, 0], ARRIBA: [0, -0.52], ABAJO: [0, 0.52] };
+  const NOMBRE_PASO = { FRENTE: 'Frente', IZQUIERDA: 'Izquierda', DERECHA: 'Derecha', ARRIBA: 'Arriba', ABAJO: 'Abajo' };
+  const limitar = (v) => Math.max(-1, Math.min(1, v));
+  const pos = ([x, y]) => `left:${50 + x * 42}%; top:${50 + y * 42}%;`;
+
+  function crearGuia(contenedor) {
+    contenedor.innerHTML = `
+      <div class="gf-guia">
+        <div class="gf-guia-mira" aria-hidden="true">
+          <span class="gf-guia-eje h"></span><span class="gf-guia-eje v"></span>
+          <span class="gf-guia-objetivo"></span><span class="gf-guia-bolita"></span>
+        </div>
+        <div class="gf-guia-info">
+          <div class="gf-guia-instruccion" aria-live="polite">Pulsa "Iniciar" para escanear</div>
+          <div class="progress gf-guia-barra"><div class="progress-bar"></div></div>
+          <div class="gf-guia-pasos">${PASOS.map(p => `<span data-paso="${p.id}">${NOMBRE_PASO[p.id]}</span>`).join('')}</div>
+        </div>
+      </div>`;
+    const $ = (s) => contenedor.querySelector(s);
+    const objetivo = $('.gf-guia-objetivo'), bolita = $('.gf-guia-bolita');
+    const guia = {
+      // Paso actual: mueve el aro y marca los pasos completados
+      paso(indice, pct, texto) {
+        const actual = PASOS[Math.min(indice, PASOS.length - 1)];
+        objetivo.style.cssText = pos(OBJETIVO[actual.id]);
+        objetivo.classList.toggle('d-none', indice >= PASOS.length);
+        contenedor.querySelectorAll('[data-paso]').forEach((el, i) => {
+          el.classList.toggle('hecho', i < indice);
+          el.classList.toggle('actual', i === indice);
+        });
+        guia.texto(texto, pct);
+      },
+      texto(texto, pct) {
+        if (texto !== undefined) $('.gf-guia-instruccion').textContent = texto;
+        if (pct !== undefined) $('.gf-guia-barra .progress-bar').style.width = `${Math.round(pct)}%`;
+      },
+      // Resultado del análisis: dónde está la cabeza y si ya está en la pose pedida
+      mover(r, enPose) {
+        if (!r || r.yaw === undefined || r.pitch === undefined) { bolita.classList.add('d-none'); return; }
+        bolita.classList.remove('d-none');
+        bolita.style.cssText = pos([limitar(-r.yaw / 0.3), limitar((r.pitch - 0.55) / 0.25)]);
+        bolita.classList.toggle('ok', !!enPose);
+      },
+      reiniciar() { guia.paso(0, 0, 'Pulsa "Iniciar" para escanear'); bolita.classList.add('d-none'); }
+    };
+    guia.reiniciar();
+    return guia;
+  }
+
   // Devuelve los descriptores (uno por pose) o null si se canceló.
   // control = { cancelado: false } -> poner cancelado = true para detenerlo.
-  async function escaneoGuiado({ videoEl, canvasEl, onProgreso, control }) {
+  // guia (opcional): la de crearGuia(), que muestra la mira y los pasos debajo del video.
+  async function escaneoGuiado({ videoEl, canvasEl, onProgreso = () => {}, control, guia = null }) {
+    const avisar = onProgreso;
+    onProgreso = (pct, texto) => { avisar(pct, texto); if (guia) guia.paso(Math.round(pct / 100 * PASOS.length), pct, texto); };
     const descriptores = [];
     let paso = 0, validos = 0, inicioPaso = Date.now(), erroresSeguidos = 0;
     onProgreso(0, PASOS[0].texto);
@@ -74,6 +130,7 @@ const EscaneoFacial = (() => {
       dibujar(canvasEl, r);
 
       const objetivo = PASOS[paso];
+      if (guia) guia.mover(r, r.calidad && r.calidad.ok && r.pose === objetivo.id);
       if (!r.calidad || !r.calidad.ok) {
         validos = 0;
         onProgreso(paso / PASOS.length * 100, r.calidad ? r.calidad.motivo : 'No se detecta rostro.');
@@ -120,5 +177,5 @@ const EscaneoFacial = (() => {
     return mensajes[e.name] || `${e.name}: ${e.message}`;
   }
 
-  return { verificarMotor, escaneoGuiado, abrirCamara, mensajeErrorCamara, capturar };
+  return { verificarMotor, escaneoGuiado, crearGuia, abrirCamara, mensajeErrorCamara, capturar };
 })();

@@ -4,7 +4,7 @@
 
 document.addEventListener('DOMContentLoaded', () => {
     cargarClientes();
-    
+
     // Inicializar evento de form
     const formCliente = document.getElementById('formCliente');
     if (formCliente) {
@@ -38,7 +38,7 @@ function pintarClientes(data) {
         }
 
         window._clientesData = data; // Almacenar para poder editar luego
-        
+
         tbody.innerHTML = data.map(c => {
             // Lógica del Badge de Registro Facial
             let badgeFacial = c.patrones_count > 0
@@ -46,7 +46,7 @@ function pintarClientes(data) {
                 : c.patrones_antiguos > 0
                     ? `<span title="Registrado con el sistema anterior: volver a escanear"><i class="fas fa-camera fa-lg text-warning"></i> <small class="fw-bold text-warning">Re-escanear</small></span>`
                     : `<span title="Sin registro facial"><i class="fas fa-camera fa-lg text-secondary opacity-25"></i></span>`;
-            
+
             let badgeHuella = c.huella_count > 0
                 ? `<span title="Huella Registrada"><i class="fas fa-fingerprint fa-lg text-success"></i></span>`
                 : `<span title="Sin huella"><i class="fas fa-fingerprint fa-lg text-secondary opacity-25"></i></span>`;
@@ -137,7 +137,7 @@ function editarCliente(id) {
     document.getElementById('telefono').value = cliente.telefono || '';
     document.getElementById('correo').value = cliente.correo || '';
     document.getElementById('direccion').value = cliente.direccion || '';
-    
+
     document.getElementById('modalClienteLabel').innerText = 'Editar Cliente';
     const modal = new bootstrap.Modal(document.getElementById('modalCliente'));
     modal.show();
@@ -273,8 +273,8 @@ function detenerCamara() {
     }
     const videoEl = document.getElementById('videoElement');
     if (videoEl) { videoEl.srcObject = null; videoEl.style.display = 'none'; }
-    const overlay = document.getElementById('scan-guided-overlay');
-    if (overlay) { overlay.classList.add('d-none'); overlay.classList.remove('d-flex'); }
+    const guiaEl = document.getElementById('scan-guia');
+    if (guiaEl) EscaneoFacial.crearGuia(guiaEl); // vuelve al estado inicial
     const statusEl = document.getElementById('camera-status');
     if (statusEl) {
         statusEl.style.display = 'block';
@@ -290,14 +290,9 @@ async function iniciarEscaneoGuiado() {
   if (controlEscaneo && !controlEscaneo.cancelado) return; // ya hay un escaneo en curso
 
   const btn = document.getElementById("btn-capture");
-  const overlay = document.getElementById("scan-guided-overlay");
-  const progressText = document.getElementById("scan-progress-text");
+  // Guía debajo del video: la bolita sigue la cabeza y el aro marca a dónde llevarla
+  const guia = EscaneoFacial.crearGuia(document.getElementById("scan-guia"));
   btn.disabled = true;
-  // Overlay semitransparente: deja ver el rostro y muestra la instrucción
-  overlay.classList.remove("d-none");
-  overlay.classList.add("d-flex");
-  overlay.style.background = 'rgba(0,0,0,0.25)';
-  overlay.style.justifyContent = 'flex-end';
 
   const clienteId = currentClienteId; // fijo aunque se abra otro cliente durante el escaneo
   const control = controlEscaneo = { cancelado: false };
@@ -305,12 +300,11 @@ async function iniciarEscaneoGuiado() {
     const patrones = await EscaneoFacial.escaneoGuiado({
       videoEl: document.getElementById('videoElement'),
       canvasEl: document.getElementById('canvasElement'),
-      control,
-      onProgreso: (pct, texto) => { progressText.innerText = `${Math.round(pct)}% - ${texto}`; }
+      control, guia
     });
     if (!patrones) return; // cancelado (modal cerrado)
 
-    progressText.innerText = "100% · Guardando en servidor...";
+    guia.texto("Guardando en el servidor...", 100);
     const res = await fetch("/api/clientes/" + clienteId + "/patrones", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -332,8 +326,6 @@ async function iniciarEscaneoGuiado() {
   } finally {
     control.cancelado = true;
     btn.disabled = !isCameraActive;
-    overlay.classList.remove("d-flex");
-    overlay.classList.add("d-none");
   }
 }
 
@@ -345,7 +337,7 @@ async function limpiarPatrones() {
         showCancelButton: true,
         confirmButtonColor: '#d33'
     });
-    
+
     if (res.isConfirmed) {
         try {
             await fetch(`/api/clientes/${currentClienteId}/patrones`, { method: 'DELETE' });
@@ -401,7 +393,7 @@ async function limpiarPatronesRapido(id) {
         denyButtonText: '<i class="fas fa-fingerprint"></i> Solo Huella',
         cancelButtonText: 'Cancelar'
     });
-    
+
     if (res.isConfirmed) {
         try {
             const r = await fetch(`/api/clientes/${id}/patrones`, { method: 'DELETE' });
