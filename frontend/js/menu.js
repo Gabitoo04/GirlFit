@@ -105,7 +105,7 @@
 // muestran las iniciales. "Mi perfil" (js/miPerfil.js) se carga solo al abrirlo.
 window.GF_pintarAvatar = function (foto, nombre) {
   const iniciales = String(nombre || '').trim().split(/\s+/).slice(0, 2).map(p => p[0] || '').join('').toUpperCase() || '?';
-  document.querySelectorAll('.gf-avatar').forEach(el => {
+  document.querySelectorAll('.gf-usuario .gf-avatar').forEach(el => { // solo el del menú propio (no las listas de personal)
     el.innerHTML = foto ? `<img src="${escaparAtributo(foto)}" alt="">` : `<span>${escaparAtributo(iniciales)}</span>`;
   });
 };
