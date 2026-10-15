@@ -10,9 +10,9 @@ class AsistenciaService {
     try {
       // 0. Verificar si ya registró asistencia exitosa HOY
       const [yaIngreso] = await pool.execute(`
-        SELECT id FROM asistencias 
-        WHERE cliente_id = ? 
-        AND DATE(fecha_hora) = CURDATE() 
+        SELECT id FROM asistencias
+        WHERE cliente_id = ?
+        AND DATE(fecha_hora) = CURDATE()
         AND estado = 'Ingreso Exitoso'
       `, [cliente_id]);
 
@@ -38,8 +38,8 @@ class AsistenciaService {
 
       // 1. Verificar si el cliente tiene membresía activa
       const [membresias] = await pool.execute(`
-        SELECT id FROM clientes_membresias 
-        WHERE cliente_id = ? 
+        SELECT id FROM clientes_membresias
+        WHERE cliente_id = ?
         AND estado = 'Activa'
         AND fecha_inicio <= CURDATE()
         AND fecha_vencimiento >= CURDATE()
@@ -57,7 +57,7 @@ class AsistenciaService {
 
       // 2. Registrar la asistencia en la BD
       const [resultado] = await pool.execute(`
-        INSERT INTO asistencias (cliente_id, estado, observaciones) 
+        INSERT INTO asistencias (cliente_id, estado, observaciones)
         VALUES (?, ?, ?)
       `, [cliente_id, estadoDb, notas]);
 
@@ -79,7 +79,7 @@ class AsistenciaService {
 
   async obtenerAsistenciasHoy() {
     const [rows] = await pool.execute(`
-      SELECT a.id, a.fecha_hora, a.estado, a.observaciones, c.nombre, c.documento,
+      SELECT a.id, a.fecha_hora, DATE_FORMAT(a.salida_en, '%H:%i') AS salida, a.estado, a.observaciones, c.nombre, c.documento,
              IF(a.observaciones LIKE '%mediante: %', SUBSTRING_INDEX(a.observaciones, 'mediante: ', -1), NULL) AS metodo
       FROM asistencias a
       JOIN clientes c ON a.cliente_id = c.id
@@ -89,4 +89,18 @@ class AsistenciaService {
     return rows;
   }
 }
+// Salida marcada en recepción: el aforo de la web deja de contarla al instante
+AsistenciaService.prototype.registrarSalida = async function (id) {
+  const [r] = await pool.execute(
+    "UPDATE asistencias SET salida_en = NOW() WHERE id = ? AND estado = 'Ingreso Exitoso' AND salida_en IS NULL AND DATE(fecha_hora) = CURDATE()", [id]);
+  if (!r.affectedRows) {
+    const { AppError } = require('../utils/errores');
+    throw new AppError('Solo se registra la salida de un ingreso de hoy que aún no tenga salida.');
+  }
+  const [[a]] = await pool.execute(
+    "SELECT a.id, c.nombre, DATE_FORMAT(a.salida_en, '%H:%i') AS salida FROM asistencias a JOIN clientes c ON c.id = a.cliente_id WHERE a.id = ?", [id]);
+  require('../sockets/web').avisarWeb(['aforo', 'cuentas']);
+  return a;
+};
+
 module.exports = new AsistenciaService();
