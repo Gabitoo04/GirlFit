@@ -125,6 +125,8 @@ document.addEventListener('DOMContentLoaded', () => {
           <span class="gf-avatar grande" aria-hidden="true"></span>
           <div><strong class="user-display-name"></strong><small class="user-display-profile"></small></div>
         </div>
+        <div class="gf-usuario-turno" hidden></div>
+        <button type="button" role="menuitem" data-gf-usuario="turno" hidden><i class="fas fa-door-open"></i> Terminar mi turno</button>
         <button type="button" role="menuitem" data-gf-usuario="perfil"><i class="fas fa-user-circle"></i> Mi perfil</button>
         <div class="gf-usuario-linea"></div>
         <button type="button" role="menuitem" class="salir" data-gf-usuario="salir"><i class="fas fa-sign-out-alt"></i> Cerrar sesión</button>
@@ -148,11 +150,39 @@ document.addEventListener('DOMContentLoaded', () => {
   const caja = document.querySelector('.gf-usuario');
   const boton = caja.querySelector('.gf-usuario-btn');
   const menu = caja.querySelector('.gf-usuario-menu');
+  // Turno de hoy (asistencia del personal): la entrada la marca la cámara; la salida, este botón o al cerrar sesión
+  const horas = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
+  const pedirTurno = () => fetch('/api/mi-perfil/turno').then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const pintarTurno = (t) => {
+    const caja = menu.querySelector('.gf-usuario-turno');
+    const item = menu.querySelector('[data-gf-usuario="turno"]');
+    caja.hidden = !t || (!t.abierto && !t.minutos_hoy);
+    item.hidden = !t || !t.abierto;
+    if (t) caja.innerHTML = t.abierto
+      ? `<i class="fas fa-circle"></i> En turno desde las ${escaparAtributo(t.desde)} · hoy ${horas(t.minutos_hoy)}`
+      : `<i class="far fa-circle"></i> Hoy trabajaste ${horas(t.minutos_hoy)}`;
+    caja.classList.toggle('activo', !!(t && t.abierto));
+  };
+  const cargarSwal = () => (window.Swal ? Promise.resolve() : new Promise((ok, mal) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/sweetalert2@11';
+    sc.onload = ok; sc.onerror = mal;
+    document.head.appendChild(sc);
+  }));
+  const terminarTurno = async () => {
+    const r = await fetch('/api/mi-perfil/turno/terminar', { method: 'POST' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'No se pudo marcar la salida');
+    return d;
+  };
   const abrir = (si) => {
     menu.hidden = !si;
     boton.setAttribute('aria-expanded', String(si));
     caja.classList.toggle('abierto', si);
-    if (si) menu.querySelector('[role=menuitem]').focus();
+    if (si) {
+      menu.querySelector('[role=menuitem]:not([hidden])').focus();
+      pedirTurno().then(pintarTurno);
+    }
   };
   boton.addEventListener('click', () => abrir(menu.hidden));
   document.addEventListener('click', (e) => { if (!menu.hidden && !caja.contains(e.target)) abrir(false); });
@@ -169,7 +199,34 @@ document.addEventListener('DOMContentLoaded', () => {
     const b = e.target.closest('[data-gf-usuario]');
     if (!b) return;
     abrir(false);
-    if (b.dataset.gfUsuario === 'salir') return handleLogout();
+    if (b.dataset.gfUsuario === 'turno') {
+      cargarSwal().then(() => Swal.fire({
+        title: '¿Terminar tu turno?', text: 'Se registra tu hora de salida de hoy.', icon: 'question',
+        showCancelButton: true, confirmButtonText: 'Sí, terminar turno', cancelButtonText: 'Cancelar'
+      })).then(async (r) => {
+        if (!r || !r.isConfirmed) return;
+        try {
+          const t = await terminarTurno();
+          Swal.fire({ icon: 'success', title: 'Turno terminado', text: `De ${t.desde} a ${t.hasta} (${horas(t.minutos)}). ¡Hasta pronto!`, timer: 3500 });
+        } catch (err) { Swal.fire('No se pudo', err.message, 'error'); }
+      }).catch(() => {});
+      return;
+    }
+    if (b.dataset.gfUsuario === 'salir') {
+      // Con el turno abierto, pregunta si también termina el turno
+      pedirTurno().then(async (t) => {
+        if (!t || !t.abierto) return handleLogout();
+        try { await cargarSwal(); } catch (e) { return handleLogout(); }
+        const r = await Swal.fire({
+          title: '¿Terminas tu turno?', html: `Estás en turno desde las <b>${escaparAtributo(t.desde)}</b>.`, icon: 'question',
+          showDenyButton: true, showCancelButton: true,
+          confirmButtonText: 'Marcar salida y cerrar sesión', denyButtonText: 'Solo cerrar sesión', cancelButtonText: 'Cancelar'
+        });
+        if (r.isConfirmed) { try { await terminarTurno(); } catch (e) { /* igual cierra sesión */ } }
+        if (r.isConfirmed || r.isDenied) handleLogout();
+      });
+      return;
+    }
     if (window.GF_abrirMiPerfil) return window.GF_abrirMiPerfil();
     const sc = document.createElement('script');
     sc.src = '/js/miPerfil.js?v=20261015b';

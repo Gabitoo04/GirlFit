@@ -290,7 +290,7 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     await page.cerrar();
   });
 
-  it('menú del avatar: Mi perfil sube la foto (se ve arriba al instante), activa la asistencia con cámara y Cerrar sesión sale', async () => {
+  it('menú del avatar: Mi perfil sube la foto (se ve arriba al instante), activa la asistencia con cámara; con el turno abierto, Cerrar sesión ofrece marcar la salida', async () => {
     const os = require('os'), path = require('path'), fs = require('fs');
     const sharp = require('sharp');
     const archivo = path.join(os.tmpdir(), `girlfit-foto-${Date.now()}.png`);
@@ -316,9 +316,20 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       await page.click('.swal2-close');
       await page.reload({ waitUntil: 'networkidle2' });
       await page.waitForSelector('.gf-usuario-btn .gf-avatar img'); // se recuerda al cambiar de pantalla
+      // Turno abierto (lo marcó la cámara): el menú lo muestra y al cerrar sesión pregunta si termina el turno
+      const [[yo]] = await e.ctx.pool.query('SELECT id FROM usuarios WHERE correo = ?', [require('../helpers/entorno').CREDENCIALES.recepcion.correo]);
+      await e.ctx.pool.query('DELETE FROM asistencias_personal WHERE usuario_id = ?', [yo.id]);
+      await e.ctx.pool.query('INSERT INTO asistencias_personal (usuario_id, entrada) VALUES (?, NOW() - INTERVAL 2 HOUR)', [yo.id]);
       await page.click('.gf-usuario-btn');
-      await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.click('[data-gf-usuario="salir"]')]);
+      await page.waitForSelector('[data-gf-usuario="turno"]:not([hidden])');
+      assert.match(await page.$eval('.gf-usuario-turno', el => el.innerText), /En turno desde las/);
+      await page.click('[data-gf-usuario="salir"]');
+      await nav.esperarTitulo(page, /Terminas tu turno/);
+      await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.click('.swal2-confirm')]);
       assert.match(page.url(), /login/);
+      const [[t]] = await e.ctx.pool.query('SELECT salida FROM asistencias_personal WHERE usuario_id = ?', [yo.id]);
+      assert.ok(t.salida, 'se marcó la salida al cerrar sesión');
+      await e.ctx.pool.query('DELETE FROM asistencias_personal WHERE usuario_id = ?', [yo.id]);
       assert.deepEqual(page.erroresJS, []);
     } finally {
       perfil.facial.analizar = original;

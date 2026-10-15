@@ -102,24 +102,67 @@ describe('Asistencia del personal con la cámara', () => {
     assert.equal(otra.datos.vinculado, true, 'con otra foto válida queda lista');
   });
 
-  it('entrada, segunda pasada sin efecto, salida después de 30 min y nueva entrada', async () => {
+  it('la cámara solo marca la entrada; pasar de nuevo no corta el turno; la salida la marca el trabajador', async () => {
     const personal = require('../src/services/asistenciaPersonalService');
+    assert.equal((await recepcion.get('/api/mi-perfil/turno')).datos.abierto, false);
     const e = await personal.marcar(yo.id);
     assert.equal(e.tipo, 'entrada');
-    assert.equal((await personal.marcar(yo.id)).tipo, 'ya_registrada');
-    await ctx.pool.query('UPDATE asistencias_personal SET entrada = NOW() - INTERVAL 45 MINUTE WHERE id = ?', [e.id]);
-    const s = await personal.marcar(yo.id);
-    assert.equal(s.tipo, 'salida');
-    assert.match(s.mensaje, /Salida registrada/);
-    assert.equal((await personal.marcar(yo.id)).tipo, 'entrada', 'después de salir, vuelve a entrar');
+    await ctx.pool.query('UPDATE asistencias_personal SET entrada = NOW() - INTERVAL 3 HOUR WHERE id = ?', [e.id]);
+    const otra = await personal.marcar(yo.id);
+    assert.equal(otra.tipo, 'en_turno', 'pasar frente a la cámara horas después no marca salida');
+    assert.match(otra.mensaje, /En turno desde las/);
+
+    const turno = (await recepcion.get('/api/mi-perfil/turno')).datos;
+    assert.equal(turno.abierto, true);
+    assert.ok(turno.minutos_hoy >= 179, String(turno.minutos_hoy));
+    const enLista = (await admin.get('/api/personal/asistencias')).datos.filas.find(f => f.id === e.id);
+    assert.equal(enLista.en_turno, true);
+
+    const fin = await recepcion.post('/api/mi-perfil/turno/terminar');
+    assert.equal(fin.status, 200, JSON.stringify(fin.datos));
+    assert.ok(fin.datos.minutos >= 179 && fin.datos.minutos <= 181, String(fin.datos.minutos));
+    assert.equal(fin.datos.abierto, false);
+    assert.equal((await recepcion.post('/api/mi-perfil/turno/terminar')).status, 400, 'no hay turno abierto');
+    assert.equal((await ctx.cliente().post('/api/mi-perfil/turno/terminar')).status, 401);
+
+    const alSalir = await personal.marcar(yo.id);
+    assert.equal(alSalir.tipo, 'turno_terminado', 'al irse pasa frente a la cámara: no abre otro turno');
+    await ctx.pool.query('UPDATE asistencias_personal SET salida = NOW() - INTERVAL 2 HOUR WHERE id = ?', [e.id]);
+    assert.equal((await personal.marcar(yo.id)).tipo, 'entrada', 'vuelve más tarde: turno nuevo');
 
     const r = await admin.get('/api/personal/asistencias');
-    assert.equal(r.status, 200);
     const mio = r.datos.resumen.find(u => u.usuario_id === yo.id);
     assert.equal(mio.dias, 1);
-    assert.ok(mio.minutos >= 44 && mio.minutos <= 46, String(mio.minutos));
-    assert.equal(mio.sin_salida, 1);
+    assert.equal(mio.en_turno, true);
+    assert.equal(mio.sin_salida, 0, 'el turno abierto de hoy no cuenta como olvido');
     assert.equal(r.datos.filas.filter(f => f.usuario_id === yo.id).length, 2);
+  });
+
+  it('el administrador agrega, corrige y elimina registros (validados y en la bitácora)', async () => {
+    const ayer = new Date(Date.now() - 86400000);
+    const fecha = new Date(ayer.getTime() - ayer.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const nuevo = await admin.post('/api/personal/asistencias', { usuario_id: yo.id, fecha, entrada: '08:00', salida: null });
+    assert.equal(nuevo.status, 200, JSON.stringify(nuevo.datos));
+    const sinSalida = (await admin.get(`/api/personal/asistencias?desde=${fecha}&hasta=${fecha}`)).datos;
+    assert.equal(sinSalida.resumen.find(u => u.usuario_id === yo.id).sin_salida, 1, 'de un día anterior sin salida: olvido');
+
+    const ok = await admin.put(`/api/personal/asistencias/${nuevo.datos.id}`, { entrada: '08:00', salida: '14:30' });
+    assert.equal(ok.status, 200, JSON.stringify(ok.datos));
+    const dia = (await admin.get(`/api/personal/asistencias?desde=${fecha}&hasta=${fecha}`)).datos;
+    const fila = dia.filas.find(f => f.id === nuevo.datos.id);
+    assert.equal(fila.minutos, 390);
+    assert.equal(fila.metodo, 'Manual');
+
+    assert.equal((await admin.put(`/api/personal/asistencias/${nuevo.datos.id}`, { entrada: '15:00', salida: '14:00' })).status, 400, 'salida antes de la entrada');
+    assert.equal((await admin.put(`/api/personal/asistencias/${nuevo.datos.id}`, { entrada: '25:00' })).status, 400, 'hora inválida');
+    assert.equal((await admin.post('/api/personal/asistencias', { usuario_id: yo.id, fecha: '2099-01-01', entrada: '08:00' })).status, 400, 'día futuro');
+    assert.equal((await recepcion.put(`/api/personal/asistencias/${nuevo.datos.id}`, { entrada: '07:00', salida: '14:30' })).status, 403, 'solo quien gestiona Usuarios');
+
+    const [[bit]] = await ctx.pool.query("SELECT descripcion FROM bitacora WHERE entidad = 'asistencias_personal' AND entidad_id = ? ORDER BY id DESC LIMIT 1", [nuevo.datos.id]);
+    assert.match(bit.descripcion, /Corrigió la asistencia .* 08:00 - 14:30/);
+
+    assert.equal((await admin.del(`/api/personal/asistencias/${nuevo.datos.id}`)).status, 200);
+    assert.equal((await admin.del(`/api/personal/asistencias/${nuevo.datos.id}`)).status, 404);
   });
 
   it('el reporte es solo para quien gestiona Usuarios y valida las fechas', async () => {
