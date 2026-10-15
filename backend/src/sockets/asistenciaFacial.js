@@ -138,7 +138,7 @@ async function registrarPersonal(socket, cliente) {
   const evento = { personal: true, nombre: cliente.nombre, similitud: +cliente.similitud.toFixed(3), hora: new Date().toISOString() };
   try {
     const r = await asistenciaPersonal.marcar(Number(cliente.cliente_id.slice(1)));
-    socket.emit('asistencia', { ...evento, resultado: r.tipo === 'ya_registrada' ? 'ya_registrada' : 'personal', tipo: r.tipo, mensaje: r.mensaje });
+    socket.emit('asistencia', { ...evento, resultado: r.tipo === 'entrada' ? 'personal' : 'ya_registrada', tipo: r.tipo, mensaje: r.mensaje });
   } catch (e) {
     console.error('[asistenciaFacial] Error registrando al personal:', e);
     ultimoRegistro.delete(cliente.cliente_id);

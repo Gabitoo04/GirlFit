@@ -26,6 +26,15 @@ router.put('/asistencia-facial', json(async (req, body) => {
   await registro(req, acepto ? 'Aceptó usar su foto de perfil para marcar su asistencia con la cámara (Ley 29733)' : 'Retiró el permiso para marcar su asistencia con la cámara (se borró el patrón de su rostro)');
   return r;
 }));
+// Mi turno: la entrada la marca la cámara; la salida, el propio trabajador
+const personal = require('../services/asistenciaPersonalService');
+router.get('/turno', json((req) => personal.miTurno(req.session.userId)));
+router.post('/turno/terminar', json(async (req) => {
+  const t = await personal.terminarTurno(req.session.userId);
+  await bitacora.desdeReq(req, 'MODIFICACION', `Terminó su turno (${t.desde} - ${t.hasta})`, { modulo: 'usuarios', entidad: 'asistencias_personal', entidad_id: t.id });
+  return t;
+}));
+
 // Foto de perfil de un trabajador (el avatar del panel y la lista de asistencia del personal)
 router.get('/foto/:id', manejar(async (req, res) => {
   const jpeg = await perfil.foto(Number(req.params.id) || 0);

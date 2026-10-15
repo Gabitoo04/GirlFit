@@ -171,13 +171,13 @@ function agregarLog({ nombre, similitud, resultado, mensaje, hora, personal, tip
     const timeStr = fecha.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", hour12: true });
     const estilos = {
         exito: { clase: "text-success", icono: "fa-check-circle", texto: "INGRESO REGISTRADO" },
-        ya_registrada: { clase: "text-info", icono: "fa-check-double", texto: personal ? "PERSONAL · YA MARCÓ SU ENTRADA" : "YA REGISTRADA HOY" },
-        personal: { clase: "text-primary", icono: tipo === "salida" ? "fa-door-open" : "fa-id-badge", texto: tipo === "salida" ? "PERSONAL · SALIDA" : "PERSONAL · ENTRADA" },
+        ya_registrada: { clase: "text-info", icono: "fa-check-double", texto: personal ? (tipo === "turno_terminado" ? "PERSONAL · TURNO TERMINADO" : "PERSONAL · EN TURNO") : "YA REGISTRADA HOY" },
+        personal: { clase: "text-primary", icono: "fa-id-badge", texto: "PERSONAL · ENTRADA" },
         denegado: { clase: "text-danger", icono: "fa-times-circle", texto: "DENEGADO" },
         error: { clase: "text-danger", icono: "fa-exclamation-triangle", texto: "ERROR" }
     };
     const e = estilos[resultado] || estilos.error;
-    const detalle = resultado === "exito" || resultado === "ya_registrada" || resultado === "personal" ? "" : ` - ${escaparHTML(mensaje)}`;
+    const detalle = personal && mensaje ? ` - ${escaparHTML(mensaje)}` : resultado === "exito" || resultado === "ya_registrada" ? "" : ` - ${escaparHTML(mensaje)}`;
 
     logsContainer.insertAdjacentHTML("afterbegin", `
         <div class="log-item" id="log-${++contadorLogs}" style="padding: 15px; border-bottom: 1px solid #eee;">
