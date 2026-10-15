@@ -31,7 +31,8 @@ async function analizar(jpeg) {
   if (ancho < CONFIG.anchoMinimoRegistro) calidad = { ok: false, motivo: 'Rostro muy lejos. Acércate a la cámara.' };
   else if (r.score < CONFIG.scoreMinimoRegistro) calidad = { ok: false, motivo: 'Imagen poco clara. Mejora la iluminación.' };
 
-  const respuesta = { rostros: 1, box: r.box.map(Math.round), pose, yaw, pitch, calidad, ancho: imagen.width, alto: imagen.height };
+  // kps: ojos, nariz y comisuras de la boca (el navegador dibuja con ellos la máscara del escaneo)
+  const respuesta = { rostros: 1, box: r.box.map(Math.round), kps: r.kps.map(p => p.map(Math.round)), pose, yaw, pitch, calidad, ancho: imagen.width, alto: imagen.height };
   if (calidad.ok) {
     const [descriptor] = await motor.extraerDescriptores(imagen, [r]);
     respuesta.descriptor = Array.from(descriptor, x => +x.toFixed(6));

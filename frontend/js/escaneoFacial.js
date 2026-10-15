@@ -41,16 +41,83 @@ const EscaneoFacial = (() => {
     return data;
   }
 
-  function dibujar(canvasEl, r) {
-    if (!r.ancho) return;
-    canvasEl.width = r.ancho; canvasEl.height = r.alto;
-    canvasEl.style.objectFit = 'cover'; // igual que el video, para que el recuadro coincida
+  // ---------- Máscara del escaneo (en vez del recuadro) ----------
+  // Oscurece alrededor de la cara, dibuja un óvalo con una línea de escaneo que la recorre y une los puntos
+  // de la cara (ojos, nariz y comisuras) como una malla. Rosado mientras escanea, verde en la pose correcta,
+  // ámbar si hay un problema (lejos, poca luz). Se anima entre un análisis y otro.
+  const COLOR = { escaneando: [241, 146, 185], ok: [46, 204, 113], aviso: [255, 193, 7] };
+  // Líneas de la malla entre los 5 puntos: 0 ojo izq., 1 ojo der., 2 nariz, 3 boca izq., 4 boca der.
+  const MALLA = [[0, 1], [0, 2], [1, 2], [2, 3], [2, 4], [3, 4], [0, 3], [1, 4]];
+  const animaciones = new WeakMap(); // canvas -> { r, enPose, id }
+
+  function pintarMascara(canvasEl) {
+    const a = animaciones.get(canvasEl);
+    if (!a) return;
+    const { r, enPose } = a;
     const ctx = canvasEl.getContext('2d');
     ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
-    if (!r.box) return;
-    ctx.strokeStyle = r.calidad && r.calidad.ok ? 'rgba(241, 146, 185, 0.95)' : 'rgba(255, 193, 7, 0.95)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(r.box[0], r.box[1], r.box[2] - r.box[0], r.box[3] - r.box[1]);
+    if (r && r.box) {
+      const [x1, y1, x2, y2] = r.box;
+      const w = x2 - x1, h = y2 - y1;
+      const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2 - h * 0.08; // incluye la frente
+      const rx = w * 0.66, ry = h * 0.8;
+      const [cr, cg, cb] = !r.calidad || !r.calidad.ok ? COLOR.aviso : enPose ? COLOR.ok : COLOR.escaneando;
+      const color = (al) => `rgba(${cr}, ${cg}, ${cb}, ${al})`;
+      const grosor = Math.max(1.5, w * 0.018), punto = Math.max(2, w * 0.03); // proporcionales a la cara
+      // Oscurece el resto: la cara queda enfocada
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      // Óvalo con brillo
+      ctx.save();
+      ctx.shadowColor = color(0.9); ctx.shadowBlur = 18;
+      ctx.strokeStyle = color(0.95); ctx.lineWidth = grosor * 1.6;
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      // Línea de escaneo que sube y baja dentro del óvalo
+      const t = (performance.now() % 2000) / 2000;
+      const fase = t < 0.5 ? t * 2 : 2 - t * 2;
+      const ly = cy - ry + fase * ry * 2;
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.clip();
+      const grad = ctx.createLinearGradient(0, ly - 30, 0, ly + 4);
+      grad.addColorStop(0, color(0)); grad.addColorStop(1, color(0.35));
+      ctx.fillStyle = grad; ctx.fillRect(cx - rx, ly - 30, rx * 2, 34);
+      ctx.strokeStyle = color(0.9); ctx.lineWidth = grosor;
+      ctx.beginPath(); ctx.moveTo(cx - rx, ly); ctx.lineTo(cx + rx, ly); ctx.stroke();
+      ctx.restore();
+      // Malla de la cara
+      if (Array.isArray(r.kps) && r.kps.length === 5) {
+        ctx.save();
+        ctx.strokeStyle = color(0.55); ctx.lineWidth = grosor * 0.8;
+        for (const [i, j] of MALLA) { ctx.beginPath(); ctx.moveTo(...r.kps[i]); ctx.lineTo(...r.kps[j]); ctx.stroke(); }
+        ctx.shadowColor = color(1); ctx.shadowBlur = 10; ctx.fillStyle = '#fff';
+        for (const [px, py] of r.kps) { ctx.beginPath(); ctx.arc(px, py, punto, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+      }
+    }
+    a.id = requestAnimationFrame(() => pintarMascara(canvasEl));
+  }
+
+  function dibujar(canvasEl, r, enPose = false) {
+    if (!canvasEl || !r.ancho) return;
+    if (canvasEl.width !== r.ancho || canvasEl.height !== r.alto) { canvasEl.width = r.ancho; canvasEl.height = r.alto; }
+    canvasEl.style.objectFit = 'cover'; // igual que el video, para que la máscara coincida
+    const a = animaciones.get(canvasEl);
+    if (a) { a.r = r; a.enPose = enPose; return; }
+    animaciones.set(canvasEl, { r, enPose });
+    pintarMascara(canvasEl);
+  }
+
+  function limpiar(canvasEl) {
+    if (!canvasEl) return;
+    const a = animaciones.get(canvasEl);
+    if (a) cancelAnimationFrame(a.id);
+    animaciones.delete(canvasEl);
+    canvasEl.getContext('2d').clearRect(0, 0, canvasEl.width, canvasEl.height);
   }
 
   // ---------- Guía visual (debajo del video, nunca encima de la cara) ----------
@@ -122,15 +189,15 @@ const EscaneoFacial = (() => {
         r = await analizar(videoEl);
         erroresSeguidos = 0;
       } catch (e) {
-        if (++erroresSeguidos >= 3) throw e;
+        if (++erroresSeguidos >= 3) { limpiar(canvasEl); throw e; }
         await esperar(300);
         continue;
       }
       if (control.cancelado) break;
-      dibujar(canvasEl, r);
-
       const objetivo = PASOS[paso];
-      if (guia) guia.mover(r, r.calidad && r.calidad.ok && r.pose === objetivo.id);
+      const enPose = !!(r.calidad && r.calidad.ok && r.pose === objetivo.id);
+      dibujar(canvasEl, r, enPose);
+      if (guia) guia.mover(r, enPose);
       if (!r.calidad || !r.calidad.ok) {
         validos = 0;
         onProgreso(paso / PASOS.length * 100, r.calidad ? r.calidad.motivo : 'No se detecta rostro.');
@@ -148,7 +215,7 @@ const EscaneoFacial = (() => {
       }
       await esperar(80);
     }
-    if (canvasEl) canvasEl.getContext('2d').clearRect(0, 0, canvasEl.width, canvasEl.height);
+    limpiar(canvasEl);
     return control.cancelado ? null : descriptores;
   }
 
@@ -177,5 +244,5 @@ const EscaneoFacial = (() => {
     return mensajes[e.name] || `${e.name}: ${e.message}`;
   }
 
-  return { verificarMotor, escaneoGuiado, crearGuia, abrirCamara, mensajeErrorCamara, capturar };
+  return { verificarMotor, escaneoGuiado, crearGuia, dibujar, limpiar, abrirCamara, mensajeErrorCamara, capturar };
 })();
