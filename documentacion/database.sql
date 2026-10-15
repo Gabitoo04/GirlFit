@@ -570,6 +570,8 @@ CREATE TABLE `productos` (
   `precio_oferta` decimal(10,2) DEFAULT NULL,
   `oferta_hasta` date DEFAULT NULL,
   `stock` int(11) DEFAULT 0,
+  `stock_minimo` int(11) NOT NULL DEFAULT 5,
+  `alerta_stock_en` datetime DEFAULT NULL,
   `estado` enum('Activo','Inactivo','Eliminado') DEFAULT 'Activo',
   `imagen` text DEFAULT NULL,
   `imagenes` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`imagenes`)),
