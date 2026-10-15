@@ -22,14 +22,15 @@ function matriz(vectores, filas, nombres) {
 
 async function cargar() {
   const [rows] = await pool.execute(
-    `SELECT p.cliente_id, c.nombre, p.descriptor_json
+    `SELECT p.cliente_id, c.nombre, c.documento, p.descriptor_json
      FROM patrones_faciales p
      JOIN clientes c ON c.id = p.cliente_id
      WHERE p.modelo = ? AND c.estado = 'Activo' AND c.consentimiento_biometrico = 1`,
     [nombreModelo()]
   );
-  const vectores = [], filas = [], nombres = new Map();
+  const vectores = [], filas = [], nombres = new Map(), documentos = new Map();
   for (const r of rows) {
+    if (r.documento) documentos.set(r.cliente_id, String(r.documento).trim());
     try {
       const v = JSON.parse(r.descriptor_json);
       if (!Array.isArray(v) || v.length === 0) continue;
@@ -50,7 +51,11 @@ async function cargar() {
       vp.push(v); fp.push(r.id); np.set(r.id, r.nombre);
     } catch (e) { /* patrón corrupto: se ignora */ }
   }
-  estado = { ...matriz(vectores, filas, nombres), personal: matriz(vp, fp, np), cargadoEn: Date.now() };
+  // Personal que también es clienta (mismo DNI): la cámara lo registra como personal
+  const [conDni] = await pool.execute(
+    "SELECT id, nombre, dni FROM usuarios WHERE estado = 'Activo' AND asistencia_facial = 1 AND dni IS NOT NULL AND dni <> ''");
+  const personalPorDni = new Map(conDni.map(u => [String(u.dni).trim(), { usuario_id: u.id, nombre: u.nombre }]));
+  estado = { ...matriz(vectores, filas, nombres), documentos, personal: matriz(vp, fp, np), personalPorDni, cargadoEn: Date.now() };
   invalidada = false;
   return estado;
 }
@@ -85,6 +90,13 @@ async function identificar(descriptor, excluirClienteId = null) {
   return r && { cliente_id: r.id, nombre: r.nombre, similitud: r.similitud };
 }
 
+// ¿Esta clienta es también del personal (mismo DNI, con la asistencia por cámara activada)?
+async function personalDeClienta(clienteId) {
+  const g = await obtener();
+  const doc = g.documentos && g.documentos.get(clienteId);
+  return (doc && g.personalPorDni && g.personalPorDni.get(doc)) || null;
+}
+
 // Mejor coincidencia entre el personal (asistencia del personal)
 async function identificarPersonal(descriptor) {
   const r = mejorDe((await obtener()).personal, descriptor);
@@ -101,4 +113,4 @@ async function buscarDuplicado(descriptores, excluirClienteId = null) {
   return peor;
 }
 
-module.exports = { identificar, identificarPersonal, buscarDuplicado, invalidar, obtener };
+module.exports = { identificar, identificarPersonal, personalDeClienta, buscarDuplicado, invalidar, obtener };
