@@ -87,3 +87,8 @@ a[role="link"]:not([href]) { cursor: pointer; }
 @keyframes gf-guia-pulso { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.15); } }
 @media (prefers-reduced-motion: reduce) { .gf-guia-objetivo { animation: none; } }
 @media (max-width: 575.98px) { .gf-guia { flex-direction: column; text-align: center; } .gf-guia-pasos { justify-content: center; } }
+
+/* Elegir cámara (sobre el video del escaneo facial) */
+.gf-camara{ display:flex; align-items:center; gap:.5rem; margin-bottom:.5rem; }
+.gf-camara label{ font-size:.8rem; font-weight:600; color:#6c757d; white-space:nowrap; margin:0; }
+.gf-camara select{ max-width:320px; }
