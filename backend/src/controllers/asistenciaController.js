@@ -17,6 +17,15 @@ class AsistenciaController {
     }
   }
 
+  // POST /api/asistencias/:id/salida
+  async registrarSalida(req, res, next) {
+    try {
+      const a = await asistenciaService.registrarSalida(req.params.id);
+      await require('../services/bitacoraService').desdeReq(req, 'MODIFICACION', `Registró la salida de ${a.nombre} (${a.salida})`, { modulo: 'asistencias', entidad: 'asistencias', entidad_id: a.id });
+      res.json({ success: true, salida: a.salida });
+    } catch (e) { next(e); }
+  }
+
   async listarHoy(req, res) {
     try {
       const lista = await asistenciaService.obtenerAsistenciasHoy();

@@ -42,6 +42,7 @@ CREATE TABLE `asistencias` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `cliente_id` int(11) NOT NULL,
   `fecha_hora` datetime NOT NULL DEFAULT current_timestamp(),
+  `salida_en` datetime DEFAULT NULL,
   `estado` enum('Ingreso Exitoso','Denegado por Membresia') NOT NULL DEFAULT 'Ingreso Exitoso',
   `observaciones` varchar(255) DEFAULT NULL,
   `aviso_apoderado_en` datetime DEFAULT NULL,

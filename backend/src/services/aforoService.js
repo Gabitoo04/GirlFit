@@ -1,8 +1,9 @@
 // =============================================
 // GIRL FIT - Aforo en vivo (página web)
 // =============================================
-// "Ahora en el gimnasio: 12 personas · Tranquilo". Como no se registra la salida, se cuenta a quienes ingresaron
-// en los últimos N minutos (duración promedio de una visita, 90 por defecto). Solo se publica el número.
+// "Ahora en el gimnasio: 12 personas · Tranquilo". Cuenta a quienes ingresaron en los últimos N minutos y aún no
+// tienen salida marcada en recepción: con la salida deja de contar al instante; si no se marca, deja de contar
+// sola tras la duración promedio de una visita (90 min por defecto). Solo se publica el número.
 // Ajustes en Gestión de Tienda (config_web.json): aforo_activo, aforo_maximo, aforo_minutos.
 const { pool } = require('../config/db');
 const configWeb = require('./configWebService');
@@ -23,7 +24,7 @@ async function estado() {
   if (!a.activo) return { activo: false };
   const [[{ personas }]] = await pool.query(
     `SELECT COUNT(DISTINCT cliente_id) AS personas FROM asistencias
-     WHERE estado = 'Ingreso Exitoso' AND fecha_hora >= NOW() - INTERVAL ? MINUTE`, [a.minutos]);
+     WHERE estado = 'Ingreso Exitoso' AND salida_en IS NULL AND fecha_hora >= NOW() - INTERVAL ? MINUTE`, [a.minutos]);
   const n = Number(personas);
   const porcentaje = Math.min(100, Math.round((n / a.maximo) * 100));
   const nivel = porcentaje >= 75 ? 'Lleno' : porcentaje >= 40 ? 'Moderado' : 'Tranquilo';

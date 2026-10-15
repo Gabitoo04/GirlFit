@@ -27,6 +27,22 @@ describe('Aforo en vivo', () => {
     assert.deepEqual(Object.keys(r.datos).sort(), ['activo', 'maximo', 'minutos', 'nivel', 'personas', 'porcentaje'], 'solo números, sin nombres');
   });
 
+  it('registrar la salida en recepción la descuenta del aforo al instante (una sola vez)', async () => {
+    await admin.put('/api/aforo', { activo: true, maximo: 40, minutos: 90 });
+    const c = await ctx.crearClienta({ conMembresia: true });
+    assert.equal((await admin.post('/api/asistencias/registrar', { cliente_id: c.id, metodo: 'Manual' })).status, 200);
+    const antes = (await publico()).datos.personas;
+    const [[a]] = await ctx.pool.query("SELECT id FROM asistencias WHERE cliente_id = ? AND estado = 'Ingreso Exitoso'", [c.id]);
+    const r = await admin.post(`/api/asistencias/${a.id}/salida`);
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.match(r.datos.salida, /^\d{2}:\d{2}$/);
+    assert.equal((await publico()).datos.personas, antes - 1, 'ya no cuenta');
+    assert.equal((await admin.post(`/api/asistencias/${a.id}/salida`)).status, 400, 'no se marca dos veces');
+    const hoy = (await admin.get('/api/asistencias/hoy')).datos.find(x => x.id === a.id);
+    assert.equal(hoy.salida, r.datos.salida);
+    assert.equal((await ctx.cliente().post(`/api/asistencias/${a.id}/salida`)).status, 401);
+  });
+
   it('el nivel depende de la capacidad: con capacidad 1 ya está lleno', async () => {
     await admin.put('/api/aforo', { activo: true, maximo: 1, minutos: 90 });
     const r = (await publico()).datos;

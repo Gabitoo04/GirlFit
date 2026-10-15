@@ -113,7 +113,7 @@ async function resumen(clienteId) {
   }
 
   const [asistencias] = await pool.query(
-    `SELECT DATE_FORMAT(fecha_hora, '%Y-%m-%d %H:%i') AS fecha, estado FROM asistencias
+    `SELECT DATE_FORMAT(fecha_hora, '%Y-%m-%d %H:%i') AS fecha, DATE_FORMAT(salida_en, '%H:%i') AS salida, estado FROM asistencias
      WHERE cliente_id = ? ORDER BY fecha_hora DESC LIMIT 10`, [clienteId]);
   const [[{ mes }]] = await pool.query(
     "SELECT COUNT(*) AS mes FROM asistencias WHERE cliente_id = ? AND estado = 'Ingreso Exitoso' AND fecha_hora >= DATE_FORMAT(CURDATE(), '%Y-%m-01')", [clienteId]);

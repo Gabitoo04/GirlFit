@@ -108,7 +108,7 @@
     $('mcAsistMes').textContent = d.asistencias_mes;
     $('mcAsistencias').innerHTML = !d.asistencias.length
       ? '<p class="mc-vacio">Todavía no hay asistencias registradas.</p>'
-      : `<ul class="mc-lista">${d.asistencias.map(a => `<li><span>${fecha(a.fecha)} · ${esc(a.fecha.slice(11))}</span>${a.estado === 'Ingreso Exitoso' ? '<i class="bi bi-check-circle-fill ok"></i>' : '<span class="mc-etiqueta mal">Denegado</span>'}</li>`).join('')}</ul>`;
+      : `<ul class="mc-lista">${d.asistencias.map(a => `<li><span>${fecha(a.fecha)} · ${esc(a.fecha.slice(11))}${a.salida ? ` – ${esc(a.salida)}` : ''}</span>${a.estado === 'Ingreso Exitoso' ? '<i class="bi bi-check-circle-fill ok"></i>' : '<span class="mc-etiqueta mal">Denegado</span>'}</li>`).join('')}</ul>`;
 
     $('mcPagos').innerHTML = !d.pagos.length
       ? '<p class="mc-vacio">Aún no hay pagos registrados.</p>'

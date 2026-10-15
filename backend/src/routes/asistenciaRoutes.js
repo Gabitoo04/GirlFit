@@ -5,6 +5,7 @@ const { requireOpcion } = require('../middlewares/authMiddleware');
 
 router.post('/registrar', requireOpcion('asistencias', 'asistencia_live'), asistenciaController.registrar);
 router.get('/hoy', requireOpcion('asistencias', 'asistencia_live'), asistenciaController.listarHoy);
+router.post('/:id/salida', requireOpcion('asistencias', 'asistencia_live'), asistenciaController.registrarSalida.bind(asistenciaController));
 
 // El reconocimiento facial es en el servidor (sockets/asistenciaFacial.js):
 // los patrones biométricos ya no se envían al navegador.

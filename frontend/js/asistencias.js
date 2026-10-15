@@ -20,7 +20,7 @@ async function cargarClientes() {
                 select.innerHTML = '<option value="" disabled selected>No hay clientes disponibles</option>';
                 return;
             }
-            select.innerHTML = '<option value="" disabled selected>Seleccione un cliente...</option>' + 
+            select.innerHTML = '<option value="" disabled selected>Seleccione un cliente...</option>' +
                 clientes.filter(c => c.estado === 'Activo').map(c => `<option value="${c.id}">${escaparHTML(c.nombre)} ${c.correo ? `(${escaparHTML(c.correo)})` : ''}</option>`).join('');
         } else {
             select.innerHTML = '<option value="" disabled selected>Error al cargar clientes</option>';
@@ -34,9 +34,9 @@ async function cargarClientes() {
 // 2. Marcar Asistencia Manual
 async function marcarAsistencia(e) {
     if (e) e.preventDefault();
-    
+
     const clienteId = document.getElementById('asistencia_cliente').value;
-    
+
     if (!clienteId) {
         if (typeof Swal !== 'undefined') {
             Swal.fire('Atención', 'Por favor selecciona un cliente.', 'warning');
@@ -88,6 +88,15 @@ async function marcarAsistencia(e) {
     }
 }
 
+// Salida: la persona ya se retiró (el aforo de la web deja de contarla al instante)
+window.registrarSalida = async function (id) {
+    const res = await fetch(`/api/asistencias/${id}/salida`, { method: 'POST' });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return Swal.fire('No se pudo registrar', d.error || 'Intenta de nuevo', 'warning');
+    showToast(`Salida registrada a las ${d.salida}`, 'success');
+    cargarAsistenciasHoy();
+};
+
 // 3. Cargar Asistencias de Hoy
 async function cargarAsistenciasHoy() {
     const tbody = document.getElementById('tabla-asistencias');
@@ -96,21 +105,21 @@ async function cargarAsistenciasHoy() {
     try {
         const response = await fetch('/api/asistencias/hoy');
         if (!response.ok) throw new Error('Error al cargar asistencias');
-        
+
         const asistencias = await response.json();
           if (!Array.isArray(asistencias)) {
               throw new Error(asistencias.error || 'Respuesta no es un array');
           }
 
         if (asistencias.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center">No hay asistencias registradas hoy</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center">No hay asistencias registradas hoy</td></tr>';
             return;
         }
 
         tbody.innerHTML = asistencias.map(a => {
             // La BD guarda 'Ingreso Exitoso' o 'Denegado por Membresia'
             const badgeClase = a.estado === 'Ingreso Exitoso' ? 'bg-success' : 'bg-danger';
-            
+
             // Format date string to local locale
             let fechaFormateada = a.fecha_hora;
             try {
@@ -125,10 +134,11 @@ async function cargarAsistenciasHoy() {
             return `
                 <tr class="align-middle">
                     <td>${a.id || '-'}</td>
-                    <td>${a.Cliente ? a.Cliente.nombre : (a.nombre || a.cliente || a.nombre_cliente || '-')}</td>
-                    <td>${a.metodo || '-'}</td>
-                    <td><span class="badge ${badgeClase}">${a.estado || '-'}</span></td>
+                    <td>${escaparHTML(a.Cliente ? a.Cliente.nombre : (a.nombre || a.cliente || a.nombre_cliente || '-'))}</td>
+                    <td>${escaparHTML(a.metodo || '-')}</td>
+                    <td><span class="badge ${badgeClase}">${escaparHTML(a.estado || '-')}</span></td>
                     <td>${fechaFormateada || '-'}</td>
+                    <td>${a.estado !== 'Ingreso Exitoso' ? '-' : a.salida ? `<span class="text-muted"><i class="fas fa-door-open me-1"></i>${escaparHTML(a.salida)}</span>` : `<button class="btn btn-sm btn-outline-secondary" data-on-click="registrarSalida" data-args="${accionArgs(a.id)}" title="La persona ya se retiró"><i class="fas fa-sign-out-alt me-1"></i>Registrar salida</button>`}</td>
                     <td>${escaparHTML(a.notas || a.observaciones || '')}</td>
                 </tr>
             `;
@@ -136,7 +146,7 @@ async function cargarAsistenciasHoy() {
 
     } catch (error) {
         console.error(error);
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger">Error: ' + error.message + '</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">Error: ' + escaparHTML(error.message) + '</td></tr>';
     }
 }
 
@@ -209,7 +219,7 @@ window.marcarAsistenciaBiometrica = async function() {
         });
 
         const verification = await resVerify.json();
-        
+
         if (verification.success && verification.cliente_id) {
             // Ya verificó quién es. Ahora registrar la asistencia
             const datos = { cliente_id: verification.cliente_id, metodo: 'Biométrico' };
@@ -219,7 +229,7 @@ window.marcarAsistenciaBiometrica = async function() {
                 body: JSON.stringify(datos)
             });
             const regData = await regRes.json();
-            
+
             if (regRes.ok) {
                 Swal.fire('¡Éxito!', 'Asistencia biométrica registrada para ' + (verification.nombre || 'el cliente'), 'success');
                 cargarAsistenciasHoy();
