@@ -18,6 +18,11 @@ router.get('/productos', web.productos);
 router.get('/sedes', web.sedes);
 router.get('/entrenadoras', web.entrenadoras);
 router.get('/espacios', web.espacios);
+// Aforo en vivo: cuántas personas hay ahora (solo el número)
+router.get('/aforo', require('../utils/controlador').manejar(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(await require('../services/aforoService').estado());
+}));
 // Foto de portada de cada ejercicio que tiene guía (para mostrar miniaturas en listas)
 router.get('/ejercicios/fotos', (req, res) => {
   res.set('Cache-Control', 'public, max-age=3600');

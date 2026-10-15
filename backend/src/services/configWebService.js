@@ -83,6 +83,10 @@ function guardarAjuste(clave, valor) {
   if (AJUSTES[clave] !== typeof valor) throw new AppError('Ajuste inválido.');
   escribir({ ...leer(), [clave]: valor });
 }
+// Varios ajustes ya validados por su servicio (por ejemplo, el aforo)
+function guardarAjustes(valores) {
+  escribir({ ...leer(), ...valores });
+}
 
 // ---------- Datos del negocio (razón social, RUC...) ----------
 // Salen en los términos, la política de privacidad, los PDF y el Libro de Reclamaciones.
@@ -159,4 +163,4 @@ function eliminarVideo(nombre) {
   if (Array.isArray(config.videos_inicio)) escribir({ ...config, videos_inicio: config.videos_inicio.filter(a => a !== archivo) });
 }
 
-module.exports = { archivoLogo, listarLogos, subirLogo, activarLogo, eliminarLogo, leer, guardar, guardarAjuste, listarVideos, subirVideo, elegirVideos, eliminarVideo, leerEmpresa, guardarEmpresa };
+module.exports = { guardarAjustes, archivoLogo, listarLogos, subirLogo, activarLogo, eliminarLogo, leer, guardar, guardarAjuste, listarVideos, subirVideo, elegirVideos, eliminarVideo, leerEmpresa, guardarEmpresa };

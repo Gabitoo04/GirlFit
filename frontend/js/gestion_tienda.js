@@ -252,3 +252,33 @@ document.addEventListener('DOMContentLoaded', () => {
     cargarVideos();
     document.getElementById('btnSubirVideo').addEventListener('click', subirVideoInicio);
 });
+
+
+// ===== Aforo en la página web =====
+async function cargarAforoPanel() {
+    try {
+        const res = await fetch('/api/aforo');
+        const a = await res.json();
+        if (!res.ok) throw new Error(a.error);
+        document.getElementById('aforoActivo').checked = a.activo;
+        document.getElementById('aforoMaximo').value = a.maximo;
+        document.getElementById('aforoMinutos').value = a.minutos;
+        document.getElementById('aforoAhora').textContent = a.ahora && a.ahora.activo
+            ? `Ahora: ${a.ahora.personas} persona(s) · ${a.ahora.nivel} (${a.ahora.porcentaje}% de la capacidad).`
+            : 'Oculto en la web.';
+    } catch (e) { document.getElementById('aforoAhora').textContent = 'No se pudo cargar el aforo.'; }
+}
+document.addEventListener('DOMContentLoaded', () => {
+    if (!document.getElementById('btnGuardarAforo')) return;
+    cargarAforoPanel();
+    document.getElementById('btnGuardarAforo').addEventListener('click', async () => {
+        const res = await fetch('/api/aforo', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+            activo: document.getElementById('aforoActivo').checked,
+            maximo: document.getElementById('aforoMaximo').value,
+            minutos: document.getElementById('aforoMinutos').value }) });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) return Swal.fire('Revisa los datos', d.error || 'No se pudo guardar', 'warning');
+        showToast('Aforo guardado: la web se actualiza sola', 'success');
+        cargarAforoPanel();
+    });
+});

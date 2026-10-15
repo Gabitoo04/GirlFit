@@ -45,7 +45,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
   /* ============ TIEMPO REAL ============ */
   // Aquí solo se redibuja el contacto. Cada página escucha "gf:actualizado" y se redibuja sola.
-  const TODAS = ['contacto', 'entrenadoras', 'espacios', 'portada', 'sedes', 'planes', 'productos', 'legal', 'cuentas', 'logo'];
+  const TODAS = ['contacto', 'entrenadoras', 'espacios', 'portada', 'sedes', 'planes', 'productos', 'legal', 'cuentas', 'logo', 'aforo'];
+
+  /* ============ AFORO EN VIVO ============ */
+  // <div id="aforoWeb"> en el inicio y en Locales: cuántas personas hay ahora (se actualiza con cada ingreso
+  // y cada 5 minutos, porque la gente se va retirando)
+  const NIVEL_AFORO = { Tranquilo: 'aforo-tranquilo', Moderado: 'aforo-moderado', Lleno: 'aforo-lleno' };
+  function cargarAforo() {
+    const caja = document.getElementById('aforoWeb');
+    if (!caja) return;
+    fetch('/api/publico/aforo').then(function (r) { return r.json(); }).then(function (a) {
+      if (!a || !a.activo) { caja.classList.add('d-none'); return; }
+      caja.className = 'aforo-web ' + (NIVEL_AFORO[a.nivel] || '');
+      caja.innerHTML = '<span class="aforo-punto"></span><span><strong>Ahora en el gimnasio:</strong> ' + a.personas + ' persona' + (a.personas === 1 ? '' : 's') +
+        ' · ' + a.nivel + '</span><span class="aforo-barra" title="' + a.porcentaje + '% del aforo"><span style="width:' + Math.max(4, a.porcentaje) + '%"></span></span>';
+    }).catch(function () { caja.classList.add('d-none'); });
+  }
+  cargarAforo();
+  setInterval(cargarAforo, 5 * 60 * 1000);
   // Logo activo (Gestión de Tienda → Logos): se cambia en todas las páginas abiertas, también el ícono de la pestaña
   function cambiarLogo() {
     const v = '?v=' + Date.now();
@@ -55,6 +72,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function actualizar(areas) {
     if (areas.indexOf('contacto') >= 0) cargarContacto();
     if (areas.indexOf('logo') >= 0) cambiarLogo();
+    if (areas.indexOf('aforo') >= 0) cargarAforo();
     document.dispatchEvent(new CustomEvent('gf:actualizado', { detail: { areas: areas } }));
   }
   window.GF_actualizar = actualizar;

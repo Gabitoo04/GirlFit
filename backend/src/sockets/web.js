@@ -16,6 +16,7 @@ const AREAS = [
   [/^\/api\/carrusel/, ['portada']],
   [/^\/api\/(config_web|logos|videos_inicio)/, ['contacto', 'portada', 'logo']],
   [/^\/api\/empresa/, ['legal']],
+  [/^\/api\/aforo/, ['aforo']],
   // "Mi cuenta" de las clientas y apoderados: rutina asignada, pagos, renovaciones, congelamientos y asistencias.
   // Solo viaja el nombre del área: cada página abierta vuelve a pedir SU resumen con su propia sesión.
   [/^\/api\/(rutinas|pagos|membresias|clientes|inscripcion|asistencias)/, ['cuentas']],
