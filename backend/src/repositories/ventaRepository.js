@@ -76,6 +76,7 @@ class VentaRepository {
       }
 
       await t.commit();
+      require('../services/stockService').revisar(); // ¿algún producto llegó a su mínimo? (no se espera)
       return { montoTotal, pagoId, ventaId, items };
     } catch (error) {
       await t.rollback();

@@ -133,9 +133,9 @@
       <div class="row g-4" id="tienda-grid">
         <!-- Productos generados dinámicamente -->
       </div>
-      
-      
-      
+
+
+
       <!-- Botón flotante Carrito -->
 
       <div class="cart-btn" data-on-click="abrirCarrito">
@@ -156,7 +156,7 @@
         <form id="formProducto">
           <div class="modal-body">
             <input type="hidden" id="prod_id">
-            
+
             <div class="mb-3">
               <label class="form-label d-block text-start">Fotos del Producto (Selecciona varias)</label>
               <input type="file" class="form-control" id="prod_imagen_file" accept="image/png, image/jpeg, image/webp" multiple>
@@ -169,7 +169,7 @@
               <label class="form-label">Nombre del Producto</label>
               <input type="text" class="form-control" id="prod_nombre" required>
             </div>
-            
+
             <div class="row">
               <div class="col-md-6 mb-3">
                 <label class="form-label">Categoría</label>
@@ -229,6 +229,11 @@
                 <label class="form-label">Stock Total</label>
                 <input type="number" min="0" class="form-control" id="prod_stock" max="99999" required>
               </div>
+              <div class="col-md-4 mb-3">
+                <label class="form-label" for="prod_stock_minimo">Stock mínimo</label>
+                <input type="number" min="0" class="form-control" id="prod_stock_minimo" max="9999" value="5" title="Al llegar a esta cantidad, los administradores reciben un aviso por correo">
+                <small class="text-muted">Avisa por correo al llegar aquí.</small>
+              </div>
             </div>
           </div>
           <div class="modal-footer">
@@ -281,7 +286,7 @@
     </div>
   </div>
 
-  
+
   <!-- Modal Historial de Compras -->
   <div class="modal fade" id="modalHistorial" tabindex="-1">
     <div class="modal-dialog modal-lg">
@@ -314,7 +319,7 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
   <script src="/js/common.js?v=20261014b"></script>
-  <script src="/js/productos.js?v=20261010"></script>
+  <script src="/js/productos.js?v=20261015"></script>
 <!-- Modal Galería Producto -->
 <div class="modal fade" id="modalGaleriaProducto" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
@@ -334,18 +339,18 @@
             <div class="col-md-6">
               <span class="badge bg-secondary mb-2" id="galeriaCategoria" style="font-size:0.85rem;">Categoria</span>
               <h3 class="fw-bold text-dark mb-3" id="galeriaNombre" style="line-height:1.2;">Nombre del Producto</h3>
-              
+
               <div class="d-flex align-items-baseline mb-3">
                 <span class="text-muted me-3">Precio Regular</span>
                 <span class="fs-4 fw-bold text-gym" id="galeriaPrecio">S/ 0.00</span>
               </div>
-              
+
               <div class="mb-4">
                 <ul class="text-muted small" style="padding-left: 1.2rem; line-height:1.6;" id="galeriaDescripcion">
                   <!-- Descripcion aqui -->
                 </ul>
               </div>
-              
+
               <div class="mb-3" id="galeriaOpcionesContainer" style="display:none;">
                 <p class="fw-bold mb-2">Elige la presentación</p>
                 <div class="d-flex flex-wrap gap-2" id="galeriaOpcionesBotones">

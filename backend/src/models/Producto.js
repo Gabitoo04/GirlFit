@@ -10,6 +10,8 @@ const Producto = sequelize.define('Producto', {
   precio_oferta: { type: DataTypes.DECIMAL(10, 2), allowNull: true },
   oferta_hasta: { type: DataTypes.DATEONLY, allowNull: true },
   stock: { type: DataTypes.INTEGER, defaultValue: 0 },
+  stock_minimo: { type: DataTypes.INTEGER, defaultValue: 5 }, // a partir de aquí se avisa (stockService)
+  alerta_stock_en: { type: DataTypes.DATE },
   estado: { type: DataTypes.ENUM('Activo', 'Inactivo', 'Eliminado'), defaultValue: 'Activo' },
   imagen: { type: DataTypes.TEXT, allowNull: true },
   imagenes: { type: DataTypes.JSON, allowNull: true },

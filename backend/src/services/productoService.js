@@ -3,7 +3,7 @@ const { AppError, soloCampos } = require("../utils/errores");
 const { conPrecioVigente, validarOferta } = require("../utils/constantes");
 const { monto, entero } = require("../utils/validar");
 
-const CAMPOS = ['nombre', 'presentacion', 'categoria', 'precio', 'precio_oferta', 'oferta_hasta', 'stock', 'estado', 'imagen', 'imagenes', 'descripcion', 'precios_presentacion'];
+const CAMPOS = ['nombre', 'presentacion', 'categoria', 'precio', 'precio_oferta', 'oferta_hasta', 'stock', 'stock_minimo', 'estado', 'imagen', 'imagenes', 'descripcion', 'precios_presentacion'];
 
 function validar(datos, esNuevo, precioActual) {
   validarOferta(datos, precioActual, AppError);
@@ -24,6 +24,8 @@ function validar(datos, esNuevo, precioActual) {
     }
   }
   if (datos.stock !== undefined) datos.stock = entero(datos.stock, { campo: 'El stock', min: 0, max: 99999 });
+  if (datos.stock_minimo !== undefined && datos.stock_minimo !== '') datos.stock_minimo = entero(datos.stock_minimo, { campo: 'El stock mínimo', min: 0, max: 9999 });
+  else delete datos.stock_minimo;
   if (datos.estado !== undefined && !['Activo', 'Inactivo'].includes(datos.estado)) throw new AppError('Estado inválido (para eliminar usa el botón Eliminar).');
 }
 
@@ -38,13 +40,17 @@ class ProductoService {
   async create(data) {
     const datos = soloCampos(data, CAMPOS);
     validar(datos, true);
-    return await ProductoRepository.create(datos);
+    const producto = await ProductoRepository.create(datos);
+    require('./stockService').revisar(); // nace con poco stock: avisa
+    return producto;
   }
   async update(id, data) {
     const datos = soloCampos(data, CAMPOS);
     const actual = await ProductoRepository.findById(id);
     validar(datos, false, actual ? actual.precio : undefined);
-    return await ProductoRepository.update(id, datos);
+    const producto = await ProductoRepository.update(id, datos);
+    require('./stockService').revisar(); // repuesto (se vuelve a poder avisar) o bajó a mano
+    return producto;
   }
   async delete(id) {
     return await ProductoRepository.delete(id);

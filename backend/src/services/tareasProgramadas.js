@@ -66,6 +66,7 @@ async function cadaHora() {
   await limpiarVerificacionesCorreo();
   await require('./avisosService').procesarAvisosAutomaticos();
   await recordarPedidosSinRecoger();
+  await require('./stockService').revisar(); // stock bajo (por si cambió fuera de una venta)
 }
 
 // Pagos en línea en revisión: respaldo del aviso de Mercado Pago (que necesita una URL pública con HTTPS)

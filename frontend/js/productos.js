@@ -6,12 +6,12 @@ window.agregarPresentacionDOM = function() {
     const priceInput = document.getElementById('new_pres_price');
     const name = nameInput.value.trim();
     const price = parseFloat(priceInput.value);
-    
+
     if(!name || isNaN(price)) {
         alert("Ingresa un nombre de presentación y un precio válido.");
         return;
     }
-    
+
     window._presentacionesActuales[name] = price;
     nameInput.value = '';
     priceInput.value = '';
@@ -28,12 +28,12 @@ window.eliminarPresentacionDOM = function(indice) {
 window.renderizarPresentacionesDOM = function() {
     const container = document.getElementById('lista_presentaciones');
     const keys = Object.keys(window._presentacionesActuales);
-    
+
     if(keys.length === 0) {
         container.innerHTML = '<span class="text-muted small">No hay presentaciones agregadas</span>';
         return;
     }
-    
+
     container.innerHTML = keys.map((k, i) => `
         <div class="d-flex justify-content-between bg-white border p-2 rounded align-items-center shadow-sm">
             <span class="fw-bold text-dark">${escaparHTML(k)}</span>
@@ -62,15 +62,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }, 300);
   const form = document.getElementById('formProducto');
   if (form) form.addEventListener('submit', guardarProducto);
-  
+
   // Procesar subida de imagen a Base64
   document.getElementById('prod_imagen_file')?.addEventListener('change', async function(e) {
     const files = Array.from(e.target.files);
     if(files.length === 0) return;
-    
+
     for(let file of files) {
         if (!file.type.startsWith('image/')) continue;
-        
+
         const b64Comprimido = await new Promise((resolve) => {
             const reader = new FileReader();
             reader.onload = (e) => {
@@ -92,12 +92,12 @@ document.addEventListener('DOMContentLoaded', () => {
                             height = maxSize;
                         }
                     }
-                    
+
                     canvas.width = width;
                     canvas.height = height;
                     const ctx = canvas.getContext('2d');
                     ctx.drawImage(img, 0, 0, width, height);
-                    
+
                     // Comprimir como JPEG al 80% de calidad
                     resolve(canvas.toDataURL('image/jpeg', 0.8));
                 };
@@ -105,10 +105,10 @@ document.addEventListener('DOMContentLoaded', () => {
             };
             reader.readAsDataURL(file);
         });
-        
+
         fotosSeleccionadas.push(b64Comprimido);
     }
-    
+
     // Limpiar el input para permitir subir la misma u otras
     e.target.value = '';
     renderizarMiniaturas();
@@ -120,20 +120,20 @@ async function cargarProductos() {
     const res = await fetch('/api/productos');
     let data = await res.json();
       data = data.filter(p => p.estado !== 'Eliminado');
-    
+
     // Si hay error de sesión, intentar de nuevo en medio segundo
     if (data.error === 'No autorizado') {
       setTimeout(cargarProductos, 500);
       return;
     }
-    
+
     // Asegurar que sea array
     const productosArray = Array.isArray(data) ? data : [];
     window._productosData = productosArray;
-    
+
     // Validar si es cliente o admin
     const esCliente = (window.userSessionProfile === 'Usuario' || window.userSessionProfile === 'Cliente');
-    
+
     if (esCliente) {
       document.getElementById('admin-view').style.display = 'none';
       document.getElementById('btn-nuevo-prod').style.display = 'none';
@@ -143,8 +143,8 @@ async function cargarProductos() {
     } else {
       renderizarTablaAdmin(productosArray);
     }
-  } catch (err) { 
-    console.error('Error atrapado en cargarProductos:', err); 
+  } catch (err) {
+    console.error('Error atrapado en cargarProductos:', err);
     const tbody = document.getElementById('tabla-productos');
     if(tbody) tbody.innerHTML = '<tr><td colspan="8" class="text-danger text-center">Error al cargar: ' + err.message + '</td></tr>';
   }
@@ -165,7 +165,7 @@ function renderizarTablaAdmin(data) {
 </div>` : `<div style="width:55px;height:55px;background:#f8f9fa;border:1px solid #ddd;border-radius:5px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-sizing:border-box;" data-on-click="verGaleria" data-args="${accionArgs(p.id)}"><i class="fas fa-box text-muted"></i></div>`;
     const precioNormal = `S/. ${Number(p.precio).toFixed(2)}`;
     const precioOferta = p.precio_oferta ? `<br><small class="${p.en_oferta ? 'text-success' : 'text-muted text-decoration-line-through'} fw-bold" title="${p.en_oferta ? 'Oferta vigente' : 'Oferta vencida'}">Oferta: S/. ${Number(p.precio_oferta).toFixed(2)}${p.oferta_hasta ? ' hasta ' + p.oferta_hasta.split('-').reverse().join('/') : ''}</small>` : '';
-    
+
     let badgeClass = p.estado === 'Activo' ? 'bg-success' : 'bg-danger';
     return `<tr>
       <td>${imgHtml}</td>
@@ -173,7 +173,7 @@ function renderizarTablaAdmin(data) {
       <td>${escaparHTML(p.categoria)}</td>
       <td>${escaparHTML(p.presentacion)}</td>
       <td>${precioNormal}${precioOferta}</td>
-      <td>${p.stock}</td>
+      <td>${p.stock}${p.estado === 'Activo' && p.stock <= 0 ? ' <span class="badge bg-danger">Agotado</span>' : p.estado === 'Activo' && p.stock <= (p.stock_minimo ?? 5) ? ' <span class="badge bg-warning text-dark" title="Llegó a su stock mínimo (' + (p.stock_minimo ?? 5) + ')">Stock bajo</span>' : ''}</td>
       <td><span class="badge ${badgeClass}">${p.estado}</span></td>
       <td class="admin-action-col">
         <button class="btn btn-sm btn-outline-primary" data-on-click="editarProducto" data-args="${accionArgs(p.id)}"><i class="fas fa-edit"></i></button>
@@ -205,17 +205,17 @@ function renderizarTiendaCliente(data, todasLasCategorias = false) {
 
   // Activos y con stock (en el punto de venta del staff, todas las categorías)
   const disponibles = data.filter(p => p.estado === 'Activo' && p.stock > 0 && (todasLasCategorias || p.categoria === 'Suplementos'));
-  
+
   if (disponibles.length === 0) {
     grid.innerHTML = '<div class="col-12 text-center text-muted py-5"><i class="fas fa-box-open fa-3x mb-3"></i><p>No hay productos disponibles por el momento.</p></div>';
     return;
   }
-  
+
   grid.innerHTML = disponibles.map(p => {
     const imgSrc = p.imagen || 'imagenes/logo.png';
     const precioActivo = p.precio_vigente !== undefined ? p.precio_vigente : p.precio;
     const tachado = p.en_oferta ? `<span class="text-muted text-decoration-line-through me-2" style="font-size:0.9em;">S/.${Number(p.precio).toFixed(2)}</span>` : '';
-    
+
     return `
       <div class="col-lg-3 col-md-4 col-sm-6 p-item" data-nombre="${escaparHTML(p.nombre.toLowerCase())}">
         <div class="product-card">
@@ -263,7 +263,7 @@ window.agregarAlCarrito = function(id, precio) {
   const existe = carrito.find(x => x.id === id);
   if (existe) existe.cantidad++;
   else carrito.push({ id, nombre, precio, cantidad: 1 });
-  
+
   actualizarBadgeCarrito();
   if(typeof showToast === 'function') showToast(nombre + ' agregado al carrito', 'success');
 };
@@ -277,7 +277,7 @@ function actualizarBadgeCarrito() {
 window.abrirCarrito = function() {
   const cont = document.getElementById('carrito-items');
   const totalEl = document.getElementById('carrito-total');
-  
+
   if (carrito.length === 0) {
     cont.innerHTML = '<p class="text-center text-muted my-4">El carrito está vacío</p>';
     totalEl.textContent = 'S/. 0.00';
@@ -339,7 +339,7 @@ window.procesarPagoCarrito = async function() {
   const btn = document.getElementById('btn-pagar-carrito');
   btn.disabled = true;
   btn.textContent = 'Procesando...';
-  
+
   const metodo = document.getElementById('carrito_metodo').value;
   const clienteId = document.getElementById('carrito_cliente').value;
 
@@ -397,6 +397,7 @@ async function guardarProducto(e) {
     precio_oferta: document.getElementById('prod_precio_oferta').value || null,
     oferta_hasta: document.getElementById('prod_oferta_hasta').value || null,
     stock: document.getElementById('prod_stock').value,
+    stock_minimo: document.getElementById('prod_stock_minimo').value,
     estado: document.getElementById('prod_estado').value,
       imagen: fotosSeleccionadas.length > 0 ? fotosSeleccionadas[0] : null,
       imagenes: fotosSeleccionadas
@@ -424,7 +425,7 @@ async function guardarProducto(e) {
       }
       if(typeof showToast === 'function') showToast(errMsj, 'error');
     }
-  } catch (err) { 
+  } catch (err) {
     console.error('CRASH DE GUARDADO:', err);
     if(typeof showToast === 'function') showToast('CATCH: ' + err.message, 'error');
   }
@@ -448,7 +449,7 @@ async function eliminarProducto(id) {
       cargarProductos();
       if(typeof showToast === 'function') showToast('Producto eliminado', 'success');
     }
-  } catch (err) { 
+  } catch (err) {
     if(typeof showToast === 'function') showToast('Error al eliminar', 'error');
   }
 }
@@ -461,12 +462,12 @@ window.abrirModalCrearProducto = function() {
         window.renderizarPresentacionesDOM();
     }
   document.getElementById('prod_id').value = '';
-  
+
   document.getElementById('prod_imagen_file').value = '';
   fotosSeleccionadas = [];
   renderizarMiniaturas();
   document.getElementById('modalProductoLabel').textContent = 'Nuevo Producto';
-  
+
   // Asegurarnos de usar getOrCreateInstance para evitar nulos
   bootstrap.Modal.getOrCreateInstance(document.getElementById('modalProducto')).show();
 };
@@ -496,8 +497,9 @@ window.editarProducto = function(id) {
   document.getElementById('prod_precio_oferta').value = p.precio_oferta || '';
   document.getElementById('prod_oferta_hasta').value = p.oferta_hasta || '';
   document.getElementById('prod_stock').value = p.stock;
+  document.getElementById('prod_stock_minimo').value = p.stock_minimo ?? 5;
   document.getElementById('prod_estado').value = p.estado;
-  
+
   document.getElementById('prod_imagen_file').value = '';
   // Parsear correctamente: puede llegar como string JSON o como array
   let imagenesArr = p.imagenes || [];
@@ -505,7 +507,7 @@ window.editarProducto = function(id) {
     try { imagenesArr = JSON.parse(imagenesArr); } catch(e) { imagenesArr = []; }
   }
   if (!Array.isArray(imagenesArr)) imagenesArr = [];
-    
+
     if (imagenesArr.length === 0 && p.imagen) {
         imagenesArr.push(p.imagen);
     }
@@ -520,24 +522,24 @@ window.editarProducto = function(id) {
 window.renderizarMiniaturas = function() {
     const container = document.getElementById('prod_img_gallery');
     if (!container) return;
-    
+
     if (fotosSeleccionadas.length === 0) {
         container.style.display = 'none';
         container.innerHTML = '';
         return;
     }
-    
+
     container.style.display = 'flex';
     container.innerHTML = ''; // Limpiar el contenedor
-    
+
     fotosSeleccionadas.forEach((foto, i) => {
         const div = document.createElement('div');
         div.style.position = 'relative';
         div.style.display = 'inline-block';
-        
+
         const img = document.createElement('img');
         img.src = foto;
-        
+
         div.style.height = '80px';
         div.style.width = '80px';
         div.style.backgroundColor = '#fff';
@@ -548,27 +550,27 @@ window.renderizarMiniaturas = function() {
         div.style.justifyContent = 'center';
         div.style.padding = '2px';
         div.style.overflow = 'hidden';
-        
+
         img.style.maxWidth = '100%';
         img.style.maxHeight = '100%';
         img.style.objectFit = 'contain';
 
         img.style.borderRadius = '8px';
         img.style.boxShadow = '0 2px 4px rgba(0,0,0,0.2)';
-        
+
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn btn-danger btn-sm p-0';
         btn.style.cssText = 'position:absolute; top:-5px; right:-5px; width:22px; height:22px; border-radius:50%; font-size:11px; font-weight:bold; line-height:1; z-index:100; cursor:pointer;';
         btn.textContent = 'X';
-        
+
         btn.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
             fotosSeleccionadas.splice(i, 1);
             renderizarMiniaturas();
         });
-        
+
         div.appendChild(img);
         div.appendChild(btn);
         container.appendChild(div);
@@ -593,15 +595,15 @@ window.mostrarImagenGaleria = function(i) {
 window.verGaleria = function(id) {
     const p = (window._productosData || []).find(x => x.id === id);
     if (!p) return;
-    
+
     let urls = p.imagenes || [];
     if (typeof urls === 'string') { try { urls = JSON.parse(urls); } catch(e) { urls = []; } }
     if (!Array.isArray(urls)) urls = [];
     if (urls.length === 0 && p.imagen) urls = [p.imagen];
-    
+
     document.getElementById('galeriaNombre').innerText = p.nombre;
     document.getElementById('galeriaCategoria').innerText = p.categoria;
-    
+
     // Configurar Descripcion como bullet points
     const descEl = document.getElementById('galeriaDescripcion');
     descEl.innerHTML = '';
@@ -611,7 +613,7 @@ window.verGaleria = function(id) {
     } else {
         descEl.innerHTML = '<li>Sin descripción</li>';
     }
-    
+
     // Configurar Precios Dinamicos
     let preciosObj = p.precios_presentacion || {};
     if (typeof preciosObj === 'string') {
@@ -620,9 +622,9 @@ window.verGaleria = function(id) {
     const opcionesContainer = document.getElementById('galeriaOpcionesContainer');
     const opcionesBotones = document.getElementById('galeriaOpcionesBotones');
     const precioBase = parseFloat(p.precio_vigente !== undefined ? p.precio_vigente : p.precio).toFixed(2);
-    
+
     const llavesPrecios = Object.keys(preciosObj);
-    
+
     if (llavesPrecios.length > 0) {
         opcionesContainer.style.display = 'block';
         opcionesBotones.innerHTML = llavesPrecios.map((k, idx) => `
@@ -635,19 +637,19 @@ window.verGaleria = function(id) {
         opcionesContainer.style.display = 'none';
         document.getElementById('galeriaPrecio').innerText = 'S/ ' + precioBase;
     }
-    
+
     const inner = document.getElementById('galeriaImagenes');
-    
+
     // Resetear las clases de contenedor para quitar el scroll de la columna anterior
     inner.className = "";
     inner.style.maxHeight = "none";
     inner.style.overflowY = "visible";
-    
+
     if (urls.length === 0) {
         inner.innerHTML = '<div class="p-5 text-center w-100" style="border:1px solid #ddd; border-radius:8px;"><i class="fas fa-box fa-4x text-muted"></i><p class="mt-2">Sin imagen</p></div>';
     } else {
         window._urlsModalActuales = urls; // Guardar temporalmente para los botones
-        
+
         let thumbsHtml = '';
         if (urls.length > 1) {
             thumbsHtml = '<div class="d-flex gap-2 mt-3 overflow-auto justify-content-center">';
@@ -669,7 +671,7 @@ window.verGaleria = function(id) {
             ${thumbsHtml}
         `;
     }
-    
+
     const modalEl = document.getElementById('modalGaleriaProducto');
     if(modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show();
 };
