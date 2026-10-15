@@ -208,7 +208,6 @@ a[role="link"]:not([href]){ cursor:pointer; }
       inset 0 1px 1px rgba(255,255,255,.95),     /* reflejo de luz arriba */
       inset 0 -1px 1px rgba(173,85,119,.10),     /* sombra suave abajo */
       0 1px 4px rgba(101,12,53,.06);             /* sombra mínima */
-    transition:padding .35s ease, box-shadow .35s ease;
   }
   /* Brillo diagonal del vidrio */
   .navbar-gf > .container::before{
@@ -216,33 +215,24 @@ a[role="link"]:not([href]){ cursor:pointer; }
     background:linear-gradient(115deg, rgba(255,255,255,.3) 0%, rgba(255,255,255,0) 30%, rgba(255,255,255,0) 75%, rgba(255,255,255,.18) 100%);
   }
   .navbar-gf .navbar-brand{ margin-right:.25rem; padding:0 .35rem; }
-  .navbar-gf .brand-logo, .navbar-gf.navbar-bajando .brand-logo{ height:44px; transition:height .35s ease; }
+  /* Barra fija y abierta: ícono y nombre siempre visibles (sin abrirse ni cerrarse con el mouse) */
+  .navbar-gf .brand-logo, .navbar-gf.navbar-bajando .brand-logo{ height:50px; }
   .navbar-gf .navbar-nav{ margin:0 0 0 auto !important; /* enlaces a la derecha, logo a la izquierda */ gap:.1rem; }
-  .navbar-gf .nav-gf .nav-link{ padding:.55rem .95rem !important; border-radius:999px; gap:0; transition:padding .35s ease, gap .35s ease, background .2s, color .2s; }
+  .navbar-gf .nav-gf .nav-link{ padding:.55rem 1rem !important; border-radius:999px; gap:.5rem; transition:background .2s, color .2s; }
   .navbar-gf .nav-gf .nav-link.active{ background:rgba(255,255,255,.55); box-shadow:inset 0 1px 0 rgba(255,255,255,.9); }
   .navbar-gf .nav-gf .nav-link:hover{ background:rgba(255,255,255,.4); }
-  .navbar-gf .nav-gf .nav-link span, .navbar-gf .btn-inscribete span{
-    display:inline-block; overflow:hidden; white-space:nowrap; vertical-align:middle;
-    max-width:0; opacity:0; transition:max-width .35s ease, opacity .2s ease;
-  }
+  .navbar-gf .nav-gf .nav-link span, .navbar-gf .btn-inscribete span{ display:inline-block; white-space:nowrap; vertical-align:middle; }
   .navbar-gf .navbar-collapse > div{ margin-left:.35rem; }
-  .navbar-gf .btn-inscribete{ padding:.6rem .75rem; gap:0; transition:padding .35s ease, gap .35s ease, filter .2s; }
+  .navbar-gf .btn-inscribete{ padding:.6rem 1.3rem; gap:.45rem; transition:filter .2s; }
   .navbar-gf .btn-inscribete i{ display:inline-block; }
-
-  /* Abierto: mouse encima un instante (pasar rápido no lo abre) o navegando con el teclado (:focus-visible; el
-     clic con el mouse no lo deja abierto). Al salir espera un momento antes de encogerse. */
-  .navbar-gf > .container:not(:hover):not(:has(:focus-visible)), .navbar-gf > .container:not(:hover):not(:has(:focus-visible)) *{ transition-delay:.18s; }
-  .navbar-gf > .container:is(:hover, :has(:focus-visible)), .navbar-gf > .container:is(:hover, :has(:focus-visible)) *{ transition-delay:.12s; }
-  .navbar-gf > .container:is(:hover, :has(:focus-visible)) .nav-link:hover{ transition-delay:0s; } /* el resaltado del enlace, al instante */
-  .navbar-gf > .container:hover, .navbar-gf > .container:has(:focus-visible){
-    padding:.45rem .6rem .45rem 1rem;
-    box-shadow:inset 0 1px 1px rgba(255,255,255,.95), inset 0 -1px 1px rgba(173,85,119,.10), 0 2px 8px rgba(101,12,53,.08);
-  }
-  .navbar-gf > .container:hover .brand-logo, .navbar-gf > .container:has(:focus-visible) .brand-logo{ height:54px; }
-  .navbar-gf > .container:hover .nav-link, .navbar-gf > .container:has(:focus-visible) .nav-link{ padding:.55rem 1.1rem !important; gap:.5rem; }
-  .navbar-gf > .container:hover .nav-link span, .navbar-gf > .container:has(:focus-visible) .nav-link span,
-  .navbar-gf > .container:hover .btn-inscribete span, .navbar-gf > .container:has(:focus-visible) .btn-inscribete span{ max-width:9rem; opacity:1; transition:max-width .35s ease .12s, opacity .3s ease .2s; }
-  .navbar-gf > .container:hover .btn-inscribete, .navbar-gf > .container:has(:focus-visible) .btn-inscribete{ padding:.6rem 1.4rem; gap:.45rem; }
+}
+/* Laptops pequeñas (992–1199 px): la misma barra, más compacta para que entre completa */
+@media (min-width:992px) and (max-width:1199.98px) and (hover:hover){
+  .navbar-gf .brand-logo, .navbar-gf.navbar-bajando .brand-logo{ height:42px; }
+  .navbar-gf .navbar-nav{ gap:0; }
+  .navbar-gf .nav-gf .nav-link{ padding:.5rem .55rem !important; gap:.3rem; font-size:.85rem; }
+  .navbar-gf .btn-inscribete{ padding:.55rem .9rem; font-size:.85rem; }
+}
 }
 
 /* 3. Volver arriba */
