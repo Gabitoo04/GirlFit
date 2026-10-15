@@ -19,7 +19,7 @@ POOL_X, POOL_Y = 40, 40
 LANE_X = POOL_X + 30
 X0 = LANE_X + 40
 
-TIPO = {'U': 'userTask', 'C': 'userTask', 'S': 'serviceTask', 'D': 'serviceTask', 'M': 'serviceTask', 'G': 'sendTask'}
+TIPO = {'U': 'userTask', 'C': 'userTask', 'P': 'userTask', 'S': 'serviceTask', 'D': 'serviceTask', 'M': 'serviceTask', 'G': 'sendTask'}
 
 def generar(mod):
     pid = mod['archivo']

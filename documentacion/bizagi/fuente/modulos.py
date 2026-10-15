@@ -11,6 +11,7 @@ CARRILES = {
     'G': 'Correo electrónico',
     'A': 'Apoderado (padre, madre o tutor)',
     'N': 'Nubefact / SUNAT',
+    'P': 'Personal (trabajador)',
 }
 
 MODULOS = [
@@ -26,7 +27,8 @@ MODULOS = [
      ('G', 'Envía el código al correo'), ('U', 'Ingresa el código'),
      ('?', 'S', '¿Código válido y vigente?', 'Rechaza el código'), ('U', 'Escribe la nueva contraseña'),
      ('S', 'Guarda la contraseña cifrada')]),
-  ('Cerrar sesión', [('U', 'Pulsa "Cerrar sesión"'), ('S', 'Destruye la sesión y vuelve al login')]),
+  ('Cerrar sesión', [('U', 'Abre el menú de su foto y pulsa "Cerrar sesión"'),
+     ('si', 'U', '¿Está en turno?', 'Elige "Marcar salida y cerrar sesión"'), ('S', 'Destruye la sesión y vuelve al login')]),
  ]},
 {
  'archivo': '02_Dashboard', 'nombre': 'Módulo Dashboard', 'carriles': ['U', 'S'],
@@ -95,16 +97,20 @@ MODULOS = [
   ('Editar o eliminar membresía', [('U', 'Corrige o elimina la membresía'), ('S', 'Guarda el cambio y lo registra en la bitácora')]),
  ]},
 {
- 'archivo': '06_Asistencia_facial', 'nombre': 'Módulo Asistencia Facial (en vivo)', 'carriles': ['U', 'S', 'C', 'G'],
+ 'archivo': '06_Asistencia_facial', 'nombre': 'Módulo Asistencia Facial (en vivo)', 'carriles': ['U', 'S', 'C', 'P', 'G'],
  'carga': 'Carga los rostros de las clientas autorizadas',
- 'descripcion': 'Pantalla de recepción con cámara: reconoce a la clienta, valida su membresía y registra el ingreso automáticamente.',
+ 'descripcion': 'Pantalla de recepción con cámara: reconoce a la clienta, valida su membresía y registra el ingreso automáticamente; también marca la entrada del personal.',
  'acciones': [
-  ('Registrar ingreso con el rostro', [('U', 'Inicia la cámara de recepción'), ('C', 'Se acerca a la cámara'),
+  ('Registrar ingreso con el rostro', [('U', 'Inicia la cámara (elige cuál si hay varias)'), ('C', 'Se acerca a la cámara'),
      ('S', 'Detecta y compara el rostro'), ('?', 'S', '¿Rostro reconocido?', 'Pide registrar la asistencia con el DNI'),
+     ('?', 'S', '¿No está ya dentro (sin salida)?', 'Muestra "Ya registrada hoy"'),
      ('S', 'Verifica la membresía'), ('?', 'S', '¿Membresía vigente y no congelada?', 'Registra ingreso denegado y avisa'),
      ('S', 'Registra el ingreso exitoso y actualiza el aforo de la web'), ('U', 'Ve el aviso con el nombre de la clienta'),
      ('si', 'S', '¿Es menor con aviso autorizado?', 'Recorta la foto a su rostro (no se guarda)'),
      ('G', 'Envía al apoderado la hora del ingreso y la foto')]),
+  ('Registrar la entrada del personal', [('P', 'Pasa frente a la cámara'), ('S', 'Lo reconoce por su foto de perfil (o su escaneo, si también es clienta)'),
+     ('?', 'S', '¿Sin turno abierto hoy ni salida en la última hora?', 'Muestra "En turno" o "Turno terminado" sin registrar'),
+     ('S', 'Registra su entrada de trabajo'), ('U', 'Ve el aviso "Personal · Entrada"')]),
  ]},
 {
  'archivo': '07_Asistencias', 'nombre': 'Módulo Asistencias', 'carriles': ['U', 'S', 'C', 'G'],
@@ -116,6 +122,9 @@ MODULOS = [
      ('si', 'G', '¿Es menor con aviso autorizado?', 'Envía al apoderado la hora del ingreso')]),
   ('Registrar asistencia con huella', [('C', 'Coloca su huella'), ('S', 'Verifica la huella (WebAuthn)'),
      ('?', 'S', '¿Huella válida y autorizada?', 'Rechaza la huella'), ('S', 'Verifica la membresía y registra el ingreso')]),
+  ('Registrar salida y reingreso', [('C', 'Se retira del gimnasio'), ('U', 'Pulsa "Registrar salida"'), ('S', 'Guarda la hora y la descuenta del aforo'),
+     ('C', 'Vuelve el mismo día'), ('U', 'Toma su asistencia otra vez'), ('?', 'S', '¿Su ingreso anterior ya tiene salida?', 'Avisa que primero se registre la salida'),
+     ('S', 'Registra un nuevo ingreso como "Reingreso"')]),
   ('Consultar asistencias de hoy', [('S', 'Lista ingresos y denegados del día'), ('U', 'Revisa la lista')]),
  ]},
 {
@@ -270,6 +279,8 @@ MODULOS = [
      ('?', 'S', '¿Datos válidos?', 'Muestra el error'), ('S', 'Guarda con la contraseña cifrada')]),
   ('Editar usuario', [('U', 'Cambia datos, perfil o estado'), ('S', 'Guarda y registra en la bitácora')]),
   ('Eliminar usuario', [('U', 'Confirma la eliminación'), ('?', 'S', '¿No es su propia cuenta ni un Administrador?', 'No permite eliminarla'), ('S', 'Da de baja la cuenta')]),
+  ('Revisar asistencia del personal', [('U', 'Elige el período (hoy, 7 días, mes)'), ('S', 'Muestra entradas, salidas, horas, "En turno" y "Sin salida"'),
+     ('si', 'U', '¿Hay un olvido o un error?', 'Corrige, agrega o elimina el registro (queda en la bitácora)')]),
  ]},
 {
  'archivo': '22_Perfiles', 'nombre': 'Módulo Perfiles (permisos)', 'carriles': ['U', 'S'],
@@ -345,5 +356,20 @@ MODULOS = [
      ('?', 'N', '¿Respondió?', 'Queda en "Error" y se reintenta en 10 minutos'), ('S', 'Guarda el estado (Enviado, Aceptado o Rechazado)')]),
   ('Anular con nota de crédito', [('U', 'Anula un pago con boleta'), ('S', 'Crea la nota de crédito que referencia la boleta'),
      ('?', 'S', '¿SUNAT ya aceptó la boleta?', 'La nota espera a la boleta'), ('N', 'Envía la nota de crédito a SUNAT'), ('S', 'Guarda su estado')]),
+ ]},
+{
+ 'archivo': '28_Asistencia_personal', 'nombre': 'Asistencia del personal', 'carriles': ['P', 'S', 'U'],
+ 'inicio_libre': 'El trabajador llega o termina su turno',
+ 'descripcion': 'Entrada con la cámara de Asistencia Facial (reconoce al trabajador por su foto de perfil, si lo autorizó); salida con "Terminar mi turno" o al cerrar sesión; el administrador revisa y corrige en Usuarios.',
+ 'acciones': [
+  ('Activar la asistencia con cámara', [('P', 'Sube su foto de perfil en "Mi perfil"'), ('P', 'Activa "Marcar mi asistencia con la cámara" (Ley 29733)'),
+     ('?', 'S', '¿Se ve un rostro claro en la foto?', 'Avisa el motivo y no lo vincula'), ('S', 'Guarda el patrón del rostro (no para iniciar sesión)')]),
+  ('Marcar la entrada', [('P', 'Pasa frente a la cámara de recepción'), ('S', 'Reconoce su rostro'),
+     ('?', 'S', '¿Es su primera vez hoy (sin turno abierto)?', 'Muestra "En turno desde…" sin cortar el turno'), ('S', 'Registra la entrada')]),
+  ('Terminar el turno', [('P', 'Abre el menú de su foto'), ('P', 'Pulsa "Terminar mi turno" o cierra sesión'),
+     ('?', 'S', '¿Tiene un turno abierto?', 'No hay nada que cerrar'), ('S', 'Registra la salida y muestra las horas trabajadas')]),
+  ('Revisar y corregir', [('U', 'Abre Usuarios → Asistencia del personal'), ('S', 'Muestra horas por trabajador, "En turno" y "Sin salida"'),
+     ('U', 'Corrige, agrega o elimina un registro'), ('?', 'S', '¿Horas válidas y no es un día futuro?', 'Muestra el error'),
+     ('S', 'Guarda y lo registra en la bitácora')]),
  ]},
 ]
