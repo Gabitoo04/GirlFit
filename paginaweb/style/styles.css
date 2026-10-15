@@ -151,6 +151,8 @@ a[role="link"]:not([href]){ cursor:pointer; }
 /* ===== Cambio de página sin parpadeo (View Transitions: Chrome y Edge) ===== */
 @view-transition { navigation: auto; }
 ::view-transition-old(root), ::view-transition-new(root){ animation-duration:.18s; }
+.navbar-gf{ view-transition-name:gf-barra; } /* la barra no se funde: se queda quieta al cambiar de sección */
+::view-transition-old(gf-barra), ::view-transition-new(gf-barra){ animation:none; }
 @media (prefers-reduced-motion: reduce){ @view-transition { navigation: none; } }
 
 /* ===== Efectos al hacer scroll (script.js) ===== */

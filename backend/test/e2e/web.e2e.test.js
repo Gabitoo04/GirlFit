@@ -44,6 +44,31 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.cerrar();
   });
 
+  it('la barra cambia de sección sin recargar la página y sin duplicar los botones', async () => {
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/index.html', { waitUntil: 'networkidle2' });
+    await page.evaluate(() => { window.__sinRecargar = true; });
+    const ir = async (seccion) => {
+      await page.evaluate((s) => [...document.querySelectorAll('.navbar-gf [data-ir]')].find(a => a.dataset.ir.endsWith('/' + s + '.html')).click(), seccion);
+      await page.waitForFunction((s) => location.pathname.endsWith('/' + s + '.html'), {}, seccion);
+    };
+    for (const s of ['membresias', 'tienda', 'entrenadoras', 'membresias']) await ir(s);
+    await page.waitForSelector('#planesGrid .plan-card');
+    const estado = await page.evaluate(() => ({
+      sinRecargar: window.__sinRecargar, barras: document.querySelectorAll('.navbar-gf').length,
+      activo: document.querySelector('.navbar-gf .nav-link.active').innerText.trim(), titulo: document.title,
+      estilos: [...document.querySelectorAll('link[rel=stylesheet]')].some(l => l.href.includes('tienda.css'))
+    }));
+    assert.deepEqual(estado, { sinRecargar: true, barras: 1, activo: 'Membresías', titulo: 'Girl Fit | Membresías', estilos: false });
+    const veces = await page.evaluate(() => { let n = 0; window.GirlfitWeb.inscribir = () => { n++; }; document.querySelector('[data-web="inscribir"]').click(); return n; });
+    assert.equal(veces, 1, 'el botón de la sección visitada dos veces actúa una sola vez');
+    await page.evaluate(() => history.back());
+    await page.waitForFunction(() => location.pathname.endsWith('/entrenadoras.html'));
+    assert.equal(await page.evaluate(() => window.__sinRecargar), true, 'Atrás tampoco recarga');
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
+
   it('una sede creada en el sistema aparece en Locales', async () => {
     const r = await admin.post('/api/sedes', { nombre: 'Sede Navegador', direccion: 'Av. Prueba 999', latitud: -12.1, longitud: -77.0 });
     assert.equal(r.status, 201);

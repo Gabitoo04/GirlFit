@@ -63,6 +63,8 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   cargarAforo();
   setInterval(cargarAforo, 5 * 60 * 1000);
+  // Al cambiar de sección sin recargar: contacto del pie y aforo de la nueva página
+  GF.pintarComunes = function () { cargarContacto(); cargarAforo(); };
   // Logo activo (Gestión de Tienda → Logos): se cambia en todas las páginas abiertas, también el ícono de la pestaña
   function cambiarLogo() {
     const v = '?v=' + Date.now();
@@ -180,7 +182,8 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
   function abrir(a, nueva) {
-    if (nueva || a.dataset.irNueva) window.open(a.dataset.ir, '_blank', 'noopener'); else window.location.assign(a.dataset.ir);
+    if (nueva || a.dataset.irNueva) window.open(a.dataset.ir, '_blank', 'noopener');
+    else if (!(GF.navegar && GF.navegar(a.dataset.ir))) window.location.assign(a.dataset.ir); // sin recargar (ver abajo)
   }
   document.addEventListener('click', function (e) {
     const a = e.target.closest && e.target.closest('a[data-ir]');
@@ -215,4 +218,154 @@ document.addEventListener('DOMContentLoaded', function () {
     const limpio = regla(el.value);
     if (limpio !== el.value) el.value = limpio;
   });
+})();
+
+/* ============ NAVEGACIÓN SIN RECARGAR (la barra se queda quieta) ============ */
+// Al pasar de una sección a otra de la web no se recarga la página: se trae la nueva, se cambia solo el
+// contenido (la barra de arriba sigue en su sitio, abierta si el mouse está encima) y se ejecuta el JS de esa
+// sección. Los oyentes y temporizadores que deja el JS de cada sección (paginaweb/js/*.js) se quitan al salir,
+// así no se duplican al volver. Ante cualquier problema se abre la página de la forma normal.
+(function navegacionSinRecargar() {
+  if (!window.fetch || !window.DOMParser || !history.pushState || !window.Promise) return;
+  const PAGINA = /^\/paginaweb\/pages\/[\w-]+\.html$/;
+  const DE_SECCION = /\/paginaweb\/js\/(?!script\.js)[\w-]+\.js/; // JS propio de cada sección
+  const sinQuery = function (u) { return String(u).split('?')[0].split('#')[0]; };
+
+  // Registro de lo que deja el JS de la sección actual (se reconoce por la pila de llamadas)
+  let oyentes = [], intervalos = [], listos = null;
+  const deSeccion = function () { return DE_SECCION.test(new Error().stack || ''); };
+  const agregar = EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener = function (tipo, fn, op) {
+    if (this === document && tipo === 'DOMContentLoaded' && listos) { listos.push(fn); return; } // la página ya cargó
+    if ((this === document || this === window) && deSeccion()) oyentes.push([this, tipo, fn, op]);
+    return agregar.call(this, tipo, fn, op);
+  };
+  const intervaloNativo = window.setInterval;
+  window.setInterval = function () {
+    const id = intervaloNativo.apply(window, arguments);
+    if (deSeccion()) intervalos.push(id);
+    return id;
+  };
+  function soltarSeccion() {
+    oyentes.forEach(function (o) { o[0].removeEventListener(o[1], o[2], o[3]); });
+    intervalos.forEach(function (id) { clearInterval(id); });
+    oyentes = []; intervalos = [];
+  }
+
+  const cargarScript = function (src) {
+    return new Promise(function (ok, mal) {
+      const s = document.createElement('script');
+      s.src = src; s.async = false;
+      s.onload = ok; s.onerror = mal;
+      document.body.appendChild(s);
+    });
+  };
+  const cargarEstilo = function (href) {
+    return new Promise(function (ok) {
+      const l = document.createElement('link');
+      l.rel = 'stylesheet'; l.href = href; l.media = 'print'; // se descarga sin aplicarse todavía
+      l.dataset.gfNuevo = '1';
+      l.onload = l.onerror = function () { ok(l); };
+      setTimeout(function () { ok(l); }, 4000);
+      document.head.appendChild(l);
+    });
+  };
+
+  let navegando = false, siguiente = null;
+  async function ir(ruta, opciones) {
+    opciones = opciones || {};
+    if (navegando) { siguiente = [ruta, opciones]; return; } // clic rápido: se abre al terminar la anterior
+    navegando = true;
+    try {
+      const r = await fetch(ruta, { credentials: 'same-origin' });
+      if (!r.ok || !/text\/html/.test(r.headers.get('content-type') || '')) throw new Error('sin página');
+      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      const navNueva = doc.querySelector('.navbar-gf'), nav = document.querySelector('.navbar-gf');
+      if (!navNueva || !nav) throw new Error('sin barra');
+      const urlAbs = function (el, attr) { return new URL(el.getAttribute(attr), r.url).href; };
+
+      // Estilos: se descargan antes de cambiar, para que no se vea el contenido sin formato
+      const actuales = Array.from(document.querySelectorAll('link[rel="stylesheet"]'));
+      const nuevos = Array.from(doc.querySelectorAll('link[rel="stylesheet"]')).map(function (l) { return urlAbs(l, 'href'); });
+      const faltan = nuevos.filter(function (h) { return !actuales.some(function (l) { return sinQuery(l.href) === sinQuery(h); }); });
+      const agregados = await Promise.all(faltan.map(cargarEstilo));
+
+      // Scripts de la nueva página en orden: las librerías y script.js una sola vez; el de la sección, siempre
+      const yaCargados = Array.from(document.querySelectorAll('script[src]')).map(function (s) { return sinQuery(s.src); });
+      const scripts = Array.from(doc.querySelectorAll('script[src]')).map(function (s) { return urlAbs(s, 'src'); })
+        .filter(function (src) { return DE_SECCION.test(src) || yaCargados.indexOf(sinQuery(src)) < 0; });
+
+      const cambiar = function () {
+        soltarSeccion();
+        // Estilos: se aplican los nuevos y se quitan los de la sección anterior
+        agregados.forEach(function (l) { l.media = 'all'; delete l.dataset.gfNuevo; });
+        actuales.forEach(function (l) { if (!nuevos.some(function (h) { return sinQuery(h) === sinQuery(l.href); })) l.remove(); });
+        // Barra: solo cambia cuál sección está marcada
+        const enlaces = nav.querySelectorAll('.nav-link, .btn-inscribete'), enlacesNuevos = navNueva.querySelectorAll('.nav-link, .btn-inscribete');
+        enlaces.forEach(function (a, i) {
+          const n = enlacesNuevos[i];
+          if (!n) return;
+          a.classList.toggle('active', n.classList.contains('active'));
+          if (n.hasAttribute('aria-current')) a.setAttribute('aria-current', n.getAttribute('aria-current')); else a.removeAttribute('aria-current');
+        });
+        const menuMovil = document.getElementById('navGf');
+        if (menuMovil) menuMovil.classList.remove('show');
+        // Contenido: todo menos la barra, el botón "volver arriba" y los scripts
+        const arriba = document.querySelector('.btn-arriba');
+        Array.from(document.body.children).forEach(function (el) {
+          if (el !== nav && el !== arriba && el.tagName !== 'SCRIPT') el.remove();
+        });
+        document.body.classList.remove('modal-open'); document.body.removeAttribute('style');
+        let antesDeLaBarra = true;
+        Array.from(doc.body.children).forEach(function (el) {
+          if (el.classList.contains('navbar-gf')) { antesDeLaBarra = false; return; }
+          if (el.tagName === 'SCRIPT') return;
+          const nuevo = document.importNode(el, true);
+          if (antesDeLaBarra) document.body.insertBefore(nuevo, nav); else document.body.insertBefore(nuevo, arriba || null);
+        });
+        document.body.className = doc.body.className;
+        document.title = doc.title;
+        if (!opciones.desdeHistorial) history.pushState({ gfRuta: ruta }, '', ruta);
+        const destino = location.hash && document.getElementById(location.hash.slice(1));
+        if (destino) destino.scrollIntoView(); else window.scrollTo(0, 0);
+      };
+      if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        await document.startViewTransition(cambiar).updateCallbackDone;
+      } else cambiar();
+
+      // JS de la sección: sus "DOMContentLoaded" se ejecutan al terminar de cargar
+      listos = [];
+      for (let i = 0; i < scripts.length; i++) await cargarScript(scripts[i]);
+      const pendientes = listos; listos = null;
+      pendientes.forEach(function (fn) { try { fn.call(document, new Event('DOMContentLoaded')); } catch (e) { console.error(e); } });
+      if (GF.pintarComunes) GF.pintarComunes();
+      const arriba = document.querySelector('.btn-arriba');
+      if (arriba) arriba.classList.toggle('con-carrito', !!document.querySelector('.btn-carrito-flotante'));
+      // URL fija (/web): el marco recuerda la sección para F5
+      try { if (window.parent !== window && window.parent.GF_marcoGuardar) window.parent.GF_marcoGuardar(ruta); } catch (e) { /* sin marco */ }
+    } catch (e) {
+      window.location.assign(ruta); // de la forma normal
+    } finally {
+      navegando = false;
+      listos = null;
+      if (siguiente) { const s = siguiente; siguiente = null; ir(s[0], s[1]); }
+    }
+  }
+
+  history.replaceState({ gfRuta: location.pathname + location.search + location.hash }, '', location.href);
+  window.addEventListener('popstate', function (e) {
+    if (e.state && e.state.gfRuta) ir(e.state.gfRuta, { desdeHistorial: true });
+  });
+  // Los enlaces internos (data-ir, ver arriba) llaman aquí; devuelve false si no es una sección de la web
+  GF.navegar = function (ruta) {
+    const url = new URL(ruta, location.href);
+    if (url.origin !== location.origin || !PAGINA.test(url.pathname)) return false;
+    if (url.pathname === location.pathname && url.search === location.search) {
+      const ancla = url.hash && document.getElementById(url.hash.slice(1));
+      if (ancla) ancla.scrollIntoView({ behavior: 'smooth' }); else window.scrollTo({ top: 0, behavior: 'smooth' });
+      return true;
+    }
+    ir(url.pathname + url.search + url.hash);
+    return true;
+  };
 })();

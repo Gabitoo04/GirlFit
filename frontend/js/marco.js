@@ -20,6 +20,9 @@
   history.replaceState(null, '', FIJA);
   document.title = web ? 'Girl Fit | Gimnasio solo para mujeres' : 'GIRL FIT';
 
+  // La web cambia de sección sin recargar (paginaweb/js/script.js) y avisa cuál es, para que F5 vuelva a ella
+  window.GF_marcoGuardar = (r) => { if (valida(r)) guardar(r); };
+
   const marco = document.getElementById('marco');
   marco.src = destino;
   marco.addEventListener('load', function () {
