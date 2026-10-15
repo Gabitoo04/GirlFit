@@ -46,8 +46,76 @@ const EscaneoFacial = (() => {
   // de la cara (ojos, nariz y comisuras) como una malla. Rosado mientras escanea, verde en la pose correcta,
   // ámbar si hay un problema (lejos, poca luz). Se anima entre un análisis y otro.
   const COLOR = { escaneando: [241, 146, 185], ok: [46, 204, 113], aviso: [255, 193, 7] };
-  // Líneas de la malla entre los 5 puntos: 0 ojo izq., 1 ojo der., 2 nariz, 3 boca izq., 4 boca der.
-  const MALLA = [[0, 1], [0, 2], [1, 2], [2, 3], [2, 4], [3, 4], [0, 3], [1, 4]];
+  // ---------- Malla facial (red de triángulos que cubre toda la cara) ----------
+  // Plantilla de una cara en el espacio estándar de 112×112 (el mismo que usa el reconocimiento, ArcFace).
+  // En cada análisis se ajusta a la cara real con los 5 puntos que detecta el servidor (ojos, nariz y comisuras),
+  // así la red sigue la posición, el tamaño, el giro y la inclinación. Es solo visual.
+  const REF5 = [[38.29, 51.70], [73.53, 51.50], [56.03, 71.74], [41.55, 92.37], [70.73, 92.20]];
+  const PLANTILLA = (() => {
+    const pts = [];
+    const anillo = (n, rx, ry, cx = 56, cy = 60, desde = 0) => { for (let i = 0; i < n; i++) { const t = desde + (i / n) * Math.PI * 2; pts.push([cx + rx * Math.cos(t), cy + ry * Math.sin(t)]); } };
+    anillo(22, 38, 52);                 // contorno (frente, sienes, mejillas y mandíbula)
+    anillo(16, 29, 41, 56, 60, 0.2);    // anillo intermedio
+    anillo(10, 17, 25, 56, 64, 0.35);   // anillo interior
+    pts.push(
+      [28, 42], [38, 38.5], [48, 41], [64, 41], [74, 38.5], [84, 42],                  // cejas
+      [30, 51.5], [38.3, 47.5], [46.5, 51.5], [38.3, 55], [65.5, 51.5], [73.5, 47.5], [81.5, 51.5], [73.5, 55], // ojos
+      [56, 50], [56, 61], [50, 73], [56, 76], [62, 73],                                // nariz
+      [41.5, 92.4], [49, 88.5], [56, 89.5], [63, 88.5], [70.7, 92.2], [56, 97],        // boca
+      [56, 107], [45, 104], [67, 104], [56, 26], [44, 28], [68, 28]                    // mentón y frente
+    );
+    // Sin puntos casi repetidos
+    const unicos = [];
+    for (const q of pts) if (!unicos.some(u => Math.hypot(u[0] - q[0], u[1] - q[1]) < 4.5)) unicos.push(q);
+    return unicos;
+  })();
+  // Triángulos de la plantilla (Delaunay, Bowyer-Watson): se calculan una sola vez
+  const ARISTAS = (() => {
+    const P = PLANTILLA.concat([[-1000, -1000], [1200, -1000], [56, 1500]]);
+    const n = PLANTILLA.length;
+    let tris = [[n, n + 1, n + 2]];
+    const circulo = ([a, b, c]) => {
+      const [ax, ay] = P[a], [bx, by] = P[b], [cx, cy] = P[c];
+      const d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+      const ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / d;
+      const uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / d;
+      return [ux, uy, (ax - ux) ** 2 + (ay - uy) ** 2];
+    };
+    for (let i = 0; i < n; i++) {
+      const [px, py] = P[i];
+      const malos = tris.filter(t => { const [ux, uy, r2] = circulo(t); return (px - ux) ** 2 + (py - uy) ** 2 < r2; });
+      const borde = [];
+      for (const t of malos) for (const [a, b] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) {
+        const k = borde.findIndex(([x, y]) => (x === b && y === a) || (x === a && y === b));
+        if (k >= 0) borde.splice(k, 1); else borde.push([a, b]);
+      }
+      tris = tris.filter(t => !malos.includes(t)).concat(borde.map(([a, b]) => [a, b, i]));
+    }
+    const aristas = new Set();
+    for (const t of tris) {
+      if (t.some(v => v >= n)) continue;
+      for (const [a, b] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) aristas.add(a < b ? `${a}-${b}` : `${b}-${a}`);
+    }
+    // Sin aristas muy largas (bordes exteriores del contorno)
+    return [...aristas].map(k => k.split('-').map(Number)).filter(([a, b]) => Math.hypot(PLANTILLA[a][0] - PLANTILLA[b][0], PLANTILLA[a][1] - PLANTILLA[b][1]) < 30);
+  })();
+
+  // Transformación afín (mínimos cuadrados) de la plantilla a los 5 puntos detectados
+  function ajustarMalla(kps) {
+    const resolver = (k) => {
+      // Ecuaciones normales: [x y 1] · [a b c]^T = destino[k]
+      const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], v = [0, 0, 0];
+      REF5.forEach(([x, y], i) => {
+        const fila = [x, y, 1];
+        for (let f = 0; f < 3; f++) { v[f] += fila[f] * kps[i][k]; for (let c = 0; c < 3; c++) M[f][c] += fila[f] * fila[c]; }
+      });
+      const det = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+      const D = det(M);
+      return [0, 1, 2].map(c => det(M.map((fila, f) => fila.map((x, j) => (j === c ? v[f] : x)))) / D);
+    };
+    const [a, b, c] = resolver(0), [d, e, f] = resolver(1);
+    return PLANTILLA.map(([x, y]) => [a * x + b * y + c, d * x + e * y + f]);
+  }
   const animaciones = new WeakMap(); // canvas -> { r, enPose, id }
 
   function pintarMascara(canvasEl) {
@@ -59,8 +127,16 @@ const EscaneoFacial = (() => {
     if (r && r.box) {
       const [x1, y1, x2, y2] = r.box;
       const w = x2 - x1, h = y2 - y1;
-      const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2 - h * 0.08; // incluye la frente
-      const rx = w * 0.66, ry = h * 0.8;
+      let cx = (x1 + x2) / 2, cy = (y1 + y2) / 2 - h * 0.08; // incluye la frente
+      let rx = w * 0.66, ry = h * 0.8;
+      // Con los 5 puntos, el óvalo envuelve justo la malla facial (sigue el giro de la cabeza)
+      const malla = Array.isArray(r.kps) && r.kps.length === 5 ? ajustarMalla(r.kps) : null;
+      if (malla) {
+        const contorno = malla.slice(0, 22);
+        const xs = contorno.map(q => q[0]), ys = contorno.map(q => q[1]);
+        cx = (Math.min(...xs) + Math.max(...xs)) / 2; cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+        rx = (Math.max(...xs) - Math.min(...xs)) / 2 * 1.12; ry = (Math.max(...ys) - Math.min(...ys)) / 2 * 1.1;
+      }
       const [cr, cg, cb] = !r.calidad || !r.calidad.ok ? COLOR.aviso : enPose ? COLOR.ok : COLOR.escaneando;
       const color = (al) => `rgba(${cr}, ${cg}, ${cb}, ${al})`;
       const grosor = Math.max(1.5, w * 0.018), punto = Math.max(2, w * 0.03); // proporcionales a la cara
@@ -89,13 +165,24 @@ const EscaneoFacial = (() => {
       ctx.strokeStyle = color(0.9); ctx.lineWidth = grosor;
       ctx.beginPath(); ctx.moveTo(cx - rx, ly); ctx.lineTo(cx + rx, ly); ctx.stroke();
       ctx.restore();
-      // Malla de la cara
-      if (Array.isArray(r.kps) && r.kps.length === 5) {
+      // Malla facial: red de triángulos sobre toda la cara; la onda del escaneo la va encendiendo
+      if (malla) {
+        const puntos = malla;
+        const brillo = ([, py]) => Math.max(0, 1 - Math.abs(py - ly) / (ry * 0.35)); // cerca de la línea de escaneo
         ctx.save();
-        ctx.strokeStyle = color(0.55); ctx.lineWidth = grosor * 0.8;
-        for (const [i, j] of MALLA) { ctx.beginPath(); ctx.moveTo(...r.kps[i]); ctx.lineTo(...r.kps[j]); ctx.stroke(); }
-        ctx.shadowColor = color(1); ctx.shadowBlur = 10; ctx.fillStyle = '#fff';
-        for (const [px, py] of r.kps) { ctx.beginPath(); ctx.arc(px, py, punto, 0, Math.PI * 2); ctx.fill(); }
+        ctx.lineWidth = Math.max(0.8, grosor * 0.55);
+        for (const [i, j] of ARISTAS) {
+          const g = (brillo(puntos[i]) + brillo(puntos[j])) / 2;
+          ctx.strokeStyle = color(0.22 + g * 0.6);
+          ctx.beginPath(); ctx.moveTo(...puntos[i]); ctx.lineTo(...puntos[j]); ctx.stroke();
+        }
+        ctx.shadowColor = color(1);
+        for (const q of puntos) {
+          const g = brillo(q);
+          ctx.shadowBlur = 4 + g * 12;
+          ctx.fillStyle = g > 0.4 ? '#fff' : color(0.85);
+          ctx.beginPath(); ctx.arc(q[0], q[1], punto * (0.45 + g * 0.55), 0, Math.PI * 2); ctx.fill();
+        }
         ctx.restore();
       }
     }
