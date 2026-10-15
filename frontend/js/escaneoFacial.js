@@ -310,8 +310,17 @@ const EscaneoFacial = (() => {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       throw Object.assign(new Error('Este navegador o dirección no permite usar la cámara (se requiere localhost o https).'), { name: 'SinSoporte' });
     }
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } });
+    let stream;
+    const guardada = camaraGuardada();
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: restricciones(guardada) });
+    } catch (e) {
+      if (!guardada) throw e;
+      guardarCamara(null); // la cámara elegida ya no está (DroidCam cerrado, celular desconectado): la predeterminada
+      stream = await navigator.mediaDevices.getUserMedia({ video: restricciones(null) });
+    }
     videoEl.srcObject = stream;
+    montarSelectorCamara(videoEl, stream);
     if (!videoEl.videoWidth) {
       await Promise.race([
         new Promise(resolve => videoEl.addEventListener('loadedmetadata', resolve, { once: true })),
@@ -319,6 +328,49 @@ const EscaneoFacial = (() => {
       ]);
     }
     return stream;
+  }
+
+  // ---------- Elegir cámara ----------
+  // Cada navegador (y el ícono GIRL FIT, que usa su propio perfil de Edge) toma por defecto la primera cámara,
+  // que puede ser DroidCam sin conectar. Se elige en una lista sobre el video y queda recordada en este equipo.
+  const CLAVE_CAMARA = 'gf_camara';
+  const camaraGuardada = () => { try { return localStorage.getItem(CLAVE_CAMARA); } catch (e) { return null; } };
+  const guardarCamara = (id) => { try { id ? localStorage.setItem(CLAVE_CAMARA, id) : localStorage.removeItem(CLAVE_CAMARA); } catch (e) { /* sin almacenamiento */ } };
+  const restricciones = (id) => Object.assign({ width: { ideal: 1280 }, height: { ideal: 720 } }, id ? { deviceId: { exact: id } } : { facingMode: 'user' });
+
+  async function montarSelectorCamara(videoEl, stream) {
+    let camaras = [];
+    try { camaras = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) { return; }
+    const caja = videoEl.parentElement;
+    let sel = caja.parentElement.querySelector(':scope > .gf-camara select');
+    if (camaras.length < 2) { if (sel) sel.closest('.gf-camara').remove(); return; }
+    if (!sel) {
+      const fila = document.createElement('div');
+      fila.className = 'gf-camara';
+      fila.innerHTML = '<label><i class="fas fa-camera"></i> Cámara</label><select class="form-select form-select-sm" aria-label="Elegir cámara"></select>';
+      caja.parentElement.insertBefore(fila, caja);
+      sel = fila.querySelector('select');
+    }
+    const actual = (stream.getVideoTracks()[0] || { getSettings: () => ({}) }).getSettings().deviceId;
+    sel.innerHTML = camaras.map((c, i) => `<option value="${escaparHTML(c.deviceId)}"${c.deviceId === actual ? ' selected' : ''}>${escaparHTML(c.label || 'Cámara ' + (i + 1))}</option>`).join('');
+    // El stream es el mismo objeto: se cambia su pista, así quien lo guardó lo sigue pudiendo apagar
+    sel.onchange = async () => {
+      const id = sel.value;
+      sel.disabled = true;
+      try {
+        const nuevo = await navigator.mediaDevices.getUserMedia({ video: restricciones(id) });
+        const actualStream = videoEl.srcObject;
+        if (!actualStream) { nuevo.getTracks().forEach(t => t.stop()); return; } // se apagó mientras tanto
+        actualStream.getVideoTracks().forEach(t => { t.stop(); actualStream.removeTrack(t); });
+        nuevo.getVideoTracks().forEach(t => actualStream.addTrack(t));
+        videoEl.srcObject = null; videoEl.srcObject = actualStream;
+        guardarCamara(id);
+      } catch (e) {
+        if (typeof showToast === 'function') showToast(mensajeErrorCamara(e), 'error');
+        const anterior = videoEl.srcObject && videoEl.srcObject.getVideoTracks()[0];
+        if (anterior) sel.value = anterior.getSettings().deviceId;
+      } finally { sel.disabled = false; }
+    };
   }
 
   function mensajeErrorCamara(e) {
