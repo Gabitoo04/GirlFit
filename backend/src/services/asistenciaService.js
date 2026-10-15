@@ -61,6 +61,9 @@ class AsistenciaService {
         VALUES (?, ?, ?)
       `, [cliente_id, estadoDb, notas]);
 
+      // Tiempo real: "Mi cuenta" abierta muestra la asistencia al instante (también la facial, que no pasa por HTTP)
+      require('../sockets/web').avisarWeb(['cuentas']);
+
       // Menor con aviso autorizado: correo al apoderado con la hora (y la foto, si fue facial). No se espera.
       if (estadoLogico === 'Aprobado') {
         const aviso = require('./apoderadoService').avisarIngreso(resultado.insertId, cliente_id, { metodo, foto });

@@ -18,6 +18,11 @@ router.get('/productos', web.productos);
 router.get('/sedes', web.sedes);
 router.get('/entrenadoras', web.entrenadoras);
 router.get('/espacios', web.espacios);
+// Foto de portada de cada ejercicio que tiene guía (para mostrar miniaturas en listas)
+router.get('/ejercicios/fotos', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.json(require('../services/guiaEjerciciosService').fotos());
+});
 // Guía de un ejercicio (fotos, pasos y músculos): ?nombre=Sentadilla con barra
 router.get('/ejercicios/guia', require('../utils/controlador').manejar(async (req, res) => {
   res.set('Cache-Control', 'public, max-age=3600');

@@ -15,7 +15,11 @@ const AREAS = [
   [/^\/api\/espacios/, ['espacios', 'portada']],                       // la portada usa sus fotos si no hay carrusel
   [/^\/api\/carrusel/, ['portada']],
   [/^\/api\/(config_web|logos|videos_inicio)/, ['contacto', 'portada']],
-  [/^\/api\/empresa/, ['legal']]
+  [/^\/api\/empresa/, ['legal']],
+  // "Mi cuenta" de las clientas y apoderados: rutina asignada, pagos, renovaciones, congelamientos y asistencias.
+  // Solo viaja el nombre del área: cada página abierta vuelve a pedir SU resumen con su propia sesión.
+  [/^\/api\/(rutinas|pagos|membresias|clientes|inscripcion|asistencias)/, ['cuentas']],
+  [/^\/api\/publico\/(inscripcion|renovacion|pedido|webhooks)/, ['cuentas']]
 ];
 
 let canal = null;
@@ -40,8 +44,9 @@ function avisarWeb(areas) {
 // Middleware: después de cada cambio exitoso en una API que afecta a la web, avisa
 function avisarCambiosWeb(req, res, next) {
   if (req.method === 'GET' || req.method === 'HEAD') return next();
-  const regla = AREAS.find(([ruta]) => ruta.test(req.path));
-  if (regla) res.on('finish', () => { if (res.statusCode < 400) avisarWeb(regla[1]); });
+  // Todas las reglas que coinciden (un pago cambia el stock de la tienda y también "Mi cuenta")
+  const areas = [...new Set(AREAS.filter(([ruta]) => ruta.test(req.path)).flatMap(([, a]) => a))];
+  if (areas.length) res.on('finish', () => { if (res.statusCode < 400) avisarWeb(areas); });
   next();
 }
 

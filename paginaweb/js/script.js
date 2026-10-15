@@ -45,7 +45,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   /* ============ TIEMPO REAL ============ */
   // Aquí solo se redibuja el contacto. Cada página escucha "gf:actualizado" y se redibuja sola.
-  const TODAS = ['contacto', 'entrenadoras', 'espacios', 'portada', 'sedes', 'planes', 'productos', 'legal'];
+  const TODAS = ['contacto', 'entrenadoras', 'espacios', 'portada', 'sedes', 'planes', 'productos', 'legal', 'cuentas'];
   function actualizar(areas) {
     if (areas.indexOf('contacto') >= 0) cargarContacto();
     document.dispatchEvent(new CustomEvent('gf:actualizado', { detail: { areas: areas } }));

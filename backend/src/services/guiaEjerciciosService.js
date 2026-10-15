@@ -32,4 +32,13 @@ function guia(nombre) {
   return g;
 }
 
-module.exports = { guia };
+// Miniaturas para listas (armador, plantillas, tarjetas): nombre -> { foto, musculo }
+let miniaturas = null;
+function fotos() {
+  if (miniaturas) return miniaturas;
+  miniaturas = {};
+  for (const g of cargar().values()) if (g.fotos.length) miniaturas[g.nombre] = { foto: g.fotos[0], musculo: g.musculo };
+  return miniaturas;
+}
+
+module.exports = { guia, fotos };

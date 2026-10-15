@@ -71,6 +71,13 @@ describe('Guía de ejercicios: API pública', () => {
     assert.equal(foto.headers.get('content-type'), 'image/webp');
   });
 
+  it('miniaturas para el armador y las plantillas: una foto por ejercicio con guía', async () => {
+    const r = await ctx.cliente().get('/api/publico/ejercicios/fotos');
+    assert.equal(r.status, 200);
+    assert.equal(Object.keys(r.datos).length, Object.keys(guias).length);
+    assert.deepEqual(r.datos['Sentadilla con barra'], { foto: '/img/ejercicios/43-0.webp', musculo: 'Glúteos' });
+  });
+
   it('un ejercicio sin fotos igual muestra músculos y equipo; uno inexistente da 404', async () => {
     const sinGuia = catalogo.find(e => !guias[e.id]);
     const r = await ctx.cliente().get('/api/publico/ejercicios/guia?nombre=' + encodeURIComponent(sinGuia.nombre));
