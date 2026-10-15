@@ -72,7 +72,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!items.length) espacios.forEach(function (e) { (e.fotos || []).forEach(function (f) { if (items.length < 10) items.push({ src: f, etiqueta: e.nombre }); }); });
     const ponerFoto = function () {
       inicioFoto.classList.remove('vertical');
-      if (!items.length) { inicioFoto.innerHTML = '<div class="inicio-foto-vacia"><img src="../assets/logo.png" alt="Girl Fit"></div>'; return; }
+      if (!items.length) { inicioFoto.innerHTML = '<div class="inicio-foto-vacia"><img src="/img/logo-web.png" alt="Girl Fit"></div>'; return; }
       carruselInicio(items);
     };
     const lista = videos.filter(function (v) { return /^video_\d+\.(mp4|webm)$/.test(v); }).map(function (v) { return '/paginaweb/assets/videos/' + v; });

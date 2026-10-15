@@ -45,9 +45,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
   /* ============ TIEMPO REAL ============ */
   // Aquí solo se redibuja el contacto. Cada página escucha "gf:actualizado" y se redibuja sola.
-  const TODAS = ['contacto', 'entrenadoras', 'espacios', 'portada', 'sedes', 'planes', 'productos', 'legal', 'cuentas'];
+  const TODAS = ['contacto', 'entrenadoras', 'espacios', 'portada', 'sedes', 'planes', 'productos', 'legal', 'cuentas', 'logo'];
+  // Logo activo (Gestión de Tienda → Logos): se cambia en todas las páginas abiertas, también el ícono de la pestaña
+  function cambiarLogo() {
+    const v = '?v=' + Date.now();
+    document.querySelectorAll('img[src^="/img/logo-web.png"]').forEach(function (img) { img.src = '/img/logo-web.png' + v; });
+    document.querySelectorAll('link[rel="icon"]').forEach(function (l) { l.href = '/img/logo.png' + v; });
+  }
   function actualizar(areas) {
     if (areas.indexOf('contacto') >= 0) cargarContacto();
+    if (areas.indexOf('logo') >= 0) cambiarLogo();
     document.dispatchEvent(new CustomEvent('gf:actualizado', { detail: { areas: areas } }));
   }
   window.GF_actualizar = actualizar;

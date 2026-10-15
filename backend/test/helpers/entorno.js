@@ -20,6 +20,7 @@ process.env.URL_FIJA = 'false'; // las pruebas abren cada pantalla directo; la U
 const temporalWeb = require('fs').mkdtempSync(path.join(require('os').tmpdir(), 'girlfit-web-'));
 process.env.CONFIG_WEB_FILE = path.join(temporalWeb, 'config_web.json');
 process.env.VIDEOS_INICIO_DIR = path.join(temporalWeb, 'videos');
+process.env.LOGOS_IMG_DIR = path.join(temporalWeb, 'img'); // los logos de prueba no reemplazan los reales
 
 async function iniciar() {
   const app = require('../../src/app');

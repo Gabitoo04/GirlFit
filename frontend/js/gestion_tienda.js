@@ -11,7 +11,7 @@ async function cargarGaleria() {
         const res = await fetch('/api/logos');
         const files = await res.json();
         const container = document.getElementById('galeriaLogos');
-        
+
         if (files.length === 0) {
             container.innerHTML = '<div class="text-secondary">No hay logos en la galería.</div>';
             return;
@@ -70,6 +70,7 @@ async function seleccionarLogo(filename) {
             // Refrescar imágenes
             const logos = document.querySelectorAll('.logo-sidebar');
             logos.forEach(img => img.src = '/img/logo.png?v=' + Date.now());
+            document.querySelectorAll('link[rel="icon"]').forEach(l => { l.href = '/img/logo.png?v=' + Date.now(); });
         } else {
             showToast(data.error || 'Error', 'error');
         }
@@ -80,7 +81,7 @@ async function seleccionarLogo(filename) {
 
 async function subirLogoALaGaleria() {
     if (!base64Logo) return showToast('Selecciona un archivo primero', 'error');
-    
+
     try {
         const res = await fetch('/api/logos/upload', {
             method: 'POST',

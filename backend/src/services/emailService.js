@@ -6,7 +6,9 @@ const path = require('path');
 // Logo en los correos: va incrustado (cid), no como enlace externo, así Gmail lo muestra sin "mostrar imágenes".
 // Se reduce una sola vez a 280 px de ancho (~20 KB) desde el logo de la página web.
 const LOGO_CID = 'logo-girlfit';
-const LOGO_ARCHIVO = path.join(__dirname, '../../../paginaweb/assets/logo-recortado.png');
+// El logo activo (Gestión de Tienda → Logos), recortado; si aún no existe, el original de la web
+const LOGO_WEB = path.join(process.env.LOGOS_IMG_DIR || path.join(__dirname, '../../../frontend/img'), 'logo-web.png');
+const LOGO_ARCHIVO = require('fs').existsSync(LOGO_WEB) ? LOGO_WEB : path.join(__dirname, '../../../paginaweb/assets/logo-recortado.png');
 let logoCache = null;
 
 const { escaparHtml } = require('../utils/html');
@@ -21,7 +23,7 @@ class EmailService {
     this.transporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST || 'smtp.gmail.com',
       port: process.env.SMTP_PORT || 465,
-      secure: true, 
+      secure: true,
       auth: {
         user: process.env.GMAIL_USER,
         pass: process.env.GMAIL_APP_PASSWORD,
@@ -132,9 +134,12 @@ class EmailService {
     }
   }
 
+  // Al activar otro logo, los siguientes correos lo usan
+  reiniciarLogo() { logoCache = null; }
+
   async logo() {
     if (!logoCache) {
-      logoCache = require('sharp')(LOGO_ARCHIVO).resize({ width: 280 }).png({ compressionLevel: 9, palette: true }).toBuffer()
+      logoCache = require('sharp')(require('fs').existsSync(LOGO_WEB) ? LOGO_WEB : LOGO_ARCHIVO).resize({ width: 280 }).png({ compressionLevel: 9, palette: true }).toBuffer()
         .catch(e => { console.error('[correo] no se pudo preparar el logo:', e.message); logoCache = null; return null; });
     }
     return logoCache;

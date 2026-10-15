@@ -143,6 +143,12 @@ app.get('/manifest.webmanifest', (req, res) => res.type('application/manifest+js
 app.get('/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('application/javascript').sendFile(path.join(APP, 'sw.js')); });
 
 // Servir archivos estáticos del frontend
+// Logo activo (Gestión de Tienda → Logos): el del panel y su versión recortada para la web. Sin caché larga
+// para que un logo nuevo (por ejemplo, el navideño) se vea al instante.
+app.get(['/img/logo.png', '/img/logo-web.png'], (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.sendFile(require('./services/configWebService').archivoLogo(path.basename(req.path)));
+});
 app.use(express.static(VISTAS, { extensions: ['html'] }));
 app.use('/css', express.static(path.join(__dirname, '../../frontend/css')));
 app.use('/js', express.static(path.join(__dirname, '../../frontend/js')));
