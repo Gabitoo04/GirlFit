@@ -26,7 +26,7 @@ async function cargarEntrenadoras() {
               ${e.foto ? `<img src="${escaparHTML(e.foto)}" style="width:100%;height:100%;object-fit:cover;" alt="">` : '<i class="fas fa-user fa-2x text-muted"></i>'}
             </div>
             <h6 class="fw-bold mb-0">${escaparHTML(e.nombre)}</h6>
-            <div class="small" style="color: var(--gf-pink);">${escaparHTML(e.especialidad)}</div>
+            <div class="small" style="color: var(--gf-pink);">${e.genero === 'Masculino' ? 'Entrenador' : 'Entrenadora'} · ${escaparHTML(e.especialidad)}</div>
             <div class="small text-muted mt-1">${escaparHTML(e.sede || 'Sin sede')} · <span class="badge ${e.estado === 'Activo' ? 'bg-success' : 'bg-secondary'}">${escaparHTML(e.estado)}</span></div>
             <p class="small mt-2 mb-2">${escaparHTML(e.descripcion || '')}</p>
             <button class="btn btn-sm btn-outline-primary" data-on-click="abrirEntrenadora" data-args="${accionArgs(e.id)}"><i class="fas fa-edit"></i> Editar</button>
@@ -46,6 +46,7 @@ window.abrirEntrenadora = function (id) {
   $id('ent_id').value = e.id || '';
   $id('ent_nombre').value = e.nombre || '';
   $id('ent_especialidad').value = e.especialidad || '';
+  $id('ent_genero').value = e.genero || 'Femenino';
   $id('ent_descripcion').value = e.descripcion || '';
   $id('ent_sede').value = e.sede_id || '';
   $id('ent_orden').value = e.orden ?? (entrenadorasData.length + 1);
@@ -101,7 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     const id = $id('ent_id').value;
     const datos = {
-      nombre: $id('ent_nombre').value, especialidad: $id('ent_especialidad').value, descripcion: $id('ent_descripcion').value,
+      nombre: $id('ent_nombre').value, genero: $id('ent_genero').value, especialidad: $id('ent_especialidad').value, descripcion: $id('ent_descripcion').value,
       sede_id: $id('ent_sede').value || null, orden: $id('ent_orden').value, estado: $id('ent_estado').value
     };
     if (fotoActual !== undefined) datos.foto = fotoActual;

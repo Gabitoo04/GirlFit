@@ -66,6 +66,7 @@ function datosEntrenadora(d) {
   if (foto) validarFoto(foto);
   const datos = {
     nombre: validar.nombrePersona(d.nombre, { campo: 'El nombre' }),
+    genero: d.genero === undefined || d.genero === '' ? 'Femenino' : (['Femenino', 'Masculino'].includes(d.genero) ? d.genero : (() => { throw new AppError('Elige el género: Femenino o Masculino.'); })()),
     especialidad: validar.textoLibre(d.especialidad, { campo: 'La especialidad', obligatorio: true, max: 120 }),
     descripcion: validar.textoLibre(d.descripcion, { campo: 'La descripción', max: 500 }),
     sede_id: d.sede_id ? Number(d.sede_id) : null,

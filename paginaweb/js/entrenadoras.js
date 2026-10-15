@@ -62,13 +62,16 @@ document.addEventListener('DOMContentLoaded', function () {
     fetch('/api/publico/entrenadoras').then(function (r) { return r.json(); }).then(function (lista) {
       if (!Array.isArray(lista) || !lista.length) { entrenadorasGrid.innerHTML = '<p class="text-center text-muted">Pronto presentaremos a nuestro equipo.</p>'; return; }
       equipo = lista;
+      // Título según el equipo: si hay entrenadores hombres, uno neutro
+      const titulo = document.querySelector('.page-header-gf h1');
+      if (titulo) titulo.textContent = lista.some(function (t) { return t.genero === 'Masculino'; }) ? 'Nuestro equipo de entrenamiento' : 'Entrenadoras certificadas';
       entrenadorasGrid.innerHTML = lista.map(function (t, i) {
         return `
         <div class="col-6 col-md-4 col-lg-3">
           <button type="button" class="trainer-card" data-entrenadora="${i}" aria-label="Ver información de ${esc(t.nombre)}">
             <div class="trainer-photo${t.foto ? '' : ' sin-foto'}">${t.foto ? `<img src="${esc(t.foto)}" alt="${esc(t.nombre)}">` : '<i class="bi bi-person-fill"></i>'}</div>
             <h5>${esc(t.nombre)}</h5>
-            <div class="trainer-role">${esc(t.especialidad)}</div>
+            <div class="trainer-role">${t.genero === 'Masculino' ? 'Entrenador' : 'Entrenadora'} · ${esc(t.especialidad)}</div>
             <span class="trainer-ver">Ver más <i class="bi bi-arrow-right"></i></span>
           </button>
         </div>`;
@@ -103,10 +106,10 @@ document.addEventListener('DOMContentLoaded', function () {
     foto.classList.remove('recortada');
     foto.innerHTML = t.foto ? `<img src="${esc(t.foto)}" alt="${esc(t.nombre)}">` : '<i class="bi bi-person-fill"></i>';
     if (t.foto) marcarRecorte(foto.querySelector('img'));
-    document.getElementById('modalEntrenadoraRol').textContent = t.especialidad || '';
+    document.getElementById('modalEntrenadoraRol').textContent = (t.genero === 'Masculino' ? 'Entrenador' : 'Entrenadora') + (t.especialidad ? ' · ' + t.especialidad : '');
     document.getElementById('modalEntrenadoraNombre').textContent = t.nombre;
     document.getElementById('modalEntrenadoraSede').innerHTML = t.sede ? `<i class="bi bi-geo-alt"></i> ${esc(t.sede)}` : '';
-    document.getElementById('modalEntrenadoraDesc').textContent = t.descripcion || 'Pronto compartiremos más sobre ella.';
+    document.getElementById('modalEntrenadoraDesc').textContent = t.descripcion || (t.genero === 'Masculino' ? 'Pronto compartiremos más sobre él.' : 'Pronto compartiremos más sobre ella.');
     window.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEntrenadora')).show();
   });
 
