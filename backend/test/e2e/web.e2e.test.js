@@ -181,6 +181,23 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.cerrar();
   });
 
+  it('aforo en vivo: un ingreso en recepción sube el número en la web abierta sin recargar', async () => {
+    await admin.put('/api/aforo', { activo: true, maximo: 40, minutos: 90 });
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/index.html', { waitUntil: 'networkidle2' });
+    await page.waitForSelector('#aforoWeb:not(.d-none)', { timeout: 8000 });
+    await page.waitForFunction(() => window.io, { timeout: 8000 }); await nav.esperar(800);
+    await page.evaluate(() => { window.__sinRecargar = true; });
+    const leer = () => page.$eval('#aforoWeb', x => Number((x.innerText.match(/(\d+) persona/) || [])[1]));
+    const antes = await leer();
+    const c = await e.ctx.crearClienta({ conMembresia: true });
+    assert.equal((await admin.post('/api/asistencias/registrar', { cliente_id: c.id, metodo: 'Manual' })).status, 200);
+    await page.waitForFunction((n) => document.getElementById('aforoWeb').innerText.includes(' ' + (n + 1) + ' persona'), { timeout: 8000 }, antes);
+    assert.equal(await page.evaluate(() => window.__sinRecargar), true, 'la página no se recargó');
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
+
   it('logo: al activar otro en el sistema, la web abierta lo cambia sin recargar', async () => {
     const page = await nav.pagina(e);
     await page.goto(e.base + '/paginaweb/pages/index.html', { waitUntil: 'networkidle2' });

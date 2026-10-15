@@ -33,12 +33,12 @@
     <!-- Contenedor Web Settings -->
     <div class="table-container border-0 mb-4 p-3" style="border-radius: 10px;">
       <div class="card-body">
-        
+
         <form id="formConfigWeb" data-on-submit="guardarConfiguracion" data-args='["$event"]' data-prevenir>
-          
+
           <h5 class="fw-bold mb-3 text-gf-pink"><i class="fas fa-images me-2"></i> Logo Principal y Galería</h5>
             <p class="text-secondary mb-4">Sube un nuevo logo o selecciona uno guardado en tu galería para que sea el logotipo activo del <b>sistema</b>, la <b>página web</b> y los <b>correos</b>. El cambio se ve al instante en la web abierta, sin recargar. Ideal para logos de temporada (por ejemplo, navideño): al terminar la fecha, vuelve a elegir el de siempre. Usa PNG con fondo transparente; los bordes vacíos se recortan solos para la web.</p>
-            
+
             <div class="row mb-4">
               <div class="col-md-12">
                 <div class="d-flex align-items-center mb-3">
@@ -92,6 +92,21 @@
       </div>
     </div>
 
+    <!-- Aforo en vivo en la página web -->
+    <div class="table-container border-0 mb-4 p-3" style="border-radius: 10px;">
+      <div class="card-body">
+        <h5 class="fw-bold mb-2 text-gf-pink"><i class="fas fa-users me-2"></i> Aforo en la página web</h5>
+        <p class="text-secondary mb-3">Muestra en el inicio y en Locales cuántas personas hay ahora en el gimnasio (solo el número, sin nombres). Se cuenta a quienes ingresaron en los últimos minutos indicados, porque no se registra la salida.</p>
+        <div class="row g-3 align-items-end">
+          <div class="col-md-3"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="aforoActivo"><label class="form-check-label fw-bold" for="aforoActivo">Mostrar en la web</label></div></div>
+          <div class="col-md-3"><label class="form-label small fw-bold mb-1" for="aforoMaximo">Capacidad máxima (personas)</label><input type="number" class="form-control" id="aforoMaximo" min="1" max="2000"></div>
+          <div class="col-md-3"><label class="form-label small fw-bold mb-1" for="aforoMinutos">Duración de una visita (min)</label><input type="number" class="form-control" id="aforoMinutos" min="15" max="300"></div>
+          <div class="col-md-3"><button class="btn btn-gym text-white fw-bold w-100" type="button" id="btnGuardarAforo"><i class="fas fa-save me-2"></i>Guardar</button></div>
+        </div>
+        <p class="small text-muted mt-2 mb-0" id="aforoAhora"></p>
+      </div>
+    </div>
+
     <!-- Video del inicio de la página web -->
     <div class="table-container border-0 mb-4 p-3" style="border-radius: 10px;">
       <div class="card-body">
@@ -117,7 +132,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
 <script src="/js/common.js?v=20261014b"></script>
-<script src="/js/gestion_tienda.js?v=20261010"></script>
+<script src="/js/gestion_tienda.js?v=20261015"></script>
 
 </body>
 </html>

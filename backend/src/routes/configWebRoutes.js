@@ -17,9 +17,19 @@ router.post('/config_web', puedeEditar, configWeb.guardar);
 router.get('/empresa', requireOpcion('configuracion'), configWeb.empresa);
 router.put('/empresa', requireOpcion('configuracion'), configWeb.guardarEmpresa);
 
+const { json } = require('../utils/controlador');
+
+// Aforo en la web (Gestión de Tienda): mostrar u ocultar, capacidad y duración promedio de la visita
+const aforo = require('../services/aforoService');
+router.get('/aforo', puedeEditar, json(async () => ({ ...aforo.ajustes(), ahora: await aforo.estado() })));
+router.put('/aforo', puedeEditar, json(async (req, body) => {
+  const r = aforo.guardar(body);
+  await require('../services/bitacoraService').desdeReq(req, 'MODIFICACION', `Aforo en la web: ${r.activo ? 'visible' : 'oculto'}, máximo ${r.maximo} personas, visita de ${r.minutos} min`, { modulo: 'gestion_tienda', entidad: 'config_web' });
+  return r;
+}));
+
 // Facturación electrónica SUNAT: estado y envío manual de pendientes (el modo solo se cambia en el .env)
 const facturacion = require('../services/facturacion');
-const { json } = require('../utils/controlador');
 router.get('/facturacion', requireOpcion('configuracion'), json(() => facturacion.estado()));
 router.post('/facturacion/procesar', requireOpcion('configuracion'), json(() => facturacion.procesar()));
 
