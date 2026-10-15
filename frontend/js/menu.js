@@ -52,7 +52,7 @@
         <div class="menu-grupo-items"><div>${modulos.map(enlace).join('')}</div></div>
       </div>`;
   }
-  html += '<a href="#" class="cerrar-sesion" data-on-click="handleLogout" data-prevenir><i class="fas fa-sign-out-alt me-2"></i> Cerrar Sesión</a>';
+  // "Cerrar sesión" está en el menú del avatar (arriba a la derecha)
   // Modo del menú (escritorio): fijo, solo íconos u oculto (common.js -> cambiarModoMenu)
   html += `<div class="menu-modos" role="group" aria-label="Modo del menú">
       <button type="button" data-modo="fijo" data-on-click="cambiarModoMenu" data-args='["fijo"]' title="Menú fijo"><i class="fas fa-thumbtack"></i></button>
@@ -97,3 +97,83 @@
   const scroll = sessionStorage.getItem('sidebarScrollTop');
   if (scroll) sidebar.scrollTop = parseInt(scroll, 10);
 })();
+
+// =============================================
+// Menú del avatar (arriba a la derecha): Mi perfil y Cerrar sesión
+// =============================================
+// La foto viene de /api/session (common.js la recuerda en sessionStorage para que no parpadee). Sin foto se
+// muestran las iniciales. "Mi perfil" (js/miPerfil.js) se carga solo al abrirlo.
+window.GF_pintarAvatar = function (foto, nombre) {
+  const iniciales = String(nombre || '').trim().split(/\s+/).slice(0, 2).map(p => p[0] || '').join('').toUpperCase() || '?';
+  document.querySelectorAll('.gf-avatar').forEach(el => {
+    el.innerHTML = foto ? `<img src="${escaparAtributo(foto)}" alt="">` : `<span>${escaparAtributo(iniciales)}</span>`;
+  });
+};
+function escaparAtributo(t) {
+  return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const widget = `
+    <div class="gf-usuario">
+      <button type="button" class="gf-usuario-btn" aria-haspopup="menu" aria-expanded="false" title="Mi cuenta">
+        <span class="gf-usuario-texto"><span class="user-display-name">&nbsp;</span><span class="user-display-profile">&nbsp;</span></span>
+        <span class="gf-avatar" aria-hidden="true"></span>
+        <i class="fas fa-chevron-down gf-usuario-flecha" aria-hidden="true"></i>
+      </button>
+      <div class="gf-usuario-menu" role="menu" hidden>
+        <div class="gf-usuario-cabecera">
+          <span class="gf-avatar grande" aria-hidden="true"></span>
+          <div><strong class="user-display-name"></strong><small class="user-display-profile"></small></div>
+        </div>
+        <button type="button" role="menuitem" data-gf-usuario="perfil"><i class="fas fa-user-circle"></i> Mi perfil</button>
+        <div class="gf-usuario-linea"></div>
+        <button type="button" role="menuitem" class="salir" data-gf-usuario="salir"><i class="fas fa-sign-out-alt"></i> Cerrar sesión</button>
+      </div>
+    </div>`;
+  const viejo = document.querySelector('.user-top-widget');
+  if (viejo) viejo.outerHTML = widget;
+  else {
+    const fila = document.querySelector('.content > .d-flex.justify-content-between');
+    if (!fila) return;
+    fila.insertAdjacentHTML('beforeend', `<div class="d-flex align-items-center gap-4">${widget}</div>`);
+  }
+  let s = null;
+  try { s = JSON.parse(sessionStorage.getItem('girlfit_sesion_menu') || 'null'); } catch (e) { s = null; }
+  if (s) {
+    document.querySelectorAll('.gf-usuario .user-display-name').forEach(el => { el.textContent = s.nombre || ''; });
+    document.querySelectorAll('.gf-usuario .user-display-profile').forEach(el => { el.textContent = s.perfil || ''; });
+  }
+  window.GF_pintarAvatar(s && s.foto, s && s.nombre);
+
+  const caja = document.querySelector('.gf-usuario');
+  const boton = caja.querySelector('.gf-usuario-btn');
+  const menu = caja.querySelector('.gf-usuario-menu');
+  const abrir = (si) => {
+    menu.hidden = !si;
+    boton.setAttribute('aria-expanded', String(si));
+    caja.classList.toggle('abierto', si);
+    if (si) menu.querySelector('[role=menuitem]').focus();
+  };
+  boton.addEventListener('click', () => abrir(menu.hidden));
+  document.addEventListener('click', (e) => { if (!menu.hidden && !caja.contains(e.target)) abrir(false); });
+  caja.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !menu.hidden) { abrir(false); boton.focus(); }
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !menu.hidden) {
+      const items = [...menu.querySelectorAll('[role=menuitem]')];
+      const i = items.indexOf(document.activeElement);
+      items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+      e.preventDefault();
+    }
+  });
+  menu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-gf-usuario]');
+    if (!b) return;
+    abrir(false);
+    if (b.dataset.gfUsuario === 'salir') return handleLogout();
+    if (window.GF_abrirMiPerfil) return window.GF_abrirMiPerfil();
+    const sc = document.createElement('script');
+    sc.src = '/js/miPerfil.js?v=20261015b';
+    sc.onload = () => window.GF_abrirMiPerfil && window.GF_abrirMiPerfil();
+    document.body.appendChild(sc);
+  });
+});

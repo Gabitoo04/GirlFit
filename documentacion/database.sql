@@ -798,11 +798,37 @@ CREATE TABLE `usuarios` (
   `celular` varchar(20) DEFAULT NULL,
   `intentos_fallidos` int(11) DEFAULT 0,
   `bloqueado_hasta` datetime DEFAULT NULL,
+  `foto` mediumblob DEFAULT NULL,
+  `foto_version` int(11) NOT NULL DEFAULT 0,
+  `asistencia_facial` tinyint(1) NOT NULL DEFAULT 0,
+  `asistencia_facial_en` datetime DEFAULT NULL,
+  `descriptor_facial` text DEFAULT NULL,
+  `modelo_facial` varchar(50) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `correo` (`correo`),
   UNIQUE KEY `dni` (`dni`),
   KEY `fk_usuarios_perfil` (`perfil`),
   CONSTRAINT `fk_usuarios_perfil` FOREIGN KEY (`perfil`) REFERENCES `perfiles` (`nombre`) ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `asistencias_personal`
+--
+
+DROP TABLE IF EXISTS `asistencias_personal`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `asistencias_personal` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `usuario_id` int(11) NOT NULL,
+  `entrada` datetime NOT NULL DEFAULT current_timestamp(),
+  `salida` datetime DEFAULT NULL,
+  `metodo` varchar(20) NOT NULL DEFAULT 'Facial',
+  PRIMARY KEY (`id`),
+  KEY `idx_asistencias_personal_usuario` (`usuario_id`,`entrada`),
+  KEY `idx_asistencias_personal_entrada` (`entrada`),
+  CONSTRAINT `fk_asistencias_personal_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

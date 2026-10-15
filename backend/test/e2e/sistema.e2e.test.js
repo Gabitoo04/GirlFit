@@ -103,8 +103,10 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       // Cerrar sesión dentro del marco lleva al login a pantalla completa
       await page.goto(e.base + '/dashboard', { waitUntil: 'networkidle2' });
       m = await marco();
-      await m.waitForSelector('.sidebar a[data-on-click="handleLogout"]');
-      await m.click('.sidebar a[data-on-click="handleLogout"]');
+      await m.waitForSelector('.gf-usuario-btn'); // menú del avatar (arriba a la derecha)
+      await m.click('.gf-usuario-btn');
+      await m.waitForSelector('[data-gf-usuario="salir"]', { visible: true });
+      await m.click('[data-gf-usuario="salir"]');
       await page.waitForFunction(() => /login/.test(location.pathname), { timeout: 10000 });
       assert.ok(!(await page.$('#marco')), 'el login no queda dentro del marco');
       assert.deepEqual(page.erroresJS, []);
@@ -286,5 +288,43 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     assert.equal(tm.terminos_medio, `Código al correo (elena.${dni}@gmail.com)`);
     assert.deepEqual(page.erroresJS, []);
     await page.cerrar();
+  });
+
+  it('menú del avatar: Mi perfil sube la foto (se ve arriba al instante), activa la asistencia con cámara y Cerrar sesión sale', async () => {
+    const os = require('os'), path = require('path'), fs = require('fs');
+    const sharp = require('sharp');
+    const archivo = path.join(os.tmpdir(), `girlfit-foto-${Date.now()}.png`);
+    fs.writeFileSync(archivo, await sharp({ create: { width: 500, height: 600, channels: 3, background: '#d94f86' } }).png().toBuffer());
+    const perfil = require('../../src/services/miPerfilService');
+    const original = perfil.facial.analizar;
+    perfil.facial.analizar = async () => ({ ok: true, descriptor: Array.from({ length: 512 }, (_, i) => (i === 0 ? 1 : 0)), modelo: require('../../src/services/facial').nombreModelo() });
+    const page = await nav.pagina(e);
+    try {
+      await nav.login(page, e.base, 'recepcion');
+      await page.waitForSelector('.gf-usuario .gf-avatar span'); // sin foto: iniciales
+      assert.equal(await page.$('.sidebar .cerrar-sesion'), null, 'Cerrar sesión ya no está en el menú lateral');
+      await page.click('.gf-usuario-btn');
+      await page.waitForSelector('.gf-usuario-menu:not([hidden])');
+      await page.click('[data-gf-usuario="perfil"]');
+      await nav.esperarTitulo(page, /Mi perfil/);
+      await page.waitForSelector('#mp-archivo');
+      await (await page.$('#mp-archivo')).uploadFile(archivo);
+      await page.waitForSelector('.mp-foto img', { timeout: 15000 });
+      await page.waitForSelector('.gf-usuario-btn .gf-avatar img', { timeout: 5000 }); // el avatar de arriba cambia sin recargar
+      await page.click('#mp-facial');
+      await page.waitForFunction(() => /la cámara ya te reconoce/.test((document.getElementById('mp-estado') || {}).innerText || ''), { timeout: 15000 });
+      await page.click('.swal2-close');
+      await page.reload({ waitUntil: 'networkidle2' });
+      await page.waitForSelector('.gf-usuario-btn .gf-avatar img'); // se recuerda al cambiar de pantalla
+      await page.click('.gf-usuario-btn');
+      await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.click('[data-gf-usuario="salir"]')]);
+      assert.match(page.url(), /login/);
+      assert.deepEqual(page.erroresJS, []);
+    } finally {
+      perfil.facial.analizar = original;
+      await e.ctx.pool.query("UPDATE usuarios SET foto = NULL, asistencia_facial = 0, descriptor_facial = NULL, modelo_facial = NULL WHERE correo = ?", [require('../helpers/entorno').CREDENCIALES.recepcion.correo]);
+      fs.rmSync(archivo, { force: true });
+      await page.cerrar();
+    }
   });
 });

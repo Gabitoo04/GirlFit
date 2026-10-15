@@ -147,7 +147,7 @@ function dibujar({ ancho, alto, rostros }) {
         const h = r.box[3] - r.box[1];
         const color = COLORES[r.estado] || COLORES.analizando;
         const etiqueta = r.estado === "reconocido"
-            ? `${r.nombre} (${Math.round(r.similitud * 100)}%)`
+            ? `${r.personal ? "Personal · " : ""}${r.nombre} (${Math.round(r.similitud * 100)}%)`
             : r.estado === "desconocido" ? "Desconocido" : "Analizando...";
 
         ctx.strokeStyle = color;
@@ -165,18 +165,19 @@ function dibujar({ ancho, alto, rostros }) {
 
 // ===== Registro visual de asistencias (los eventos vienen del servidor) =====
 
-function agregarLog({ nombre, similitud, resultado, mensaje, hora }) {
+function agregarLog({ nombre, similitud, resultado, mensaje, hora, personal, tipo }) {
     if (emptyLogs) emptyLogs.style.display = "none";
     const fecha = hora ? new Date(hora) : new Date();
     const timeStr = fecha.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", hour12: true });
     const estilos = {
         exito: { clase: "text-success", icono: "fa-check-circle", texto: "INGRESO REGISTRADO" },
-        ya_registrada: { clase: "text-info", icono: "fa-check-double", texto: "YA REGISTRADA HOY" },
+        ya_registrada: { clase: "text-info", icono: "fa-check-double", texto: personal ? "PERSONAL · YA MARCÓ SU ENTRADA" : "YA REGISTRADA HOY" },
+        personal: { clase: "text-primary", icono: tipo === "salida" ? "fa-door-open" : "fa-id-badge", texto: tipo === "salida" ? "PERSONAL · SALIDA" : "PERSONAL · ENTRADA" },
         denegado: { clase: "text-danger", icono: "fa-times-circle", texto: "DENEGADO" },
         error: { clase: "text-danger", icono: "fa-exclamation-triangle", texto: "ERROR" }
     };
     const e = estilos[resultado] || estilos.error;
-    const detalle = resultado === "exito" || resultado === "ya_registrada" ? "" : ` - ${escaparHTML(mensaje)}`;
+    const detalle = resultado === "exito" || resultado === "ya_registrada" || resultado === "personal" ? "" : ` - ${escaparHTML(mensaje)}`;
 
     logsContainer.insertAdjacentHTML("afterbegin", `
         <div class="log-item" id="log-${++contadorLogs}" style="padding: 15px; border-bottom: 1px solid #eee;">
@@ -204,7 +205,7 @@ function sonar(resultado) {
         audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.frequency.value = resultado === "exito" ? 880 : 220;
+        osc.frequency.value = resultado === "exito" || resultado === "personal" ? 880 : 220;
         gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
         osc.connect(gain).connect(audioCtx.destination);

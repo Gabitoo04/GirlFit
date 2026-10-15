@@ -150,7 +150,8 @@ async function verificarYAplicarPermisos() {
     if (data.loggedIn && data.user) {
       const perfilRaw = data.user.perfil || data.perfil;
       const perfil = perfilRaw.toLowerCase();
-      guardarSesionMenu({ nombre: data.user.nombre, perfil: data.user.perfil, opciones: perfil === 'admin' ? null : data.user.opciones });
+      guardarSesionMenu({ nombre: data.user.nombre, perfil: data.user.perfil, foto: data.user.foto || null, opciones: perfil === 'admin' ? null : data.user.opciones });
+      if (window.GF_pintarAvatar) window.GF_pintarAvatar(data.user.foto, data.user.nombre); // menu.js
       
       // Export profile globally so other scripts (like membresias.js) can use it easily
       window.userSessionProfile = (perfil === 'usuario' || perfil === 'cliente') ? 'Cliente' : perfilRaw;
