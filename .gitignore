@@ -7,3 +7,6 @@ logs/
 CONTEXTO.md
 paginaweb/assets/videos/
 frontend/img/logo-web.png
+
+# Python
+__pycache__/
