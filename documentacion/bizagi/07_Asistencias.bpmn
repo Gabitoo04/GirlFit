@@ -10,9 +10,9 @@
         <flowNodeRef>Inicio_1</flowNodeRef>
         <flowNodeRef>Compuerta_10</flowNodeRef>
         <flowNodeRef>Tarea_12</flowNodeRef>
-        <flowNodeRef>Tarea_34</flowNodeRef>
-        <flowNodeRef>Compuerta_36</flowNodeRef>
-        <flowNodeRef>Fin_40</flowNodeRef>
+        <flowNodeRef>Tarea_41</flowNodeRef>
+        <flowNodeRef>Compuerta_43</flowNodeRef>
+        <flowNodeRef>Fin_47</flowNodeRef>
       </lane>
       <lane id="Carril_2" name="Sistema GIRL FIT">
         <flowNodeRef>Tarea_2</flowNodeRef>
@@ -23,14 +23,19 @@
         <flowNodeRef>Compuerta_16</flowNodeRef>
         <flowNodeRef>Fin_18</flowNodeRef>
         <flowNodeRef>Tarea_20</flowNodeRef>
-        <flowNodeRef>Tarea_24</flowNodeRef>
-        <flowNodeRef>Compuerta_26</flowNodeRef>
-        <flowNodeRef>Fin_28</flowNodeRef>
-        <flowNodeRef>Tarea_30</flowNodeRef>
-        <flowNodeRef>Tarea_32</flowNodeRef>
+        <flowNodeRef>Tarea_31</flowNodeRef>
+        <flowNodeRef>Compuerta_33</flowNodeRef>
+        <flowNodeRef>Fin_35</flowNodeRef>
+        <flowNodeRef>Tarea_37</flowNodeRef>
+        <flowNodeRef>Tarea_39</flowNodeRef>
       </lane>
       <lane id="Carril_3" name="Clienta">
-        <flowNodeRef>Tarea_22</flowNodeRef>
+        <flowNodeRef>Tarea_29</flowNodeRef>
+      </lane>
+      <lane id="Carril_4" name="Correo electrónico">
+        <flowNodeRef>Compuerta_22</flowNodeRef>
+        <flowNodeRef>Tarea_24</flowNodeRef>
+        <flowNodeRef>Compuerta_26</flowNodeRef>
       </lane>
     </laneSet>
     <startEvent id="Inicio_1" name="Ingresa al módulo"><outgoing>Flujo_3</outgoing></startEvent>
@@ -38,21 +43,24 @@
     <exclusiveGateway id="Compuerta_4" name="¿Tiene permiso?"><incoming>Flujo_5</incoming><outgoing>Flujo_7</outgoing><outgoing>Flujo_9</outgoing></exclusiveGateway>
     <endEvent id="Fin_6" name="Redirige a su primer módulo permitido"><incoming>Flujo_7</incoming></endEvent>
     <serviceTask id="Tarea_8" name="Lista las asistencias de hoy"><incoming>Flujo_9</incoming><outgoing>Flujo_11</outgoing></serviceTask>
-    <exclusiveGateway id="Compuerta_10" name="¿Qué acción realiza?"><incoming>Flujo_11</incoming><outgoing>Flujo_13</outgoing><outgoing>Flujo_23</outgoing><outgoing>Flujo_33</outgoing></exclusiveGateway>
+    <exclusiveGateway id="Compuerta_10" name="¿Qué acción realiza?"><incoming>Flujo_11</incoming><outgoing>Flujo_13</outgoing><outgoing>Flujo_30</outgoing><outgoing>Flujo_40</outgoing></exclusiveGateway>
     <userTask id="Tarea_12" name="Busca a la clienta por DNI o nombre"><incoming>Flujo_13</incoming><outgoing>Flujo_15</outgoing></userTask>
     <serviceTask id="Tarea_14" name="Verifica la membresía"><incoming>Flujo_15</incoming><outgoing>Flujo_17</outgoing></serviceTask>
     <exclusiveGateway id="Compuerta_16" name="¿Membresía vigente?"><incoming>Flujo_17</incoming><outgoing>Flujo_19</outgoing><outgoing>Flujo_21</outgoing></exclusiveGateway>
     <endEvent id="Fin_18" name="Registra ingreso denegado"><incoming>Flujo_19</incoming></endEvent>
-    <serviceTask id="Tarea_20" name="Registra el ingreso"><incoming>Flujo_21</incoming><outgoing>Flujo_37</outgoing></serviceTask>
-    <userTask id="Tarea_22" name="Coloca su huella"><incoming>Flujo_23</incoming><outgoing>Flujo_25</outgoing></userTask>
-    <serviceTask id="Tarea_24" name="Verifica la huella (WebAuthn)"><incoming>Flujo_25</incoming><outgoing>Flujo_27</outgoing></serviceTask>
-    <exclusiveGateway id="Compuerta_26" name="¿Huella válida y autorizada?"><incoming>Flujo_27</incoming><outgoing>Flujo_29</outgoing><outgoing>Flujo_31</outgoing></exclusiveGateway>
-    <endEvent id="Fin_28" name="Rechaza la huella"><incoming>Flujo_29</incoming></endEvent>
-    <serviceTask id="Tarea_30" name="Verifica la membresía y registra el ingreso"><incoming>Flujo_31</incoming><outgoing>Flujo_38</outgoing></serviceTask>
-    <serviceTask id="Tarea_32" name="Lista ingresos y denegados del día"><incoming>Flujo_33</incoming><outgoing>Flujo_35</outgoing></serviceTask>
-    <userTask id="Tarea_34" name="Revisa la lista"><incoming>Flujo_35</incoming><outgoing>Flujo_39</outgoing></userTask>
-    <exclusiveGateway id="Compuerta_36" name=""><incoming>Flujo_37</incoming><incoming>Flujo_38</incoming><incoming>Flujo_39</incoming><outgoing>Flujo_41</outgoing></exclusiveGateway>
-    <endEvent id="Fin_40" name="Fin"><incoming>Flujo_41</incoming></endEvent>
+    <serviceTask id="Tarea_20" name="Registra el ingreso y actualiza el aforo"><incoming>Flujo_21</incoming><outgoing>Flujo_23</outgoing></serviceTask>
+    <exclusiveGateway id="Compuerta_22" name="¿Es menor con aviso autorizado?"><incoming>Flujo_23</incoming><outgoing>Flujo_25</outgoing><outgoing>Flujo_28</outgoing></exclusiveGateway>
+    <sendTask id="Tarea_24" name="Envía al apoderado la hora del ingreso"><incoming>Flujo_25</incoming><outgoing>Flujo_27</outgoing></sendTask>
+    <exclusiveGateway id="Compuerta_26" name=""><incoming>Flujo_27</incoming><incoming>Flujo_28</incoming><outgoing>Flujo_44</outgoing></exclusiveGateway>
+    <userTask id="Tarea_29" name="Coloca su huella"><incoming>Flujo_30</incoming><outgoing>Flujo_32</outgoing></userTask>
+    <serviceTask id="Tarea_31" name="Verifica la huella (WebAuthn)"><incoming>Flujo_32</incoming><outgoing>Flujo_34</outgoing></serviceTask>
+    <exclusiveGateway id="Compuerta_33" name="¿Huella válida y autorizada?"><incoming>Flujo_34</incoming><outgoing>Flujo_36</outgoing><outgoing>Flujo_38</outgoing></exclusiveGateway>
+    <endEvent id="Fin_35" name="Rechaza la huella"><incoming>Flujo_36</incoming></endEvent>
+    <serviceTask id="Tarea_37" name="Verifica la membresía y registra el ingreso"><incoming>Flujo_38</incoming><outgoing>Flujo_45</outgoing></serviceTask>
+    <serviceTask id="Tarea_39" name="Lista ingresos y denegados del día"><incoming>Flujo_40</incoming><outgoing>Flujo_42</outgoing></serviceTask>
+    <userTask id="Tarea_41" name="Revisa la lista"><incoming>Flujo_42</incoming><outgoing>Flujo_46</outgoing></userTask>
+    <exclusiveGateway id="Compuerta_43" name=""><incoming>Flujo_44</incoming><incoming>Flujo_45</incoming><incoming>Flujo_46</incoming><outgoing>Flujo_48</outgoing></exclusiveGateway>
+    <endEvent id="Fin_47" name="Fin"><incoming>Flujo_48</incoming></endEvent>
     <sequenceFlow id="Flujo_3" name="" sourceRef="Inicio_1" targetRef="Tarea_2" />
     <sequenceFlow id="Flujo_5" name="" sourceRef="Tarea_2" targetRef="Compuerta_4" />
     <sequenceFlow id="Flujo_7" name="No" sourceRef="Compuerta_4" targetRef="Fin_6" />
@@ -63,24 +71,29 @@
     <sequenceFlow id="Flujo_17" name="" sourceRef="Tarea_14" targetRef="Compuerta_16" />
     <sequenceFlow id="Flujo_19" name="No" sourceRef="Compuerta_16" targetRef="Fin_18" />
     <sequenceFlow id="Flujo_21" name="Sí" sourceRef="Compuerta_16" targetRef="Tarea_20" />
-    <sequenceFlow id="Flujo_23" name="Registrar asistencia con huella" sourceRef="Compuerta_10" targetRef="Tarea_22" />
-    <sequenceFlow id="Flujo_25" name="" sourceRef="Tarea_22" targetRef="Tarea_24" />
+    <sequenceFlow id="Flujo_23" name="" sourceRef="Tarea_20" targetRef="Compuerta_22" />
+    <sequenceFlow id="Flujo_25" name="Sí" sourceRef="Compuerta_22" targetRef="Tarea_24" />
     <sequenceFlow id="Flujo_27" name="" sourceRef="Tarea_24" targetRef="Compuerta_26" />
-    <sequenceFlow id="Flujo_29" name="No" sourceRef="Compuerta_26" targetRef="Fin_28" />
-    <sequenceFlow id="Flujo_31" name="Sí" sourceRef="Compuerta_26" targetRef="Tarea_30" />
-    <sequenceFlow id="Flujo_33" name="Consultar asistencias de hoy" sourceRef="Compuerta_10" targetRef="Tarea_32" />
-    <sequenceFlow id="Flujo_35" name="" sourceRef="Tarea_32" targetRef="Tarea_34" />
-    <sequenceFlow id="Flujo_37" name="" sourceRef="Tarea_20" targetRef="Compuerta_36" />
-    <sequenceFlow id="Flujo_38" name="" sourceRef="Tarea_30" targetRef="Compuerta_36" />
-    <sequenceFlow id="Flujo_39" name="" sourceRef="Tarea_34" targetRef="Compuerta_36" />
-    <sequenceFlow id="Flujo_41" name="" sourceRef="Compuerta_36" targetRef="Fin_40" />
+    <sequenceFlow id="Flujo_28" name="No" sourceRef="Compuerta_22" targetRef="Compuerta_26" />
+    <sequenceFlow id="Flujo_30" name="Registrar asistencia con huella" sourceRef="Compuerta_10" targetRef="Tarea_29" />
+    <sequenceFlow id="Flujo_32" name="" sourceRef="Tarea_29" targetRef="Tarea_31" />
+    <sequenceFlow id="Flujo_34" name="" sourceRef="Tarea_31" targetRef="Compuerta_33" />
+    <sequenceFlow id="Flujo_36" name="No" sourceRef="Compuerta_33" targetRef="Fin_35" />
+    <sequenceFlow id="Flujo_38" name="Sí" sourceRef="Compuerta_33" targetRef="Tarea_37" />
+    <sequenceFlow id="Flujo_40" name="Consultar asistencias de hoy" sourceRef="Compuerta_10" targetRef="Tarea_39" />
+    <sequenceFlow id="Flujo_42" name="" sourceRef="Tarea_39" targetRef="Tarea_41" />
+    <sequenceFlow id="Flujo_44" name="" sourceRef="Compuerta_26" targetRef="Compuerta_43" />
+    <sequenceFlow id="Flujo_45" name="" sourceRef="Tarea_37" targetRef="Compuerta_43" />
+    <sequenceFlow id="Flujo_46" name="" sourceRef="Tarea_41" targetRef="Compuerta_43" />
+    <sequenceFlow id="Flujo_48" name="" sourceRef="Compuerta_43" targetRef="Fin_47" />
   </process>
   <bpmndi:BPMNDiagram id="Diag_07_Asistencias" name="Módulo Asistencias">
     <bpmndi:BPMNPlane id="Plano_07_Asistencias" bpmnElement="Colab_07_Asistencias">
-      <bpmndi:BPMNShape id="Pool_07_Asistencias_di" bpmnElement="Pool_07_Asistencias" isHorizontal="true"><dc:Bounds x="40" y="40" width="2200" height="1935" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Carril_1_di" bpmnElement="Carril_1" isHorizontal="true"><dc:Bounds x="70" y="40" width="2170" height="645" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Carril_2_di" bpmnElement="Carril_2" isHorizontal="true"><dc:Bounds x="70" y="685" width="2170" height="645" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Carril_3_di" bpmnElement="Carril_3" isHorizontal="true"><dc:Bounds x="70" y="1330" width="2170" height="645" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Pool_07_Asistencias_di" bpmnElement="Pool_07_Asistencias" isHorizontal="true"><dc:Bounds x="40" y="40" width="2770" height="2580" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Carril_1_di" bpmnElement="Carril_1" isHorizontal="true"><dc:Bounds x="70" y="40" width="2740" height="645" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Carril_2_di" bpmnElement="Carril_2" isHorizontal="true"><dc:Bounds x="70" y="685" width="2740" height="645" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Carril_3_di" bpmnElement="Carril_3" isHorizontal="true"><dc:Bounds x="70" y="1330" width="2740" height="645" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Carril_4_di" bpmnElement="Carril_4" isHorizontal="true"><dc:Bounds x="70" y="1975" width="2740" height="645" /></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Inicio_1_di" bpmnElement="Inicio_1"><dc:Bounds x="187" y="344" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="125" y="384" width="160" height="44" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Tarea_2_di" bpmnElement="Tarea_2"><dc:Bounds x="330" y="972" width="130" height="72" /></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Compuerta_4_di" bpmnElement="Compuerta_4" isMarkerVisible="true"><dc:Bounds x="560" y="982" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="505" y="932" width="160" height="46" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
@@ -92,15 +105,18 @@
       <bpmndi:BPMNShape id="Compuerta_16_di" bpmnElement="Compuerta_16" isMarkerVisible="true"><dc:Bounds x="1510" y="745" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="1455" y="695" width="160" height="46" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Fin_18_di" bpmnElement="Fin_18"><dc:Bounds x="1517" y="822" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1455" y="862" width="160" height="44" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Tarea_20_di" bpmnElement="Tarea_20"><dc:Bounds x="1660" y="734" width="130" height="72" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Tarea_22_di" bpmnElement="Tarea_22"><dc:Bounds x="1090" y="1594" width="130" height="72" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Tarea_24_di" bpmnElement="Tarea_24"><dc:Bounds x="1280" y="949" width="130" height="72" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Compuerta_26_di" bpmnElement="Compuerta_26" isMarkerVisible="true"><dc:Bounds x="1510" y="960" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="1455" y="910" width="160" height="46" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Fin_28_di" bpmnElement="Fin_28"><dc:Bounds x="1517" y="1037" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1455" y="1077" width="160" height="44" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Tarea_30_di" bpmnElement="Tarea_30"><dc:Bounds x="1660" y="949" width="130" height="72" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Tarea_32_di" bpmnElement="Tarea_32"><dc:Bounds x="1090" y="1164" width="130" height="72" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Tarea_34_di" bpmnElement="Tarea_34"><dc:Bounds x="1280" y="519" width="130" height="72" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Compuerta_36_di" bpmnElement="Compuerta_36" isMarkerVisible="true"><dc:Bounds x="1890" y="338" width="50" height="50" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Fin_40_di" bpmnElement="Fin_40"><dc:Bounds x="2087" y="344" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="2025" y="384" width="160" height="44" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Compuerta_22_di" bpmnElement="Compuerta_22" isMarkerVisible="true"><dc:Bounds x="1890" y="2035" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="1835" y="1985" width="160" height="46" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_24_di" bpmnElement="Tarea_24"><dc:Bounds x="2040" y="2024" width="130" height="72" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Compuerta_26_di" bpmnElement="Compuerta_26" isMarkerVisible="true"><dc:Bounds x="2270" y="2035" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_29_di" bpmnElement="Tarea_29"><dc:Bounds x="1090" y="1594" width="130" height="72" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_31_di" bpmnElement="Tarea_31"><dc:Bounds x="1280" y="949" width="130" height="72" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Compuerta_33_di" bpmnElement="Compuerta_33" isMarkerVisible="true"><dc:Bounds x="1510" y="960" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="1455" y="910" width="160" height="46" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Fin_35_di" bpmnElement="Fin_35"><dc:Bounds x="1517" y="1037" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1455" y="1077" width="160" height="44" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_37_di" bpmnElement="Tarea_37"><dc:Bounds x="1660" y="949" width="130" height="72" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_39_di" bpmnElement="Tarea_39"><dc:Bounds x="1090" y="1164" width="130" height="72" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tarea_41_di" bpmnElement="Tarea_41"><dc:Bounds x="1280" y="519" width="130" height="72" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Compuerta_43_di" bpmnElement="Compuerta_43" isMarkerVisible="true"><dc:Bounds x="2460" y="338" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Fin_47_di" bpmnElement="Fin_47"><dc:Bounds x="2657" y="344" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="2595" y="384" width="160" height="44" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flujo_3_di" bpmnElement="Flujo_3"><di:waypoint x="223" y="362" /><di:waypoint x="270" y="362" /><di:waypoint x="270" y="1008" /><di:waypoint x="330" y="1008" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flujo_5_di" bpmnElement="Flujo_5"><di:waypoint x="460" y="1008" /><di:waypoint x="560" y="1008" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flujo_7_di" bpmnElement="Flujo_7"><di:waypoint x="585" y="1032" /><di:waypoint x="585" y="1084" /><bpmndi:BPMNLabel><dc:Bounds x="591" y="1034" width="120" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
@@ -111,17 +127,21 @@
       <bpmndi:BPMNEdge id="Flujo_17_di" bpmnElement="Flujo_17"><di:waypoint x="1410" y="770" /><di:waypoint x="1510" y="770" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flujo_19_di" bpmnElement="Flujo_19"><di:waypoint x="1535" y="795" /><di:waypoint x="1535" y="822" /><bpmndi:BPMNLabel><dc:Bounds x="1541" y="797" width="120" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flujo_21_di" bpmnElement="Flujo_21"><di:waypoint x="1560" y="770" /><di:waypoint x="1660" y="770" /><bpmndi:BPMNLabel><dc:Bounds x="1566" y="752" width="120" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flujo_23_di" bpmnElement="Flujo_23"><di:waypoint x="965" y="388" /><di:waypoint x="965" y="1630" /><di:waypoint x="1090" y="1630" /><bpmndi:BPMNLabel><dc:Bounds x="971" y="1612" width="120" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flujo_25_di" bpmnElement="Flujo_25"><di:waypoint x="1220" y="1630" /><di:waypoint x="1250" y="1630" /><di:waypoint x="1250" y="985" /><di:waypoint x="1280" y="985" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flujo_27_di" bpmnElement="Flujo_27"><di:waypoint x="1410" y="985" /><di:waypoint x="1510" y="985" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flujo_29_di" bpmnElement="Flujo_29"><di:waypoint x="1535" y="1010" /><di:waypoint x="1535" y="1037" /><bpmndi:BPMNLabel><dc:Bounds x="1541" y="1012" width="120" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flujo_31_di" bpmnElement="Flujo_31"><di:waypoint x="1560" y="985" /><di:waypoint x="1660" y="985" /><bpmndi:BPMNLabel><dc:Bounds x="1566" y="967" width="120" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flujo_33_di" bpmnElement="Flujo_33"><di:waypoint x="965" y="388" /><di:waypoint x="965" y="1200" /><di:waypoint x="1090" y="1200" /><bpmndi:BPMNLabel><dc:Bounds x="971" y="1182" width="120" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flujo_35_di" bpmnElement="Flujo_35"><di:waypoint x="1220" y="1200" /><di:waypoint x="1257" y="1200" /><di:waypoint x="1257" y="555" /><di:waypoint x="1280" y="555" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flujo_37_di" bpmnElement="Flujo_37"><di:waypoint x="1790" y="770" /><di:waypoint x="1915" y="770" /><di:waypoint x="1915" y="388" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flujo_38_di" bpmnElement="Flujo_38"><di:waypoint x="1790" y="985" /><di:waypoint x="1915" y="985" /><di:waypoint x="1915" y="388" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flujo_39_di" bpmnElement="Flujo_39"><di:waypoint x="1410" y="555" /><di:waypoint x="1915" y="555" /><di:waypoint x="1915" y="388" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flujo_41_di" bpmnElement="Flujo_41"><di:waypoint x="1940" y="362" /><di:waypoint x="2087" y="362" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_23_di" bpmnElement="Flujo_23"><di:waypoint x="1790" y="770" /><di:waypoint x="1833" y="770" /><di:waypoint x="1833" y="2060" /><di:waypoint x="1890" y="2060" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_25_di" bpmnElement="Flujo_25"><di:waypoint x="1940" y="2060" /><di:waypoint x="2040" y="2060" /><bpmndi:BPMNLabel><dc:Bounds x="1946" y="2042" width="120" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_27_di" bpmnElement="Flujo_27"><di:waypoint x="2170" y="2060" /><di:waypoint x="2270" y="2060" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_28_di" bpmnElement="Flujo_28"><di:waypoint x="1915" y="2035" /><di:waypoint x="1915" y="1978" /><di:waypoint x="2295" y="1978" /><di:waypoint x="2295" y="2035" /><bpmndi:BPMNLabel><dc:Bounds x="1921" y="1960" width="120" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_30_di" bpmnElement="Flujo_30"><di:waypoint x="965" y="388" /><di:waypoint x="965" y="1630" /><di:waypoint x="1090" y="1630" /><bpmndi:BPMNLabel><dc:Bounds x="971" y="1612" width="120" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_32_di" bpmnElement="Flujo_32"><di:waypoint x="1220" y="1630" /><di:waypoint x="1250" y="1630" /><di:waypoint x="1250" y="985" /><di:waypoint x="1280" y="985" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_34_di" bpmnElement="Flujo_34"><di:waypoint x="1410" y="985" /><di:waypoint x="1510" y="985" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_36_di" bpmnElement="Flujo_36"><di:waypoint x="1535" y="1010" /><di:waypoint x="1535" y="1037" /><bpmndi:BPMNLabel><dc:Bounds x="1541" y="1012" width="120" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_38_di" bpmnElement="Flujo_38"><di:waypoint x="1560" y="985" /><di:waypoint x="1660" y="985" /><bpmndi:BPMNLabel><dc:Bounds x="1566" y="967" width="120" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_40_di" bpmnElement="Flujo_40"><di:waypoint x="965" y="388" /><di:waypoint x="965" y="1200" /><di:waypoint x="1090" y="1200" /><bpmndi:BPMNLabel><dc:Bounds x="971" y="1182" width="120" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_42_di" bpmnElement="Flujo_42"><di:waypoint x="1220" y="1200" /><di:waypoint x="1257" y="1200" /><di:waypoint x="1257" y="555" /><di:waypoint x="1280" y="555" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_44_di" bpmnElement="Flujo_44"><di:waypoint x="2320" y="2060" /><di:waypoint x="2485" y="2060" /><di:waypoint x="2485" y="388" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_45_di" bpmnElement="Flujo_45"><di:waypoint x="1790" y="985" /><di:waypoint x="2485" y="985" /><di:waypoint x="2485" y="388" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_46_di" bpmnElement="Flujo_46"><di:waypoint x="1410" y="555" /><di:waypoint x="2485" y="555" /><di:waypoint x="2485" y="388" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flujo_48_di" bpmnElement="Flujo_48"><di:waypoint x="2510" y="362" /><di:waypoint x="2657" y="362" /></bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
 </definitions>
