@@ -308,6 +308,7 @@ document.addEventListener('DOMContentLoaded', function () {
           a.classList.toggle('active', n.classList.contains('active'));
           if (n.hasAttribute('aria-current')) a.setAttribute('aria-current', n.getAttribute('aria-current')); else a.removeAttribute('aria-current');
         });
+        if (document.activeElement && nav.contains(document.activeElement)) document.activeElement.blur(); // la barra se cierra al salir el mouse
         const menuMovil = document.getElementById('navGf');
         if (menuMovil) menuMovil.classList.remove('show');
         // Contenido: todo menos la barra, el botón "volver arriba" y los scripts
