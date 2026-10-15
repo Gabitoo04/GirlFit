@@ -24,7 +24,7 @@ describe('Guía de ejercicios: datos', () => {
   it('cada ejercicio de las plantillas tiene 2 fotos y pasos en español', () => {
     const porNombre = new Map(catalogo.map(e => [e.nombre, e]));
     const nombres = ejerciciosDePlantillas();
-    assert.ok(nombres.length >= 30);
+    assert.ok(nombres.length >= 60, 'las 7 plantillas suman más de 60 ejercicios distintos');
     for (const n of nombres) {
       const e = porNombre.get(n);
       assert.ok(e, `"${n}" está en el catálogo`);
@@ -32,6 +32,11 @@ describe('Guía de ejercicios: datos', () => {
       assert.ok(g && g.fotos.length === 2, `"${n}" tiene fotos`);
       assert.ok(g.pasos && g.pasos.length >= 3, `"${n}" tiene pasos`);
     }
+  });
+
+  it('todos los ejercicios con fotos tienen pasos en español', () => {
+    const sinPasos = Object.entries(guias).filter(([, g]) => !g.pasos || g.pasos.length < 3).map(([id]) => id);
+    assert.deepEqual(sinPasos, []);
   });
 
   it('todas las fotos de la guía existen y son livianas', () => {
