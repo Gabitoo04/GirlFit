@@ -8,9 +8,17 @@ const { CONFIG, nombreModelo } = require('./index');
 
 const RECARGA_MAX_MS = 60 * 1000;
 
-let estado = { matriz: new Float32Array(0), dim: 0, filas: [], nombres: new Map(), cargadoEn: 0 };
+const VACIA = () => ({ matriz: new Float32Array(0), dim: 0, filas: [], nombres: new Map() });
+let estado = { ...VACIA(), personal: VACIA(), cargadoEn: 0 };
 let cargando = null;
 let invalidada = true;
+
+function matriz(vectores, filas, nombres) {
+  const dim = vectores.length ? vectores[0].length : 0;
+  const m = new Float32Array(vectores.length * dim);
+  vectores.forEach((v, i) => m.set(v, i * dim));
+  return { matriz: m, dim, filas, nombres };
+}
 
 async function cargar() {
   const [rows] = await pool.execute(
@@ -28,10 +36,21 @@ async function cargar() {
       vectores.push(v); filas.push(r.cliente_id); nombres.set(r.cliente_id, r.nombre);
     } catch (e) { /* patrón corrupto: se ignora */ }
   }
-  const dim = vectores.length ? vectores[0].length : 0;
-  const matriz = new Float32Array(vectores.length * dim);
-  vectores.forEach((v, i) => matriz.set(v, i * dim));
-  estado = { matriz, dim, filas, nombres, cargadoEn: Date.now() };
+  // Personal: un patrón por trabajador, sacado de su foto de perfil (solo si lo aceptó en Mi perfil)
+  const [personal] = await pool.execute(
+    `SELECT id, nombre, descriptor_facial FROM usuarios
+     WHERE estado = 'Activo' AND asistencia_facial = 1 AND descriptor_facial IS NOT NULL AND modelo_facial = ?`,
+    [nombreModelo()]
+  );
+  const vp = [], fp = [], np = new Map();
+  for (const r of personal) {
+    try {
+      const v = JSON.parse(r.descriptor_facial);
+      if (!Array.isArray(v) || v.length === 0) continue;
+      vp.push(v); fp.push(r.id); np.set(r.id, r.nombre);
+    } catch (e) { /* patrón corrupto: se ignora */ }
+  }
+  estado = { ...matriz(vectores, filas, nombres), personal: matriz(vp, fp, np), cargadoEn: Date.now() };
   invalidada = false;
   return estado;
 }
@@ -47,19 +66,29 @@ async function obtener() {
 // Llamar al registrar/borrar patrones o eliminar clientas
 function invalidar() { invalidada = true; }
 
-// Mejor coincidencia por clienta (máxima similitud entre todos sus patrones)
-async function identificar(descriptor, excluirClienteId = null) {
-  const g = await obtener();
+function mejorDe(g, descriptor, excluir = null) {
   if (g.filas.length === 0 || descriptor.length !== g.dim) return null;
   let mejor = -1, mejorCliente = null;
   for (let f = 0; f < g.filas.length; f++) {
-    if (g.filas[f] === excluirClienteId) continue;
+    if (g.filas[f] === excluir) continue;
     let s = 0; const o = f * g.dim;
     for (let k = 0; k < g.dim; k++) s += descriptor[k] * g.matriz[o + k];
     if (s > mejor) { mejor = s; mejorCliente = g.filas[f]; }
   }
   if (mejorCliente === null) return null;
-  return { cliente_id: mejorCliente, nombre: g.nombres.get(mejorCliente), similitud: mejor };
+  return { id: mejorCliente, nombre: g.nombres.get(mejorCliente), similitud: mejor };
+}
+
+// Mejor coincidencia por clienta (máxima similitud entre todos sus patrones)
+async function identificar(descriptor, excluirClienteId = null) {
+  const r = mejorDe(await obtener(), descriptor, excluirClienteId);
+  return r && { cliente_id: r.id, nombre: r.nombre, similitud: r.similitud };
+}
+
+// Mejor coincidencia entre el personal (asistencia del personal)
+async function identificarPersonal(descriptor) {
+  const r = mejorDe((await obtener()).personal, descriptor);
+  return r && { usuario_id: r.id, nombre: r.nombre, similitud: r.similitud };
 }
 
 // ¿Alguno de estos descriptores ya pertenece a OTRA clienta?
@@ -72,4 +101,4 @@ async function buscarDuplicado(descriptores, excluirClienteId = null) {
   return peor;
 }
 
-module.exports = { identificar, buscarDuplicado, invalidar, obtener };
+module.exports = { identificar, identificarPersonal, buscarDuplicado, invalidar, obtener };

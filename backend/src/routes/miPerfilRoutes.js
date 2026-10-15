@@ -1,0 +1,36 @@
+// Mi perfil (cualquier trabajador con sesión): foto de perfil y permiso para marcar su asistencia con la cámara
+const express = require('express');
+const router = express.Router();
+const perfil = require('../services/miPerfilService');
+const bitacora = require('../services/bitacoraService');
+const { json, manejar } = require('../utils/controlador');
+
+router.use((req, res, next) => (req.session && req.session.userId ? next() : res.status(401).json({ error: 'No autorizado. Inicia sesión.' })));
+
+const registro = (req, texto) => bitacora.desdeReq(req, 'MODIFICACION', texto, { modulo: 'usuarios', entidad: 'usuarios', entidad_id: req.session.userId });
+
+router.get('/', json((req) => perfil.datos(req.session.userId)));
+router.put('/foto', json(async (req, body) => {
+  const r = await perfil.guardarFoto(req.session.userId, body.imagen);
+  await registro(req, 'Cambió su foto de perfil');
+  return r;
+}));
+router.delete('/foto', json(async (req) => {
+  const r = await perfil.quitarFoto(req.session.userId);
+  await registro(req, 'Quitó su foto de perfil');
+  return r;
+}));
+router.put('/asistencia-facial', json(async (req, body) => {
+  const acepto = body.acepto === true;
+  const r = await perfil.asistenciaFacial(req.session.userId, acepto);
+  await registro(req, acepto ? 'Aceptó usar su foto de perfil para marcar su asistencia con la cámara (Ley 29733)' : 'Retiró el permiso para marcar su asistencia con la cámara (se borró el patrón de su rostro)');
+  return r;
+}));
+// Foto de perfil de un trabajador (el avatar del panel y la lista de asistencia del personal)
+router.get('/foto/:id', manejar(async (req, res) => {
+  const jpeg = await perfil.foto(Number(req.params.id) || 0);
+  if (!jpeg) return res.status(404).json({ error: 'Sin foto' });
+  res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=31536000' }).send(jpeg); // la URL lleva ?v=versión
+}));
+
+module.exports = router;

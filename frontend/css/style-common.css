@@ -92,3 +92,42 @@ a[role="link"]:not([href]) { cursor: pointer; }
 .gf-camara{ display:flex; align-items:center; gap:.5rem; margin-bottom:.5rem; }
 .gf-camara label{ font-size:.8rem; font-weight:600; color:#6c757d; white-space:nowrap; margin:0; }
 .gf-camara select{ max-width:320px; }
+
+/* ===== Menú del avatar (arriba a la derecha): Mi perfil y Cerrar sesión (menu.js) ===== */
+.gf-usuario{ position:relative; }
+.gf-usuario-btn{ display:flex; align-items:center; gap:.6rem; border:0; background:transparent; padding:.3rem .45rem .3rem .7rem; border-radius:999px; cursor:pointer; transition:background .15s; }
+.gf-usuario-btn:hover, .gf-usuario.abierto .gf-usuario-btn{ background:rgba(232,90,140,.08); }
+.gf-usuario-btn:focus-visible{ outline:2px solid var(--gf-pink, #e85a8c); outline-offset:2px; }
+.gf-usuario-texto{ text-align:right; line-height:1.15; }
+.gf-usuario-texto .user-display-name{ display:block; font-weight:700; font-size:.95rem; color:#222; }
+.gf-usuario-texto .user-display-profile{ display:block; font-size:.8rem; color:#6c757d; }
+.gf-usuario-flecha{ font-size:.7rem; color:#8a8f98; transition:transform .2s; }
+.gf-usuario.abierto .gf-usuario-flecha{ transform:rotate(180deg); }
+.gf-avatar{ width:38px; height:38px; border-radius:50%; flex:0 0 auto; overflow:hidden; display:inline-flex; align-items:center; justify-content:center; background:var(--gf-pink, #e85a8c); color:#fff; font-weight:700; font-size:.85rem; box-shadow:0 0 0 2px #fff, 0 0 0 3px rgba(232,90,140,.35); }
+.gf-avatar img{ width:100%; height:100%; object-fit:cover; display:block; }
+.gf-avatar.grande{ width:46px; height:46px; font-size:1rem; }
+.gf-usuario-menu{ position:absolute; right:0; top:calc(100% + .4rem); z-index:1080; min-width:230px; background:#fff; border-radius:14px; padding:.4rem; box-shadow:0 10px 30px rgba(0,0,0,.12), 0 0 0 1px rgba(0,0,0,.04); animation:gf-usuario-aparece .15s ease; }
+.gf-usuario-menu[hidden]{ display:none; }
+@keyframes gf-usuario-aparece{ from{ opacity:0; transform:translateY(-4px); } to{ opacity:1; transform:none; } }
+.gf-usuario-cabecera{ display:flex; align-items:center; gap:.65rem; padding:.55rem .6rem .7rem; border-bottom:1px solid #f0f0f3; margin-bottom:.3rem; }
+.gf-usuario-cabecera strong{ display:block; font-size:.9rem; line-height:1.2; }
+.gf-usuario-cabecera small{ display:block; color:#6c757d; font-size:.78rem; }
+.gf-usuario-menu [role=menuitem]{ display:flex; align-items:center; gap:.6rem; width:100%; border:0; background:transparent; text-align:left; padding:.55rem .7rem; border-radius:9px; font-size:.9rem; color:#333; }
+.gf-usuario-menu [role=menuitem] i{ width:18px; text-align:center; color:#8a8f98; }
+.gf-usuario-menu [role=menuitem]:hover, .gf-usuario-menu [role=menuitem]:focus-visible{ background:#f6f6f8; outline:none; }
+.gf-usuario-menu .salir, .gf-usuario-menu .salir i{ color:#c0392b; }
+.gf-usuario-menu .salir:hover{ background:#fdeeee; }
+.gf-usuario-linea{ height:1px; background:#f0f0f3; margin:.3rem 0; }
+@media (max-width:576px){ .gf-usuario-texto{ display:none; } }
+
+/* Ventana "Mi perfil" (miPerfil.js) */
+.mp-cuerpo{ transition:opacity .2s; }
+.mp-cuerpo.mp-cargando{ opacity:.5; pointer-events:none; }
+.mp-foto{ width:132px; height:132px; margin:0 auto .7rem; border-radius:50%; overflow:hidden; display:flex; align-items:center; justify-content:center; background:var(--gf-pink, #e85a8c); color:#fff; font-size:2.6rem; font-weight:700; box-shadow:0 0 0 4px #fff, 0 0 0 6px rgba(232,90,140,.3); }
+.mp-foto img{ width:100%; height:100%; object-fit:cover; }
+.mp-nombre{ font-weight:700; font-size:1.1rem; }
+.mp-sub{ color:#6c757d; font-size:.85rem; margin-bottom:.9rem; }
+.mp-botones{ display:flex; justify-content:center; flex-wrap:wrap; gap:.45rem; }
+.mp-camara video{ width:100%; max-height:260px; border-radius:12px; background:#000; object-fit:cover; transform:scaleX(-1); margin-bottom:.6rem; }
+.mp-facial{ text-align:left; margin-top:1.1rem; padding:.9rem 1rem; border-radius:12px; background:#faf6f8; border:1px solid #f1e3ea; }
+.gf-avatar.mini{ width:24px; height:24px; font-size:.6rem; box-shadow:none; }

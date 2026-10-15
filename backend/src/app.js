@@ -205,6 +205,8 @@ app.use('/api', require('./routes/sitioRoutes')); // /api/sedes y /api/entrenado
 const webauthnClientesRoutes = require('./routes/webauthnClientesRoutes');
 app.use('/api/webauthn/clientes', webauthnClientesRoutes);
 app.use('/api/usuarios', requireOpcion('usuarios'), usuarioRoutes);
+app.use('/api/mi-perfil', require('./routes/miPerfilRoutes')); // cualquier trabajador con sesión
+app.use('/api/personal/asistencias', requireOpcion('usuarios'), require('./routes/asistenciaPersonalRoutes'));
 app.use('/api/perfiles', perfilesRoutes);
 const consultasRoutes = require('./routes/consultasRoutes');
 app.use('/api/consultas', requireOpcion('inscripcion'), consultasRoutes);
