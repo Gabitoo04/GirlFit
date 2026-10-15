@@ -81,6 +81,60 @@ async function inactivas(q) {
   return { dias, filas };
 }
 
+// ---------- Retención ----------
+// Una membresía "renovó" si la clienta tiene otra (no cancelada) que empieza después de esta y a más tardar
+// 15 días después de su vencimiento. Se cuentan solo las membresías ya vencidas (hasta hoy).
+const GRACIA_RENOVACION = 15;
+const RENOVO = `EXISTS (SELECT 1 FROM clientes_membresias n WHERE n.cliente_id = m.cliente_id AND n.id <> m.id AND n.estado <> 'Cancelada'
+                  AND n.fecha_inicio > m.fecha_inicio AND n.fecha_inicio <= m.fecha_vencimiento + INTERVAL ${GRACIA_RENOVACION} DAY)`;
+
+async function retencion(q) {
+  const meses = [3, 6, 12].includes(Number(q.meses)) ? Number(q.meses) : 6;
+  const hoy = fechaLocal();
+  const [a, mes] = hoy.split('-').map(Number);
+  const inicio = new Date(a, mes - meses, 1);
+  const desde = `${inicio.getFullYear()}-${String(inicio.getMonth() + 1).padStart(2, '0')}-01`;
+  const [vencimientos] = await pool.query(
+    `SELECT DATE_FORMAT(m.fecha_vencimiento, '%Y-%m') AS mes, COUNT(*) AS vencieron, SUM(${RENOVO}) AS renovaron
+     FROM clientes_membresias m WHERE m.estado <> 'Cancelada' AND m.fecha_vencimiento BETWEEN ? AND ? - INTERVAL 1 DAY
+     GROUP BY mes ORDER BY mes`, [desde, hoy]);
+  const [nuevas] = await pool.query(
+    `SELECT DATE_FORMAT(primera, '%Y-%m') AS mes, COUNT(*) AS nuevas
+     FROM (SELECT cliente_id, MIN(fecha_inicio) AS primera FROM clientes_membresias WHERE estado <> 'Cancelada' GROUP BY cliente_id) x
+     WHERE primera BETWEEN ? AND ? GROUP BY mes`, [desde, hoy]);
+  // Una fila por mes, aunque no haya datos
+  const porMes = [];
+  for (let i = meses - 1; i >= 0; i--) {
+    const d = new Date(a, mes - 1 - i, 1);
+    const clave = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const v = vencimientos.find(x => x.mes === clave) || { vencieron: 0, renovaron: 0 };
+    const vencieron = Number(v.vencieron), renovaron = Number(v.renovaron);
+    porMes.push({ mes: clave, vencieron, renovaron, no_renovaron: vencieron - renovaron,
+      nuevas: Number((nuevas.find(x => x.mes === clave) || {}).nuevas || 0),
+      tasa: vencieron ? Math.round((renovaron / vencieron) * 100) : null });
+  }
+  const total = porMes.reduce((t, m) => ({ vencieron: t.vencieron + m.vencieron, renovaron: t.renovaron + m.renovaron, nuevas: t.nuevas + m.nuevas }), { vencieron: 0, renovaron: 0, nuevas: 0 });
+  const [[{ activas }]] = await pool.query(
+    "SELECT COUNT(DISTINCT cliente_id) AS activas FROM clientes_membresias WHERE estado = 'Activa' AND fecha_inicio <= CURDATE() AND fecha_vencimiento >= CURDATE()");
+  return { meses, desde, gracia_dias: GRACIA_RENOVACION, porMes,
+    resumen: { ...total, tasa: total.vencieron ? Math.round((total.renovaron / total.vencieron) * 100) : null, activas: Number(activas) } };
+}
+
+// Clientas cuya última membresía venció en los últimos N días y no tienen otra vigente ni futura: para llamarlas
+async function noRenovaron(q) {
+  const dias = Math.min(Math.max(parseInt(q.dias, 10) || 60, 1), 365);
+  const [filas] = await pool.query(
+    `SELECT c.id AS cliente_id, c.nombre, c.documento, c.telefono, c.correo,
+            (SELECT tipo FROM clientes_membresias z WHERE z.cliente_id = c.id AND z.estado <> 'Cancelada' ORDER BY z.fecha_vencimiento DESC LIMIT 1) AS tipo,
+            DATE_FORMAT(u.vence, '%Y-%m-%d') AS vencio, DATEDIFF(CURDATE(), u.vence) AS dias,
+            (SELECT COUNT(*) FROM asistencias s WHERE s.cliente_id = c.id AND s.estado = 'Ingreso Exitoso') AS asistencias
+       FROM (SELECT cliente_id, MAX(fecha_vencimiento) AS vence FROM clientes_membresias WHERE estado <> 'Cancelada' GROUP BY cliente_id) u
+       JOIN clientes c ON c.id = u.cliente_id
+      WHERE c.estado = 'Activo' AND u.vence < CURDATE() AND u.vence >= CURDATE() - INTERVAL ? DAY
+      ORDER BY u.vence DESC`, [dias]);
+  return { dias, filas: filas.map(f => ({ ...f, dias: Number(f.dias), asistencias: Number(f.asistencias) })) };
+}
+
 // Exportación a Excel (CSV) de cada reporte: devuelve { nombre, csv } o null si el reporte no existe
 const { generarCSV } = require('../utils/csv');
 const EXPORTACIONES = {
@@ -97,6 +151,16 @@ const EXPORTACIONES = {
     return { nombre: 'reporte_por_vencer', csv: generarCSV([['Clienta', r => r.nombre], ['DNI', r => r.documento], ['Teléfono', r => r.telefono], ['Correo', r => r.correo],
       ['Membresía', r => r.tipo], ['Vence', r => r.vence], ['Días restantes', r => r.dias_restantes], ['Último aviso', r => r.ultimo_aviso]], d.filas) };
   },
+  'no-renovaron': async (q) => {
+    const d = await noRenovaron(q);
+    return { nombre: 'reporte_no_renovaron', csv: generarCSV([['Clienta', r => r.nombre], ['DNI', r => r.documento], ['Teléfono', r => r.telefono], ['Correo', r => r.correo],
+      ['Última membresía', r => r.tipo], ['Venció', r => r.vencio], ['Días desde que venció', r => r.dias], ['Asistencias totales', r => r.asistencias]], d.filas) };
+  },
+  retencion: async (q) => {
+    const d = await retencion(q);
+    return { nombre: 'reporte_retencion', csv: generarCSV([['Mes', r => r.mes], ['Vencieron', r => r.vencieron], ['Renovaron', r => r.renovaron],
+      ['No renovaron', r => r.no_renovaron], ['Tasa de renovación %', r => r.tasa ?? '-'], ['Clientas nuevas', r => r.nuevas]], d.porMes) };
+  },
   inactivas: async (q) => {
     const d = await inactivas(q);
     return { nombre: 'reporte_clientas_inactivas', csv: generarCSV([['Clienta', r => r.nombre], ['DNI', r => r.documento], ['Teléfono', r => r.telefono], ['Correo', r => r.correo],
@@ -105,4 +169,4 @@ const EXPORTACIONES = {
 };
 const exportar = (reporte, q) => (EXPORTACIONES[reporte] ? EXPORTACIONES[reporte](q) : null);
 
-module.exports = { ingresos, asistencias, porVencer, inactivas, exportar };
+module.exports = { ingresos, asistencias, porVencer, inactivas, retencion, noRenovaron, exportar };

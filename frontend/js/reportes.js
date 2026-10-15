@@ -124,6 +124,58 @@ async function cargarInactivas() {
   }
 }
 
+// ---------- Retención ----------
+const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic'];
+const nombreMes = (m) => { const [a, n] = m.split('-').map(Number); return `${MESES[n - 1]} ${String(a).slice(2)}`; };
+
+async function cargarRetencion() {
+  try {
+    const d = await pedir(`/api/reportes/retencion?meses=${document.getElementById('rep_meses_retencion').value}`);
+    const r = d.resumen;
+    document.getElementById('rep_kpis_retencion').innerHTML =
+      kpi('Tasa de renovación', r.tasa === null ? '-' : `${r.tasa}%`, `${r.renovaron} de ${r.vencieron} renovaron`, 'fa-redo-alt') +
+      kpi('No renovaron', r.vencieron - r.renovaron, `en los últimos ${d.meses} meses`, 'fa-user-minus') +
+      kpi('Clientas nuevas', r.nuevas, `primera membresía en ${d.meses} meses`, 'fa-user-plus') +
+      kpi('Activas hoy', r.activas, 'con membresía vigente', 'fa-users');
+    dibujar('grafico_retencion', {
+      type: 'bar',
+      data: {
+        labels: d.porMes.map(m => nombreMes(m.mes)),
+        datasets: [
+          { label: 'Renovaron', data: d.porMes.map(m => m.renovaron), backgroundColor: ROSA, borderRadius: 4, stack: 'vencieron' },
+          { label: 'No renovaron', data: d.porMes.map(m => m.no_renovaron), backgroundColor: 'rgba(108,117,125,0.35)', borderRadius: 4, stack: 'vencieron' },
+          { label: 'Nuevas', data: d.porMes.map(m => m.nuevas), backgroundColor: 'rgba(46,158,107,0.6)', borderRadius: 4, stack: 'nuevas' }
+        ]
+      },
+      options: {
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Clientas' } } },
+        plugins: { tooltip: { callbacks: { footer: (items) => { const m = d.porMes[items[0].dataIndex]; return m.tasa === null ? 'Sin vencimientos ese mes' : `Tasa de renovación: ${m.tasa}%`; } } } }
+      }
+    });
+  } catch (e) {
+    document.getElementById('rep_kpis_retencion').innerHTML = `<div class="col-12 text-danger">${escaparHTML(e.message)}</div>`;
+  }
+}
+
+async function cargarNoRenovaron() {
+  const tbody = document.getElementById('rep_tabla_no_renovaron');
+  try {
+    const d = await pedir(`/api/reportes/no-renovaron?dias=${document.getElementById('rep_dias_no_renovaron').value}`);
+    tbody.innerHTML = d.filas.length === 0
+      ? '<tr><td colspan="5" class="text-center text-muted">Nadie dejó vencer su membresía en ese periodo</td></tr>'
+      : d.filas.map(f => `<tr>
+          <td><strong>${escaparHTML(f.nombre)}</strong><div class="small text-muted">${escaparHTML(f.documento || 'S/D')}</div></td>
+          <td class="small">${escaparHTML(f.telefono || '-')}<br>${escaparHTML(f.correo || 'sin correo')}</td>
+          <td>${escaparHTML(f.tipo || '-')}</td>
+          <td>${fechaCorta(f.vencio)} <span class="badge bg-secondary">hace ${f.dias} días</span></td>
+          <td>${f.asistencias}</td>
+        </tr>`).join('');
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="5" class="text-danger">${escaparHTML(e.message)}</td></tr>`;
+  }
+}
+
 window.recordar = async function(membresiaId, boton) {
   boton.disabled = true;
   try {
@@ -141,6 +193,8 @@ window.recordar = async function(membresiaId, boton) {
 function exportar(reporte) {
   const { desde, hasta } = rangoActual();
   const extra = reporte === 'por-vencer' ? `dias=${document.getElementById('rep_dias_vencer').value}`
+    : reporte === 'retencion' ? `meses=${document.getElementById('rep_meses_retencion').value}`
+    : reporte === 'no-renovaron' ? `dias=${document.getElementById('rep_dias_no_renovaron').value}`
     : reporte === 'inactivas' ? `dias=${document.getElementById('rep_dias_inactivas').value}`
     : `desde=${desde}&hasta=${hasta}&agrupar=${document.getElementById('rep_agrupar').value}`;
   window.location.href = `/api/reportes/${reporte}/exportar?${extra}`;
@@ -160,6 +214,10 @@ document.addEventListener('DOMContentLoaded', () => {
   fijarRango('30');
   cargarPorVencer();
   cargarInactivas();
+  cargarRetencion();
+  cargarNoRenovaron();
+  document.getElementById('rep_meses_retencion').addEventListener('change', cargarRetencion);
+  document.getElementById('rep_dias_no_renovaron').addEventListener('change', cargarNoRenovaron);
   document.getElementById('formRango').addEventListener('submit', (e) => { e.preventDefault(); cargarIngresosYAsistencias(); });
   document.getElementById('rep_agrupar').addEventListener('change', cargarIngresosYAsistencias);
   document.querySelectorAll('[data-rango]').forEach(b => b.addEventListener('click', () => fijarRango(b.dataset.rango)));

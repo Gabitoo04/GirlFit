@@ -95,6 +95,33 @@
       </div>
     </div>
 
+    <!-- Retención: renovaciones, clientas nuevas y quiénes no renovaron -->
+    <div class="table-container mb-3">
+      <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold m-0"><i class="fas fa-redo-alt me-2"></i>Retención <small class="text-muted fw-normal">(renovó = nueva membresía hasta 15 días después de vencer)</small></h6>
+        <div class="d-flex gap-2 align-items-center">
+          <select class="form-select form-select-sm w-auto" id="rep_meses_retencion"><option value="3">Últimos 3 meses</option><option value="6" selected>Últimos 6 meses</option><option value="12">Últimos 12 meses</option></select>
+          <button class="btn btn-outline-success btn-sm" data-exportar="retencion"><i class="fas fa-file-csv me-1"></i> Excel</button>
+        </div>
+      </div>
+      <div class="row g-3 mb-2" id="rep_kpis_retencion"></div>
+      <div style="height: 260px;"><canvas id="grafico_retencion"></canvas></div>
+    </div>
+
+    <div class="table-container mb-3">
+      <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold m-0"><i class="fas fa-user-minus me-2"></i>No renovaron <small class="text-muted fw-normal">(para llamarlas)</small></h6>
+        <div class="d-flex gap-2 align-items-center">
+          <select class="form-select form-select-sm w-auto" id="rep_dias_no_renovaron"><option value="30">Vencieron hace 30 días o menos</option><option value="60" selected>Hace 60 días o menos</option><option value="90">Hace 90 días o menos</option></select>
+          <button class="btn btn-outline-success btn-sm" data-exportar="no-renovaron"><i class="fas fa-file-csv me-1"></i> Excel</button>
+        </div>
+      </div>
+      <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+        <thead class="table-active"><tr><th>Clienta</th><th>Contacto</th><th>Última membresía</th><th>Venció</th><th>Asistencias</th></tr></thead>
+        <tbody id="rep_tabla_no_renovaron"></tbody>
+      </table></div>
+    </div>
+
     <div class="table-container mb-3">
       <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
         <h6 class="fw-bold m-0"><i class="fas fa-hourglass-half me-2"></i>Membresías por vencer <small class="text-muted fw-normal">(sin renovación)</small></h6>
@@ -111,7 +138,7 @@
 
     <div class="table-container">
       <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
-        <h6 class="fw-bold m-0"><i class="fas fa-user-clock me-2"></i>Clientas con membresía que no vienen</h6>
+        <h6 class="fw-bold m-0"><i class="fas fa-user-clock me-2"></i>En riesgo: tienen membresía pero no vienen</h6>
         <div class="d-flex gap-2 align-items-center">
           <select class="form-select form-select-sm w-auto" id="rep_dias_inactivas"><option value="7">Hace 7+ días</option><option value="14" selected>Hace 14+ días</option><option value="30">Hace 30+ días</option></select>
           <button class="btn btn-outline-success btn-sm" data-exportar="inactivas"><i class="fas fa-file-csv me-1"></i> Excel</button>
@@ -128,6 +155,6 @@
   <script src="/js/common.js?v=20261014b"></script>
   <script src="/js/auth.js?v=20261010"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-  <script src="/js/reportes.js?v=20261012"></script>
+  <script src="/js/reportes.js?v=20261015c"></script>
 </body>
 </html>
