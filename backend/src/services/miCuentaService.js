@@ -130,4 +130,4 @@ async function resumen(clienteId) {
   };
 }
 
-module.exports = { solicitarCodigo, ingresar, resumen, cuentas, enmascarar };
+module.exports = { solicitarCodigo, ingresar, resumen, cuentas, enmascarar, cuentasDe };

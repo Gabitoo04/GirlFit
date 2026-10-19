@@ -8,7 +8,7 @@
 <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
 <link rel="stylesheet" href="../style/styles.css?v=20261016c">
-<link rel="stylesheet" href="../style/mi-cuenta.css?v=20261015c">
+<link rel="stylesheet" href="../style/mi-cuenta.css?v=20261019">
 </head>
 <body>
 
@@ -68,6 +68,10 @@
         <form id="mcFormIngresar" novalidate>
           <label class="form-label" for="mcCodigo">Código</label>
           <input id="mcCodigo" class="form-control mc-codigo" inputmode="numeric" maxlength="6" data-solo="digitos" autocomplete="one-time-code" required>
+          <div class="form-check mc-recordar">
+            <input class="form-check-input" type="checkbox" id="mcRecordar">
+            <label class="form-check-label" for="mcRecordar">Mantener mi sesión en este dispositivo (30 días). No lo marques en una computadora compartida.</label>
+          </div>
           <button id="mcEntrar" type="submit" class="btn-inscribete">Entrar</button>
         </form>
         <div id="mcMensaje2" class="mc-mensaje" role="alert"></div>
@@ -158,6 +162,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
 <script src="../js/script.js?v=20261016b"></script>
 <script src="/js/mapaCuerpo.js?v=20261014"></script>
-<script src="../js/mi-cuenta.js?v=20261015d"></script>
+<script src="../js/mi-cuenta.js?v=20261019"></script>
 </body>
 </html>

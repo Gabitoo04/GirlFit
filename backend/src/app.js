@@ -59,7 +59,7 @@ const cspWeb = helmet.contentSecurityPolicy({
     frameAncestors: ["'self'"]
   }
 });
-app.use((req, res, next) => (req.path.startsWith('/paginaweb') ? cspWeb : cspSistema)(req, res, next));
+app.use((req, res, next) => (req.path.startsWith('/paginaweb') || req.path.startsWith('/app') ? cspWeb : cspSistema)(req, res, next));
 
 // 10 MB: las fotos de productos ya llegan reducidas (~150 KB); 200 MB permitía saturar el servidor
 app.use(express.json({ limit: "10mb" }));
@@ -141,6 +141,34 @@ app.get('/web', (req, res) => res.redirect('/paginaweb/pages/index.html')); // s
 const APP = path.join(__dirname, '../../frontend/app');
 app.get('/manifest.webmanifest', (req, res) => res.type('application/manifest+json').sendFile(path.join(APP, 'manifest.webmanifest')));
 app.get('/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('application/javascript').sendFile(path.join(APP, 'sw.js')); });
+
+// App de las clientas (PWA y APK): "Mi cuenta" a pantalla completa, sin el menú ni el pie de la web. Es la misma
+// página (paginaweb/pages/mi-cuenta.html) con su propio manifiesto y service worker (alcance /app/).
+const APP_CLIENTAS = path.join(__dirname, '../../paginaweb/app');
+const MI_CUENTA = path.join(__dirname, '../../paginaweb/pages/mi-cuenta.html');
+app.get('/app', (req, res) => {
+  // /app y /app/ son la misma ruta en Express: sin la barra final, se redirige (alcance del service worker: /app/)
+  if (!req.originalUrl.split('?')[0].endsWith('/')) return res.redirect('/app/');
+  const html = fs.readFileSync(MI_CUENTA, 'utf8')
+    .replace('<html lang="es">', '<html lang="es" class="modo-app">')
+    .replace('<head>', `<head>
+<base href="/paginaweb/pages/">
+<link rel="manifest" href="/app/manifest.webmanifest">
+<meta name="theme-color" content="#AD5577">
+<link rel="apple-touch-icon" href="/img/app/girlfit-192.png">`);
+  res.set('Cache-Control', 'no-cache').type('html').send(html);
+});
+app.get('/app/manifest.webmanifest', (req, res) => res.type('application/manifest+json').sendFile(path.join(APP_CLIENTAS, 'manifest.webmanifest')));
+app.get('/app/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('application/javascript').sendFile(path.join(APP_CLIENTAS, 'sw.js')); });
+// APK (Trusted Web Activity): Android comprueba que la app y la web son del mismo dueño. APK_PAQUETE y
+// APK_SHA256 (huella del certificado con que se firma el APK) van en el .env; sin ellos responde una lista vacía.
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  const paquete = process.env.APK_PAQUETE, huellas = String(process.env.APK_SHA256 || '').split(',').map(h => h.trim()).filter(Boolean);
+  res.json(paquete && huellas.length ? [{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: paquete, sha256_cert_fingerprints: huellas }
+  }] : []);
+});
 
 // Servir archivos estáticos del frontend
 // Logo activo (Gestión de Tienda → Logos): el del panel y su versión recortada para la web. Sin caché larga

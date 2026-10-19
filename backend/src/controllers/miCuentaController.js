@@ -1,6 +1,13 @@
 // "Mi cuenta" de las clientas y de los apoderados de menores: pedir código, ingresar, ver resúmenes y salir
 const miCuenta = require('../services/miCuentaService');
-const { manejar } = require('../utils/controlador');
+const dispositivo = require('../services/dispositivoMiCuentaService');
+const { manejar: manejarBase } = require('../utils/controlador');
+
+// Antes de cada acción: si este celular eligió "mantener mi sesión", se recuperan sus cuentas
+const manejar = (fn) => manejarBase(async (req, res) => {
+  await dispositivo.restaurar(req, res, miCuenta.cuentasDe);
+  return fn(req, res);
+});
 
 // Resumen de una de las cuentas permitidas (la primera si no se indica) y la lista para cambiar entre ellas
 async function responder(req, res, id) {
@@ -28,6 +35,7 @@ module.exports = {
     // conectado al sistema, se conserva su sesión y solo se agrega la de "Mi cuenta".
     if (req.session.userId) entrar();
     else await new Promise((ok, mal) => req.session.regenerate((e) => (e ? mal(e) : (entrar(), ok()))));
+    if (req.body && req.body.recordar === true) await dispositivo.recordar(req, res, req.body);
     await responder(req, res);
   }),
 
@@ -67,8 +75,9 @@ module.exports = {
     res.json(await require('../services/progresoService').deshacer(id));
   }),
 
-  salir: manejar(async (req, res) => {
+  salir: manejarBase(async (req, res) => {
     delete req.session.cuentas;
+    await dispositivo.olvidar(req, res); // este celular ya no entra solo
     res.json({ success: true });
   })
 };
