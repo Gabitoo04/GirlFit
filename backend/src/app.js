@@ -165,6 +165,20 @@ app.use(['/img/app', '/app/manifest.webmanifest'], (req, res, next) => {
 });
 app.get('/app/manifest.webmanifest', (req, res) => res.type('application/manifest+json').sendFile(path.join(APP_CLIENTAS, 'manifest.webmanifest')));
 app.get('/app/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('application/javascript').sendFile(path.join(APP_CLIENTAS, 'sw.js')); });
+// Descarga del APK (Android). El archivo vive fuera del proyecto (APK_ARCHIVO en el .env): así no se sube a GitHub
+// junto con nada de la firma. Si no está configurado, la web no muestra el botón de descarga.
+const apkDisponible = () => {
+  try { const st = process.env.APK_ARCHIVO && fs.statSync(process.env.APK_ARCHIVO); return st && st.isFile() ? st : null; } catch (e) { return null; }
+};
+app.get('/api/publico/app', (req, res) => {
+  const st = apkDisponible();
+  res.set('Cache-Control', 'no-cache').json({ android: !!st, tamano_mb: st ? +(st.size / 1048576).toFixed(1) : null, web: '/app/' });
+});
+app.get('/app/girlfit.apk', (req, res) => {
+  if (!apkDisponible()) return res.status(404).type('text').send('La app todavía no está disponible para descargar.');
+  res.set({ 'Content-Type': 'application/vnd.android.package-archive', 'Content-Disposition': 'attachment; filename="GIRL FIT.apk"', 'Cache-Control': 'no-cache' });
+  res.sendFile(process.env.APK_ARCHIVO);
+});
 // APK (Trusted Web Activity): Android comprueba que la app y la web son del mismo dueño. APK_PAQUETE y
 // APK_SHA256 (huella del certificado con que se firma el APK) van en el .env; sin ellos responde una lista vacía.
 app.get('/.well-known/assetlinks.json', (req, res) => {

@@ -63,8 +63,31 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   cargarAforo();
   setInterval(cargarAforo, 5 * 60 * 1000);
-  // Al cambiar de sección sin recargar: contacto del pie y aforo de la nueva página
-  GF.pintarComunes = function () { cargarContacto(); cargarAforo(); };
+  /* ============ DESCARGA LA APP ============ */
+  // <section data-descarga-app> en el inicio y en Mi cuenta. Android (o computadora): botón para bajar el APK.
+  // iPhone: el APK no sirve, se agrega a la pantalla de inicio desde Safari. Dentro de la app no se muestra.
+  function pintarDescargaApp() {
+    const cajas = document.querySelectorAll('[data-descarga-app]');
+    if (!cajas.length || document.documentElement.classList.contains('modo-app')) return;
+    fetch('/api/publico/app').then(function (r) { return r.json(); }).then(function (a) {
+      const ua = navigator.userAgent || '';
+      const iphone = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      if (!a.android && !iphone) return;
+      const appUrl = location.origin + a.web;
+      const android = a.android ? '<a class="btn-inscribete app-descarga-btn" href="/app/girlfit.apk" download><i class="bi bi-android2"></i><span>Descargar para Android</span></a>' +
+        '<p class="app-descarga-nota">Archivo APK · ' + String(a.tamano_mb).replace('.', ',') + ' MB. Al abrirlo, permite instalar apps de esta fuente.</p>' : '';
+      const ios = '<p class="app-descarga-nota"><i class="bi bi-apple"></i> <strong>¿Tienes iPhone?</strong> Abre <a href="' + GF.esc(a.web) + '">' + GF.esc(appUrl.replace(/^https?:\/\//, '')) + '</a> en Safari, toca <i class="bi bi-box-arrow-up"></i> Compartir y luego <strong>Agregar a inicio</strong>.</p>';
+      const html = '<div class="app-descarga-icono"><img src="/img/app/girlfit-maskable-512.png" alt=""></div>' +
+        '<div class="app-descarga-texto"><h2>Lleva GIRL FIT en tu celular</h2>' +
+        '<p>Tu membresía, tu rutina con la guía de cada ejercicio, tus clases y tu progreso, a un toque. Entras una vez y la app te recuerda.</p>' +
+        (iphone ? ios : android + ios) + '</div>';
+      cajas.forEach(function (c) { c.querySelector('.app-descarga').innerHTML = html; c.classList.remove('d-none'); });
+    }).catch(function () { /* sin la sección */ });
+  }
+  pintarDescargaApp();
+
+  // Al cambiar de sección sin recargar: contacto del pie, aforo y descarga de la app de la nueva página
+  GF.pintarComunes = function () { cargarContacto(); cargarAforo(); pintarDescargaApp(); };
   // Logo activo (Gestión de Tienda → Logos): se cambia en todas las páginas abiertas, también el ícono de la pestaña
   function cambiarLogo() {
     const v = '?v=' + Date.now();

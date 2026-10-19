@@ -123,6 +123,29 @@ describe('App de las clientas (/app)', () => {
     assert.match(sw.headers.get('content-type'), /javascript/);
   });
 
+  it('descarga del APK: solo si está configurado, con el tipo de Android y como adjunto', async () => {
+    const fs = require('fs'), os = require('os'), path = require('path');
+    const antes = process.env.APK_ARCHIVO;
+    const archivo = path.join(os.tmpdir(), `girlfit-prueba-${Date.now()}.apk`);
+    try {
+      delete process.env.APK_ARCHIVO;
+      assert.deepEqual(await (await fetch(ctx.base + '/api/publico/app')).json(), { android: false, tamano_mb: null, web: '/app/' });
+      assert.equal((await fetch(ctx.base + '/app/girlfit.apk')).status, 404);
+
+      fs.writeFileSync(archivo, Buffer.alloc(2 * 1048576, 1));
+      process.env.APK_ARCHIVO = archivo;
+      assert.deepEqual(await (await fetch(ctx.base + '/api/publico/app')).json(), { android: true, tamano_mb: 2, web: '/app/' });
+      const r = await fetch(ctx.base + '/app/girlfit.apk');
+      assert.equal(r.status, 200);
+      assert.equal(r.headers.get('content-type'), 'application/vnd.android.package-archive');
+      assert.match(r.headers.get('content-disposition'), /attachment; filename="GIRL FIT.apk"/);
+      assert.equal((await r.arrayBuffer()).byteLength, 2 * 1048576);
+    } finally {
+      if (antes === undefined) delete process.env.APK_ARCHIVO; else process.env.APK_ARCHIVO = antes;
+      fs.rmSync(archivo, { force: true });
+    }
+  });
+
   it('assetlinks.json para el APK (vacío hasta configurar el paquete y la huella del certificado)', async () => {
     const antes = { p: process.env.APK_PAQUETE, h: process.env.APK_SHA256 };
     try {
