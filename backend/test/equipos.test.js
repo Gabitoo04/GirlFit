@@ -86,6 +86,10 @@ describe('Equipos autorizados para el panel', () => {
     assert.equal((await admin.del(`/api/equipos/${r.datos.id}/eliminar`)).status, 200);
     assert.equal((await cel.get('/login')).status, 403);
     assert.ok(!(await admin.get('/api/equipos')).datos.equipos.some(x => x.id === r.datos.id), 'ya no aparece en la lista');
+    const [[fila]] = await ctx.pool.query('SELECT estado, eliminado_en, token_hash FROM equipos_autorizados WHERE id = ?', [r.datos.id]);
+    assert.equal(fila.estado, 'Eliminado', 'borrado lógico: la fila sigue en la base');
+    assert.ok(fila.eliminado_en);
+    assert.equal(fila.token_hash, null, 'sin token: el equipo ya no entra');
     assert.equal((await admin.del(`/api/equipos/${r.datos.id}/eliminar`)).status, 404);
   });
 

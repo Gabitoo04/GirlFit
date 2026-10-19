@@ -79,24 +79,25 @@ async function listar() {
             DATE_FORMAT(e.activado_en, '%d/%m/%Y %H:%i') AS activado, DATE_FORMAT(e.usado_en, '%d/%m/%Y %H:%i') AS usado, e.agente,
             (e.estado = 'Pendiente' AND e.codigo_vence <= NOW()) AS codigo_vencido
      FROM equipos_autorizados e LEFT JOIN usuarios u ON u.id = e.creado_por
-     WHERE e.estado <> 'Revocado' OR e.creado_en > NOW() - INTERVAL 30 DAY
+     WHERE e.estado <> 'Eliminado'
      ORDER BY FIELD(e.estado, 'Activo', 'Pendiente', 'Revocado'), e.id DESC`);
   return filas.map(f => ({ ...f, codigo_vencido: !!f.codigo_vencido }));
 }
 
 async function revocar(id) {
-  const [[e]] = await pool.query("SELECT id, nombre FROM equipos_autorizados WHERE id = ? AND estado <> 'Revocado'", [id]);
+  const [[e]] = await pool.query("SELECT id, nombre FROM equipos_autorizados WHERE id = ? AND estado IN ('Pendiente', 'Activo')", [id]);
   if (!e) throw new AppError('Equipo no encontrado', 404);
   await pool.query("UPDATE equipos_autorizados SET estado = 'Revocado', token_hash = NULL, codigo_hash = NULL WHERE id = ?", [id]);
   avisar();
   return e;
 }
 
-// Quitar el equipo de la lista (si estaba autorizado, deja de estarlo al instante)
+// Quitar el equipo de la lista (borrado lógico: queda en la base como "Eliminado"; si estaba autorizado, deja de
+// estarlo al instante porque se borra la huella de su token)
 async function eliminar(id) {
-  const [[e]] = await pool.query('SELECT id, nombre FROM equipos_autorizados WHERE id = ?', [id]);
+  const [[e]] = await pool.query("SELECT id, nombre FROM equipos_autorizados WHERE id = ? AND estado <> 'Eliminado'", [id]);
   if (!e) throw new AppError('Equipo no encontrado', 404);
-  await pool.query('DELETE FROM equipos_autorizados WHERE id = ?', [id]);
+  await pool.query("UPDATE equipos_autorizados SET estado = 'Eliminado', eliminado_en = NOW(), token_hash = NULL, codigo_hash = NULL WHERE id = ?", [id]);
   avisar();
   return e;
 }

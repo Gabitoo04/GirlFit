@@ -26,7 +26,7 @@ async function trabajador(usuarioId) {
 async function turnoAbierto(usuarioId) {
   const [[t]] = await pool.query(
     `SELECT id, DATE_FORMAT(entrada, '%H:%i') AS desde, TIMESTAMPDIFF(MINUTE, entrada, NOW()) AS minutos
-     FROM asistencias_personal WHERE usuario_id = ? AND salida IS NULL AND DATE(entrada) = CURDATE()
+     FROM asistencias_personal WHERE usuario_id = ? AND eliminado_en IS NULL AND salida IS NULL AND DATE(entrada) = CURDATE()
      ORDER BY entrada DESC LIMIT 1`, [usuarioId]);
   return t || null;
 }
@@ -38,7 +38,7 @@ async function marcar(usuarioId, metodo = 'Facial') {
   if (abierto) return { tipo: 'en_turno', id: abierto.id, nombre: u.nombre, hora: abierto.desde, mensaje: `En turno desde las ${abierto.desde}` };
   const [[recien]] = await pool.query(
     `SELECT DATE_FORMAT(salida, '%H:%i') AS hora FROM asistencias_personal
-     WHERE usuario_id = ? AND salida IS NOT NULL AND salida >= NOW() - INTERVAL ? MINUTE ORDER BY salida DESC LIMIT 1`, [usuarioId, MIN_NUEVO_TURNO]);
+     WHERE usuario_id = ? AND eliminado_en IS NULL AND salida IS NOT NULL AND salida >= NOW() - INTERVAL ? MINUTE ORDER BY salida DESC LIMIT 1`, [usuarioId, MIN_NUEVO_TURNO]);
   if (recien) return { tipo: 'turno_terminado', nombre: u.nombre, hora: recien.hora, mensaje: `Terminó su turno a las ${recien.hora}` };
   const [r] = await pool.query('INSERT INTO asistencias_personal (usuario_id, metodo) VALUES (?, ?)', [usuarioId, metodo]);
   const [[a]] = await pool.query("SELECT DATE_FORMAT(entrada, '%H:%i') AS hora FROM asistencias_personal WHERE id = ?", [r.insertId]);
@@ -51,7 +51,7 @@ async function miTurno(usuarioId) {
   const abierto = await turnoAbierto(usuarioId);
   const [[hoy]] = await pool.query(
     `SELECT COALESCE(SUM(TIMESTAMPDIFF(MINUTE, entrada, COALESCE(salida, NOW()))), 0) AS minutos
-     FROM asistencias_personal WHERE usuario_id = ? AND DATE(entrada) = CURDATE()`, [usuarioId]);
+     FROM asistencias_personal WHERE usuario_id = ? AND eliminado_en IS NULL AND DATE(entrada) = CURDATE()`, [usuarioId]);
   return { abierto: !!abierto, desde: abierto ? abierto.desde : null, minutos_hoy: Number(hoy.minutos) };
 }
 
@@ -89,7 +89,7 @@ async function crear({ usuario_id, fecha, entrada, salida }) {
 
 async function corregir(id, { entrada, salida }) {
   const [[a]] = await pool.query(
-    `SELECT a.id, u.nombre, DATE_FORMAT(a.entrada, '%Y-%m-%d') AS fecha FROM asistencias_personal a JOIN usuarios u ON u.id = a.usuario_id WHERE a.id = ?`, [id]);
+    `SELECT a.id, u.nombre, DATE_FORMAT(a.entrada, '%Y-%m-%d') AS fecha FROM asistencias_personal a JOIN usuarios u ON u.id = a.usuario_id WHERE a.id = ? AND a.eliminado_en IS NULL`, [id]);
   if (!a) throw new AppError('Registro no encontrado', 404);
   const s = validarHoras(a.fecha, entrada, salida);
   await pool.query("UPDATE asistencias_personal SET entrada = ?, salida = ?, metodo = IF(metodo = 'Manual', 'Manual', CONCAT(metodo, ' (corregido)')) WHERE id = ?",
@@ -98,11 +98,12 @@ async function corregir(id, { entrada, salida }) {
   return { id: a.id, nombre: a.nombre, fecha: a.fecha, entrada, salida: s };
 }
 
-async function eliminar(id) {
+// Borrado lógico: el registro se oculta (y no suma horas) pero queda en la base con quién y cuándo lo eliminó
+async function eliminar(id, usuarioId = null) {
   const [[a]] = await pool.query(
-    "SELECT a.id, u.nombre, DATE_FORMAT(a.entrada, '%d/%m/%Y %H:%i') AS cuando FROM asistencias_personal a JOIN usuarios u ON u.id = a.usuario_id WHERE a.id = ?", [id]);
+    "SELECT a.id, u.nombre, DATE_FORMAT(a.entrada, '%d/%m/%Y %H:%i') AS cuando FROM asistencias_personal a JOIN usuarios u ON u.id = a.usuario_id WHERE a.id = ? AND a.eliminado_en IS NULL", [id]);
   if (!a) throw new AppError('Registro no encontrado', 404);
-  await pool.query('DELETE FROM asistencias_personal WHERE id = ?', [id]);
+  await pool.query('UPDATE asistencias_personal SET eliminado_en = NOW(), eliminado_por = ? WHERE id = ?', [usuarioId, id]);
   avisar();
   return a;
 }
@@ -120,7 +121,7 @@ async function listar(q = {}) {
             IF(a.salida IS NULL, NULL, TIMESTAMPDIFF(MINUTE, a.entrada, a.salida)) AS minutos,
             (a.salida IS NULL AND DATE(a.entrada) = CURDATE()) AS en_turno
      FROM asistencias_personal a JOIN usuarios u ON u.id = a.usuario_id
-     WHERE a.entrada >= ? AND a.entrada < (? + INTERVAL 1 DAY)
+     WHERE a.eliminado_en IS NULL AND a.entrada >= ? AND a.entrada < (? + INTERVAL 1 DAY)
      ORDER BY a.entrada DESC`, [desde, hasta]);
   const porUsuario = new Map();
   for (const f of filas) {

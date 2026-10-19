@@ -167,6 +167,11 @@ describe('Asistencia del personal con la cámara', () => {
 
     assert.equal((await admin.del(`/api/personal/asistencias/${nuevo.datos.id}`)).status, 200);
     assert.equal((await admin.del(`/api/personal/asistencias/${nuevo.datos.id}`)).status, 404);
+    const [[borrada]] = await ctx.pool.query('SELECT eliminado_en, eliminado_por FROM asistencias_personal WHERE id = ?', [nuevo.datos.id]);
+    assert.ok(borrada && borrada.eliminado_en, 'borrado lógico: la fila sigue en la base');
+    assert.ok(borrada.eliminado_por, 'con quién la eliminó');
+    const despues = (await admin.get(`/api/personal/asistencias?desde=${fecha}&hasta=${fecha}`)).datos;
+    assert.ok(!despues.filas.some(f => f.id === nuevo.datos.id), 'no aparece ni suma horas');
   });
 
   it('el reporte es solo para quien gestiona Usuarios y valida las fechas', async () => {

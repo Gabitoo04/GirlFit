@@ -828,9 +828,13 @@ CREATE TABLE `asistencias_personal` (
   `entrada` datetime NOT NULL DEFAULT current_timestamp(),
   `salida` datetime DEFAULT NULL,
   `metodo` varchar(20) NOT NULL DEFAULT 'Facial',
+  `eliminado_en` datetime DEFAULT NULL,
+  `eliminado_por` int(11) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_asistencias_personal_usuario` (`usuario_id`,`entrada`),
   KEY `idx_asistencias_personal_entrada` (`entrada`),
+  KEY `fk_asistencias_personal_eliminado_por` (`eliminado_por`),
+  CONSTRAINT `fk_asistencias_personal_eliminado_por` FOREIGN KEY (`eliminado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_asistencias_personal_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -887,7 +891,7 @@ DROP TABLE IF EXISTS `equipos_autorizados`;
 CREATE TABLE `equipos_autorizados` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `nombre` varchar(80) NOT NULL,
-  `estado` enum('Pendiente','Activo','Revocado') NOT NULL DEFAULT 'Pendiente',
+  `estado` enum('Pendiente','Activo','Revocado','Eliminado') NOT NULL DEFAULT 'Pendiente',
   `codigo_hash` char(64) DEFAULT NULL,
   `codigo_vence` datetime DEFAULT NULL,
   `token_hash` char(64) DEFAULT NULL,
@@ -895,6 +899,7 @@ CREATE TABLE `equipos_autorizados` (
   `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
   `activado_en` datetime DEFAULT NULL,
   `usado_en` datetime DEFAULT NULL,
+  `eliminado_en` datetime DEFAULT NULL,
   `ip` varchar(45) DEFAULT NULL,
   `agente` varchar(200) DEFAULT NULL,
   PRIMARY KEY (`id`),

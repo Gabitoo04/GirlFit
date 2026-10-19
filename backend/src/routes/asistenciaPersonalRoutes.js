@@ -21,7 +21,7 @@ router.put('/:id', json(async (req, body) => {
   return a;
 }));
 router.delete('/:id', json(async (req) => {
-  const a = await personal.eliminar(Number(req.params.id) || 0);
+  const a = await personal.eliminar(Number(req.params.id) || 0, req.session.userId);
   await registro(req, 'ELIMINACION', `Eliminó la asistencia de ${a.nombre} del ${a.cuando}`, a.id);
   return { ok: true };
 }));
