@@ -84,5 +84,14 @@
     cargar();
   });
 
+  // Tiempo real: se vuelve a cargar cuando el servidor avisa que cambió (sin refrescar la página)
+  const sc = document.createElement('script');
+  sc.src = '/socket.io/socket.io.js';
+  sc.onload = () => {
+    if (!window.io) return;
+    window.io('/web', { transports: ['websocket', 'polling'] }).on('actualizado', (d) => { if (d && d.areas && d.areas.includes('equipos')) cargar(); });
+  };
+  document.head.appendChild(sc);
+
   cargar();
 })();

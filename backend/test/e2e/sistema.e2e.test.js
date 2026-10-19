@@ -338,4 +338,42 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       await page.cerrar();
     }
   });
+
+  it('equipos autorizados en tiempo real: la lista de Configuración se actualiza sola y un equipo revocado sale del panel al instante', async () => {
+    const page = await nav.pagina(e);
+    const admin = await e.ctx.cliente().login('admin');
+    try {
+      await nav.login(page, e.base);
+      await page.goto(e.base + '/configuracion', { waitUntil: 'networkidle2' });
+      await page.waitForFunction(() => /laptop del gimnasio/.test((document.getElementById('eq-este') || {}).innerText || ''));
+      await page.evaluate(() => { window.__sinRecargar = true; });
+
+      // Otro administrador genera un código: aparece en la lista sin recargar
+      const c = await admin.post('/api/equipos', { nombre: 'Tablet tiempo real' });
+      await page.waitForFunction(() => /Tablet tiempo real/.test(document.getElementById('eq-tabla').innerText), { timeout: 10000 });
+
+      // La tablet canjea el código desde fuera (por el túnel): pasa a "Activo" sola
+      const r = await fetch(e.base + '/equipo', { method: 'POST', headers: { 'x-forwarded-for': '200.1.2.3', 'content-type': 'application/x-www-form-urlencoded' }, body: 'codigo=' + c.datos.codigo, redirect: 'manual' });
+      const cookie = r.headers.getSetCookie().find(x => x.startsWith('gf_equipo=')).split(';')[0];
+      await page.waitForFunction(() => /Tablet tiempo real\s*(\S.*\s*)?Activo/.test(document.getElementById('eq-tabla').innerText), { timeout: 10000 });
+      assert.equal(await page.evaluate(() => window.__sinRecargar), true, 'sin recargar la página');
+
+      // La tablet tiene el panel abierto; al revocarla, sale sola
+      const tablet = await nav.pagina(e);
+      await tablet.setExtraHTTPHeaders({ 'x-forwarded-for': '200.1.2.3' });
+      const [nombre, valor] = cookie.split('=');
+      await tablet.setCookie({ name: nombre, value: valor, url: e.base });
+      await nav.login(tablet, e.base, 'recepcion'); // inicia sesión desde la tablet autorizada
+      await tablet.waitForSelector('.sidebar');
+      assert.doesNotMatch(await tablet.evaluate(() => document.body.innerText), /no está autorizado/);
+      await admin.del(`/api/equipos/${c.datos.id}`);
+      await page.waitForFunction(() => /Tablet tiempo real\s*(\S.*\s*)?Revocado/.test(document.getElementById('eq-tabla').innerText), { timeout: 10000 });
+      // Sin que la tablet haga nada, su pantalla cambia a "Este equipo no está autorizado"
+      await tablet.waitForFunction(() => /Este equipo no está autorizado/.test(document.body.innerText), { timeout: 15000 });
+      await tablet.cerrar();
+      assert.deepEqual(page.erroresJS, []);
+    } finally {
+      await page.cerrar();
+    }
+  });
 });

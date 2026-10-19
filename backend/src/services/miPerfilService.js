@@ -54,6 +54,7 @@ async function vincular(usuarioId) {
   await pool.query('UPDATE usuarios SET descriptor_facial = ?, modelo_facial = ? WHERE id = ?',
     [r.ok ? JSON.stringify(r.descriptor) : null, r.ok ? r.modelo : null, usuarioId]);
   require('./facial/galeria').invalidar();
+  require('../sockets/web').avisarWeb(['personal']);
   return { vinculado: !!r.ok, motivo: r.ok ? null : r.motivo };
 }
 

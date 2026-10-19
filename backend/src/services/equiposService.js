@@ -14,6 +14,8 @@ const DURACION_MS = 400 * 24 * 60 * 60 * 1000; // máximo que permiten los naveg
 const VIGENCIA_CODIGO_MIN = 15;
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I/L: se dictan sin confusión
 const huella = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+// Tiempo real: la lista de Configuración se actualiza sola (solo se avisa el área; los datos piden sesión de Admin)
+const avisar = () => require('../sockets/web').avisarWeb(['equipos']);
 const normalizar = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 // Laptop del gimnasio: la petición llega directo (no por el túnel de Tailscale, que agrega X-Forwarded-For)
@@ -51,6 +53,7 @@ async function generarCodigo(nombre, usuarioId) {
   const [r] = await pool.query(
     "INSERT INTO equipos_autorizados (nombre, estado, codigo_hash, codigo_vence, creado_por) VALUES (?, 'Pendiente', ?, NOW() + INTERVAL ? MINUTE, ?)",
     [n, huella(codigo), VIGENCIA_CODIGO_MIN, usuarioId || null]);
+  avisar();
   return { id: r.insertId, nombre: n, codigo: `${codigo.slice(0, 4)}-${codigo.slice(4)}`, vence_minutos: VIGENCIA_CODIGO_MIN };
 }
 
@@ -66,6 +69,7 @@ async function vincular(req, res, codigo) {
     "UPDATE equipos_autorizados SET estado = 'Activo', codigo_hash = NULL, codigo_vence = NULL, token_hash = ?, activado_en = NOW(), usado_en = NOW(), ip = ?, agente = ? WHERE id = ?",
     [huella(token), String(req.ip || '').slice(0, 45), String(req.get('user-agent') || '').slice(0, 200), e.id]);
   res.cookie(COOKIE, token, { maxAge: DURACION_MS, httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/' });
+  avisar();
   return e;
 }
 
@@ -84,6 +88,7 @@ async function revocar(id) {
   const [[e]] = await pool.query("SELECT id, nombre FROM equipos_autorizados WHERE id = ? AND estado <> 'Revocado'", [id]);
   if (!e) throw new AppError('Equipo no encontrado', 404);
   await pool.query("UPDATE equipos_autorizados SET estado = 'Revocado', token_hash = NULL, codigo_hash = NULL WHERE id = ?", [id]);
+  avisar();
   return e;
 }
 
@@ -92,6 +97,7 @@ async function eliminar(id) {
   const [[e]] = await pool.query('SELECT id, nombre FROM equipos_autorizados WHERE id = ?', [id]);
   if (!e) throw new AppError('Equipo no encontrado', 404);
   await pool.query('DELETE FROM equipos_autorizados WHERE id = ?', [id]);
+  avisar();
   return e;
 }
 

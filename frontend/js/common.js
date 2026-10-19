@@ -707,3 +707,21 @@ function crearListadoPaginado({ url, buscadorId, contenedorId, porPagina = 25, p
 if ('serviceWorker' in navigator && window.isSecureContext) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
+
+// =============================================
+// EQUIPO REVOCADO: sale del panel al instante
+// =============================================
+// Si el administrador revoca o elimina un equipo autorizado, sus pantallas abiertas se recargan y muestran
+// "Este equipo no está autorizado" (el aviso solo dice que cambió la lista; cada equipo pregunta por sí mismo).
+(function vigilarEquipo() {
+  if (/login|recuperar/.test(location.pathname)) return;
+  const conectar = () => window.io('/web', { transports: ['websocket', 'polling'] }).on('actualizado', (d) => {
+    if (!d || !d.areas || !d.areas.includes('equipos')) return;
+    fetch('/api/session').then(r => { if (r.status === 403) window.top.location.reload(); }).catch(() => {});
+  });
+  if (window.io) return conectar();
+  const s = document.createElement('script');
+  s.src = '/socket.io/socket.io.js';
+  s.onload = () => window.io && conectar();
+  document.head.appendChild(s);
+})();

@@ -11,6 +11,9 @@ const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
 const { FECHA, fechaLocal } = require('../utils/constantes');
 
+// Tiempo real: Usuarios (asistencia del personal) y el menú del avatar se actualizan solos
+const avisar = () => require('../sockets/web').avisarWeb(['personal']);
+
 const MIN_NUEVO_TURNO = Number(process.env.PERSONAL_MIN_NUEVO_TURNO) || 60;
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -39,6 +42,7 @@ async function marcar(usuarioId, metodo = 'Facial') {
   if (recien) return { tipo: 'turno_terminado', nombre: u.nombre, hora: recien.hora, mensaje: `Terminó su turno a las ${recien.hora}` };
   const [r] = await pool.query('INSERT INTO asistencias_personal (usuario_id, metodo) VALUES (?, ?)', [usuarioId, metodo]);
   const [[a]] = await pool.query("SELECT DATE_FORMAT(entrada, '%H:%i') AS hora FROM asistencias_personal WHERE id = ?", [r.insertId]);
+  avisar();
   return { tipo: 'entrada', id: r.insertId, nombre: u.nombre, hora: a.hora, mensaje: `Entrada registrada a las ${a.hora}` };
 }
 
@@ -57,6 +61,7 @@ async function terminarTurno(usuarioId) {
   await pool.query('UPDATE asistencias_personal SET salida = NOW() WHERE id = ?', [abierto.id]);
   const [[t]] = await pool.query(
     "SELECT DATE_FORMAT(salida, '%H:%i') AS hasta, TIMESTAMPDIFF(MINUTE, entrada, salida) AS minutos FROM asistencias_personal WHERE id = ?", [abierto.id]);
+  avisar();
   return { id: abierto.id, desde: abierto.desde, hasta: t.hasta, minutos: Number(t.minutos), ...(await miTurno(usuarioId)) };
 }
 
@@ -78,6 +83,7 @@ async function crear({ usuario_id, fecha, entrada, salida }) {
   const s = validarHoras(fecha, entrada, salida);
   const [r] = await pool.query("INSERT INTO asistencias_personal (usuario_id, entrada, salida, metodo) VALUES (?, ?, ?, 'Manual')",
     [u.id, `${fecha} ${entrada}:00`, s ? `${fecha} ${s}:00` : null]);
+  avisar();
   return { id: r.insertId, nombre: u.nombre, fecha, entrada, salida: s };
 }
 
@@ -88,6 +94,7 @@ async function corregir(id, { entrada, salida }) {
   const s = validarHoras(a.fecha, entrada, salida);
   await pool.query("UPDATE asistencias_personal SET entrada = ?, salida = ?, metodo = IF(metodo = 'Manual', 'Manual', CONCAT(metodo, ' (corregido)')) WHERE id = ?",
     [`${a.fecha} ${entrada}:00`, s ? `${a.fecha} ${s}:00` : null, id]);
+  avisar();
   return { id: a.id, nombre: a.nombre, fecha: a.fecha, entrada, salida: s };
 }
 
@@ -96,6 +103,7 @@ async function eliminar(id) {
     "SELECT a.id, u.nombre, DATE_FORMAT(a.entrada, '%d/%m/%Y %H:%i') AS cuando FROM asistencias_personal a JOIN usuarios u ON u.id = a.usuario_id WHERE a.id = ?", [id]);
   if (!a) throw new AppError('Registro no encontrado', 404);
   await pool.query('DELETE FROM asistencias_personal WHERE id = ?', [id]);
+  avisar();
   return a;
 }
 
