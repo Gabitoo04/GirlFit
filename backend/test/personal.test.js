@@ -102,32 +102,36 @@ describe('Asistencia del personal con la cámara', () => {
     assert.equal(otra.datos.vinculado, true, 'con otra foto válida queda lista');
   });
 
-  it('la cámara solo marca la entrada; pasar de nuevo no corta el turno; la salida la marca el trabajador', async () => {
+  it('la cámara solo marca la entrada; pasar de nuevo no corta el turno; la salida la marca el trabajador', async (t) => {
     const personal = require('../src/services/asistenciaPersonalService');
+    // Todo debe caer en el día de hoy: cerca de la medianoche se acorta el turno simulado (o se omite la prueba)
+    const [[{ m }]] = await ctx.pool.query('SELECT TIMESTAMPDIFF(MINUTE, CURDATE(), NOW()) AS m');
+    if (m < 70) return t.skip('muy cerca de la medianoche');
+    const atras = Math.min(180, m - 2);
     assert.equal((await recepcion.get('/api/mi-perfil/turno')).datos.abierto, false);
     const e = await personal.marcar(yo.id);
     assert.equal(e.tipo, 'entrada');
-    await ctx.pool.query('UPDATE asistencias_personal SET entrada = NOW() - INTERVAL 3 HOUR WHERE id = ?', [e.id]);
+    await ctx.pool.query('UPDATE asistencias_personal SET entrada = NOW() - INTERVAL ? MINUTE WHERE id = ?', [atras, e.id]);
     const otra = await personal.marcar(yo.id);
     assert.equal(otra.tipo, 'en_turno', 'pasar frente a la cámara horas después no marca salida');
     assert.match(otra.mensaje, /En turno desde las/);
 
     const turno = (await recepcion.get('/api/mi-perfil/turno')).datos;
     assert.equal(turno.abierto, true);
-    assert.ok(turno.minutos_hoy >= 179, String(turno.minutos_hoy));
+    assert.ok(turno.minutos_hoy >= atras - 1, String(turno.minutos_hoy));
     const enLista = (await admin.get('/api/personal/asistencias')).datos.filas.find(f => f.id === e.id);
     assert.equal(enLista.en_turno, true);
 
     const fin = await recepcion.post('/api/mi-perfil/turno/terminar');
     assert.equal(fin.status, 200, JSON.stringify(fin.datos));
-    assert.ok(fin.datos.minutos >= 179 && fin.datos.minutos <= 181, String(fin.datos.minutos));
+    assert.ok(fin.datos.minutos >= atras - 1 && fin.datos.minutos <= atras + 1, String(fin.datos.minutos));
     assert.equal(fin.datos.abierto, false);
     assert.equal((await recepcion.post('/api/mi-perfil/turno/terminar')).status, 400, 'no hay turno abierto');
     assert.equal((await ctx.cliente().post('/api/mi-perfil/turno/terminar')).status, 401);
 
     const alSalir = await personal.marcar(yo.id);
     assert.equal(alSalir.tipo, 'turno_terminado', 'al irse pasa frente a la cámara: no abre otro turno');
-    await ctx.pool.query('UPDATE asistencias_personal SET salida = NOW() - INTERVAL 2 HOUR WHERE id = ?', [e.id]);
+    await ctx.pool.query('UPDATE asistencias_personal SET salida = NOW() - INTERVAL 61 MINUTE WHERE id = ?', [e.id]);
     assert.equal((await personal.marcar(yo.id)).tipo, 'entrada', 'vuelve más tarde: turno nuevo');
 
     const r = await admin.get('/api/personal/asistencias');
