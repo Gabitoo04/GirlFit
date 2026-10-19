@@ -14,12 +14,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (dniInput) {
         dniInput.addEventListener('input', (e) => {
             const val = e.target.value.trim();
-            const nombreInput = document.getElementById('nombre');
-            if (val.length === 8 && /^\d+$/.test(val)) {
-                buscarDni(val);
-            } else if (nombreInput) {
-                nombreInput.removeAttribute('readonly');
-            }
+            liberarDatosDni(); // datos de otro DNI
+            if (val.length === 8 && /^\d+$/.test(val)) buscarDni(val);
         });
     }
 
@@ -40,32 +36,47 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ====== CONSULTA DNI ======
+// El nombre (y la fecha de nacimiento, si el servicio la trae) vienen de RENIEC y quedan bloqueados: el servidor
+// también usa los datos oficiales al guardar. Si se cambia el DNI, se liberan para escribirlos de nuevo.
+function liberarDatosDni() {
+    ['nombre', 'fecha_nacimiento'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.dataset.reniec) { el.value = ''; el.readOnly = false; delete el.dataset.reniec; el.dispatchEvent(new Event('change')); }
+    });
+    const marca = document.getElementById('nombre_reniec');
+    if (marca) marca.innerHTML = '';
+}
+
 async function buscarDni(dni) {
     const nombreInput = document.getElementById('nombre');
+    const fechaInput = document.getElementById('fecha_nacimiento');
+    const marca = document.getElementById('nombre_reniec');
     if (!nombreInput) return;
 
     nombreInput.placeholder = 'Buscando datos en RENIEC...';
     try {
         const res = await fetch('/api/consultas/dni/' + dni);
-        if (res.ok) {
-            const data = await res.json();
-            if (data.first_name) {
-                // Formato Decolecta API
-                nombreInput.value = data.first_name + ' ' + data.first_last_name + ' ' + data.second_last_name;
-                nombreInput.classList.remove('is-invalid');
-                // Bloquear para evitar agregar letras raras, pero se puede limpiar si el DNI cambia
-                nombreInput.setAttribute('readonly', 'true');
-            } else {
-                Swal.fire('Atención', 'El DNI no devolvió resultados. Ingresa el nombre manualmente.', 'info');
-                nombreInput.removeAttribute('readonly');
+        const data = await res.json().catch(() => ({}));
+        if (document.getElementById('documento').value.trim() !== dni) return; // cambiaron el DNI mientras tanto
+        if (res.ok && data.nombre_completo) {
+            nombreInput.value = data.nombre_completo;
+            nombreInput.readOnly = true;
+            nombreInput.dataset.reniec = '1';
+            nombreInput.classList.remove('is-invalid');
+            if (fechaInput && data.fecha_nacimiento) {
+                fechaInput.value = data.fecha_nacimiento;
+                fechaInput.readOnly = true;
+                fechaInput.dataset.reniec = '1';
+                fechaInput.dispatchEvent(new Event('change')); // edad, menor de edad y autorizaciones
             }
+            if (marca) marca.innerHTML = '<i class="fas fa-lock me-1"></i>Validado con RENIEC' + (data.fecha_nacimiento ? ' (nombre y fecha de nacimiento)' : ' · escribe la fecha de nacimiento');
         } else {
-            nombreInput.removeAttribute('readonly');
-            Swal.fire('Atención', 'No se pudo consultar el DNI. Ingresa el nombre manualmente.', 'info');
+            liberarDatosDni();
+            Swal.fire('Atención', data.error || 'No se pudo consultar el DNI. Ingresa el nombre manualmente.', 'info');
         }
     } catch (e) {
         console.error(e);
-        nombreInput.removeAttribute('readonly');
+        liberarDatosDni();
         Swal.fire('Error de red', 'No se pudo conectar para validar el DNI. Ingresa el nombre manualmente.', 'error');
     } finally {
         nombreInput.placeholder = '';

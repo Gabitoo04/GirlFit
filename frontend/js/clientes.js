@@ -127,6 +127,18 @@ function editarCliente(id) {
     document.getElementById('cliente_id').value = cliente.id;
     document.getElementById('documento').value = cliente.documento || '';
     document.getElementById('nombre').value = cliente.nombre;
+    // Nombre validado con RENIEC: no se edita (solo cambiando el DNI); el servidor también lo impide
+    const nombreInput = document.getElementById('nombre');
+    const marca = document.getElementById('nombre_reniec');
+    const bloquear = () => {
+        const mismoDni = document.getElementById('documento').value.trim() === (cliente.documento || '');
+        const fijo = !!cliente.nombre_verificado && mismoDni;
+        nombreInput.readOnly = fijo;
+        if (fijo) nombreInput.value = cliente.nombre;
+        marca.innerHTML = fijo ? '<i class="fas fa-lock me-1"></i>Validado con RENIEC: solo cambia si cambias el DNI' : '';
+    };
+    document.getElementById('documento').oninput = bloquear;
+    bloquear();
     document.getElementById('telefono').value = cliente.telefono || '';
     document.getElementById('correo').value = cliente.correo || '';
     document.getElementById('direccion').value = cliente.direccion || '';

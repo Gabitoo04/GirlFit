@@ -47,6 +47,8 @@ class ClienteService {
 
   async crearCliente(data) {
     const datos = datosClienta(data);
+    const oficial = await require('./consultaDniService').datosOficiales(datos.documento); // nombre de RENIEC, si se consultó
+    if (oficial) { datos.nombre = oficial.nombre_completo; datos.nombre_verificado = true; }
     const existe = await clienteRepository.findByDocumentoOrCorreo(datos.documento, datos.correo);
     if (existe) {
       // Una clienta eliminada que vuelve: se reutiliza su registro
@@ -64,6 +66,18 @@ class ClienteService {
 
     const previo = await buscarActiva(id);
     const antes = previo.toJSON();
+    // Nombre validado con RENIEC: no se cambia a mano. Si cambia el DNI, manda el nombre oficial del nuevo DNI (si ya
+    // se consultó); si no, el nombre queda como no validado.
+    if (previo.nombre_verificado && previo.documento === payload.documento && payload.nombre !== previo.nombre) {
+      throw new AppError('El nombre fue validado con RENIEC y no se puede cambiar.');
+    }
+    const oficial = await require('./consultaDniService').datosOficiales(payload.documento);
+    if (oficial) {
+      payload.nombre = oficial.nombre_completo;
+      payload.nombre_verificado = true;
+    } else if (!(previo.nombre_verificado && previo.documento === payload.documento)) {
+      payload.nombre_verificado = false;
+    }
     if ((previo.correo || null) !== (payload.correo || null)) payload.correo_verificado = false; // correo nuevo: sin verificar
     const actualizado = await clienteRepository.update(id, payload);
     galeria.invalidar(); // el nombre que muestra el escáner puede haber cambiado

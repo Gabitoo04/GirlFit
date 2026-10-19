@@ -8,6 +8,7 @@ const Cliente = sequelize.define('Cliente', {
   telefono: { type: DataTypes.STRING(20) },
   correo: { type: DataTypes.STRING(150), unique: true },
   correo_verificado: { type: DataTypes.BOOLEAN, defaultValue: false },
+  nombre_verificado: { type: DataTypes.BOOLEAN, defaultValue: false }, // vino de RENIEC: no se edita a mano
   direccion: { type: DataTypes.STRING(255) },
   fecha_nacimiento: { type: DataTypes.DATEONLY },
   consentimiento_biometrico: { type: DataTypes.BOOLEAN, defaultValue: false }, // vigente (historial en consentimientos_biometricos)

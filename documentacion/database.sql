@@ -157,6 +157,7 @@ CREATE TABLE `clientes` (
   `aviso_ingreso_apoderado` tinyint(1) NOT NULL DEFAULT 0,
   `estado` enum('Activo','Inactivo','Eliminado') DEFAULT 'Activo',
   `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
+  `nombre_verificado` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_clientes_apoderado` (`apoderado_documento`),
   UNIQUE KEY `documento` (`documento`),
@@ -829,6 +830,26 @@ CREATE TABLE `asistencias_personal` (
   KEY `idx_asistencias_personal_usuario` (`usuario_id`,`entrada`),
   KEY `idx_asistencias_personal_entrada` (`entrada`),
   CONSTRAINT `fk_asistencias_personal_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `dni_verificados`
+--
+
+DROP TABLE IF EXISTS `dni_verificados`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `dni_verificados` (
+  `documento` char(8) NOT NULL,
+  `nombres` varchar(120) NOT NULL,
+  `apellido_paterno` varchar(80) NOT NULL,
+  `apellido_materno` varchar(80) NOT NULL DEFAULT '',
+  `nombre_completo` varchar(255) NOT NULL,
+  `fecha_nacimiento` date DEFAULT NULL,
+  `proveedor` varchar(20) NOT NULL,
+  `consultado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`documento`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

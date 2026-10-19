@@ -20,6 +20,13 @@ class InscripcionService {
   async procesarInscripcionCompleta(data, usuarioId = null, { canal = 'Presencial', ip = null } = {}) {
     // DNI, nombre, celular, correo y dirección validados y limpios (vacíos -> NULL por los índices UNIQUE)
     Object.assign(data, datosClienta(data));
+    // DNI ya consultado en RENIEC: manda el nombre (y la fecha de nacimiento, si vino) oficial, no lo que se escribió
+    const oficial = await require('./consultaDniService').datosOficiales(data.documento);
+    if (oficial) {
+      data.nombre = oficial.nombre_completo;
+      if (oficial.fecha_nacimiento) data.fecha_nacimiento = oficial.fecha_nacimiento;
+    }
+    const nombreVerificado = !!oficial;
     if (!METODOS_PAGO.includes(data.metodo_pago)) throw new AppError('Selecciona un método de pago válido.');
 
     // Patrones faciales: validar ANTES de abrir la transacción (incluye "rostro ya registrado a otra clienta")
@@ -67,6 +74,7 @@ class InscripcionService {
           await clienteExistente.update({
             documento: data.documento,
             nombre: data.nombre,
+            nombre_verificado: nombreVerificado,
             telefono: data.telefono,
             correo: data.correo,
             direccion: data.direccion,
@@ -88,6 +96,7 @@ class InscripcionService {
         nuevoCliente = await Cliente.create({
           documento: data.documento,
           nombre: data.nombre,
+          nombre_verificado: nombreVerificado,
           telefono: data.telefono,
           correo: data.correo,
           direccion: data.direccion,
