@@ -106,3 +106,15 @@
 .mc-progreso-peso{ display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; font-size:.85rem; }
 .mc-progreso-peso input{ width:90px; border:1px solid var(--border-soft-2); border-radius:10px; padding:.25rem .5rem; }
 @media (max-width:575.98px){ .mc-progreso-cifras{ grid-template-columns:repeat(2, 1fr); } .mc-progreso-marcar{ width:100%; } .mc-progreso-marcar .mc-clase-btn{ flex:1; } }
+
+/* "Mantener mi sesión en este dispositivo" */
+.mc-recordar{ margin-top:.9rem; font-size:.82rem; color:var(--text-muted); }
+.mc-recordar .form-check-input:checked{ background-color:var(--pink); border-color:var(--pink); }
+
+/* App de las clientas (/app): solo Mi cuenta, sin el menú ni el pie de la web */
+.modo-app .navbar-gf, .modo-app .footer-gf, .modo-app .btn-arriba{ display:none !important; }
+.modo-app body{ padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom); }
+.modo-app .page-header-gf{ padding:1.6rem 0 1.2rem; }
+.modo-app .page-header-gf h1{ font-size:1.7rem; }
+.modo-app .page-header-gf .section-tag{ margin-bottom:.4rem; }
+.modo-app .page-header-gf::before{ content:""; display:block; width:120px; height:56px; margin:0 auto .6rem; background:url("/img/logo-web.png") center/contain no-repeat; }

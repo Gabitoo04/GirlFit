@@ -31,6 +31,10 @@ const limpiarCodigosRecuperacion = () => ejecutar('códigos de recuperación ant
 const limpiarVerificacionesCorreo = () => ejecutar('verificaciones de correo antiguas eliminadas',
   'DELETE FROM verificaciones_correo WHERE creado_en < NOW() - INTERVAL 2 DAY');
 
+// "Mantener mi sesión" de Mi cuenta: dispositivos cuyo plazo de 30 días ya venció
+const limpiarDispositivosMiCuenta = () => ejecutar('sesiones de Mi cuenta vencidas eliminadas',
+  'DELETE FROM mi_cuenta_dispositivos WHERE vence_en < NOW()');
+
 // Pedidos web pagados que no se recogen en 3 días: un recordatorio por correo (una sola vez)
 const DIAS_RECORDATORIO_PEDIDO = 3;
 async function recordarPedidosSinRecoger() {
@@ -64,6 +68,7 @@ async function cadaHora() {
   await cerrarCongelamientosTerminados();
   await limpiarCodigosRecuperacion();
   await limpiarVerificacionesCorreo();
+  await limpiarDispositivosMiCuenta();
   await require('./avisosService').procesarAvisosAutomaticos();
   await recordarPedidosSinRecoger();
   await require('./stockService').revisar(); // stock bajo (por si cambió fuera de una venta)

@@ -1,0 +1,140 @@
+// App de las clientas: /app (Mi cuenta a pantalla completa, instalable) y "mantener mi sesión en este dispositivo"
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('crypto');
+const { iniciar } = require('./helpers/entorno');
+
+let ctx;
+before(async () => { ctx = await iniciar(); });
+after(() => ctx.cerrar());
+
+async function socia() {
+  const c = await ctx.crearClienta({ conMembresia: true });
+  const correo = `app.${c.dni}@prueba.com`, celular = '9' + c.dni;
+  await ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, celular, c.id]);
+  return { ...c, correo, celular };
+}
+
+// Navegador mínimo que guarda todas sus cookies (sesión y "mantener mi sesión")
+function navegador(inicial = {}) {
+  const galletas = { ...inicial };
+  const pedir = async (metodo, url, cuerpo) => {
+    const r = await fetch(ctx.base + url, {
+      method: metodo, redirect: 'manual',
+      headers: { 'content-type': 'application/json', cookie: Object.entries(galletas).map(([k, v]) => `${k}=${v}`).join('; ') },
+      body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo)
+    });
+    const puestas = r.headers.getSetCookie();
+    for (const c of puestas) {
+      const [par] = c.split(';');
+      const [k, ...v] = par.split('=');
+      if (/Expires=Thu, 01 Jan 1970/i.test(c) || /Max-Age=0\b/i.test(c)) delete galletas[k]; else galletas[k] = v.join('=');
+    }
+    return { status: r.status, datos: await r.json().catch(() => ({})), puestas };
+  };
+  return { galletas, get: (u) => pedir('GET', u), post: (u, c) => pedir('POST', u, c ?? {}) };
+}
+
+async function entrar(nav, s, recordar) {
+  assert.equal((await nav.post('/api/publico/mi-cuenta/codigo', { documento: s.dni, contacto: s.celular })).status, 200);
+  return nav.post('/api/publico/mi-cuenta/ingresar', { documento: s.dni, contacto: s.celular, codigo: '123456', recordar });
+}
+
+describe('Mantener mi sesión en este dispositivo', () => {
+  it('con la casilla, el celular vuelve a entrar sin código (aunque la sesión de 2 horas ya no exista)', async () => {
+    const s = await socia();
+    const celular = navegador();
+    const r = await entrar(celular, s, true);
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    const cookie = r.puestas.find(c => c.startsWith('gf_cuenta='));
+    assert.ok(cookie, 'pone la cookie del dispositivo');
+    assert.match(cookie, /HttpOnly/i);
+    assert.match(cookie, /Path=\/api\/publico\/mi-cuenta/);
+    assert.match(cookie, /Max-Age=2592000/);
+
+    // En la base solo queda la huella del token, no el token
+    const token = celular.galletas.gf_cuenta;
+    const [[fila]] = await ctx.pool.query('SELECT token_hash FROM mi_cuenta_dispositivos WHERE documento = ?', [s.dni]);
+    assert.equal(fila.token_hash, crypto.createHash('sha256').update(token).digest('hex'));
+    assert.notEqual(fila.token_hash, token);
+
+    // Días después: sin la sesión, solo con la cookie del dispositivo
+    const despues = navegador({ gf_cuenta: token });
+    const resumen = await despues.get('/api/publico/mi-cuenta');
+    assert.equal(resumen.status, 200, JSON.stringify(resumen.datos));
+    assert.equal(resumen.datos.id, s.id);
+    assert.equal((await despues.get('/api/publico/mi-cuenta/progreso')).status, 200, 'también sirve para el resto de Mi cuenta');
+  });
+
+  it('sin la casilla no se recuerda el dispositivo', async () => {
+    const s = await socia();
+    const r = await entrar(navegador(), s, false);
+    assert.equal(r.status, 200);
+    assert.ok(!r.puestas.some(c => c.startsWith('gf_cuenta=')));
+  });
+
+  it('"Salir" lo olvida: la cookie deja de servir', async () => {
+    const s = await socia();
+    const celular = navegador();
+    await entrar(celular, s, true);
+    const token = celular.galletas.gf_cuenta;
+    assert.equal((await celular.post('/api/publico/mi-cuenta/salir')).status, 200);
+    const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) AS n FROM mi_cuenta_dispositivos WHERE documento = ?', [s.dni]);
+    assert.equal(n, 0);
+    assert.equal((await navegador({ gf_cuenta: token }).get('/api/publico/mi-cuenta')).status, 401);
+  });
+
+  it('si cambian su correo y celular en recepción (o la dan de baja), el dispositivo ya no entra', async () => {
+    const s = await socia();
+    const celular = navegador();
+    await entrar(celular, s, true);
+    const token = celular.galletas.gf_cuenta;
+    await ctx.pool.query("UPDATE clientes SET correo = ?, telefono = NULL WHERE id = ?", [`otro.${s.dni}@prueba.com`, s.id]);
+    assert.equal((await navegador({ gf_cuenta: token }).get('/api/publico/mi-cuenta')).status, 401);
+    const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) AS n FROM mi_cuenta_dispositivos WHERE documento = ?', [s.dni]);
+    assert.equal(n, 0, 'el token inválido se borra');
+  });
+
+  it('un token vencido o inventado no sirve', async () => {
+    const s = await socia();
+    const celular = navegador();
+    await entrar(celular, s, true);
+    await ctx.pool.query('UPDATE mi_cuenta_dispositivos SET vence_en = NOW() - INTERVAL 1 DAY WHERE documento = ?', [s.dni]);
+    assert.equal((await navegador({ gf_cuenta: celular.galletas.gf_cuenta }).get('/api/publico/mi-cuenta')).status, 401);
+    assert.equal((await navegador({ gf_cuenta: 'x'.repeat(43) }).get('/api/publico/mi-cuenta')).status, 401);
+  });
+});
+
+describe('App de las clientas (/app)', () => {
+  it('abre Mi cuenta en modo app con su manifiesto y service worker', async () => {
+    const r = await fetch(ctx.base + '/app', { redirect: 'manual' });
+    assert.equal(r.status, 302);
+    const html = await (await fetch(ctx.base + '/app/')).text();
+    assert.match(html, /<html lang="es" class="modo-app">/);
+    assert.match(html, /<base href="\/paginaweb\/pages\/">/);
+    assert.match(html, /rel="manifest" href="\/app\/manifest.webmanifest"/);
+    assert.match(html, /id="mcRecordar"/);
+
+    const m = await (await fetch(ctx.base + '/app/manifest.webmanifest')).json();
+    assert.equal(m.start_url, '/app/');
+    assert.equal(m.display, 'standalone');
+    assert.ok(m.icons.some(i => i.sizes === '512x512'));
+    const sw = await fetch(ctx.base + '/app/sw.js');
+    assert.match(sw.headers.get('content-type'), /javascript/);
+  });
+
+  it('assetlinks.json para el APK (vacío hasta configurar el paquete y la huella del certificado)', async () => {
+    const antes = { p: process.env.APK_PAQUETE, h: process.env.APK_SHA256 };
+    try {
+      delete process.env.APK_PAQUETE; delete process.env.APK_SHA256;
+      assert.deepEqual(await (await fetch(ctx.base + '/.well-known/assetlinks.json')).json(), []);
+      process.env.APK_PAQUETE = 'pe.girlfit.app'; process.env.APK_SHA256 = 'AA:BB:CC';
+      const [d] = await (await fetch(ctx.base + '/.well-known/assetlinks.json')).json();
+      assert.equal(d.target.package_name, 'pe.girlfit.app');
+      assert.deepEqual(d.target.sha256_cert_fingerprints, ['AA:BB:CC']);
+    } finally {
+      if (antes.p === undefined) delete process.env.APK_PAQUETE; else process.env.APK_PAQUETE = antes.p;
+      if (antes.h === undefined) delete process.env.APK_SHA256; else process.env.APK_SHA256 = antes.h;
+    }
+  });
+});

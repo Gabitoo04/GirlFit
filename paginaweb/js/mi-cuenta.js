@@ -1,9 +1,17 @@
 // =============================================
 // GIRL FIT - Mi cuenta (clientas): membresía, rutina, asistencias y pagos
 // =============================================
-// Ingreso: DNI + celular o correo -> código de 6 dígitos al correo -> panel. La sesión dura 2 horas.
+// Ingreso: DNI + celular o correo -> código de 6 dígitos al correo -> panel. La sesión dura 2 horas, o 30 días
+// si marca "Mantener mi sesión en este dispositivo" (marcado por defecto en la app de las clientas, /app).
 // Un apoderado entra con SU documento y ve a los menores a su cargo (y su propia cuenta, si también es socia).
 (function () {
+  // App de las clientas (/app): en el celular conviene quedar dentro; el service worker muestra "Sin conexión"
+  const MODO_APP = document.documentElement.classList.contains('modo-app');
+  if (MODO_APP) {
+    const recordar = document.getElementById('mcRecordar');
+    if (recordar) recordar.checked = true;
+    if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch(() => {});
+  }
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fecha = (f) => (f ? String(f).slice(0, 10).split('-').reverse().join('/') : '-');
@@ -48,7 +56,7 @@
     const boton = $('mcEntrar');
     ocupado(boton, true, 'Entrando…');
     try {
-      pintar(await api('/api/publico/mi-cuenta/ingresar', { documento: dniActual, contacto: contactoActual, codigo: $('mcCodigo').value }));
+      pintar(await api('/api/publico/mi-cuenta/ingresar', { documento: dniActual, contacto: contactoActual, codigo: $('mcCodigo').value, recordar: $('mcRecordar').checked }));
     } catch (err) {
       mensaje('mcMensaje2', err.message);
     } finally { ocupado(boton, false, 'Entrar'); }

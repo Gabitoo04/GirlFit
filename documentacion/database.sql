@@ -856,6 +856,28 @@ CREATE TABLE `dni_verificados` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `mi_cuenta_dispositivos`
+--
+
+DROP TABLE IF EXISTS `mi_cuenta_dispositivos`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `mi_cuenta_dispositivos` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `token_hash` char(64) NOT NULL,
+  `documento` varchar(20) NOT NULL,
+  `contacto` varchar(150) NOT NULL,
+  `agente` varchar(200) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  `usado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  `vence_en` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_mi_cuenta_token` (`token_hash`),
+  KEY `idx_mi_cuenta_documento` (`documento`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `ventas`
 --
 
