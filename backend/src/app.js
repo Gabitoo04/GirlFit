@@ -158,6 +158,11 @@ app.get('/app', (req, res) => {
 <link rel="apple-touch-icon" href="/img/app/girlfit-192.png">`);
   res.set('Cache-Control', 'no-cache').type('html').send(html);
 });
+// Íconos y manifiesto de la app: públicos, se pueden mostrar desde otros sitios (PWABuilder, tiendas de apps)
+app.use(['/img/app', '/app/manifest.webmanifest'], (req, res, next) => {
+  res.set({ 'Cross-Origin-Resource-Policy': 'cross-origin', 'Access-Control-Allow-Origin': '*' });
+  next();
+});
 app.get('/app/manifest.webmanifest', (req, res) => res.type('application/manifest+json').sendFile(path.join(APP_CLIENTAS, 'manifest.webmanifest')));
 app.get('/app/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('application/javascript').sendFile(path.join(APP_CLIENTAS, 'sw.js')); });
 // APK (Trusted Web Activity): Android comprueba que la app y la web son del mismo dueño. APK_PAQUETE y
