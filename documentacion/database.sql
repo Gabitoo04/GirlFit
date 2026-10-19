@@ -878,6 +878,34 @@ CREATE TABLE `mi_cuenta_dispositivos` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `equipos_autorizados`
+--
+
+DROP TABLE IF EXISTS `equipos_autorizados`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `equipos_autorizados` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(80) NOT NULL,
+  `estado` enum('Pendiente','Activo','Revocado') NOT NULL DEFAULT 'Pendiente',
+  `codigo_hash` char(64) DEFAULT NULL,
+  `codigo_vence` datetime DEFAULT NULL,
+  `token_hash` char(64) DEFAULT NULL,
+  `creado_por` int(11) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  `activado_en` datetime DEFAULT NULL,
+  `usado_en` datetime DEFAULT NULL,
+  `ip` varchar(45) DEFAULT NULL,
+  `agente` varchar(200) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_equipos_token` (`token_hash`),
+  KEY `idx_equipos_codigo` (`codigo_hash`),
+  KEY `fk_equipos_usuario` (`creado_por`),
+  CONSTRAINT `fk_equipos_usuario` FOREIGN KEY (`creado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `ventas`
 --
 

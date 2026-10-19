@@ -100,6 +100,8 @@ const sessionMiddleware = session({
   }
 });
 app.use(sessionMiddleware);
+// El panel del personal solo en la laptop del gimnasio o en equipos autorizados (la web y Mi cuenta son públicas)
+require('./middlewares/equiposAutorizados').instalar(app);
 app.set('sessionMiddleware', sessionMiddleware); // El WebSocket de asistencia facial usa la misma sesión
 
 // URL fija (pedido del docente): la barra del navegador muestra siempre /dashboard en el sistema y /web en la
@@ -252,6 +254,7 @@ app.use('/api', require('./routes/sitioRoutes')); // /api/sedes y /api/entrenado
 const webauthnClientesRoutes = require('./routes/webauthnClientesRoutes');
 app.use('/api/webauthn/clientes', webauthnClientesRoutes);
 app.use('/api/usuarios', requireOpcion('usuarios'), usuarioRoutes);
+app.use('/api/equipos', requireOpcion('configuracion'), require('./routes/equiposRoutes'));
 app.use('/api/mi-perfil', require('./routes/miPerfilRoutes')); // cualquier trabajador con sesión
 app.use('/api/personal/asistencias', requireOpcion('usuarios'), require('./routes/asistenciaPersonalRoutes'));
 app.use('/api/perfiles', perfilesRoutes);

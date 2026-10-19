@@ -186,6 +186,9 @@ function iniciarSocketAsistencia(io, sessionMiddleware) {
 
   // Solo staff con sesión y con el módulo "Asistencia Facial LIVE"
   ns.use(async (socket, next) => {
+    // Solo en la laptop del gimnasio o en un equipo autorizado (como el resto del panel)
+    try { if (!(await require('../services/equiposService').permitido(socket.request))) return next(new Error('Este equipo no está autorizado para el panel.')); }
+    catch (e) { return next(new Error('Error verificando el equipo')); }
     const s = socket.request.session;
     if (!s || !s.userId) return next(new Error('No autorizado. Inicia sesión.'));
     if (s.userPerfil === 'Admin') return next();
