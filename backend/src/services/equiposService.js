@@ -87,4 +87,12 @@ async function revocar(id) {
   return e;
 }
 
-module.exports = { esLocal, equipoDe, permitido, generarCodigo, vincular, listar, revocar, COOKIE };
+// Quitar el equipo de la lista (si estaba autorizado, deja de estarlo al instante)
+async function eliminar(id) {
+  const [[e]] = await pool.query('SELECT id, nombre FROM equipos_autorizados WHERE id = ?', [id]);
+  if (!e) throw new AppError('Equipo no encontrado', 404);
+  await pool.query('DELETE FROM equipos_autorizados WHERE id = ?', [id]);
+  return e;
+}
+
+module.exports = { esLocal, equipoDe, permitido, generarCodigo, vincular, listar, revocar, eliminar, COOKIE };

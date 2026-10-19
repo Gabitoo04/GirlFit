@@ -29,7 +29,8 @@
           <td>${escaparHTML(e.activado || '—')}</td>
           <td>${escaparHTML(e.usado || '—')}</td>
           <td>${escaparHTML(e.creado_por || '—')}</td>
-          <td class="text-end">${e.estado !== 'Revocado' ? `<button class="btn btn-sm btn-outline-danger" data-eq-revocar="${e.id}" data-eq-nombre="${escaparHTML(e.nombre)}"><i class="fas fa-ban me-1"></i>${e.estado === 'Activo' ? 'Revocar' : 'Anular'}</button>` : ''}</td>
+          <td class="text-end text-nowrap">${e.estado !== 'Revocado' ? `<button class="btn btn-sm btn-outline-warning" data-eq-revocar="${e.id}" data-eq-nombre="${escaparHTML(e.nombre)}" title="Quitar el acceso (queda en la lista)"><i class="fas fa-ban me-1"></i>${e.estado === 'Activo' ? 'Revocar' : 'Anular'}</button>` : ''}
+            <button class="btn btn-sm btn-outline-danger" data-eq-eliminar="${e.id}" data-eq-nombre="${escaparHTML(e.nombre)}" title="Eliminar de la lista"><i class="fas fa-trash"></i></button></td>
         </tr>`).join('') : '<tr><td colspan="6" class="text-muted text-center">Aún no hay equipos autorizados. Esta laptop siempre tiene acceso.</td></tr>';
     } catch (e) {
       tabla.innerHTML = `<tr><td colspan="6" class="text-danger text-center">${escaparHTML(e.message)}</td></tr>`;
@@ -54,12 +55,23 @@
       title: 'Código de autorización',
       html: `<div style="font-size:2.2rem;font-weight:800;letter-spacing:.15em;color:#8A2F57;margin:.5rem 0">${escaparHTML(c.codigo)}</div>
         <p class="mb-1">Para <b>${escaparHTML(c.nombre)}</b>. Sirve <b>una sola vez</b> y vence en ${c.vence_minutos} minutos.</p>
-        <p class="small text-muted mb-0">En ese equipo abre la dirección del sistema y escribe el código cuando diga "Este equipo no está autorizado" (también en <b>/equipo</b>). Quedará autorizado.</p>`,
+        <p class="small text-muted mb-0"><b>Escríbelo en ese equipo</b> (no en esta laptop): abre allí la dirección del sistema y, cuando diga "Este equipo no está autorizado", escribe el código. Queda autorizado el equipo donde se escribe.</p>`,
       confirmButtonText: 'Listo'
     });
   });
 
   tabla.addEventListener('click', async (e) => {
+    const borrar = e.target.closest('[data-eq-eliminar]');
+    if (borrar) {
+      const ok = await Swal.fire({ title: '¿Eliminar este equipo?', html: `<b>${escaparHTML(borrar.dataset.eqNombre)}</b> se quita de la lista y, si estaba autorizado, ya no podrá abrir el panel.`, icon: 'warning',
+        showCancelButton: true, confirmButtonText: 'Sí, eliminar', cancelButtonText: 'Cancelar', confirmButtonColor: '#dc3545' });
+      if (!ok.isConfirmed) return;
+      const res = await fetch(`/api/equipos/${borrar.dataset.eqEliminar}/eliminar`, { method: 'DELETE' });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) return Swal.fire('No se pudo', d.error || 'Intenta de nuevo', 'error');
+      showToast('Equipo eliminado', 'success');
+      return cargar();
+    }
     const b = e.target.closest('[data-eq-revocar]');
     if (!b) return;
     const ok = await Swal.fire({ title: '¿Quitar la autorización?', html: `<b>${escaparHTML(b.dataset.eqNombre)}</b> ya no podrá abrir el panel.`, icon: 'warning',

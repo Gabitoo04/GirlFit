@@ -25,4 +25,10 @@ router.delete('/:id', json(async (req) => {
   return { ok: true };
 }));
 
+router.delete('/:id/eliminar', json(async (req) => {
+  const e = await equipos.eliminar(Number(req.params.id) || 0);
+  await registro(req, 'ELIMINACION', `Eliminó de la lista el equipo "${e.nombre}"`, e.id);
+  return { ok: true };
+}));
+
 module.exports = router;

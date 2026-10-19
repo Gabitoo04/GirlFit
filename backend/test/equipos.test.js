@@ -78,6 +78,17 @@ describe('Equipos autorizados para el panel', () => {
     assert.equal((await tablet.get('/login')).status, 403, 'revocado: se bloquea al instante');
   });
 
+  it('eliminar un equipo lo quita de la lista y, si estaba autorizado, lo bloquea', async () => {
+    const r = await admin.post('/api/equipos', { nombre: 'Celular para eliminar' });
+    const cel = deFuera();
+    await cel.post('/equipo', { form: { codigo: r.datos.codigo } });
+    assert.equal((await cel.get('/login')).status, 200);
+    assert.equal((await admin.del(`/api/equipos/${r.datos.id}/eliminar`)).status, 200);
+    assert.equal((await cel.get('/login')).status, 403);
+    assert.ok(!(await admin.get('/api/equipos')).datos.equipos.some(x => x.id === r.datos.id), 'ya no aparece en la lista');
+    assert.equal((await admin.del(`/api/equipos/${r.datos.id}/eliminar`)).status, 404);
+  });
+
   it('un código vencido no sirve y los códigos inventados se rechazan', async () => {
     const r = await admin.post('/api/equipos', { nombre: 'Celular viejo' });
     await ctx.pool.query('UPDATE equipos_autorizados SET codigo_vence = NOW() - INTERVAL 1 MINUTE WHERE id = ?', [r.datos.id]);
