@@ -21,6 +21,8 @@
   const REGLAS = {
     dni: [/^\d{8}$/, 'El DNI debe tener 8 dígitos.'],
     nombre: [/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{2,149}$/, 'Escribe tu nombre completo (solo letras).'],
+    nombres: [/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{1,74}$/, 'Escribe tus nombres (solo letras).'],
+    apellidos: [/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{1,74}$/, 'Escribe tus apellidos (solo letras).'],
     celular: [/^9\d{8}$/, 'El celular debe tener 9 dígitos y empezar con 9.'],
     correo: [/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/, 'Correo no válido (ejemplo: nombre@gmail.com).']
   };
@@ -32,6 +34,8 @@
     return null;
   }
   const campo = (id, etiqueta, extra = '') => `<label class="form-label small mb-1 mt-2" for="${id}">${etiqueta}</label><input id="${id}" class="form-control" autocomplete="off" ${extra}>`;
+  // Nombres y apellidos en dos campos, lado a lado
+  const camposNombre = () => `<div class="row g-2"><div class="col-6">${campo('w_nombres', 'Nombres', 'maxlength="75"')}</div><div class="col-6">${campo('w_apellidos', 'Apellidos', 'maxlength="75"')}</div></div>`;
   const val = (id) => (document.getElementById(id) || {}).value ? document.getElementById(id).value.trim() : '';
   const soloDigitos = (ids) => ids.forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => { el.value = el.value.replace(/\D/g, ''); }); });
 
@@ -115,7 +119,7 @@
       html: `<div class="text-start">
           <div class="mb-2"><b>${escaparHTML(plan.nombre)}</b> · ${soles(plan.precio)}</div>
           ${campo('w_dni', 'DNI', 'inputmode="numeric" maxlength="8"')}
-          ${campo('w_nombre', 'Nombre completo', 'maxlength="150"')}
+          ${camposNombre()}
           ${campo('w_cel', 'Celular', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}
           ${campo('w_correo', 'Correo (te enviamos la confirmación)', 'type="email" maxlength="150"')}
           ${campo('w_nac', 'Fecha de nacimiento', 'type="date"')}
@@ -126,8 +130,9 @@
       showCancelButton: true, confirmButtonText: 'Continuar al pago', cancelButtonText: 'Cancelar', focusConfirm: false,
       didOpen: () => soloDigitos(['w_dni', 'w_cel']),
       preConfirm: () => {
-        const d = { documento: val('w_dni'), nombre: val('w_nombre'), telefono: val('w_cel'), correo: val('w_correo'), fecha_nacimiento: val('w_nac') };
-        const error = revisar({ dni: d.documento, nombre: d.nombre, celular: d.telefono, correo: d.correo });
+        const d = { documento: val('w_dni'), nombres: val('w_nombres'), apellidos: val('w_apellidos'), telefono: val('w_cel'), correo: val('w_correo'), fecha_nacimiento: val('w_nac') };
+        d.nombre = `${d.nombres} ${d.apellidos}`.trim();
+        const error = revisar({ dni: d.documento, nombres: d.nombres, apellidos: d.apellidos, celular: d.telefono, correo: d.correo });
         if (error) return Swal.showValidationMessage(error);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(d.fecha_nacimiento)) return Swal.showValidationMessage('Indica tu fecha de nacimiento.');
         const [a, m, dd] = d.fecha_nacimiento.split('-').map(Number), h = new Date();
@@ -298,15 +303,16 @@
       html: `<div class="text-start">
           <div class="small text-muted mb-1">Si ya eres socia, usa el mismo celular o correo que diste en el gimnasio.</div>
           ${campo('w_dni', 'DNI', 'inputmode="numeric" maxlength="8"')}
-          ${campo('w_nombre', 'Nombre completo', 'maxlength="150"')}
+          ${camposNombre()}
           ${campo('w_cel', 'Celular (te avisamos cuando esté listo)', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}
           ${campo('w_correo', 'Correo', 'type="email" maxlength="150"')}
         </div>`,
       showCancelButton: true, confirmButtonText: `Pagar ${soles(total)}`, cancelButtonText: 'Volver', focusConfirm: false,
       didOpen: () => soloDigitos(['w_dni', 'w_cel']),
       preConfirm: () => {
-        const d = { documento: val('w_dni'), nombre: val('w_nombre'), telefono: val('w_cel'), correo: val('w_correo') };
-        const error = revisar({ dni: d.documento, nombre: d.nombre, celular: d.telefono, correo: d.correo });
+        const d = { documento: val('w_dni'), nombres: val('w_nombres'), apellidos: val('w_apellidos'), telefono: val('w_cel'), correo: val('w_correo') };
+        d.nombre = `${d.nombres} ${d.apellidos}`.trim();
+        const error = revisar({ dni: d.documento, nombres: d.nombres, apellidos: d.apellidos, celular: d.telefono, correo: d.correo });
         return error ? Swal.showValidationMessage(error) : d;
       }
     });

@@ -72,7 +72,7 @@
     fetch('/api/publico/reclamaciones', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        tipo: tipo.value, nombre: $('r_nombre').value, documento_tipo: $('r_doc_tipo').value, documento: $('r_documento').value,
+        tipo: tipo.value, nombre: `${$('r_nombres').value.trim()} ${$('r_apellidos').value.trim()}`.trim(), documento_tipo: $('r_doc_tipo').value, documento: $('r_documento').value,
         domicilio: $('r_domicilio').value, telefono: $('r_telefono').value, correo: $('r_correo').value,
         menor: $('r_menor').checked, apoderado: $('r_apoderado').value,
         bien_tipo: $('r_bien').value, monto: $('r_monto').value.trim(), bien_descripcion: $('r_bien_desc').value,

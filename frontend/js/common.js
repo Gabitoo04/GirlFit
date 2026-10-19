@@ -483,12 +483,47 @@ function showToast(message, type) {
 // Validación de campos al escribir (mismas reglas que backend/src/utils/validar.js)
 // Uso: <input data-validar="dni|celular|correo|nombre">. El servidor vuelve a validar siempre.
 // =============================================
+// =============================================
+// NOMBRES Y APELLIDOS EN DOS CAMPOS
+// =============================================
+// <input data-nombre-de="nombre" data-parte="nombres">, <input data-nombre-de="nombre" data-parte="apellidos"> y
+// <input type="hidden" id="nombre">: el oculto lleva siempre el nombre completo (lo leen los formularios).
+const PARTICULAS_APELLIDO = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'san', 'santa', 'mc', 'van', 'von', 'da', 'do', 'dos']);
+// Nombre completo en un campo -> { nombres, apellidos } (las dos últimas palabras son apellidos, con sus partículas)
+function dividirNombre(completo) {
+  const p = String(completo || '').trim().split(/\s+/).filter(Boolean);
+  if (p.length <= 1) return { nombres: p[0] || '', apellidos: '' };
+  if (p.length === 2) return { nombres: p[0], apellidos: p[1] };
+  let i = p.length;
+  for (let apellido = 0; apellido < 2 && i > 1; apellido++) {
+    i--;
+    while (i > 1 && PARTICULAS_APELLIDO.has(p[i - 1].toLowerCase())) i--;
+  }
+  return { nombres: p.slice(0, i).join(' '), apellidos: p.slice(i).join(' ') };
+}
+function parteNombre(id, parte) { return document.querySelector(`[data-nombre-de="${id}"][data-parte="${parte}"]`); }
+function unirNombre(id) {
+  const n = parteNombre(id, 'nombres'), a = parteNombre(id, 'apellidos'), oculto = document.getElementById(id);
+  if (n && a && oculto) oculto.value = [n.value.trim(), a.value.trim()].filter(Boolean).join(' ');
+}
+function ponerNombre(id, nombres, apellidos) {
+  const n = parteNombre(id, 'nombres'), a = parteNombre(id, 'apellidos');
+  if (n) n.value = nombres || '';
+  if (a) a.value = apellidos || '';
+  unirNombre(id);
+}
+document.addEventListener('input', (e) => {
+  const el = e.target.closest && e.target.closest('[data-nombre-de]');
+  if (el) unirNombre(el.dataset.nombreDe);
+});
+
 const Validar = {
   reglas: {
     dni: { filtro: /\D/g, max: 8, ok: (v) => /^\d{8}$/.test(v), msg: 'El DNI debe tener exactamente 8 dígitos.' },
     celular: { filtro: /\D/g, max: 9, ok: (v) => /^9\d{8}$/.test(v), msg: 'El celular debe tener 9 dígitos y empezar con 9.' },
     correo: { max: 150, ok: (v) => /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(v), msg: 'Correo no válido (ejemplo: nombre@gmail.com).' },
-    nombre: { filtro: /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]/g, max: 150, ok: (v) => v.trim().length >= 3 && /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(v), msg: 'Escribe el nombre completo (solo letras).' }
+    nombre: { filtro: /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]/g, max: 150, ok: (v) => v.trim().length >= 3 && /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(v), msg: 'Escribe el nombre completo (solo letras).' },
+    parteNombre: { filtro: /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]/g, max: 75, ok: (v) => v.trim().length >= 2 && /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(v), msg: 'Solo letras (mínimo 2).' }
   },
   revisar(input, mostrar) {
     const regla = Validar.reglas[input.dataset.validar];

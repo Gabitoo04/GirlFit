@@ -5,6 +5,8 @@ const Cliente = sequelize.define('Cliente', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   documento: { type: DataTypes.STRING(20), unique: true },
   nombre: { type: DataTypes.STRING(150), allowNull: false },
+  nombres: { type: DataTypes.STRING(100) },
+  apellidos: { type: DataTypes.STRING(100) },
   telefono: { type: DataTypes.STRING(20) },
   correo: { type: DataTypes.STRING(150), unique: true },
   correo_verificado: { type: DataTypes.BOOLEAN, defaultValue: false },

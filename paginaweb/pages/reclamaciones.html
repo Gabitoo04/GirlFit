@@ -58,7 +58,8 @@
     <form id="formReclamo" class="reclamo-form" novalidate>
       <h2>1. Tus datos</h2>
       <div class="row g-3">
-        <div class="col-md-6"><label class="form-label" for="r_nombre">Nombre completo</label><input class="form-control" id="r_nombre" required maxlength="150" autocomplete="name"></div>
+        <div class="col-md-3"><label class="form-label" for="r_nombres">Nombres</label><input class="form-control" id="r_nombres" required maxlength="75" autocomplete="given-name"></div>
+        <div class="col-md-3"><label class="form-label" for="r_apellidos">Apellidos</label><input class="form-control" id="r_apellidos" required maxlength="75" autocomplete="family-name"></div>
         <div class="col-4 col-md-2"><label class="form-label" for="r_doc_tipo">Documento</label><select class="form-select" id="r_doc_tipo"><option>DNI</option><option value="CE">C.E.</option><option>Pasaporte</option></select></div>
         <div class="col-8 col-md-4"><label class="form-label" for="r_documento">Número</label><input class="form-control" id="r_documento" required maxlength="8" inputmode="numeric" data-solo="digitos"></div>
         <div class="col-md-6"><label class="form-label" for="r_domicilio">Domicilio</label><input class="form-control" id="r_domicilio" required maxlength="255" autocomplete="street-address"></div>
@@ -144,6 +145,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
 <script src="../js/script.js?v=20261016b"></script>
-<script src="../js/legal.js?v=20261014b"></script>
+<script src="../js/legal.js?v=20261019"></script>
 </body>
 </html>

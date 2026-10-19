@@ -24,6 +24,8 @@ class InscripcionService {
     const oficial = await require('./consultaDniService').datosOficiales(data.documento);
     if (oficial) {
       data.nombre = oficial.nombre_completo;
+      data.nombres = oficial.nombres;
+      data.apellidos = [oficial.apellido_paterno, oficial.apellido_materno].filter(Boolean).join(' ');
       if (oficial.fecha_nacimiento) data.fecha_nacimiento = oficial.fecha_nacimiento;
     }
     const nombreVerificado = !!oficial;
@@ -74,6 +76,8 @@ class InscripcionService {
           await clienteExistente.update({
             documento: data.documento,
             nombre: data.nombre,
+            nombres: data.nombres,
+            apellidos: data.apellidos,
             nombre_verificado: nombreVerificado,
             telefono: data.telefono,
             correo: data.correo,
@@ -96,6 +100,8 @@ class InscripcionService {
         nuevoCliente = await Cliente.create({
           documento: data.documento,
           nombre: data.nombre,
+          nombres: data.nombres,
+          apellidos: data.apellidos,
           nombre_verificado: nombreVerificado,
           telefono: data.telefono,
           correo: data.correo,

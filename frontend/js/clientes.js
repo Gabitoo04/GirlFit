@@ -126,15 +126,17 @@ function editarCliente(id) {
     document.getElementById('formCliente').reset();
     document.getElementById('cliente_id').value = cliente.id;
     document.getElementById('documento').value = cliente.documento || '';
-    document.getElementById('nombre').value = cliente.nombre;
+    // Nombres y apellidos (los antiguos, guardados en un solo campo, se separan solos)
+    const partes = cliente.nombres ? { nombres: cliente.nombres, apellidos: cliente.apellidos || '' } : dividirNombre(cliente.nombre);
+    ponerNombre('nombre', partes.nombres, partes.apellidos);
     // Nombre validado con RENIEC: no se edita (solo cambiando el DNI); el servidor también lo impide
-    const nombreInput = document.getElementById('nombre');
+    const campos = [document.getElementById('nombres'), document.getElementById('apellidos')];
     const marca = document.getElementById('nombre_reniec');
     const bloquear = () => {
         const mismoDni = document.getElementById('documento').value.trim() === (cliente.documento || '');
         const fijo = !!cliente.nombre_verificado && mismoDni;
-        nombreInput.readOnly = fijo;
-        if (fijo) nombreInput.value = cliente.nombre;
+        campos.forEach(el => { el.readOnly = fijo; });
+        if (fijo) ponerNombre('nombre', partes.nombres, partes.apellidos);
         marca.innerHTML = fijo ? '<i class="fas fa-lock me-1"></i>Validado con RENIEC: solo cambia si cambias el DNI' : '';
     };
     document.getElementById('documento').oninput = bloquear;
@@ -154,6 +156,8 @@ async function guardarCliente(e) {
     const datos = {
         documento: document.getElementById('documento').value,
         nombre: document.getElementById('nombre').value,
+        nombres: document.getElementById('nombres').value.trim(),
+        apellidos: document.getElementById('apellidos').value.trim(),
         telefono: document.getElementById('telefono').value,
         correo: document.getElementById('correo').value,
         direccion: document.getElementById('direccion').value
@@ -455,8 +459,10 @@ window.gestionarApoderado = async function(id) {
     const r = await Swal.fire({
         title: 'Apoderado de ' + escaparHTML(c.nombre.split(' ')[0]),
         html: `<div class="text-start small">
-            <label class="form-label fw-bold mb-1" for="ap_nombre">Nombre completo del padre, madre o tutor</label>
-            <input id="ap_nombre" class="form-control form-control-sm mb-2" maxlength="150" value="${v(c.apoderado_nombre)}">
+            <div class="row g-2 mb-2">
+              <div class="col-6"><label class="form-label fw-bold mb-1" for="ap_nombres">Nombres del padre, madre o tutor</label><input id="ap_nombres" class="form-control form-control-sm" maxlength="75" value="${v(dividirNombre(c.apoderado_nombre).nombres)}"></div>
+              <div class="col-6"><label class="form-label fw-bold mb-1" for="ap_apellidos">Apellidos</label><input id="ap_apellidos" class="form-control form-control-sm" maxlength="75" value="${v(dividirNombre(c.apoderado_nombre).apellidos)}"></div>
+            </div>
             <div class="row g-2 mb-2">
               <div class="col-6"><label class="form-label fw-bold mb-1" for="ap_doc">DNI / CE</label><input id="ap_doc" class="form-control form-control-sm" maxlength="12" data-solo="documento" value="${v(c.apoderado_documento)}"></div>
               <div class="col-6"><label class="form-label fw-bold mb-1" for="ap_par">Parentesco</label><select id="ap_par" class="form-select form-select-sm">${['Madre', 'Padre', 'Tutor legal'].map(p => `<option${c.apoderado_parentesco === p ? ' selected' : ''}>${p}</option>`).join('')}</select></div>
@@ -472,7 +478,7 @@ window.gestionarApoderado = async function(id) {
         showCancelButton: true, confirmButtonText: 'Guardar', cancelButtonText: 'Cancelar', focusConfirm: false,
         preConfirm: async () => {
             const cuerpo = {
-                apoderado_nombre: document.getElementById('ap_nombre').value.trim(),
+                apoderado_nombre: [document.getElementById('ap_nombres').value.trim(), document.getElementById('ap_apellidos').value.trim()].filter(Boolean).join(' '),
                 apoderado_documento: document.getElementById('ap_doc').value.trim(),
                 apoderado_parentesco: document.getElementById('ap_par').value,
                 apoderado_correo: document.getElementById('ap_correo').value.trim(),
@@ -541,7 +547,8 @@ window.gestionarConsentimiento = async function(id) {
             <small id="cs_edad" class="text-muted d-block mb-2"></small>
             <div id="cs_apoderado" class="d-none border rounded p-2 mb-2">
               <div class="alert alert-warning py-1 small mb-2">${escaparHTML(texto.texto_menor)}</div>
-              <input id="cs_ap_nombre" class="form-control form-control-sm mb-1" placeholder="Nombre completo del padre, madre o tutor" maxlength="150">
+              <div class="row g-1 mb-1"><div class="col-6"><input id="cs_ap_nombres" class="form-control form-control-sm" placeholder="Nombres del padre, madre o tutor" maxlength="75"></div>
+                <div class="col-6"><input id="cs_ap_apellidos" class="form-control form-control-sm" placeholder="Apellidos" maxlength="75"></div></div>
               <div class="row g-1"><div class="col-6"><input id="cs_ap_doc" class="form-control form-control-sm" placeholder="DNI / CE del apoderado" maxlength="12" data-solo="documento"></div>
               <div class="col-6"><select id="cs_ap_par" class="form-select form-select-sm"><option value="">Parentesco...</option>${texto.parentescos.map(p => `<option>${escaparHTML(p)}</option>`).join('')}</select></div></div>
             </div>
@@ -561,7 +568,7 @@ window.gestionarConsentimiento = async function(id) {
             const cuerpo = {
                 acepta: document.getElementById('cs_acepta').checked,
                 fecha_nacimiento: document.getElementById('cs_nacimiento').value,
-                apoderado_nombre: document.getElementById('cs_ap_nombre').value.trim(),
+                apoderado_nombre: [document.getElementById('cs_ap_nombres').value.trim(), document.getElementById('cs_ap_apellidos').value.trim()].filter(Boolean).join(' '),
                 apoderado_documento: document.getElementById('cs_ap_doc').value.trim(),
                 apoderado_parentesco: document.getElementById('cs_ap_par').value
             };

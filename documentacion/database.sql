@@ -140,6 +140,8 @@ CREATE TABLE `clientes` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `documento` varchar(20) DEFAULT NULL,
   `nombre` varchar(150) NOT NULL,
+  `nombres` varchar(100) DEFAULT NULL,
+  `apellidos` varchar(100) DEFAULT NULL,
   `telefono` varchar(20) DEFAULT NULL,
   `correo` varchar(150) DEFAULT NULL,
   `correo_verificado` tinyint(1) NOT NULL DEFAULT 0,

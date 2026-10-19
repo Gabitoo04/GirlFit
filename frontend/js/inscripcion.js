@@ -39,16 +39,18 @@ document.addEventListener('DOMContentLoaded', () => {
 // El nombre (y la fecha de nacimiento, si el servicio la trae) vienen de RENIEC y quedan bloqueados: el servidor
 // también usa los datos oficiales al guardar. Si se cambia el DNI, se liberan para escribirlos de nuevo.
 function liberarDatosDni() {
-    ['nombre', 'fecha_nacimiento'].forEach(id => {
+    ['nombres', 'apellidos', 'fecha_nacimiento'].forEach(id => {
         const el = document.getElementById(id);
         if (el && el.dataset.reniec) { el.value = ''; el.readOnly = false; delete el.dataset.reniec; el.dispatchEvent(new Event('change')); }
     });
+    unirNombre('nombre');
     const marca = document.getElementById('nombre_reniec');
     if (marca) marca.innerHTML = '';
 }
 
 async function buscarDni(dni) {
-    const nombreInput = document.getElementById('nombre');
+    const nombreInput = document.getElementById('nombres');
+    const apellidosInput = document.getElementById('apellidos');
     const fechaInput = document.getElementById('fecha_nacimiento');
     const marca = document.getElementById('nombre_reniec');
     if (!nombreInput) return;
@@ -59,10 +61,8 @@ async function buscarDni(dni) {
         const data = await res.json().catch(() => ({}));
         if (document.getElementById('documento').value.trim() !== dni) return; // cambiaron el DNI mientras tanto
         if (res.ok && data.nombre_completo) {
-            nombreInput.value = data.nombre_completo;
-            nombreInput.readOnly = true;
-            nombreInput.dataset.reniec = '1';
-            nombreInput.classList.remove('is-invalid');
+            ponerNombre('nombre', data.nombres, [data.apellido_paterno, data.apellido_materno].filter(Boolean).join(' '));
+            [nombreInput, apellidosInput].forEach(el => { el.readOnly = true; el.dataset.reniec = '1'; el.classList.remove('is-invalid'); });
             if (fechaInput && data.fecha_nacimiento) {
                 fechaInput.value = data.fecha_nacimiento;
                 fechaInput.readOnly = true;
@@ -427,6 +427,8 @@ async function procesarInscripcion(e) {
     const datosRegistro = {
         documento: document.getElementById('documento').value.trim(),
         nombre: document.getElementById('nombre').value.trim(),
+        nombres: document.getElementById('nombres').value.trim(),
+        apellidos: document.getElementById('apellidos').value.trim(),
         telefono: document.getElementById('telefono').value.trim(),
         correo: document.getElementById('correo').value.trim(),
         direccion: document.getElementById('direccion').value.trim(),
