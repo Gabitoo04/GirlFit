@@ -258,12 +258,12 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     await page.evaluate(() => Swal.close()); await nav.esperar(300);
 
     const dni = String(78800000 + Math.floor(Math.random() * 99999));
-    await page.type('#apoderado_nombre', 'Elena Prueba Mamani'); await page.type('#apoderado_documento', '41567899');
+    await page.type('#apoderado_nombres', 'Elena'); await page.type('#apoderado_apellidos', 'Prueba Mamani'); await page.type('#apoderado_documento', '41567899');
     await page.select('#apoderado_parentesco', 'Madre');
     await page.type('#apoderado_correo', `elena.${dni}@gmail.com`); await page.type('#apoderado_telefono', '912345678');
     await page.click('#aviso_ingreso_apoderado'); // autoriza el aviso con foto en cada ingreso
     await page.type('#documento', dni); await nav.esperar(1200); await page.evaluate(() => Swal.close()); await nav.esperar(300);
-    await page.$eval('#nombre', x => { x.value = 'Menor Prueba Navegador'; });
+    await page.evaluate(() => ponerNombre('nombre', 'Menor Prueba', 'Navegador Quispe')); // nombres y apellidos (dos campos)
     await page.type('#telefono', '987654321'); await page.type('#correo', `menor.${dni}@gmail.com`); await page.type('#direccion', 'Av. Prueba 1');
     const tipo = await page.$eval('#membresia_tipo', s => [...s.options].find(o => o.value).value);
     await page.select('#membresia_tipo', tipo); await page.select('#metodo_pago', 'Efectivo');
@@ -319,7 +319,7 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       // Turno abierto (lo marcó la cámara): el menú lo muestra y al cerrar sesión pregunta si termina el turno
       const [[yo]] = await e.ctx.pool.query('SELECT id FROM usuarios WHERE correo = ?', [require('../helpers/entorno').CREDENCIALES.recepcion.correo]);
       await e.ctx.pool.query('DELETE FROM asistencias_personal WHERE usuario_id = ?', [yo.id]);
-      await e.ctx.pool.query('INSERT INTO asistencias_personal (usuario_id, entrada) VALUES (?, NOW() - INTERVAL 2 HOUR)', [yo.id]);
+      await e.ctx.pool.query('INSERT INTO asistencias_personal (usuario_id, entrada) VALUES (?, GREATEST(CURDATE(), NOW() - INTERVAL 2 HOUR))', [yo.id]);
       await page.click('.gf-usuario-btn');
       await page.waitForSelector('[data-gf-usuario="turno"]:not([hidden])');
       assert.match(await page.$eval('.gf-usuario-turno', el => el.innerText), /En turno desde las/);

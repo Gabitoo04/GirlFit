@@ -9,6 +9,7 @@
     "pretest": "node test/preparar-bd-prueba.js",
     "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
     "respaldo": "node tools/respaldo-bd.js",
+    "dividir-nombres": "node tools/dividir-nombres.js",
     "demo": "node tools/datos-demo.js",
     "crear-admin": "node tools/crear-admin.js",
     "benchmark-facial": "node tools/benchmark-facial.js",

@@ -11,6 +11,12 @@ const galeria = require('./facial/galeria');
 const consentimiento = require('./consentimientoService');
 const verificacionCorreo = require('./verificacionCorreoService');
 
+// Nombre de RENIEC en el formato de la clienta (nombre completo, nombres y apellidos)
+const nombreOficial = (o) => ({
+  nombre: o.nombre_completo, nombres: o.nombres,
+  apellidos: [o.apellido_paterno, o.apellido_materno].filter(Boolean).join(' '), nombre_verificado: true
+});
+
 const CAMPOS_AUDITADOS = ['documento', 'nombre', 'telefono', 'correo', 'direccion'];
 
 async function buscarActiva(id) {
@@ -48,7 +54,7 @@ class ClienteService {
   async crearCliente(data) {
     const datos = datosClienta(data);
     const oficial = await require('./consultaDniService').datosOficiales(datos.documento); // nombre de RENIEC, si se consultó
-    if (oficial) { datos.nombre = oficial.nombre_completo; datos.nombre_verificado = true; }
+    if (oficial) Object.assign(datos, nombreOficial(oficial));
     const existe = await clienteRepository.findByDocumentoOrCorreo(datos.documento, datos.correo);
     if (existe) {
       // Una clienta eliminada que vuelve: se reutiliza su registro
@@ -73,8 +79,7 @@ class ClienteService {
     }
     const oficial = await require('./consultaDniService').datosOficiales(payload.documento);
     if (oficial) {
-      payload.nombre = oficial.nombre_completo;
-      payload.nombre_verificado = true;
+      Object.assign(payload, nombreOficial(oficial));
     } else if (!(previo.nombre_verificado && previo.documento === payload.documento)) {
       payload.nombre_verificado = false;
     }

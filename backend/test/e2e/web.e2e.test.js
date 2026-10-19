@@ -87,7 +87,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.click('#planesGrid .plan-card button.btn-plan');
     await page.waitForSelector('#w_dni');
     const dni = String(78900000 + Math.floor(Math.random() * 99999));
-    await page.type('#w_dni', dni); await page.type('#w_nombre', 'Socia Navegador'); await page.type('#w_cel', '912345678');
+    await page.type('#w_dni', dni); await page.type('#w_nombres', 'Socia'); await page.type('#w_apellidos', 'Navegador Ríos'); await page.type('#w_cel', '912345678');
     await page.type('#w_correo', `socia.${dni}@gmail.com`);
     await page.$eval('#w_nac', x => { x.value = '1996-04-20'; }); // fecha obligatoria (las menores se inscriben en la sede)
     await page.click('#w_terminos');
@@ -109,9 +109,9 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.click('#productosGrid .btn-agregar'); await nav.esperar(2200);
     await page.click('.btn-carrito-flotante');
     await nav.esperarTitulo(page, /carrito/); await page.click('.swal2-confirm');
-    await page.waitForSelector('#w_nombre');
+    await page.waitForSelector('#w_nombres');
     const dni = String(79000000 + Math.floor(Math.random() * 99999));
-    await page.type('#w_dni', dni); await page.type('#w_nombre', 'Compradora Navegador'); await page.type('#w_cel', '923456789');
+    await page.type('#w_dni', dni); await page.type('#w_nombres', 'Compradora'); await page.type('#w_apellidos', 'Navegador Paz'); await page.type('#w_cel', '923456789');
     await page.type('#w_correo', `compra.${dni}@gmail.com`);
     await page.click('.swal2-confirm');
     await verificarCorreo(page);

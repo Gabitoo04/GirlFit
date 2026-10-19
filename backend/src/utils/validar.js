@@ -83,15 +83,49 @@ function entero(v, { campo = 'El valor', obligatorio = true, min = 0, max = 1000
   return n;
 }
 
+// Separa un nombre completo escrito en un solo campo: en el Perú se usan dos apellidos, así que las dos últimas
+// palabras son los apellidos ("María José Quispe Huamán" -> "María José" / "Quispe Huamán"); con dos palabras, una y
+// una. Los apellidos compuestos llevan sus partículas ("Ventura de la Cruz", "del Águila", "San Martín").
+const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'san', 'santa', 'mc', 'van', 'von', 'da', 'do', 'dos']);
+function dividirNombre(completo) {
+  const p = String(completo || '').trim().split(/\s+/).filter(Boolean);
+  if (p.length <= 1) return { nombres: p[0] || '', apellidos: '' };
+  if (p.length === 2) return { nombres: p[0], apellidos: p[1] };
+  let i = p.length;
+  for (let apellido = 0; apellido < 2 && i > 1; apellido++) {
+    i--;
+    while (i > 1 && PARTICULAS.has(p[i - 1].toLowerCase())) i--;
+  }
+  return { nombres: p.slice(0, i).join(' '), apellidos: p.slice(i).join(' ') };
+}
+
+// Nombres y apellidos (dos campos). También acepta el nombre completo en un solo campo (formularios antiguos).
+function nombresApellidos(data) {
+  if (data.nombres !== undefined || data.apellidos !== undefined) {
+    const nombres = parteNombre(data.nombres, 'Los nombres');
+    const apellidos = parteNombre(data.apellidos, 'Los apellidos');
+    return { nombres, apellidos, nombre: nombrePersona(`${nombres} ${apellidos}`) };
+  }
+  const nombre = nombrePersona(data.nombre);
+  return { ...dividirNombre(nombre), nombre };
+}
+function parteNombre(v, campo) {
+  const n = texto(v);
+  if (!n) throw new AppError(`${campo} son obligatorios.`);
+  if (n.length < 2 || n.length > 75) throw new AppError(`${campo} deben tener entre 2 y 75 caracteres.`);
+  if (!NOMBRE.test(n)) throw new AppError(`${campo} solo pueden tener letras, espacios, apóstrofo o guion.`);
+  return n;
+}
+
 // Datos de una clienta (alta, edición e inscripción). Devuelve solo los campos validados.
 function datosClienta(data, { documentoObligatorio = true } = {}) {
   return {
     documento: dni(data.documento, { campo: 'El DNI', obligatorio: documentoObligatorio }),
-    nombre: nombrePersona(data.nombre),
+    ...nombresApellidos(data),
     telefono: celular(data.telefono, { campo: 'El teléfono' }),
     correo: correo(data.correo),
     direccion: textoLibre(data.direccion, { campo: 'La dirección', max: 255 })
   };
 }
 
-module.exports = { texto, nombrePersona, dni, celular, correo, textoLibre, monto, entero, datosClienta };
+module.exports = { texto, nombrePersona, nombresApellidos, dividirNombre, dni, celular, correo, textoLibre, monto, entero, datosClienta };

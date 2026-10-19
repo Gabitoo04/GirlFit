@@ -113,6 +113,7 @@ async function eliminarUsuario(id) {
 
 window.abrirModalCrear = function() {
   document.getElementById('formUsuario').reset();
+  ponerNombre('nombre', '', '');
   document.getElementById('usuario_id').value = '';
   document.getElementById('pwd-help').style.display = 'none';
   bootstrap.Modal.getOrCreateInstance(document.getElementById('modalUsuario')).show();
@@ -123,7 +124,8 @@ window.editarUsuario = function(id) {
   const u = (window._usuariosData || []).find(x => x.id === id);
   if (!u) return;
   document.getElementById('usuario_id').value = u.id;
-  document.getElementById('nombre').value = u.nombre;
+  const partes = dividirNombre(u.nombre);
+  ponerNombre('nombre', partes.nombres, partes.apellidos);
   document.getElementById('correo').value = u.correo;
   document.getElementById('perfil').value = u.perfil;
   document.getElementById('usuario_dni').value = u.dni || '';
