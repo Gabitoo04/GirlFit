@@ -26,20 +26,27 @@ async function crear({ tipo, titulo, detalle = null, enlace = null, opcion = nul
 }
 
 // ---------- Avisos de cada evento ----------
+// "Gabriel Roque": primer nombre y primer apellido, con mayúscula inicial (RENIEC los entrega en mayúsculas)
+const capital = (t) => String(t || '').toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+function nombreCorto(c) {
+  const nombre = (c.nombres || c.nombre || '').trim().split(/\s+/)[0] || '';
+  const apellido = (c.apellidos || '').trim().split(/\s+/)[0] || (c.nombres ? '' : (c.nombre || '').trim().split(/\s+/)[1] || '');
+  return capital([nombre, apellido].filter(Boolean).join(' ')) || 'Una clienta';
+}
 async function datosPago(pagoId) {
-  const [[p]] = await pool.query('SELECT p.monto, c.nombre FROM pagos p JOIN clientes c ON c.id = p.cliente_id WHERE p.id = ?', [pagoId]);
-  return p || { monto: 0, nombre: 'Clienta' };
+  const [[p]] = await pool.query('SELECT p.monto, c.nombre, c.nombres, c.apellidos FROM pagos p JOIN clientes c ON c.id = p.cliente_id WHERE p.id = ?', [pagoId]);
+  return p ? { monto: p.monto, nombre: nombreCorto(p) } : { monto: 0, nombre: 'Una clienta' };
 }
 const VENTAS_WEB = {
-  inscripcion: { icono: 'inscripcion', titulo: (p) => `Nueva inscripción web: ${p.nombre}`, opcion: 'pagos', enlace: '/pagos' },
-  renovacion: { icono: 'renovacion', titulo: (p) => `Renovación web: ${p.nombre}`, opcion: 'pagos', enlace: '/pagos' },
-  pedido: { icono: 'pedido', titulo: (p) => `Pedido web por recoger: ${p.nombre}`, opcion: 'historial_ventas', enlace: '/historial_ventas' }
+  inscripcion: { icono: 'inscripcion', titulo: (p) => `🎉 ${p.nombre} se unió a GIRL FIT`, tipo: 'Inscripción web', opcion: 'pagos', enlace: '/pagos' },
+  renovacion: { icono: 'renovacion', titulo: (p) => `${p.nombre} renovó su membresía`, tipo: 'Renovación web', opcion: 'pagos', enlace: '/pagos' },
+  pedido: { icono: 'pedido', titulo: (p) => `${p.nombre} hizo un pedido web`, tipo: 'Por recoger', opcion: 'historial_ventas', enlace: '/historial_ventas' }
 };
 async function ventaWeb(tipo, pagoId, detalleExtra = '') {
   const v = VENTAS_WEB[tipo];
   if (!v || !pagoId) return null;
   const p = await datosPago(pagoId);
-  return crear({ tipo: v.icono, titulo: v.titulo(p), detalle: [soles(p.monto), detalleExtra].filter(Boolean).join(' · '), opcion: v.opcion, enlace: v.enlace, clave: `pago:${pagoId}` });
+  return crear({ tipo: v.icono, titulo: v.titulo(p), detalle: [v.tipo, soles(p.monto), detalleExtra].filter(Boolean).join(' · '), opcion: v.opcion, enlace: v.enlace, clave: `pago:${pagoId}` });
 }
 
 async function stockBajo(productos, fecha) {

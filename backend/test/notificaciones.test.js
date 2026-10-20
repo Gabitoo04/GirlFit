@@ -54,8 +54,15 @@ describe('Centro de notificaciones', () => {
     const [p] = await ctx.pool.query("INSERT INTO pagos (cliente_id, concepto, monto, metodo_pago, canal, estado) VALUES (?, 'Renovación - Plan', 120, 'Tarjeta', 'En línea', 'Pagado')", [c.id]);
     const id = await notif.ventaWeb('renovacion', p.insertId, 'Membresía mensual');
     const n = (await lista(admin)).notificaciones.find(x => x.id === id);
-    assert.match(n.titulo, /Renovación web: Clienta Prueba/);
-    assert.equal(n.detalle, 'S/ 120.00 · Membresía mensual');
+    assert.match(n.titulo, /^Clienta Prueba\S* renovó su membresía$/);
+    assert.equal(n.detalle, 'Renovación web · S/ 120.00 · Membresía mensual');
+    // Inscripción: primer nombre y primer apellido, con mayúscula inicial
+    await ctx.pool.query("UPDATE clientes SET nombres = 'GABRIEL ALEJANDRO', apellidos = 'ROQUE RIVERA' WHERE id = ?", [c.id]);
+    const [p2] = await ctx.pool.query("INSERT INTO pagos (cliente_id, concepto, monto, metodo_pago, canal, estado) VALUES (?, 'Inscripción - Plan', 99, 'Yape', 'En línea', 'Pagado')", [c.id]);
+    const idIns = await notif.ventaWeb('inscripcion', p2.insertId, 'Membresía mensual');
+    const i = (await lista(admin)).notificaciones.find(x => x.id === idIns);
+    assert.equal(i.titulo, '🎉 Gabriel Roque se unió a GIRL FIT');
+    assert.equal(i.detalle, 'Inscripción web · S/ 99.00 · Membresía mensual');
     assert.equal(n.enlace, '/pagos');
     assert.equal(await notif.ventaWeb('renovacion', p.insertId), null, 'el mismo pago no avisa dos veces');
   });
