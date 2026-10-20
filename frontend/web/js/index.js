@@ -1,4 +1,4 @@
-/* inicio.js -> index.html. Requiere global.js antes. */
+/* index.js -> index.html. Requiere script.js antes. */
 document.addEventListener('DOMContentLoaded', function () {
   const esc = GF.esc;
   const inicioEspacios = document.getElementById('inicioEspacios');

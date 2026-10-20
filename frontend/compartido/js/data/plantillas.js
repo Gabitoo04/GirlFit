@@ -3,7 +3,7 @@
 // - Volumen ~10-20 series por músculo/semana; ~6-8 por sesión.
 // - Enfoque en básicos compuestos y sobrecarga progresiva.
 // Los nombres de ejercicios coinciden EXACTAMENTE con el catálogo
-// (src/data/ejercicios.json): así el ejercicio creado enlaza con su ficha.
+// (compartido/js/data/ejercicios.json): así el ejercicio creado enlaza con su ficha.
 // diaSemana: 1=Lunes … 7=Domingo.
 
 const PLANTILLAS = [

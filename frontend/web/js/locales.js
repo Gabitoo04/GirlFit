@@ -1,4 +1,4 @@
-/* locales.js -> páginas con #localesGrid y/o #localesMap. Requiere global.js antes (y Leaflet). */
+/* locales.js -> páginas con #localesGrid y/o #localesMap. Requiere script.js antes (y Leaflet). */
 document.addEventListener('DOMContentLoaded', function () {
   const localesGrid = document.getElementById('localesGrid');
   const mapContainer = document.getElementById('localesMap');

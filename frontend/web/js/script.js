@@ -1,4 +1,4 @@
-/* global.js -> va en TODAS las páginas (antes que el JS de cada página) */
+/* script.js -> va en TODAS las páginas (antes que el JS de cada página) */
 window.GF = window.GF || {};
 GF.esc = function (t) {
   return String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, function (c) {
@@ -246,7 +246,7 @@ document.addEventListener('DOMContentLoaded', function () {
 /* ============ NAVEGACIÓN SIN RECARGAR (la barra se queda quieta) ============ */
 // Al pasar de una sección a otra de la web no se recarga la página: se trae la nueva, se cambia solo el
 // contenido (la barra de arriba sigue en su sitio, abierta si el mouse está encima) y se ejecuta el JS de esa
-// sección. Los oyentes y temporizadores que deja el JS de cada sección (paginaweb/js/*.js) se quitan al salir,
+// sección. Los oyentes y temporizadores que deja el JS de cada sección (frontend/web/js/*.js) se quitan al salir,
 // así no se duplican al volver. Ante cualquier problema se abre la página de la forma normal.
 (function navegacionSinRecargar() {
   if (!window.fetch || !window.DOMParser || !history.pushState || !window.Promise) return;

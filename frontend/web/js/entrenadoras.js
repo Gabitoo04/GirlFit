@@ -1,4 +1,4 @@
-/* entrenadoras.js -> páginas con #entrenadorasGrid. Requiere global.js antes. */
+/* entrenadoras.js -> páginas con #entrenadorasGrid. Requiere script.js antes. */
 document.addEventListener('DOMContentLoaded', function () {
   const entrenadorasGrid = document.getElementById('entrenadorasGrid');
   if (!entrenadorasGrid) return;

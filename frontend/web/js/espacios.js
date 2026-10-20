@@ -1,4 +1,4 @@
-/* espacios.js -> páginas con #espaciosFilas. Requiere global.js antes. */
+/* espacios.js -> páginas con #espaciosFilas. Requiere script.js antes. */
 document.addEventListener('DOMContentLoaded', function () {
   const espaciosFilas = document.getElementById('espaciosFilas');
   if (!espaciosFilas) return;
