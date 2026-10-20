@@ -1,0 +1,106 @@
+// =============================================
+// GIRL FIT - Centro de notificaciones del panel (campana junto a la foto)
+// =============================================
+// Avisos: ventas y pagos web (inscripción, renovación, pedido por recoger) y alertas del negocio (stock bajo,
+// membresías por vencer, reclamo nuevo). Cada aviso pide un módulo (opcion): lo ven quienes tienen ese permiso
+// (el Admin ve todo). "clave" evita repetirlo. Leído es por persona. En tiempo real (área "notificaciones").
+// Crear un aviso nunca debe hacer fallar la venta, el reclamo o la tarea que lo origina.
+const { pool } = require('../config/db');
+const { obtenerRutasPerfil } = require('../middlewares/authMiddleware');
+
+const DIAS_VISIBLES = 30;
+const LIMITE = 30;
+const soles = (n) => 'S/ ' + Number(n || 0).toFixed(2);
+
+async function crear({ tipo, titulo, detalle = null, enlace = null, opcion = null, clave = null }) {
+  try {
+    const [r] = await pool.query(
+      'INSERT IGNORE INTO notificaciones (tipo, titulo, detalle, enlace, opcion, clave) VALUES (?, ?, ?, ?, ?, ?)',
+      [tipo, String(titulo).slice(0, 150), detalle ? String(detalle).slice(0, 255) : null, enlace, opcion, clave]);
+    if (r.affectedRows) require('../sockets/web').avisarWeb(['notificaciones']);
+    return r.insertId || null;
+  } catch (e) {
+    console.error('[notificaciones] No se pudo crear el aviso:', e.message);
+    return null;
+  }
+}
+
+// ---------- Avisos de cada evento ----------
+async function datosPago(pagoId) {
+  const [[p]] = await pool.query('SELECT p.monto, c.nombre FROM pagos p JOIN clientes c ON c.id = p.cliente_id WHERE p.id = ?', [pagoId]);
+  return p || { monto: 0, nombre: 'Clienta' };
+}
+const VENTAS_WEB = {
+  inscripcion: { icono: 'inscripcion', titulo: (p) => `Nueva inscripción web: ${p.nombre}`, opcion: 'pagos', enlace: '/pagos' },
+  renovacion: { icono: 'renovacion', titulo: (p) => `Renovación web: ${p.nombre}`, opcion: 'pagos', enlace: '/pagos' },
+  pedido: { icono: 'pedido', titulo: (p) => `Pedido web por recoger: ${p.nombre}`, opcion: 'historial_ventas', enlace: '/historial_ventas' }
+};
+async function ventaWeb(tipo, pagoId, detalleExtra = '') {
+  const v = VENTAS_WEB[tipo];
+  if (!v || !pagoId) return null;
+  const p = await datosPago(pagoId);
+  return crear({ tipo: v.icono, titulo: v.titulo(p), detalle: [soles(p.monto), detalleExtra].filter(Boolean).join(' · '), opcion: v.opcion, enlace: v.enlace, clave: `pago:${pagoId}` });
+}
+
+async function stockBajo(productos, fecha) {
+  for (const p of productos) {
+    await crear({
+      tipo: 'stock', titulo: p.stock <= 0 ? `Agotado: ${p.nombre}` : `Stock bajo: ${p.nombre}`,
+      detalle: p.stock <= 0 ? 'Ya no se muestra como disponible en la tienda web' : `Quedan ${p.stock} (mínimo ${p.stock_minimo})`,
+      opcion: 'productos', enlace: '/productos', clave: `stock:${p.id}:${fecha}`
+    });
+  }
+}
+
+async function porVencer(fecha) {
+  const [[c]] = await pool.query(
+    `SELECT SUM(fecha_vencimiento = CURDATE()) AS hoy, SUM(fecha_vencimiento = CURDATE() + INTERVAL 1 DAY) AS manana
+     FROM clientes_membresias WHERE estado = 'Activa' AND fecha_vencimiento BETWEEN CURDATE() AND CURDATE() + INTERVAL 1 DAY`);
+  const hoy = Number(c.hoy || 0), manana = Number(c.manana || 0);
+  if (!hoy && !manana) return null;
+  const partes = [hoy && `${hoy} vence${hoy === 1 ? '' : 'n'} hoy`, manana && `${manana} vence${manana === 1 ? '' : 'n'} mañana`].filter(Boolean);
+  return crear({
+    tipo: 'vencimiento', titulo: `Membresías por vencer: ${partes.join(' y ')}`, detalle: 'Recuérdales renovar (Reportes → Por vencer)',
+    opcion: 'reportes', enlace: '/reportes', clave: `vence:${fecha}`
+  });
+}
+
+async function reclamoNuevo({ id, codigo, tipo, nombre, fecha_limite }) {
+  return crear({
+    tipo: 'reclamo', titulo: `${/queja/i.test(tipo || '') ? 'Nueva queja' : 'Nuevo reclamo'} ${codigo}: ${nombre}`,
+    detalle: fecha_limite ? `Responder hasta el ${String(fecha_limite).slice(0, 10).split('-').reverse().join('/')}` : null,
+    opcion: 'reclamaciones', enlace: '/reclamaciones', clave: `reclamo:${id}`
+  });
+}
+
+// ---------- Para el panel ----------
+async function filtroPermisos(perfil) {
+  if (perfil === 'Admin') return { sql: '', params: [] };
+  const rutas = [...await obtenerRutasPerfil(perfil)];
+  return rutas.length ? { sql: ' AND (n.opcion IS NULL OR n.opcion IN (?))', params: [rutas] } : { sql: ' AND n.opcion IS NULL', params: [] };
+}
+
+async function listar(usuarioId, perfil) {
+  const f = await filtroPermisos(perfil);
+  const [filas] = await pool.query(
+    `SELECT n.id, n.tipo, n.titulo, n.detalle, n.enlace, n.creado_en, l.leida_en IS NOT NULL AS leida
+     FROM notificaciones n LEFT JOIN notificaciones_leidas l ON l.notificacion_id = n.id AND l.usuario_id = ?
+     WHERE n.eliminado_en IS NULL AND n.creado_en >= NOW() - INTERVAL ? DAY${f.sql}
+     ORDER BY n.creado_en DESC, n.id DESC LIMIT ?`, [usuarioId, DIAS_VISIBLES, ...f.params, LIMITE]);
+  const [[c]] = await pool.query(
+    `SELECT COUNT(*) AS n FROM notificaciones n LEFT JOIN notificaciones_leidas l ON l.notificacion_id = n.id AND l.usuario_id = ?
+     WHERE l.leida_en IS NULL AND n.eliminado_en IS NULL AND n.creado_en >= NOW() - INTERVAL ? DAY${f.sql}`, [usuarioId, DIAS_VISIBLES, ...f.params]);
+  return { no_leidas: Number(c.n), notificaciones: filas.map(n => ({ ...n, leida: !!n.leida })) };
+}
+
+async function marcarLeida(usuarioId, id) {
+  await pool.query('INSERT IGNORE INTO notificaciones_leidas (notificacion_id, usuario_id) SELECT id, ? FROM notificaciones WHERE id = ?', [usuarioId, id]);
+}
+async function marcarTodas(usuarioId, perfil) {
+  const f = await filtroPermisos(perfil);
+  await pool.query(
+    `INSERT IGNORE INTO notificaciones_leidas (notificacion_id, usuario_id)
+     SELECT n.id, ? FROM notificaciones n WHERE n.eliminado_en IS NULL AND n.creado_en >= NOW() - INTERVAL ? DAY${f.sql}`, [usuarioId, DIAS_VISIBLES, ...f.params]);
+}
+
+module.exports = { crear, ventaWeb, stockBajo, porVencer, reclamoNuevo, listar, marcarLeida, marcarTodas };

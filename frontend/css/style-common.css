@@ -134,3 +134,36 @@ a[role="link"]:not([href]) { cursor: pointer; }
 .gf-usuario-turno{ margin:.1rem .3rem .35rem; padding:.45rem .6rem; border-radius:9px; background:#f6f6f8; font-size:.78rem; color:#6c757d; }
 .gf-usuario-turno.activo{ background:#e9f7ef; color:#1e7a46; font-weight:600; }
 .gf-usuario-turno i{ font-size:.55rem; vertical-align:middle; margin-right:.25rem; }
+
+/* ===== Centro de notificaciones (js/notificaciones.js) ===== */
+.gf-notif{ position:relative; }
+.gf-notif-btn{ position:relative; width:42px; height:42px; border:0; border-radius:50%; background:transparent; color:#6c6f76; font-size:1.15rem; display:inline-flex; align-items:center; justify-content:center; transition:background .15s, color .15s; }
+.gf-notif-btn:hover, .gf-notif.abierto .gf-notif-btn{ background:rgba(232,90,140,.1); color:var(--gf-pink, #e85a8c); }
+.gf-notif-btn:focus-visible{ outline:2px solid var(--gf-pink, #e85a8c); outline-offset:2px; }
+.gf-notif-cuenta{ position:absolute; top:3px; right:2px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:#dc3545; color:#fff; font-size:.68rem; font-weight:700; line-height:18px; text-align:center; box-shadow:0 0 0 2px #fff; }
+.gf-notif-cuenta[hidden]{ display:none; }
+.gf-notif-btn.sonando i{ animation:gf-campana .9s ease; transform-origin:50% 0; }
+@keyframes gf-campana{ 0%,100%{ transform:rotate(0); } 15%{ transform:rotate(16deg); } 30%{ transform:rotate(-14deg); } 45%{ transform:rotate(10deg); } 60%{ transform:rotate(-6deg); } 75%{ transform:rotate(3deg); } }
+@media (prefers-reduced-motion: reduce){ .gf-notif-btn.sonando i{ animation:none; } }
+.gf-notif-panel{ position:absolute; right:0; top:calc(100% + .4rem); z-index:1080; width:360px; max-width:calc(100vw - 24px); background:#fff; border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.12), 0 0 0 1px rgba(0,0,0,.04); overflow:hidden; animation:gf-usuario-aparece .15s ease; }
+.gf-notif-panel[hidden]{ display:none; }
+.gf-notif-cabecera{ display:flex; justify-content:space-between; align-items:center; padding:.8rem 1rem; border-bottom:1px solid #f0f0f3; }
+.gf-notif-todas{ border:0; background:none; color:var(--gf-pink, #e85a8c); font-size:.78rem; font-weight:600; padding:0; }
+.gf-notif-todas[hidden]{ display:none; }
+.gf-notif-lista{ max-height:420px; overflow-y:auto; }
+.gf-notif-item{ display:flex; gap:.7rem; padding:.75rem 1rem; text-decoration:none; color:#333; border-bottom:1px solid #f6f6f8; cursor:pointer; }
+.gf-notif-item:hover{ background:#faf7f9; color:#333; }
+.gf-notif-item.nueva{ background:#fdf3f7; }
+.gf-notif-item.nueva strong::before{ content:""; display:inline-block; width:7px; height:7px; margin-right:.4rem; border-radius:50%; background:var(--gf-pink, #e85a8c); vertical-align:middle; }
+.gf-notif-icono{ flex:0 0 36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:.9rem; color:#fff; background:#8a8f98; }
+.gf-notif-icono.tipo-inscripcion, .gf-notif-icono.tipo-renovacion{ background:#28a76a; }
+.gf-notif-icono.tipo-pedido{ background:#AD5577; }
+.gf-notif-icono.tipo-stock{ background:#e0a100; }
+.gf-notif-icono.tipo-vencimiento{ background:#e8763a; }
+.gf-notif-icono.tipo-reclamo{ background:#c0392b; }
+.gf-notif-texto{ display:flex; flex-direction:column; min-width:0; font-size:.85rem; line-height:1.3; }
+.gf-notif-texto strong{ font-weight:600; }
+.gf-notif-texto small{ color:#6c757d; font-size:.78rem; margin-top:.1rem; }
+.gf-notif-texto em{ font-style:normal; color:#9aa0a6; font-size:.72rem; margin-top:.2rem; }
+.gf-notif-vacio{ margin:0; padding:2rem 1rem; text-align:center; color:#8a8f98; font-size:.88rem; }
+@media (max-width:576px){ .gf-notif-panel{ position:fixed; right:12px; left:12px; top:64px; width:auto; } }

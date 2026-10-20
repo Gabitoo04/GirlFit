@@ -149,6 +149,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   window.GF_pintarAvatar(s && s.foto, s && s.nombre);
 
+  // Centro de notificaciones (campana a la izquierda de la foto)
+  const sn = document.createElement('script');
+  sn.src = '/js/notificaciones.js?v=20261019';
+  document.body.appendChild(sn);
+
   const caja = document.querySelector('.gf-usuario');
   const boton = caja.querySelector('.gf-usuario-btn');
   const menu = caja.querySelector('.gf-usuario-menu');

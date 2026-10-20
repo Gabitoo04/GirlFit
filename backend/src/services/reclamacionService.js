@@ -87,6 +87,7 @@ async function registrar(d, ip) {
     process.env.GMAIL_USER ? emailService.enviar({ to: process.env.GMAIL_USER, subject: `[Nuevo ${hoja.tipo.toLowerCase()}] ${codigo} - ${hoja.nombre}`, html: cuerpo }) : null
   ]).catch(e => console.error('[reclamaciones] no se pudo enviar el correo:', e.message));
 
+  await require('./notificacionesService').reclamoNuevo({ id, codigo, tipo: hoja.tipo, nombre: hoja.nombre, fecha_limite: hoja.fecha_limite });
   return { id, codigo, fecha_limite: hoja.fecha_limite };
 }
 

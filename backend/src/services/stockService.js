@@ -22,6 +22,7 @@ function revisar() {
         `SELECT id, nombre, presentacion, stock, stock_minimo FROM productos
          WHERE estado = 'Activo' AND stock <= stock_minimo AND alerta_stock_en IS NULL ORDER BY stock, nombre`);
       if (!bajos.length) return 0;
+      await require('./notificacionesService').stockBajo(bajos, require('../utils/constantes').fechaLocal()); // campana del panel
       const [admins] = await pool.query("SELECT correo FROM usuarios WHERE perfil = 'Admin' AND estado = 'Activo' AND correo IS NOT NULL");
       const destinos = admins.map(a => a.correo).filter(Boolean);
       if (!destinos.length) return 0;

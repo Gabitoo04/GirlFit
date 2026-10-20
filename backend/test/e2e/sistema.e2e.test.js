@@ -376,4 +376,33 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       await page.cerrar();
     }
   });
+
+  it('centro de notificaciones: un aviso nuevo aparece en la campana sin recargar y lleva a su pantalla', async () => {
+    const page = await nav.pagina(e);
+    const notif = require('../../src/services/notificacionesService');
+    const marca = `e2e-${Date.now()}`;
+    try {
+      await nav.login(page, e.base);
+      await page.goto(e.base + '/dashboard', { waitUntil: 'networkidle2' });
+      await page.waitForSelector('.gf-notif-btn');
+      await page.evaluate(() => fetch('/api/notificaciones/leidas', { method: 'POST' }));
+      await page.reload({ waitUntil: 'networkidle2' });
+      await page.waitForSelector('.gf-notif-btn');
+      await page.evaluate(() => { window.__sinRecargar = true; });
+      await notif.crear({ tipo: 'pedido', titulo: `Pedido web por recoger: Prueba ${marca}`, detalle: 'S/ 45.00', enlace: '/historial_ventas', opcion: 'historial_ventas', clave: marca });
+      await page.waitForFunction(() => { const c = document.querySelector('.gf-notif-cuenta'); return c && !c.hidden && c.textContent === '1'; }, { timeout: 10000 });
+      assert.equal(await page.evaluate(() => window.__sinRecargar), true, 'sin recargar');
+      await page.click('.gf-notif-btn');
+      await page.waitForSelector('.gf-notif-panel:not([hidden]) .gf-notif-item.nueva');
+      assert.match(await page.$eval('.gf-notif-item', el => el.innerText), new RegExp(`Prueba ${marca}`));
+      await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.click('.gf-notif-item')]);
+      assert.match(page.url(), /historial_ventas/);
+      await page.waitForSelector('.gf-notif-btn');
+      await page.waitForFunction(() => document.querySelector('.gf-notif-cuenta').hidden, { timeout: 10000 }); // quedó leída
+      assert.deepEqual(page.erroresJS, []);
+    } finally {
+      await e.ctx.pool.query('UPDATE notificaciones SET eliminado_en = NOW() WHERE clave = ?', [marca]);
+      await page.cerrar();
+    }
+  });
 });

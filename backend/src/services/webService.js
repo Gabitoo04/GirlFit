@@ -86,6 +86,8 @@ async function planActivo(planId) {
   return plan;
 }
 
+const notificaciones = require('./notificacionesService');
+
 // ---------- Registro de cada compra ----------
 // Se ejecuta al aprobarse el cobro: en el momento, o más tarde si el pago quedó en revisión
 // (pagosPendientesService). Por eso reciben solo datos guardables en la BD, nunca objetos de la petición.
@@ -94,14 +96,19 @@ const REGISTRAR = {
     const res = await inscripcionService.procesarInscripcionCompleta(
       { ...datos, fecha_nacimiento, membresia_tipo: plan_nombre, metodo_pago: metodo }, null, { canal: 'En línea', ip });
     await verificacion.marcarCliente(res.cliente.id, datos.correo);
+    await notificaciones.ventaWeb('inscripcion', res.pago && res.pago.id, plan_nombre); // campana del panel
     return res;
   },
-  renovacion: ({ cliente_id, plan_id }, metodo) =>
-    renovacionService.renovar({ cliente_id, plan_id, metodo_pago: metodo }, null, { canal: 'En línea' }),
+  async renovacion({ cliente_id, plan_id }, metodo) {
+    const r = await renovacionService.renovar({ cliente_id, plan_id, metodo_pago: metodo }, null, { canal: 'En línea' });
+    await notificaciones.ventaWeb('renovacion', r && r.pago && r.pago.id, r && r.plan && r.plan.nombre);
+    return r;
+  },
   async pedido({ cliente_id, datos_nueva, carrito, correo }, metodo) {
     const id = cliente_id || (await require('./clienteService').crearCliente(datos_nueva, null)).id;
     const v = await ventaService.procesarVenta(id, carrito, metodo, null, null, { canal: 'En línea', entrega: 'Por recoger' });
     await verificacion.marcarCliente(id, correo);
+    await notificaciones.ventaWeb('pedido', v.pagoId, `${carrito.reduce((n, i) => n + Number(i.cantidad || 0), 0)} producto(s)`);
     return { pago: { id: v.pagoId, cliente_id: id }, venta: v };
   }
 };

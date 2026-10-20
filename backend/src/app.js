@@ -256,6 +256,7 @@ app.use('/api/webauthn/clientes', webauthnClientesRoutes);
 app.use('/api/usuarios', requireOpcion('usuarios'), usuarioRoutes);
 app.use('/api/equipos', requireOpcion('configuracion'), require('./routes/equiposRoutes'));
 app.use('/api/mi-perfil', require('./routes/miPerfilRoutes')); // cualquier trabajador con sesión
+app.use('/api/notificaciones', require('./routes/notificacionesRoutes')); // campana del panel
 app.use('/api/personal/asistencias', requireOpcion('usuarios'), require('./routes/asistenciaPersonalRoutes'));
 app.use('/api/perfiles', perfilesRoutes);
 const consultasRoutes = require('./routes/consultasRoutes');

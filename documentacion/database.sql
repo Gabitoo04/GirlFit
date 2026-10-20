@@ -911,6 +911,47 @@ CREATE TABLE `equipos_autorizados` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `notificaciones`
+--
+
+DROP TABLE IF EXISTS `notificaciones`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `notificaciones` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `tipo` varchar(30) NOT NULL,
+  `titulo` varchar(150) NOT NULL,
+  `detalle` varchar(255) DEFAULT NULL,
+  `enlace` varchar(80) DEFAULT NULL,
+  `opcion` varchar(50) DEFAULT NULL,
+  `clave` varchar(120) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  `eliminado_en` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_notificaciones_clave` (`clave`),
+  KEY `idx_notificaciones_fecha` (`creado_en`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `notificaciones_leidas`
+--
+
+DROP TABLE IF EXISTS `notificaciones_leidas`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `notificaciones_leidas` (
+  `notificacion_id` int(11) NOT NULL,
+  `usuario_id` int(11) NOT NULL,
+  `leida_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`notificacion_id`,`usuario_id`),
+  KEY `fk_notif_leidas_usuario` (`usuario_id`),
+  CONSTRAINT `fk_notif_leidas_notificacion` FOREIGN KEY (`notificacion_id`) REFERENCES `notificaciones` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_notif_leidas_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `ventas`
 --
 
