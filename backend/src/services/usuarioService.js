@@ -83,7 +83,8 @@ class UsuarioService {
 
     const actualizado = await usuarioRepository.update(id, payload);
     if (!actualizado) throw new AppError('Usuario no encontrado.', 404);
-    
+    // Perfil, DNI o estado pueden cambiar a quién reconoce la cámara (las entrenadoras no usan la cámara)
+    require('./facial/galeria').invalidar();
     return actualizado;
   }
 
@@ -99,6 +100,7 @@ class UsuarioService {
 
     const eliminado = await usuarioRepository.logicalDelete(id);
     if (!eliminado) throw new AppError('Usuario no encontrado.', 404);
+    require('./facial/galeria').invalidar();
     return eliminado;
   }
 }

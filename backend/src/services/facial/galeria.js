@@ -37,10 +37,11 @@ async function cargar() {
       vectores.push(v); filas.push(r.cliente_id); nombres.set(r.cliente_id, r.nombre);
     } catch (e) { /* patrón corrupto: se ignora */ }
   }
-  // Personal: un patrón por trabajador, sacado de su foto de perfil (solo si lo aceptó en Mi perfil)
+  // Personal: un patrón por trabajador, sacado de su foto de perfil (solo si lo aceptó en Mi perfil; nunca las entrenadoras)
   const [personal] = await pool.execute(
     `SELECT id, nombre, descriptor_facial FROM usuarios
-     WHERE estado = 'Activo' AND asistencia_facial = 1 AND descriptor_facial IS NOT NULL AND modelo_facial = ?`,
+     WHERE estado = 'Activo' AND asistencia_facial = 1 AND descriptor_facial IS NOT NULL AND modelo_facial = ?
+       AND perfil NOT LIKE 'Entrenador%'`,
     [nombreModelo()]
   );
   const vp = [], fp = [], np = new Map();
@@ -51,9 +52,10 @@ async function cargar() {
       vp.push(v); fp.push(r.id); np.set(r.id, r.nombre);
     } catch (e) { /* patrón corrupto: se ignora */ }
   }
-  // Personal que también es clienta (mismo DNI): la cámara lo registra como personal
+  // Personal que también es clienta (mismo DNI): la cámara lo registra como personal.
+  // Las entrenadoras no: marcan su turno a mano, y si también son clientas, la cámara las registra como clientas.
   const [conDni] = await pool.execute(
-    "SELECT id, nombre, dni FROM usuarios WHERE estado = 'Activo' AND asistencia_facial = 1 AND dni IS NOT NULL AND dni <> ''");
+    "SELECT id, nombre, dni FROM usuarios WHERE estado = 'Activo' AND asistencia_facial = 1 AND dni IS NOT NULL AND dni <> '' AND perfil NOT LIKE 'Entrenador%'");
   const personalPorDni = new Map(conDni.map(u => [String(u.dni).trim(), { usuario_id: u.id, nombre: u.nombre }]));
   estado = { ...matriz(vectores, filas, nombres), documentos, personal: matriz(vp, fp, np), personalPorDni, cargadoEn: Date.now() };
   invalidada = false;

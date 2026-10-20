@@ -79,6 +79,10 @@ async function quitarFoto(usuarioId) {
 
 // Permiso para usar la foto en la asistencia con la cámara (se puede retirar cuando quiera)
 async function asistenciaFacial(usuarioId, acepto) {
+  const [[u]] = await pool.query('SELECT perfil FROM usuarios WHERE id = ?', [usuarioId]);
+  if (acepto && u && require('../utils/constantes').esEntrenador(u.perfil)) {
+    throw new AppError('Las entrenadoras marcan su asistencia a mano: menú de tu foto → Iniciar mi turno.');
+  }
   await pool.query('UPDATE usuarios SET asistencia_facial = ?, asistencia_facial_en = IF(?, NOW(), NULL) WHERE id = ?', [acepto ? 1 : 0, acepto ? 1 : 0, usuarioId]);
   const v = await vincular(usuarioId);
   return { ...(await datos(usuarioId)), aviso: v.motivo };

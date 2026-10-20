@@ -50,4 +50,7 @@ function validarOferta(datos, precioActual, Error) {
   }
 }
 
-module.exports = { METODOS_PAGO, FECHA, fechaLocal, sumarDias, precioVigente, conPrecioVigente, validarOferta };
+// Entrenadoras: marcan su asistencia a mano en el panel, nunca con la cámara (el nombre del perfil lo edita el Admin)
+const esEntrenador = (perfil) => /^entrenador/i.test(String(perfil || '').trim());
+
+module.exports = { esEntrenador, METODOS_PAGO, FECHA, fechaLocal, sumarDias, precioVigente, conPrecioVigente, validarOferta };

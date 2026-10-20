@@ -62,14 +62,16 @@
         ${datos.tiene_foto ? '<button type="button" class="btn btn-sm btn-outline-danger" data-mp="quitar"><i class="fas fa-trash me-1"></i>Quitar</button>' : ''}
       </div>
       ${aviso ? `<div class="alert alert-warning py-2 small mt-3 mb-0 text-start">${esc(aviso)}</div>` : ''}
-      <div class="mp-facial">
+      ${/^entrenador/i.test(datos.perfil || '') ? `<div class="mp-facial">
+        <p class="small text-muted mb-0"><i class="fas fa-hand-pointer me-1"></i>Como entrenadora, marcas tu asistencia a mano: en el menú de tu foto, <b>Iniciar mi turno</b> al llegar y <b>Terminar mi turno</b> al irte. La cámara no te registra.</p>
+      </div>` : `<div class="mp-facial">
         <div class="form-check form-switch">
           <input class="form-check-input" type="checkbox" role="switch" id="mp-facial" ${datos.asistencia_facial ? 'checked' : ''}>
           <label class="form-check-label fw-semibold" for="mp-facial">Marcar mi asistencia con la cámara</label>
         </div>
         <p class="small text-muted mb-2">La cámara de <b>Asistencia Facial</b> te reconoce con esta foto y registra tu hora de entrada y de salida. Tu foto solo se usa para eso (no para iniciar sesión). Puedes desactivarlo cuando quieras y se borra el patrón de tu rostro (Ley 29733).</p>
         <div class="small" id="mp-estado">${estadoFacial()}</div>
-      </div>`;
+      </div>`}`;
   }
 
   async function ejecutar(fn) {

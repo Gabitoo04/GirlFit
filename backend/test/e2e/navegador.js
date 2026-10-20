@@ -38,7 +38,9 @@ async function pagina(entorno) {
   const contexto = await entorno.browser.createBrowserContext();
   const page = await contexto.newPage();
   page.erroresJS = [];
-  page.on('pageerror', e => page.erroresJS.push(e.message));
+  // Se ignora solo el aviso del navegador al cancelar la animación entre pantallas por cambiar muy rápido
+  // ("Transition was aborted… Page already revealed"): no es un error del sistema ni lo ve la usuaria (ver tema.js)
+  page.on('pageerror', e => { if (!/Transition was aborted/.test(e.message)) page.erroresJS.push(e.message); });
   page.on('console', m => { if (m.type() === 'error' && /Content Security Policy/i.test(m.text())) page.erroresJS.push('CSP: ' + m.text()); });
   page.cerrar = () => contexto.close();
   return page;
