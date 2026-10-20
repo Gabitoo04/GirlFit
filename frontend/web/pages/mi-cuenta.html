@@ -49,34 +49,61 @@
   <div class="container">
 
     <div id="mcIngreso" class="mc-ingreso">
+      <!-- Ingreso: DNI o correo + contraseña -->
       <div id="mcPaso1">
         <h2>Ingresa a tu cuenta</h2>
-        <p>Escribe tu DNI y el celular o correo que registraste en el gimnasio. Te enviaremos un código a tu correo.</p>
-        <p class="mc-nota"><i class="bi bi-people"></i> ¿Eres madre, padre o tutor de un menor inscrito? Usa <strong>tu</strong> DNI y el correo o celular que diste en su inscripción.</p>
-        <form id="mcFormCodigo" novalidate>
-          <label class="form-label" for="mcDni">DNI o carné de extranjería</label>
-          <input id="mcDni" class="form-control mb-3" maxlength="12" data-solo="documento" autocomplete="off" required>
-          <label class="form-label" for="mcContacto">Celular o correo</label>
-          <input id="mcContacto" class="form-control" maxlength="100" autocomplete="email" required>
-          <button id="mcEnviar" type="submit" class="btn-inscribete">Enviarme el código</button>
-        </form>
-        <div id="mcMensaje1" class="mc-mensaje" role="alert"></div>
-      </div>
-      <div id="mcPaso2" class="d-none">
-        <h2>Revisa tu correo</h2>
-        <p>Enviamos un código de 6 dígitos a <strong id="mcCorreo"></strong>. Vence en <span id="mcVence">15</span> minutos.</p>
+        <p>Escribe tu DNI o tu correo y tu contraseña.</p>
+        <p class="mc-nota"><i class="bi bi-people"></i> ¿Eres madre, padre o tutor de un menor inscrito? Usa <strong>tu</strong> DNI.</p>
         <form id="mcFormIngresar" novalidate>
-          <label class="form-label" for="mcCodigo">Código</label>
-          <input id="mcCodigo" class="form-control mc-codigo" inputmode="numeric" maxlength="6" data-solo="digitos" autocomplete="one-time-code" required>
+          <label class="form-label" for="mcUsuario">DNI o correo</label>
+          <input id="mcUsuario" class="form-control mb-3" maxlength="100" autocomplete="username" required>
+          <label class="form-label" for="mcClave">Contraseña</label>
+          <input id="mcClave" type="password" class="form-control" maxlength="72" autocomplete="current-password" required>
           <div class="form-check mc-recordar">
-            <input class="form-check-input" type="checkbox" id="mcRecordar">
+            <input class="form-check-input mc-recordar-check" type="checkbox" id="mcRecordar">
             <label class="form-check-label" for="mcRecordar">Mantener mi sesión en este dispositivo (30 días). No lo marques en una computadora compartida.</label>
           </div>
           <button id="mcEntrar" type="submit" class="btn-inscribete">Entrar</button>
         </form>
+        <div id="mcMensaje1" class="mc-mensaje" role="alert"></div>
+        <div class="mc-enlaces">
+          <button id="mcIrClave" type="button"><i class="bi bi-key"></i> ¿Primera vez o la olvidaste? Crear o recuperar mi contraseña</button>
+        </div>
+      </div>
+      <!-- Crear o recuperar la contraseña: código al correo registrado -->
+      <div id="mcPaso2" class="d-none">
+        <h2>Crea tu contraseña</h2>
+        <p>Para confirmar que eres tú, te enviaremos un código al correo que registraste en el gimnasio.</p>
+        <form id="mcFormCodigo" novalidate>
+          <label class="form-label" for="mcUsuario2">DNI o correo</label>
+          <input id="mcUsuario2" class="form-control" maxlength="100" autocomplete="username" required>
+          <button id="mcEnviar" type="submit" class="btn-inscribete">Enviarme el código</button>
+        </form>
         <div id="mcMensaje2" class="mc-mensaje" role="alert"></div>
         <div class="mc-enlaces">
-          <button id="mcVolver" type="button"><i class="bi bi-arrow-left"></i> Cambiar datos</button>
+          <button class="mcVolver" type="button"><i class="bi bi-arrow-left"></i> Ya tengo contraseña</button>
+        </div>
+      </div>
+      <div id="mcPaso3" class="d-none">
+        <h2>Revisa tu correo</h2>
+        <p>Enviamos un código de 6 dígitos a <strong id="mcCorreo"></strong>. Vence en <span id="mcVence">15</span> minutos.</p>
+        <form id="mcFormClave" novalidate>
+          <label class="form-label" for="mcCodigo">Código</label>
+          <input id="mcCodigo" class="form-control mc-codigo mb-3" inputmode="numeric" maxlength="6" data-solo="digitos" autocomplete="one-time-code" required>
+          <label class="form-label" for="mcNueva">Nueva contraseña</label>
+          <input id="mcNueva" type="password" class="form-control mb-1" maxlength="72" autocomplete="new-password" required>
+          <small class="mc-sub d-block mb-3">Al menos 8 caracteres, con letras y números.</small>
+          <label class="form-label" for="mcNueva2">Repite la contraseña</label>
+          <input id="mcNueva2" type="password" class="form-control" maxlength="72" autocomplete="new-password" required>
+          <div class="form-check mc-recordar">
+            <input class="form-check-input mc-recordar-check" type="checkbox" id="mcRecordar2">
+            <label class="form-check-label" for="mcRecordar2">Mantener mi sesión en este dispositivo (30 días).</label>
+          </div>
+          <button id="mcGuardar" type="submit" class="btn-inscribete">Guardar y entrar</button>
+        </form>
+        <div id="mcMensaje3" class="mc-mensaje" role="alert"></div>
+        <div class="mc-enlaces">
+          <button class="mcVolver" type="button"><i class="bi bi-arrow-left"></i> Volver</button>
           <button id="mcReenviar" type="button">Reenviar código</button>
         </div>
       </div>
@@ -167,6 +194,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
 <script src="../js/script.js?v=20261019d"></script>
 <script src="/js/mapaCuerpo.js?v=20261014"></script>
-<script src="../js/mi-cuenta.js?v=20261019"></script>
+<script src="../js/mi-cuenta.js?v=20261020c"></script>
 </body>
 </html>

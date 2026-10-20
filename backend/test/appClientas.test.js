@@ -35,13 +35,10 @@ function navegador(inicial = {}) {
   return { galletas, get: (u) => pedir('GET', u), post: (u, c) => pedir('POST', u, c ?? {}) };
 }
 
-async function entrar(nav, s, recordar) {
-  assert.equal((await nav.post('/api/publico/mi-cuenta/codigo', { documento: s.dni, contacto: s.celular })).status, 200);
-  return nav.post('/api/publico/mi-cuenta/ingresar', { documento: s.dni, contacto: s.celular, codigo: '123456', recordar });
-}
+const entrar = (nav, s, recordar) => ctx.entrarMiCuenta(nav, s.dni, { recordar });
 
 describe('Mantener mi sesión en este dispositivo', () => {
-  it('con la casilla, el celular vuelve a entrar sin código (aunque la sesión de 2 horas ya no exista)', async () => {
+  it('con la casilla, el celular vuelve a entrar sin contraseña (aunque la sesión de 2 horas ya no exista)', async () => {
     const s = await socia();
     const celular = navegador();
     const r = await entrar(celular, s, true);
@@ -84,12 +81,12 @@ describe('Mantener mi sesión en este dispositivo', () => {
     assert.equal((await navegador({ gf_cuenta: token }).get('/api/publico/mi-cuenta')).status, 401);
   });
 
-  it('si cambian su correo y celular en recepción (o la dan de baja), el dispositivo ya no entra', async () => {
+  it('si la dan de baja en recepción, el dispositivo ya no entra', async () => {
     const s = await socia();
     const celular = navegador();
     await entrar(celular, s, true);
     const token = celular.galletas.gf_cuenta;
-    await ctx.pool.query("UPDATE clientes SET correo = ?, telefono = NULL WHERE id = ?", [`otro.${s.dni}@prueba.com`, s.id]);
+    await ctx.pool.query("UPDATE clientes SET estado = 'Inactivo' WHERE id = ?", [s.id]);
     assert.equal((await navegador({ gf_cuenta: token }).get('/api/publico/mi-cuenta')).status, 401);
     const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) AS n FROM mi_cuenta_dispositivos WHERE documento = ?', [s.dni]);
     assert.equal(n, 0, 'el token inválido se borra');
@@ -109,8 +106,7 @@ describe('App nativa (React Native): token en vez de cookies', () => {
   it('al ingresar con app: true recibe un token; con él entra sin cookies y "Salir" lo anula', async () => {
     const s = await socia();
     const nav = navegador();
-    assert.equal((await nav.post('/api/publico/mi-cuenta/codigo', { documento: s.dni, contacto: s.celular })).status, 200);
-    const ingreso = await nav.post('/api/publico/mi-cuenta/ingresar', { documento: s.dni, contacto: s.celular, codigo: '123456', app: true });
+    const ingreso = await ctx.entrarMiCuenta(nav, s.dni, { app: true });
     assert.equal(ingreso.status, 200, JSON.stringify(ingreso.datos));
     const token = ingreso.datos.token;
     assert.match(token, /^[A-Za-z0-9_-]{43}$/);

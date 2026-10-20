@@ -128,4 +128,13 @@ function datosClienta(data, { documentoObligatorio = true } = {}) {
   };
 }
 
-module.exports = { texto, nombrePersona, nombresApellidos, dividirNombre, dni, celular, correo, textoLibre, monto, entero, datosClienta };
+// Contraseña (personal y Mi cuenta): al menos 8 caracteres, con letras y números
+function contrasena(v) {
+  const p = String(v || '');
+  if (p.length < 8 || p.length > 72 || !/[A-Za-z]/.test(p) || !/[0-9]/.test(p)) {
+    throw new AppError('La contraseña debe tener al menos 8 caracteres, con letras y números.');
+  }
+  return p;
+}
+
+module.exports = { contrasena, texto, nombrePersona, nombresApellidos, dividirNombre, dni, celular, correo, textoLibre, monto, entero, datosClienta };

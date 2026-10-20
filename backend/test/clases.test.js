@@ -24,8 +24,7 @@ async function socia({ conMembresia = true } = {}) {
   const correo = `clase.${c.dni}@prueba.com`;
   await ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '9' + c.dni, c.id]);
   const web = ctx.cliente();
-  assert.equal((await web.post('/api/publico/mi-cuenta/codigo', { documento: c.dni, contacto: correo })).status, 200);
-  assert.equal((await web.post('/api/publico/mi-cuenta/ingresar', { documento: c.dni, contacto: correo, codigo: '123456' })).status, 200);
+  assert.equal((await ctx.entrarMiCuenta(web, c.dni)).status, 200);
   return { ...c, correo, web };
 }
 const reservar = (s, cl, fecha = manana) => s.web.post('/api/publico/mi-cuenta/reservas', { clase_id: cl.id, fecha });

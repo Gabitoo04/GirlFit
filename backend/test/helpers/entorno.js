@@ -84,6 +84,18 @@ async function iniciar() {
     return { id: r.insertId, dni };
   }
 
+  // Mi cuenta: deja creada la contraseña de ese documento e ingresa con ella (atajo para las pruebas que no
+  // prueban el ingreso en sí). extra: { recordar: true } o { app: true }
+  const CLAVE_PRUEBA = 'Clave1234';
+  let hashPrueba = null;
+  async function entrarMiCuenta(web, documento, extra = {}) {
+    hashPrueba = hashPrueba || await require('bcryptjs').hash(CLAVE_PRUEBA, 4);
+    await pool.query(
+      `INSERT INTO mi_cuenta_claves (documento, password_hash) VALUES (?, ?)
+       ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), intentos_fallidos = 0, bloqueado_hasta = NULL`, [documento, hashPrueba]);
+    return web.post('/api/publico/mi-cuenta/ingresar', { usuario: documento, password: CLAVE_PRUEBA, ...extra });
+  }
+
   async function cerrar() {
     await new Promise(res => io.close(() => res()));
     if (servidor.listening) await new Promise(res => servidor.close(res));
@@ -92,7 +104,7 @@ async function iniciar() {
     await sequelize.close();
   }
 
-  return { base, pool, cliente, crearClienta, cerrar };
+  return { base, pool, cliente, crearClienta, entrarMiCuenta, cerrar };
 }
 
 module.exports = { iniciar, CREDENCIALES };

@@ -1,14 +1,20 @@
 // =============================================
-// GIRL FIT - "Mi cuenta" de las clientas (página web)
+// GIRL FIT - "Mi cuenta" de las clientas (página web y app)
 // =============================================
-// Ingreso sin contraseña: documento + celular o correo registrado (igual que la renovación en línea) y luego un
-// código de 6 dígitos al correo. Con el código correcto, la sesión guarda las cuentas que puede ver
-// (req.session.cuentas): la propia y la de los menores de los que es apoderado. Solo ve ESOS datos.
+// Ingreso con DNI o correo + una contraseña que crea la propia clienta (o el apoderado de una menor).
+// La primera vez, y si la olvida, confirma que es ella con un código de 6 dígitos al correo registrado: así nadie
+// que conozca su DNI puede crearle la contraseña. Después entra solo con la contraseña (y con "mantener mi
+// sesión", ni eso). La sesión guarda las cuentas que puede ver (req.session.cuentas): la propia y la de las
+// menores de las que es apoderado. Solo ve ESOS datos.
+const bcrypt = require('bcryptjs');
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
 const validar = require('../utils/validar');
 const verificacion = require('./verificacionCorreoService');
 const { fechaLocal } = require('../utils/constantes');
+
+const MAX_INTENTOS = 5;      // contraseñas equivocadas seguidas...
+const BLOQUEO_MINUTOS = 15;  // ...bloquean el ingreso este tiempo (o hasta crear una nueva con el código)
 
 // g***a@gmail.com: se muestra a dónde llegó el código sin revelar el correo completo
 function enmascarar(correo) {
@@ -18,49 +24,92 @@ function enmascarar(correo) {
 
 // Documento de quien ingresa: DNI de la socia o DNI/CE del apoderado
 function documentoValido(v) {
-  const d = String(v || '').trim().replace(/\s/g, '').toUpperCase();
-  if (!/^[A-Z0-9]{8,12}$/.test(d)) throw new AppError('Escribe tu DNI (8 dígitos) o carné de extranjería.');
+  const d = String(v || '').trim().replace(/[\s-]/g, '').toUpperCase();
+  if (!/^[A-Z0-9]{8,12}$/.test(d)) throw new AppError('Escribe tu DNI (8 dígitos), carné de extranjería o tu correo.');
   return d;
 }
 
-// ¿A qué cuentas puede entrar esta persona? Su propia cuenta (si es socia) y la de los menores de los que es
-// apoderado. El código va al correo del dato que coincidió, y solo se abren las cuentas ligadas a ESE correo.
-async function cuentasDe(documento, contacto) {
+// "usuario" es el DNI o el correo que escribió -> documento de esa persona
+async function documentoDe(usuario) {
+  const texto = String(usuario || '').trim();
+  if (!texto.includes('@')) return documentoValido(texto);
+  const correo = texto.toLowerCase();
+  const [filas] = await pool.query(
+    `SELECT documento AS doc FROM clientes WHERE LOWER(correo) = ? AND estado = 'Activo'
+     UNION SELECT apoderado_documento FROM clientes WHERE LOWER(apoderado_correo) = ? AND estado = 'Activo' AND apoderado_documento IS NOT NULL`,
+    [correo, correo]);
+  const docs = [...new Set(filas.map(f => String(f.doc || '').toUpperCase()).filter(Boolean))];
+  if (docs.length > 1) throw new AppError('Ese correo lo usan varias personas del gimnasio: ingresa con tu DNI.', 409);
+  if (!docs.length) throw new AppError('No encontramos una socia o apoderado con ese correo. Prueba con tu DNI o acércate a recepción.', 404);
+  return docs[0];
+}
+
+// ¿A qué cuentas puede entrar esta persona? Su propia cuenta (si es socia) y la de las menores de las que es
+// apoderado. destino: su correo registrado (para el código de la primera vez o si olvidó la contraseña).
+async function cuentasDe(documento) {
   const doc = documentoValido(documento);
-  const dato = validar.texto(contacto).toLowerCase();
-  if (!dato) throw new AppError('Escribe tu celular o tu correo registrado.');
-  const cel = dato.replace(/[\s-]/g, '').replace(/^\+?51(?=9\d{8}$)/, '');
-  const coincide = (tel, correo) => (tel && tel === cel) || (correo && correo.toLowerCase() === dato);
-
-  const [[propia]] = await pool.query("SELECT id, nombre, correo, telefono FROM clientes WHERE documento = ? AND estado = 'Activo'", [doc]);
+  const [[propia]] = await pool.query("SELECT id, correo FROM clientes WHERE documento = ? AND estado = 'Activo'", [doc]);
   const [menores] = await pool.query(
-    "SELECT id, nombre, apoderado_correo, apoderado_telefono FROM clientes WHERE apoderado_documento = ? AND estado = 'Activo' ORDER BY nombre", [doc]);
-
-  let destino;
-  if (propia && coincide(propia.telefono, propia.correo)) destino = propia.correo || null;
-  else {
-    const m = menores.find(x => coincide(x.apoderado_telefono, x.apoderado_correo));
-    if (m) destino = m.apoderado_correo || null;
-  }
-  if (destino === undefined) throw new AppError('No encontramos una socia o apoderado con ese documento y ese celular o correo. Si eres socia, acércate a recepción.', 404);
-  if (!destino) throw new AppError('No tienes un correo registrado. Acércate a recepción para agregarlo y podrás entrar a tu cuenta.', 409);
-  const mismo = (c) => c && c.toLowerCase() === destino.toLowerCase();
-  const ids = [...(propia && mismo(propia.correo) ? [propia.id] : []), ...menores.filter(m => mismo(m.apoderado_correo)).map(m => m.id)];
-  return { destino, ids };
+    "SELECT id, apoderado_correo FROM clientes WHERE apoderado_documento = ? AND estado = 'Activo' ORDER BY nombre", [doc]);
+  const ids = [...(propia ? [propia.id] : []), ...menores.map(m => m.id)];
+  const destino = (propia && propia.correo) || (menores.find(m => m.apoderado_correo) || {}).apoderado_correo || null;
+  return { documento: doc, ids, destino };
 }
 
-// Paso 1: documento + celular o correo -> código al correo registrado
-async function solicitarCodigo({ documento, contacto }, ip) {
-  const { destino } = await cuentasDe(documento, contacto);
+async function persona(usuario) {
+  const c = await cuentasDe(await documentoDe(usuario));
+  if (!c.ids.length) throw new AppError('No encontramos una socia o apoderado con ese DNI. Si eres socia, acércate a recepción.', 404);
+  return c;
+}
+
+// Primera vez u olvidó su contraseña: código al correo registrado
+async function solicitarCodigo({ usuario }, ip) {
+  const { documento, destino } = await persona(usuario);
+  if (!destino) throw new AppError('No tienes un correo registrado. Acércate a recepción para agregarlo y podrás crear tu contraseña.', 409);
   const { vence_minutos } = await verificacion.solicitar(destino, ip);
-  return { correo: enmascarar(destino), vence_minutos };
+  const [[clave]] = await pool.query('SELECT id FROM mi_cuenta_claves WHERE documento = ?', [documento]);
+  return { correo: enmascarar(destino), vence_minutos, tiene_clave: !!clave };
 }
 
-// Paso 2: mismo documento y contacto + código -> ids de las cuentas que puede ver (el controlador los guarda en la sesión)
-async function ingresar({ documento, contacto, codigo }) {
-  const { destino, ids } = await cuentasDe(documento, contacto).catch(() => { throw new AppError('Primero pide el código con tu documento.', 404); });
+// Con el código correcto crea (o cambia) su contraseña. Los celulares que tenían la sesión guardada dejan de
+// entrar solos: si alguien la tenía abierta sin permiso, pierde el acceso.
+async function crearClave({ usuario, codigo, password }) {
+  const contrasena = validar.contrasena(password);
+  const { documento, ids, destino } = await persona(usuario);
+  if (!destino) throw new AppError('No tienes un correo registrado. Acércate a recepción.', 409);
   await verificacion.verificar(destino, codigo);
-  return ids;
+  const hash = await bcrypt.hash(contrasena, 10);
+  await pool.query(
+    `INSERT INTO mi_cuenta_claves (documento, password_hash) VALUES (?, ?)
+     ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), intentos_fallidos = 0, bloqueado_hasta = NULL, cambiado_en = NOW()`,
+    [documento, hash]);
+  await pool.query('DELETE FROM mi_cuenta_dispositivos WHERE documento = ?', [documento]);
+  return { documento, ids };
+}
+
+// DNI o correo + contraseña -> cuentas que puede ver (el controlador las guarda en la sesión)
+async function ingresar({ usuario, password }) {
+  const INCORRECTO = 'DNI, correo o contraseña incorrectos.';
+  let c;
+  try { c = await persona(usuario); } catch (e) {
+    if (e.status === 409) throw e; // correo compartido: que use su DNI
+    throw new AppError(INCORRECTO, 401);
+  }
+  const [[clave]] = await pool.query(
+    `SELECT id, password_hash, intentos_fallidos,
+            IF(bloqueado_hasta > NOW(), CEIL(TIMESTAMPDIFF(SECOND, NOW(), bloqueado_hasta) / 60), 0) AS faltan
+     FROM mi_cuenta_claves WHERE documento = ?`, [c.documento]);
+  if (!clave) throw new AppError('Aún no creaste tu contraseña. Toca "Crear o recuperar mi contraseña".', 409, { sin_clave: true });
+  if (Number(clave.faltan) > 0) throw new AppError(`Demasiados intentos. Espera ${clave.faltan} min o crea una contraseña nueva con "Crear o recuperar mi contraseña".`, 429);
+  if (!(await bcrypt.compare(String(password || ''), clave.password_hash))) {
+    const bloquear = clave.intentos_fallidos + 1 >= MAX_INTENTOS;
+    await pool.query(
+      `UPDATE mi_cuenta_claves SET intentos_fallidos = IF(?, 0, intentos_fallidos + 1),
+              bloqueado_hasta = IF(?, NOW() + INTERVAL ? MINUTE, NULL) WHERE id = ?`, [bloquear, bloquear, BLOQUEO_MINUTOS, clave.id]);
+    throw new AppError(bloquear ? `Demasiados intentos. Espera ${BLOQUEO_MINUTOS} min o crea una contraseña nueva.` : INCORRECTO, bloquear ? 429 : 401);
+  }
+  await pool.query('UPDATE mi_cuenta_claves SET intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = ?', [clave.id]);
+  return { documento: c.documento, ids: c.ids };
 }
 
 // Nombres de las cuentas para el selector (propia y menores a cargo)
@@ -130,4 +179,4 @@ async function resumen(clienteId) {
   };
 }
 
-module.exports = { solicitarCodigo, ingresar, resumen, cuentas, enmascarar, cuentasDe };
+module.exports = { solicitarCodigo, crearClave, ingresar, resumen, cuentas, enmascarar, cuentasDe, MAX_INTENTOS };

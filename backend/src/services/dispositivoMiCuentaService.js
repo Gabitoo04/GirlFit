@@ -3,8 +3,8 @@
 // =============================================
 // El celular guarda un token aleatorio en una cookie httpOnly (la página no puede leerla) de 30 días que se
 // renueva con el uso. En la base solo queda su huella SHA-256. Cada vez que se usa se vuelven a calcular las
-// cuentas con el documento y el contacto con que ingresó: si cambió su correo, la dieron de baja o ya no es
-// apoderado, el token deja de servir. "Salir" lo borra.
+// cuentas con el documento con que ingresó: si la dieron de baja o ya no es apoderado, el token deja de servir.
+// "Salir" lo borra, y crear una contraseña nueva borra los de todos sus dispositivos.
 const crypto = require('crypto');
 const { pool } = require('../config/db');
 

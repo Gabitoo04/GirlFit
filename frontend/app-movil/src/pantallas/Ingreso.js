@@ -1,6 +1,6 @@
-// Pantalla de ingreso en dos pasos, igual que Mi cuenta en la web:
-//   1) DNI + celular o correo  -> el servidor envía un código al correo registrado
-//   2) código de 6 dígitos      -> el servidor devuelve un token que se guarda cifrado en el celular
+// Pantalla de ingreso, igual que Mi cuenta en la web:
+//   - DNI o correo + contraseña -> el servidor devuelve un token que se guarda cifrado en el celular
+//   - Primera vez u olvidó su contraseña: código al correo registrado + contraseña nueva
 // "useState" guarda datos que, al cambiar, vuelven a dibujar la pantalla (lo que escribe la clienta, el paso, etc.)
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -9,41 +9,52 @@ import { Boton, MensajeError, Tarjeta } from '../componentes';
 import { colores } from '../tema';
 import { API_URL } from '../config';
 
+// paso: 'entrar' (DNI o correo + contraseña) | 'pedir' (pedir el código) | 'crear' (código + contraseña nueva)
 export default function Ingreso({ alIngresar }) {
-  const [paso, setPaso] = useState(1);
-  const [dni, setDni] = useState('');
-  const [contacto, setContacto] = useState('');
+  const [paso, setPaso] = useState('entrar');
+  const [usuario, setUsuario] = useState('');
+  const [clave, setClave] = useState('');
   const [codigo, setCodigo] = useState('');
+  const [nueva, setNueva] = useState('');
+  const [nueva2, setNueva2] = useState('');
   const [correo, setCorreo] = useState('');
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
 
-  async function pedirCodigo() {
+  const ir = (p) => { setPaso(p); setError(''); };
+
+  // Ejecuta una acción mostrando "cargando" y el error si falla
+  async function accion(fn) {
     setError('');
     setCargando(true);
-    try {
-      const r = await miCuenta.pedirCodigo(dni.trim(), contacto.trim());
-      setCorreo(r.correo);
-      setPaso(2);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setCargando(false);
-    }
+    try { await fn(); } catch (e) { setError(e.message); }
+    setCargando(false);
   }
 
-  async function entrar() {
-    setError('');
-    setCargando(true);
-    try {
-      const datos = await miCuenta.ingresar(dni.trim(), contacto.trim(), codigo.trim());
-      await guardarToken(datos.token); // así la próxima vez entra sola
-      alIngresar(datos);
-    } catch (e) {
-      setError(e.message);
-      setCargando(false);
-    }
+  async function terminar(datos) {
+    await guardarToken(datos.token); // así la próxima vez entra sola
+    alIngresar(datos);
   }
+
+  const entrar = () => accion(async () => terminar(await miCuenta.ingresar(usuario.trim(), clave)));
+  const pedirCodigo = () => accion(async () => {
+    const r = await miCuenta.pedirCodigo(usuario.trim());
+    setCorreo(r.correo);
+    setCodigo(''); setNueva(''); setNueva2('');
+    setPaso('crear');
+  });
+  const crear = () => accion(async () => {
+    if (nueva !== nueva2) throw new Error('Las contraseñas no coinciden.');
+    await terminar(await miCuenta.crearClave(usuario.trim(), codigo.trim(), nueva));
+  });
+
+  const campoUsuario = (
+    <>
+      <Text style={estilos.etiqueta}>DNI o correo</Text>
+      <TextInput style={estilos.campo} value={usuario} onChangeText={setUsuario} autoCapitalize="none" autoCorrect={false}
+        keyboardType="email-address" placeholder="76209532 o tu@correo.com" textContentType="username" />
+    </>
+  );
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -53,25 +64,39 @@ export default function Ingreso({ alIngresar }) {
         <Text style={estilos.subtitulo}>Tu membresía, tu rutina, tus clases y tu progreso.</Text>
 
         <Tarjeta>
-          {paso === 1 ? (
+          {paso === 'entrar' && (
             <View>
-              <Text style={estilos.ayuda}>Escribe tu DNI y el celular o correo que registraste en el gimnasio. Te enviaremos un código a tu correo.</Text>
-              <Text style={estilos.etiqueta}>DNI o carné de extranjería</Text>
-              <TextInput style={estilos.campo} value={dni} onChangeText={(t) => setDni(t.replace(/[^0-9A-Za-z]/g, '').toUpperCase())}
-                maxLength={12} autoCapitalize="characters" keyboardType="default" placeholder="Ej.: 76209532" />
-              <Text style={estilos.etiqueta}>Celular o correo</Text>
-              <TextInput style={estilos.campo} value={contacto} onChangeText={setContacto} autoCapitalize="none"
-                keyboardType="email-address" placeholder="9XXXXXXXX o tu@correo.com" />
-              <Boton texto="Enviarme el código" onPress={pedirCodigo} cargando={cargando} deshabilitado={!dni || !contacto} />
+              <Text style={estilos.ayuda}>Escribe tu DNI o tu correo y tu contraseña. Si eres apoderado de una menor, usa tu DNI.</Text>
+              {campoUsuario}
+              <Text style={estilos.etiqueta}>Contraseña</Text>
+              <TextInput style={estilos.campo} value={clave} onChangeText={setClave} secureTextEntry autoCapitalize="none"
+                textContentType="password" placeholder="Tu contraseña" />
+              <Boton texto="Entrar" onPress={entrar} cargando={cargando} deshabilitado={!usuario || !clave} />
+              <Boton texto="¿Primera vez o la olvidaste? Crear contraseña" secundario onPress={() => ir('pedir')} />
             </View>
-          ) : (
+          )}
+          {paso === 'pedir' && (
+            <View>
+              <Text style={estilos.ayuda}>Para confirmar que eres tú, te enviaremos un código al correo que registraste en el gimnasio.</Text>
+              {campoUsuario}
+              <Boton texto="Enviarme el código" onPress={pedirCodigo} cargando={cargando} deshabilitado={!usuario} />
+              <Boton texto="Ya tengo contraseña" secundario onPress={() => ir('entrar')} />
+            </View>
+          )}
+          {paso === 'crear' && (
             <View>
               <Text style={estilos.ayuda}>Enviamos un código de 6 dígitos a <Text style={{ fontWeight: '700' }}>{correo}</Text>.</Text>
               <Text style={estilos.etiqueta}>Código</Text>
               <TextInput style={[estilos.campo, estilos.campoCodigo]} value={codigo} onChangeText={(t) => setCodigo(t.replace(/\D/g, ''))}
                 maxLength={6} keyboardType="number-pad" placeholder="000000" autoFocus />
-              <Boton texto="Entrar" onPress={entrar} cargando={cargando} deshabilitado={codigo.length !== 6} />
-              <Boton texto="Cambiar mis datos" secundario onPress={() => { setPaso(1); setCodigo(''); setError(''); }} />
+              <Text style={estilos.etiqueta}>Nueva contraseña</Text>
+              <TextInput style={estilos.campo} value={nueva} onChangeText={setNueva} secureTextEntry autoCapitalize="none"
+                textContentType="newPassword" placeholder="Al menos 8 caracteres, con letras y números" />
+              <Text style={estilos.etiqueta}>Repite la contraseña</Text>
+              <TextInput style={estilos.campo} value={nueva2} onChangeText={setNueva2} secureTextEntry autoCapitalize="none"
+                textContentType="newPassword" />
+              <Boton texto="Guardar y entrar" onPress={crear} cargando={cargando} deshabilitado={codigo.length !== 6 || !nueva || !nueva2} />
+              <Boton texto="Volver" secundario onPress={() => ir('pedir')} />
             </View>
           )}
           <MensajeError texto={error} />

@@ -1,4 +1,5 @@
-// "Mi cuenta" de las clientas y de los apoderados de menores: pedir código, ingresar, ver resúmenes y salir
+// "Mi cuenta" de las clientas y de los apoderados de menores: ingresar con contraseña, crearla con el código del
+// correo, ver resúmenes y salir
 const miCuenta = require('../../services/miCuentaService');
 const dispositivo = require('../../services/dispositivoMiCuentaService');
 const { manejar: manejarBase } = require('../../utils/controlador');
@@ -25,23 +26,27 @@ function permitida(req, id) {
   return ids.includes(elegida) ? elegida : null;
 }
 
+// Abre la sesión con las cuentas permitidas. Sesión nueva (evita reutilizar un id de sesión previo); si en este
+// navegador hay personal conectado al sistema, se conserva su sesión y solo se agrega la de "Mi cuenta".
+async function entrar(req, res, { documento, ids }) {
+  const poner = () => { req.session.cuentas = ids; }; // express-session la guarda al responder
+  if (req.session.userId) poner();
+  else await new Promise((ok, mal) => req.session.regenerate((e) => (e ? mal(e) : (poner(), ok()))));
+  const b = req.body || {};
+  if (b.recordar === true || b.app === true) {
+    const token = await dispositivo.recordar(req, res, { documento, contacto: String(b.usuario || documento) });
+    if (b.app === true) req.tokenApp = token;
+  }
+  await responder(req, res);
+}
+
 module.exports = {
   codigo: manejar(async (req, res) => res.json(await miCuenta.solicitarCodigo(req.body || {}, req.ip))),
 
-  ingresar: manejar(async (req, res) => {
-    const ids = await miCuenta.ingresar(req.body || {});
-    if (!ids.length) return res.status(404).json({ error: 'No hay cuentas activas ligadas a ese correo.' });
-    const entrar = () => { req.session.cuentas = ids; }; // express-session la guarda al responder
-    // Sesión nueva al ingresar (evita reutilizar un id de sesión previo). Si en este navegador hay personal
-    // conectado al sistema, se conserva su sesión y solo se agrega la de "Mi cuenta".
-    if (req.session.userId) entrar();
-    else await new Promise((ok, mal) => req.session.regenerate((e) => (e ? mal(e) : (entrar(), ok()))));
-    if (req.body && (req.body.recordar === true || req.body.app === true)) {
-      const token = await dispositivo.recordar(req, res, req.body);
-      if (req.body.app === true) req.tokenApp = token;
-    }
-    await responder(req, res);
-  }),
+  // DNI o correo + contraseña
+  ingresar: manejar(async (req, res) => entrar(req, res, await miCuenta.ingresar(req.body || {}))),
+  // Primera vez u olvidó su contraseña: con el código del correo la crea y entra
+  clave: manejar(async (req, res) => entrar(req, res, await miCuenta.crearClave(req.body || {}))),
 
   resumen: manejar(async (req, res) => responder(req, res, req.query.cliente)),
 

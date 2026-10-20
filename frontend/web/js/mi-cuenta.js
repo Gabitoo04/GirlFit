@@ -1,15 +1,14 @@
 // =============================================
 // GIRL FIT - Mi cuenta (clientas): membresía, rutina, asistencias y pagos
 // =============================================
-// Ingreso: DNI + celular o correo -> código de 6 dígitos al correo -> panel. La sesión dura 2 horas, o 30 días
+// Ingreso: DNI o correo + contraseña (la primera vez la crea con un código al correo). La sesión dura 2 horas, o 30 días
 // si marca "Mantener mi sesión en este dispositivo" (marcado por defecto en la app de las clientas, /app).
 // Un apoderado entra con SU documento y ve a los menores a su cargo (y su propia cuenta, si también es socia).
 (function () {
   // App de las clientas (/app): en el celular conviene quedar dentro; el service worker muestra "Sin conexión"
   const MODO_APP = document.documentElement.classList.contains('modo-app');
   if (MODO_APP) {
-    const recordar = document.getElementById('mcRecordar');
-    if (recordar) recordar.checked = true;
+    document.querySelectorAll('.mc-recordar-check').forEach(c => { c.checked = true; });
     if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch(() => {});
   }
   const $ = (id) => document.getElementById(id);
@@ -27,49 +26,73 @@
   const mensaje = (id, texto, tipo) => { const el = $(id); el.textContent = texto || ''; el.className = 'mc-mensaje' + (texto ? ' ' + (tipo || 'error') : ''); };
   const ocupado = (boton, si, texto) => { boton.disabled = si; if (texto) boton.textContent = texto; };
 
-  // ---------- Ingreso en dos pasos ----------
-  let dniActual = '', contactoActual = '';
+  // ---------- Ingreso: DNI o correo + contraseña (la primera vez la crea con un código al correo) ----------
   let actual = null; // id de la cuenta que se está viendo (propia o de un menor a cargo)
-  $('mcFormCodigo').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    mensaje('mcMensaje1', '');
-    const boton = $('mcEnviar');
-    ocupado(boton, true, 'Enviando…');
-    try {
-      const r = await api('/api/publico/mi-cuenta/codigo', { documento: $('mcDni').value, contacto: $('mcContacto').value });
-      dniActual = $('mcDni').value.trim();
-      contactoActual = $('mcContacto').value.trim();
-      $('mcCorreo').textContent = r.correo;
-      $('mcVence').textContent = r.vence_minutos || 15;
-      $('mcPaso1').classList.add('d-none');
-      $('mcPaso2').classList.remove('d-none');
-      $('mcCodigo').value = '';
-      $('mcCodigo').focus();
-    } catch (err) {
-      mensaje('mcMensaje1', err.message);
-    } finally { ocupado(boton, false, 'Enviarme el código'); }
-  });
+  let usuarioClave = '';
+  const paso = (n) => [1, 2, 3].forEach(i => $('mcPaso' + i).classList.toggle('d-none', i !== n));
 
   $('mcFormIngresar').addEventListener('submit', async (e) => {
     e.preventDefault();
-    mensaje('mcMensaje2', '');
+    mensaje('mcMensaje1', '');
     const boton = $('mcEntrar');
     ocupado(boton, true, 'Entrando…');
     try {
-      pintar(await api('/api/publico/mi-cuenta/ingresar', { documento: dniActual, contacto: contactoActual, codigo: $('mcCodigo').value, recordar: $('mcRecordar').checked }));
+      pintar(await api('/api/publico/mi-cuenta/ingresar', { usuario: $('mcUsuario').value, password: $('mcClave').value, recordar: $('mcRecordar').checked }));
+      $('mcClave').value = '';
     } catch (err) {
-      mensaje('mcMensaje2', err.message);
+      mensaje('mcMensaje1', err.message);
     } finally { ocupado(boton, false, 'Entrar'); }
   });
 
-  $('mcVolver').addEventListener('click', () => { $('mcPaso2').classList.add('d-none'); $('mcPaso1').classList.remove('d-none'); mensaje('mcMensaje2', ''); });
-  $('mcReenviar').addEventListener('click', () => $('mcFormCodigo').requestSubmit());
+  $('mcIrClave').addEventListener('click', () => {
+    $('mcUsuario2').value = $('mcUsuario').value.trim();
+    mensaje('mcMensaje2', '');
+    paso(2);
+    $('mcUsuario2').focus();
+  });
+
+  $('mcFormCodigo').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    mensaje('mcMensaje2', '');
+    const boton = $('mcEnviar');
+    ocupado(boton, true, 'Enviando…');
+    try {
+      const r = await api('/api/publico/mi-cuenta/codigo', { usuario: $('mcUsuario2').value });
+      usuarioClave = $('mcUsuario2').value.trim();
+      $('mcCorreo').textContent = r.correo;
+      $('mcVence').textContent = r.vence_minutos || 15;
+      ['mcCodigo', 'mcNueva', 'mcNueva2'].forEach(id => { $(id).value = ''; });
+      mensaje('mcMensaje3', '');
+      paso(3);
+      $('mcCodigo').focus();
+    } catch (err) {
+      mensaje('mcMensaje2', err.message);
+    } finally { ocupado(boton, false, 'Enviarme el código'); }
+  });
+
+  $('mcFormClave').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    mensaje('mcMensaje3', '');
+    if ($('mcNueva').value !== $('mcNueva2').value) return mensaje('mcMensaje3', 'Las contraseñas no coinciden.');
+    const boton = $('mcGuardar');
+    ocupado(boton, true, 'Guardando…');
+    try {
+      pintar(await api('/api/publico/mi-cuenta/clave', { usuario: usuarioClave, codigo: $('mcCodigo').value, password: $('mcNueva').value, recordar: $('mcRecordar2').checked }));
+      ['mcCodigo', 'mcNueva', 'mcNueva2'].forEach(id => { $(id).value = ''; });
+      paso(1);
+    } catch (err) {
+      mensaje('mcMensaje3', err.message);
+    } finally { ocupado(boton, false, 'Guardar y entrar'); }
+  });
+
+  document.querySelectorAll('.mcVolver').forEach(b => b.addEventListener('click', () => { paso(1); mensaje('mcMensaje1', ''); }));
+  $('mcReenviar').addEventListener('click', () => { $('mcUsuario2').value = usuarioClave; $('mcFormCodigo').requestSubmit(); });
   $('mcSalir').addEventListener('click', async () => {
     await api('/api/publico/mi-cuenta/salir', {}).catch(() => {});
     $('mcPanel').classList.add('d-none');
     $('mcIngreso').classList.remove('d-none');
-    $('mcVolver').click();
-    $('mcFormCodigo').reset();
+    paso(1);
+    $('mcFormIngresar').reset();
   });
 
   // ---------- Panel ----------

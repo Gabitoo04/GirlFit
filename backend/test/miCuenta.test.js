@@ -1,8 +1,8 @@
-// "Mi cuenta" de las clientas en la página web: ingreso con DNI + código al correo y resumen de SUS datos.
+// "Mi cuenta" de las clientas en la página web: ingreso con DNI o correo + contraseña y resumen de SUS datos.
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { iniciar } = require('./helpers/entorno');
-const { enmascarar } = require('../src/services/miCuentaService');
+const { enmascarar, MAX_INTENTOS } = require('../src/services/miCuentaService');
 
 let ctx;
 before(async () => { ctx = await iniciar(); });
@@ -17,52 +17,102 @@ async function socia(opciones = {}) {
   return { ...c, correo, celular };
 }
 
-async function ingresar(navegador, s) {
-  const r1 = await navegador.post('/api/publico/mi-cuenta/codigo', { documento: s.dni, contacto: s.celular });
-  assert.equal(r1.status, 200, JSON.stringify(r1.datos));
-  return navegador.post('/api/publico/mi-cuenta/ingresar', { documento: s.dni, contacto: s.celular, codigo: '123456' });
-}
+const ingresar = (navegador, s) => ctx.entrarMiCuenta(navegador, s.dni);
+const crearClave = (web, usuario, password = 'MiClave2026', codigo = '123456', extra = {}) =>
+  web.post('/api/publico/mi-cuenta/clave', { usuario, codigo, password, ...extra });
 
-describe('Mi cuenta: ingreso', () => {
+describe('Mi cuenta: ingreso con contraseña', () => {
   it('oculta el correo al indicar a dónde llegó el código', () => {
     assert.equal(enmascarar('gabriela@gmail.com'), 'g******a@gmail.com');
     assert.equal(enmascarar('ab@x.pe'), 'a*b@x.pe');
   });
 
-  it('el código solo se envía si el celular o correo coincide con el DNI', async () => {
+  it('la primera vez crea su contraseña con el código del correo; después entra con DNI o correo y la contraseña', async () => {
     const s = await socia();
     const web = ctx.cliente();
-    const mal = await web.post('/api/publico/mi-cuenta/codigo', { documento: s.dni, contacto: '999999999' });
-    assert.equal(mal.status, 404);
-    const otroCorreo = await web.post('/api/publico/mi-cuenta/codigo', { documento: s.dni, contacto: 'otra@prueba.com' });
-    assert.equal(otroCorreo.status, 404);
-    const bien = await web.post('/api/publico/mi-cuenta/codigo', { documento: s.dni, contacto: s.correo.toUpperCase() });
-    assert.equal(bien.status, 200);
-    assert.ok(!bien.datos.correo.includes(s.dni), 'no muestra el correo completo');
-    assert.ok(bien.datos.vence_minutos > 0);
+    const sinClave = await web.post('/api/publico/mi-cuenta/ingresar', { usuario: s.dni, password: 'loquesea123' });
+    assert.equal(sinClave.status, 409, 'aún no tiene contraseña');
+    assert.match(sinClave.datos.error, /Crear o recuperar/);
+
+    const codigo = await web.post('/api/publico/mi-cuenta/codigo', { usuario: s.dni });
+    assert.equal(codigo.status, 200, JSON.stringify(codigo.datos));
+    assert.equal(codigo.datos.tiene_clave, false);
+    assert.ok(!codigo.datos.correo.includes(s.dni), 'no muestra el correo completo');
+    assert.equal((await crearClave(web, s.dni, 'corta')).status, 400, 'contraseña débil');
+    assert.equal((await crearClave(web, s.dni, 'MiClave2026', '000000')).status, 400, 'código incorrecto');
+    const creada = await crearClave(web, s.dni);
+    assert.equal(creada.status, 200, JSON.stringify(creada.datos));
+    assert.equal(creada.datos.id, s.id, 'al crearla ya entra');
+
+    const [[fila]] = await ctx.pool.query('SELECT password_hash FROM mi_cuenta_claves WHERE documento = ?', [s.dni]);
+    assert.ok(fila.password_hash.startsWith('$2'), 'se guarda cifrada');
+    assert.ok(!fila.password_hash.includes('MiClave2026'));
+
+    const conDni = await ctx.cliente().post('/api/publico/mi-cuenta/ingresar', { usuario: s.dni, password: 'MiClave2026' });
+    assert.equal(conDni.status, 200);
+    const conCorreo = await ctx.cliente().post('/api/publico/mi-cuenta/ingresar', { usuario: s.correo.toUpperCase(), password: 'MiClave2026' });
+    assert.equal(conCorreo.status, 200);
+    assert.equal(conCorreo.datos.id, s.id);
   });
 
-  it('acepta el celular con +51 o espacios', async () => {
+  it('contraseña equivocada o DNI desconocido: el mismo mensaje, sin decir cuál falló', async () => {
     const s = await socia();
-    const r = await ctx.cliente().post('/api/publico/mi-cuenta/codigo', { documento: s.dni, contacto: `+51 ${s.celular.slice(0, 3)} ${s.celular.slice(3)}` });
-    assert.equal(r.status, 200);
+    const web = ctx.cliente();
+    await ctx.entrarMiCuenta(ctx.cliente(), s.dni);
+    const mala = await web.post('/api/publico/mi-cuenta/ingresar', { usuario: s.dni, password: 'Otra12345' });
+    const nadie = await web.post('/api/publico/mi-cuenta/ingresar', { usuario: '10000001', password: 'Otra12345' });
+    assert.equal(mala.status, 401);
+    assert.equal(nadie.status, 401);
+    assert.equal(mala.datos.error, nadie.datos.error);
+    assert.equal((await web.get('/api/publico/mi-cuenta')).status, 401);
   });
 
-  it('sin correo registrado no puede entrar y se le pide acercarse a recepción', async () => {
+  it('5 intentos fallidos bloquean el ingreso; con el código del correo crea otra y vuelve a entrar', async () => {
+    const s = await socia();
+    await ctx.entrarMiCuenta(ctx.cliente(), s.dni);
+    const web = ctx.cliente();
+    for (let i = 0; i < MAX_INTENTOS - 1; i++) {
+      assert.equal((await web.post('/api/publico/mi-cuenta/ingresar', { usuario: s.dni, password: 'Mala12345' })).status, 401);
+    }
+    assert.equal((await web.post('/api/publico/mi-cuenta/ingresar', { usuario: s.dni, password: 'Mala12345' })).status, 429);
+    const bloqueada = await web.post('/api/publico/mi-cuenta/ingresar', { usuario: s.dni, password: 'Clave1234' });
+    assert.equal(bloqueada.status, 429, 'ni con la correcta mientras dure el bloqueo');
+    assert.match(bloqueada.datos.error, /Espera \d+ min/);
+
+    assert.equal((await web.post('/api/publico/mi-cuenta/codigo', { usuario: s.dni })).datos.tiene_clave, true);
+    assert.equal((await crearClave(web, s.dni, 'Nueva2026')).status, 200);
+    assert.equal((await ctx.cliente().post('/api/publico/mi-cuenta/ingresar', { usuario: s.dni, password: 'Nueva2026' })).status, 200);
+  });
+
+  it('crear una contraseña nueva cierra la sesión guardada en sus otros dispositivos', async () => {
+    const s = await socia();
+    assert.equal((await ctx.entrarMiCuenta(ctx.cliente(), s.dni, { recordar: true })).status, 200);
+    const [[antes]] = await ctx.pool.query('SELECT COUNT(*) AS n FROM mi_cuenta_dispositivos WHERE documento = ?', [s.dni]);
+    assert.equal(antes.n, 1);
+    const web = ctx.cliente();
+    await web.post('/api/publico/mi-cuenta/codigo', { usuario: s.dni });
+    assert.equal((await crearClave(web, s.dni)).status, 200);
+    const [[despues]] = await ctx.pool.query('SELECT COUNT(*) AS n FROM mi_cuenta_dispositivos WHERE documento = ?', [s.dni]);
+    assert.equal(despues.n, 0);
+  });
+
+  it('un correo que usan varias personas pide entrar con el DNI', async () => {
+    const a = await socia();
+    const b = await socia();
+    // La socia y el apoderado de otra clienta (otra persona) registraron el mismo correo
+    await ctx.pool.query('UPDATE clientes SET apoderado_documento = ?, apoderado_correo = ? WHERE id = ?', ['4' + b.dni.slice(1), a.correo, b.id]);
+    const r = await ctx.cliente().post('/api/publico/mi-cuenta/codigo', { usuario: a.correo });
+    assert.equal(r.status, 409);
+    assert.match(r.datos.error, /DNI/);
+    assert.equal((await ctx.cliente().post('/api/publico/mi-cuenta/ingresar', { usuario: a.correo, password: 'x' })).status, 409);
+  });
+
+  it('sin correo registrado no puede crear su contraseña y se le pide acercarse a recepción', async () => {
     const s = await socia();
     await ctx.pool.query('UPDATE clientes SET correo = NULL WHERE id = ?', [s.id]);
-    const r = await ctx.cliente().post('/api/publico/mi-cuenta/codigo', { documento: s.dni, contacto: s.celular });
+    const r = await ctx.cliente().post('/api/publico/mi-cuenta/codigo', { usuario: s.dni });
     assert.equal(r.status, 409);
     assert.match(r.datos.error, /recepción/);
-  });
-
-  it('con un código incorrecto no entra', async () => {
-    const s = await socia();
-    const web = ctx.cliente();
-    await web.post('/api/publico/mi-cuenta/codigo', { documento: s.dni, contacto: s.celular });
-    const r = await web.post('/api/publico/mi-cuenta/ingresar', { documento: s.dni, contacto: s.celular, codigo: '000000' });
-    assert.equal(r.status, 400);
-    assert.equal((await web.get('/api/publico/mi-cuenta')).status, 401);
   });
 
   it('sin ingresar no se ve ninguna cuenta', async () => {

@@ -5,12 +5,7 @@ const { AppError } = require('../utils/errores');
 const validar = require('../utils/validar');
 
 // Misma regla que la recuperación de contraseña
-function validarPassword(password) {
-  const p = String(password || '');
-  if (p.length < 8 || !/[A-Za-z]/.test(p) || !/[0-9]/.test(p)) {
-    throw new AppError('La contraseña debe tener al menos 8 caracteres, con letras y números.');
-  }
-}
+const validarPassword = (password) => require('../utils/validar').contrasena(password);
 
 async function validarPerfil(nombre) {
   const [rows] = await pool.execute("SELECT id FROM perfiles WHERE nombre = ? AND estado = 'Activo'", [nombre]);

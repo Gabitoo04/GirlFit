@@ -137,19 +137,15 @@ describe('Apoderado: aviso de ingreso', () => {
 });
 
 describe('Apoderado: Mi cuenta', () => {
-  async function entrar(web, documento, contacto) {
-    const r1 = await web.post('/api/publico/mi-cuenta/codigo', { documento, contacto });
-    assert.equal(r1.status, 200, JSON.stringify(r1.datos));
-    return web.post('/api/publico/mi-cuenta/ingresar', { documento, contacto, codigo: '123456' });
-  }
+  const entrar = (web, documento) => ctx.entrarMiCuenta(web, documento);
 
-  it('con su DNI y correo ve a todos los menores a su cargo, y a nadie más', async () => {
+  it('con su DNI ve a todos los menores a su cargo, y a nadie más', async () => {
     const dni = dniApoderado();
     const hijo1 = await menor({ apoderado: dni, edad: 8 });
     const hijo2 = await menor({ apoderado: dni, edad: 13, correo: hijo1.correo });
     const otro = await menor();
     const web = ctx.cliente();
-    const r = await entrar(web, dni, hijo1.correo);
+    const r = await entrar(web, dni);
     assert.equal(r.status, 200, JSON.stringify(r.datos));
     assert.deepEqual(r.datos.cuentas.map(c => c.id).sort(), [hijo1.id, hijo2.id].sort());
     assert.ok(r.datos.cuentas.every(c => c.menor));
@@ -161,22 +157,21 @@ describe('Apoderado: Mi cuenta', () => {
     assert.equal((await web.get(`/api/publico/mi-cuenta?cliente=${otro.id}`)).status, 403, 'no puede ver a otro menor');
   });
 
-  it('también entra con su celular; el código llega a su correo', async () => {
+  it('el código para crear su contraseña llega a su correo de apoderado', async () => {
     const m = await menor();
     const web = ctx.cliente();
-    const r1 = await web.post('/api/publico/mi-cuenta/codigo', { documento: m.apoderado, contacto: '987654321' });
+    const r1 = await web.post('/api/publico/mi-cuenta/codigo', { usuario: m.apoderado });
     assert.equal(r1.status, 200);
     assert.ok(r1.datos.correo.endsWith('@prueba.com'));
     assert.ok(!r1.datos.correo.includes(m.apoderado), 'correo oculto');
   });
 
-  it('un menor con otro correo de apoderado no se abre con este correo', async () => {
+  it('con su contraseña ve a todas las menores a su cargo, aunque registrara correos distintos', async () => {
     const dni = dniApoderado();
     const a = await menor({ apoderado: dni });
     const b = await menor({ apoderado: dni, correo: `otro.${dni}@prueba.com` });
-    const r = await entrar(ctx.cliente(), dni, a.correo);
-    assert.deepEqual(r.datos.cuentas.map(c => c.id), [a.id]);
-    assert.ok(!r.datos.cuentas.some(c => c.id === b.id));
+    const r = await entrar(ctx.cliente(), dni);
+    assert.deepEqual(r.datos.cuentas.map(c => c.id).sort(), [a.id, b.id].sort());
   });
 
   it('si el apoderado también es socia con el mismo correo, ve su cuenta y la del menor', async () => {
@@ -184,15 +179,15 @@ describe('Apoderado: Mi cuenta', () => {
     const correo = `mama.${madre.dni}@prueba.com`;
     await ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '9' + madre.dni, madre.id]);
     const hija = await menor({ apoderado: madre.dni, correo });
-    const r = await entrar(ctx.cliente(), madre.dni, correo);
+    const r = await entrar(ctx.cliente(), madre.dni);
     assert.deepEqual(r.datos.cuentas.map(c => c.id), [madre.id, hija.id]);
     assert.equal(r.datos.id, madre.id, 'primero su propia cuenta');
     assert.equal(r.datos.apoderado, null);
   });
 
-  it('con datos que no coinciden no se envía código', async () => {
-    const m = await menor();
-    const r = await ctx.cliente().post('/api/publico/mi-cuenta/codigo', { documento: m.apoderado, contacto: 'otra@persona.com' });
+  it('con un correo que no está registrado no se envía código', async () => {
+    await menor();
+    const r = await ctx.cliente().post('/api/publico/mi-cuenta/codigo', { usuario: 'otra.persona.desconocida@persona.com' });
     assert.equal(r.status, 404);
   });
 });

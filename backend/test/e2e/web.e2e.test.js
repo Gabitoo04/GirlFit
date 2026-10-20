@@ -22,6 +22,12 @@ async function pagarConTarjeta(page) {
   await page.click('.swal2-confirm');
 }
 
+// Mi cuenta: le deja creada la contraseña (Clave1234) y entra desde la pantalla de ingreso
+async function entrarWeb(page, s) {
+  await e.ctx.entrarMiCuenta(e.ctx.cliente(), s.dni);
+  await page.type('#mcUsuario', s.dni); await page.type('#mcClave', 'Clave1234'); await page.click('#mcEntrar');
+}
+
 async function verificarCorreo(page) {
   await nav.esperarTitulo(page, /Verifica tu correo/);
   await page.type('.swal2-input', '123456'); // código fijo de las pruebas
@@ -191,9 +197,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await e.ctx.pool.query('INSERT INTO cliente_rutinas (cliente_id, rutina_id, desde) VALUES (?, ?, CURDATE())', [s.id, rut.insertId]);
     const page = await nav.pagina(e);
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
-    await page.type('#mcDni', s.dni); await page.type('#mcContacto', correo); await page.click('#mcEnviar');
-    await page.waitForSelector('#mcPaso2:not(.d-none)', { timeout: 8000 });
-    await page.type('#mcCodigo', '123456'); await page.click('#mcEntrar');
+    await entrarWeb(page, s);
     await page.waitForSelector('#mcPanel:not(.d-none)', { timeout: 8000 });
     await page.$eval('.mc-dia', d => { d.open = true; });
     await page.click('.mc-ejercicio[data-ejercicio="Sentadilla con barra"]');
@@ -217,9 +221,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await e.ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '9' + s.dni, s.id]);
     const page = await nav.pagina(e);
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
-    await page.type('#mcDni', s.dni); await page.type('#mcContacto', correo); await page.click('#mcEnviar');
-    await page.waitForSelector('#mcPaso2:not(.d-none)', { timeout: 8000 });
-    await page.type('#mcCodigo', '123456'); await page.click('#mcEntrar');
+    await entrarWeb(page, s);
     const boton = `[data-reservar="${cl.id}"][data-fecha="${manana}"]`;
     await page.waitForSelector(boton, { timeout: 8000 });
     await page.click(boton);
@@ -275,9 +277,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await e.ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '9' + s.dni, s.id]);
     const page = await nav.pagina(e);
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
-    await page.type('#mcDni', s.dni); await page.type('#mcContacto', correo); await page.click('#mcEnviar');
-    await page.waitForSelector('#mcPaso2:not(.d-none)', { timeout: 8000 });
-    await page.type('#mcCodigo', '123456'); await page.click('#mcEntrar');
+    await entrarWeb(page, s);
     await page.waitForSelector('#mcPanel:not(.d-none)', { timeout: 8000 });
     await page.waitForFunction(() => window.io, { timeout: 8000 }); await nav.esperar(800); // WebSocket conectado
     await page.evaluate(() => { window.__sinRecargar = true; });
@@ -295,25 +295,31 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.cerrar();
   });
 
-  it('Mi cuenta: la clienta entra con su DNI y el código, ve su membresía y sale', async () => {
+  it('Mi cuenta: la clienta crea su contraseña con el código, entra con su correo, ve su membresía y sale', async () => {
     const s = await e.ctx.crearClienta({ conMembresia: true, dias: 20 });
     const correo = `navegador.${s.dni}@prueba.com`;
     await e.ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '9' + s.dni, s.id]);
     const page = await nav.pagina(e);
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
     assert.equal(await page.$eval('.nav-gf .nav-link.active', a => a.innerText.trim()), 'Mi cuenta', 'el menú marca "Mi cuenta"');
-    await page.type('#mcDni', s.dni.slice(0, 4) + '-' + s.dni.slice(4)); // DNI o CE: sin guiones ni espacios
-    assert.equal(await page.$eval('#mcDni', x => x.value), s.dni);
-    await page.type('#mcContacto', 'otra@correo.com');
-    await page.click('#mcEnviar');
-    await page.waitForFunction(() => document.querySelector('#mcMensaje1').textContent.length > 0, { timeout: 8000 });
-    await page.$eval('#mcContacto', x => { x.value = ''; });
-    await page.type('#mcContacto', correo);
-    await page.click('#mcEnviar');
+    // Primera vez: aún no tiene contraseña
+    await page.type('#mcUsuario', s.dni); await page.type('#mcClave', 'Algo12345'); await page.click('#mcEntrar');
+    await page.waitForFunction(() => /Crear o recuperar/.test(document.querySelector('#mcMensaje1').textContent), { timeout: 8000 });
+    // La crea con el código del correo (el DNI se acepta con guion)
+    await page.click('#mcIrClave');
     await page.waitForSelector('#mcPaso2:not(.d-none)', { timeout: 8000 });
+    await page.$eval('#mcUsuario2', x => { x.value = ''; });
+    await page.type('#mcUsuario2', s.dni.slice(0, 4) + '-' + s.dni.slice(4));
+    await page.click('#mcEnviar');
+    await page.waitForSelector('#mcPaso3:not(.d-none)', { timeout: 8000 });
     assert.ok(!(await page.$eval('#mcCorreo', x => x.textContent)).includes(s.dni), 'el correo se muestra oculto');
     await page.type('#mcCodigo', '123456');
-    await page.click('#mcEntrar');
+    await page.type('#mcNueva', 'MiClave2026'); await page.type('#mcNueva2', 'OtraCosa99');
+    await page.click('#mcGuardar');
+    await page.waitForFunction(() => /no coinciden/.test(document.querySelector('#mcMensaje3').textContent), { timeout: 8000 });
+    await page.$eval('#mcNueva2', x => { x.value = ''; });
+    await page.type('#mcNueva2', 'MiClave2026');
+    await page.click('#mcGuardar');
     await page.waitForSelector('#mcPanel:not(.d-none)', { timeout: 8000 });
     assert.equal(await page.$eval('#mcNombre', x => x.textContent), 'Clienta');
     assert.match(await page.$eval('#mcMembresia', x => x.innerText), /Vigente[\s\S]*20\s*días restantes/);
@@ -323,6 +329,9 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.click('#mcSalir');
     await page.waitForSelector('#mcIngreso:not(.d-none) #mcPaso1:not(.d-none)', { timeout: 8000 });
     assert.equal((await e.ctx.cliente().get('/api/publico/mi-cuenta')).status, 401);
+    // Después entra con su correo y la contraseña
+    await page.type('#mcUsuario', correo); await page.type('#mcClave', 'MiClave2026'); await page.click('#mcEntrar');
+    await page.waitForSelector('#mcPanel:not(.d-none)', { timeout: 8000 });
     assert.deepEqual(page.erroresJS, []);
     await page.cerrar();
   });

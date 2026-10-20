@@ -40,9 +40,11 @@ export async function api(ruta, cuerpo) {
 
 // Atajos para cada servicio de Mi cuenta
 export const miCuenta = {
-  pedirCodigo: (documento, contacto) => api('/api/publico/mi-cuenta/codigo', { documento, contacto }),
-  // app: true -> el servidor devuelve un token de 30 días (renovable con el uso)
-  ingresar: (documento, contacto, codigo) => api('/api/publico/mi-cuenta/ingresar', { documento, contacto, codigo, app: true }),
+  // usuario: DNI o correo. app: true -> el servidor devuelve un token de 30 días (renovable con el uso)
+  ingresar: (usuario, password) => api('/api/publico/mi-cuenta/ingresar', { usuario, password, app: true }),
+  // Primera vez u olvidó su contraseña: código al correo registrado y luego la crea
+  pedirCodigo: (usuario) => api('/api/publico/mi-cuenta/codigo', { usuario }),
+  crearClave: (usuario, codigo, password) => api('/api/publico/mi-cuenta/clave', { usuario, codigo, password, app: true }),
   resumen: (clienteId) => api('/api/publico/mi-cuenta' + (clienteId ? `?cliente=${clienteId}` : '')),
   clases: (clienteId) => api('/api/publico/mi-cuenta/clases' + (clienteId ? `?cliente=${clienteId}` : '')),
   reservar: (clienteId, clase_id, fecha) => api('/api/publico/mi-cuenta/reservas', { cliente_id: clienteId, clase_id, fecha }),
