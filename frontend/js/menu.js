@@ -47,7 +47,9 @@
     if (!modulos.length) continue;
     if (!titulo) { html += modulos.map(enlace).join(''); continue; }
     const abrir = titulo === abierto;
-    html += `<div class="menu-grupo${abrir ? ' abierto' : ''}" data-grupo="${titulo}">
+    // El grupo de la pantalla actual queda marcado aunque se cierre (se sabe en qué sección se está)
+    const enEste = titulo === grupoActual;
+    html += `<div class="menu-grupo${abrir ? ' abierto' : ''}${enEste ? ' actual' : ''}" data-grupo="${titulo}"${enEste ? ' title="Estás en esta sección"' : ''}>
         <button type="button" class="menu-grupo-titulo text-uppercase" aria-expanded="${abrir}"><i class="fas ${iconoGrupo}"></i><span>${titulo}</span><i class="fas fa-chevron-down menu-grupo-flecha"></i></button>
         <div class="menu-grupo-items"><div>${modulos.map(enlace).join('')}</div></div>
       </div>`;
