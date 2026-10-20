@@ -1,7 +1,7 @@
 // =============================================
 // GIRL FIT - Guía de ejercicios: cómo se hace y qué músculos trabaja
 // =============================================
-// Datos del catálogo (frontend/js/data/ejercicios.json: músculo principal, secundarios y equipo) +
+// Datos del catálogo (frontend/compartido/js/data/ejercicios.json: músculo principal, secundarios y equipo) +
 // guías (src/data/guias-ejercicios.json): 2 fotos (inicio y final) y pasos en español.
 // Fotos: Free Exercise DB (github.com/yuhonas/free-exercise-db), de dominio público. Los pasos están
 // escritos en español para GIRL FIT. Los ejercicios sin guía muestran igual sus músculos y equipo.
@@ -11,7 +11,7 @@ const { AppError } = require('../utils/errores');
 let indice = null;
 function cargar() {
   if (indice) return indice;
-  const catalogo = require(path.join(__dirname, '../../../frontend/js/data/ejercicios.json'));
+  const catalogo = require(path.join(__dirname, '../../../frontend/compartido/js/data/ejercicios.json'));
   const guias = require('../data/guias-ejercicios.json');
   indice = new Map();
   for (const e of catalogo) {

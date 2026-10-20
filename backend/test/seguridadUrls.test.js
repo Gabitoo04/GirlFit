@@ -12,11 +12,11 @@ const SRC = path.join(__dirname, '../src');
 // Públicas a propósito: la página web (sin login), la sesión y el login
 const PUBLICAS = [/^\/api\/publico\//, /^\/api\/session$/, /^\/api\/config_web$/, /^\/api\/logos$/];
 
-// Rutas GET de la API leídas de app.js y de cada archivo de rutas
+// Rutas GET de la API leídas de app.js y de cada archivo de rutas (routes/panel y routes/web)
 function rutasGet() {
   const app = fs.readFileSync(path.join(SRC, 'app.js'), 'utf8');
-  const variables = Object.fromEntries([...app.matchAll(/const (\w+) = require\('\.\/routes\/(\w+)'\)/g)].map(m => [m[1], m[2]]));
-  const montajes = [...app.matchAll(/app\.use\('(\/api[^']*)',[^\n]*?(?:require\('\.\/routes\/(\w+)'\)|(\w+Routes))\)/g)]
+  const variables = Object.fromEntries([...app.matchAll(/const (\w+) = require\('\.\/routes\/([\w/]+)'\)/g)].map(m => [m[1], m[2]]));
+  const montajes = [...app.matchAll(/app\.use\('(\/api[^']*)',[^\n]*?(?:require\('\.\/routes\/([\w/]+)'\)|(\w+Routes))\)/g)]
     .map(m => ({ prefijo: m[1], archivo: m[2] || variables[m[3]] })).filter(m => m.archivo);
   const rutas = new Set();
   for (const { prefijo, archivo } of montajes) {

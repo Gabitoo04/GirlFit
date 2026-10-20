@@ -5,7 +5,7 @@
 # Se puede volver a ejecutar sin problema (reemplaza el ícono y quita los antiguos "Iniciar/Cerrar").
 # Uso: clic derecho -> "Ejecutar con PowerShell", o: powershell -ExecutionPolicy Bypass -File crear-accesos.ps1
 $aqui = $PSScriptRoot
-$icono = Join-Path (Split-Path -Parent $aqui) 'frontend\img\app\girlfit.ico'
+$icono = Join-Path (Split-Path -Parent $aqui) 'frontend\compartido\img\app\girlfit.ico'
 $shell = New-Object -ComObject WScript.Shell
 $destinos = @([Environment]::GetFolderPath('Desktop'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'GIRL FIT'))
 New-Item -ItemType Directory -Force -Path $destinos[1] | Out-Null

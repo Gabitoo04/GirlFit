@@ -6,13 +6,13 @@ const path = require('path');
 const { AppError } = require('../utils/errores');
 
 // Carpeta de imágenes del sistema (las pruebas usan una temporal con LOGOS_IMG_DIR: no tocan los logos reales)
-const IMG_DIR = process.env.LOGOS_IMG_DIR || path.join(__dirname, '../../../frontend/img');
+const IMG_DIR = process.env.LOGOS_IMG_DIR || path.join(__dirname, '../../../frontend/compartido/img');
 const LOGOS_DIR = path.join(IMG_DIR, 'logos');
 const LOGO_ACTIVO = path.join(IMG_DIR, 'logo.png');
 // Versión para la web y los correos: sin los bordes vacíos (si no, se ve chiquito en el menú). Se genera al
 // activar un logo; mientras no se active ninguno, es el logo recortado original de la web.
 const LOGO_WEB = path.join(IMG_DIR, 'logo-web.png');
-const LOGO_WEB_ORIGINAL = path.join(__dirname, '../../../paginaweb/assets/logo-recortado.png');
+const LOGO_WEB_ORIGINAL = path.join(__dirname, '../../../frontend/web/assets/logo-recortado.png');
 fs.mkdirSync(IMG_DIR, { recursive: true });
 if (!fs.existsSync(LOGO_WEB) && fs.existsSync(LOGO_WEB_ORIGINAL)) fs.copyFileSync(LOGO_WEB_ORIGINAL, LOGO_WEB);
 // Las pruebas automáticas apuntan estas rutas a una carpeta temporal (no tocan la configuración real)
@@ -23,7 +23,7 @@ const MAX_LOGO = 3 * 1024 * 1024;
 fs.mkdirSync(LOGOS_DIR, { recursive: true });
 
 // Archivo del logo activo: 'logo.png' (panel) o 'logo-web.png' (web y correos); si falta, el original
-const LOGO_PANEL_ORIGINAL = path.join(__dirname, '../../../paginaweb/assets/logo.png');
+const LOGO_PANEL_ORIGINAL = path.join(__dirname, '../../../frontend/web/assets/logo.png');
 function archivoLogo(nombre) {
   const web = nombre === 'logo-web.png';
   const activo = web ? LOGO_WEB : LOGO_ACTIVO;
@@ -116,9 +116,9 @@ function guardarEmpresa(d = {}) {
 }
 
 // ---------- Videos del inicio de la web ----------
-// Archivos en paginaweb/assets/videos (no van en Git). config_web.json -> videos_inicio: los que se
+// Archivos en frontend/web/assets/videos (no van en Git). config_web.json -> videos_inicio: los que se
 // muestran, en orden (si son varios se reproducen uno tras otro).
-const VIDEOS_DIR = process.env.VIDEOS_INICIO_DIR || path.join(__dirname, '../../../paginaweb/assets/videos');
+const VIDEOS_DIR = process.env.VIDEOS_INICIO_DIR || path.join(__dirname, '../../../frontend/web/assets/videos');
 const MAX_VIDEO = 40 * 1024 * 1024;
 fs.mkdirSync(VIDEOS_DIR, { recursive: true });
 const rutaVideo = (nombre) => path.join(VIDEOS_DIR, path.basename(String(nombre || '')));

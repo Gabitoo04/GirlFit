@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { iniciar } = require('./helpers/entorno');
 
-const FRONT = path.join(__dirname, '../../frontend');
+const FRONT = path.join(__dirname, '../../frontend/compartido'); // img/ y js/data/
 const catalogo = require(path.join(FRONT, 'js/data/ejercicios.json'));
 const guias = require('../src/data/guias-ejercicios.json');
 let ctx, admin;

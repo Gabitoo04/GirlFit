@@ -7,8 +7,8 @@ const path = require('path');
 // Se reduce una sola vez a 280 px de ancho (~20 KB) desde el logo de la página web.
 const LOGO_CID = 'logo-girlfit';
 // El logo activo (Gestión de Tienda → Logos), recortado; si aún no existe, el original de la web
-const LOGO_WEB = path.join(process.env.LOGOS_IMG_DIR || path.join(__dirname, '../../../frontend/img'), 'logo-web.png');
-const LOGO_ARCHIVO = require('fs').existsSync(LOGO_WEB) ? LOGO_WEB : path.join(__dirname, '../../../paginaweb/assets/logo-recortado.png');
+const LOGO_WEB = path.join(process.env.LOGOS_IMG_DIR || path.join(__dirname, '../../../frontend/compartido/img'), 'logo-web.png');
+const LOGO_ARCHIVO = require('fs').existsSync(LOGO_WEB) ? LOGO_WEB : path.join(__dirname, '../../../frontend/web/assets/logo-recortado.png');
 let logoCache = null;
 
 const { escaparHtml } = require('../utils/html');

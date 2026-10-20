@@ -106,12 +106,12 @@ app.set('sessionMiddleware', sessionMiddleware); // El WebSocket de asistencia f
 
 // URL fija (pedido del docente): la barra del navegador muestra siempre /dashboard en el sistema y /web en la
 // página web. Si una pantalla se abre directamente en la pestaña (Sec-Fetch-Dest: document) se envía
-// frontend/marco.html, que la carga dentro de un marco a pantalla completa y deja la URL fija. Dentro del marco
+// frontend/compartido/marco.html, que la carga dentro de un marco a pantalla completa y deja la URL fija. Dentro del marco
 // (Sec-Fetch-Dest: iframe) se envía la pantalla de siempre. Login y recuperación quedan fuera (no tienen menú).
 // Navegadores que no envían esa cabecera ven la URL normal. URL_FIJA=false la desactiva (pruebas).
 const fs = require('fs');
-const VISTAS = path.join(__dirname, '../../frontend/views');
-const MARCO = path.join(__dirname, '../../frontend/marco.html');
+const VISTAS = path.join(__dirname, '../../frontend/panel/views');
+const MARCO = path.join(__dirname, '../../frontend/compartido/marco.html');
 const SIN_MARCO = new Set(['login', 'recuperar']);
 const pantallas = new Set(fs.readdirSync(VISTAS).filter(f => f.endsWith('.html')).map(f => f.slice(0, -5)).filter(n => !SIN_MARCO.has(n)));
 const { destinoPantalla } = require('./middlewares/authMiddleware');
@@ -140,14 +140,14 @@ app.use(async (req, res, next) => {
 app.get('/web', (req, res) => res.redirect('/paginaweb/pages/index.html')); // sin marco (navegadores antiguos)
 
 // App instalable (PWA): nombre, ícono y colores; el service worker va en la raíz para cubrir todo el sitio
-const APP = path.join(__dirname, '../../frontend/app');
+const APP = path.join(__dirname, '../../frontend/panel/pwa');
 app.get('/manifest.webmanifest', (req, res) => res.type('application/manifest+json').sendFile(path.join(APP, 'manifest.webmanifest')));
 app.get('/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('application/javascript').sendFile(path.join(APP, 'sw.js')); });
 
 // App de las clientas (PWA y APK): "Mi cuenta" a pantalla completa, sin el menú ni el pie de la web. Es la misma
-// página (paginaweb/pages/mi-cuenta.html) con su propio manifiesto y service worker (alcance /app/).
-const APP_CLIENTAS = path.join(__dirname, '../../paginaweb/app');
-const MI_CUENTA = path.join(__dirname, '../../paginaweb/pages/mi-cuenta.html');
+// página (frontend/web/pages/mi-cuenta.html) con su propio manifiesto y service worker (alcance /app/).
+const APP_CLIENTAS = path.join(__dirname, '../../frontend/app-clientas');
+const MI_CUENTA = path.join(__dirname, '../../frontend/web/pages/mi-cuenta.html');
 app.get('/app', (req, res) => {
   // /app y /app/ son la misma ruta en Express: sin la barra final, se redirige (alcance del service worker: /app/)
   if (!req.originalUrl.split('?')[0].endsWith('/')) return res.redirect('/app/');
@@ -199,11 +199,12 @@ app.get(['/img/logo.png', '/img/logo-web.png'], (req, res) => {
   res.sendFile(require('./services/configWebService').archivoLogo(path.basename(req.path)));
 });
 app.use(express.static(VISTAS, { extensions: ['html'] }));
-app.use('/css', express.static(path.join(__dirname, '../../frontend/css')));
-app.use('/js', express.static(path.join(__dirname, '../../frontend/js')));
-app.use('/img', express.static(path.join(__dirname, '../../frontend/img')));
+app.use('/css', express.static(path.join(__dirname, '../../frontend/panel/css')));
+app.use('/js', express.static(path.join(__dirname, '../../frontend/panel/js')));
+app.use('/js', express.static(path.join(__dirname, '../../frontend/compartido/js'))); // los usan el panel y la web
+app.use('/img', express.static(path.join(__dirname, '../../frontend/compartido/img')));
 app.get('/paginaweb/pages/planes.html', (req, res) => res.redirect(301, '/paginaweb/pages/membresias.html')); // enlace antiguo
-app.use('/paginaweb', express.static(path.join(__dirname, '../../paginaweb')));
+app.use('/paginaweb', express.static(path.join(__dirname, '../../frontend/web'))); // la dirección sigue siendo /paginaweb
 
 // Redireccionar al login si entra a la raíz directamente (como en túneles del celular)
 // "Actividad" se reemplazó por "Auditoría" (misma bitácora, con filtros y verificación de pagos)
@@ -216,21 +217,21 @@ app.get('/', (req, res) => {
 // =============================================
 // NUEVAS RUTAS (Arquitectura Limpia Total)
 // =============================================
-const authRoutes = require('./routes/authRoutes');
-const bitacoraRoutes = require('./routes/bitacoraRoutes');
-const usuarioRoutes = require('./routes/usuarioRoutes');
-const perfilesRoutes = require('./routes/perfilesRoutes');
-const clienteRoutes = require('./routes/clienteRoutes');
-const membresiasRoutes = require('./routes/membresiasRoutes');
-const catalogoRoutes = require('./routes/catalogoRoutes');
-const inscripcionRoutes = require('./routes/inscripcionRoutes');
-const pagosRoutes = require('./routes/pagosRoutes');
-const productosRoutes = require('./routes/productosRoutes');
-const ventaRoutes = require('./routes/ventaRoutes');
-const rutinasRoutes = require('./routes/rutinasRoutes');
-const asistenciaRoutes = require('./routes/asistenciaRoutes');
-const dashboardRoutes = require('./routes/dashboardRoutes');
-const configWebRoutes = require('./routes/configWebRoutes');
+const authRoutes = require('./routes/panel/authRoutes');
+const bitacoraRoutes = require('./routes/panel/bitacoraRoutes');
+const usuarioRoutes = require('./routes/panel/usuarioRoutes');
+const perfilesRoutes = require('./routes/panel/perfilesRoutes');
+const clienteRoutes = require('./routes/panel/clienteRoutes');
+const membresiasRoutes = require('./routes/panel/membresiasRoutes');
+const catalogoRoutes = require('./routes/panel/catalogoRoutes');
+const inscripcionRoutes = require('./routes/panel/inscripcionRoutes');
+const pagosRoutes = require('./routes/panel/pagosRoutes');
+const productosRoutes = require('./routes/panel/productosRoutes');
+const ventaRoutes = require('./routes/panel/ventaRoutes');
+const rutinasRoutes = require('./routes/panel/rutinasRoutes');
+const asistenciaRoutes = require('./routes/panel/asistenciaRoutes');
+const dashboardRoutes = require('./routes/panel/dashboardRoutes');
+const configWebRoutes = require('./routes/panel/configWebRoutes');
 
 // Permisos según perfil_opciones (los que el Admin configura en el módulo Perfiles).
 // Los routers con permisos distintos por endpoint los validan internamente.
@@ -240,26 +241,26 @@ const { requireOpcion } = require('./middlewares/authMiddleware');
 app.use(require('./sockets/web').avisarCambiosWeb);
 
 // Públicas: login, recuperación de contraseña y config de la web (las protegidas se validan dentro)
-app.use('/api/publico', require('./routes/publicoRoutes')); // página web: sin login
+app.use('/api/publico', require('./routes/web/publicoRoutes')); // página web: sin login
 app.use('/api', authRoutes);
 app.use('/api', configWebRoutes);
 
 app.use('/api/bitacora', requireOpcion('dashboard'), bitacoraRoutes);
-app.use('/api/auditoria', requireOpcion('auditoria'), require('./routes/auditoriaRoutes'));
-app.use('/api/reportes', requireOpcion('reportes'), require('./routes/reportesRoutes'));
-app.use('/api/caja', requireOpcion('caja'), require('./routes/cajaRoutes'));
-app.use('/api/reclamaciones', requireOpcion('reclamaciones'), require('./routes/reclamacionesRoutes'));
-app.use('/api', require('./routes/sitioRoutes')); // /api/sedes y /api/entrenadoras (permiso por ruta)
+app.use('/api/auditoria', requireOpcion('auditoria'), require('./routes/panel/auditoriaRoutes'));
+app.use('/api/reportes', requireOpcion('reportes'), require('./routes/panel/reportesRoutes'));
+app.use('/api/caja', requireOpcion('caja'), require('./routes/panel/cajaRoutes'));
+app.use('/api/reclamaciones', requireOpcion('reclamaciones'), require('./routes/panel/reclamacionesRoutes'));
+app.use('/api', require('./routes/panel/sitioRoutes')); // /api/sedes y /api/entrenadoras (permiso por ruta)
 // Huella de CLIENTES para asistencia (el login biométrico del staff se eliminó)
-const webauthnClientesRoutes = require('./routes/webauthnClientesRoutes');
+const webauthnClientesRoutes = require('./routes/panel/webauthnClientesRoutes');
 app.use('/api/webauthn/clientes', webauthnClientesRoutes);
 app.use('/api/usuarios', requireOpcion('usuarios'), usuarioRoutes);
-app.use('/api/equipos', requireOpcion('configuracion'), require('./routes/equiposRoutes'));
-app.use('/api/mi-perfil', require('./routes/miPerfilRoutes')); // cualquier trabajador con sesión
-app.use('/api/notificaciones', require('./routes/notificacionesRoutes')); // campana del panel
-app.use('/api/personal/asistencias', requireOpcion('usuarios'), require('./routes/asistenciaPersonalRoutes'));
+app.use('/api/equipos', requireOpcion('configuracion'), require('./routes/panel/equiposRoutes'));
+app.use('/api/mi-perfil', require('./routes/panel/miPerfilRoutes')); // cualquier trabajador con sesión
+app.use('/api/notificaciones', require('./routes/panel/notificacionesRoutes')); // campana del panel
+app.use('/api/personal/asistencias', requireOpcion('usuarios'), require('./routes/panel/asistenciaPersonalRoutes'));
 app.use('/api/perfiles', perfilesRoutes);
-const consultasRoutes = require('./routes/consultasRoutes');
+const consultasRoutes = require('./routes/panel/consultasRoutes');
 app.use('/api/consultas', requireOpcion('inscripcion'), consultasRoutes);
 app.use('/api/clientes', clienteRoutes);
 app.use('/api/membresias', requireOpcion('membresias', 'pagos'), membresiasRoutes);
@@ -269,10 +270,10 @@ app.use('/api/pagos', requireOpcion('pagos', 'historial_ventas'), pagosRoutes);
 app.use('/api/productos', requireOpcion('productos', 'gestion_tienda'), productosRoutes);
 app.use('/api/ventas', requireOpcion('productos', 'historial_ventas'), ventaRoutes);
 app.use('/api/rutinas', requireOpcion('rutinas'), rutinasRoutes);
-app.use('/api/clases', requireOpcion('clases'), require('./routes/clasesRoutes'));
+app.use('/api/clases', requireOpcion('clases'), require('./routes/panel/clasesRoutes'));
 app.use('/api/asistencias', asistenciaRoutes);
 app.use('/api/dashboard', requireOpcion('dashboard'), dashboardRoutes);
-app.use('/api/facial', require('./routes/facialRoutes'));
+app.use('/api/facial', require('./routes/panel/facialRoutes'));
 
 // Debe ir después de todas las rutas
 const { api404, manejadorErrores } = require('./utils/errores');

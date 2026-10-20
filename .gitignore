@@ -5,8 +5,8 @@ backups/
 backend/models-ia/
 logs/
 CONTEXTO.md
-paginaweb/assets/videos/
-frontend/img/logo-web.png
+frontend/web/assets/videos/
+frontend/compartido/img/logo-web.png
 
 # Python
 __pycache__/

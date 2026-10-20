@@ -1,0 +1,29 @@
+const express = require('express');
+const router = express.Router();
+const clienteController = require('../../controllers/panel/clienteController');
+const { requireOpcion } = require('../../middlewares/authMiddleware');
+
+// El listado lo usan también los selectores de Asistencias, Membresías, Pagos y la tienda
+router.get('/', requireOpcion('clientes', 'asistencias', 'membresias', 'pagos', 'productos'), clienteController.listar);
+router.post('/', requireOpcion('clientes'), clienteController.crear);
+router.put('/:id', requireOpcion('clientes'), clienteController.actualizar);
+router.delete('/:id', requireOpcion('clientes'), clienteController.eliminar);
+
+router.post('/:id/patrones', requireOpcion('clientes'), clienteController.agregarPatrones);
+router.delete('/:id/patrones', requireOpcion('clientes'), clienteController.borrarPatrones);
+router.delete('/:id/huellas', requireOpcion('clientes'), clienteController.borrarHuellas);
+router.post('/:id/huellas', requireOpcion('clientes'), clienteController.agregarHuellaSimulada);
+
+// Verificación del correo con código
+router.post('/:id/correo/codigo', requireOpcion('clientes'), clienteController.enviarCodigoCorreo);
+router.post('/:id/correo/verificar', requireOpcion('clientes'), clienteController.verificarCorreo);
+
+// Consentimiento para datos biométricos (Ley 29733)
+router.get('/consentimiento/texto', requireOpcion('clientes', 'inscripcion'), clienteController.textoConsentimiento);
+router.get('/:id/consentimiento', requireOpcion('clientes'), clienteController.historialConsentimiento);
+router.post('/:id/consentimiento', requireOpcion('clientes'), clienteController.otorgarConsentimiento);
+router.post('/:id/consentimiento/revocar', requireOpcion('clientes'), clienteController.revocarConsentimiento);
+
+// Apoderado de un menor: contacto, acceso a "Mi cuenta" y aviso con foto al ingresar
+router.put('/:id/apoderado', requireOpcion('clientes'), clienteController.actualizarApoderado);
+module.exports = router;
