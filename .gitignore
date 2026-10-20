@@ -10,3 +10,9 @@ frontend/compartido/img/logo-web.png
 
 # Python
 __pycache__/
+
+# Documentación (solo local: Word, Bizagi y PDF)
+documentacion/*.docx
+documentacion/*.pdf
+documentacion/bizagi/
+documentacion/historial/
