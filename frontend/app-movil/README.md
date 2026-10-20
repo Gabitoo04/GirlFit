@@ -20,7 +20,7 @@ src/pantallas/          Ingreso, Principal (pestañas), Inicio, Rutina, Clases, 
 1. Instala **Expo Go** desde Play Store.
 2. Con el servidor de GIRL FIT y el túnel encendidos:
    ```
-   cd app-movil
+   cd frontend/app-movil
    npm install
    npx expo start --tunnel
    ```
