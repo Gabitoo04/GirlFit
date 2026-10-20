@@ -80,6 +80,15 @@ async function reclamoNuevo({ id, codigo, tipo, nombre, fecha_limite }) {
   });
 }
 
+// La cámara vio a una clienta que pasó el límite de permanencia (permanenciaService)
+async function permanencia({ asistenciaId, cliente, hora, limite, enviado }) {
+  return crear({
+    tipo: 'permanencia', titulo: `${nombreCorto(cliente)} lleva más de ${limite} entrenando`,
+    detalle: `Ingresó a las ${hora} · ${enviado ? 'se le envió un correo para que descanse' : 'no tiene correo: avísale en recepción'}`,
+    opcion: 'asistencias', enlace: '/asistencias', clave: `permanencia:${asistenciaId}`
+  });
+}
+
 // ---------- Para el panel ----------
 async function filtroPermisos(perfil) {
   if (perfil === 'Admin') return { sql: '', params: [] };
@@ -110,4 +119,4 @@ async function marcarTodas(usuarioId, perfil) {
      SELECT n.id, ? FROM notificaciones n WHERE n.eliminado_en IS NULL AND n.creado_en >= NOW() - INTERVAL ? DAY${f.sql}`, [usuarioId, DIAS_VISIBLES, ...f.params]);
 }
 
-module.exports = { crear, ventaWeb, stockBajo, porVencer, reclamoNuevo, listar, marcarLeida, marcarTodas };
+module.exports = { crear, ventaWeb, stockBajo, porVencer, reclamoNuevo, permanencia, listar, marcarLeida, marcarTodas };

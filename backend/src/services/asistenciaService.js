@@ -4,14 +4,14 @@ const { pool } = require('../config/db');
 const METODOS = ['Manual', 'Facial', 'Biométrico'];
 
 class AsistenciaService {
-  // foto: { jpeg, caja } del reconocimiento facial, solo para el aviso al apoderado (no se guarda)
+  // foto: { jpeg, caja } del reconocimiento facial, solo para los correos (aviso al apoderado y alerta de permanencia; no se guarda)
   async registrarIngreso(cliente_id, metodo, { foto = null } = {}) {
     if (!METODOS.includes(metodo)) metodo = 'Manual';
     try {
       // 0. ¿Ya está dentro? Un ingreso de hoy sin salida bloquea otro ingreso. Si recepción ya marcó su salida,
       //    puede volver a entrar el mismo día (reingreso).
       const [ingresosHoy] = await pool.execute(`
-        SELECT DATE_FORMAT(fecha_hora, '%H:%i') AS hora, salida_en FROM asistencias
+        SELECT id, DATE_FORMAT(fecha_hora, '%H:%i') AS hora, salida_en FROM asistencias
         WHERE cliente_id = ?
         AND DATE(fecha_hora) = CURDATE()
         AND estado = 'Ingreso Exitoso'
@@ -20,6 +20,12 @@ class AsistenciaService {
 
       const abierto = ingresosHoy.find(i => !i.salida_en);
       if (abierto) {
+        // La cámara la vuelve a ver: no es otra asistencia. Si ya pasó el límite de permanencia, se le avisa (una vez)
+        if (metodo === 'Facial') {
+          const permanencia = require('./permanenciaService');
+          const alerta = permanencia.revisar(abierto.id, cliente_id, { foto });
+          if (process.env.CORREO_SIMULADO === '1') await alerta; // pruebas: se espera para poder revisar el correo
+        }
         return { estado: 'Duplicado', notas: `Ya registró su ingreso hoy a las ${abierto.hora} y sigue dentro. Si salió y volvió, registra primero su salida en Asistencias.` };
       }
       const reingreso = ingresosHoy.length > 0;

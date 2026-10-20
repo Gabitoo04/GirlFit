@@ -46,6 +46,7 @@ CREATE TABLE `asistencias` (
   `estado` enum('Ingreso Exitoso','Denegado por Membresia') NOT NULL DEFAULT 'Ingreso Exitoso',
   `observaciones` varchar(255) DEFAULT NULL,
   `aviso_apoderado_en` datetime DEFAULT NULL,
+  `alerta_permanencia_en` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_asistencias_fecha` (`fecha_hora`),
   KEY `idx_asistencias_cliente_fecha` (`cliente_id`,`fecha_hora`),

@@ -1,0 +1,63 @@
+// =============================================
+// GIRL FIT - Alerta de permanencia (una asistencia por visita)
+// =============================================
+// Una clase dura unos 90 min; con 1 hora de margen, el límite es 2 h 30 min. Si la cámara vuelve a ver a una
+// clienta que sigue dentro pasado ese tiempo, NO se crea otra asistencia: se le envía UN correo con la foto de
+// ese momento ("date un descanso") y recepción ve un aviso en la campana. asistencias.alerta_permanencia_en
+// evita repetirlo en la misma visita. La foto no se guarda: solo viaja en ese correo (igual que el aviso al apoderado).
+const { pool } = require('../config/db');
+const emailService = require('./emailService');
+const { escaparHtml } = require('../utils/html');
+
+const LIMITE_MINUTOS = Number(process.env.PERMANENCIA_MINUTOS) || 150;
+
+// 150 -> "2 horas y media", 180 -> "3 horas", 200 -> "3 h 20 min"
+function textoLimite(min = LIMITE_MINUTOS) {
+  const h = Math.floor(min / 60), m = min % 60;
+  if (m === 0) return `${h} hora${h === 1 ? '' : 's'}`;
+  if (m === 30) return `${h} hora${h === 1 ? '' : 's'} y media`;
+  return `${h} h ${m} min`;
+}
+
+// Se llama cuando la cámara reconoce a una clienta que ya está dentro. Devuelve true si envió la alerta.
+// Nunca lanza error: no debe frenar la cámara.
+async function revisar(asistenciaId, clienteId, { foto = null } = {}) {
+  try {
+    // Marca primero (solo si pasó el límite y aún no se avisó): dos cámaras a la vez no envían dos correos
+    const [r] = await pool.query(
+      `UPDATE asistencias SET alerta_permanencia_en = NOW()
+       WHERE id = ? AND alerta_permanencia_en IS NULL AND salida_en IS NULL
+         AND fecha_hora <= NOW() - INTERVAL ? MINUTE`, [asistenciaId, LIMITE_MINUTOS]);
+    if (!r.affectedRows) return false;
+
+    const [[c]] = await pool.query(
+      `SELECT c.nombre, c.nombres, c.apellidos, c.correo, c.apoderado_correo, DATE_FORMAT(a.fecha_hora, '%H:%i') AS hora
+       FROM asistencias a JOIN clientes c ON c.id = a.cliente_id WHERE a.id = ? AND c.id = ?`, [asistenciaId, clienteId]);
+    if (!c) return false;
+    const destino = c.correo || c.apoderado_correo; // una menor sin correo propio: le llega a su apoderado
+    let enviado = false;
+    if (destino) {
+      const { recortarRostro } = require('./apoderadoService');
+      const imagen = foto && foto.jpeg ? await recortarRostro(foto.jpeg, foto.caja).catch(() => null) : null;
+      const nombre = escaparHtml((c.nombres || c.nombre || '').trim().split(/\s+/)[0] || '');
+      enviado = await emailService.enviar({
+        to: destino,
+        subject: 'Date un descanso 💪',
+        html: emailService.plantilla('¡Buen entrenamiento!',
+          `<p>Hola${nombre ? ' ' + nombre : ''},</p>` +
+          `<p><strong>Tienes más de ${textoLimite()} entrenando.</strong> Tu cuerpo también necesita descansar para recuperarse: date un descanso y vuelve mañana.</p>` +
+          emailService.detalle([['Ingreso de hoy', c.hora]]) +
+          (imagen ? '<p style="text-align:center;"><img src="cid:foto-permanencia" alt="Foto de la cámara" width="240" style="width:240px; max-width:80%; border-radius:12px;"></p>' +
+            '<p style="font-size:12px; color:#777; text-align:center;">Foto tomada por la cámara del gimnasio. GIRL FIT no la guarda: solo se envía en este correo.</p>' : '')),
+        attachments: imagen ? [{ filename: 'gimnasio.jpg', content: imagen, cid: 'foto-permanencia', contentType: 'image/jpeg' }] : []
+      });
+    }
+    await require('./notificacionesService').permanencia({ asistenciaId, cliente: c, hora: c.hora, limite: textoLimite(), enviado });
+    return enviado;
+  } catch (e) {
+    console.error('[alerta de permanencia]', e.message);
+    return false;
+  }
+}
+
+module.exports = { revisar, textoLimite, LIMITE_MINUTOS };

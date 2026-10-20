@@ -4,7 +4,7 @@
 // Muestra los avisos de los módulos que el usuario puede usar (el servidor filtra). En tiempo real: cuando llega
 // uno nuevo, el contador sube y la campana se mueve, sin refrescar la página.
 (function () {
-  const ICONOS = { inscripcion: 'fa-user-plus', renovacion: 'fa-sync-alt', pedido: 'fa-shopping-bag', stock: 'fa-box-open', vencimiento: 'fa-calendar-times', reclamo: 'fa-book' };
+  const ICONOS = { inscripcion: 'fa-user-plus', renovacion: 'fa-sync-alt', pedido: 'fa-shopping-bag', stock: 'fa-box-open', vencimiento: 'fa-calendar-times', reclamo: 'fa-book', permanencia: 'fa-hourglass-half' };
   const esc = (t) => String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const hace = (f) => {
     const s = Math.max(0, (Date.now() - new Date(f).getTime()) / 1000);
