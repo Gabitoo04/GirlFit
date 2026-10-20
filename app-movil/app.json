@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "GIRL FIT",
+    "slug": "girlfit",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "pe.girlfit.movil"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#FDF0F5",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "package": "pe.girlfit.movil"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#FDF0F5"
+        }
+      ]
+    ],
+    "scheme": "girlfit"
+  }
+}

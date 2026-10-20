@@ -1,0 +1,55 @@
+// Conexión con el servidor de GIRL FIT.
+// La app usa los mismos servicios que "Mi cuenta" de la web (/api/publico/mi-cuenta/...). En vez de cookies,
+// manda un token en la cabecera "Authorization: Bearer ..." que el servidor le dio al ingresar. El token se guarda
+// cifrado en el celular con SecureStore.
+import * as SecureStore from 'expo-secure-store';
+import { API_URL } from './config';
+
+const CLAVE_TOKEN = 'girlfit_token';
+
+export const guardarToken = (token) => SecureStore.setItemAsync(CLAVE_TOKEN, token);
+export const leerToken = () => SecureStore.getItemAsync(CLAVE_TOKEN);
+export const borrarToken = () => SecureStore.deleteItemAsync(CLAVE_TOKEN);
+
+// Error con el código HTTP (401 = la sesión ya no es válida)
+export class ErrorApi extends Error {
+  constructor(mensaje, estado) { super(mensaje); this.estado = estado; }
+}
+
+// Petición a la API: GET si no hay cuerpo, POST si lo hay. Devuelve el JSON o lanza ErrorApi con el mensaje del servidor.
+export async function api(ruta, cuerpo) {
+  const token = await leerToken();
+  let respuesta;
+  try {
+    respuesta = await fetch(API_URL + ruta, {
+      method: cuerpo ? 'POST' : 'GET',
+      headers: {
+        Accept: 'application/json',
+        ...(cuerpo ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: cuerpo ? JSON.stringify(cuerpo) : undefined
+    });
+  } catch (e) {
+    throw new ErrorApi('No hay conexión con GIRL FIT. Revisa tu internet e inténtalo de nuevo.', 0);
+  }
+  const datos = await respuesta.json().catch(() => ({}));
+  if (!respuesta.ok) throw new ErrorApi(datos.error || 'Algo salió mal. Inténtalo de nuevo.', respuesta.status);
+  return datos;
+}
+
+// Atajos para cada servicio de Mi cuenta
+export const miCuenta = {
+  pedirCodigo: (documento, contacto) => api('/api/publico/mi-cuenta/codigo', { documento, contacto }),
+  // app: true -> el servidor devuelve un token de 30 días (renovable con el uso)
+  ingresar: (documento, contacto, codigo) => api('/api/publico/mi-cuenta/ingresar', { documento, contacto, codigo, app: true }),
+  resumen: (clienteId) => api('/api/publico/mi-cuenta' + (clienteId ? `?cliente=${clienteId}` : '')),
+  clases: (clienteId) => api('/api/publico/mi-cuenta/clases' + (clienteId ? `?cliente=${clienteId}` : '')),
+  reservar: (clienteId, clase_id, fecha) => api('/api/publico/mi-cuenta/reservas', { cliente_id: clienteId, clase_id, fecha }),
+  cancelar: (clienteId, reservaId) => api(`/api/publico/mi-cuenta/reservas/${reservaId}/cancelar`, { cliente_id: clienteId }),
+  progreso: (clienteId) => api('/api/publico/mi-cuenta/progreso' + (clienteId ? `?cliente=${clienteId}` : '')),
+  marcarEntrenamiento: (clienteId, minutos) => api('/api/publico/mi-cuenta/entrenamientos', { cliente_id: clienteId, minutos }),
+  deshacerEntrenamiento: (clienteId) => api('/api/publico/mi-cuenta/entrenamientos/deshacer', { cliente_id: clienteId }),
+  guiaEjercicio: (nombre) => api('/api/publico/ejercicios/guia?nombre=' + encodeURIComponent(nombre)),
+  salir: () => api('/api/publico/mi-cuenta/salir', {})
+};
