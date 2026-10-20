@@ -188,7 +188,7 @@ window.aplicarPlantilla = async function(id) {
                 if(modal) modal.hide();
             }
             if(typeof cargarRutinas === 'function') cargarRutinas();
-            if(typeof showToast === 'function') showToast('Plantilla guardada como Nueva Rutina', 'success');
+            showToast('Plantilla guardada como Nueva Rutina', 'success');
         }
     } catch(err) {
         console.error(err);
@@ -200,7 +200,7 @@ window.guardarRutinaArmador = async function(e) {
     if(e) e.preventDefault();
 
     if(!window.rutinaDias || window.rutinaDias.length === 0) {
-        if(typeof showToast === 'function') showToast('No hay días configurados', 'error');
+        showToast('No hay días configurados', 'error');
         return;
     }
 
@@ -243,13 +243,13 @@ window.guardarRutinaArmador = async function(e) {
                 if(modal) modal.hide();
             }
             if(typeof cargarRutinas === 'function') cargarRutinas();
-            if(typeof showToast === 'function') showToast('Rutina guardada correctamente', 'success');
+            showToast('Rutina guardada correctamente', 'success');
         } else {
-            if(typeof showToast === 'function') showToast('Error al guardar la rutina', 'error');
+            showToast('Error al guardar la rutina', 'error');
         }
     } catch(err) {
         console.error(err);
-        if(typeof showToast === 'function') showToast('Error de red', 'error');
+        showToast('Error de red', 'error');
     }
 }
 
@@ -444,13 +444,13 @@ async function guardarRutinaBasica(e) {
                 modal.hide();
             }
             if(typeof cargarRutinas === 'function') cargarRutinas();
-            if(typeof showToast === 'function') showToast(id ? 'Rutina actualizada' : 'Rutina creada', 'success');
+            showToast(id ? 'Rutina actualizada' : 'Rutina creada', 'success');
         } else {
-            if(typeof showToast === 'function') showToast('Error al guardar', 'error');
+            showToast('Error al guardar', 'error');
         }
     } catch(err) {
         console.error(err);
-        if(typeof showToast === 'function') showToast('Error de red', 'error');
+        showToast('Error de red', 'error');
     }
 }
 
@@ -517,9 +517,9 @@ window.eliminarRutina = async function(id) {
         const res = await fetch(`/api/rutinas/${id}`, { method: 'DELETE' });
         if(res.ok) {
             if(typeof cargarRutinas === 'function') cargarRutinas();
-            if(typeof showToast === 'function') showToast('Rutina eliminada', 'success');
+            showToast('Rutina eliminada', 'success');
         } else {
-            if(typeof showToast === 'function') showToast('Error al eliminar', 'error');
+            showToast('Error al eliminar', 'error');
         }
     } catch(err) {
         console.error(err);

@@ -366,7 +366,7 @@ const EscaneoFacial = (() => {
         videoEl.srcObject = null; videoEl.srcObject = actualStream;
         guardarCamara(id);
       } catch (e) {
-        if (typeof showToast === 'function') showToast(mensajeErrorCamara(e), 'error');
+        showToast(mensajeErrorCamara(e), 'error');
         const anterior = videoEl.srcObject && videoEl.srcObject.getVideoTracks()[0];
         if (anterior) sel.value = anterior.getSettings().deviceId;
       } finally { sel.disabled = false; }

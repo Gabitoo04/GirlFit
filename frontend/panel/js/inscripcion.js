@@ -127,13 +127,6 @@ const MAYORIA_EDAD = 18;
 let _textoConsentimiento = null;
 
 // Edad en años cumplidos (sin new Date('AAAA-MM-DD'), que se desfasa por zona horaria)
-function edadDesde(fecha) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) return null;
-    const [a, m, d] = fecha.split('-').map(Number);
-    const h = new Date();
-    return h.getFullYear() - a - ((h.getMonth() + 1 < m || (h.getMonth() + 1 === m && h.getDate() < d)) ? 1 : 0);
-}
-
 // =============================================
 // TÉRMINOS: la clienta o su apoderado los lee en su celular (código al correo) o en papel (hoja firmada)
 // =============================================

@@ -71,40 +71,9 @@ document.addEventListener('DOMContentLoaded', () => {
     for(let file of files) {
         if (!file.type.startsWith('image/')) continue;
 
-        const b64Comprimido = await new Promise((resolve) => {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const img = new Image();
-                img.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    let width = img.width;
-                    let height = img.height;
-                    const maxSize = 800; // Calidad HD Optimizada
-
-                    if (width > height) {
-                        if (width > maxSize) {
-                            height = Math.round((height * maxSize) / width);
-                            width = maxSize;
-                        }
-                    } else {
-                        if (height > maxSize) {
-                            width = Math.round((width * maxSize) / height);
-                            height = maxSize;
-                        }
-                    }
-
-                    canvas.width = width;
-                    canvas.height = height;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, width, height);
-
-                    // Comprimir como JPEG al 80% de calidad
-                    resolve(canvas.toDataURL('image/jpeg', 0.8));
-                };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-        });
+        let b64Comprimido;
+        try { b64Comprimido = await reducirFoto(file, { lado: 800, calidad: 0.8 }); }
+        catch (err) { showToast(err.message, 'warning'); continue; }
 
         fotosSeleccionadas.push(b64Comprimido);
     }
@@ -265,7 +234,7 @@ window.agregarAlCarrito = function(id, precio) {
   else carrito.push({ id, nombre, precio, cantidad: 1 });
 
   actualizarBadgeCarrito();
-  if(typeof showToast === 'function') showToast(nombre + ' agregado al carrito', 'success');
+  showToast(nombre + ' agregado al carrito', 'success');
 };
 
 function actualizarBadgeCarrito() {
@@ -344,7 +313,7 @@ window.procesarPagoCarrito = async function() {
   const clienteId = document.getElementById('carrito_cliente').value;
 
   if (!clienteId) {
-    if(typeof showToast === 'function') showToast('Selecciona el cliente de la venta', 'warning');
+    showToast('Selecciona el cliente de la venta', 'warning');
     btn.disabled = false;
     btn.textContent = 'Comprar Ahora';
     return;
@@ -367,15 +336,15 @@ window.procesarPagoCarrito = async function() {
       carrito = [];
       actualizarBadgeCarrito();
       bootstrap.Modal.getInstance(document.getElementById('modalCarrito')).hide();
-      if(typeof showToast === 'function') showToast('¡Compra realizada con éxito!', 'success');
-      setTimeout(() => window.location.reload(), 1500);
+      showToast('¡Compra realizada con éxito!', 'success');
+      cargarProductos(); // stock al día sin recargar la página
     } else {
       const err = await resPago.json().catch(() => ({}));
-      if(typeof showToast === 'function') showToast(err.error || 'Error al procesar pago', 'error');
+      showToast(err.error || 'Error al procesar pago', 'error');
     }
   } catch (err) {
     console.error(err);
-    if(typeof showToast === 'function') showToast('Error de conexión', 'error');
+    showToast('Error de conexión', 'error');
   }
   btn.disabled = false;
   btn.textContent = 'Comprar Ahora';
@@ -412,9 +381,7 @@ async function guardarProducto(e) {
     if (res.ok) {
       bootstrap.Modal.getOrCreateInstance(document.getElementById('modalProducto')).hide();
       cargarProductos();
-      if(typeof showToast === 'function') {
-        showToast(id ? 'Producto actualizado' : 'Producto creado', 'success');
-      }
+      showToast(id ? 'Producto actualizado' : 'Producto creado', 'success');
     } else {
       let errMsj = 'Error al guardar (Archivo muy grande)';
       try {
@@ -423,11 +390,11 @@ async function guardarProducto(e) {
       } catch(e) {
         // La respuesta fue HTML (probablemente Payload Too Large de Express)
       }
-      if(typeof showToast === 'function') showToast(errMsj, 'error');
+      showToast(errMsj, 'error');
     }
   } catch (err) {
-    console.error('CRASH DE GUARDADO:', err);
-    if(typeof showToast === 'function') showToast('CATCH: ' + err.message, 'error');
+    console.error('Error al guardar el producto:', err);
+    showToast('Error de conexión', 'error');
   }
 }
 
@@ -447,10 +414,10 @@ async function eliminarProducto(id) {
     const res = await fetch(`/api/productos/${id}`, { method: 'DELETE' });
     if (res.ok) {
       cargarProductos();
-      if(typeof showToast === 'function') showToast('Producto eliminado', 'success');
+      showToast('Producto eliminado', 'success');
     }
   } catch (err) {
-    if(typeof showToast === 'function') showToast('Error al eliminar', 'error');
+    showToast('Error al eliminar', 'error');
   }
 }
 

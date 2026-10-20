@@ -69,32 +69,12 @@ window.eliminarEntrenadora = async function (id) {
 // Reduce la foto a 700 px antes de enviarla (menos peso en la BD y en la web). Las fotos recortadas
 // (PNG/WEBP con fondo transparente) conservan la transparencia: se guardan en WEBP (o PNG si el navegador
 // no sabe crear WEBP). Las demás, en JPG.
-function reducirFoto(archivo) {
-  return new Promise((ok, falla) => {
-    if (archivo.size > 8 * 1024 * 1024) return falla(new Error('La imagen es muy pesada (máx. 8 MB).'));
-    const transparente = /^image\/(png|webp)$/.test(archivo.type);
-    const img = new Image();
-    img.onload = () => {
-      const lado = 700, escala = Math.min(1, lado / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * escala); c.height = Math.round(img.height * escala);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(img.src);
-      if (!transparente) return ok(c.toDataURL('image/jpeg', 0.85));
-      const webp = c.toDataURL('image/webp', 0.9);
-      ok(webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/png'));
-    };
-    img.onerror = () => falla(new Error('No se pudo leer la imagen.'));
-    img.src = URL.createObjectURL(archivo);
-  });
-}
-
 document.addEventListener('DOMContentLoaded', () => {
   cargarEntrenadoras();
   $id('ent_foto').addEventListener('change', async (ev) => {
     const archivo = ev.target.files[0];
     if (!archivo) return;
-    try { fotoActual = await reducirFoto(archivo); pintarFoto(fotoActual); }
+    try { fotoActual = await reducirFoto(archivo, { lado: 700, maxMB: 8, calidad: 0.85, transparencia: true }); pintarFoto(fotoActual); }
     catch (e) { ev.target.value = ''; Swal.fire('Foto', e.message, 'warning'); }
   });
   $id('ent_quitar_foto').addEventListener('click', () => { fotoActual = null; $id('ent_foto').value = ''; pintarFoto(null); });

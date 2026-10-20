@@ -4,16 +4,6 @@
 const fechaCorta = (t) => t ? String(t).slice(0, 10).split('-').reverse().join('/') : '-';
 let esperadoEfectivo = 0;
 
-function hoyTexto() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function kpi(titulo, valor, detalle, icono, color = '#f192b9') {
-  return `<div class="col-md-3"><div class="card rep-card p-3 h-100">
-    <div class="d-flex justify-content-between"><span class="text-muted small fw-bold text-uppercase">${titulo}</span><i class="fas ${icono} fa-lg" style="color:${color}"></i></div>
-    <div class="valor">${valor}</div><div class="small text-muted">${detalle}</div></div></div>`;
-}
 
 function textoDiferencia(dif) {
   if (dif === 0) return '<span class="text-success">Cuadra exacto</span>';

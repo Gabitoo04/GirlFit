@@ -6,9 +6,6 @@ const ROSA = '#f192b9', ROSA_SUAVE = 'rgba(241, 146, 185, 0.25)', GRIS = '#6c757
 const fechaCorta = (t) => t ? String(t).slice(0, 10).split('-').reverse().join('/') : '-';
 const DIAS_SEMANA = ['', 'Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
-function hoyTexto(d = new Date()) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 function rangoActual() {
   return { desde: document.getElementById('rep_desde').value, hasta: document.getElementById('rep_hasta').value };
 }
@@ -22,12 +19,6 @@ async function pedir(url) {
 function dibujar(id, config) {
   if (graficos[id]) graficos[id].destroy();
   graficos[id] = new Chart(document.getElementById(id), config);
-}
-
-function kpi(titulo, valor, detalle, icono) {
-  return `<div class="col-md-3"><div class="card rep-card p-3 h-100">
-    <div class="d-flex justify-content-between"><span class="text-muted small fw-bold text-uppercase">${titulo}</span><i class="fas ${icono} fa-lg" style="color:${ROSA}"></i></div>
-    <div class="valor">${valor}</div><div class="small text-muted">${detalle}</div></div></div>`;
 }
 
 async function cargarIngresosYAsistencias() {
@@ -182,7 +173,7 @@ window.recordar = async function(membresiaId, boton) {
     const res = await fetch(`/api/reportes/vencimientos/${membresiaId}/recordar`, { method: 'POST' });
     const d = await res.json();
     if (!res.ok) throw new Error(d.error || 'No se pudo enviar');
-    if (typeof showToast === 'function') showToast('Recordatorio enviado por correo', 'success');
+    showToast('Recordatorio enviado por correo', 'success');
     cargarPorVencer();
   } catch (e) {
     Swal.fire('No se envió', e.message, 'error');

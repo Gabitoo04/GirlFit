@@ -182,18 +182,13 @@ async function guardarMembresia(e) {
     if (res.ok) {
       bootstrap.Modal.getOrCreateInstance(document.getElementById('modalMembresia')).hide();
       cargarMembresias();
-      if(typeof showToast === 'function') {
-        showToast(id ? 'Membresía actualizada correctamente' : 'Membresía creada correctamente', 'success');
-      } else {
-        Swal.fire('Atención', 'Membresía guardada correctamente', 'info');
-      }
+      showToast(id ? 'Membresía actualizada correctamente' : 'Membresía creada correctamente', 'success');
     } else {
       const err = await res.json();
-      if(typeof showToast === 'function') { showToast(err.error || 'Error al guardar', 'error'); }
-      else { Swal.fire('Atención', err.error || 'Error al guardar', 'info'); }
+      showToast(err.error || 'Error al guardar', 'error');
     }
   } catch (err) { 
-    if(typeof showToast === 'function') { showToast('Error de conexión', 'error'); }
+    showToast('Error de conexión', 'error');
   }
 }
 
@@ -213,10 +208,10 @@ async function eliminarMembresia(id) {
     const res = await fetch(`/api/membresias/${id}`, { method: 'DELETE' });
     if (res.ok) {
       cargarMembresias();
-      if(typeof showToast === 'function') { showToast('Membresía eliminada', 'success'); }
+      showToast('Membresía eliminada', 'success');
     }
   } catch (err) { 
-    if(typeof showToast === 'function') { showToast('Error al eliminar', 'error'); } 
+    showToast('Error al eliminar', 'error');
   }
 }
 
@@ -414,10 +409,6 @@ window.abrirCrearPlan = function() {
 // FECHAS (las de la BD llegan como 'AAAA-MM-DD': no usar new Date(texto), que las toma en UTC
 // y en Perú las muestra un día antes)
 // =============================================
-function hoyTexto() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 function fechaCorta(texto) {
   if (!texto) return '-';
   return String(texto).slice(0, 10).split('-').reverse().join('/');

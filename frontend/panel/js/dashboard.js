@@ -135,51 +135,6 @@ function renderChartIngresos(ingresosSemana) {
 }
 
 // =============================================
-// GRÁFICO DE DONA - Distribución por Perfil
-// =============================================
-function renderChartPerfiles(distribucion) {
-  const ctx = document.getElementById('chartPerfiles').getContext('2d');
-
-  const labels = distribucion.map(d => d.perfil);
-  const valores = distribucion.map(d => d.total);
-
-  if (Chart.getChart(ctx.canvas)) {
-    Chart.getChart(ctx.canvas).destroy();
-  }
-
-  new Chart(ctx, {
-    type: 'doughnut',
-    data: {
-      labels: labels,
-      datasets: [{
-        data: valores,
-        backgroundColor: ['#f192b9', '#f5d03a', '#434547'],
-        borderColor: ['#fff', '#fff', '#fff'],
-        borderWidth: 3,
-        hoverOffset: 10
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      cutout: '60%',
-      plugins: {
-        legend: {
-          position: 'bottom',
-          labels: {
-            padding: 20,
-            usePointStyle: true,
-            pointStyleWidth: 12,
-            font: { size: 14, weight: 'bold' },
-            color: document.documentElement.classList.contains('dark-theme') ? '#e0e0e0' : '#666'
-          }
-        }
-      }
-    }
-  });
-}
-
-// =============================================
 // BITÁCORA (ACTIVIDAD RECIENTE)
 // =============================================
 

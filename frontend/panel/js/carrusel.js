@@ -163,25 +163,6 @@ window.cambiarOfertasAutomaticas = async function () {
 };
 
 // Foto de fondo reducida a 1600 px (JPG): nítida en pantallas grandes y liviana
-function reducirFoto(archivo) {
-  return new Promise((ok, falla) => {
-    // Cualquier imagen que el navegador sepa abrir (JPG, PNG, WEBP, AVIF, GIF...): se convierte a JPG
-    if (!/^image\//.test(archivo.type)) return falla(new Error('El archivo no es una imagen.'));
-    if (archivo.size > 15 * 1024 * 1024) return falla(new Error('La imagen es muy pesada (máx. 15 MB).'));
-    const img = new Image();
-    img.onload = () => {
-      const lado = 1600, escala = Math.min(1, lado / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * escala); c.height = Math.round(img.height * escala);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(img.src);
-      ok(c.toDataURL('image/jpeg', 0.82));
-    };
-    img.onerror = () => falla(new Error('No se pudo abrir la imagen (si es una foto HEIC del iPhone, compártela como JPG).'));
-    img.src = URL.createObjectURL(archivo);
-  });
-}
-
 document.addEventListener('DOMContentLoaded', () => {
   cargarCarrusel();
   ['car_titulo', 'car_texto', 'car_boton_texto'].forEach(id => $id(id).addEventListener('input', vistaPrevia));
@@ -190,7 +171,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!archivo) return;
     $id('car_guardar').disabled = true; // no se guarda sin la foto mientras se procesa
     try {
-      fotoActual = await reducirFoto(archivo);
+      fotoActual = await reducirFoto(archivo, { lado: 1600 });
       // Foto nueva: centrada; si es vertical, un poco hacia arriba (donde suele estar la cara)
       const img = new Image();
       await new Promise((ok) => { img.onload = ok; img.onerror = ok; img.src = fotoActual; });

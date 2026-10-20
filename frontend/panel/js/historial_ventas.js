@@ -12,7 +12,7 @@ async function cargarHistorialVentas() {
       ventasData = await res.json();
       renderizarVentas(ventasData);
     } else {
-      if(typeof showToast === 'function') showToast('Error al cargar el historial', 'error');
+      showToast('Error al cargar el historial', 'error');
     }
   } catch (err) {
     console.error(err);
@@ -221,7 +221,7 @@ window.entregarPedido = async function(id) {
   const res = await fetch(`/api/ventas/${id}/entregar`, { method: 'POST' });
   const d = await res.json().catch(() => ({}));
   if (!res.ok) return Swal.fire('Error', d.error || 'No se pudo marcar como entregado', 'error');
-  if (typeof showToast === 'function') showToast('Pedido entregado', 'success');
+  showToast('Pedido entregado', 'success');
   cargarPedidosWeb();
 };
 

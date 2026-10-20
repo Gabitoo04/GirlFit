@@ -104,24 +104,6 @@ window.eliminarEspacio = async function (id) {
 };
 
 // Reduce cada foto a 1200 px (JPG) antes de enviarla: se ve nítida en la web y pesa poco
-function reducirFoto(archivo) {
-  return new Promise((ok, falla) => {
-    if (!/^image\/(png|jpeg|webp)$/.test(archivo.type)) return falla(new Error(`"${archivo.name}" no es una imagen PNG, JPG o WEBP.`));
-    if (archivo.size > 15 * 1024 * 1024) return falla(new Error(`"${archivo.name}" es muy pesada (máx. 15 MB).`));
-    const img = new Image();
-    img.onload = () => {
-      const lado = 1200, escala = Math.min(1, lado / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * escala); c.height = Math.round(img.height * escala);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(img.src);
-      ok(c.toDataURL('image/jpeg', 0.82));
-    };
-    img.onerror = () => falla(new Error(`No se pudo leer "${archivo.name}".`));
-    img.src = URL.createObjectURL(archivo);
-  });
-}
-
 document.addEventListener('DOMContentLoaded', () => {
   cargarEspacios();
   $id('esp_icono').addEventListener('change', (e) => { $id('esp_icono_vista').className = 'bi ' + e.target.value; });
@@ -134,7 +116,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $id('esp_guardar').disabled = true;
     try {
       for (const a of archivos.slice(0, Math.max(libres, 0))) {
-        try { fotosEspacio.push(await reducirFoto(a)); fotosCambiadas = true; } catch (e) { Swal.fire('Foto', e.message, 'warning'); }
+        try { fotosEspacio.push(await reducirFoto(a, { tipos: /^image\/(png|jpeg|webp)$/ })); fotosCambiadas = true; } catch (e) { Swal.fire('Foto', e.message, 'warning'); }
       }
     } finally {
       $id('esp_guardar').disabled = false;

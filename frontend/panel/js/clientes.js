@@ -338,28 +338,6 @@ async function iniciarEscaneoGuiado() {
   }
 }
 
-async function limpiarPatrones() {
-    const res = await Swal.fire({
-        title: 'Borrar Patrones',
-        text: '¿Seguro que deseas eliminar el registro facial de este cliente para empezar de cero?',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#d33'
-    });
-
-    if (res.isConfirmed) {
-        try {
-            await fetch(`/api/clientes/${currentClienteId}/patrones`, { method: 'DELETE' });
-            Swal.fire('Borrados', 'Patrones faciales eliminados.', 'success');
-            cargarClientes();
-            const modal = bootstrap.Modal.getInstance(document.getElementById('modalFacial'));
-            if (modal) modal.hide();
-        } catch (e) {
-            Swal.fire('Error', 'Fallo de conexión', 'error');
-        }
-    }
-}
-
 // Registro de huella (simulado, igual que en Inscripción, hasta tener lector real)
 async function agregarHuellaCliente(id, nombre) {
     if (!tieneConsentimiento(id)) return;
@@ -433,13 +411,6 @@ async function limpiarPatronesRapido(id) {
 const MAYORIA_EDAD = 18;
 
 // Edad en años cumplidos; fecha 'AAAA-MM-DD' (sin new Date(texto), que se desfasa por zona horaria)
-function edadDesde(fecha) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) return null;
-    const [a, m, d] = fecha.split('-').map(Number);
-    const h = new Date();
-    return h.getFullYear() - a - ((h.getMonth() + 1 < m || (h.getMonth() + 1 === m && h.getDate() < d)) ? 1 : 0);
-}
-
 function tieneConsentimiento(id) {
     const c = (window._clientesData || []).find(x => x.id === id);
     if (c && c.consentimiento_biometrico) return true;
@@ -604,6 +575,6 @@ window.verificarCorreoCliente = async function(id) {
     }
   });
   if (!r.isConfirmed) return;
-  if (typeof showToast === 'function') showToast('Correo verificado', 'success');
+  showToast('Correo verificado', 'success');
   cargarClientes();
 };

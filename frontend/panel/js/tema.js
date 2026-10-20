@@ -28,5 +28,10 @@ if (localStorage.getItem('girlfit_theme') === 'dark') {
     ['ready', 'finished', 'updateCallbackDone'].forEach(function (p) { if (t[p] && t[p].catch) t[p].catch(function () {}); });
   }
   window.addEventListener('pagereveal', atender);
+  // Respaldo: si la promesa ya se rechazó antes de atenderla, se descarta solo ese aviso
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e.reason;
+    if (r && r.name === 'InvalidStateError' && /Transition was aborted/.test(r.message)) e.preventDefault();
+  });
   window.addEventListener('pageswap', atender);
 })();

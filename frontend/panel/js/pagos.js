@@ -98,18 +98,13 @@ async function guardarPago(e) {
     if (res.ok) {
       bootstrap.Modal.getInstance(document.getElementById('modalPago')).hide();
       cargarPagos();
-      if (typeof showToast === 'function') {
-        showToast(id ? 'Pago actualizado correctamente' : 'Pago registrado correctamente', 'success');
-      } else {
-         Swal.fire('Atención', 'Pago guardado correctamente', 'info');
-      }
+      showToast(id ? 'Pago actualizado correctamente' : 'Pago registrado correctamente', 'success');
     } else {
       const err = await res.json();
-      if (typeof showToast === 'function') { showToast(err.error || 'Error al guardar', 'error'); }
-      else { Swal.fire('Atención', err.error || 'Error al guardar', 'info'); }
+      showToast(err.error || 'Error al guardar', 'error');
     }
   } catch (err) { 
-     if(typeof showToast === 'function') { showToast('Error de conexión', 'error'); } 
+     showToast('Error de conexión', 'error');
   }
 }
 
@@ -140,7 +135,7 @@ window.anularPago = async function(id) {
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.error || 'No se pudo anular el pago');
     const extra = [d.membresiaCancelada ? `Membresía "${d.membresiaCancelada.tipo}" cancelada` : '', d.stockDevuelto ? 'Stock devuelto' : '', d.reembolsado ? 'Reembolsado en la pasarela' : '', ...(d.notasCredito || []).map(n => `Nota de crédito ${n.serie}-${n.numero} para la boleta ${n.boleta}`)].filter(Boolean).join(' · ');
-    if (typeof showToast === 'function') showToast('Pago anulado' + (extra ? ` · ${extra}` : ''), 'success');
+    showToast('Pago anulado' + (extra ? ` · ${extra}` : ''), 'success');
     cargarPagos();
   } catch (err) {
     Swal.fire('Error', err.message, 'error');

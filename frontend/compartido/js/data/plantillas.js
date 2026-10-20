@@ -293,8 +293,4 @@ const PLANTILLAS = [
   },
 ];
 
-function plantillaPorId(id) {
-  return PLANTILLAS.find((p) => p.id === id) ?? null;
-}
-
 window.PLANTILLAS = PLANTILLAS;

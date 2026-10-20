@@ -110,6 +110,49 @@ function soles(n) {
   return 'S/ ' + Number(n || 0).toFixed(2);
 }
 
+// Fecha local como "AAAA-MM-DD" (la de hoy si no se pasa ninguna)
+function hoyTexto(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Edad cumplida a partir de "AAAA-MM-DD" (null si la fecha no es válida)
+function edadDesde(fecha) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) return null;
+  const [a, m, d] = fecha.split('-').map(Number);
+  const h = new Date();
+  return h.getFullYear() - a - ((h.getMonth() + 1 < m || (h.getMonth() + 1 === m && h.getDate() < d)) ? 1 : 0);
+}
+
+// Tarjeta de indicador (Caja y Reportes)
+function kpi(titulo, valor, detalle, icono, color = '#f192b9') {
+  return `<div class="col-md-3"><div class="card rep-card p-3 h-100">
+    <div class="d-flex justify-content-between"><span class="text-muted small fw-bold text-uppercase">${titulo}</span><i class="fas ${icono} fa-lg" style="color:${color}"></i></div>
+    <div class="valor">${valor}</div><div class="small text-muted">${detalle}</div></div></div>`;
+}
+
+// Achica una foto en el navegador antes de subirla y la devuelve como data URL.
+//   lado: medida máxima del lado mayor · maxMB: peso máximo del archivo original
+//   tipos: formatos aceptados · transparencia: PNG/WEBP conservan el fondo transparente
+function reducirFoto(archivo, { lado = 1200, maxMB = 15, calidad = 0.82, tipos = /^image\//, transparencia = false } = {}) {
+  return new Promise((ok, falla) => {
+    if (!tipos.test(archivo.type)) return falla(new Error(`"${archivo.name}" no es una imagen válida.`));
+    if (archivo.size > maxMB * 1024 * 1024) return falla(new Error(`"${archivo.name}" es muy pesada (máx. ${maxMB} MB).`));
+    const img = new Image();
+    img.onload = () => {
+      const escala = Math.min(1, lado / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * escala); c.height = Math.round(img.height * escala);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      if (!(transparencia && /^image\/(png|webp)$/.test(archivo.type))) return ok(c.toDataURL('image/jpeg', calidad));
+      const webp = c.toDataURL('image/webp', 0.9);
+      ok(webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/png'));
+    };
+    img.onerror = () => falla(new Error(`No se pudo abrir "${archivo.name}" (si es una foto HEIC del iPhone, compártela como JPG).`));
+    img.src = URL.createObjectURL(archivo);
+  });
+}
+
 // "/clientes.html", "clientes" o "/views/clientes" -> "clientes" (igual que opciones.ruta en la BD)
 function nombrePagina(ruta) {
   return (ruta || '').split('?')[0].split('#')[0].split('/').pop().replace(/\.html$/, '').toLowerCase();

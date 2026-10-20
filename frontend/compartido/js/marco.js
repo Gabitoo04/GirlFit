@@ -43,3 +43,9 @@
 if ('serviceWorker' in navigator && window.isSecureContext) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
+
+// Transición entre pantallas cancelada por cambiar muy rápido: no es un error para la usuaria (ver tema.js)
+window.addEventListener('unhandledrejection', function (e) {
+  var r = e.reason;
+  if (r && r.name === 'InvalidStateError' && /Transition was aborted/.test(r.message)) e.preventDefault();
+});
