@@ -14,7 +14,8 @@ async function responder(req, res, id) {
   const ids = req.session.cuentas || [];
   const actual = id ? Number(id) : ids[0];
   if (!ids.includes(actual)) return res.status(ids.length ? 403 : 401).json({ error: ids.length ? 'No tienes acceso a esa cuenta.' : 'Ingresa con tu documento para ver tu cuenta.' });
-  res.json({ ...(await miCuenta.resumen(actual)), cuentas: await miCuenta.cuentas(ids) });
+  // La app del celular recibe su token una sola vez, al ingresar (lo guarda cifrado en el teléfono)
+  res.json({ ...(await miCuenta.resumen(actual)), cuentas: await miCuenta.cuentas(ids), ...(req.tokenApp ? { token: req.tokenApp } : {}) });
 }
 
 // Cuenta sobre la que se actúa: una de las de la sesión (la primera si no se indica); null si no puede
@@ -35,7 +36,10 @@ module.exports = {
     // conectado al sistema, se conserva su sesión y solo se agrega la de "Mi cuenta".
     if (req.session.userId) entrar();
     else await new Promise((ok, mal) => req.session.regenerate((e) => (e ? mal(e) : (entrar(), ok()))));
-    if (req.body && req.body.recordar === true) await dispositivo.recordar(req, res, req.body);
+    if (req.body && (req.body.recordar === true || req.body.app === true)) {
+      const token = await dispositivo.recordar(req, res, req.body);
+      if (req.body.app === true) req.tokenApp = token;
+    }
     await responder(req, res);
   }),
 

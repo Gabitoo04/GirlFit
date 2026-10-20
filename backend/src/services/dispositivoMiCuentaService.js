@@ -13,7 +13,10 @@ const DIAS = 30;
 const MS = DIAS * 24 * 60 * 60 * 1000;
 const huella = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 
+// En el navegador viaja en la cookie; la app del celular (React Native) lo manda en "Authorization: Bearer …"
 function leerCookie(req) {
+  const b = /^Bearer\s+([A-Za-z0-9_-]{20,100})$/.exec(req.headers.authorization || '');
+  if (b) return b[1];
   const m = new RegExp(`(?:^|;\\s*)${COOKIE}=([A-Za-z0-9_-]{20,100})`).exec(req.headers.cookie || '');
   return m ? m[1] : null;
 }
@@ -30,6 +33,7 @@ async function recordar(req, res, { documento, contacto }) {
     'INSERT INTO mi_cuenta_dispositivos (token_hash, documento, contacto, agente, vence_en) VALUES (?, ?, ?, ?, NOW() + INTERVAL ? DAY)',
     [huella(token), String(documento).trim().toUpperCase(), String(contacto).trim().toLowerCase(), String(req.get('user-agent') || '').slice(0, 200), DIAS]);
   ponerCookie(req, res, token);
+  return token;
 }
 
 // Si la sesión no tiene cuentas y el dispositivo tiene un token vigente, las recupera (y renueva el plazo)

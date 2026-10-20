@@ -105,6 +105,25 @@ describe('Mantener mi sesión en este dispositivo', () => {
   });
 });
 
+describe('App nativa (React Native): token en vez de cookies', () => {
+  it('al ingresar con app: true recibe un token; con él entra sin cookies y "Salir" lo anula', async () => {
+    const s = await socia();
+    const nav = navegador();
+    assert.equal((await nav.post('/api/publico/mi-cuenta/codigo', { documento: s.dni, contacto: s.celular })).status, 200);
+    const ingreso = await nav.post('/api/publico/mi-cuenta/ingresar', { documento: s.dni, contacto: s.celular, codigo: '123456', app: true });
+    assert.equal(ingreso.status, 200, JSON.stringify(ingreso.datos));
+    const token = ingreso.datos.token;
+    assert.match(token, /^[A-Za-z0-9_-]{43}$/);
+    const conToken = (url, metodo = 'GET') => fetch(ctx.base + url, { method: metodo, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: metodo === 'POST' ? '{}' : undefined });
+    const resumen = await conToken('/api/publico/mi-cuenta');
+    assert.equal(resumen.status, 200);
+    assert.equal((await resumen.json()).id, s.id);
+    assert.equal((await conToken('/api/publico/mi-cuenta/clases')).status, 200);
+    assert.equal((await conToken('/api/publico/mi-cuenta/salir', 'POST')).status, 200);
+    assert.equal((await conToken('/api/publico/mi-cuenta')).status, 401, 'después de salir el token ya no sirve');
+  });
+});
+
 describe('App de las clientas (/app)', () => {
   it('abre Mi cuenta en modo app con su manifiesto y service worker', async () => {
     const r = await fetch(ctx.base + '/app', { redirect: 'manual' });
