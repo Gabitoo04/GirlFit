@@ -7,6 +7,15 @@ const fs = require('fs');
 const path = require('path');
 const nav = require('./navegador');
 
+const PANTALLAS = ['dashboard', 'inscripcion', 'clientes', 'membresias', 'asistencia_live', 'asistencias', 'rutinas', 'clases',
+  'pagos', 'productos', 'historial_ventas', 'caja', 'carrusel', 'gestion_tienda', 'sedes', 'entrenadoras', 'espacios',
+  'reportes', 'auditoria', 'reclamaciones', 'usuarios', 'perfiles', 'configuracion'];
+// Módulos registrados en REACT (frontend/panel-react/src/nucleo/modulos.js)
+function modulosReact() {
+  const fuente = fs.readFileSync(path.join(__dirname, '../../../frontend/panel-react/src/nucleo/modulos.js'), 'utf8');
+  const bloque = fuente.slice(fuente.indexOf('export const REACT'), fuente.indexOf('};', fuente.indexOf('export const REACT')));
+  return [...bloque.matchAll(/^\s*(\w+):\s*lazy/gm)].map(m => m[1]);
+}
 const compilado = fs.existsSync(path.join(__dirname, '../../../frontend/panel-react/dist/index.html'));
 let e;
 before(async () => { if (compilado) e = await nav.preparar(); });
@@ -17,55 +26,90 @@ describe('Panel React', { skip: (!nav.rutaNavegador() && 'No se encontró Edge n
     process.env.URL_FIJA = 'true';
     const page = await nav.pagina(e);
     const ruta = () => new URL(page.url()).pathname;
-    const marcoVisible = async () => (await page.waitForSelector('iframe.panel-marco.visible', { timeout: 15000 })).contentFrame();
+    const activo = () => page.$eval('nav.sidebar a.active', a => a.textContent.trim());
+    const ancho = () => page.$eval('nav.sidebar', s => Math.round(s.getBoundingClientRect().width));
     try {
       await nav.login(page, e.base);
       assert.equal(ruta(), '/dashboard');
-      // El menú es de la página de arriba (React), no del módulo
-      await page.waitForSelector('nav.sidebar .menu-grupo[data-grupo="Clientas"]');
-      let m = await marcoVisible();
-      await m.waitForFunction(() => document.documentElement.classList.contains('embebido'));
-      assert.equal(await m.$eval('.sidebar', s => getComputedStyle(s).display), 'none', 'el módulo esconde su menú');
+      await page.waitForSelector('nav.sidebar .menu-grupo[data-grupo="Página Web"]');
       // El módulo ocupa la pantalla a la derecha del menú (no debajo)
-      const caja = await page.$eval('iframe.panel-marco.visible', f => { const r = f.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
-      const anchoMenu = await page.$eval('nav.sidebar', s => s.getBoundingClientRect().right);
-      assert.ok(caja.y === 0 && caja.x >= anchoMenu - 1 && caja.w > 400 && caja.h > 400, 'el módulo no está al lado del menú: ' + JSON.stringify(caja));
+      await page.waitForSelector('.panel-area > *');
+      const caja = await page.$eval('.panel-area', f => { const r = f.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+      const finMenu = await page.$eval('nav.sidebar', s => s.getBoundingClientRect().right);
+      assert.ok(caja.y === 0 && caja.x >= finMenu - 1 && caja.w > 400 && caja.h > 400, 'el módulo no está al lado del menú: ' + JSON.stringify(caja));
 
-      // Cambiar de módulo: el menú de arriba es el MISMO elemento (no se volvió a dibujar)
+      // Cambiar de módulo desde el menú: el menú es el MISMO elemento (no se volvió a dibujar) y la URL no cambia
       await page.evaluate(() => { window.__menu = document.querySelector('nav.sidebar'); });
-      await page.click('nav.sidebar .menu-grupo[data-grupo="Clientas"] .menu-grupo-titulo');
-      await page.evaluate(() => [...document.querySelectorAll('nav.sidebar a')].find(a => a.textContent.trim() === 'Clientes').click());
-      await page.waitForFunction(() => { const f = document.querySelector('iframe.panel-marco.visible'); return f && /\/clientes$/.test(f.contentWindow.location.pathname); }, { timeout: 15000 });
+      await page.click('nav.sidebar .menu-grupo[data-grupo="Página Web"] .menu-grupo-titulo');
+      await page.evaluate(() => [...document.querySelectorAll('nav.sidebar a')].find(a => a.textContent.trim() === 'Sedes').click());
+      await page.waitForSelector('.panel-modulo #tabla-sedes');
+      assert.equal(await activo(), 'Sedes');
       assert.equal(await page.evaluate(() => window.__menu === document.querySelector('nav.sidebar')), true, 'el menú no se recarga');
       assert.equal(ruta(), '/dashboard', 'la URL no cambia');
-      assert.equal(await page.$eval('nav.sidebar a.active', a => a.textContent.trim()), 'Clientes');
 
-      // Un enlace dentro del módulo antiguo navega con el panel (GF_marcoIr), sin salir de él
-      m = await marcoVisible();
-      await m.waitForSelector('#tabla-clientes');
-      await m.evaluate(() => window.top.GF_marcoIr('/pagos'));
-      await page.waitForFunction(() => { const f = document.querySelector('iframe.panel-marco.visible'); return f && /\/pagos$/.test(f.contentWindow.location.pathname); }, { timeout: 15000 });
-
-      // Atrás vuelve a Clientes (queda abierto en segundo plano: inmediato)
+      // Ir desde código (los enlaces de los módulos usan esto) y Atrás
+      await page.evaluate(() => window.GF_marcoIr('/caja'));
+      await page.waitForFunction(() => document.querySelector('nav.sidebar a.active').textContent.trim() === 'Cierre de Caja');
       await page.goBack();
-      await page.waitForFunction(() => document.querySelector('nav.sidebar a.active') && document.querySelector('nav.sidebar a.active').textContent.trim() === 'Clientes', { timeout: 15000 });
+      await page.waitForFunction(() => document.querySelector('nav.sidebar a.active').textContent.trim() === 'Sedes', { timeout: 15000 });
       assert.equal(ruta(), '/dashboard');
 
-      // El ☰ del módulo antiguo cambia el modo del menú de arriba
-      m = await marcoVisible();
-      const antes = await page.$eval('nav.sidebar', s => Math.round(s.getBoundingClientRect().width));
-      await m.click('#btn-toggle-sidebar');
+      // El ☰ del módulo cambia el modo del menú
+      await page.waitForSelector('.panel-modulo #btn-toggle-sidebar');
+      const antes = await ancho();
+      await page.click('.panel-modulo #btn-toggle-sidebar');
       await nav.esperar(400);
-      const despues = await page.$eval('nav.sidebar', s => Math.round(s.getBoundingClientRect().width));
-      assert.notEqual(antes, despues, 'el ☰ del módulo no movió el menú');
-      await m.click('#btn-toggle-sidebar');
+      assert.notEqual(await ancho(), antes, 'el ☰ no movió el menú');
+      await page.click('.panel-modulo #btn-toggle-sidebar');
+      await nav.esperar(400);
+
+      // Módulos que todavía no están en React: su página antigua dentro de un marco, sin su propio menú
+      const antiguo = PANTALLAS.find(p => !modulosReact().includes(p));
+      if (antiguo) {
+        await page.evaluate((r) => window.GF_marcoIr('/' + r), antiguo);
+        const marco = await (await page.waitForSelector('iframe.panel-marco.visible', { timeout: 15000 })).contentFrame();
+        await marco.waitForFunction(() => document.documentElement.classList.contains('embebido'));
+        assert.equal(await marco.$eval('.sidebar', s => getComputedStyle(s).display), 'none', 'el módulo antiguo esconde su menú');
+        const a = await ancho();
+        await marco.click('#btn-toggle-sidebar');
+        await nav.esperar(400);
+        assert.notEqual(await ancho(), a, 'el ☰ del módulo antiguo no movió el menú');
+        await marco.click('#btn-toggle-sidebar');
+      }
 
       // F5 vuelve al mismo módulo
+      const ultimo = await activo();
       await page.reload({ waitUntil: 'networkidle2' });
-      m = await marcoVisible();
-      await m.waitForSelector('#tabla-clientes');
+      await page.waitForFunction((t) => document.querySelector('nav.sidebar a.active') && document.querySelector('nav.sidebar a.active').textContent.trim() === t, {}, ultimo);
       assert.equal(ruta(), '/dashboard');
       assert.deepEqual(page.erroresJS, [], 'errores de JavaScript');
+    } finally {
+      process.env.URL_FIJA = 'false';
+      await page.cerrar();
+    }
+  });
+
+  it('cada módulo pasado a React abre sin errores, con su título, campana y avatar', async () => {
+    // Los módulos registrados en REACT (frontend/panel-react/src/nucleo/modulos.js)
+    const modulos = modulosReact();
+    assert.ok(modulos.length >= 1, 'no hay módulos en React');
+    process.env.URL_FIJA = 'true';
+    const page = await nav.pagina(e);
+    const fallas = [];
+    page.on('response', r => { if (r.status() >= 400 && r.url().startsWith(e.base) && !r.url().includes('/api/consultas/dni')) fallas.push(`${r.status()} ${r.url().replace(e.base, '')}`); });
+    try {
+      await nav.login(page, e.base);
+      await page.waitForSelector('nav.sidebar');
+      for (const m of modulos) {
+        await page.evaluate((r) => window.GF_marcoIr('/' + r), m);
+        await page.waitForSelector('.panel-modulo .content h2', { timeout: 15000 });
+        await nav.esperar(700);
+        assert.equal(await page.$('iframe.panel-marco.visible'), null, `${m}: sigue en el marco antiguo`);
+        assert.ok(await page.$('.panel-modulo .gf-notif-btn') && await page.$('.panel-modulo .gf-usuario-btn'), `${m}: falta campana o avatar`);
+        assert.ok(await page.$('.panel-modulo #btn-toggle-sidebar'), `${m}: falta el botón ☰`);
+      }
+      assert.deepEqual(page.erroresJS, [], 'errores de JavaScript');
+      assert.deepEqual(fallas, [], 'respuestas con error');
     } finally {
       process.env.URL_FIJA = 'false';
       await page.cerrar();

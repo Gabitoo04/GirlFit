@@ -1,0 +1,21 @@
+/* Vista previa del carrusel: los mismos estilos que la vista antigua (frontend/panel/views/carrusel.html) */
+/* Vista previa: igual a como se ve en la web (texto sobre la foto con sombra degradada) */
+    /* 4:3, igual que el recuadro de la portada: lo que se ve aquí es lo que se recorta en la web */
+    .diapo { position: relative; aspect-ratio: 4/3; border-radius: 14px; overflow: hidden; color: #fff;
+             background: linear-gradient(135deg, #AD5577, #650C35); background-size: cover; background-position: center; }
+    .diapo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.75) 0%, rgba(0,0,0,.15) 60%, transparent 100%); }
+    .diapo-texto { position: absolute; left: 0; right: 0; bottom: 0; padding: 1rem 1.1rem; z-index: 1; }
+    .diapo-texto h5 { font-weight: 800; margin: 0 0 .2rem; text-shadow: 0 2px 6px rgba(0,0,0,.4); }
+    .diapo-texto p { margin: 0 0 .5rem; font-size: .85rem; opacity: .92; }
+    .diapo-boton { display: inline-block; background: #fff; color: #8A2F57; font-weight: 700; font-size: .78rem; padding: .3rem .8rem; border-radius: 20px; }
+    .diapo .badge { position: absolute; top: .6rem; right: .6rem; z-index: 1; }
+    .diapo.encuadrable { cursor: grab; touch-action: none; user-select: none; }
+    .diapo.encuadrable.arrastrando { cursor: grabbing; }
+    .diapo.encuadrable::after { pointer-events: none; }
+    /* Imagen completa: entera (contain) sobre la misma imagen desenfocada */
+    .diapo .diapo-img { display: none; }
+    .diapo.completa { background-image: none !important; }
+    .diapo.completa::before { content: ''; position: absolute; inset: -24px; background: var(--foto) center / cover; filter: blur(18px) brightness(.72); }
+    .diapo.completa .diapo-img { display: block; position: absolute; inset: 0; background: var(--foto) center / contain no-repeat; }
+    .diapo.completa.encuadrable { cursor: default; }
+    .diapo.sin-texto::after, .diapo.sin-texto .diapo-texto { display: none; } /* banner: sin título encima */

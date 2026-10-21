@@ -1,0 +1,238 @@
+// =============================================
+// GIRL FIT - Asistencia facial en vivo (WebSocket)
+// =============================================
+// El navegador solo captura cuadros y dibuja. El servidor detecta, sigue y reconoce los rostros y registra la
+// asistencia (backend/src/sockets/asistenciaFacial.js). El siguiente cuadro se envía cuando llega la respuesta
+// del anterior (nunca hay cuadros en cola). Al salir del módulo se apagan la cámara y la conexión.
+import { useEffect, useRef, useState } from 'react';
+import { io } from 'socket.io-client';
+import Pagina from '../componentes/Pagina.jsx';
+import { cargarEscaneo } from '../nucleo/escaneoFacial';
+import './AsistenciaFacial.css';
+
+const COLORES = { reconocido: 'rgba(40, 167, 69, 0.95)', analizando: 'rgba(255, 193, 7, 0.95)', desconocido: 'rgba(220, 53, 69, 0.95)' };
+const ESTILOS = {
+  exito: { clase: 'text-success', icono: 'fa-check-circle', texto: () => 'INGRESO REGISTRADO' },
+  ya_registrada: { clase: 'text-info', icono: 'fa-check-double', texto: (l) => (l.personal ? (l.tipo === 'turno_terminado' ? 'PERSONAL · TURNO TERMINADO' : 'PERSONAL · EN TURNO') : 'YA REGISTRADA HOY') },
+  personal: { clase: 'text-primary', icono: 'fa-id-badge', texto: () => 'PERSONAL · ENTRADA' },
+  denegado: { clase: 'text-danger', icono: 'fa-times-circle', texto: () => 'DENEGADO' },
+  error: { clase: 'text-danger', icono: 'fa-exclamation-triangle', texto: () => 'ERROR' }
+};
+const esperar = (ms) => new Promise(r => setTimeout(r, ms));
+
+// Pitido corto sin archivos de audio
+let audioCtx = null;
+function sonar(resultado) {
+  if (resultado === 'ya_registrada') return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = resultado === 'exito' || resultado === 'personal' ? 880 : 220;
+    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.35);
+  } catch (e) { /* sin audio */ }
+}
+
+// Recuadros y nombres sobre el video
+function dibujar(canvas, { ancho, alto, rostros }) {
+  canvas.width = ancho;
+  canvas.height = alto;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, ancho, alto);
+  ctx.font = 'bold 16px Montserrat, Arial, sans-serif';
+  for (const r of rostros) {
+    // El video se muestra en espejo (CSS); el lienzo no, para que el texto se lea bien
+    const x1 = ancho - r.box[2];
+    const y1 = r.box[1];
+    const w = r.box[2] - r.box[0];
+    const h = r.box[3] - r.box[1];
+    const color = COLORES[r.estado] || COLORES.analizando;
+    const etiqueta = r.estado === 'reconocido'
+      ? `${r.personal ? 'Personal · ' : ''}${r.nombre} (${Math.round(r.similitud * 100)}%)`
+      : r.estado === 'desconocido' ? 'Desconocido' : 'Analizando...';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x1, y1, w, h);
+    const anchoTexto = ctx.measureText(etiqueta).width + 12;
+    const yTexto = y1 > 26 ? y1 - 26 : y1 + h;
+    ctx.fillStyle = color;
+    ctx.fillRect(x1, yTexto, anchoTexto, 24);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(etiqueta, x1 + 6, yTexto + 17);
+  }
+}
+
+export default function AsistenciaFacial({ sesion, ir }) {
+  const video = useRef(null);
+  const lienzo = useRef(null);
+  const socket = useRef(null);
+  const flujo = useRef(null);
+  const activa = useRef(false);
+  const escaneo = useRef(null);
+  const contador = useRef(0);
+
+  const [aviso, setAviso] = useState({ tipo: 'cargando', texto: 'Cargando Sistema Biométrico...' }); // null = sin capa encima
+  const [listo, setListo] = useState(false);
+  const [camara, setCamara] = useState('apagada'); // apagada | iniciando | encendida
+  const [estadisticas, setEstadisticas] = useState('');
+  const [registros, setRegistros] = useState([]);
+
+  // Conexión con el servidor (con la sesión del personal) y librería de la cámara
+  useEffect(() => {
+    let vivo = true;
+    cargarEscaneo().then(lib => { escaneo.current = lib; }).catch(e => setAviso({ tipo: 'error', texto: e.message }));
+    setAviso({ tipo: 'cargando', texto: 'Conectando con el servidor...' });
+    const s = io('/asistencia-facial', { transports: ['websocket'] });
+    socket.current = s;
+    s.on('listo', ({ registradas }) => {
+      if (!vivo) return;
+      setListo(true);
+      if (!activa.current) setAviso({ tipo: 'info', texto: `Sistema listo · ${registradas} clienta(s) registrada(s)`, detalle: 'Presione "Activar Cámara" para iniciar' });
+    });
+    s.on('error-motor', ({ mensaje }) => setAviso({ tipo: 'error', texto: mensaje }));
+    s.on('connect_error', (err) => { setListo(false); setAviso({ tipo: 'error', texto: err.message || 'No se pudo conectar con el servidor' }); });
+    s.on('disconnect', () => { setListo(false); if (activa.current) setEstadisticas('Reconectando...'); });
+    s.on('asistencia', (ev) => {
+      setRegistros(lista => [{ ...ev, clave: ++contador.current }, ...lista].slice(0, 15));
+      sonar(ev.resultado);
+    });
+    return () => {
+      vivo = false;
+      activa.current = false;
+      if (flujo.current) flujo.current.getTracks().forEach(t => t.stop());
+      s.disconnect();
+    };
+  }, []);
+
+  async function bucle() {
+    let cuadros = 0;
+    let inicio = performance.now();
+    while (activa.current) {
+      const v = video.current;
+      if (!socket.current.connected || !v || !v.videoWidth) { await esperar(300); continue; }
+      try {
+        const jpeg = await escaneo.current.capturar(v, 640);
+        const r = await socket.current.timeout(5000).emitWithAck('cuadro', await jpeg.arrayBuffer());
+        if (!activa.current) break; // se apagó mientras el servidor procesaba: no dibujar
+        if (r.ocupado) { await esperar(50); continue; }
+        if (r.error) { await esperar(300); continue; }
+        dibujar(lienzo.current, r);
+        cuadros++;
+        const pasado = performance.now() - inicio;
+        if (pasado > 1000) {
+          setEstadisticas(`${(cuadros * 1000 / pasado).toFixed(1)} cuadros/s · ${r.ms} ms en servidor`);
+          cuadros = 0; inicio = performance.now();
+        }
+      } catch (e) { await esperar(300); }
+    }
+  }
+
+  function apagar() {
+    activa.current = false;
+    if (flujo.current) { flujo.current.getTracks().forEach(t => t.stop()); flujo.current = null; }
+    if (video.current) video.current.srcObject = null;
+    const c = lienzo.current;
+    if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+    setEstadisticas('');
+    setAviso({ tipo: 'info', texto: 'Cámara Desactivada' });
+    setCamara('apagada');
+  }
+
+  async function alternar() {
+    if (camara === 'encendida') return apagar();
+    if (!listo || !escaneo.current) return undefined;
+    setCamara('iniciando');
+    setAviso({ tipo: 'cargando', texto: 'Accediendo a la cámara...' });
+    try {
+      flujo.current = await escaneo.current.abrirCamara(video.current);
+    } catch (e) {
+      setAviso({ tipo: 'error', texto: escaneo.current.mensajeErrorCamara(e) });
+      setCamara('apagada');
+      return undefined;
+    }
+    activa.current = true;
+    setAviso(null);
+    setCamara('encendida');
+    bucle();
+    return undefined;
+  }
+
+  const boton = camara === 'encendida'
+    ? { clase: 'btn btn-danger text-white fw-bold shadow-sm', icono: 'fa-stop-circle', texto: 'Desactivar Cámara' }
+    : camara === 'iniciando'
+      ? { clase: 'btn btn-dark text-white fw-bold shadow-sm', icono: 'fa-spinner fa-spin', texto: 'Iniciando...' }
+      : { clase: `btn ${listo ? 'btn-dark' : 'btn-gym'} text-white fw-bold shadow-sm`, icono: 'fa-power-off', texto: 'Activar Cámara' };
+
+  return (
+    <Pagina titulo="Escáner de Asistencia Facial" sesion={sesion} ir={ir}>
+      <div className="row">
+        {/* Cámara */}
+        <div className="col-md-8 mb-4">
+          <div className="card shadow-sm border-0">
+            <div className="card-header bg-white border-0 pt-4 d-flex justify-content-between align-items-center">
+              <h5 className="fw-bold m-0"><i className="fas fa-video text-danger me-2"></i>Cámara en Vivo <small id="live-stats" className="text-muted fw-normal ms-2" style={{ fontSize: '0.75rem' }}>{estadisticas}</small></h5>
+              <button type="button" id="btn-toggle-camera" className={boton.clase} disabled={!listo || camara === 'iniciando'} onClick={alternar}>
+                <i className={`fas ${boton.icono} me-2`}></i>{boton.texto}
+              </button>
+            </div>
+            <div className="card-body">
+              <div className="live-camera-container">
+                {aviso ? (
+                  <div id="loading-overlay">
+                    {aviso.tipo === 'cargando' ? <div className="spinner-border text-light mb-3" role="status"></div> : null}
+                    <h5 className={aviso.tipo === 'error' ? 'text-danger' : ''}>
+                      {aviso.texto}
+                      {aviso.detalle ? <><br /><small className="text-muted">{aviso.detalle}</small></> : null}
+                    </h5>
+                  </div>
+                ) : null}
+                <video id="video-live" ref={video} autoPlay muted playsInline></video>
+                <canvas id="canvas-live" ref={lienzo}></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Asistencias recientes */}
+        <div className="col-md-4 mb-4">
+          <div className="card shadow-sm border-0 h-100">
+            <div className="card-header bg-white border-0 pt-4">
+              <h5 className="fw-bold m-0"><i className="fas fa-list-check text-success me-2"></i>Asistencias Recientes</h5>
+            </div>
+            <div className="card-body" style={{ backgroundColor: '#f8f9fa', overflowY: 'auto', maxHeight: '60vh' }}>
+              {!registros.length ? (
+                <div id="empty-logs" className="text-center text-muted mt-5">
+                  <i className="fas fa-user-clock fa-3x mb-3 opacity-50"></i>
+                  <p>Esperando clientes...</p>
+                </div>
+              ) : null}
+              <div id="logs-container">
+                {registros.map(l => {
+                  const e = ESTILOS[l.resultado] || ESTILOS.error;
+                  const detalle = l.personal && l.mensaje ? ` - ${l.mensaje}` : l.resultado === 'exito' || l.resultado === 'ya_registrada' ? '' : ` - ${l.mensaje}`;
+                  const hora = (l.hora ? new Date(l.hora) : new Date()).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: true });
+                  return (
+                    <div key={l.clave} className="log-item" style={{ padding: 15, borderBottom: '1px solid #eee' }}>
+                      <div className="log-details">
+                        <p className="log-name d-flex justify-content-between fw-bold mb-1" style={{ color: 'var(--gf-dark)' }}>
+                          <span>{l.nombre}</span>
+                          <span className="text-muted" style={{ fontSize: '0.8rem' }}>{Math.round(l.similitud * 100)}%</span>
+                        </p>
+                        <p className={`log-meta ${e.clase} fw-bold mb-1`}><i className={`fas ${e.icono} me-1`}></i> {e.texto(l)}{detalle}</p>
+                        <p className="log-meta"><i className="far fa-clock"></i> {hora}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Pagina>
+  );
+}

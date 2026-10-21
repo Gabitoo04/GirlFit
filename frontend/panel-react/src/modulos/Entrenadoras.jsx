@@ -1,0 +1,152 @@
+// =============================================
+// GIRL FIT - Módulo Entrenadoras (se publican en la página web)
+// =============================================
+// Misma API y mensajes que el módulo antiguo (frontend/panel/js/entrenadoras.js).
+//   - La foto se reduce a 700 px en el navegador; los PNG/WEBP con fondo transparente conservan la transparencia.
+//   - foto: undefined = no cambiar; null = quitar; 'data:...' = nueva (igual que antes).
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Modal from 'react-bootstrap/Modal';
+import Pagina from '../componentes/Pagina.jsx';
+import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
+import { api } from '../nucleo/api';
+import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
+import { useTiempoReal } from '../nucleo/tiempoReal';
+import { reducirFoto } from '../nucleo/util';
+
+const VACIA = { id: null, nombre: '', genero: 'Femenino', especialidad: '', descripcion: '', sede_id: '', orden: '0', estado: 'Activo', foto: null };
+
+export default function Entrenadoras({ sesion, ir }) {
+  const [lista, setLista] = useState(null); // null = cargando
+  const [sedes, setSedes] = useState([]);
+  const [falla, setFalla] = useState('');
+  const [editando, setEditando] = useState(null); // formulario abierto (null = cerrado)
+  const [foto, setFoto] = useState(undefined); // undefined = no cambiar; null = quitar; 'data:...' = nueva
+  const [guardando, setGuardando] = useState(false);
+  const archivo = useRef(null);
+
+  const cargar = useCallback(async () => {
+    try {
+      const [ent, sed] = await Promise.all([api('/api/entrenadoras'), api('/api/sedes').catch(() => [])]);
+      setLista(ent);
+      setSedes(Array.isArray(sed) ? sed : []);
+      setFalla('');
+    } catch (e) { setFalla(e.message); }
+  }, []);
+  useEffect(() => { cargar(); }, [cargar]);
+  // Las entrenadoras muestran su sede: también se actualizan cuando cambian las sedes
+  useTiempoReal(['entrenadoras', 'sedes'], cargar);
+
+  const abrir = (e) => {
+    setFoto(undefined);
+    setEditando(e
+      ? { ...VACIA, ...e, descripcion: e.descripcion || '', sede_id: String(e.sede_id || ''), orden: String(e.orden ?? (lista || []).length + 1), foto: e.foto || null }
+      : { ...VACIA, orden: String((lista || []).length + 1) });
+  };
+  const poner = (campo) => (valor) => setEditando(f => ({ ...f, [campo]: valor }));
+
+  async function elegirFoto(ev) {
+    const f = ev.target.files[0];
+    if (!f) return;
+    try { setFoto(await reducirFoto(f, { lado: 700, maxMB: 8, calidad: 0.85, transparencia: true })); }
+    catch (e) { ev.target.value = ''; advertencia('Foto', e.message); }
+  }
+  function quitarFoto() {
+    setFoto(null);
+    if (archivo.current) archivo.current.value = '';
+  }
+
+  async function guardar(ev) {
+    ev.preventDefault();
+    const { id, nombre, genero, especialidad, descripcion, sede_id, orden, estado } = editando;
+    const datos = { nombre, genero, especialidad, descripcion, sede_id: sede_id || null, orden, estado };
+    if (foto !== undefined) datos.foto = foto;
+    setGuardando(true);
+    try {
+      await api(id ? `/api/entrenadoras/${id}` : '/api/entrenadoras', { metodo: id ? 'PUT' : 'POST', cuerpo: datos });
+      setEditando(null);
+      toast('Entrenadora guardada');
+      cargar();
+    } catch (e) { advertencia('Revisa los datos', e.message); }
+    setGuardando(false);
+  }
+
+  async function eliminar(e) {
+    const si = await confirmar({ titulo: 'Eliminar entrenadora', html: `¿Eliminar a <b>${escaparHTML(e.nombre)}</b>? Dejará de verse en la web.`, boton: 'Eliminar', peligro: true });
+    if (!si) return;
+    try {
+      await api(`/api/entrenadoras/${e.id}`, { metodo: 'DELETE' });
+      toast('Entrenadora eliminada');
+      cargar();
+    } catch (err) { error('Error', err.message); }
+  }
+
+  const fotoVista = editando ? (foto === undefined ? editando.foto : foto) : null;
+
+  return (
+    <Pagina titulo="Entrenadoras" icono="fa-user-tie" sesion={sesion} ir={ir}>
+      <div className="table-container mb-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
+        <small className="text-muted">Las entrenadoras activas se muestran en la página web (sección Entrenadoras).</small>
+        <button type="button" className="btn btn-gym fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Nueva entrenadora</button>
+      </div>
+
+      <div className="row g-3" id="grid-entrenadoras">
+        {falla ? <div className="col-12 text-center text-danger py-4">{falla}</div>
+          : lista === null ? <div className="col-12 text-center py-4">Cargando...</div>
+            : !lista.length ? <div className="col-12 text-center text-muted py-4">Aún no hay entrenadoras registradas</div>
+              : lista.map(e => (
+                <div className="col-sm-6 col-lg-4 col-xl-3" key={e.id}>
+                  <div className="table-container h-100 text-center">
+                    <div className="rounded-circle bg-light border mx-auto mb-2 overflow-hidden d-flex align-items-center justify-content-center" style={{ width: 96, height: 96 }}>
+                      {e.foto ? <img src={e.foto} style={{ width: '100%', height: '100%', objectFit: 'cover' }} alt="" /> : <i className="fas fa-user fa-2x text-muted"></i>}
+                    </div>
+                    <h6 className="fw-bold mb-0">{e.nombre}</h6>
+                    <div className="small" style={{ color: 'var(--gf-pink)' }}>{e.genero === 'Masculino' ? 'Entrenador' : 'Entrenadora'} · {e.especialidad}</div>
+                    <div className="small text-muted mt-1">{e.sede || 'Sin sede'} · <span className={`badge ${e.estado === 'Activo' ? 'bg-success' : 'bg-secondary'}`}>{e.estado}</span></div>
+                    <p className="small mt-2 mb-2">{e.descripcion || ''}</p>
+                    <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => abrir(e)}><i className="fas fa-edit"></i> Editar</button>{' '}
+                    <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => eliminar(e)}><i className="fas fa-trash"></i></button>
+                  </div>
+                </div>
+              ))}
+      </div>
+
+      <Modal show={!!editando} onHide={() => setEditando(null)} centered>
+        {editando ? (
+          <form onSubmit={guardar}>
+            <Modal.Header closeButton><Modal.Title className="fw-bold fs-5">{editando.id ? 'Editar entrenadora' : 'Nueva entrenadora'}</Modal.Title></Modal.Header>
+            <Modal.Body>
+              <div className="d-flex align-items-center gap-3 mb-3">
+                <div className="rounded-circle bg-light border d-flex align-items-center justify-content-center overflow-hidden" style={{ width: 84, height: 84, flexShrink: 0 }}>
+                  {fotoVista ? <img src={fotoVista} style={{ width: '100%', height: '100%', objectFit: 'cover' }} alt="" /> : <i className="fas fa-user fa-2x text-muted"></i>}
+                </div>
+                <div className="flex-grow-1">
+                  <label className="form-label mb-1">Foto (opcional)</label>
+                  <input type="file" ref={archivo} className="form-control form-control-sm" accept="image/png,image/jpeg,image/webp" onChange={elegirFoto} />
+                  <small className="text-muted d-block mt-1">Consejo: sube la foto <b>sin fondo</b> (PNG) y en la web se verá recortada. En Windows 11: app Fotos → Editar → Quitar fondo.</small>
+                  <button type="button" className="btn btn-link btn-sm p-0 text-danger" onClick={quitarFoto}>Quitar foto</button>
+                </div>
+              </div>
+              <div className="row g-2">
+                <div className="col-8"><Campo etiqueta="Nombre" valor={editando.nombre} alCambiar={poner('nombre')} validar="nombre" obligatorio /></div>
+                <div className="col-4"><Selector etiqueta="Género" valor={editando.genero} alCambiar={poner('genero')} opciones={['Femenino', 'Masculino']} /></div>
+              </div>
+              <Campo etiqueta="Especialidad" valor={editando.especialidad} alCambiar={poner('especialidad')} obligatorio maxLength={120} placeholder="Fuerza, funcional, baile..." />
+              <label className="form-label">Descripción</label>
+              <textarea className="form-control mb-2" rows={2} maxLength={500} value={editando.descripcion} onChange={(ev) => poner('descripcion')(ev.target.value)}></textarea>
+              <div className="row g-2">
+                <div className="col-6"><Selector etiqueta="Sede" valor={editando.sede_id} alCambiar={poner('sede_id')} clase=""
+                  opciones={[{ valor: '', texto: 'Sin sede' }, ...sedes.map(s => ({ valor: String(s.id), texto: s.nombre }))]} /></div>
+                <div className="col-3"><CampoNumero etiqueta="Orden" valor={editando.orden} alCambiar={poner('orden')} min={0} max={999} clase="" /></div>
+                <div className="col-3"><Selector etiqueta="Estado" valor={editando.estado} alCambiar={poner('estado')} opciones={['Activo', 'Inactivo']} clase="" /></div>
+              </div>
+            </Modal.Body>
+            <Modal.Footer>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
+              <button type="submit" className="btn btn-gym fw-bold" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+            </Modal.Footer>
+          </form>
+        ) : null}
+      </Modal>
+    </Pagina>
+  );
+}
