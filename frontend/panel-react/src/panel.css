@@ -16,3 +16,7 @@ body.panel-react { height: 100vh; height: 100dvh; overflow: hidden; }
   animation: panel-cargando 4s cubic-bezier(.1,.7,.3,1) forwards; }
 @keyframes panel-cargando { from { width: 0; } to { width: 85%; } }
 @media (prefers-reduced-motion: reduce) { .panel-cargando { animation: none; width: 85%; } }
+
+/* Tarjetas de indicadores (<Kpi>: Caja, Reportes); antes estaban solo en la vista de Reportes */
+.rep-card { border: none; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+.rep-card .valor { font-size: 1.5rem; font-weight: 700; }

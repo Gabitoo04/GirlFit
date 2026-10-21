@@ -26,7 +26,27 @@ export const MODULOS = Object.fromEntries(GRUPOS.flatMap(([grupo, , todos]) =>
 
 // Módulos ya pasados a React (se cargan solo al abrirlos). Ejemplo: clientes: lazy(() => import('../modulos/Clientes.jsx'))
 export const REACT = {
-  sedes: lazy(() => import('../modulos/Sedes.jsx'))
+  sedes: lazy(() => import('../modulos/Sedes.jsx')),
+  asistencia_live: lazy(() => import('../modulos/AsistenciaFacial.jsx')),
+  usuarios: lazy(() => import('../modulos/Usuarios.jsx')),
+  perfiles: lazy(() => import('../modulos/Perfiles.jsx')),
+  configuracion: lazy(() => import('../modulos/Configuracion.jsx')),
+  dashboard: lazy(() => import('../modulos/Dashboard.jsx')),
+  clases: lazy(() => import('../modulos/Clases.jsx')),
+  reclamaciones: lazy(() => import('../modulos/Reclamaciones.jsx')),
+  caja: lazy(() => import('../modulos/Caja.jsx')),
+  entrenadoras: lazy(() => import('../modulos/Entrenadoras.jsx')),
+  espacios: lazy(() => import('../modulos/Espacios.jsx')),
+  carrusel: lazy(() => import('../modulos/Carrusel.jsx')),
+  auditoria: lazy(() => import('../modulos/Auditoria.jsx')),
+  historial_ventas: lazy(() => import('../modulos/HistorialVentas.jsx')),
+  reportes: lazy(() => import('../modulos/Reportes.jsx')),
+  gestion_tienda: lazy(() => import('../modulos/GestionTienda.jsx')),
+  productos: lazy(() => import('../modulos/Productos.jsx')),
+  asistencias: lazy(() => import('../modulos/Asistencias.jsx')),
+  rutinas: lazy(() => import('../modulos/Rutinas.jsx')),
+  membresias: lazy(() => import('../modulos/Membresias.jsx')),
+  pagos: lazy(() => import('../modulos/Pagos.jsx'))
 };
 
 // Módulos antiguos que no se dejan abiertos en segundo plano al salir de ellos (la cámara se apaga)

@@ -20,7 +20,8 @@ function useMarcaError(error) {
 }
 
 export function Campo({ etiqueta, valor, alCambiar, validar, solo, obligatorio = false, ayuda, clase = 'mb-2', tipo = 'text', ...resto }) {
-  const id = useId();
+  const automatico = useId();
+  const id = resto.id || automatico; // si el módulo pasa su propio id, la etiqueta también lo usa
   const regla = REGLAS[validar];
   const error = validar ? errorDe(validar, valor, obligatorio) : '';
   const { ref, marcar, mostrar } = useMarcaError(error);
@@ -44,7 +45,8 @@ export function Campo({ etiqueta, valor, alCambiar, validar, solo, obligatorio =
 
 // Número sin "e", "+" ni decimales/negativos de más. La rueda del mouse no cambia el valor.
 export function CampoNumero({ etiqueta, valor, alCambiar, decimales = 0, negativos = false, min, max, obligatorio = false, clase = 'mb-2', ...resto }) {
-  const id = useId();
+  const automatico = useId();
+  const id = resto.id || automatico; // si el módulo pasa su propio id, la etiqueta también lo usa
   const v = String(valor ?? '');
   const n = Number(v);
   let error = '';
@@ -64,7 +66,8 @@ export function CampoNumero({ etiqueta, valor, alCambiar, decimales = 0, negativ
 }
 
 export function Selector({ etiqueta, valor, alCambiar, opciones, clase = 'mb-2', ...resto }) {
-  const id = useId();
+  const automatico = useId();
+  const id = resto.id || automatico; // si el módulo pasa su propio id, la etiqueta también lo usa
   return (
     <div className={clase}>
       {etiqueta ? <label className="form-label" htmlFor={id}>{etiqueta}</label> : null}
