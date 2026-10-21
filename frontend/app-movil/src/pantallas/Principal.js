@@ -135,7 +135,7 @@ const estilos = StyleSheet.create({
   textoCuenta: { color: colores.rosaOscuro, fontWeight: '700' },
   contenido: { padding: 16, paddingBottom: 30 },
   pestanas: { flex: 1 },
-  capa: { ...StyleSheet.absoluteFillObject },
+  capa: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   capaVisible: { opacity: 1, zIndex: 1 },
   capaOculta: { opacity: 0, zIndex: 0 },
   lista: { flex: 1 },
