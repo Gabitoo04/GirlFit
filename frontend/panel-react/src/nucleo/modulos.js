@@ -46,7 +46,9 @@ export const REACT = {
   asistencias: lazy(() => import('../modulos/Asistencias.jsx')),
   rutinas: lazy(() => import('../modulos/Rutinas.jsx')),
   membresias: lazy(() => import('../modulos/Membresias.jsx')),
-  pagos: lazy(() => import('../modulos/Pagos.jsx'))
+  pagos: lazy(() => import('../modulos/Pagos.jsx')),
+  clientes: lazy(() => import('../modulos/Clientes.jsx')),
+  inscripcion: lazy(() => import('../modulos/Inscripcion.jsx'))
 };
 
 // Módulos antiguos que no se dejan abiertos en segundo plano al salir de ellos (la cámara se apaga)
