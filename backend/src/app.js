@@ -113,6 +113,10 @@ const fs = require('fs');
 const VISTAS = path.join(__dirname, '../../frontend/panel/views');
 const MARCO = path.join(__dirname, '../../frontend/compartido/marco.html');
 const SIN_MARCO = new Set(['login', 'recuperar']);
+// Panel en React (frontend/panel-react, compilado con "npm run build:panel"): menú fijo y módulos sin recargar.
+// Si no está compilado (o PANEL_REACT=false), se usa el marco de siempre.
+const PANEL_REACT = path.join(__dirname, '../../frontend/panel-react/dist');
+const panelReact = () => process.env.PANEL_REACT !== 'false' && fs.existsSync(path.join(PANEL_REACT, 'index.html'));
 const pantallas = new Set(fs.readdirSync(VISTAS).filter(f => f.endsWith('.html')).map(f => f.slice(0, -5)).filter(n => !SIN_MARCO.has(n)));
 const { destinoPantalla } = require('./middlewares/authMiddleware');
 app.use(async (req, res, next) => {
@@ -134,10 +138,12 @@ app.use(async (req, res, next) => {
     }
     if (process.env.URL_FIJA === 'false' || req.get('sec-fetch-dest') !== 'document') return next();
     res.set('Cache-Control', 'no-store');
-    res.sendFile(MARCO);
+    res.sendFile(esPantalla && panelReact() ? path.join(PANEL_REACT, 'index.html') : MARCO);
   } catch (e) { next(e); }
 });
 app.get('/web', (req, res) => res.redirect('/paginaweb/pages/index.html')); // sin marco (navegadores antiguos)
+// Archivos del panel React: llevan un código en el nombre que cambia en cada compilación, se guardan en caché un año
+app.use('/panel-app', express.static(PANEL_REACT, { index: false, immutable: true, maxAge: '365d' }));
 
 // App instalable (PWA): nombre, ícono y colores; el service worker va en la raíz para cubrir todo el sitio
 const APP = path.join(__dirname, '../../frontend/panel/pwa');

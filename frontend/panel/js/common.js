@@ -467,7 +467,11 @@ function cambiarModoMenu(modo) {
   try { localStorage.setItem('girlfit_menu_modo', modo); localStorage.removeItem('girlfit_sidebar_collapsed'); } catch (e) { /* sin almacenamiento */ }
 }
 
+// Dentro del panel React el menú es de esa página: el ☰ y "tocar fuera" se le piden a ella
+const menuDeArriba = (accion) => { try { const f = window.top !== window && window.top['GF_' + accion]; if (typeof f === 'function') { f(); return true; } } catch (e) { /* otro origen */ } return false; };
+
 function toggleSidebar() {
+  if (menuDeArriba('alternarMenu')) return;
   // En celular el menú es un panel que se abre y se cierra (no se guarda la preferencia)
   if (esCelular()) { document.body.classList.toggle('menu-movil-abierto'); return; }
   // ☰ en escritorio: en modo oculto muestra/esconde el menú; si no, alterna fijo ↔ íconos
@@ -479,6 +483,7 @@ function toggleSidebar() {
 // Tocar fuera del menú lo cierra: el panel en celular y el menú asomado en escritorio
 document.addEventListener('click', (e) => {
   if (e.target.closest('.sidebar') || e.target.closest('#btn-toggle-sidebar')) return;
+  menuDeArriba('cerrarMenu');
   document.body.classList.remove('menu-movil-abierto');
   document.documentElement.classList.remove('menu-asomado');
 });

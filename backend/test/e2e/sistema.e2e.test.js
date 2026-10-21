@@ -64,6 +64,7 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
 
   it('URL fija: la barra muestra siempre /dashboard (sistema) y /web (página web)', async () => {
     process.env.URL_FIJA = 'true';
+    process.env.PANEL_REACT = 'false'; // el marco de respaldo (el panel React tiene su propia prueba: panelReact.e2e.test.js)
     const page = await nav.pagina(e);
     const ruta = () => new URL(page.url()).pathname;
     const marco = async () => (await page.waitForSelector('#marco')).contentFrame();
@@ -115,6 +116,7 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       assert.ok(!(await page.$('#marco')), 'el login no queda dentro del marco');
       assert.deepEqual(page.erroresJS, []);
     } finally {
+      delete process.env.PANEL_REACT;
       process.env.URL_FIJA = 'false';
       await page.cerrar();
     }

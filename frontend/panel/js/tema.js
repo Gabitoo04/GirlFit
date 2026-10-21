@@ -8,6 +8,15 @@
 if (window.top !== window.self && /\/(login|recuperar)(\.html)?$/.test(location.pathname)) {
   window.top.location.replace(location.href);
 }
+// Dentro del panel React (frontend/panel-react): el menú lo pone esa página; este módulo esconde el suyo
+try { if (window.top !== window.self && window.top.GF_PANEL_REACT) document.documentElement.classList.add('embebido'); } catch (e) { /* otro origen */ }
+// Tema oscuro cambiado en otro módulo abierto: se aplica también aquí sin recargar
+window.addEventListener('storage', function (e) {
+  if (e.key === 'girlfit_theme') {
+    document.documentElement.classList.toggle('dark-theme', e.newValue === 'dark');
+    if (document.body) document.body.classList.toggle('dark-theme', e.newValue === 'dark');
+  }
+});
 if (localStorage.getItem('girlfit_theme') === 'dark') {
   document.documentElement.classList.add('dark-theme');
 }

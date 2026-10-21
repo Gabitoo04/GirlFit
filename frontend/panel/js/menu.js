@@ -26,7 +26,8 @@
   ];
 
   const sidebar = document.querySelector('.sidebar');
-  if (!sidebar) return;
+  // Dentro del panel React el menú ya está afuera (tema.js -> "embebido"): no se dibuja otro
+  if (!sidebar || document.documentElement.classList.contains('embebido')) return;
   const actual = (location.pathname.split('/').pop() || 'dashboard').replace(/\.html$/, '').toLowerCase();
 
   let html = `
