@@ -1,0 +1,34 @@
+// Reglas de los campos: las MISMAS que el panel antiguo (frontend/panel/js/common.js -> Validar) y que el
+// servidor (backend/src/utils/validar.js). El servidor vuelve a validar siempre.
+export const REGLAS = {
+  dni: { filtro: /\D/g, max: 8, ok: (v) => /^\d{8}$/.test(v), msg: 'El DNI debe tener exactamente 8 dígitos.' },
+  celular: { filtro: /\D/g, max: 9, ok: (v) => /^9\d{8}$/.test(v), msg: 'El celular debe tener 9 dígitos y empezar con 9.' },
+  correo: { max: 150, ok: (v) => /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(v), msg: 'Correo no válido (ejemplo: nombre@gmail.com).' },
+  nombre: { filtro: /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]/g, max: 150, ok: (v) => v.trim().length >= 3 && /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(v), msg: 'Escribe el nombre completo (solo letras).' },
+  parteNombre: { filtro: /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]/g, max: 75, ok: (v) => v.trim().length >= 2 && /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(v), msg: 'Solo letras (mínimo 2).' }
+};
+
+// Caracteres permitidos al escribir (data-solo del panel antiguo)
+export const SOLO = {
+  digitos: (v) => v.replace(/\D/g, ''),
+  documento: (v) => v.replace(/[^A-Za-z0-9]/g, '').toUpperCase(),
+  telefono: (v) => v.replace(/[^\d+\s-]/g, ''),
+  decimal: (v) => { const [e, ...d] = v.replace(/[^\d.]/g, '').split('.'); return d.length ? `${e}.${d.join('').slice(0, 2)}` : e; }
+};
+
+// Mensaje de error de un valor según su regla ('' si está bien). Vacío y no obligatorio = bien.
+export function errorDe(regla, valor, obligatorio) {
+  const r = REGLAS[regla];
+  const v = String(valor || '').trim();
+  if (!v) return obligatorio ? 'Este campo es obligatorio.' : '';
+  return r && !r.ok(v) ? r.msg : '';
+}
+
+// Número escrito en un campo: solo los decimales y el signo que el campo permite (12.345 -> 12.34, sin redondear)
+export function limpiarNumero(texto, { decimales = 0, negativos = false } = {}) {
+  let v = String(texto).replace(negativos ? /[^\d.-]/g : /[^\d.]/g, '');
+  if (negativos) v = (v.startsWith('-') ? '-' : '') + v.replace(/-/g, '');
+  const [entero, ...resto] = v.split('.');
+  if (!decimales) return entero;
+  return resto.length ? `${entero}.${resto.join('').slice(0, decimales)}` : entero;
+}
