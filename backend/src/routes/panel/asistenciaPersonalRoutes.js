@@ -5,7 +5,7 @@ const personal = require('../../services/asistenciaPersonalService');
 const { json } = require('../../utils/controlador');
 
 router.get('/', json((req) => personal.listar(req.query)));
-router.get('/vinculados', json(() => personal.vinculados()));
+router.get('/en-turno', json(() => personal.enTurno()));
 // Correcciones del administrador (quedan en la bitácora)
 const bitacora = require('../../services/bitacoraService');
 const registro = (req, accion, texto, id) => bitacora.desdeReq(req, accion, texto, { modulo: 'usuarios', entidad: 'asistencias_personal', entidad_id: id });

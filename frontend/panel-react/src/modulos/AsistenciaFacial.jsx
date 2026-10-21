@@ -13,8 +13,7 @@ import './AsistenciaFacial.css';
 const COLORES = { reconocido: 'rgba(40, 167, 69, 0.95)', analizando: 'rgba(255, 193, 7, 0.95)', desconocido: 'rgba(220, 53, 69, 0.95)' };
 const ESTILOS = {
   exito: { clase: 'text-success', icono: 'fa-check-circle', texto: () => 'INGRESO REGISTRADO' },
-  ya_registrada: { clase: 'text-info', icono: 'fa-check-double', texto: (l) => (l.personal ? (l.tipo === 'turno_terminado' ? 'PERSONAL · TURNO TERMINADO' : 'PERSONAL · EN TURNO') : 'YA REGISTRADA HOY') },
-  personal: { clase: 'text-primary', icono: 'fa-id-badge', texto: () => 'PERSONAL · ENTRADA' },
+  ya_registrada: { clase: 'text-info', icono: 'fa-check-double', texto: () => 'YA REGISTRADA HOY' },
   denegado: { clase: 'text-danger', icono: 'fa-times-circle', texto: () => 'DENEGADO' },
   error: { clase: 'text-danger', icono: 'fa-exclamation-triangle', texto: () => 'ERROR' }
 };
@@ -28,7 +27,7 @@ function sonar(resultado) {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
-    osc.frequency.value = resultado === 'exito' || resultado === 'personal' ? 880 : 220;
+    osc.frequency.value = resultado === 'exito' ? 880 : 220;
     gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
     osc.connect(gain).connect(audioCtx.destination);
@@ -52,7 +51,7 @@ function dibujar(canvas, { ancho, alto, rostros }) {
     const h = r.box[3] - r.box[1];
     const color = COLORES[r.estado] || COLORES.analizando;
     const etiqueta = r.estado === 'reconocido'
-      ? `${r.personal ? 'Personal · ' : ''}${r.nombre} (${Math.round(r.similitud * 100)}%)`
+      ? `${r.nombre} (${Math.round(r.similitud * 100)}%)`
       : r.estado === 'desconocido' ? 'Desconocido' : 'Analizando...';
     ctx.strokeStyle = color;
     ctx.lineWidth = 3;
@@ -213,7 +212,7 @@ export default function AsistenciaFacial({ sesion, ir }) {
               <div id="logs-container">
                 {registros.map(l => {
                   const e = ESTILOS[l.resultado] || ESTILOS.error;
-                  const detalle = l.personal && l.mensaje ? ` - ${l.mensaje}` : l.resultado === 'exito' || l.resultado === 'ya_registrada' ? '' : ` - ${l.mensaje}`;
+                  const detalle = l.resultado === 'exito' || l.resultado === 'ya_registrada' ? '' : ` - ${l.mensaje}`;
                   const hora = (l.hora ? new Date(l.hora) : new Date()).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: true });
                   return (
                     <div key={l.clave} className="log-item" style={{ padding: 15, borderBottom: '1px solid #eee' }}>

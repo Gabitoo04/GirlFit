@@ -19,13 +19,13 @@
   let filas = [];
   async function cargarVinculados() {
     try {
-      const r = await fetch('/api/personal/asistencias/vinculados');
+      const r = await fetch('/api/personal/asistencias/en-turno');
       if (!r.ok) return;
       const lista = await r.json();
       personal = lista;
-      const listos = lista.filter(u => u.vinculado);
-      $('ap-vinculados').innerHTML = `<div class="small text-muted mb-1">Con la cámara lista (${listos.length} de ${lista.length}):</div>
-        <div class="d-flex flex-wrap gap-2">${lista.map(u => `<span class="badge rounded-pill ${u.vinculado ? 'text-bg-success' : 'text-bg-light border'} d-inline-flex align-items-center gap-1 py-1 pe-2" title="${u.vinculado ? 'La cámara lo reconoce' : u.asistencia_facial ? 'Activó la opción pero su foto no sirve para reconocerlo' : 'No activó la opción en Mi perfil'}">${avatar(u, 'mini')}${escaparHTML(u.nombre)}${u.vinculado ? ' <i class="fas fa-check"></i>' : ''}</span>`).join('')}</div>`;
+      const enTurno = lista.filter(u => u.en_turno);
+      $('ap-vinculados').innerHTML = `<div class="small text-muted mb-1">En turno ahora (${enTurno.length} de ${lista.length}):</div>
+        <div class="d-flex flex-wrap gap-2">${lista.map(u => `<span class="badge rounded-pill ${u.en_turno ? 'text-bg-success' : 'text-bg-light border'} d-inline-flex align-items-center gap-1 py-1 pe-2" title="${u.en_turno ? 'En turno desde las ' + escaparHTML(u.desde) : 'Sin turno abierto'}">${avatar(u, 'mini')}${escaparHTML(u.nombre)}${u.en_turno ? ' · ' + escaparHTML(u.desde) : ''}</span>`).join('')}</div>`;
     } catch (e) { /* sin datos */ }
   }
 

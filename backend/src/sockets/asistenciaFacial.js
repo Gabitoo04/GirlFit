@@ -9,7 +9,6 @@
 const { CONFIG, obtenerMotor, decodificarJPEG } = require('../services/facial');
 const galeria = require('../services/facial/galeria');
 const asistenciaService = require('../services/asistenciaService');
-const asistenciaPersonal = require('../services/asistenciaPersonalService');
 const { obtenerRutasPerfil } = require('../middlewares/authMiddleware');
 
 const VOTOS_PARA_CONFIRMAR = 2;      // de los últimos 3 intentos
@@ -19,25 +18,10 @@ const TRACK_EXPIRA_MS = 1500;        // un rostro que no aparece en 1.5 s se olv
 const COOLDOWN_REGISTRO_MS = 5 * 60 * 1000;
 
 // Compartido entre todas las cámaras: evita registrar dos veces a la misma clienta
-const ultimoRegistro = new Map(); // cliente_id (o "u<id>" del personal) -> timestamp
+const ultimoRegistro = new Map(); // cliente_id -> timestamp
 
-// El personal se distingue de las clientas con la clave "u<id>" (reconocido por su foto de perfil)
-const esPersonal = (clave) => typeof clave === 'string' && clave.startsWith('u');
-
-// Clienta o trabajador: el que más se parezca. Si la clienta reconocida es también del personal (mismo DNI),
-// cuenta como personal: se registra su entrada o salida de trabajo (su ingreso como clienta lo marca recepción)
-async function identificarRostro(descriptor) {
-  const clienta = await galeria.identificar(descriptor);
-  const personal = await galeria.identificarPersonal(descriptor);
-  if (personal && (!clienta || personal.similitud > clienta.similitud)) {
-    return { cliente_id: 'u' + personal.usuario_id, nombre: personal.nombre, similitud: personal.similitud };
-  }
-  if (clienta && clienta.similitud >= CONFIG.umbral) {
-    const trabajador = await galeria.personalDeClienta(clienta.cliente_id);
-    if (trabajador) return { cliente_id: 'u' + trabajador.usuario_id, nombre: trabajador.nombre, similitud: clienta.similitud };
-  }
-  return clienta;
-}
+// Solo clientas: el personal marca su turno a mano (menú de su foto -> Iniciar mi turno)
+const identificarRostro = (descriptor) => galeria.identificar(descriptor);
 
 function iou(a, b) {
   const x1 = Math.max(a[0], b[0]), y1 = Math.max(a[1], b[1]);
@@ -113,12 +97,11 @@ async function registrarAsistencia(socket, cliente, foto) {
     if (aviso && ahora - aviso < COOLDOWN_REGISTRO_MS) return;
     avisados.set(cliente.cliente_id, ahora);
     const hace = Math.max(1, Math.round((ahora - previo) / 60000));
-    socket.emit('asistencia', { personal: esPersonal(cliente.cliente_id), nombre: cliente.nombre, similitud: +cliente.similitud.toFixed(3), hora: new Date().toISOString(), resultado: 'ya_registrada', mensaje: `Ya se registró hace ${hace} min` });
+    socket.emit('asistencia', { nombre: cliente.nombre, similitud: +cliente.similitud.toFixed(3), hora: new Date().toISOString(), resultado: 'ya_registrada', mensaje: `Ya se registró hace ${hace} min` });
     return;
   }
   ultimoRegistro.set(cliente.cliente_id, ahora);
   (socket.data.avisados || (socket.data.avisados = new Map())).set(cliente.cliente_id, ahora);
-  if (esPersonal(cliente.cliente_id)) return registrarPersonal(socket, cliente);
 
   const evento = { cliente_id: cliente.cliente_id, nombre: cliente.nombre, similitud: +cliente.similitud.toFixed(3), hora: new Date().toISOString() };
   try {
@@ -130,19 +113,6 @@ async function registrarAsistencia(socket, cliente, foto) {
     console.error('[asistenciaFacial] Error registrando asistencia:', e);
     ultimoRegistro.delete(cliente.cliente_id); // permitir reintento
     socket.emit('asistencia', { ...evento, resultado: 'error', mensaje: 'No se pudo registrar la asistencia' });
-  }
-}
-
-// Trabajador: entrada o salida (asistencia del personal)
-async function registrarPersonal(socket, cliente) {
-  const evento = { personal: true, nombre: cliente.nombre, similitud: +cliente.similitud.toFixed(3), hora: new Date().toISOString() };
-  try {
-    const r = await asistenciaPersonal.marcar(Number(cliente.cliente_id.slice(1)));
-    socket.emit('asistencia', { ...evento, resultado: r.tipo === 'entrada' ? 'personal' : 'ya_registrada', tipo: r.tipo, mensaje: r.mensaje });
-  } catch (e) {
-    console.error('[asistenciaFacial] Error registrando al personal:', e);
-    ultimoRegistro.delete(cliente.cliente_id);
-    socket.emit('asistencia', { ...evento, resultado: 'error', mensaje: 'No se pudo registrar la asistencia del personal' });
   }
 }
 
@@ -174,7 +144,6 @@ async function procesarCuadro(socket, seguidor, jpeg) {
       box: t.box.map(Math.round),
       estado: t.estado,
       nombre: t.cliente ? t.cliente.nombre : null,
-      personal: !!(t.cliente && esPersonal(t.cliente.cliente_id)),
       similitud: t.cliente ? +t.cliente.similitud.toFixed(3) : null
     }))
   };

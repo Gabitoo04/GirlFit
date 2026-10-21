@@ -1,15 +1,13 @@
 // =============================================
 // GIRL FIT - Asistencia del personal
 // =============================================
-// ENTRADA: la marca la cámara de Asistencia Facial la primera vez que reconoce al trabajador en el día (por su
-//   foto de perfil). Las veces siguientes no registra nada ("En turno desde 08:00"): el personal pasa muchas
-//   veces frente a la cámara de recepción durante su turno.
-// SALIDA: la marca el propio trabajador con "Terminar mi turno" (menú de su foto) o al cerrar sesión; tras
-//   terminar, la cámara no abre otro turno hasta pasados MIN_NUEVO_TURNO minutos (al irse pasa frente a ella).
+// ENTRADA y SALIDA: las marca cada trabajador desde el menú de su foto ("Iniciar mi turno" / "Terminar mi turno");
+//   la salida también al cerrar sesión. Desde el 21/10/2026 el personal ya no marca con la cámara (solo clientas).
+//   Tras terminar un turno no se abre otro hasta pasados MIN_NUEVO_TURNO minutos.
 // El administrador corrige, agrega o borra registros en Usuarios (queda en la bitácora).
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
-const { FECHA, fechaLocal, esEntrenador } = require('../utils/constantes');
+const { FECHA, fechaLocal } = require('../utils/constantes');
 
 // Tiempo real: Usuarios (asistencia del personal) y el menú del avatar se actualizan solos
 const avisar = () => require('../sockets/web').avisarWeb(['personal']);
@@ -18,7 +16,7 @@ const MIN_NUEVO_TURNO = Number(process.env.PERSONAL_MIN_NUEVO_TURNO) || 60;
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 async function trabajador(usuarioId) {
-  const [[u]] = await pool.query("SELECT id, nombre, perfil, asistencia_facial FROM usuarios WHERE id = ? AND estado = 'Activo'", [usuarioId]);
+  const [[u]] = await pool.query("SELECT id, nombre, perfil FROM usuarios WHERE id = ? AND estado = 'Activo'", [usuarioId]);
   if (!u) throw new AppError('Trabajador no encontrado', 404);
   return u;
 }
@@ -31,8 +29,8 @@ async function turnoAbierto(usuarioId) {
   return t || null;
 }
 
-// La cámara reconoció al trabajador
-async function marcar(usuarioId, metodo = 'Facial') {
+// Abre el turno del trabajador (si no tiene uno abierto ni terminó uno hace muy poco)
+async function marcar(usuarioId, metodo = 'Manual') {
   const u = await trabajador(usuarioId);
   const abierto = await turnoAbierto(usuarioId);
   if (abierto) return { tipo: 'en_turno', id: abierto.id, nombre: u.nombre, hora: abierto.desde, mensaje: `En turno desde las ${abierto.desde}` };
@@ -46,24 +44,19 @@ async function marcar(usuarioId, metodo = 'Facial') {
   return { tipo: 'entrada', id: r.insertId, nombre: u.nombre, hora: a.hora, mensaje: `Entrada registrada a las ${a.hora}` };
 }
 
-// Mi turno de hoy (menú del avatar): abierto o no, y lo trabajado hoy
-// manual: quien no marca con la cámara (las entrenadoras siempre, y quien no lo activó en Mi perfil) inicia su turno
-// desde el menú de su foto
-const marcaManual = (u) => esEntrenador(u.perfil) || !u.asistencia_facial;
+// Mi turno de hoy (menú del avatar): abierto o no, y lo trabajado hoy. manual: todos inician su turno a mano
 
 async function miTurno(usuarioId) {
-  const u = await trabajador(usuarioId);
+  await trabajador(usuarioId);
   const abierto = await turnoAbierto(usuarioId);
   const [[hoy]] = await pool.query(
     `SELECT COALESCE(SUM(TIMESTAMPDIFF(MINUTE, entrada, COALESCE(salida, NOW()))), 0) AS minutos
      FROM asistencias_personal WHERE usuario_id = ? AND eliminado_en IS NULL AND DATE(entrada) = CURDATE()`, [usuarioId]);
-  return { abierto: !!abierto, desde: abierto ? abierto.desde : null, minutos_hoy: Number(hoy.minutos), manual: marcaManual(u) };
+  return { abierto: !!abierto, desde: abierto ? abierto.desde : null, minutos_hoy: Number(hoy.minutos), manual: true };
 }
 
 // Entrada a mano (menú de la foto → Iniciar mi turno)
 async function iniciarTurno(usuarioId) {
-  const u = await trabajador(usuarioId);
-  if (!marcaManual(u)) throw new AppError('Tu entrada la marca la cámara de Asistencia Facial al llegar.');
   const r = await marcar(usuarioId, 'Manual');
   if (r.tipo !== 'entrada') throw new AppError(r.tipo === 'en_turno' ? `Ya estás en turno desde las ${r.hora}.` : `${r.mensaje}: podrás iniciar otro turno más tarde.`);
   return { ...r, ...(await miTurno(usuarioId)) };
@@ -149,11 +142,15 @@ async function listar(q = {}) {
   return { desde, hasta, filas, resumen };
 }
 
-// Quién del personal tiene la asistencia con cámara lista (para el panel de Usuarios)
-async function vinculados() {
+// Personal activo y quién está en turno ahora (panel de Usuarios)
+async function enTurno() {
   const [rows] = await pool.query(
-    "SELECT id, nombre, perfil, foto IS NOT NULL AS tiene_foto, foto_version, asistencia_facial, descriptor_facial IS NOT NULL AS vinculado FROM usuarios WHERE estado = 'Activo' ORDER BY nombre");
-  return rows.map(r => ({ ...r, tiene_foto: !!r.tiene_foto, asistencia_facial: !!r.asistencia_facial, vinculado: !!r.vinculado }));
+    `SELECT u.id, u.nombre, u.perfil, u.foto IS NOT NULL AS tiene_foto, u.foto_version,
+            DATE_FORMAT(MAX(a.entrada), '%H:%i') AS desde
+     FROM usuarios u
+     LEFT JOIN asistencias_personal a ON a.usuario_id = u.id AND a.eliminado_en IS NULL AND a.salida IS NULL AND DATE(a.entrada) = CURDATE()
+     WHERE u.estado = 'Activo' GROUP BY u.id ORDER BY u.nombre`);
+  return rows.map(r => ({ ...r, tiene_foto: !!r.tiene_foto, en_turno: !!r.desde }));
 }
 
-module.exports = { marcar, miTurno, iniciarTurno, terminarTurno, crear, corregir, eliminar, listar, vinculados, MIN_NUEVO_TURNO };
+module.exports = { marcar, miTurno, iniciarTurno, terminarTurno, crear, corregir, eliminar, listar, enTurno, MIN_NUEVO_TURNO };

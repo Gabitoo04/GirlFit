@@ -9,7 +9,7 @@ const { CONFIG, nombreModelo } = require('./index');
 const RECARGA_MAX_MS = 60 * 1000;
 
 const VACIA = () => ({ matriz: new Float32Array(0), dim: 0, filas: [], nombres: new Map() });
-let estado = { ...VACIA(), personal: VACIA(), cargadoEn: 0 };
+let estado = { ...VACIA(), cargadoEn: 0 };
 let cargando = null;
 let invalidada = true;
 
@@ -28,36 +28,16 @@ async function cargar() {
      WHERE p.modelo = ? AND c.estado = 'Activo' AND c.consentimiento_biometrico = 1`,
     [nombreModelo()]
   );
-  const vectores = [], filas = [], nombres = new Map(), documentos = new Map();
+  const vectores = [], filas = [], nombres = new Map();
   for (const r of rows) {
-    if (r.documento) documentos.set(r.cliente_id, String(r.documento).trim());
     try {
       const v = JSON.parse(r.descriptor_json);
       if (!Array.isArray(v) || v.length === 0) continue;
       vectores.push(v); filas.push(r.cliente_id); nombres.set(r.cliente_id, r.nombre);
     } catch (e) { /* patrón corrupto: se ignora */ }
   }
-  // Personal: un patrón por trabajador, sacado de su foto de perfil (solo si lo aceptó en Mi perfil; nunca las entrenadoras)
-  const [personal] = await pool.execute(
-    `SELECT id, nombre, descriptor_facial FROM usuarios
-     WHERE estado = 'Activo' AND asistencia_facial = 1 AND descriptor_facial IS NOT NULL AND modelo_facial = ?
-       AND perfil NOT LIKE 'Entrenador%'`,
-    [nombreModelo()]
-  );
-  const vp = [], fp = [], np = new Map();
-  for (const r of personal) {
-    try {
-      const v = JSON.parse(r.descriptor_facial);
-      if (!Array.isArray(v) || v.length === 0) continue;
-      vp.push(v); fp.push(r.id); np.set(r.id, r.nombre);
-    } catch (e) { /* patrón corrupto: se ignora */ }
-  }
-  // Personal que también es clienta (mismo DNI): la cámara lo registra como personal.
-  // Las entrenadoras no: marcan su turno a mano, y si también son clientas, la cámara las registra como clientas.
-  const [conDni] = await pool.execute(
-    "SELECT id, nombre, dni FROM usuarios WHERE estado = 'Activo' AND asistencia_facial = 1 AND dni IS NOT NULL AND dni <> '' AND perfil NOT LIKE 'Entrenador%'");
-  const personalPorDni = new Map(conDni.map(u => [String(u.dni).trim(), { usuario_id: u.id, nombre: u.nombre }]));
-  estado = { ...matriz(vectores, filas, nombres), documentos, personal: matriz(vp, fp, np), personalPorDni, cargadoEn: Date.now() };
+  // El personal no se reconoce con la cámara: marca su turno a mano (menú de su foto -> Iniciar mi turno)
+  estado = { ...matriz(vectores, filas, nombres), cargadoEn: Date.now() };
   invalidada = false;
   return estado;
 }
@@ -92,19 +72,6 @@ async function identificar(descriptor, excluirClienteId = null) {
   return r && { cliente_id: r.id, nombre: r.nombre, similitud: r.similitud };
 }
 
-// ¿Esta clienta es también del personal (mismo DNI, con la asistencia por cámara activada)?
-async function personalDeClienta(clienteId) {
-  const g = await obtener();
-  const doc = g.documentos && g.documentos.get(clienteId);
-  return (doc && g.personalPorDni && g.personalPorDni.get(doc)) || null;
-}
-
-// Mejor coincidencia entre el personal (asistencia del personal)
-async function identificarPersonal(descriptor) {
-  const r = mejorDe((await obtener()).personal, descriptor);
-  return r && { usuario_id: r.id, nombre: r.nombre, similitud: r.similitud };
-}
-
 // ¿Alguno de estos descriptores ya pertenece a OTRA clienta?
 async function buscarDuplicado(descriptores, excluirClienteId = null) {
   let peor = null;
@@ -115,4 +82,4 @@ async function buscarDuplicado(descriptores, excluirClienteId = null) {
   return peor;
 }
 
-module.exports = { identificar, identificarPersonal, personalDeClienta, buscarDuplicado, invalidar, obtener };
+module.exports = { identificar, buscarDuplicado, invalidar, obtener };

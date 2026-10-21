@@ -296,14 +296,11 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     await page.cerrar();
   });
 
-  it('menú del avatar: Mi perfil sube la foto (se ve arriba al instante), activa la asistencia con cámara; con el turno abierto, Cerrar sesión ofrece marcar la salida', async () => {
+  it('menú del avatar: Mi perfil sube la foto (se ve arriba al instante); con el turno abierto, Cerrar sesión ofrece marcar la salida', async () => {
     const os = require('os'), path = require('path'), fs = require('fs');
     const sharp = require('sharp');
     const archivo = path.join(os.tmpdir(), `girlfit-foto-${Date.now()}.png`);
     fs.writeFileSync(archivo, await sharp({ create: { width: 500, height: 600, channels: 3, background: '#d94f86' } }).png().toBuffer());
-    const perfil = require('../../src/services/miPerfilService');
-    const original = perfil.facial.analizar;
-    perfil.facial.analizar = async () => ({ ok: true, descriptor: Array.from({ length: 512 }, (_, i) => (i === 0 ? 1 : 0)), modelo: require('../../src/services/facial').nombreModelo() });
     const page = await nav.pagina(e);
     try {
       await nav.login(page, e.base, 'recepcion');
@@ -317,12 +314,11 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       await (await page.$('#mp-archivo')).uploadFile(archivo);
       await page.waitForSelector('.mp-foto img', { timeout: 15000 });
       await page.waitForSelector('.gf-usuario-btn .gf-avatar img', { timeout: 5000 }); // el avatar de arriba cambia sin recargar
-      await page.click('#mp-facial');
-      await page.waitForFunction(() => /la cámara ya te reconoce/.test((document.getElementById('mp-estado') || {}).innerText || ''), { timeout: 15000 });
+      assert.equal(await page.$('#mp-facial'), null, 'el personal ya no marca con la cámara');
       await page.click('.swal2-close');
       await page.reload({ waitUntil: 'networkidle2' });
       await page.waitForSelector('.gf-usuario-btn .gf-avatar img'); // se recuerda al cambiar de pantalla
-      // Turno abierto (lo marcó la cámara): el menú lo muestra y al cerrar sesión pregunta si termina el turno
+      // Turno abierto: el menú lo muestra y al cerrar sesión pregunta si termina el turno
       const [[yo]] = await e.ctx.pool.query('SELECT id FROM usuarios WHERE correo = ?', [require('../helpers/entorno').CREDENCIALES.recepcion.correo]);
       await e.ctx.pool.query('DELETE FROM asistencias_personal WHERE usuario_id = ?', [yo.id]);
       await e.ctx.pool.query('INSERT INTO asistencias_personal (usuario_id, entrada) VALUES (?, GREATEST(CURDATE(), NOW() - INTERVAL 2 HOUR))', [yo.id]);
@@ -338,8 +334,7 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       await e.ctx.pool.query('DELETE FROM asistencias_personal WHERE usuario_id = ?', [yo.id]);
       assert.deepEqual(page.erroresJS, []);
     } finally {
-      perfil.facial.analizar = original;
-      await e.ctx.pool.query("UPDATE usuarios SET foto = NULL, asistencia_facial = 0, descriptor_facial = NULL, modelo_facial = NULL WHERE correo = ?", [require('../helpers/entorno').CREDENCIALES.recepcion.correo]);
+      await e.ctx.pool.query("UPDATE usuarios SET foto = NULL WHERE correo = ?", [require('../helpers/entorno').CREDENCIALES.recepcion.correo]);
       fs.rmSync(archivo, { force: true });
       await page.cerrar();
     }

@@ -3,7 +3,7 @@
 // =============================================
 // Migrado de frontend/panel/js/usuarios.js y frontend/panel/js/asistenciaPersonal.js (misma API y mismos mensajes).
 //   - Usuarios: nombres y apellidos en dos campos, DNI, celular, correo, contraseña, perfil y estado.
-//   - Asistencia del personal: entradas y salidas marcadas con la cámara (tiempo real, área 'personal').
+//   - Asistencia del personal: entradas y salidas que marca cada trabajador, y quién está en turno (tiempo real, área 'personal').
 // Eliminar = borrado lógico en el servidor (el usuario se oculta, no se borra de la base).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
@@ -100,7 +100,7 @@ export default function Usuarios({ sesion, ir }) {
   const [rango, setRango] = useState('hoy'); // 'hoy' | 'semana' | 'mes' | null (fechas escritas a mano)
   const [desde, setDesde] = useState(hoyTexto());
   const [hasta, setHasta] = useState(hoyTexto());
-  const [personal, setPersonal] = useState([]); // trabajadores activos (con si la cámara los reconoce)
+  const [personal, setPersonal] = useState([]); // trabajadores activos (con quién está en turno ahora)
   const [datos, setDatos] = useState(null); // { resumen, filas } (null = cargando)
   const [falla, setFalla] = useState('');
   const [registro, setRegistro] = useState(null); // formulario de agregar/corregir abierto
@@ -108,7 +108,7 @@ export default function Usuarios({ sesion, ir }) {
   const [guardandoReg, setGuardandoReg] = useState(false);
 
   const cargarVinculados = useCallback(async () => {
-    try { setPersonal(await api('/api/personal/asistencias/vinculados')); } catch (e) { /* sin datos */ }
+    try { setPersonal(await api('/api/personal/asistencias/en-turno')); } catch (e) { /* sin datos */ }
   }, []);
   const cargarAsistencia = useCallback(async () => {
     try {
@@ -165,7 +165,7 @@ export default function Usuarios({ sesion, ir }) {
     } catch (e) { error('No se pudo', e.message); }
   }
 
-  const listos = personal.filter(u => u.vinculado);
+  const enTurno = personal.filter(u => u.en_turno);
 
   return (
     <Pagina titulo="Gestión de Usuarios" sesion={sesion} ir={ir}
@@ -204,13 +204,13 @@ export default function Usuarios({ sesion, ir }) {
         </table>
       </div>
 
-      {/* Asistencia del personal: entradas y salidas marcadas con la cámara */}
+      {/* Asistencia del personal: cada trabajador marca su entrada y salida desde el menú de su foto */}
       <div className="card border-0 shadow-sm mt-4" id="ap-seccion">
         <div className="card-body">
           <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
               <h5 className="fw-bold mb-0"><i className="fas fa-id-badge me-2 text-gf-pink"></i>Asistencia del personal</h5>
-              <small className="text-muted">Cada trabajador activa "Marcar mi asistencia con la cámara" en <b>Mi perfil</b> (menú de su foto, arriba a la derecha) y la cámara de Asistencia Facial registra su entrada; la salida la marca cada uno con "Terminar mi turno" (o al cerrar sesión). Aquí puedes corregir, agregar o borrar registros.</small>
+              <small className="text-muted">Cada trabajador marca su entrada con <b>Iniciar mi turno</b> y su salida con <b>Terminar mi turno</b> (menú de su foto, arriba a la derecha; la salida también al cerrar sesión). Aquí puedes corregir, agregar o borrar registros.</small>
             </div>
             <div className="d-flex flex-wrap align-items-center gap-2">
               <div className="btn-group btn-group-sm" role="group" aria-label="Período">
@@ -224,15 +224,15 @@ export default function Usuarios({ sesion, ir }) {
             </div>
           </div>
 
-          <div id="ap-vinculados" className="mb-3">
+          <div id="ap-en-turno" className="mb-3">
             {personal.length ? (
               <>
-                <div className="small text-muted mb-1">Con la cámara lista ({listos.length} de {personal.length}):</div>
+                <div className="small text-muted mb-1">En turno ahora ({enTurno.length} de {personal.length}):</div>
                 <div className="d-flex flex-wrap gap-2">
                   {personal.map(u => (
-                    <span key={u.id} className={`badge rounded-pill ${u.vinculado ? 'text-bg-success' : 'text-bg-light border'} d-inline-flex align-items-center gap-1 py-1 pe-2`}
-                      title={u.vinculado ? 'La cámara lo reconoce' : u.asistencia_facial ? 'Activó la opción pero su foto no sirve para reconocerlo' : 'No activó la opción en Mi perfil'}>
-                      <Avatar u={u} clase="mini" />{u.nombre}{u.vinculado ? <> <i className="fas fa-check"></i></> : null}
+                    <span key={u.id} className={`badge rounded-pill ${u.en_turno ? 'text-bg-success' : 'text-bg-light border'} d-inline-flex align-items-center gap-1 py-1 pe-2`}
+                      title={u.en_turno ? `En turno desde las ${u.desde}` : 'Sin turno abierto'}>
+                      <Avatar u={u} clase="mini" />{u.nombre}{u.en_turno ? <> · {u.desde}</> : null}
                     </span>
                   ))}
                 </div>
