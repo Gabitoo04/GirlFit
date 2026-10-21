@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { cargarSesion } from './nucleo/sesion';
 import { useNavegacion } from './nucleo/navegacion';
 import { pantallaDe } from './nucleo/modulos';
-import { alternarMenu, cerrarMenu } from './nucleo/menuLateral';
+import { alternarMenu, cerrarMenu, recienAsomado } from './nucleo/menuLateral';
 import { useTiempoReal } from './nucleo/tiempoReal';
 import Menu from './componentes/Menu.jsx';
 import Contenido from './componentes/Contenido.jsx';
@@ -28,7 +28,7 @@ function Panel({ sesion }) {
   useEffect(() => {
     window.GF_alternarMenu = alternarMenu;
     window.GF_cerrarMenu = cerrarMenu;
-    const alTocar = (e) => { if (!e.target.closest('.sidebar')) cerrarMenu(); };
+    const alTocar = (e) => { if (!e.target.closest('.sidebar, #btn-toggle-sidebar')) cerrarMenu(); }; // el ☰ abre, no cierra
     document.addEventListener('click', alTocar);
     return () => { delete window.GF_alternarMenu; delete window.GF_cerrarMenu; document.removeEventListener('click', alTocar); };
   }, []);
@@ -42,7 +42,7 @@ function Panel({ sesion }) {
     const quedarse = () => clearTimeout(temporizador);
     const esconder = () => {
       clearTimeout(temporizador);
-      temporizador = setTimeout(() => { if (!sidebar.matches(':hover')) clases.remove('menu-asomado'); }, 300);
+      temporizador = setTimeout(() => { if (!sidebar.matches(':hover') && !recienAsomado()) clases.remove('menu-asomado'); }, 300);
     };
     zona.current.addEventListener('mouseenter', asomar);
     sidebar.addEventListener('mouseenter', quedarse);

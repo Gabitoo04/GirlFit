@@ -17,10 +17,14 @@ export function cambiarModoMenu(modo) {
 }
 
 // Botón ☰ (el de cada módulo, también los antiguos dentro del marco)
+// Momento en que el ☰ mostró el menú oculto: el "esconder al alejar el mouse" no lo cierra justo después
+let asomadoPorBoton = 0;
+export const recienAsomado = () => Date.now() - asomadoPorBoton < 1000;
+
 export function alternarMenu() {
   if (esCelular()) { document.body.classList.toggle('menu-movil-abierto'); return; }
   const modo = modoMenu();
-  if (modo === 'oculto') html().toggle('menu-asomado');
+  if (modo === 'oculto') { if (html().toggle('menu-asomado')) asomadoPorBoton = Date.now(); }
   else cambiarModoMenu(modo === 'fijo' ? 'iconos' : 'fijo');
 }
 
