@@ -2,7 +2,7 @@
   "expo": {
     "name": "GIRL FIT",
     "slug": "girlfit",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -32,8 +32,23 @@
           "resizeMode": "contain",
           "backgroundColor": "#FDF0F5"
         }
-      ]
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#AD5577",
+          "enableRemoteNotifications": false
+        }
+      ],
+      "expo-web-browser"
     ],
-    "scheme": "girlfit"
+    "scheme": "girlfit",
+    "extra": {
+      "eas": {
+        "projectId": "94b3fd00-3301-4cd6-9cb5-ca4a17366680"
+      }
+    },
+    "owner": "gabitooo"
   }
 }

@@ -1,20 +1,25 @@
 // Clases de los próximos 7 días: reservar, unirse a la lista de espera o cancelar.
 // "useEffect" ejecuta código cuando la pantalla aparece (aquí: pedir las clases al servidor) o cuando cambia la cuenta.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { miCuenta } from '../api';
 import { Boton, Etiqueta, MensajeError, Tarjeta, fecha } from '../componentes';
 import { colores } from '../tema';
+import { programarClases } from '../notificaciones';
 
-export default function Clases({ clienteId, recargarAviso }) {
+export default function Clases({ clienteId, datos, recargarAviso }) {
   const [clases, setClases] = useState(null);
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(null); // clase que se está reservando o cancelando
 
+  const datosRef = useRef(datos); // solo para el nombre del aviso: no debe volver a pedir las clases
+  datosRef.current = datos;
   const cargar = useCallback(async () => {
     try {
-      setClases(await miCuenta.clases(clienteId));
+      const lista = await miCuenta.clases(clienteId);
+      setClases(lista);
       setError('');
+      programarClases(clienteId, lista, datosRef.current); // aviso 15 min antes de cada clase reservada
     } catch (e) { setError(e.message); }
   }, [clienteId]);
 

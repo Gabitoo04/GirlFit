@@ -1,7 +1,16 @@
 // Inicio: membresía con días restantes, asistencias y pagos (los datos llegan del resumen de Mi cuenta)
 import { StyleSheet, Text, View } from 'react-native';
-import { Etiqueta, Tarjeta, fecha, soles } from '../componentes';
+import * as WebBrowser from 'expo-web-browser';
+import { API_URL } from '../config';
+import { Boton, Etiqueta, Tarjeta, fecha, soles } from '../componentes';
 import { colores } from '../tema';
+
+// Renovar: abre la página de Membresías de la web (Mercado Pago ya funciona ahí) en una pestaña del navegador
+// dentro de la app. La socia elige el plan y toca "Ya soy socia, renovar". Al cerrar la pestaña, la app se
+// actualiza sola (al volver a primer plano y por el aviso en tiempo real del servidor).
+const renovar = () => WebBrowser.openBrowserAsync(API_URL + '/paginaweb/pages/membresias.html', {
+  toolbarColor: colores.rosa, controlsColor: '#ffffff', showTitle: true
+}).catch(() => {});
 
 const TIPO_SITUACION = { Vigente: 'ok', 'Por vencer': 'aviso', Congelada: 'neutro', Vencida: 'error' };
 
@@ -20,10 +29,11 @@ export default function Inicio({ datos }) {
                 <Text style={estilos.numero}>{m.dias_restantes}</Text>
                 <Text style={estilos.gris}>días restantes</Text>
               </View>
-            ) : <Text style={[estilos.gris, { marginTop: 10 }]}>Renueva tu membresía en la página web o en recepción.</Text>}
+            ) : <Text style={[estilos.gris, { marginTop: 10 }]}>Tu membresía venció. Renuévala aquí abajo o en recepción.</Text>}
             {m.congelamiento ? <Text style={estilos.gris}>Congelada del {fecha(m.congelamiento.desde)} al {fecha(m.congelamiento.hasta)}</Text> : null}
           </View>
         ) : <Text style={estilos.gris}>Aún no tienes una membresía.</Text>}
+        {m ? <Boton texto="Renovar membresía" secundario={m.situacion === 'Vigente'} onPress={renovar} /> : null}
       </Tarjeta>
 
       <Tarjeta titulo={`Asistencias · ${datos.asistencias_mes} este mes`}>

@@ -5,7 +5,7 @@
 //   - si el celular tiene un token guardado, pide la cuenta al servidor y muestra la pantalla Principal;
 //   - si no hay token (o el servidor dice que ya no vale), muestra la pantalla de Ingreso.
 // Usa la misma API que "Mi cuenta" de la página web (backend/src/routes/publicoRoutes.js).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { miCuenta, leerToken, borrarToken } from './src/api';
 import Ingreso from './src/pantallas/Ingreso';
 import Principal from './src/pantallas/Principal';
 import { Boton } from './src/componentes';
+import { programarMembresia } from './src/notificaciones';
 import { colores } from './src/tema';
 
 export default function App() {
@@ -21,22 +22,39 @@ export default function App() {
   const [datos, setDatos] = useState(null);
   const [mensaje, setMensaje] = useState('');
 
+  // Cuentas ya abiertas (apoderados con varios hijos): cambiar entre ellas es inmediato y se actualiza por detrás
+  const cache = useRef({});
+  const ultimoPedido = useRef(0);
+  const [cambiando, setCambiando] = useState(null); // id de la cuenta que se está abriendo por primera vez
+
   // Pide al servidor el resumen de una cuenta (la primera si no se indica)
   const cargarCuenta = useCallback(async (clienteId) => {
+    const pedido = ++ultimoPedido.current;           // si tocan rápido, solo vale la respuesta del último toque
+    if (clienteId && cache.current[clienteId]) { setDatos(cache.current[clienteId]); setCambiando(null); }
+    else if (clienteId) setCambiando(clienteId);
     try {
       const d = await miCuenta.resumen(clienteId);
+      cache.current[d.id] = d;
+      programarMembresia(d); // avisos de vencimiento en el celular (src/notificaciones.js)
+      if (pedido !== ultimoPedido.current) return;
       setDatos(d);
+      setCambiando(null);
       setEstado('cuenta');
     } catch (e) {
+      if (pedido !== ultimoPedido.current) return;
+      setCambiando(null);
       if (e.estado === 401 || e.estado === 403) { // el token venció o lo anularon: volver a ingresar
+        cache.current = {};
         await borrarToken();
         setEstado('ingreso');
-      } else {
+      } else if (estadoRef.current !== 'cuenta') { // sin conexión al abrir; si ya estaba dentro, sigue con lo que tiene
         setMensaje(e.message);
         setEstado('sin-conexion');
       }
     }
   }, []);
+  const estadoRef = useRef(estado);
+  estadoRef.current = estado;
 
   // Al abrir la app: ¿hay token guardado?
   useEffect(() => {
@@ -50,6 +68,7 @@ export default function App() {
   async function salir() {
     await miCuenta.salir().catch(() => {}); // el servidor anula el token
     await borrarToken();
+    cache.current = {};
     setDatos(null);
     setEstado('ingreso');
   }
@@ -66,11 +85,11 @@ export default function App() {
         ) : null}
 
         {estado === 'ingreso' ? (
-          <Ingreso alIngresar={(d) => { setDatos(d); setEstado('cuenta'); }} />
+          <Ingreso alIngresar={(d) => { cache.current[d.id] = d; programarMembresia(d); setDatos(d); setEstado('cuenta'); }} />
         ) : null}
 
         {estado === 'cuenta' && datos ? (
-          <Principal datos={datos} actualizar={() => cargarCuenta(datos.id)} cambiarCuenta={cargarCuenta} salir={salir} />
+          <Principal datos={datos} cambiando={cambiando} actualizar={() => cargarCuenta(datos.id)} cambiarCuenta={cargarCuenta} salir={salir} />
         ) : null}
 
         {estado === 'sin-conexion' ? (
