@@ -20,3 +20,11 @@ body.panel-react { height: 100vh; height: 100dvh; overflow: hidden; }
 /* Tarjetas de indicadores (<Kpi>: Caja, Reportes); antes estaban solo en la vista de Reportes */
 .rep-card { border: none; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
 .rep-card .valor { font-size: 1.5rem; font-weight: 700; }
+
+/* Mi perfil (componentes/MiPerfil.jsx): la foto, el nombre y la cámara usan los estilos mp-* de style-common.css */
+.mp-ventana { max-width: 520px; }
+.mp-horas { background: var(--gf-pink-suave, #fdf0f5); border-radius: 12px; padding: .6rem .4rem; }
+.mp-horas small { display: block; color: #6c757d; font-size: .75rem; }
+.mp-horas strong { font-size: 1rem; color: #8A2F57; }
+.mp-turnos { max-height: 240px; overflow-y: auto; }
+.dark-theme .mp-horas { background: #2a1a22; }

@@ -1,18 +1,11 @@
-// Mi perfil (foto del avatar) y asistencia del personal con la cámara (reconocido por su foto de perfil)
+// Mi perfil (foto, contacto, contraseña, horas), turno manual del personal y asistencia en Usuarios
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const sharp = require('sharp');
 const { iniciar } = require('./helpers/entorno');
+const { CREDENCIALES } = require('./preparar-bd-prueba');
 
-let ctx, admin, recepcion, yo;
-const miPerfil = () => require('../src/services/miPerfilService');
-const { nombreModelo } = require('../src/services/facial');
-
-// Patrón de rostro de prueba (el motor facial real se reemplaza: aquí no hay fotos de personas)
-const patron = Array.from({ length: 512 }, (_, i) => Math.sin(i + 1));
-const norma = Math.hypot(...patron);
-const PATRON = patron.map(x => +(x / norma).toFixed(6));
-let respuestaFacial = { ok: true, descriptor: PATRON, modelo: null };
+let ctx, admin, recepcion, yo, original;
 
 async function fotoDataURL(color = '#e85a8c') {
   const png = await sharp({ create: { width: 600, height: 800, channels: 3, background: color } }).png().toBuffer();
@@ -24,16 +17,16 @@ before(async () => {
   admin = await ctx.cliente().login('admin');
   recepcion = await ctx.cliente().login('recepcion');
   yo = (await recepcion.get('/api/mi-perfil')).datos;
-  respuestaFacial.modelo = nombreModelo();
-  miPerfil().facial.analizar = async () => respuestaFacial;
+  const [[u]] = await ctx.pool.query('SELECT correo, celular, password_hash FROM usuarios WHERE id = ?', [yo.id]);
+  original = u; // se restaura al final para no romper otras pruebas
   await ctx.pool.query('DELETE FROM asistencias_personal WHERE usuario_id = ?', [yo.id]);
-  await ctx.pool.query('UPDATE usuarios SET foto = NULL, asistencia_facial = 0, asistencia_facial_en = NULL, descriptor_facial = NULL, modelo_facial = NULL WHERE id = ?', [yo.id]);
+  await ctx.pool.query('UPDATE usuarios SET foto = NULL WHERE id = ?', [yo.id]);
 });
 after(async () => {
   try {
     if (yo && yo.id) {
       await ctx.pool.query('DELETE FROM asistencias_personal WHERE usuario_id = ?', [yo.id]);
-      await ctx.pool.query('UPDATE usuarios SET foto = NULL, asistencia_facial = 0, descriptor_facial = NULL, modelo_facial = NULL WHERE id = ?', [yo.id]);
+      await ctx.pool.query('UPDATE usuarios SET foto = NULL, correo = ?, celular = ?, password_hash = ? WHERE id = ?', [original.correo, original.celular, original.password_hash, yo.id]);
     }
   } finally {
     await ctx.cerrar(); // siempre: si no, el proceso de pruebas queda colgado
@@ -46,14 +39,13 @@ describe('Mi perfil: foto del avatar', () => {
     assert.equal((await ctx.cliente().put('/api/mi-perfil/foto', { imagen: 'x' })).status, 401);
     assert.equal(yo.perfil, 'Recepcionista');
     assert.equal(yo.tiene_foto, false);
-    assert.equal(yo.asistencia_facial, false);
+    assert.ok(!('asistencia_facial' in yo) && !('vinculado' in yo), 'ya no hay nada facial en Mi perfil');
   });
 
   it('sube la foto (queda 400×400 en JPEG) y la sesión trae la URL del avatar', async () => {
     const r = await recepcion.put('/api/mi-perfil/foto', { imagen: await fotoDataURL() });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
     assert.equal(r.datos.tiene_foto, true);
-    assert.equal(r.datos.vinculado, false, 'sin aceptar no se saca el patrón del rostro');
     const s = (await recepcion.get('/api/session')).datos;
     assert.match(s.user.foto, new RegExp(`^/api/mi-perfil/foto/${yo.id}\\?v=\\d+$`));
     const img = await recepcion.crudo(s.user.foto);
@@ -67,59 +59,138 @@ describe('Mi perfil: foto del avatar', () => {
     assert.equal((await recepcion.put('/api/mi-perfil/foto', { imagen: 'data:text/html;base64,PGI+' })).status, 400);
     assert.equal((await recepcion.put('/api/mi-perfil/foto', { imagen: 'data:image/png;base64,AAAA' })).status, 400);
   });
+
+  it('quitar la foto la borra y el avatar queda sin foto', async () => {
+    const r = await recepcion.del('/api/mi-perfil/foto');
+    assert.equal(r.datos.tiene_foto, false);
+    assert.equal((await recepcion.get('/api/session')).datos.user.foto, null);
+  });
 });
 
-describe('Asistencia del personal con la cámara', () => {
-  it('al aceptar, el patrón sale de la foto y la cámara lo reconoce; al retirar el permiso se borra', async () => {
-    const r = await recepcion.put('/api/mi-perfil/asistencia-facial', { acepto: true });
+describe('Mi perfil: datos de contacto', () => {
+  it('solo con sesión y valida correo y celular con los mismos mensajes', async () => {
+    assert.equal((await ctx.cliente().put('/api/mi-perfil/contacto', { correo: 'a@b.com', celular: '' })).status, 401);
+    const malCorreo = await recepcion.put('/api/mi-perfil/contacto', { correo: 'no-es-correo', celular: '' });
+    assert.equal(malCorreo.status, 400);
+    assert.match(malCorreo.datos.error, /El correo no es válido/);
+    const sinCorreo = await recepcion.put('/api/mi-perfil/contacto', { correo: '', celular: '' });
+    assert.equal(sinCorreo.status, 400);
+    assert.match(sinCorreo.datos.error, /El correo es obligatorio/);
+    const malCel = await recepcion.put('/api/mi-perfil/contacto', { correo: original.correo, celular: '12345' });
+    assert.equal(malCel.status, 400);
+    assert.match(malCel.datos.error, /El celular debe tener 9 dígitos y empezar con 9/);
+  });
+
+  it('rechaza el correo de otro usuario', async () => {
+    const r = await recepcion.put('/api/mi-perfil/contacto', { correo: CREDENCIALES.admin.correo, celular: '' });
+    assert.equal(r.status, 400);
+    assert.match(r.datos.error, /ya pertenece a otro usuario/);
+  });
+
+  it('guarda correo y celular (normalizados) y queda en la bitácora', async () => {
+    const r = await recepcion.put('/api/mi-perfil/contacto', { correo: 'Recepcion.Nueva@GirlFit.test', celular: '+51 987-654-321' });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
-    assert.equal(r.datos.asistencia_facial, true);
-    assert.equal(r.datos.vinculado, true);
-    const galeria = require('../src/services/facial/galeria');
-    const encontrado = await galeria.identificarPersonal(Float32Array.from(PATRON));
-    assert.equal(encontrado.usuario_id, yo.id);
-    assert.ok(encontrado.similitud > 0.99);
-    const clienta = await galeria.identificar(Float32Array.from(PATRON));
-    assert.ok(!clienta || clienta.similitud < 0.99, 'no se confunde con una clienta');
+    assert.equal(r.datos.correo, 'recepcion.nueva@girlfit.test');
+    assert.equal(r.datos.celular, '987654321');
+    assert.equal((await recepcion.get('/api/mi-perfil')).datos.celular, '987654321');
+    const [[bit]] = await ctx.pool.query("SELECT descripcion FROM bitacora WHERE usuario_id = ? AND descripcion = 'Cambió sus datos de contacto' ORDER BY id DESC LIMIT 1", [yo.id]);
+    assert.ok(bit, 'queda en la bitácora');
+    const v = await recepcion.put('/api/mi-perfil/contacto', { correo: original.correo, celular: '' });
+    assert.equal(v.status, 200, JSON.stringify(v.datos));
+    assert.equal(v.datos.celular, null);
+  });
+});
 
-    const v = (await admin.get('/api/personal/asistencias/vinculados')).datos.find(u => u.id === yo.id);
-    assert.equal(v.vinculado, true);
-
-    const fuera = await recepcion.put('/api/mi-perfil/asistencia-facial', { acepto: false });
-    assert.equal(fuera.datos.vinculado, false);
-    const [[u]] = await ctx.pool.query('SELECT descriptor_facial FROM usuarios WHERE id = ?', [yo.id]);
-    assert.equal(u.descriptor_facial, null);
-    assert.equal(await galeria.identificarPersonal(Float32Array.from(PATRON)), null);
+describe('Mi perfil: cambiar la contraseña', () => {
+  const NUEVA = 'Nueva98765';
+  it('solo con sesión; la actual incorrecta, la débil y la igual a la actual dan 400', async () => {
+    assert.equal((await ctx.cliente().put('/api/mi-perfil/clave', { actual: 'x', nueva: NUEVA })).status, 401);
+    const mala = await recepcion.put('/api/mi-perfil/clave', { actual: 'Incorrecta1', nueva: NUEVA });
+    assert.equal(mala.status, 400);
+    assert.match(mala.datos.error, /contraseña actual no es correcta/);
+    assert.equal((await recepcion.put('/api/mi-perfil/clave', { nueva: NUEVA })).status, 400, 'sin la actual');
+    const debil = await recepcion.put('/api/mi-perfil/clave', { actual: CREDENCIALES.recepcion.password, nueva: 'corta1' });
+    assert.equal(debil.status, 400);
+    assert.match(debil.datos.error, /al menos 8 caracteres, con letras y números/);
+    assert.equal((await recepcion.put('/api/mi-perfil/clave', { actual: CREDENCIALES.recepcion.password, nueva: 'sololetrasaaa' })).status, 400);
+    const igual = await recepcion.put('/api/mi-perfil/clave', { actual: CREDENCIALES.recepcion.password, nueva: CREDENCIALES.recepcion.password });
+    assert.equal(igual.status, 400);
+    assert.match(igual.datos.error, /distinta de la actual/);
   });
 
-  it('una foto donde no se reconoce el rostro avisa el motivo y no vincula', async () => {
-    respuestaFacial = { ok: false, motivo: 'En la foto no se ve un rostro. Usa una foto de frente, con buena luz.' };
-    const r = await recepcion.put('/api/mi-perfil/asistencia-facial', { acepto: true });
-    assert.equal(r.datos.vinculado, false);
-    assert.match(r.datos.aviso, /no se ve un rostro/);
-    respuestaFacial = { ok: true, descriptor: PATRON, modelo: nombreModelo() };
-    const otra = await recepcion.put('/api/mi-perfil/foto', { imagen: await fotoDataURL('#3366aa') });
-    assert.equal(otra.datos.vinculado, true, 'con otra foto válida queda lista');
+  it('con la actual correcta cambia: entra con la nueva y ya no con la vieja (y queda en la bitácora)', async () => {
+    const { correo, password } = CREDENCIALES.recepcion;
+    try {
+      const r = await recepcion.put('/api/mi-perfil/clave', { actual: password, nueva: NUEVA });
+      assert.equal(r.status, 200, JSON.stringify(r.datos));
+      assert.notEqual((await ctx.cliente().post('/api/login', { correo, password })).status, 200, 'la vieja ya no sirve');
+      assert.equal((await ctx.cliente().post('/api/login', { correo, password: NUEVA })).status, 200, 'la nueva sí');
+      const [[bit]] = await ctx.pool.query("SELECT descripcion FROM bitacora WHERE usuario_id = ? AND descripcion = 'Cambió su contraseña' ORDER BY id DESC LIMIT 1", [yo.id]);
+      assert.ok(bit, 'queda en la bitácora');
+    } finally {
+      await ctx.pool.query('UPDATE usuarios SET password_hash = ? WHERE id = ?', [original.password_hash, yo.id]);
+    }
+    assert.equal((await ctx.cliente().post('/api/login', { correo, password })).status, 200, 'contraseña original restaurada');
   });
+});
 
-  it('la cámara solo marca la entrada; pasar de nuevo no corta el turno; la salida la marca el trabajador', async (t) => {
-    const personal = require('../src/services/asistenciaPersonalService');
-    // Todo debe caer en el día de hoy: cerca de la medianoche se acorta el turno simulado (o se omite la prueba)
+describe('Mi perfil: mis horas', () => {
+  it('suma lo trabajado hoy, en la semana y en el mes (en minutos)', async (t) => {
+    assert.equal((await ctx.cliente().get('/api/mi-perfil/horas')).status, 401);
+    const vacio = (await recepcion.get('/api/mi-perfil/horas')).datos;
+    assert.deepEqual([vacio.hoy, vacio.semana, vacio.mes, vacio.dias_mes, vacio.turnos.length], [0, 0, 0, 0, 0]);
+    // Los turnos de hoy deben caer hoy: cerca de la medianoche se omite
+    const [[{ m, dia }]] = await ctx.pool.query('SELECT TIMESTAMPDIFF(MINUTE, CURDATE(), NOW()) AS m, DAY(CURDATE()) AS dia');
+    if (m < 200) return t.skip('muy cerca de la medianoche');
+    await ctx.pool.query(
+      `INSERT INTO asistencias_personal (usuario_id, entrada, salida, metodo) VALUES
+       (?, NOW() - INTERVAL 180 MINUTE, NOW() - INTERVAL 120 MINUTE, 'Manual'),
+       (?, NOW() - INTERVAL 90 MINUTE, NOW() - INTERVAL 60 MINUTE, 'Manual')`, [yo.id, yo.id]);
+    try {
+      let h = (await recepcion.get('/api/mi-perfil/horas')).datos;
+      assert.deepEqual([h.hoy, h.semana, h.mes, h.dias_mes, h.turnos.length], [90, 90, 90, 1, 2]);
+      assert.deepEqual(h.turnos.map(x => x.minutos).sort((a, b) => a - b), [30, 60]);
+      assert.equal(h.turnos.some(x => x.abierto), false);
+
+      // Un turno de hace 3 días entra en la semana y, si es del mismo mes, también en el mes
+      await ctx.pool.query(
+        "INSERT INTO asistencias_personal (usuario_id, entrada, salida, metodo) VALUES (?, CURDATE() - INTERVAL 3 DAY + INTERVAL 8 HOUR, CURDATE() - INTERVAL 3 DAY + INTERVAL 10 HOUR, 'Manual')", [yo.id]);
+      h = (await recepcion.get('/api/mi-perfil/horas')).datos;
+      assert.equal(h.hoy, 90);
+      assert.equal(h.semana, 210);
+      assert.equal(h.mes, dia > 3 ? 210 : 90);
+      assert.equal(h.dias_mes, dia > 3 ? 2 : 1);
+    } finally {
+      await ctx.pool.query('DELETE FROM asistencias_personal WHERE usuario_id = ?', [yo.id]);
+    }
+  });
+});
+
+describe('Turno del personal: siempre a mano', () => {
+  it('cualquier perfil (la recepcionista) inicia y termina su turno; no puede abrir dos', async (t) => {
     const [[{ m }]] = await ctx.pool.query('SELECT TIMESTAMPDIFF(MINUTE, CURDATE(), NOW()) AS m');
     if (m < 70) return t.skip('muy cerca de la medianoche');
     const atras = Math.min(180, m - 2);
-    assert.equal((await recepcion.get('/api/mi-perfil/turno')).datos.abierto, false);
-    const e = await personal.marcar(yo.id);
-    assert.equal(e.tipo, 'entrada');
-    await ctx.pool.query('UPDATE asistencias_personal SET entrada = NOW() - INTERVAL ? MINUTE WHERE id = ?', [atras, e.id]);
-    const otra = await personal.marcar(yo.id);
-    assert.equal(otra.tipo, 'en_turno', 'pasar frente a la cámara horas después no marca salida');
-    assert.match(otra.mensaje, /En turno desde las/);
+    const antes = (await recepcion.get('/api/mi-perfil/turno')).datos;
+    assert.equal(antes.manual, true, 'todos marcan a mano');
+    assert.equal(antes.abierto, false);
+    assert.equal((await ctx.cliente().post('/api/mi-perfil/turno/iniciar')).status, 401);
 
+    const r = await recepcion.post('/api/mi-perfil/turno/iniciar');
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.equal(r.datos.tipo, 'entrada');
+    assert.equal(r.datos.abierto, true);
+    const otra = await recepcion.post('/api/mi-perfil/turno/iniciar');
+    assert.equal(otra.status, 400);
+    assert.match(otra.datos.error, /Ya estás en turno/);
+    const [[a]] = await ctx.pool.query('SELECT metodo FROM asistencias_personal WHERE id = ?', [r.datos.id]);
+    assert.equal(a.metodo, 'Manual');
+
+    await ctx.pool.query('UPDATE asistencias_personal SET entrada = NOW() - INTERVAL ? MINUTE WHERE id = ?', [atras, r.datos.id]);
     const turno = (await recepcion.get('/api/mi-perfil/turno')).datos;
     assert.equal(turno.abierto, true);
     assert.ok(turno.minutos_hoy >= atras - 1, String(turno.minutos_hoy));
-    const enLista = (await admin.get('/api/personal/asistencias')).datos.filas.find(f => f.id === e.id);
+    const enLista = (await admin.get('/api/personal/asistencias')).datos.filas.find(f => f.id === r.datos.id);
     assert.equal(enLista.en_turno, true);
 
     const fin = await recepcion.post('/api/mi-perfil/turno/terminar');
@@ -129,19 +200,42 @@ describe('Asistencia del personal con la cámara', () => {
     assert.equal((await recepcion.post('/api/mi-perfil/turno/terminar')).status, 400, 'no hay turno abierto');
     assert.equal((await ctx.cliente().post('/api/mi-perfil/turno/terminar')).status, 401);
 
-    const alSalir = await personal.marcar(yo.id);
-    assert.equal(alSalir.tipo, 'turno_terminado', 'al irse pasa frente a la cámara: no abre otro turno');
-    await ctx.pool.query('UPDATE asistencias_personal SET salida = NOW() - INTERVAL 61 MINUTE WHERE id = ?', [e.id]);
-    assert.equal((await personal.marcar(yo.id)).tipo, 'entrada', 'vuelve más tarde: turno nuevo');
+    assert.equal((await recepcion.post('/api/mi-perfil/turno/iniciar')).status, 400, 'recién terminó: no abre otro turno enseguida');
+    await ctx.pool.query('UPDATE asistencias_personal SET salida = NOW() - INTERVAL 61 MINUTE WHERE id = ?', [r.datos.id]);
+    assert.equal((await recepcion.post('/api/mi-perfil/turno/iniciar')).status, 200, 'pasada una hora, turno nuevo');
 
-    const r = await admin.get('/api/personal/asistencias');
-    const mio = r.datos.resumen.find(u => u.usuario_id === yo.id);
+    const rep = await admin.get('/api/personal/asistencias');
+    const mio = rep.datos.resumen.find(u => u.usuario_id === yo.id);
     assert.equal(mio.dias, 1);
     assert.equal(mio.en_turno, true);
     assert.equal(mio.sin_salida, 0, 'el turno abierto de hoy no cuenta como olvido');
-    assert.equal(r.datos.filas.filter(f => f.usuario_id === yo.id).length, 2);
+    assert.equal(rep.datos.filas.filter(f => f.usuario_id === yo.id).length, 2);
   });
 
+  it('en-turno: lista al personal activo y marca quién tiene el turno abierto; solo con permiso de Usuarios', async (t) => {
+    assert.equal((await ctx.cliente().get('/api/personal/asistencias/en-turno')).status, 401);
+    assert.equal((await recepcion.get('/api/personal/asistencias/en-turno')).status, 403);
+    const lista = (await admin.get('/api/personal/asistencias/en-turno')).datos;
+    assert.ok(Array.isArray(lista) && lista.length >= 2);
+    const fila = lista.find(u => u.id === yo.id);
+    assert.ok(fila && fila.perfil === 'Recepcionista' && 'tiene_foto' in fila);
+    assert.ok(!('vinculado' in fila) && !('asistencia_facial' in fila));
+    const [[{ m }]] = await ctx.pool.query('SELECT TIMESTAMPDIFF(MINUTE, CURDATE(), NOW()) AS m');
+    if (m < 70) return t.skip('muy cerca de la medianoche');
+    await ctx.pool.query('DELETE FROM asistencias_personal WHERE usuario_id = ?', [yo.id]);
+    assert.equal((await admin.get('/api/personal/asistencias/en-turno')).datos.find(u => u.id === yo.id).en_turno, false);
+    assert.equal((await recepcion.post('/api/mi-perfil/turno/iniciar')).status, 200);
+    const con = (await admin.get('/api/personal/asistencias/en-turno')).datos.find(u => u.id === yo.id);
+    assert.equal(con.en_turno, true);
+    assert.match(con.desde, /^\d\d:\d\d$/);
+    assert.equal((await recepcion.post('/api/mi-perfil/turno/terminar')).status, 200);
+    const sin = (await admin.get('/api/personal/asistencias/en-turno')).datos.find(u => u.id === yo.id);
+    assert.equal(sin.en_turno, false);
+    assert.equal(sin.desde, null);
+  });
+});
+
+describe('Asistencia del personal: administración', () => {
   it('el administrador agrega, corrige y elimina registros (validados y en la bitácora)', async () => {
     const ayer = new Date(Date.now() - 86400000);
     const fecha = new Date(ayer.getTime() - ayer.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -178,37 +272,5 @@ describe('Asistencia del personal con la cámara', () => {
     assert.equal((await recepcion.get('/api/personal/asistencias')).status, 403);
     assert.equal((await ctx.cliente().get('/api/personal/asistencias')).status, 401);
     assert.equal((await admin.get('/api/personal/asistencias?desde=2026-10-10&hasta=2026-10-01')).status, 400);
-  });
-
-  it('si también es clienta (mismo DNI), la cámara la registra como personal; sin la opción activada, como clienta', async () => {
-    const { identificarRostro } = require('../src/sockets/asistenciaFacial');
-    const galeria = require('../src/services/facial/galeria');
-    const otro = Array.from({ length: 512 }, (_, i) => Math.cos(i * 3 + 1));
-    const n = Math.hypot(...otro);
-    const ROSTRO = otro.map(x => +(x / n).toFixed(6));
-    const c = await ctx.crearClienta();
-    await ctx.pool.query('UPDATE clientes SET consentimiento_biometrico = 1 WHERE id = ?', [c.id]);
-    await ctx.pool.query('INSERT INTO patrones_faciales (cliente_id, modelo, descriptor_json) VALUES (?, ?, ?)', [c.id, nombreModelo(), JSON.stringify(ROSTRO)]);
-    try {
-      await ctx.pool.query('UPDATE usuarios SET dni = ? WHERE id = ?', [c.dni, yo.id]);
-      await recepcion.put('/api/mi-perfil/asistencia-facial', { acepto: true });
-      galeria.invalidar();
-      const r = await identificarRostro(Float32Array.from(ROSTRO));
-      assert.equal(r.cliente_id, 'u' + yo.id, 'cuenta como personal');
-      await recepcion.put('/api/mi-perfil/asistencia-facial', { acepto: false });
-      galeria.invalidar();
-      assert.equal((await identificarRostro(Float32Array.from(ROSTRO))).cliente_id, c.id, 'sin la opción, es la clienta');
-    } finally {
-      await ctx.pool.query('UPDATE usuarios SET dni = NULL WHERE id = ?', [yo.id]);
-      await ctx.pool.query('DELETE FROM clientes WHERE id = ?', [c.id]);
-      galeria.invalidar();
-    }
-  });
-
-  it('quitar la foto borra también el patrón del rostro', async () => {
-    const r = await recepcion.del('/api/mi-perfil/foto');
-    assert.equal(r.datos.tiene_foto, false);
-    assert.equal(r.datos.vinculado, false);
-    assert.equal((await recepcion.get('/api/session')).datos.user.foto, null);
   });
 });

@@ -263,7 +263,12 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     }
   });
 
-  it('menú del avatar: Mi perfil abre la ventana y Cerrar sesión vuelve al login', async () => {
+  it('Mi perfil: foto (el avatar cambia al instante), mis datos, contraseña y mis horas; sin opción de cámara; Cerrar sesión', async () => {
+    const os = require('os'), path = require('path'), fs = require('fs');
+    const sharp = require('sharp');
+    const archivo = path.join(os.tmpdir(), `girlfit-foto-${Date.now()}.png`);
+    fs.writeFileSync(archivo, await sharp({ create: { width: 500, height: 600, channels: 3, background: '#d94f86' } }).png().toBuffer());
+    const [[yo]] = await e.ctx.pool.query('SELECT id, celular FROM usuarios WHERE correo = ?', [CREDENCIALES.recepcion.correo]);
     const page = await nav.pagina(e);
     try {
       await entrar(page, 'recepcion');
@@ -273,15 +278,54 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.click('.gf-usuario-btn');
       await page.waitForSelector('.gf-usuario-menu');
       assert.match(await page.$eval('.gf-usuario-menu', m => m.innerText), new RegExp(CREDENCIALES.recepcion.nombre));
+      assert.match(await page.$eval('.gf-usuario-menu', m => m.innerText), /Iniciar mi turno/, 'todo el personal marca su turno a mano');
       await clicTexto(page, '.gf-usuario-menu button', 'Mi perfil');
-      await nav.esperarTitulo(page, /Mi perfil/);
-      await page.waitForSelector('#mp-archivo');
-      await page.click('.swal2-close');
-      await page.waitForSelector('.swal2-popup', { hidden: true });
+      await page.waitForSelector('.modal.show .mp-ventana #mp-archivo');
+      assert.equal(await page.$('#mp-facial'), null, 'sin la opción de marcar con la cámara');
+      // Foto: el avatar de arriba cambia sin recargar
+      await (await page.$('#mp-archivo')).uploadFile(archivo);
+      await page.waitForSelector('.modal.show .mp-foto img', { timeout: 15000 });
+      await page.waitForSelector('.gf-usuario-btn .gf-avatar img', { timeout: 5000 });
+      // Mis datos: celular inválido no se guarda; válido sí
+      await clicTexto(page, '.modal.show .nav-link', 'Mis datos');
+      await page.waitForSelector('#mp-celular');
+      await page.click('#mp-celular', { clickCount: 3 }); await page.keyboard.press('Backspace');
+      await page.evaluate(() => { const i = document.getElementById('mp-celular'); i.focus(); i.select(); });
+      await page.keyboard.press('Backspace');
+      await page.type('#mp-celular', '812');
+      await clicTexto(page, '.modal.show button', 'Guardar mis datos');
+      await nav.esperar(300);
+      assert.ok(await page.$('#mp-celular.is-invalid'), 'celular inválido en rojo');
+      await page.evaluate(() => { const i = document.getElementById('mp-celular'); i.focus(); i.select(); });
+      await page.keyboard.press('Backspace');
+      await page.type('#mp-celular', '987654321');
+      await clicTexto(page, '.modal.show button', 'Guardar mis datos');
+      await page.waitForFunction(() => /Datos guardados/.test(document.body.innerText), { timeout: 8000 });
+      const [[u]] = await e.ctx.pool.query('SELECT celular FROM usuarios WHERE id = ?', [yo.id]);
+      assert.equal(u.celular, '987654321');
+      // Contraseña: la actual equivocada no deja cambiarla
+      await clicTexto(page, '.modal.show .nav-link', 'Contraseña');
+      await page.type('#mp-actual', 'no-es-esta-1');
+      await page.type('#mp-nueva', 'NuevaClave123');
+      await page.type('#mp-repite', 'NuevaClave123');
+      await clicTexto(page, '.modal.show button', 'Cambiar contraseña');
+      await page.waitForFunction(() => /La contraseña actual no es correcta/.test(document.body.innerText), { timeout: 8000 });
+      // Mis horas: tres tarjetas (hoy, 7 días, mes)
+      await clicTexto(page, '.modal.show .nav-link', 'Mis horas');
+      await page.waitForFunction(() => document.querySelectorAll('.modal.show .mp-horas').length === 3, { timeout: 8000 });
+      await page.click('.modal.show .btn-close');
+      await page.waitForSelector('.modal', { hidden: true });
+      await page.waitForSelector('.swal2-toast', { hidden: true, timeout: 8000 }); // el aviso de arriba a la derecha tapa el avatar unos segundos
+      // Cerrar sesión
       await page.click('.gf-usuario-btn');
+      await page.waitForSelector('.gf-usuario-menu');
       await Promise.all([page.waitForFunction(() => /login/.test(location.pathname), { timeout: 10000 }), clicTexto(page, '.gf-usuario-menu button', 'Cerrar sesión')]);
       assert.deepEqual(page.erroresJS, []);
-    } finally { await page.cerrar(); }
+    } finally {
+      await e.ctx.pool.query('UPDATE usuarios SET foto = NULL, celular = ? WHERE id = ?', [yo.celular, yo.id]);
+      fs.rmSync(archivo, { force: true });
+      await page.cerrar();
+    }
   });
 
   it('centro de notificaciones: un aviso nuevo aparece en la campana sin recargar y lleva a su módulo', async () => {

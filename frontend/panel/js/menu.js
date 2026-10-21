@@ -250,7 +250,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (window.GF_abrirMiPerfil) return window.GF_abrirMiPerfil();
     const sc = document.createElement('script');
-    sc.src = '/js/miPerfil.js?v=20261020p';
+    sc.src = '/js/miPerfil.js?v=20261021t';
     sc.onload = () => window.GF_abrirMiPerfil && window.GF_abrirMiPerfil();
     document.body.appendChild(sc);
   });

@@ -36,12 +36,6 @@
     if (window.GF_pintarAvatar) window.GF_pintarAvatar(foto, datos.nombre);
   }
 
-  function estadoFacial() {
-    if (!datos.asistencia_facial) return '<span class="text-muted"><i class="fas fa-circle-minus me-1"></i>Desactivado</span>';
-    if (datos.vinculado) return '<span class="text-success fw-semibold"><i class="fas fa-check-circle me-1"></i>Listo: la cámara ya te reconoce con tu foto</span>';
-    if (!datos.tiene_foto) return '<span class="text-warning fw-semibold"><i class="fas fa-exclamation-triangle me-1"></i>Sube o toma una foto de frente para que la cámara te reconozca</span>';
-    return '<span class="text-warning fw-semibold"><i class="fas fa-exclamation-triangle me-1"></i>Tu foto no sirve para reconocerte: usa una de frente, cercana y con buena luz</span>';
-  }
 
   function pintar(aviso) {
     const caja = document.getElementById('mp-cuerpo');
@@ -62,16 +56,7 @@
         ${datos.tiene_foto ? '<button type="button" class="btn btn-sm btn-outline-danger" data-mp="quitar"><i class="fas fa-trash me-1"></i>Quitar</button>' : ''}
       </div>
       ${aviso ? `<div class="alert alert-warning py-2 small mt-3 mb-0 text-start">${esc(aviso)}</div>` : ''}
-      ${/^entrenador/i.test(datos.perfil || '') ? `<div class="mp-facial">
-        <p class="small text-muted mb-0"><i class="fas fa-hand-pointer me-1"></i>Como entrenadora, marcas tu asistencia a mano: en el menú de tu foto, <b>Iniciar mi turno</b> al llegar y <b>Terminar mi turno</b> al irte. La cámara no te registra.</p>
-      </div>` : `<div class="mp-facial">
-        <div class="form-check form-switch">
-          <input class="form-check-input" type="checkbox" role="switch" id="mp-facial" ${datos.asistencia_facial ? 'checked' : ''}>
-          <label class="form-check-label fw-semibold" for="mp-facial">Marcar mi asistencia con la cámara</label>
-        </div>
-        <p class="small text-muted mb-2">La cámara de <b>Asistencia Facial</b> te reconoce con esta foto y registra tu hora de entrada y de salida. Tu foto solo se usa para eso (no para iniciar sesión). Puedes desactivarlo cuando quieras y se borra el patrón de tu rostro (Ley 29733).</p>
-        <div class="small" id="mp-estado">${estadoFacial()}</div>
-      </div>`}`;
+      <p class="small text-muted mt-3 mb-0">Tu foto se ve en el menú de arriba. Tu turno lo marcas desde ese menú: <b>Iniciar mi turno</b> y <b>Terminar mi turno</b>.</p>`;
   }
 
   async function ejecutar(fn) {
@@ -132,10 +117,6 @@
       if (e.target.id === 'mp-archivo' && e.target.files[0]) {
         const archivo = e.target.files[0];
         ejecutar(async () => api('PUT', '/api/mi-perfil/foto', { imagen: await leerArchivo(archivo) }));
-      }
-      if (e.target.id === 'mp-facial') {
-        const acepto = e.target.checked;
-        ejecutar(() => api('PUT', '/api/mi-perfil/asistencia-facial', { acepto }));
       }
     });
     popup.addEventListener('click', async (e) => {

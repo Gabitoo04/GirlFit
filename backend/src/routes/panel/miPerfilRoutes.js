@@ -1,4 +1,4 @@
-// Mi perfil (cualquier trabajador con sesión): foto de perfil y permiso para marcar su asistencia con la cámara
+// Mi perfil (cualquier trabajador con sesión): foto, datos de contacto, contraseña, horas trabajadas y su turno
 const express = require('express');
 const router = express.Router();
 const perfil = require('../../services/miPerfilService');
@@ -20,14 +20,18 @@ router.delete('/foto', json(async (req) => {
   await registro(req, 'Quitó su foto de perfil');
   return r;
 }));
-router.put('/asistencia-facial', json(async (req, body) => {
-  const acepto = body.acepto === true;
-  const r = await perfil.asistenciaFacial(req.session.userId, acepto);
-  await registro(req, acepto ? 'Aceptó usar su foto de perfil para marcar su asistencia con la cámara (Ley 29733)' : 'Retiró el permiso para marcar su asistencia con la cámara (se borró el patrón de su rostro)');
+router.put('/contacto', json(async (req, body) => {
+  const r = await perfil.contacto(req.session.userId, body);
+  await registro(req, 'Cambió sus datos de contacto');
   return r;
 }));
-// Mi turno: la entrada la marca la cámara (o el propio trabajador si no usa la cámara, como las entrenadoras);
-// la salida, el propio trabajador
+router.put('/clave', json(async (req, body) => {
+  const r = await perfil.cambiarClave(req.session.userId, body);
+  await registro(req, 'Cambió su contraseña');
+  return r;
+}));
+router.get('/horas', json((req) => perfil.horas(req.session.userId)));
+// Mi turno: la entrada y la salida las marca el propio trabajador
 const personal = require('../../services/asistenciaPersonalService');
 router.get('/turno', json((req) => personal.miTurno(req.session.userId)));
 router.post('/turno/iniciar', json(async (req) => {

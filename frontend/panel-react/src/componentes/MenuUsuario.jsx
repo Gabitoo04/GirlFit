@@ -1,9 +1,10 @@
 // Menú del avatar (arriba a la derecha): turno del día, Mi perfil y Cerrar sesión. Misma apariencia y
 // comportamiento que el panel antiguo (frontend/panel/js/menu.js, clases gf-usuario-*).
-// "Mi perfil" reutiliza la ventana de siempre (frontend/panel/js/miPerfil.js), que se carga al abrirla.
-import { useEffect, useRef, useState } from 'react';
+// "Mi perfil": foto, mis datos, contraseña y mis horas (componentes/MiPerfil.jsx).
+import { useCallback, useEffect, useRef, useState } from 'react';
+import MiPerfil from './MiPerfil.jsx';
 import { api } from '../nucleo/api';
-import { Swal, toast } from '../nucleo/avisos';
+import { Swal } from '../nucleo/avisos';
 
 const horas = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
 const iniciales = (nombre) => String(nombre || '').trim().split(/\s+/).slice(0, 2).map(p => p[0] || '').join('').toUpperCase() || '?';
@@ -28,11 +29,8 @@ export default function MenuUsuario({ sesion }) {
   const [foto, setFoto] = useState(sesion.foto);
   const caja = useRef(null);
 
-  // Mi perfil (ventana antigua) avisa cuando cambia la foto
-  useEffect(() => {
-    window.GF_pintarAvatar = (nueva) => setFoto(nueva || null);
-    return () => { delete window.GF_pintarAvatar; };
-  }, []);
+  const [perfilAbierto, setPerfilAbierto] = useState(false);
+  const cerrarPerfil = useCallback(() => setPerfilAbierto(false), []);
 
   useEffect(() => {
     if (!abierto) return undefined;
@@ -73,13 +71,7 @@ export default function MenuUsuario({ sesion }) {
       if (r.isConfirmed) { try { await terminarTurno(); } catch (e) { /* igual cierra sesión */ } }
       if (r.isConfirmed || r.isDenied) cerrarSesion();
     } else if (que === 'perfil') {
-      window.Swal = Swal; // la ventana antigua usa estas dos
-      window.showToast = (m, tipo) => toast(m, tipo);
-      if (window.GF_abrirMiPerfil) return window.GF_abrirMiPerfil();
-      const sc = document.createElement('script');
-      sc.src = '/js/miPerfil.js?v=20261020p';
-      sc.onload = () => window.GF_abrirMiPerfil && window.GF_abrirMiPerfil();
-      document.body.appendChild(sc);
+      setPerfilAbierto(true);
     }
   }
 
@@ -104,13 +96,15 @@ export default function MenuUsuario({ sesion }) {
                 : <><i className="far fa-circle"></i> Hoy trabajaste {horas(turno.minutos_hoy)}</>}
             </div>
           ) : null}
-          {turno && !turno.abierto && turno.manual ? <button type="button" role="menuitem" onClick={() => accion('iniciar')}><i className="fas fa-sign-in-alt"></i> Iniciar mi turno</button> : null}
+          {turno && !turno.abierto ? <button type="button" role="menuitem" onClick={() => accion('iniciar')}><i className="fas fa-sign-in-alt"></i> Iniciar mi turno</button> : null}
           {enTurno ? <button type="button" role="menuitem" onClick={() => accion('turno')}><i className="fas fa-door-open"></i> Terminar mi turno</button> : null}
           <button type="button" role="menuitem" onClick={() => accion('perfil')}><i className="fas fa-user-circle"></i> Mi perfil</button>
           <div className="gf-usuario-linea"></div>
           <button type="button" role="menuitem" className="salir" onClick={() => accion('salir')}><i className="fas fa-sign-out-alt"></i> Cerrar sesión</button>
         </div>
       ) : null}
+      {/* La foto nueva queda también en la sesión: los demás módulos la muestran al abrirse */}
+      <MiPerfil abierto={perfilAbierto} alCerrar={cerrarPerfil} alCambiarFoto={(f) => { sesion.foto = f; setFoto(f); }} />
     </div>
   );
 }
