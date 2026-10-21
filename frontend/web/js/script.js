@@ -206,7 +206,12 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   function abrir(a, nueva) {
     if (nueva || a.dataset.irNueva) window.open(a.dataset.ir, '_blank', 'noopener');
-    else if (!(GF.navegar && GF.navegar(a.dataset.ir))) window.location.assign(a.dataset.ir); // sin recargar (ver abajo)
+    else if (!(GF.navegar && GF.navegar(a.dataset.ir))) { // sin recargar (ver abajo)
+      // Otra página: dentro del marco se carga detrás de la actual, sin parpadeo (compartido/js/marco.js)
+      let hecho = false;
+      try { hecho = window.top !== window && typeof window.top.GF_marcoIr === 'function' && window.top.GF_marcoIr(a.dataset.ir); } catch (e) { hecho = false; }
+      if (!hecho) window.location.assign(a.dataset.ir);
+    }
   }
   document.addEventListener('click', function (e) {
     const a = e.target.closest && e.target.closest('a[data-ir]');

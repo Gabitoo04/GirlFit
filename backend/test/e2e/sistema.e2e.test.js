@@ -79,7 +79,11 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       assert.equal(await m.$eval('.menu-grupo[data-grupo="Clientas"]', g => g.classList.contains('abierto')), false, 'grupos cerrados en el Dashboard');
       await m.click('.menu-grupo[data-grupo="Clientas"] .menu-grupo-titulo'); await nav.esperar(400);
       assert.equal(await m.$$eval('.menu-grupo.abierto', gs => gs.map(g => g.dataset.grupo).join()), 'Clientas');
-      await Promise.all([m.waitForNavigation({ waitUntil: 'networkidle2' }), m.click('.sidebar a[data-ir="/clientes"]')]);
+      // El módulo nuevo se carga en un marco escondido y reemplaza al actual cuando ya está dibujado (marco.js)
+      await m.click('.sidebar a[data-ir="/clientes"]');
+      await page.waitForFunction(() => /\/clientes$/.test(document.getElementById('marco').contentWindow.location.pathname), { timeout: 15000 });
+      m = await marco();
+      await m.waitForSelector('#tabla-clientes');
       assert.equal(await m.$eval('.menu-grupo[data-grupo="Clientas"]', g => g.classList.contains('abierto')), true, 'se abre el grupo de la pantalla actual');
       assert.equal(ruta(), '/dashboard', 'cambiar de módulo no cambia la URL');
       assert.equal(await page.title(), 'GIRL FIT');

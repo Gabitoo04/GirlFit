@@ -17,25 +17,68 @@
   const pedida = location.pathname === FIJA ? null : location.pathname + location.search + location.hash;
   let destino = pedida || leer();
   if (!valida(destino)) destino = INICIO;
-  history.replaceState(null, '', FIJA);
   document.title = web ? 'Girl Fit | Gimnasio solo para mujeres' : 'GIRL FIT';
 
   // La web cambia de sección sin recargar (frontend/web/js/script.js) y avisa cuál es, para que F5 vuelva a ella
   window.GF_marcoGuardar = (r) => { if (valida(r)) guardar(r); };
 
-  const marco = document.getElementById('marco');
-  marco.src = destino;
-  marco.addEventListener('load', function () {
+  // Cambio de módulo sin parpadeo: el módulo nuevo se carga en un marco escondido DETRÁS del actual y recién
+  // cuando ya está dibujado se cambian. Así nunca se ve la página en blanco ni el menú lateral redibujándose.
+  // (La transición @view-transition del CSS no funciona dentro de un iframe.) Los módulos llaman a
+  // window.top.GF_marcoIr(ruta) al tocar un enlace interno (common.js y web/js/script.js).
+  let marco = document.getElementById('marco');
+  const barra = document.getElementById('marcoCarga');
+  let siguiente = null; // marco que se está cargando (si tocan otro enlace antes, se descarta)
+
+  function alCargar(f) {
     try {
-      const w = marco.contentWindow;
+      const w = f.contentWindow;
       const ruta = w.location.pathname + w.location.search + w.location.hash;
-      // El título de la pestaña queda fijo (no muestra en qué módulo se está)
-      // Si dentro del marco se pasó del sistema a la web (o al revés), la URL fija acompaña
-      const ahoraWeb = w.location.pathname.startsWith('/paginaweb');
-      if (ahoraWeb === web) guardar(ruta);
+      // El título de la pestaña queda fijo; si dentro del marco se pasó del sistema a la web (o al revés), no se guarda
+      if (w.location.pathname.startsWith('/paginaweb') === web) guardar(ruta);
       w.focus(); // el teclado (Tab, flechas, scroll) actúa sobre el módulo
     } catch (e) { /* página de otro origen: no se toca */ }
-  });
+  }
+  marco.addEventListener('load', () => alCargar(marco));
+  marco.src = destino;
+
+  function cargar(ruta) {
+    if (siguiente) siguiente.remove();
+    const nuevo = marco.cloneNode(false);           // mismos permisos (cámara, pagos...) y estilo
+    nuevo.removeAttribute('id');
+    nuevo.classList.add('marco-cargando');
+    siguiente = nuevo;
+    barra.classList.add('activa');
+    nuevo.addEventListener('load', function primera() {
+      nuevo.removeEventListener('load', primera);
+      if (siguiente !== nuevo) return;
+      // Dos cuadros de espera: el navegador ya pintó la página nueva antes de mostrarla
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (siguiente !== nuevo) return;
+        nuevo.classList.remove('marco-cargando');
+        nuevo.id = 'marco';
+        marco.remove();
+        marco = nuevo;
+        siguiente = null;
+        barra.classList.remove('activa');
+        alCargar(marco);
+        nuevo.addEventListener('load', () => alCargar(nuevo)); // navegaciones internas del módulo (formularios, etc.)
+      }));
+    });
+    nuevo.src = ruta;
+    document.body.appendChild(nuevo);
+  }
+
+  // Atrás/Adelante del navegador entre módulos
+  history.replaceState({ gfMarco: destino }, '', FIJA);
+  window.addEventListener('popstate', (e) => { if (e.state && valida(e.state.gfMarco)) cargar(e.state.gfMarco); });
+
+  window.GF_marcoIr = function (ruta) {
+    if (!valida(ruta)) return false;
+    history.pushState({ gfMarco: ruta }, '', FIJA);
+    cargar(ruta);
+    return true;
+  };
 })();
 
 // App instalable (PWA): registra el service worker (backend/src/app.js -> /sw.js). Si el servidor está

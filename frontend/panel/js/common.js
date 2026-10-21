@@ -91,7 +91,9 @@ function ocultarRutasEnlaces(raiz) {
   });
 }
 (function enlacesSinRuta() {
-  const abrir = (a, nueva) => (nueva || a.dataset.irNueva ? window.open(a.dataset.ir, '_blank', 'noopener') : window.location.assign(a.dataset.ir));
+  // Dentro del marco (URL fija) el módulo nuevo se carga detrás del actual, sin parpadeo (compartido/js/marco.js)
+  const enMarco = (ruta) => { try { return window.top !== window && typeof window.top.GF_marcoIr === 'function' && window.top.GF_marcoIr(ruta); } catch (e) { return false; } };
+  const abrir = (a, nueva) => (nueva || a.dataset.irNueva ? window.open(a.dataset.ir, '_blank', 'noopener') : (enMarco(a.dataset.ir) || window.location.assign(a.dataset.ir)));
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('a[data-ir]');
     if (!a) return;
