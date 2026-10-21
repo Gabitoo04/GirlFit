@@ -86,20 +86,29 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
       ) : null}
 
       {/* Las cuatro pestañas quedan cargadas y solo se muestra la elegida: cambiar de pestaña es inmediato
-          y no vuelve a pedir los datos al servidor (para eso está deslizar hacia abajo). */}
-      {PESTANAS.map(p => (
-        <ScrollView
-          key={p.id}
-          style={pestana === p.id ? estilos.visible : estilos.oculta}
-          contentContainerStyle={estilos.contenido}
-          refreshControl={<RefreshControl refreshing={refrescando} onRefresh={refrescar} colors={[colores.rosa]} tintColor={colores.rosa} />}
-        >
-          {p.id === 'inicio' ? <Inicio datos={datos} /> : null}
-          {p.id === 'rutina' ? <Rutina datos={datos} /> : null}
-          {p.id === 'clases' ? <Clases clienteId={datos.id} datos={datos} recargarAviso={aviso} /> : null}
-          {p.id === 'progreso' ? <Progreso clienteId={datos.id} recargarAviso={aviso} /> : null}
-        </ScrollView>
-      ))}
+          y no vuelve a pedir los datos al servidor (para eso está deslizar hacia abajo). Van apiladas una sobre
+          otra (la elegida encima): esconderlas con display "none" hacía que Android no volviera a medir su alto
+          y la pestaña quedaba cortada. */}
+      <View style={estilos.pestanas}>
+        {PESTANAS.map(p => {
+          const activa = pestana === p.id;
+          return (
+            <View key={p.id} style={[estilos.capa, activa ? estilos.capaVisible : estilos.capaOculta]}
+              pointerEvents={activa ? 'auto' : 'none'} importantForAccessibility={activa ? 'auto' : 'no-hide-descendants'}>
+              <ScrollView
+                style={estilos.lista}
+                contentContainerStyle={estilos.contenido}
+                refreshControl={<RefreshControl refreshing={activa && refrescando} onRefresh={refrescar} colors={[colores.rosa]} tintColor={colores.rosa} />}
+              >
+                {p.id === 'inicio' ? <Inicio datos={datos} /> : null}
+                {p.id === 'rutina' ? <Rutina datos={datos} /> : null}
+                {p.id === 'clases' ? <Clases clienteId={datos.id} datos={datos} recargarAviso={aviso} /> : null}
+                {p.id === 'progreso' ? <Progreso clienteId={datos.id} recargarAviso={aviso} /> : null}
+              </ScrollView>
+            </View>
+          );
+        })}
+      </View>
 
       <View style={[estilos.barra, { paddingBottom: Math.max(bordes.bottom, 8) }]}>
         {PESTANAS.map(p => (
@@ -125,8 +134,11 @@ const estilos = StyleSheet.create({
   cuentaActiva: { backgroundColor: colores.rosa, borderColor: colores.rosa },
   textoCuenta: { color: colores.rosaOscuro, fontWeight: '700' },
   contenido: { padding: 16, paddingBottom: 30 },
-  visible: { flex: 1 },
-  oculta: { display: 'none' },
+  pestanas: { flex: 1 },
+  capa: { ...StyleSheet.absoluteFillObject },
+  capaVisible: { opacity: 1, zIndex: 1 },
+  capaOculta: { opacity: 0, zIndex: 0 },
+  lista: { flex: 1 },
   barra: { flexDirection: 'row', backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: colores.borde, paddingTop: 8 },
   boton: { flex: 1, alignItems: 'center' },
   icono: { fontSize: 20, color: colores.gris },
