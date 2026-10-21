@@ -34,6 +34,19 @@ try {
     }
 
     if (-not (ServidorEncendido)) {
+      # Panel en React: se compila si no existe o si su código cambió desde la última compilación (unos segundos)
+      $panel = Join-Path $Raiz 'frontend\panel-react'
+      $compilado = Join-Path $panel 'dist\index.html'
+      $ultimo = Get-ChildItem (Join-Path $panel 'src'), (Join-Path $panel 'index.html') -Recurse -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+      if (-not (Test-Path $compilado) -or ($ultimo -and $ultimo.LastWriteTime -gt (Get-Item $compilado).LastWriteTime)) {
+        Registrar 'Compilando el panel...'
+        $npm = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
+        if ($npm) {
+          $c = Start-Process $npm -ArgumentList 'run', 'build:panel' -WorkingDirectory $Raiz -WindowStyle Hidden -Wait -PassThru `
+                -RedirectStandardOutput (Join-Path $Logs 'compilar-panel.log') -RedirectStandardError (Join-Path $Logs 'compilar-panel-errores.log')
+          Registrar $(if ($c.ExitCode -eq 0) { 'Panel compilado.' } else { 'AVISO: no se pudo compilar el panel; se usa el anterior (o el marco antiguo). Ver logs\compilar-panel-errores.log' })
+        } else { Registrar 'AVISO: no se encontró npm para compilar el panel.' }
+      }
       Registrar 'Arrancando el servidor...'
       $node = (Get-Command node -ErrorAction SilentlyContinue).Source
       if (-not $node) { Registrar 'ERROR: no se encontró Node.js'; exit 1 }
