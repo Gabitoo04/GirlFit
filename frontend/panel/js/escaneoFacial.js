@@ -385,3 +385,6 @@ const EscaneoFacial = (() => {
 
   return { verificarMotor, escaneoGuiado, crearGuia, dibujar, limpiar, abrirCamara, mensajeErrorCamara, capturar };
 })();
+
+// Para el panel React (frontend/panel-react/src/nucleo/escaneoFacial.js), que la carga como script aparte
+window.EscaneoFacial = EscaneoFacial;
