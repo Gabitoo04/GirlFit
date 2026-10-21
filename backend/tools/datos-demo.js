@@ -11,6 +11,8 @@ require('dotenv').config({ quiet: true, path: require('path').join(__dirname, '.
 const mysql = require('mysql2/promise');
 
 const BORRAR = process.argv.includes('--borrar');
+// Nombres y apellidos por separado, como los guarda el sistema (las dos últimas palabras son apellidos)
+const partes = (completo) => require('../src/utils/validar').dividirNombre(completo);
 const DOMINIO = '@demo.girlfit.pe';
 
 const CLIENTAS = [
@@ -72,9 +74,9 @@ async function crearDemo(c) {
     const usuarioCorreo = nombre.split(' ')[0].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
     const registro = diasDesdeHoy(-entre(35, 120));
     const [rc] = await c.query(
-      `INSERT INTO clientes (documento, nombre, telefono, correo, direccion, fecha_nacimiento, consentimiento_biometrico, estado, fecha_registro)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'Activo', ?)`,
-      [dni, nombre, `9${entre(10000000, 99999999)}`, `${usuarioCorreo}.${dni.slice(-3)}${DOMINIO}`, `Av. Demo ${entre(100, 999)}, Lima`,
+      `INSERT INTO clientes (documento, nombre, nombres, apellidos, telefono, correo, direccion, fecha_nacimiento, consentimiento_biometrico, estado, fecha_registro)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Activo', ?)`,
+      [dni, nombre, partes(nombre).nombres, partes(nombre).apellidos, `9${entre(10000000, 99999999)}`, `${usuarioCorreo}.${dni.slice(-3)}${DOMINIO}`, `Av. Demo ${entre(100, 999)}, Lima`,
         fecha(nacimiento), conConsentimiento ? 1 : 0, conHora(registro, 10, 0)]);
     const clienteId = rc.insertId;
     if (conConsentimiento) {
