@@ -10,14 +10,14 @@
 //   - Registro facial guiado con la MISMA librería del panel antiguo (frontend/panel/js/escaneoFacial.js), en
 //     pantalla dividida. Al salir del módulo se apaga la cámara.
 //   - Tiempo real: área "planes" (el catálogo de membresías y sus precios).
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { api } from '../nucleo/api';
 import { Swal, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { cargarEscaneo } from '../nucleo/escaneoFacial';
-import { REGLAS, SOLO, errorDe } from '../nucleo/validar';
+import { SOLO } from '../nucleo/validar';
 import { edadDesde, unirNombre } from '../nucleo/util';
 
 const MAYORIA_EDAD = 18;
@@ -45,37 +45,6 @@ function globalesDelEscaneo() {
   if (!window.showToast) window.showToast = (m, tipo) => toast(m, tipo);
 }
 
-// Campo pequeño (form-control-sm) del bloque del apoderado, con las mismas reglas y marcas rojas que <Campo>
-function CampoChico({ id: idPedido, etiqueta, valor, alCambiar, validar, solo, obligatorio = false, clase, tipo = 'text', ...resto }) {
-  const idAuto = useId();
-  const id = idPedido || idAuto;
-  const ref = useRef(null);
-  const [tocado, setTocado] = useState(false);
-  const regla = REGLAS[validar];
-  const error = validar ? errorDe(validar, valor, obligatorio) : '';
-  useEffect(() => { if (ref.current) ref.current.setCustomValidity(error); }, [error]);
-  useEffect(() => {
-    const el = ref.current;
-    const alFallar = () => setTocado(true);
-    el.addEventListener('invalid', alFallar);
-    return () => el.removeEventListener('invalid', alFallar);
-  }, []);
-  const cambiar = (e) => {
-    let v = e.target.value;
-    if (regla && regla.filtro) v = v.replace(regla.filtro, '');
-    if (solo && SOLO[solo]) v = SOLO[solo](v);
-    alCambiar(v);
-  };
-  const mostrar = tocado && !!error;
-  return (
-    <div className={clase}>
-      <label className="form-label small mb-1" htmlFor={id}>{etiqueta}</label>
-      <input id={id} ref={ref} type={tipo} className={`form-control form-control-sm${mostrar ? ' is-invalid' : ''}`} value={valor}
-        onChange={cambiar} onBlur={() => setTocado(true)} required={obligatorio} maxLength={regla && regla.max} {...resto} />
-      {mostrar ? <div className="invalid-feedback">{error}</div> : null}
-    </div>
-  );
-}
 
 export default function Inscripcion({ sesion, ir }) {
   const [f, setF] = useState(VACIO);
@@ -543,21 +512,21 @@ export default function Inscripcion({ sesion, ir }) {
                       ? <><i className="fas fa-child"></i> Inscripción de menor: su <b>padre, madre o tutor legal</b> debe estar presente. Indica la fecha de nacimiento del menor.</>
                       : <><i className="fas fa-child"></i> Menor de edad ({edad} años): su <b>padre, madre o tutor legal</b> debe estar presente. Acepta los términos y, si lo desea, autoriza el rostro/huella.</>}
                   </div>
-                  <div className="row g-2">
-                    <CampoChico etiqueta="Nombres del padre, madre o tutor" valor={f.ap_nombres} alCambiar={poner('ap_nombres')} validar="parteNombre" id="apoderado_nombres" clase="col-md-3" />
-                    <CampoChico etiqueta="Apellidos" valor={f.ap_apellidos} alCambiar={poner('ap_apellidos')} validar="parteNombre" id="apoderado_apellidos" clase="col-md-3" />
-                    <CampoChico etiqueta="DNI / CE del apoderado" valor={f.apoderado_documento} alCambiar={poner('apoderado_documento')} solo="documento" maxLength={12} id="apoderado_documento" clase="col-md-3" />
+                  <div className="row g-3">
+                    <Campo etiqueta="Nombres del apoderado" valor={f.ap_nombres} alCambiar={poner('ap_nombres')} validar="parteNombre" id="apoderado_nombres" clase="col-md-4 mb-0" />
+                    <Campo etiqueta="Apellidos del apoderado" valor={f.ap_apellidos} alCambiar={poner('ap_apellidos')} validar="parteNombre" id="apoderado_apellidos" clase="col-md-4 mb-0" />
+                    <Campo etiqueta="DNI / CE del apoderado" valor={f.apoderado_documento} alCambiar={poner('apoderado_documento')} solo="documento" maxLength={12} id="apoderado_documento" clase="col-md-4 mb-0" />
                     <div className="col-md-4">
-                      <label className="form-label small mb-1" htmlFor="apoderado_parentesco">Parentesco</label>
-                      <select className="form-select form-select-sm" id="apoderado_parentesco" value={f.apoderado_parentesco} onChange={(e) => poner('apoderado_parentesco')(e.target.value)}>
+                      <label className="form-label" htmlFor="apoderado_parentesco">Parentesco</label>
+                      <select className="form-select" id="apoderado_parentesco" value={f.apoderado_parentesco} onChange={(e) => poner('apoderado_parentesco')(e.target.value)}>
                         <option value="">Seleccione...</option><option>Madre</option><option>Padre</option><option>Tutor legal</option>
                       </select>
                     </div>
-                    <CampoChico etiqueta="Correo del apoderado" tipo="email" valor={f.apoderado_correo} alCambiar={poner('apoderado_correo')} obligatorio={esInscripcionMenor}
-                      maxLength={150} placeholder="Con él entra a Mi cuenta" id="apoderado_correo" clase="col-md-5" />
-                    <CampoChico etiqueta="Celular del apoderado" valor={f.apoderado_telefono} alCambiar={poner('apoderado_telefono')} solo="telefono" obligatorio={esInscripcionMenor}
-                      maxLength={15} inputMode="tel" id="apoderado_telefono" clase="col-md-3" />
-                    <div className="col-12"><div className="form-check small">
+                    <Campo etiqueta="Correo del apoderado" tipo="email" valor={f.apoderado_correo} alCambiar={poner('apoderado_correo')} obligatorio={esInscripcionMenor}
+                      maxLength={150} placeholder="Con él entra a Mi cuenta" id="apoderado_correo" clase="col-md-4 mb-0" />
+                    <Campo etiqueta="Celular del apoderado" valor={f.apoderado_telefono} alCambiar={poner('apoderado_telefono')} solo="telefono" obligatorio={esInscripcionMenor}
+                      maxLength={15} inputMode="tel" id="apoderado_telefono" clase="col-md-4 mb-0" />
+                    <div className="col-12 mt-3"><div className="form-check small">
                       <input className="form-check-input" type="checkbox" id="aviso_ingreso_apoderado" checked={f.aviso_ingreso_apoderado} onChange={(e) => poner('aviso_ingreso_apoderado')(e.target.checked)} />
                       <label className="form-check-label" htmlFor="aviso_ingreso_apoderado">El apoderado <b>autoriza</b> recibir un correo cada vez que el menor ingrese, con la hora y una foto de la cámara de ingreso (recortada a su rostro; GIRL FIT no la guarda).</label>
                     </div></div>
