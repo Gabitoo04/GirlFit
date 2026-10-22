@@ -96,10 +96,6 @@ export default function Clases({ sesion, ir }) {
     <Pagina titulo="Clases" icono="fa-calendar-alt" sesion={sesion} ir={ir}
       ayuda="Arma el horario semanal; las clientas reservan desde la página web."
       acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Nueva clase</button>}>
-      <details className="mb-3 small text-muted">
-        <summary className="fw-semibold">¿Cómo reservan las clientas?</summary>
-        <p className="mt-2 mb-0">Las clientas reservan desde <b>Mi cuenta</b> en la página web (próximos 7 días, con membresía vigente). Si una clase se llena, quedan en lista de espera y suben solas cuando alguien cancela.</p>
-      </details>
 
       <h5 className="fw-bold mb-3"><i className="fas fa-clock me-2" style={{ color: 'var(--gf-pink)' }}></i>Próximos 7 días</h5>
       <div className="row g-3 mb-4" id="sesiones-clases">

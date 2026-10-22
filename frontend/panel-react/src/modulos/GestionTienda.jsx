@@ -219,10 +219,6 @@ export default function GestionTienda({ sesion, ir }) {
           <div className="card-body">
             <h5 className="fw-bold mb-1 text-gf-pink"><i className="fas fa-images me-2"></i> Logo principal y galería</h5>
             <p className="text-secondary mb-1">Sube un logo nuevo o elige uno de tu galería para usarlo en el sistema, la página web y los correos.</p>
-            <details className="small text-secondary mb-3">
-              <summary className="fw-semibold">¿Qué es esto?</summary>
-              <p className="mt-2 mb-0">El logo activo se ve al instante en la web abierta, sin recargar. Sirve para logos de temporada (por ejemplo, navideño): al terminar la fecha, vuelve a elegir el de siempre. Usa PNG con fondo transparente; los bordes vacíos se recortan solos para la web.</p>
-            </details>
 
             <div className="d-flex flex-wrap align-items-center gap-2 mb-4">
               <input type="file" className="form-control" style={{ maxWidth: 420 }} id="inputLogo" ref={archivoLogo} accept="image/*" onChange={elegirLogo} />
@@ -282,10 +278,6 @@ export default function GestionTienda({ sesion, ir }) {
           <div className="card-body">
             <h5 className="fw-bold mb-1 text-gf-pink"><i className="fas fa-users me-2"></i> Aforo en la página web</h5>
             <p className="text-secondary mb-1">Muestra en la web cuántas personas hay ahora en el gimnasio (solo el número, sin nombres).</p>
-            <details className="small text-secondary mb-3">
-              <summary className="fw-semibold">¿Qué es esto?</summary>
-              <p className="mt-2 mb-0">Se ve en el inicio y en Locales. Como no se registra la salida, se cuenta a quienes ingresaron en los últimos minutos que indiques en la duración de una visita.</p>
-            </details>
             <div className="row g-3 align-items-end">
               <div className="col-md-3"><div className="form-check form-switch"><input className="form-check-input" type="checkbox" id="aforoActivo" checked={aforo.activo} onChange={e => ponerAforo('activo')(e.target.checked)} /><label className="form-check-label fw-bold" htmlFor="aforoActivo">Mostrar en la web</label></div></div>
               <div className="col-md-3"><label className="form-label small fw-bold mb-1" htmlFor="aforoMaximo">Capacidad máxima (personas)</label><input type="number" className="form-control" id="aforoMaximo" min="1" max="2000" placeholder="Ej.: 40" value={aforo.maximo} onChange={e => ponerAforo('maximo')(e.target.value)} /></div>
@@ -303,14 +295,6 @@ export default function GestionTienda({ sesion, ir }) {
           <div className="card-body">
             <h5 className="fw-bold mb-1 text-gf-pink"><i className="fas fa-film me-2"></i> Video del inicio</h5>
             <p className="text-secondary mb-1">Sube videos cortos (MP4 o WEBM, máximo 40 MB) y marca los que quieres ver en el inicio de la web.</p>
-            <details className="small text-secondary mb-3">
-              <summary className="fw-semibold">¿Qué es esto?</summary>
-              <p className="mt-2 mb-0">
-                Si eliges uno o más videos, se reproducen (sin sonido, uno tras otro) en el recuadro principal del inicio, con un botón de pausa.
-                Sin ninguno elegido se muestra la foto de portada (la primera foto de <b>Espacios</b>).
-                Recomendado: video <b>horizontal</b>, de 10 a 30 segundos, sin marcas de agua.
-              </p>
-            </details>
             <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
               <input type="file" className="form-control" style={{ maxWidth: 420 }} id="inputVideo" ref={archivoVideo} accept="video/mp4,video/webm" />
               <button className="btn btn-gym fw-bold px-4" type="button" id="btnSubirVideo" disabled={progreso !== null} onClick={subirVideo}><i className="fas fa-upload me-2"></i>Subir video</button>

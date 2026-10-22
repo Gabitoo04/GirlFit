@@ -35,11 +35,11 @@ body.panel-react { height: 100vh; height: 100dvh; overflow: hidden; }
 .panel-modulo .btn-gym:disabled, .modal .btn-gym:disabled { opacity: .55; }
 .pagina-acciones .btn { font-weight: 600; }
 
-.acciones-fila { display: inline-flex; align-items: center; gap: .35rem; justify-content: flex-end; flex-wrap: nowrap; }
+.acciones-fila { display: inline-flex; align-items: center; gap: .35rem; justify-content: flex-end; flex-wrap: nowrap; vertical-align: middle; }
 .acciones-fila .btn { white-space: nowrap; }
 /* Sin menú ⋮: un espacio del mismo ancho, para que los botones de todas las filas queden alineados */
-.acciones-espacio { display: inline-block; width: 31px; flex-shrink: 0; }
-.acciones-mas { border: 1px solid #dee2e6; background: #fff; padding: .2rem .55rem; }
+.acciones-espacio { display: inline-block; width: 30px; flex-shrink: 0; }
+.acciones-mas { border: 1px solid #dee2e6; background: #fff; padding: .2rem 0; width: 30px; text-align: center; }
 .acciones-mas::after { display: none; }
 .dark-theme .acciones-mas { background: #1e1e1e; border-color: #3a3a3a; color: #ddd; }
 

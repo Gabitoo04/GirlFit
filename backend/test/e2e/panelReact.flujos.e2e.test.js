@@ -633,7 +633,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     } finally { await page.cerrar(); }
   });
 
-  it('Cierre de Caja: se cuenta con billetes y monedas, se ve si cuadra y se cierra', async () => {
+  it('Cierre de Caja: se escribe el efectivo contado, se ve si cuadra y se cierra', async () => {
     const page = await nav.pagina(e);
     const c = await e.ctx.crearClienta();
     const [[u]] = await e.ctx.pool.query('SELECT id FROM usuarios WHERE correo = ?', [CREDENCIALES.admin.correo]);
@@ -650,14 +650,11 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       assert.ok(ahora >= esperado + 200 - 0.001, `el efectivo esperado sube (antes ${esperado}, ahora ${ahora})`);
       // Sin contar, no se puede cerrar
       assert.equal(await page.$eval('#btn-cerrar-caja', b => b.disabled), true);
-      // Contar un billete de S/ 10 de menos: "Faltan" en rojo
-      await page.type('.caja-denominacion input', '0');
-      await clicTexto(page, '.panel-modulo button', 'Escribir el total');
+      // S/ 10 de menos: "Faltan" en rojo
       await page.type('#caja_declarado', (ahora - 10).toFixed(2));
       await page.waitForSelector('.caja-resultado.falta');
       assert.match(await page.$eval('#caja_diferencia', x => x.innerText), /Faltan S\/ 10\.00/);
-      // Escribir el total exacto: "Cuadra exacto" en verde
-      await clicTexto(page, '.panel-modulo button', 'Escribir el total');
+      // El total exacto: "Cuadra exacto" en verde
       await page.evaluate(() => { const i = document.getElementById('caja_declarado'); i.focus(); i.select(); });
       await page.keyboard.press('Backspace');
       await page.type('#caja_declarado', ahora.toFixed(2));

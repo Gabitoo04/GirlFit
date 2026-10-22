@@ -249,10 +249,6 @@ export default function Usuarios({ sesion, ir }) {
             <input type="date" className="form-control" id="ap-desde" aria-label="Desde" style={{ width: 'auto' }} value={desde} onChange={e => { setDesde(e.target.value); setRango(null); }} />
             <input type="date" className="form-control" id="ap-hasta" aria-label="Hasta" style={{ width: 'auto' }} value={hasta} onChange={e => { setHasta(e.target.value); setRango(null); }} />
           </div>
-          <details className="mt-2">
-            <summary className="small text-muted">¿Cómo marca su turno el personal?</summary>
-            <small className="text-muted d-block mt-1">Cada trabajador marca su entrada con <b>Iniciar mi turno</b> y su salida con <b>Terminar mi turno</b> (menú de su foto, arriba a la derecha; la salida también al cerrar sesión). Aquí puedes corregir, agregar o borrar registros.</small>
-          </details>
         </div>
 
         <div id="ap-en-turno" className="mb-3">

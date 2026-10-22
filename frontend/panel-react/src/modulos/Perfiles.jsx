@@ -13,7 +13,7 @@ import { confirmar, escaparHTML, Swal, toast } from '../nucleo/avisos';
 import { GRUPOS, pantallaDe } from '../nucleo/modulos'; // solo para leer las secciones del menú
 
 const VACIO = { id: null, nombre: '', descripcion: '', estado: 'Activo' };
-const VISIBLES = 3; // nombres de módulos que se ven en la tabla; el resto va como "+N"
+const VISIBLES = 2; // nombres de módulos que se ven en la tabla (en una sola línea); el resto va como "+N"
 
 // Sección del menú a la que pertenece una opción (por su ruta o, si no, por su nombre)
 function seccionDe(opc) {
@@ -123,7 +123,7 @@ export default function Perfiles({ sesion, ir }) {
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0">
             <thead className="table-active">
-              <tr><th className={OCULTA}>ID</th><th>Nombre del Perfil</th><th className={OCULTA}>Descripción</th><th>Módulos a los que entra</th><th className="text-end">Acciones</th></tr>
+              <tr><th className={OCULTA}>ID</th><th>Perfil</th><th className={OCULTA}>Descripción</th><th>Módulos a los que entra</th><th className="text-end">Acciones</th></tr>
             </thead>
             <tbody id="tabla-perfiles">
               {perfiles === null ? <tr><td colSpan={5} className="text-center">Cargando perfiles...</td></tr>
@@ -139,7 +139,7 @@ export default function Perfiles({ sesion, ir }) {
                           <td className={OCULTA}>{item.descripcion || '-'}</td>
                           <td>
                             {mods.length ? (
-                              <div className="d-flex flex-wrap gap-1">
+                              <div className="d-flex flex-nowrap gap-1">
                                 {mods.slice(0, VISIBLES).map(o => <span key={o.id} className="badge text-bg-light border">{o.nombre}</span>)}
                                 {resto.length ? <span className="badge text-bg-secondary" title={resto.map(o => o.nombre).join(', ')}>+{resto.length}</span> : null}
                               </div>

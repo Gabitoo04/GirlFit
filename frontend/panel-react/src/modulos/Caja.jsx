@@ -1,11 +1,11 @@
 // =============================================
 // GIRL FIT - Cierre de caja diario
 // =============================================
-// Pantalla guiada en 3 pasos: 1) revisar lo cobrado, 2) contar el efectivo (con un contador de billetes y
-// monedas o escribiendo el total), 3) cerrar. La diferencia se ve grande y con color.
+// Pantalla guiada en 3 pasos: 1) revisar lo cobrado, 2) escribir el efectivo contado, 3) cerrar.
+// La diferencia se ve grande y con color.
 // Misma API que el módulo antiguo (/api/caja, /api/caja/historial, /api/caja/cerrar).
 // Tiempo real: un pago, venta o anulación (áreas 'cuentas' y 'productos') actualiza los montos del día.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero } from '../componentes/Campos.jsx';
 import { Kpi } from '../componentes/Varios.jsx';
@@ -15,10 +15,6 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './Caja.css';
 
-// Billetes y monedas del Perú (en céntimos para no perder decimales)
-const BILLETES = [20000, 10000, 5000, 2000, 1000];
-const MONEDAS = [500, 200, 100, 50, 20, 10];
-const nombreDenominacion = (c) => (c >= 100 ? `S/ ${c / 100}` : `S/ ${(c / 100).toFixed(2)}`);
 const ICONO_METODO = { Efectivo: 'fa-money-bill-wave', Yape: 'fa-mobile-alt', Plin: 'fa-mobile-alt', Tarjeta: 'fa-credit-card', Transferencia: 'fa-university' };
 const ayer = () => { const d = new Date(); d.setDate(d.getDate() - 1); return hoyTexto(d); };
 
@@ -35,35 +31,13 @@ const htmlDiferencia = (dif) => {
   return `<span class="${color} fw-bold">${e.texto}</span>`; // solo números: sin datos de la base
 };
 
-// Paso 2: contador de billetes y monedas (escribe cuántos hay de cada uno y suma solo)
-function Contador({ cantidades, alCambiar }) {
-  const fila = (c) => (
-    <div key={c} className="caja-denominacion">
-      <span className={`caja-billete ${c >= 1000 ? 'billete' : 'moneda'}`}>{nombreDenominacion(c)}</span>
-      <span className="text-muted">×</span>
-      <input type="text" inputMode="numeric" className="form-control form-control-sm" aria-label={`Cantidad de ${nombreDenominacion(c)}`}
-        value={cantidades[c] || ''} placeholder="0"
-        onChange={(e) => alCambiar({ ...cantidades, [c]: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
-      <span className="caja-subtotal">{soles((Number(cantidades[c]) || 0) * c / 100)}</span>
-    </div>
-  );
-  return (
-    <div className="row g-3">
-      <div className="col-sm-6"><div className="small fw-bold text-muted mb-1">Billetes</div>{BILLETES.map(fila)}</div>
-      <div className="col-sm-6"><div className="small fw-bold text-muted mb-1">Monedas</div>{MONEDAS.map(fila)}</div>
-    </div>
-  );
-}
-
 export default function Caja({ sesion, ir }) {
   const [fecha, setFecha] = useState(hoyTexto());
   const [datos, setDatos] = useState(null); // respuesta de /api/caja (null = cargando)
   const [falla, setFalla] = useState('');
   const [historial, setHistorial] = useState(null);
   const [fallaHistorial, setFallaHistorial] = useState('');
-  const [modo, setModo] = useState('contar'); // contar (billetes y monedas) | total (escribir el total)
-  const [cantidades, setCantidades] = useState({});
-  const [escrito, setEscrito] = useState('');
+  const [declarado, setDeclarado] = useState(''); // efectivo contado
   const [observaciones, setObservaciones] = useState('');
   const [cerrando, setCerrando] = useState(false);
 
@@ -79,18 +53,16 @@ export default function Caja({ sesion, ir }) {
 
   const a = datos ? datos.actual : null;
   const esperado = a ? a.esperadoEfectivo : 0;
-  const contado = useMemo(() => Object.entries(cantidades).reduce((t, [c, n]) => t + Number(c) * (Number(n) || 0), 0) / 100, [cantidades]);
-  const declarado = modo === 'contar' ? (Object.values(cantidades).some(n => n) ? contado.toFixed(2) : '') : escrito;
   const dif = Math.round((Number(declarado) - esperado) * 100) / 100;
   const hayConteo = declarado !== '';
   const resultado = hayConteo ? estadoDiferencia(dif) : null;
 
-  function limpiar() { setCantidades({}); setEscrito(''); setObservaciones(''); }
+  function limpiar() { setDeclarado(''); setObservaciones(''); }
   function cambiarFecha(f) { if (f) { setFecha(f); limpiar(); } }
 
   async function cerrarCaja(ev) {
     ev.preventDefault();
-    if (!hayConteo) { advertencia('Falta el conteo', 'Cuenta el efectivo de la caja (paso 2) antes de cerrarla.'); return; }
+    if (!hayConteo) { advertencia('Falta el conteo', 'Escribe el efectivo que contaste en la caja (paso 2) antes de cerrarla.'); return; }
     const obs = observaciones.trim();
     if (dif !== 0 && obs.length < 5) {
       advertencia('Falta explicar la diferencia', 'Hay una diferencia en el efectivo: escribe el motivo en observaciones.');
@@ -169,7 +141,7 @@ export default function Caja({ sesion, ir }) {
         /* Caja abierta: 3 pasos */
         <form id="formCierre" onSubmit={cerrarCaja} className="row g-3 mb-3">
           {/* Paso 1 */}
-          <div className="col-xl-4">
+          <div className="col-lg-4">
             <div className="table-container h-100 caja-paso">
               <div className="caja-paso-titulo"><span>1</span>Revisa los cobros del día</div>
               <ul className="list-unstyled mb-2" id="caja_por_metodo">
@@ -195,33 +167,20 @@ export default function Caja({ sesion, ir }) {
           </div>
 
           {/* Paso 2 */}
-          <div className="col-xl-5">
+          <div className="col-lg-4">
             <div className="table-container h-100 caja-paso">
               <div className="caja-paso-titulo"><span>2</span>Cuenta el efectivo de la caja</div>
               <div className="caja-esperado">Debe haber <strong>{soles(esperado)}</strong></div>
-              <div className="btn-group btn-group-sm mb-3" role="group" aria-label="Cómo contar">
-                <button type="button" className={`btn btn-outline-secondary${modo === 'contar' ? ' active' : ''}`} onClick={() => setModo('contar')}><i className="fas fa-calculator me-1"></i>Contar billetes y monedas</button>
-                <button type="button" className={`btn btn-outline-secondary${modo === 'total' ? ' active' : ''}`} onClick={() => setModo('total')}><i className="fas fa-keyboard me-1"></i>Escribir el total</button>
-              </div>
-              {modo === 'contar' ? (
-                <>
-                  <Contador cantidades={cantidades} alCambiar={setCantidades} />
-                  <div className="caja-total-contado">Total contado: <strong>{soles(contado)}</strong>
-                    {Object.values(cantidades).some(n => n) ? <button type="button" className="btn btn-link btn-sm" onClick={() => setCantidades({})}>Limpiar</button> : null}
-                  </div>
-                </>
-              ) : (
-                <CampoNumero etiqueta="Efectivo contado en caja (S/)" valor={escrito} alCambiar={setEscrito} decimales={2} min={0} clase="" id="caja_declarado" />
-              )}
+              <CampoNumero etiqueta="Efectivo contado en caja (S/)" valor={declarado} alCambiar={setDeclarado} decimales={2} min={0} clase="" id="caja_declarado" placeholder="Ej.: 350.00" />
             </div>
           </div>
 
           {/* Paso 3 */}
-          <div className="col-xl-3">
+          <div className="col-lg-4">
             <div className="table-container h-100 caja-paso">
               <div className="caja-paso-titulo"><span>3</span>Cierra la caja</div>
               <div id="caja_diferencia" className={`caja-resultado ${resultado ? resultado.clase : 'vacio'}`}>
-                {resultado ? <><i className={`fas ${resultado.icono}`}></i><span>{resultado.texto}</span></> : <span>Cuenta el efectivo para ver si cuadra</span>}
+                {resultado ? <><i className={`fas ${resultado.icono}`}></i><span>{resultado.texto}</span></> : <span>Escribe el efectivo contado para ver si cuadra</span>}
               </div>
               <Campo etiqueta={dif !== 0 && hayConteo ? 'Motivo de la diferencia (obligatorio)' : 'Observaciones (opcional)'} valor={observaciones} alCambiar={setObservaciones}
                 maxLength={500} placeholder="Ej.: faltó sencillo, se dio vuelto de más..." id="caja_observaciones" />

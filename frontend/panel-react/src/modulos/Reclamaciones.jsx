@@ -69,10 +69,6 @@ export default function Reclamaciones({ sesion, ir }) {
     <Pagina titulo="Libro de Reclamaciones" icono="fa-book" sesion={sesion} ir={ir}
       ayuda="Reclamos y quejas que llegan desde la página web; la respuesta le llega a la clienta por correo.">
       <div className="table-container mb-3 d-flex flex-wrap gap-3 align-items-center justify-content-between">
-        <details className="small text-muted">
-          <summary className="fw-semibold">¿En cuánto tiempo hay que responder?</summary>
-          <p className="mt-2 mb-0">Por ley se responden en un plazo máximo de <strong>15 días hábiles</strong>. Las hojas registradas en el Libro de Reclamaciones virtual de la página web aparecen aquí.</p>
-        </details>
         <div className="d-flex gap-2" id="resumen-reclamos">
           {reclamos ? <Estado tipo="aviso">{pendientes.length} pendiente(s)</Estado> : null}
           {reclamos && vencidas.length ? <Estado tipo="error">{vencidas.length} fuera de plazo</Estado> : null}

@@ -215,10 +215,6 @@ export default function Carrusel({ sesion, ir }) {
           <label className="form-check-label fw-bold" htmlFor="ofertasAuto">Mostrar las ofertas vigentes</label>
           <small className="text-muted d-block">Las membresías y productos en oferta aparecen solos y se quitan al vencer.</small>
         </div>
-        <details className="mt-2">
-          <summary className="small text-muted">¿Cómo funcionan las fechas?</summary>
-          <small className="text-muted d-block mt-1">Con fechas <b>desde / hasta</b> las diapositivas aparecen y desaparecen solas. Sin diapositivas vigentes se muestran las fotos de <b>Espacios</b>.</small>
-        </details>
       </div>
 
       <div className="row g-3" id="grid-carrusel">
