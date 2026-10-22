@@ -3,13 +3,13 @@
 // =============================================
 // Mismas rutas y mensajes que el módulo antiguo (frontend/panel/js/asistencias.js).
 //   - Registro manual (lista de clientes activas) y por huella (WebAuthn, simulada por ahora).
-//   - Tabla de asistencias de hoy con "Registrar salida" (el aforo de la web deja de contarla al instante).
+//   - Tabla de asistencias de hoy. Una asistencia por día; la salida se registra sola a las 3 horas del ingreso.
 //   - Tiempo real: si cambian asistencias o el aforo, la tabla se actualiza sola.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
 import { Estado, FilaVacia } from '../componentes/Ui.jsx';
 import { api, fecha as fechaCorta } from '../nucleo/api';
-import { Swal, toast } from '../nucleo/avisos';
+import { Swal } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './Asistencias.css';
@@ -73,6 +73,9 @@ function fechaLocal(valor) {
   return Number.isNaN(d.getTime()) ? valor : d.toLocaleString('es-ES');
 }
 
+// Hora de la salida automática: 3 horas después del ingreso (backend/src/services/asistenciaService.js)
+const horaSalida = (f) => { const d = new Date(f); d.setHours(d.getHours() + 3); return d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false }); };
+
 export default function Asistencias({ sesion, ir }) {
   const [clientes, setClientes] = useState(null); // null = cargando, 'error' / 'conexion' = falló
   const [asistencias, setAsistencias] = useState(null);
@@ -121,13 +124,6 @@ export default function Asistencias({ sesion, ir }) {
     }
   }
 
-  async function registrarSalida(id) {
-    try {
-      const d = await api(`/api/asistencias/${id}/salida`, { metodo: 'POST' });
-      toast(`Salida registrada a las ${d.salida}`);
-      cargarHoy();
-    } catch (e) { Swal.fire('No se pudo registrar', e.message || 'Intenta de nuevo', 'warning'); }
-  }
 
   // Huella: pide la huella al lector, el servidor dice quién es y se registra su ingreso
   async function marcarBiometrica() {
@@ -174,7 +170,7 @@ export default function Asistencias({ sesion, ir }) {
 
   return (
     <Pagina titulo="Control de Asistencia" icono="fa-clipboard-check" sesion={sesion} ir={ir}
-      ayuda="Elige a la clienta, mira si su membresía está al día y marca su ingreso. Cuando se vaya, registra su salida."
+      ayuda="Elige a la clienta, mira si su membresía está al día y marca su ingreso. Es una asistencia por día y la salida se registra sola a las 3 horas."
       acciones={<button type="button" className="btn btn-outline-dark" onClick={marcarBiometrica} title="Marcar asistencia con huella"><i className="fas fa-fingerprint me-1"></i> Marcar con huella</button>}>
       <div className="card mb-4 border-0 shadow-sm">
         <div className="card-body">
@@ -235,7 +231,7 @@ export default function Asistencias({ sesion, ir }) {
                           <td>
                             {!entro ? '-'
                               : a.salida ? <span className="text-muted text-nowrap"><i className="fas fa-door-open me-1"></i>Salió a las {a.salida}</span>
-                                : <button type="button" className="btn btn-sm btn-gym fw-bold" title="La persona ya se retiró" onClick={() => registrarSalida(a.id)}><i className="fas fa-sign-out-alt me-1"></i>Registrar salida</button>}
+                                : <span className="text-nowrap"><i className="fas fa-clock me-1 text-muted"></i>Sale a las {horaSalida(a.fecha_hora)}</span>}
                           </td>
                           <td className="d-none d-md-table-cell">{a.notas || a.observaciones || ''}</td>
                         </tr>

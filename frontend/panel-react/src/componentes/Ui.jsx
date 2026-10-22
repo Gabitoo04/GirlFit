@@ -31,7 +31,7 @@ export function AccionesFila({ acciones = [], menu = [] }) {
             ))}
           </Dropdown.Menu>
         </Dropdown>
-      ) : null}
+      ) : <span className="acciones-espacio" aria-hidden="true"></span>}
     </div>
   );
 }

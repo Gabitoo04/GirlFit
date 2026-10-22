@@ -36,6 +36,9 @@ body.panel-react { height: 100vh; height: 100dvh; overflow: hidden; }
 .pagina-acciones .btn { font-weight: 600; }
 
 .acciones-fila { display: inline-flex; align-items: center; gap: .35rem; justify-content: flex-end; flex-wrap: nowrap; }
+.acciones-fila .btn { white-space: nowrap; }
+/* Sin menú ⋮: un espacio del mismo ancho, para que los botones de todas las filas queden alineados */
+.acciones-espacio { display: inline-block; width: 31px; flex-shrink: 0; }
 .acciones-mas { border: 1px solid #dee2e6; background: #fff; padding: .2rem .55rem; }
 .acciones-mas::after { display: none; }
 .dark-theme .acciones-mas { background: #1e1e1e; border-color: #3a3a3a; color: #ddd; }
@@ -70,3 +73,11 @@ body.panel-react { height: 100vh; height: 100dvh; overflow: hidden; }
 
 /* Tablas anchas: se desplazan dentro de su tarjeta en vez de salirse (los botones de la derecha siempre visibles) */
 .panel-modulo .table-container { overflow-x: auto; }
+
+/* Clientes: rostro y huella solo con íconos (verde registrado, ámbar volver a escanear, gris sin registrar) */
+.bio-icono { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%;
+  background: #eef0f3; color: #adb5bd; margin-right: .25rem; font-size: .95rem; }
+.bio-icono.ok { background: #e7f6ec; color: #198754; }
+.bio-icono.aviso { background: #fff4d6; color: #d68c00; }
+.dark-theme .bio-icono { background: #2a2a2a; color: #6c757d; }
+.dark-theme .bio-icono.ok { background: #12301f; color: #7fdca2; }

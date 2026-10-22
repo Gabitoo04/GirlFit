@@ -322,7 +322,7 @@ export default function Clientes({ sesion, ir, ruta }) {
 
   async function limpiarPatronesRapido(id) {
     const res = await Swal.fire({
-      title: 'Borrar rostro registrado', text: '¿Qué deseas borrar de esta clienta?', icon: 'question',
+      title: 'Borrar datos biométricos', text: '¿Qué deseas borrar de esta clienta?', icon: 'question',
       showDenyButton: true, showCancelButton: true,
       confirmButtonColor: '#f192b9', denyButtonColor: '#6f42c1', cancelButtonColor: '#6c757d',
       confirmButtonText: '<i class="fas fa-camera"></i> Solo Rostro',
@@ -427,14 +427,15 @@ export default function Clientes({ sesion, ir, ruta }) {
   function fila(c) {
     const edad = edadDesde(c.fecha_nacimiento);
     const menor = edad !== null && edad < MAYORIA_EDAD;
+    // Solo los íconos (más limpio): verde = registrado, ámbar = hay que volver a escanear, gris = sin registrar
     const chipRostro = c.patrones_count > 0
-      ? <Estado tipo="ok" icono="fa-camera">Rostro ✓ ({c.patrones_count})</Estado>
+      ? <span className="bio-icono ok" title={`Rostro registrado (${c.patrones_count} vistas)`}><i className="fas fa-camera"></i></span>
       : c.patrones_antiguos > 0
-        ? <Estado tipo="aviso" icono="fa-camera">Volver a escanear</Estado>
-        : <Estado tipo="neutro" icono="fa-camera">Sin rostro</Estado>;
+        ? <span className="bio-icono aviso" title="Hay que volver a escanear el rostro"><i className="fas fa-camera"></i></span>
+        : <span className="bio-icono" title="Sin rostro registrado"><i className="fas fa-camera"></i></span>;
     const chipHuella = c.huella_count > 0
-      ? <Estado tipo="ok" icono="fa-fingerprint">Huella ✓</Estado>
-      : <Estado tipo="neutro" icono="fa-fingerprint">Sin huella</Estado>;
+      ? <span className="bio-icono ok" title="Huella registrada"><i className="fas fa-fingerprint"></i></span>
+      : <span className="bio-icono" title="Sin huella registrada"><i className="fas fa-fingerprint"></i></span>;
     const sinApoderado = menor && !c.apoderado_correo;
     const chipPermiso = sinApoderado
       ? <Estado tipo="error">Menor: falta apoderado</Estado>
@@ -459,7 +460,7 @@ export default function Clientes({ sesion, ir, ruta }) {
             : <> <button type="button" className="btn btn-link btn-sm p-0 ms-1" onClick={() => verificarCorreoCliente(c)} title="Enviar código para verificar el correo">Verificar</button></>) : null}
         </td>
         <td className="d-none d-sm-table-cell">
-          <div className="d-flex flex-column align-items-start gap-1">{chipRostro}{chipHuella}</div>
+          <div className="d-flex flex-nowrap align-items-center">{chipRostro}{chipHuella}</div>
         </td>
         <td>{chipPermiso}</td>
         <td className="text-nowrap">
@@ -472,7 +473,7 @@ export default function Clientes({ sesion, ir, ruta }) {
               { texto: 'Apoderado (padre, madre o tutor)', icono: 'fa-child', oculto: !menor, onClick: () => gestionarApoderado(c) },
               { texto: 'Permiso de uso de rostro/huella', icono: 'fa-user-shield', onClick: () => gestionarConsentimiento(c) },
               { texto: 'Registrar huella', icono: 'fa-fingerprint', onClick: () => agregarHuellaCliente(c) },
-              { texto: 'Borrar rostro registrado', icono: 'fa-eraser', onClick: () => limpiarPatronesRapido(c.id) },
+              { texto: 'Borrar datos biométricos', icono: 'fa-eraser', onClick: () => limpiarPatronesRapido(c.id) },
               { texto: 'Verificar correo', icono: 'fa-envelope', oculto: !c.correo || !!c.correo_verificado, onClick: () => verificarCorreoCliente(c) },
               { separador: true },
               { texto: 'Eliminar clienta', icono: 'fa-trash', peligro: true, onClick: () => eliminarCliente(c) }
@@ -499,7 +500,7 @@ export default function Clientes({ sesion, ir, ruta }) {
               <th>Nombre</th>
               <th className="d-none d-md-table-cell">Celular</th>
               <th className="d-none d-lg-table-cell">Correo</th>
-              <th className="d-none d-sm-table-cell">Rostro / huella</th>
+              <th className="d-none d-sm-table-cell">Biometría</th>
               <th title="Permiso para usar el rostro y la huella (Ley 29733)">Permiso</th>
               <th>Acciones</th>
             </tr>
