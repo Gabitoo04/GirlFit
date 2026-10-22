@@ -90,6 +90,10 @@ function iniciarTareas() {
   const facturar = () => require('./facturacion').procesar();
   facturar();
   setInterval(facturar, DIEZ_MINUTOS).unref();
+  // Salida automática de las clientas a las 3 horas de su ingreso (asistenciaService)
+  const salidas = () => require('./asistenciaService').cerrarSalidasAutomaticas().catch(e => console.error('[tareas] Error en la salida automática:', e.message));
+  salidas();
+  setInterval(salidas, 5 * 60 * 1000).unref();
 }
 
 module.exports = { iniciarTareas, recordarPedidosSinRecoger };

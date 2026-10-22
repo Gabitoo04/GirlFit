@@ -92,11 +92,11 @@ describe('Alerta de permanencia', () => {
     assert.equal(correosA(c.correo).length, 0);
   });
 
-  it('si recepción ya marcó su salida, no hay alerta: se mantiene el reingreso', async () => {
+  it('si ya salió (salida registrada), no hay alerta ni otra asistencia el mismo día', async () => {
     const c = await clientaDentro(LIMITE_MINUTOS + 10, { salida: true });
     const r = await asistencia().registrarIngreso(c.id, 'Facial');
-    assert.equal(r.estado, 'Aprobado');
-    assert.match(r.notas, /Reingreso/);
+    assert.equal(r.estado, 'Duplicado');
+    assert.match(r.notas, /una asistencia por día/);
     assert.equal(correosA(c.correo).length, 0);
   });
 

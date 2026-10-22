@@ -8,27 +8,25 @@ class AsistenciaService {
   async registrarIngreso(cliente_id, metodo, { foto = null } = {}) {
     if (!METODOS.includes(metodo)) metodo = 'Manual';
     try {
-      // 0. ¿Ya está dentro? Un ingreso de hoy sin salida bloquea otro ingreso. Si recepción ya marcó su salida,
-      //    puede volver a entrar el mismo día (reingreso).
+      // 0. Una asistencia por día: si ya ingresó hoy, no se registra otra. Si la cámara la vuelve a ver mientras sigue
+      //    dentro (antes de su salida automática) y ya pasó el límite de permanencia, se le avisa (una vez).
       const [ingresosHoy] = await pool.execute(`
         SELECT id, DATE_FORMAT(fecha_hora, '%H:%i') AS hora, salida_en FROM asistencias
         WHERE cliente_id = ?
         AND DATE(fecha_hora) = CURDATE()
         AND estado = 'Ingreso Exitoso'
-        ORDER BY fecha_hora DESC
+        ORDER BY fecha_hora
+        LIMIT 1
       `, [cliente_id]);
-
-      const abierto = ingresosHoy.find(i => !i.salida_en);
-      if (abierto) {
-        // La cámara la vuelve a ver: no es otra asistencia. Si ya pasó el límite de permanencia, se le avisa (una vez)
-        if (metodo === 'Facial') {
+      if (ingresosHoy.length) {
+        const ingreso = ingresosHoy[0];
+        if (metodo === 'Facial' && !ingreso.salida_en) {
           const permanencia = require('./permanenciaService');
-          const alerta = permanencia.revisar(abierto.id, cliente_id, { foto });
+          const alerta = permanencia.revisar(ingreso.id, cliente_id, { foto });
           if (process.env.CORREO_SIMULADO === '1') await alerta; // pruebas: se espera para poder revisar el correo
         }
-        return { estado: 'Duplicado', notas: `Ya registró su ingreso hoy a las ${abierto.hora} y sigue dentro. Si salió y volvió, registra primero su salida en Asistencias.` };
+        return { estado: 'Duplicado', notas: `Ya registró su ingreso hoy a las ${ingreso.hora}. Solo se registra una asistencia por día.` };
       }
-      const reingreso = ingresosHoy.length > 0;
 
       // 0b. Membresía congelada (pausa): no puede ingresar mientras dure
       const [congelada] = await pool.execute(`
@@ -56,7 +54,7 @@ class AsistenciaService {
       `, [cliente_id]);
 
       let estadoDb = 'Ingreso Exitoso';
-      let notas = (reingreso ? 'Reingreso correcto mediante: ' : 'Ingreso correcto mediante: ') + metodo;
+      let notas = 'Ingreso correcto mediante: ' + metodo;
       let estadoLogico = 'Aprobado';
 
       if (membresias.length === 0) {
@@ -88,6 +86,7 @@ class AsistenciaService {
   }
 
   async obtenerAsistenciasHoy() {
+    await cerrarSalidasAutomaticas(); // por si la tarea programada aún no pasó
     const [rows] = await pool.execute(`
       SELECT a.id, a.fecha_hora, DATE_FORMAT(a.salida_en, '%H:%i') AS salida, a.estado, a.observaciones, c.nombre, c.documento,
              IF(a.observaciones LIKE '%mediante: %', SUBSTRING_INDEX(a.observaciones, 'mediante: ', -1), NULL) AS metodo
@@ -113,4 +112,18 @@ AsistenciaService.prototype.registrarSalida = async function (id) {
   return a;
 };
 
-module.exports = new AsistenciaService();
+// Salida automática: un ingreso sin salida se cierra solo HORAS_SALIDA horas después (las clientas no marcan su
+// salida; el aforo de la web y Mi cuenta se actualizan). La revisa la tarea programada cada 5 minutos.
+const HORAS_SALIDA = Number(process.env.SALIDA_AUTOMATICA_HORAS) || 3;
+async function cerrarSalidasAutomaticas() {
+  const [r] = await pool.execute(
+    `UPDATE asistencias SET salida_en = fecha_hora + INTERVAL ? HOUR
+     WHERE estado = 'Ingreso Exitoso' AND salida_en IS NULL AND fecha_hora <= NOW() - INTERVAL ? HOUR`, [HORAS_SALIDA, HORAS_SALIDA]);
+  if (r.affectedRows) require('../sockets/web').avisarWeb(['aforo', 'cuentas']);
+  return r.affectedRows;
+}
+
+const servicio = new AsistenciaService();
+servicio.cerrarSalidasAutomaticas = cerrarSalidasAutomaticas;
+servicio.HORAS_SALIDA = HORAS_SALIDA;
+module.exports = servicio;
