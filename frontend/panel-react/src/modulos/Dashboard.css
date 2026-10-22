@@ -1,10 +1,2 @@
-/* Panel de Control (Dashboard.jsx): atajos grandes y tarjetas que se pueden tocar */
-.dash-atajos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .8rem; }
-.dash-atajo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; min-height: 96px; padding: .8rem;
-  border: 0; border-radius: 14px; background: var(--gf-pink, #f192b9); color: var(--gf-dark, #2e2e2e); font-weight: 800; font-size: 1.1rem;
-  box-shadow: 0 2px 8px rgba(0,0,0,.08); transition: transform .12s, box-shadow .12s; }
-.dash-atajo i { font-size: 1.7rem; }
-.dash-atajo:hover, .dash-atajo:focus-visible { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.15); }
-.dash-clicable { cursor: pointer; transition: transform .12s, box-shadow .12s; }
-.dash-clicable:hover, .dash-clicable:focus-visible { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(0,0,0,.18); }
-@media (prefers-reduced-motion: reduce) { .dash-atajo, .dash-clicable { transition: none; } }
+/* Panel de Control (Dashboard.jsx): las tarjetas llevan a su módulo */
+.dash-clicable { cursor: pointer; }

@@ -83,11 +83,7 @@ export default function Dashboard({ sesion, ir }) {
   const [stats, setStats] = useState(null); // null = cargando
   const [actividades, setActividades] = useState(null);
   const [fallaActividad, setFallaActividad] = useState(false);
-  const [vencen, setVencen] = useState(null); // null = no se muestra (sin permiso o sin datos)
-  const [asistHoy, setAsistHoy] = useState(null);
   const puede = (modulo) => sesion.opciones === null || sesion.opciones.includes(modulo);
-  const verReportes = puede('reportes');
-  const verAsistencias = puede('asistencias');
 
   const cargarStats = useCallback(async () => {
     try {
@@ -100,28 +96,16 @@ export default function Dashboard({ sesion, ir }) {
     try { setActividades(await api('/api/bitacora/reciente')); setFallaActividad(false); } catch (e) { console.error(e); setFallaActividad(true); }
   }, []);
 
-  // Tarjetas extra: solo si el perfil tiene el módulo; si el servidor responde 403 u otro error, simplemente no se muestran
-  const cargarExtras = useCallback(async () => {
-    if (verReportes) {
-      try { const d = await api('/api/reportes/por-vencer?dias=7'); setVencen(Array.isArray(d.filas) ? d.filas.length : null); } catch (e) { setVencen(null); }
-    }
-    if (verAsistencias) {
-      try {
-        const d = await api('/api/asistencias/hoy');
-        setAsistHoy(Array.isArray(d) ? d.filter(a => a.estado === 'Ingreso Exitoso').length : null);
-      } catch (e) { setAsistHoy(null); }
-    }
-  }, [verReportes, verAsistencias]);
 
-  useEffect(() => { cargarStats(); cargarBitacora(); cargarExtras(); }, [cargarStats, cargarBitacora, cargarExtras]);
-  useTiempoReal(['cuentas', 'productos', 'aforo'], () => { cargarStats(); cargarBitacora(); cargarExtras(); });
+  useEffect(() => { cargarStats(); cargarBitacora(); }, [cargarStats, cargarBitacora]);
+  useTiempoReal(['cuentas', 'productos'], () => { cargarStats(); cargarBitacora(); });
 
   // Tarjeta clicable: lleva al módulo (si el perfil no lo tiene, no se ve como botón)
   const tarjeta = (color, modulo, id, valor, texto, icono) => {
     const entra = puede(modulo);
     const abrir = () => ir(`/${modulo}`);
     return (
-      <div className="col-6 col-lg-3">
+      <div className="col-md-3">
         <div className={`card-box ${color} mb-3 card-enlace${entra ? ' dash-clicable' : ''}`}
           {...(entra ? { onClick: abrir, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } }, role: 'link', tabIndex: 0, title: `Ir a ${texto}` } : {})}>
           <h3 id={id}>{valor}</h3><p>{texto}</p><i className={`fas ${icono}`}></i>
@@ -129,34 +113,15 @@ export default function Dashboard({ sesion, ir }) {
       </div>
     );
   };
-  const ATAJOS = [
-    { modulo: 'pagos', ruta: '/pagos', texto: 'Cobrar', icono: 'fa-cash-register' },
-    { modulo: 'inscripcion', ruta: '/inscripcion', texto: 'Inscribir', icono: 'fa-user-plus' },
-    { modulo: 'asistencias', ruta: '/asistencias', texto: 'Marcar asistencia', icono: 'fa-clipboard-check' },
-    { modulo: 'caja', ruta: '/caja', texto: 'Cerrar caja', icono: 'fa-lock' }
-  ].filter(a => puede(a.modulo));
 
   return (
     <Pagina titulo="Panel de Control" icono="fa-home" sesion={sesion} ir={ir} ayuda="El resumen del día. Toca una tarjeta para ir a ese módulo.">
-      {/* Atajos a lo que más se hace en recepción */}
-      {ATAJOS.length ? (
-        <div className="dash-atajos mb-4" id="dash-atajos">
-          {ATAJOS.map(a => (
-            <button key={a.ruta} type="button" className="dash-atajo" onClick={() => ir(a.ruta)}>
-              <i className={`fas ${a.icono}`}></i><span>{a.texto}</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
-
       {/* Tarjetas de estadísticas */}
       <div className="row">
         {tarjeta('bg-color-1', 'usuarios', 'stat-usuarios', stats ? stats.usuariosActivos : '--', 'Usuarios Activos', 'fa-user-check')}
         {tarjeta('bg-color-2', 'pagos', 'stat-ingresos', stats ? 'S/. ' + Number(stats.ingresosHoy).toFixed(2) : '--', 'Ingresos Hoy', 'fa-chart-line')}
         {tarjeta('bg-color-3', 'clientes', 'stat-clientes', stats ? stats.clientesActivos : '--', 'Clientes Activos', 'fa-users')}
         {tarjeta('bg-color-4', 'productos', 'stat-productos', stats ? stats.productosBajos : '--', 'Productos Bajos', 'fa-exclamation-triangle')}
-        {verReportes && vencen !== null ? tarjeta('bg-color-2', 'reportes', 'stat-vencen', vencen, 'Vencen esta semana', 'fa-hourglass-half') : null}
-        {verAsistencias && asistHoy !== null ? tarjeta('bg-color-1', 'asistencias', 'stat-asistencias', asistHoy, 'Asistencias hoy', 'fa-clipboard-check') : null}
       </div>
 
       {/* Gráficos */}
