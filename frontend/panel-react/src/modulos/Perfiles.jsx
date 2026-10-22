@@ -123,18 +123,17 @@ export default function Perfiles({ sesion, ir }) {
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0">
             <thead className="table-active">
-              <tr><th className={OCULTA}>ID</th><th>Perfil</th><th className={OCULTA}>Descripción</th><th>Módulos a los que entra</th><th className="text-end">Acciones</th></tr>
+              <tr><th>Perfil</th><th className={OCULTA}>Descripción</th><th>Módulos a los que entra</th><th className="text-end">Acciones</th></tr>
             </thead>
             <tbody id="tabla-perfiles">
-              {perfiles === null ? <tr><td colSpan={5} className="text-center">Cargando perfiles...</td></tr>
-                : !perfiles.length ? <FilaVacia columnas={5} icono="fa-id-badge" texto="Aún no hay perfiles" accion={{ texto: 'Crear el primer perfil', icono: 'fa-plus', onClick: () => setEditando({ ...VACIO }) }} />
-                  : !filtrados.length ? <FilaVacia columnas={5} icono="fa-search" texto="Ningún perfil coincide con tu búsqueda" />
+              {perfiles === null ? <tr><td colSpan={4} className="text-center">Cargando perfiles...</td></tr>
+                : !perfiles.length ? <FilaVacia columnas={4} icono="fa-id-badge" texto="Aún no hay perfiles" accion={{ texto: 'Crear el primer perfil', icono: 'fa-plus', onClick: () => setEditando({ ...VACIO }) }} />
+                  : !filtrados.length ? <FilaVacia columnas={4} icono="fa-search" texto="Ningún perfil coincide con tu búsqueda" />
                     : filtrados.map(item => {
                       const mods = item.opciones || [];
                       const resto = mods.slice(VISIBLES);
                       return (
                         <tr key={item.id}>
-                          <td className={OCULTA}>{item.id}</td>
                           <td>{item.nombre}</td>
                           <td className={OCULTA}>{item.descripcion || '-'}</td>
                           <td>
