@@ -1,0 +1,55 @@
+/* Cierre de caja (Caja.jsx): pasos guiados, contador de billetes y resultado con color */
+.caja-estado { display: inline-flex; align-items: center; padding: .35rem .8rem; border-radius: 999px; font-weight: 700; font-size: .9rem; }
+.caja-estado.abierta { background: #e7f6ec; color: #1e7a46; }
+.caja-estado.cerrada { background: #eef0f3; color: #495057; }
+.caja-estado.falta { background: #fdecec; color: #a12a2a; }
+
+.caja-paso-titulo { display: flex; align-items: center; gap: .6rem; font-weight: 800; font-size: 1.05rem; margin-bottom: .9rem; }
+.caja-paso-titulo span { width: 30px; height: 30px; border-radius: 50%; background: var(--gf-pink, #f192b9); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; font-size: .95rem; flex-shrink: 0; }
+
+.caja-metodo { padding: .45rem 0; border-bottom: 1px solid rgba(0,0,0,.06); }
+.caja-metodo.efectivo { font-weight: 600; }
+.caja-barra { height: 6px; background: rgba(0,0,0,.06); border-radius: 3px; margin-top: .3rem; overflow: hidden; }
+.caja-barra > div { height: 100%; background: var(--gf-pink, #f192b9); border-radius: 3px; }
+.caja-metodo.efectivo .caja-barra > div { background: #198754; }
+
+.caja-esperado { background: #e7f6ec; color: #1e7a46; border-radius: 12px; padding: .6rem .9rem; margin-bottom: .8rem; font-size: 1rem; }
+.caja-esperado strong { font-size: 1.35rem; margin-left: .25rem; }
+
+.caja-denominacion { display: grid; grid-template-columns: 72px auto minmax(52px, 70px) 1fr; align-items: center; gap: .4rem; margin-bottom: .35rem; }
+.caja-billete { white-space: nowrap; font-weight: 700; font-size: .85rem; padding: .2rem .5rem; border-radius: 6px; text-align: center; }
+.caja-billete.billete { background: #e9f3ec; color: #1e5f3a; border: 1px solid #b9dcc6; }
+.caja-billete.moneda { background: #fff6e0; color: #8a6200; border: 1px solid #f0d58c; border-radius: 999px; }
+.caja-denominacion input { text-align: center; }
+.caja-subtotal { white-space: nowrap; text-align: right; font-size: .85rem; color: #6c757d; }
+.caja-total-contado { margin-top: .6rem; padding-top: .6rem; border-top: 1px dashed rgba(0,0,0,.15); font-size: 1rem; }
+.caja-total-contado strong { font-size: 1.2rem; }
+
+.caja-resultado { display: flex; align-items: center; justify-content: center; gap: .6rem; text-align: center; min-height: 92px;
+  border-radius: 14px; padding: .8rem; margin-bottom: .9rem; font-weight: 800; font-size: 1.3rem; }
+.caja-resultado i { font-size: 1.7rem; }
+.caja-resultado.vacio { background: rgba(0,0,0,.04); color: #6c757d; font-weight: 600; font-size: .95rem; }
+.caja-resultado.cuadra { background: #e7f6ec; color: #1e7a46; }
+.caja-resultado.sobra { background: #fff4d6; color: #9a6b00; }
+.caja-resultado.falta { background: #fdecec; color: #a12a2a; }
+
+.caja-cerrada.cuadra { border-left: 6px solid #198754; }
+.caja-cerrada.sobra { border-left: 6px solid #ffc107; }
+.caja-cerrada.falta { border-left: 6px solid #dc3545; }
+.caja-cifras { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+.caja-cifras small { display: block; color: #6c757d; font-size: .75rem; }
+.caja-cifras strong { font-size: 1.15rem; }
+
+.caja-detalle summary { cursor: pointer; }
+.caja-fila { cursor: pointer; }
+.caja-etiqueta { font-size: .8rem; font-weight: 700; padding: .15rem .55rem; border-radius: 999px; white-space: nowrap; }
+.caja-etiqueta.cuadra { background: #e7f6ec; color: #1e7a46; }
+.caja-etiqueta.sobra { background: #fff4d6; color: #9a6b00; }
+.caja-etiqueta.falta { background: #fdecec; color: #a12a2a; }
+
+.dark-theme .caja-esperado, .dark-theme .caja-resultado.cuadra, .dark-theme .caja-estado.abierta { background: #12301f; color: #7fdca2; }
+.dark-theme .caja-resultado.sobra { background: #3a2f0e; color: #ffd36b; }
+.dark-theme .caja-resultado.falta { background: #3a1616; color: #ff8a8a; }
+.dark-theme .caja-billete.billete { background: #12301f; color: #9fe0b8; border-color: #2f5c41; }
+.dark-theme .caja-billete.moneda { background: #3a2f0e; color: #ffd36b; border-color: #6b5520; }
