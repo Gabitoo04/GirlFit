@@ -516,6 +516,7 @@ CREATE TABLE `patrones_faciales` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `cliente_id` int(11) NOT NULL,
   `modelo` varchar(50) NOT NULL DEFAULT 'faceapi_128',
+  `origen` varchar(10) NOT NULL DEFAULT 'registro',
   `descriptor_json` text NOT NULL,
   `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),

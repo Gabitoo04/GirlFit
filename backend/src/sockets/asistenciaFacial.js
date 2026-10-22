@@ -8,6 +8,7 @@
 // del anterior, así nunca se acumula retraso aunque lleguen 5-6 personas a la vez.
 const { CONFIG, obtenerMotor, decodificarJPEG } = require('../services/facial');
 const galeria = require('../services/facial/galeria');
+const aprendizaje = require('../services/facial/aprendizaje');
 const asistenciaService = require('../services/asistenciaService');
 const { obtenerRutasPerfil } = require('../middlewares/authMiddleware');
 
@@ -28,8 +29,9 @@ async function identificarRostro(descriptor) {
   const mejor = await galeria.identificar(descriptor);
   if (!mejor || mejor.similitud < CONFIG.umbral) return mejor;
   const segunda = await galeria.identificar(descriptor, mejor.cliente_id);
-  if (segunda && mejor.similitud - segunda.similitud < MARGEN) return { ...mejor, similitud: 0 }; // dudoso: se vuelve a intentar
-  return mejor;
+  const margen = segunda ? mejor.similitud - segunda.similitud : 1;
+  if (margen < MARGEN) return { ...mejor, similitud: 0 }; // dudoso: se vuelve a intentar
+  return { ...mejor, margen };
 }
 
 function iou(a, b) {
@@ -141,6 +143,10 @@ async function procesarCuadro(socket, seguidor, jpeg) {
       const resultado = await identificarRostro(descriptores[i]);
       const { confirmado } = registrarVoto(t, resultado);
       if (confirmado) registrarAsistencia(socket, t.cliente, { jpeg, caja: t.box }); // no se espera: no frena el video
+      // Ya confirmada y este cuadro coincide con mucha seguridad: la cámara aprende su rostro (máx. 1 vez al día)
+      if (t.estado === 'reconocido' && resultado && resultado.cliente_id === t.cliente.cliente_id) {
+        aprendizaje.aprender(resultado.cliente_id, descriptores[i], resultado);
+      }
     }
   }
 
