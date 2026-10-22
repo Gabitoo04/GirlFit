@@ -307,10 +307,10 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       await page.waitForSelector('.gf-usuario .gf-avatar span'); // sin foto: iniciales
       await page.waitForSelector('.gf-notif-btn'); // la campana se agrega al lado y mueve el avatar: esperar a que esté
       assert.equal(await page.$('.sidebar .cerrar-sesion'), null, 'Cerrar sesión ya no está en el menú lateral');
-      await page.click('.gf-usuario-btn');
+      await page.$eval('.gf-usuario-btn', b => b.click()); // clic directo: no depende de que el avatar haya dejado de moverse
       await page.waitForSelector('.gf-usuario-menu:not([hidden])');
       await page.click('[data-gf-usuario="perfil"]');
-      await nav.esperarTitulo(page, /Mi perfil/);
+      await nav.esperarTitulo(page, /Mi perfil/, 30000); // el panel antiguo descarga SweetAlert del CDN al abrirla
       await page.waitForSelector('#mp-archivo');
       await (await page.$('#mp-archivo')).uploadFile(archivo);
       await page.waitForSelector('.mp-foto img', { timeout: 15000 });
@@ -323,7 +323,7 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       const [[yo]] = await e.ctx.pool.query('SELECT id FROM usuarios WHERE correo = ?', [require('../helpers/entorno').CREDENCIALES.recepcion.correo]);
       await e.ctx.pool.query('DELETE FROM asistencias_personal WHERE usuario_id = ?', [yo.id]);
       await e.ctx.pool.query('INSERT INTO asistencias_personal (usuario_id, entrada) VALUES (?, GREATEST(CURDATE(), NOW() - INTERVAL 2 HOUR))', [yo.id]);
-      await page.click('.gf-usuario-btn');
+      await page.$eval('.gf-usuario-btn', b => b.click());
       await page.waitForSelector('[data-gf-usuario="turno"]:not([hidden])');
       assert.match(await page.$eval('.gf-usuario-turno', el => el.innerText), /En turno desde las/);
       await page.click('[data-gf-usuario="salir"]');
