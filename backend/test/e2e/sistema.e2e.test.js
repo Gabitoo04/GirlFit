@@ -309,7 +309,7 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       assert.equal(await page.$('.sidebar .cerrar-sesion'), null, 'Cerrar sesión ya no está en el menú lateral');
       await page.$eval('.gf-usuario-btn', b => b.click()); // clic directo: no depende de que el avatar haya dejado de moverse
       await page.waitForSelector('.gf-usuario-menu:not([hidden])');
-      await page.click('[data-gf-usuario="perfil"]');
+      await page.$eval('[data-gf-usuario="perfil"]', b => b.click());
       await nav.esperarTitulo(page, /Mi perfil/, 30000); // el panel antiguo descarga SweetAlert del CDN al abrirla
       await page.waitForSelector('#mp-archivo');
       await (await page.$('#mp-archivo')).uploadFile(archivo);
@@ -326,7 +326,7 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       await page.$eval('.gf-usuario-btn', b => b.click());
       await page.waitForSelector('[data-gf-usuario="turno"]:not([hidden])');
       assert.match(await page.$eval('.gf-usuario-turno', el => el.innerText), /En turno desde las/);
-      await page.click('[data-gf-usuario="salir"]');
+      await page.$eval('[data-gf-usuario="salir"]', b => b.click());
       await nav.esperarTitulo(page, /Terminas tu turno/);
       await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.click('.swal2-confirm')]);
       assert.match(page.url(), /login/);
