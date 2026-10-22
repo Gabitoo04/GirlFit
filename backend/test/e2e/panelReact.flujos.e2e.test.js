@@ -621,6 +621,44 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     } finally { await page.cerrar(); }
   });
 
+  it('Cierre de Caja: se cuenta con billetes y monedas, se ve si cuadra y se cierra', async () => {
+    const page = await nav.pagina(e);
+    const c = await e.ctx.crearClienta();
+    const [[u]] = await e.ctx.pool.query('SELECT id FROM usuarios WHERE correo = ?', [CREDENCIALES.admin.correo]);
+    try {
+      await e.ctx.pool.query('DELETE FROM cierres_caja WHERE fecha = CURDATE()');
+      await entrar(page);
+      await ir(page, 'caja', '#caja_kpis');
+      const esperado = await page.$eval('.caja-esperado strong', x => Number(x.innerText.replace(/[^\d.]/g, '')));
+      // Se agrega un cobro en efectivo de S/ 200 y la pantalla se actualiza sola (tiempo real)
+      await e.ctx.pool.query("INSERT INTO pagos (cliente_id, concepto, monto, metodo_pago, canal, estado, fecha_pago, registrado_por) VALUES (?, 'Renovación', 200, 'Efectivo', 'Presencial', 'Pagado', NOW(), ?)", [c.id, u.id]);
+      await page.reload({ waitUntil: 'networkidle2' });
+      await page.waitForSelector('.caja-esperado strong');
+      const ahora = await page.$eval('.caja-esperado strong', x => Number(x.innerText.replace(/[^\d.]/g, '')));
+      assert.ok(ahora >= esperado + 200 - 0.001, `el efectivo esperado sube (antes ${esperado}, ahora ${ahora})`);
+      // Sin contar, no se puede cerrar
+      assert.equal(await page.$eval('#btn-cerrar-caja', b => b.disabled), true);
+      // Contar un billete de S/ 10 de menos: "Faltan" en rojo
+      await page.type('.caja-denominacion input', '0');
+      await clicTexto(page, '.panel-modulo button', 'Escribir el total');
+      await page.type('#caja_declarado', (ahora - 10).toFixed(2));
+      await page.waitForSelector('.caja-resultado.falta');
+      assert.match(await page.$eval('#caja_diferencia', x => x.innerText), /Faltan S\/ 10\.00/);
+      // Escribir el total exacto: "Cuadra exacto" en verde
+      await clicTexto(page, '.panel-modulo button', 'Escribir el total');
+      await page.evaluate(() => { const i = document.getElementById('caja_declarado'); i.focus(); i.select(); });
+      await page.keyboard.press('Backspace');
+      await page.type('#caja_declarado', ahora.toFixed(2));
+      await page.waitForSelector('.caja-resultado.cuadra');
+      await page.click('#btn-cerrar-caja');
+      await page.waitForSelector('.swal2-confirm');
+      await page.click('.swal2-confirm');
+      await page.waitForFunction(() => /Caja cerrada/.test(document.getElementById('caja_estado').innerText), { timeout: 10000 });
+      assert.match(await page.$eval('.caja-cerrada', x => x.innerText), /Cuadra exacto/);
+      assert.deepEqual(page.erroresJS, []);
+    } finally { await page.cerrar(); }
+  });
+
   it('Reportes: muestra sus tarjetas y el gráfico', async () => {
     const page = await nav.pagina(e);
     try {
