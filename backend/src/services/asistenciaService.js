@@ -8,8 +8,9 @@ class AsistenciaService {
   async registrarIngreso(cliente_id, metodo, { foto = null } = {}) {
     if (!METODOS.includes(metodo)) metodo = 'Manual';
     try {
-      // 0. Una asistencia por día: si ya ingresó hoy, no se registra otra. Si la cámara la vuelve a ver mientras sigue
-      //    dentro (antes de su salida automática) y ya pasó el límite de permanencia, se le avisa (una vez).
+      // 0. Una asistencia por día: si ya ingresó hoy, no se registra otra. Si la cámara la vuelve a ver y ya pasó el
+      //    límite de permanencia (2 h 30 min), se le avisa por correo (una vez), también si ya tiene su salida
+      //    automática: que la cámara la vea quiere decir que sigue en el gimnasio.
       const [ingresosHoy] = await pool.execute(`
         SELECT id, DATE_FORMAT(fecha_hora, '%H:%i') AS hora, salida_en FROM asistencias
         WHERE cliente_id = ?
@@ -20,7 +21,7 @@ class AsistenciaService {
       `, [cliente_id]);
       if (ingresosHoy.length) {
         const ingreso = ingresosHoy[0];
-        if (metodo === 'Facial' && !ingreso.salida_en) {
+        if (metodo === 'Facial') {
           const permanencia = require('./permanenciaService');
           const alerta = permanencia.revisar(ingreso.id, cliente_id, { foto });
           if (process.env.CORREO_SIMULADO === '1') await alerta; // pruebas: se espera para poder revisar el correo

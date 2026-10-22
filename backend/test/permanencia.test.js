@@ -92,12 +92,16 @@ describe('Alerta de permanencia', () => {
     assert.equal(correosA(c.correo).length, 0);
   });
 
-  it('si ya salió (salida registrada), no hay alerta ni otra asistencia el mismo día', async () => {
-    const c = await clientaDentro(LIMITE_MINUTOS + 10, { salida: true });
+  it('con la salida automática ya marcada (pasó las 3 h), si la cámara la ve igual se le avisa, sin otra asistencia', async (t) => {
+    const [[{ m }]] = await ctx.pool.query('SELECT TIMESTAMPDIFF(MINUTE, CURDATE(), NOW()) AS m');
+    if (m < 210) return t.skip('muy cerca de la medianoche: el ingreso de prueba caería en el día anterior');
+    const c = await clientaDentro(200, { salida: true });
     const r = await asistencia().registrarIngreso(c.id, 'Facial');
     assert.equal(r.estado, 'Duplicado');
     assert.match(r.notas, /una asistencia por día/);
-    assert.equal(correosA(c.correo).length, 0);
+    assert.equal(correosA(c.correo).length, 1, 'le llega la alerta de permanencia');
+    const [filas] = await ctx.pool.query("SELECT id FROM asistencias WHERE cliente_id = ? AND estado = 'Ingreso Exitoso'", [c.id]);
+    assert.equal(filas.length, 1);
   });
 
   it('sin correo propio, se marca igual y recepción ve que debe avisarle', async () => {

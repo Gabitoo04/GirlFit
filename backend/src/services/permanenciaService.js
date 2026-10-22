@@ -19,14 +19,16 @@ function textoLimite(min = LIMITE_MINUTOS) {
   return `${h} h ${m} min`;
 }
 
-// Se llama cuando la cámara reconoce a una clienta que ya está dentro. Devuelve true si envió la alerta.
+// Se llama cuando la cámara vuelve a reconocer a una clienta que ya ingresó hoy (una asistencia por día). Si la ve,
+// sigue en el gimnasio aunque ya tenga su salida automática de las 3 horas: también se le avisa.
+// Devuelve true si envió la alerta.
 // Nunca lanza error: no debe frenar la cámara.
 async function revisar(asistenciaId, clienteId, { foto = null } = {}) {
   try {
     // Marca primero (solo si pasó el límite y aún no se avisó): dos cámaras a la vez no envían dos correos
     const [r] = await pool.query(
       `UPDATE asistencias SET alerta_permanencia_en = NOW()
-       WHERE id = ? AND alerta_permanencia_en IS NULL AND salida_en IS NULL
+       WHERE id = ? AND alerta_permanencia_en IS NULL
          AND fecha_hora <= NOW() - INTERVAL ? MINUTE`, [asistenciaId, LIMITE_MINUTOS]);
     if (!r.affectedRows) return false;
 
