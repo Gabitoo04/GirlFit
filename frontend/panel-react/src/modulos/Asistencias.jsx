@@ -7,7 +7,7 @@
 //   - Tiempo real: si cambian asistencias o el aforo, la tabla se actualiza sola.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
-import { Estado, FilaVacia } from '../componentes/Ui.jsx';
+import { Buscador, Estado, FilaVacia } from '../componentes/Ui.jsx';
 import { api, fecha as fechaCorta } from '../nucleo/api';
 import { Swal } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -79,6 +79,7 @@ export default function Asistencias({ sesion, ir }) {
   const [asistencias, setAsistencias] = useState(null);
   const [falla, setFalla] = useState('');
   const [clienteId, setClienteId] = useState('');
+  const [busqueda, setBusqueda] = useState('');
   const [membresias, setMembresias] = useState(null); // null = cargando, 'sin' = no se pudo leer (sin permiso o sin conexión)
 
   const cargarClientes = useCallback(async () => {
@@ -115,6 +116,7 @@ export default function Asistencias({ sesion, ir }) {
       await api('/api/asistencias/registrar', { metodo: 'POST', cuerpo: { cliente_id: clienteId, metodo: 'Manual' } });
       Swal.fire('Éxito', 'Asistencia registrada correctamente', 'success');
       setClienteId('');
+      setBusqueda('');
       cargarHoy();
     } catch (e) {
       if (e.estado) Swal.fire('Denegado', e.message || 'Error al registrar asistencia', 'error');
@@ -157,6 +159,18 @@ export default function Asistencias({ sesion, ir }) {
   }
 
   const activos = Array.isArray(clientes) ? clientes.filter(c => c.estado === 'Activo') : [];
+  // Búsqueda rápida por nombre, DNI o correo (sin importar tildes ni mayúsculas)
+  const plano = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const filtro = plano(busqueda.trim());
+  const visibles = filtro ? activos.filter(c => plano(`${c.nombre} ${c.documento} ${c.correo}`).includes(filtro)) : activos;
+  function buscar(texto) {
+    setBusqueda(texto);
+    const f = plano(texto.trim());
+    if (!f) return;
+    const encontradas = activos.filter(c => plano(`${c.nombre} ${c.documento} ${c.correo}`).includes(f));
+    if (encontradas.length === 1) setClienteId(String(encontradas[0].id)); // una sola coincidencia: queda elegida
+    else if (!encontradas.some(c => String(c.id) === String(clienteId))) setClienteId('');
+  }
   const textoPlaceholder = clientes === null ? 'Cargando clientes...'
     : clientes === 'error' ? 'Error al cargar clientes'
       : clientes === 'conexion' ? 'Error de conexión'
@@ -174,11 +188,17 @@ export default function Asistencias({ sesion, ir }) {
         <div className="card-body">
           <h5 className="card-title fw-bold mb-3">Registrar Ingreso (Manual)</h5>
           <form id="formAsistencia" className="row g-3 align-items-end" onSubmit={marcar}>
-            <div className="col-12">
-              <label htmlFor="asistencia_cliente" className="form-label">Buscar y seleccionar cliente</label>
-              <select className="form-select form-select-lg" id="asistencia_cliente" required value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
-                <option value="" disabled>{textoPlaceholder}</option>
-                {activos.map(c => <option key={c.id} value={c.id}>{c.nombre} {c.correo ? `(${c.correo})` : ''}</option>)}
+            <div className="col-md-5">
+              <label htmlFor="asistencia_buscar" className="form-label">Buscar cliente</label>
+              <Buscador id="asistencia_buscar" valor={busqueda} alCambiar={buscar} placeholder="Nombre, DNI o correo" ancho="100%" />
+            </div>
+            <div className="col-md-7">
+              <label htmlFor="asistencia_cliente" className="form-label">
+                Seleccionar cliente{filtro ? <span className="text-muted small ms-2">{visibles.length === 1 ? '1 coincidencia' : `${visibles.length} coincidencias`}</span> : null}
+              </label>
+              <select className="form-select" id="asistencia_cliente" required value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
+                <option value="" disabled>{filtro && !visibles.length ? 'Nadie coincide con la búsqueda' : textoPlaceholder}</option>
+                {visibles.map(c => <option key={c.id} value={c.id}>{c.nombre}{c.documento ? ` · DNI ${c.documento}` : ''}</option>)}
               </select>
             </div>
             {estadoClienta ? (
@@ -210,18 +230,17 @@ export default function Asistencias({ sesion, ir }) {
         <div className="table-responsive">
           <table className="table table-hover align-middle">
             <thead className="table-active">
-              <tr><th className="d-none d-md-table-cell">ID</th><th>Cliente</th><th>Método</th><th>Estado</th><th>Fecha y Hora</th><th className="d-none d-md-table-cell">Notas</th></tr>
+              <tr><th>Cliente</th><th>Método</th><th>Estado</th><th>Fecha y Hora</th><th className="d-none d-md-table-cell">Notas</th></tr>
             </thead>
             <tbody id="tabla-asistencias">
-              {falla ? <tr><td colSpan={6} className="text-center text-danger">Error: {falla}</td></tr>
-                : asistencias === null ? <tr><td colSpan={6} className="text-center">Cargando asistencias...</td></tr>
-                  : !asistencias.length ? <FilaVacia columnas={6} icono="fa-user-clock" texto="Todavía no ha entrado nadie hoy" detalle="Cuando marques una asistencia, aparecerá aquí." />
+              {falla ? <tr><td colSpan={5} className="text-center text-danger">Error: {falla}</td></tr>
+                : asistencias === null ? <tr><td colSpan={5} className="text-center">Cargando asistencias...</td></tr>
+                  : !asistencias.length ? <FilaVacia columnas={5} icono="fa-user-clock" texto="Todavía no ha entrado nadie hoy" detalle="Cuando marques una asistencia, aparecerá aquí." />
                     : asistencias.map(a => {
                       const metodo = METODOS[a.metodo];
                       const entro = a.estado === 'Ingreso Exitoso';
                       return (
                         <tr key={a.id} className="align-middle">
-                          <td className="d-none d-md-table-cell">{a.id || '-'}</td>
                           <td className="fw-semibold">{a.Cliente ? a.Cliente.nombre : (a.nombre || a.cliente || a.nombre_cliente || '-')}</td>
                           <td>{metodo ? <span className="text-nowrap"><i className={`fas ${metodo.icono} me-1 text-muted`}></i>{metodo.texto}</span> : <span className="text-muted">No indicado</span>}</td>
                           <td>{entro && Number(a.fuera_horario) ? <Estado tipo="aviso" icono="fa-hourglass-end">Fuera de horario</Estado>

@@ -581,7 +581,10 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await ir(page, 'asistencias', '#tabla-asistencias');
       await page.waitForFunction((n) => [...document.querySelectorAll('#asistencia_cliente option')].some(o => o.textContent.includes(n)), { timeout: 10000 }, nombre);
       const valor = await page.evaluate((n) => [...document.querySelectorAll('#asistencia_cliente option')].find(o => o.textContent.includes(n)).value, nombre);
-      await page.select('#asistencia_cliente', valor);
+      // Buscar por DNI: con una sola coincidencia queda elegida sola
+      await page.type('#asistencia_buscar', clienta.dni);
+      await page.waitForFunction((v) => document.querySelector('#asistencia_cliente').value === v, { timeout: 5000 }, valor);
+      assert.equal(await page.$$eval('#asistencia_cliente option:not([disabled])', l => l.length), 1, 'solo se lista la que coincide');
       await page.click('#formAsistencia button[type=submit]');
       await nav.esperarTitulo(page, /Éxito/);
       await page.click('.swal2-confirm');
