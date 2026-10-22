@@ -61,6 +61,7 @@ describe('Alerta de permanencia', () => {
     const jpeg = await sharp({ create: { width: 640, height: 480, channels: 3, background: '#d6578f' } }).jpeg().toBuffer();
     const r = await asistencia().registrarIngreso(c.id, 'Facial', { foto: { jpeg, caja: [200, 120, 360, 300] } });
     assert.equal(r.estado, 'Duplicado');
+    assert.equal(r.fueraHorario, true, 'en la pantalla de la cámara sale "Fuera de horario"');
     const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) AS n FROM asistencias WHERE cliente_id = ?', [c.id]);
     assert.equal(n, 1, 'sigue habiendo una sola asistencia');
 
@@ -83,7 +84,9 @@ describe('Alerta de permanencia', () => {
 
   it('antes del límite, solo se ignora (ni correo ni aviso)', async () => {
     const c = await clientaDentro(40);
-    assert.equal((await asistencia().registrarIngreso(c.id, 'Facial')).estado, 'Duplicado');
+    const r = await asistencia().registrarIngreso(c.id, 'Facial');
+    assert.equal(r.estado, 'Duplicado');
+    assert.ok(!r.fueraHorario, 'sale "Ya se registró hoy"');
     assert.equal(correosA(c.correo).length, 0);
     assert.equal(await alertaDe(c.asistencia), null);
   });

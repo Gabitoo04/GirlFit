@@ -21,7 +21,16 @@ const COOLDOWN_REGISTRO_MS = 5 * 60 * 1000;
 const ultimoRegistro = new Map(); // cliente_id -> timestamp
 
 // Solo clientas: el personal marca su turno a mano (menú de su foto -> Iniciar mi turno)
-const identificarRostro = (descriptor) => galeria.identificar(descriptor);
+// Precisión extra: si el rostro se parece casi igual a otra clienta (diferencia menor a MARGEN), no se reconoce a
+// ninguna; así dos personas parecidas no se confunden. Con los rostros registrados, personas distintas no pasan de 0.38.
+const MARGEN = 0.08;
+async function identificarRostro(descriptor) {
+  const mejor = await galeria.identificar(descriptor);
+  if (!mejor || mejor.similitud < CONFIG.umbral) return mejor;
+  const segunda = await galeria.identificar(descriptor, mejor.cliente_id);
+  if (segunda && mejor.similitud - segunda.similitud < MARGEN) return { ...mejor, similitud: 0 }; // dudoso: se vuelve a intentar
+  return mejor;
+}
 
 function iou(a, b) {
   const x1 = Math.max(a[0], b[0]), y1 = Math.max(a[1], b[1]);
@@ -107,7 +116,7 @@ async function registrarAsistencia(socket, cliente, foto) {
   try {
     const r = await asistenciaService.registrarIngreso(cliente.cliente_id, 'Facial', { foto });
     if (r.estado === 'Aprobado') socket.emit('asistencia', { ...evento, resultado: 'exito', mensaje: r.notas });
-    else if (r.estado === 'Duplicado') socket.emit('asistencia', { ...evento, resultado: 'ya_registrada', mensaje: r.notas });
+    else if (r.estado === 'Duplicado') socket.emit('asistencia', { ...evento, resultado: r.fueraHorario ? 'fuera_horario' : 'ya_registrada', mensaje: r.notas });
     else socket.emit('asistencia', { ...evento, resultado: 'denegado', mensaje: r.notas });
   } catch (e) {
     console.error('[asistenciaFacial] Error registrando asistencia:', e);

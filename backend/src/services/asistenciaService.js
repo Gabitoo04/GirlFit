@@ -12,7 +12,7 @@ class AsistenciaService {
       //    límite de permanencia (3 horas), se le avisa por correo (una vez), también si ya tiene su salida
       //    automática: que la cámara la vea quiere decir que sigue en el gimnasio.
       const [ingresosHoy] = await pool.execute(`
-        SELECT id, DATE_FORMAT(fecha_hora, '%H:%i') AS hora, salida_en FROM asistencias
+        SELECT id, DATE_FORMAT(fecha_hora, '%H:%i') AS hora, salida_en, TIMESTAMPDIFF(MINUTE, fecha_hora, NOW()) AS minutos FROM asistencias
         WHERE cliente_id = ?
         AND DATE(fecha_hora) = CURDATE()
         AND estado = 'Ingreso Exitoso'
@@ -25,6 +25,10 @@ class AsistenciaService {
           const permanencia = require('./permanenciaService');
           const alerta = permanencia.revisar(ingreso.id, cliente_id, { foto });
           if (process.env.CORREO_SIMULADO === '1') await alerta; // pruebas: se espera para poder revisar el correo
+          // La cámara la ve pasado el límite: en pantalla sale "Fuera de horario" en vez de "Ya se registró hoy"
+          if (ingreso.minutos >= permanencia.LIMITE_MINUTOS) {
+            return { estado: 'Duplicado', fueraHorario: true, notas: `Ingresó a las ${ingreso.hora}: lleva más de ${permanencia.textoLimite()}.` };
+          }
         }
         return { estado: 'Duplicado', notas: `Ya registró su ingreso hoy a las ${ingreso.hora}. Solo se registra una asistencia por día.` };
       }

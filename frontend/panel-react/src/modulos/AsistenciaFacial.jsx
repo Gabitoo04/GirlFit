@@ -14,6 +14,7 @@ const COLORES = { reconocido: 'rgba(40, 167, 69, 0.95)', analizando: 'rgba(255, 
 const ESTILOS = {
   exito: { clase: 'text-success', icono: 'fa-check-circle', texto: () => 'INGRESO REGISTRADO' },
   ya_registrada: { clase: 'text-info', icono: 'fa-check-double', texto: () => 'YA SE REGISTRÓ HOY' },
+  fuera_horario: { clase: 'text-warning', icono: 'fa-hourglass-end', texto: () => 'FUERA DE HORARIO' },
   denegado: { clase: 'text-danger', icono: 'fa-times-circle', texto: () => 'DENEGADO' },
   error: { clase: 'text-danger', icono: 'fa-exclamation-triangle', texto: () => 'ERROR' }
 };
@@ -22,7 +23,7 @@ const esperar = (ms) => new Promise(r => setTimeout(r, ms));
 // Pitido corto sin archivos de audio
 let audioCtx = null;
 function sonar(resultado) {
-  if (resultado === 'ya_registrada') return;
+  if (resultado === 'ya_registrada' || resultado === 'fuera_horario') return;
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const osc = audioCtx.createOscillator();

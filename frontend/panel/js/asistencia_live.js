@@ -172,6 +172,7 @@ function agregarLog({ nombre, similitud, resultado, mensaje, hora, personal, tip
     const estilos = {
         exito: { clase: "text-success", icono: "fa-check-circle", texto: "INGRESO REGISTRADO" },
         ya_registrada: { clase: "text-info", icono: "fa-check-double", texto: personal ? (tipo === "turno_terminado" ? "PERSONAL · TURNO TERMINADO" : "PERSONAL · EN TURNO") : "YA REGISTRADA HOY" },
+        fuera_horario: { clase: "text-warning", icono: "fa-hourglass-end", texto: "FUERA DE HORARIO" },
         personal: { clase: "text-primary", icono: "fa-id-badge", texto: "PERSONAL · ENTRADA" },
         denegado: { clase: "text-danger", icono: "fa-times-circle", texto: "DENEGADO" },
         error: { clase: "text-danger", icono: "fa-exclamation-triangle", texto: "ERROR" }
@@ -200,7 +201,7 @@ function agregarLog({ nombre, similitud, resultado, mensaje, hora, personal, tip
 // Pitido corto sin archivos de audio (los <audio> que usaba la versión anterior no existían)
 let audioCtx = null;
 function sonar(resultado) {
-    if (resultado === "ya_registrada") return;
+    if (resultado === "ya_registrada" || resultado === "fuera_horario") return;
     try {
         audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
         const osc = audioCtx.createOscillator();
