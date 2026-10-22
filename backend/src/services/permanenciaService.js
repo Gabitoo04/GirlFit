@@ -3,7 +3,8 @@
 // =============================================
 // El límite es 3 horas (igual que la salida automática). Si la cámara vuelve a ver a una clienta que sigue dentro
 // pasado ese tiempo, NO se crea otra asistencia: queda "Fuera de horario", se le envía UN correo con la foto de
-// ese momento ("descansa un rato, vuelve mañana") y recepción ve un aviso en la campana. asistencias.alerta_permanencia_en
+// ese momento ("descansa un rato, vuelve mañana") y recepción ve un aviso en la campana. Si es menor y su apoderado
+// autorizó los avisos de ingreso, a él también le llega la foto ("sigue fuera de horario"), como en un colegio. asistencias.alerta_permanencia_en
 // evita repetirlo en la misma visita. La foto no se guarda: solo viaja en ese correo (igual que el aviso al apoderado).
 const { pool } = require('../config/db');
 const emailService = require('./emailService');
@@ -33,14 +34,15 @@ async function revisar(asistenciaId, clienteId, { foto = null } = {}) {
     if (!r.affectedRows) return false;
 
     const [[c]] = await pool.query(
-      `SELECT c.nombre, c.nombres, c.apellidos, c.correo, c.apoderado_correo, DATE_FORMAT(a.fecha_hora, '%H:%i') AS hora
+      `SELECT c.nombre, c.nombres, c.apellidos, c.correo, c.apoderado_correo, c.apoderado_nombre, c.aviso_ingreso_apoderado,
+              DATE_FORMAT(a.fecha_hora, '%H:%i') AS hora, DATE_FORMAT(NOW(), '%H:%i') AS ahora
        FROM asistencias a JOIN clientes c ON c.id = a.cliente_id WHERE a.id = ? AND c.id = ?`, [asistenciaId, clienteId]);
     if (!c) return false;
     const destino = c.correo || c.apoderado_correo; // una menor sin correo propio: le llega a su apoderado
+    const { recortarRostro } = require('./apoderadoService');
+    const imagen = destino && foto && foto.jpeg ? await recortarRostro(foto.jpeg, foto.caja).catch(() => null) : null;
     let enviado = false;
     if (destino) {
-      const { recortarRostro } = require('./apoderadoService');
-      const imagen = foto && foto.jpeg ? await recortarRostro(foto.jpeg, foto.caja).catch(() => null) : null;
       const nombre = escaparHtml((c.nombres || c.nombre || '').trim().split(/\s+/)[0] || '');
       enviado = await emailService.enviar({
         to: destino,
@@ -51,6 +53,21 @@ async function revisar(asistenciaId, clienteId, { foto = null } = {}) {
           emailService.detalle([['Ingreso de hoy', c.hora]]) +
           (imagen ? '<p style="text-align:center;"><img src="cid:foto-permanencia" alt="Foto de la cámara" width="240" style="width:240px; max-width:80%; border-radius:12px;"></p>' +
             '<p style="font-size:12px; color:#777; text-align:center;">Foto tomada por la cámara del gimnasio. GIRL FIT no la guarda: solo se envía en este correo.</p>' : '')),
+        attachments: imagen ? [{ filename: 'gimnasio.jpg', content: imagen, cid: 'foto-permanencia', contentType: 'image/jpeg' }] : []
+      });
+    }
+    // Apoderado que autorizó los avisos: también recibe la foto (si no se la enviamos ya arriba)
+    if (c.aviso_ingreso_apoderado && c.apoderado_correo && c.apoderado_correo !== destino) {
+      await emailService.enviar({
+        to: c.apoderado_correo,
+        subject: `${(c.nombres || c.nombre || '').trim().split(/\s+/)[0]} sigue en GIRL FIT fuera de horario`,
+        html: emailService.plantilla('Aviso fuera de horario',
+          `<p>Hola${c.apoderado_nombre ? ' ' + escaparHtml(c.apoderado_nombre.split(' ')[0]) : ''},</p>` +
+          `<p><strong>${escaparHtml(c.nombre)}</strong> sigue en el gimnasio fuera de horario: lleva más de ${textoLimite()} entrenando. Le pedimos que descanse y vuelva mañana.</p>` +
+          emailService.detalle([['Ingreso de hoy', c.hora], ['Vista por la cámara', c.ahora]]) +
+          (imagen ? '<p style="text-align:center;"><img src="cid:foto-permanencia" alt="Foto de la cámara" width="240" style="width:240px; max-width:80%; border-radius:12px;"></p>' +
+            '<p style="font-size:12px; color:#777; text-align:center;">Foto tomada por la cámara del gimnasio. GIRL FIT no la guarda: solo se envía en este correo.</p>' : '') +
+          '<p style="font-size:12px; color:#777;">Recibes este aviso porque autorizaste los avisos de ingreso en la inscripción. Para dejar de recibirlo, avísanos en recepción.</p>'),
         attachments: imagen ? [{ filename: 'gimnasio.jpg', content: imagen, cid: 'foto-permanencia', contentType: 'image/jpeg' }] : []
       });
     }

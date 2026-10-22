@@ -106,6 +106,20 @@ describe('Alerta de permanencia', () => {
     assert.equal(filas.length, 1);
   });
 
+  it('menor con aviso autorizado: el correo con la foto le llega a ella y también a su apoderado', async (t) => {
+    if (await cercaMedianoche(LIMITE_MINUTOS + 5)) return t.skip('muy cerca de la medianoche: el ingreso de prueba caería en el día anterior');
+    const c = await clientaDentro(LIMITE_MINUTOS + 5);
+    const apoderado = `apod${c.dni}@girlfit.test`;
+    await ctx.pool.query('UPDATE clientes SET apoderado_correo = ?, apoderado_nombre = ?, aviso_ingreso_apoderado = 1 WHERE id = ?', [apoderado, 'Rosa Soto', c.id]);
+    const jpeg = await sharp({ create: { width: 640, height: 480, channels: 3, background: '#d6578f' } }).jpeg().toBuffer();
+    await asistencia().registrarIngreso(c.id, 'Facial', { foto: { jpeg, caja: [200, 120, 360, 300] } });
+    assert.equal(correosA(c.correo).length, 1, 'a ella');
+    const alApoderado = (email().enviados || []).filter(m => m.to === apoderado && /fuera de horario/.test(m.subject));
+    assert.equal(alApoderado.length, 1, 'y a su apoderado');
+    assert.match(alApoderado[0].html, /Hola Rosa/);
+    assert.equal(alApoderado[0].attachments.filter(a => a.cid === 'foto-permanencia').length, 1, 'con la foto');
+  });
+
   it('sin correo propio, se marca igual y recepción ve que debe avisarle', async (t) => {
     if (await cercaMedianoche(LIMITE_MINUTOS + 5)) return t.skip('muy cerca de la medianoche: el ingreso de prueba caería en el día anterior');
     const c = await clientaDentro(LIMITE_MINUTOS + 1);
