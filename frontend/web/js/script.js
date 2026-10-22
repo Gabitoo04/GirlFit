@@ -74,7 +74,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const iphone = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       if (!a.android && !iphone) return;
       const appUrl = location.origin + a.web;
-      const android = a.android ? '<a class="btn-inscribete app-descarga-btn" href="/app/girlfit.apk" download><i class="bi bi-android2"></i><span>Descargar para Android</span></a>' +
+      const android = a.android ? '<a class="btn-inscribete app-descarga-btn" href="/app/girlfit.apk" download><i class="bi bi-android2"></i><span>Descargar GIRL FIT</span></a>' +
         '<p class="app-descarga-nota">Archivo APK · ' + String(a.tamano_mb).replace('.', ',') + ' MB. Al abrirlo, permite instalar apps de esta fuente.</p>' : '';
       const ios = '<p class="app-descarga-nota"><i class="bi bi-apple"></i> <strong>¿Tienes iPhone?</strong> Abre <a href="' + GF.esc(a.web) + '">' + GF.esc(appUrl.replace(/^https?:\/\//, '')) + '</a> en Safari, toca <i class="bi bi-box-arrow-up"></i> Compartir y luego <strong>Agregar a inicio</strong>.</p>';
       const html = '<div class="app-descarga-icono"><img src="/img/app/girlfit-maskable-512.png" alt=""></div>' +
