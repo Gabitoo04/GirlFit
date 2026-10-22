@@ -5,11 +5,44 @@
 //   - Registro manual (lista de clientes activas) y por huella (WebAuthn, simulada por ahora).
 //   - Tabla de asistencias de hoy con "Registrar salida" (el aforo de la web deja de contarla al instante).
 //   - Tiempo real: si cambian asistencias o el aforo, la tabla se actualiza sola.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
-import { api } from '../nucleo/api';
+import { Estado, FilaVacia } from '../componentes/Ui.jsx';
+import { api, fecha as fechaCorta } from '../nucleo/api';
 import { Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
+import { hoyTexto } from '../nucleo/util';
+import './Asistencias.css';
+
+// Cómo se muestra cada método de ingreso (el servidor guarda Manual, Facial o Biométrico)
+const METODOS = {
+  Manual: { texto: 'Manual', icono: 'fa-hand-pointer' },
+  Facial: { texto: 'Rostro', icono: 'fa-smile' },
+  'Biométrico': { texto: 'Huella', icono: 'fa-fingerprint' }
+};
+const diasEntre = (hasta, desde) => Math.round((new Date(`${hasta}T00:00:00`) - new Date(`${desde}T00:00:00`)) / 86400000);
+
+// Situación de la membresía de una clienta según la lista de /api/membresias
+function situacion(lista, clienteId) {
+  const hoy = hoyTexto();
+  const dia = (f) => String(f).slice(0, 10);
+  const suyas = lista.filter(m => String(m.cliente_id) === String(clienteId) && m.estado !== 'Cancelada');
+  const vigentes = suyas.filter(m => m.estado === 'Activa' && dia(m.fecha_inicio) <= hoy && dia(m.fecha_vencimiento) >= hoy);
+  if (vigentes.length) {
+    const m = vigentes.reduce((a, b) => (dia(b.fecha_vencimiento) > dia(a.fecha_vencimiento) ? b : a));
+    const vence = dia(m.fecha_vencimiento);
+    const dias = diasEntre(vence, hoy);
+    if (m.congelamiento) return { clase: 'aviso', icono: 'fa-snowflake', texto: `Membresía congelada${m.congelamiento.hasta ? ` hasta el ${fechaCorta(m.congelamiento.hasta)}` : ''}`, detalle: 'No puede ingresar mientras dure la pausa.' };
+    const cuando = dias === 0 ? 'vence hoy' : dias === 1 ? 'vence mañana' : `vence en ${dias} días`;
+    return dias <= 7
+      ? { clase: 'aviso', icono: 'fa-exclamation-circle', texto: `Por vencer · ${cuando}`, detalle: `Membresía ${m.tipo} · hasta el ${fechaCorta(vence)}. Avísale que renueve.`, renovar: true }
+      : { clase: 'ok', icono: 'fa-check-circle', texto: `Membresía vigente · ${cuando}`, detalle: `Membresía ${m.tipo} · hasta el ${fechaCorta(vence)}` };
+  }
+  const futura = suyas.find(m => m.estado === 'Activa' && dia(m.fecha_inicio) > hoy);
+  if (futura) return { clase: 'aviso', icono: 'fa-hourglass-start', texto: `Su membresía empieza el ${fechaCorta(futura.fecha_inicio)}`, detalle: 'Todavía no puede ingresar.' };
+  if (suyas.length) return { clase: 'error', icono: 'fa-times-circle', texto: 'Vencida: cóbrale antes de marcar', detalle: 'No tiene una membresía vigente.', renovar: true };
+  return { clase: 'neutro', icono: 'fa-info-circle', texto: 'Sin membresía', detalle: 'Primero inscríbela o cobra una membresía.', renovar: true };
+}
 
 // base64url <-> bytes (lo pide WebAuthn)
 function base64urlABytes(base64url) {
@@ -45,6 +78,7 @@ export default function Asistencias({ sesion, ir }) {
   const [asistencias, setAsistencias] = useState(null);
   const [falla, setFalla] = useState('');
   const [clienteId, setClienteId] = useState('');
+  const [membresias, setMembresias] = useState(null); // null = cargando, 'sin' = no se pudo leer (sin permiso o sin conexión)
 
   const cargarClientes = useCallback(async () => {
     try {
@@ -61,8 +95,17 @@ export default function Asistencias({ sesion, ir }) {
     } catch (e) { setFalla(e.estado ? 'Error al cargar asistencias' : e.message); }
   }, []);
 
-  useEffect(() => { cargarClientes(); cargarHoy(); }, [cargarClientes, cargarHoy]);
-  useTiempoReal(['cuentas', 'aforo'], () => { cargarHoy(); cargarClientes(); });
+  // Para avisar si la clienta tiene la membresía al día. Si el perfil no puede verlas (403), no se muestra el aviso.
+  const cargarMembresias = useCallback(async () => {
+    try {
+      const d = await api('/api/membresias');
+      setMembresias(Array.isArray(d) ? d : 'sin');
+    } catch (e) { setMembresias('sin'); }
+  }, []);
+
+  useEffect(() => { cargarClientes(); cargarHoy(); cargarMembresias(); }, [cargarClientes, cargarHoy, cargarMembresias]);
+  useTiempoReal(['cuentas', 'aforo'], () => { cargarHoy(); cargarClientes(); cargarMembresias(); });
+  const estadoClienta = useMemo(() => (clienteId && Array.isArray(membresias) ? situacion(membresias, clienteId) : null), [clienteId, membresias]);
 
   async function marcar(ev) {
     ev.preventDefault();
@@ -125,58 +168,82 @@ export default function Asistencias({ sesion, ir }) {
       : clientes === 'conexion' ? 'Error de conexión'
         : clientes.length === 0 ? 'No hay clientes disponibles' : 'Seleccione un cliente...';
 
+
+  const dentro = Array.isArray(asistencias) ? asistencias.filter(a => a.estado === 'Ingreso Exitoso' && !a.salida).length : 0;
+  const puedeCobrar = sesion.opciones === null || sesion.opciones.includes('pagos');
+
   return (
-    <Pagina titulo="Control de Asistencia" sesion={sesion} ir={ir}>
+    <Pagina titulo="Control de Asistencia" icono="fa-clipboard-check" sesion={sesion} ir={ir}
+      ayuda="Elige a la clienta, mira si su membresía está al día y marca su ingreso. Cuando se vaya, registra su salida."
+      acciones={<button type="button" className="btn btn-outline-dark" onClick={marcarBiometrica} title="Marcar asistencia con huella"><i className="fas fa-fingerprint me-1"></i> Marcar con huella</button>}>
       <div className="card mb-4 border-0 shadow-sm">
         <div className="card-body">
-          <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <h5 className="card-title fw-bold mb-0">Registrar Ingreso (Manual)</h5>
-            <button type="button" className="btn btn-sm btn-outline-dark" onClick={marcarBiometrica} title="Marcar asistencia con huella">
-              <i className="fas fa-fingerprint me-1"></i> Huella
-            </button>
-          </div>
+          <h5 className="card-title fw-bold mb-3">Registrar Ingreso (Manual)</h5>
           <form id="formAsistencia" className="row g-3 align-items-end" onSubmit={marcar}>
-            <div className="col-md-8">
+            <div className="col-12">
               <label htmlFor="asistencia_cliente" className="form-label">Buscar y seleccionar cliente</label>
-              <select className="form-select" id="asistencia_cliente" required value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
+              <select className="form-select form-select-lg" id="asistencia_cliente" required value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
                 <option value="" disabled>{textoPlaceholder}</option>
                 {activos.map(c => <option key={c.id} value={c.id}>{c.nombre} {c.correo ? `(${c.correo})` : ''}</option>)}
               </select>
             </div>
-            <div className="col-md-4">
-              <button type="submit" className="btn btn-dark text-white fw-bold w-100"><i className="fas fa-check me-2"></i> Marcar Asistencia</button>
+            {estadoClienta ? (
+              <div className="col-12">
+                <div className={`asis-membresia ${estadoClienta.clase}`} id="asistencia_membresia" role="status">
+                  <i className={`fas ${estadoClienta.icono}`}></i>
+                  <div className="flex-grow-1">
+                    <div className="asis-membresia-titulo">{estadoClienta.texto}</div>
+                    {estadoClienta.detalle ? <div className="asis-membresia-detalle">{estadoClienta.detalle}</div> : null}
+                  </div>
+                  {estadoClienta.renovar && puedeCobrar ? (
+                    <button type="button" className="btn btn-gym fw-bold" onClick={() => ir(`/pagos?renovar=${clienteId}`)}><i className="fas fa-cash-register me-1"></i>Ir a cobrar</button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+            <div className="col-12">
+              <button type="submit" className="btn btn-gym btn-lg fw-bold w-100"><i className="fas fa-check me-2"></i> Marcar Asistencia</button>
             </div>
           </form>
         </div>
       </div>
 
       <div className="table-container">
-        <h5 className="mb-3 fw-bold text-dark">Asistencias de Hoy</h5>
-        <table className="table table-hover align-middle">
-          <thead className="table-active">
-            <tr><th>ID</th><th>Cliente</th><th>Método</th><th>Estado</th><th>Fecha y Hora</th><th>Salida</th><th>Notas</th></tr>
-          </thead>
-          <tbody id="tabla-asistencias">
-            {falla ? <tr><td colSpan={7} className="text-center text-danger">Error: {falla}</td></tr>
-              : asistencias === null ? <tr><td colSpan={7} className="text-center">Cargando asistencias...</td></tr>
-                : !asistencias.length ? <tr><td colSpan={7} className="text-center">No hay asistencias registradas hoy</td></tr>
-                  : asistencias.map(a => (
-                    <tr key={a.id} className="align-middle">
-                      <td>{a.id || '-'}</td>
-                      <td>{a.Cliente ? a.Cliente.nombre : (a.nombre || a.cliente || a.nombre_cliente || '-')}</td>
-                      <td>{a.metodo || '-'}</td>
-                      <td><span className={`badge ${a.estado === 'Ingreso Exitoso' ? 'bg-success' : 'bg-danger'}`}>{a.estado || '-'}</span></td>
-                      <td>{fechaLocal(a.fecha_hora) || '-'}</td>
-                      <td>
-                        {a.estado !== 'Ingreso Exitoso' ? '-'
-                          : a.salida ? <span className="text-muted"><i className="fas fa-door-open me-1"></i>{a.salida}</span>
-                            : <button type="button" className="btn btn-sm btn-outline-secondary" title="La persona ya se retiró" onClick={() => registrarSalida(a.id)}><i className="fas fa-sign-out-alt me-1"></i>Registrar salida</button>}
-                      </td>
-                      <td>{a.notas || a.observaciones || ''}</td>
-                    </tr>
-                  ))}
-          </tbody>
-        </table>
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h5 className="m-0 fw-bold text-dark">Asistencias de Hoy</h5>
+          {dentro ? <Estado tipo="ok" icono="fa-door-open">{dentro === 1 ? '1 persona dentro ahora' : `${dentro} personas dentro ahora`}</Estado> : null}
+        </div>
+        <div className="table-responsive">
+          <table className="table table-hover align-middle">
+            <thead className="table-active">
+              <tr><th className="d-none d-md-table-cell">ID</th><th>Cliente</th><th>Método</th><th>Estado</th><th>Fecha y Hora</th><th>Salida</th><th className="d-none d-md-table-cell">Notas</th></tr>
+            </thead>
+            <tbody id="tabla-asistencias">
+              {falla ? <tr><td colSpan={7} className="text-center text-danger">Error: {falla}</td></tr>
+                : asistencias === null ? <tr><td colSpan={7} className="text-center">Cargando asistencias...</td></tr>
+                  : !asistencias.length ? <FilaVacia columnas={7} icono="fa-user-clock" texto="Todavía no ha entrado nadie hoy" detalle="Cuando marques una asistencia, aparecerá aquí." />
+                    : asistencias.map(a => {
+                      const metodo = METODOS[a.metodo];
+                      const entro = a.estado === 'Ingreso Exitoso';
+                      return (
+                        <tr key={a.id} className="align-middle">
+                          <td className="d-none d-md-table-cell">{a.id || '-'}</td>
+                          <td className="fw-semibold">{a.Cliente ? a.Cliente.nombre : (a.nombre || a.cliente || a.nombre_cliente || '-')}</td>
+                          <td>{metodo ? <span className="text-nowrap"><i className={`fas ${metodo.icono} me-1 text-muted`}></i>{metodo.texto}</span> : <span className="text-muted">No indicado</span>}</td>
+                          <td>{entro ? <Estado tipo="ok" icono="fa-check">Ingresó</Estado> : <Estado tipo="error" icono="fa-times">No pudo ingresar</Estado>}</td>
+                          <td>{fechaLocal(a.fecha_hora) || '-'}</td>
+                          <td>
+                            {!entro ? '-'
+                              : a.salida ? <span className="text-muted text-nowrap"><i className="fas fa-door-open me-1"></i>Salió a las {a.salida}</span>
+                                : <button type="button" className="btn btn-sm btn-gym fw-bold" title="La persona ya se retiró" onClick={() => registrarSalida(a.id)}><i className="fas fa-sign-out-alt me-1"></i>Registrar salida</button>}
+                          </td>
+                          <td className="d-none d-md-table-cell">{a.notas || a.observaciones || ''}</td>
+                        </tr>
+                      );
+                    })}
+            </tbody>
+          </table>
+        </div>
       </div>
     </Pagina>
   );

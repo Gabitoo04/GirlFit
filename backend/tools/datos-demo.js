@@ -79,6 +79,11 @@ async function crearDemo(c) {
       [dni, nombre, partes(nombre).nombres, partes(nombre).apellidos, `9${entre(10000000, 99999999)}`, `${usuarioCorreo}.${dni.slice(-3)}${DOMINIO}`, `Av. Demo ${entre(100, 999)}, Lima`,
         fecha(nacimiento), conConsentimiento ? 1 : 0, conHora(registro, 10, 0)]);
     const clienteId = rc.insertId;
+    // Menor: su apoderado con correo y celular (los exige la ley y el sistema avisa si faltan)
+    if (apoderado) {
+      await c.query('UPDATE clientes SET apoderado_nombre = ?, apoderado_documento = ?, apoderado_parentesco = ?, apoderado_correo = ?, apoderado_telefono = ? WHERE id = ?',
+        [apoderado.nombre, apoderado.documento, apoderado.parentesco, `apoderado.${dni.slice(-3)}${DOMINIO}`, `9${entre(10000000, 99999999)}`, clienteId]);
+    }
     if (conConsentimiento) {
       await c.query(
         `INSERT INTO consentimientos_biometricos (cliente_id, accion, version_texto, es_menor, edad, apoderado_nombre, apoderado_documento, apoderado_parentesco, registrado_por, creado_en)

@@ -48,10 +48,14 @@ async function pagina(entorno) {
 
 async function login(page, base, quien = 'admin') {
   const { correo, password } = CREDENCIALES[quien];
-  await page.goto(base + '/login', { waitUntil: 'networkidle2' });
+  // Basta con que estén los campos: esperar a la red quieta dependía de que respondieran los CDN de estilos
+  await page.goto(base + '/login', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForSelector('#login-email', { timeout: 30000 });
   await page.type('#login-email', correo);
   await page.type('#login-password', password);
-  await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.keyboard.press('Enter')]);
+  // Tras entrar se espera la carga de la página, no a que la red quede quieta: el panel mantiene abierta la conexión
+  // en tiempo real y el Dashboard pide varios datos (con la PC cargada, "networkidle2" a veces pasaba de 30 s)
+  await Promise.all([page.waitForNavigation({ waitUntil: 'load', timeout: 60000 }), page.keyboard.press('Enter')]);
 }
 
 const textoAlerta = (page) => page.$eval('.swal2-popup', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');

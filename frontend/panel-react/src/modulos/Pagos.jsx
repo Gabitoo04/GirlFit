@@ -11,15 +11,24 @@ import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { ControlesPagina, usePaginado } from '../componentes/Paginado.jsx';
+import { AccionesFila, Buscador, Estado, FilaVacia, FiltrosRapidos } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { Swal, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
+import { hoyTexto } from '../nucleo/util';
+import './Pagos.css';
 
 const METODOS = [
   { valor: 'Efectivo', texto: 'Efectivo' }, { valor: 'Yape', texto: 'Yape' }, { valor: 'Plin', texto: 'Plin' },
   { valor: 'Tarjeta', texto: 'Tarjeta (POS)' }, { valor: 'Transferencia', texto: 'Transferencia' }
 ];
-const COLORES_METODO = { Efectivo: '#0dcaf0', Yape: '#6f42c1', Plin: '#00b4d8', Tarjeta: '#fd7e14', Transferencia: '#20c997' };
+// Atajos de concepto: llenan el campo, que se puede seguir escribiendo
+const ATAJOS_CONCEPTO = [
+  { texto: 'Membresía', valor: 'Membresía' }, { texto: 'Producto', valor: 'Producto' },
+  { texto: 'Clase suelta', valor: 'Clase suelta' }, { texto: 'Otro', valor: '' }
+];
+const soles = (n) => `S/ ${Number(n || 0).toFixed(2)}`;
+const esHoy = (f) => hoyTexto(new Date(f)) === hoyTexto();
 const PAGO_VACIO = { id: '', cliente_id: '', concepto: '', monto: '', metodo: 'Efectivo', estado: 'Pagado', comprobante: '', bloqueado: false };
 const fmt = (s) => s.split('-').reverse().join('/');
 const nombreDe = (p) => (p.Cliente ? p.Cliente.nombre : (p.cliente_nombre || 'Desconocido'));
@@ -111,13 +120,19 @@ export default function Pagos({ sesion, ir, ruta }) {
   const [resumenListo, setResumenListo] = useState(false);
   const [procesando, setProcesando] = useState(false);
   const selCliente = useRef(null);
+  const [filtro, setFiltro] = useState('todos'); // todos | hoy (sobre los pagos de la página)
+  const [cajaHoy, setCajaHoy] = useState(null); // { total, cantidad } del día, de /api/caja (null = no disponible)
 
   const cargarClientes = useCallback(async () => {
     try { setClientes((await api('/api/clientes')).filter(c => c.estado === 'Activo')); } catch (e) { console.error(e); }
   }, []);
-  useEffect(() => { cargarClientes(); }, [cargarClientes]);
+  // Total cobrado hoy: lo calcula el servidor (/api/caja). Si la usuaria no tiene acceso a Caja, se suma lo que hay en pantalla
+  const cargarCajaHoy = useCallback(async () => {
+    try { const d = await api(`/api/caja?fecha=${hoyTexto()}`); setCajaHoy({ total: d.actual.totalCobrado, cantidad: d.actual.cantidadPagos }); } catch { setCajaHoy(null); }
+  }, []);
+  useEffect(() => { cargarClientes(); cargarCajaHoy(); }, [cargarClientes, cargarCajaHoy]);
   useEffect(() => { if (lista.error) toast(lista.error, 'error'); }, [lista.error]);
-  useTiempoReal(['cuentas'], () => { lista.recargar(); cargarClientes(); });
+  useTiempoReal(['cuentas'], () => { lista.recargar(); cargarClientes(); cargarCajaHoy(); });
 
   // ---------- Registrar / editar pago ----------
   const abrirCrear = () => setPago({ ...PAGO_VACIO });
@@ -125,6 +140,8 @@ export default function Pagos({ sesion, ir, ruta }) {
     id: p.id, cliente_id: String(p.cliente_id ?? ''), concepto: p.concepto || '', monto: String(p.monto ?? ''),
     metodo: p.metodo_pago, estado: p.estado, comprobante: p.comprobante || '', bloqueado: p.estado === 'Pagado'
   });
+  // Atajo de concepto: llena el campo (se puede seguir escribiendo)
+  const ponerAtajo = (valor) => setPago(p => ({ ...p, concepto: valor }));
   const ponerP = (campo) => (valor) => setPago(p => ({ ...p, [campo]: valor }));
 
   async function guardarPago(ev) {
@@ -169,7 +186,7 @@ export default function Pagos({ sesion, ir, ruta }) {
         clientes: c.filter(x => x.estado === 'Activo'), planes: p.filter(x => x.estado === 'Activo'),
         buscar: '', clienteId: clienteIdPreseleccionado ? String(clienteIdPreseleccionado) : '', planId: '', metodo: 'Efectivo'
       });
-    } catch (e) { Swal.fire('Error', 'No se pudieron cargar clientas o planes', 'error'); }
+    } catch (e) { Swal.fire('Error', 'No se pudieron cargar clientas o membresías', 'error'); }
   }
   const ponerR = (campo) => (valor) => setRenovar(r => ({ ...r, [campo]: valor }));
 
@@ -223,67 +240,83 @@ export default function Pagos({ sesion, ir, ruta }) {
   }, [ruta]);
 
   // ---------- Pantalla ----------
+  // "Hoy" filtra los pagos cargados en pantalla (la API de la lista no filtra por fecha). El total de arriba es
+  // siempre el exacto del día (de Cierre de Caja), así nunca muestra una suma parcial.
+  const visibles = lista.filas.filter(p => filtro === 'todos' || esHoy(p.fecha_pago));
+  const opcionesFiltro = [{ id: 'todos', texto: 'Todos' }, { id: 'hoy', texto: 'Solo hoy' }];
+
   const acciones = esCliente ? null : (
     <>
-      <button type="button" className="btn btn-outline-dark fw-bold" onClick={() => abrirRenovacion()}><i className="fas fa-sync-alt me-2"></i> Renovar Membresía</button>
-      <button type="button" className="btn btn-gym fw-bold" onClick={abrirCrear}><i className="fas fa-plus me-2"></i> Registrar Pago</button>
+      <button type="button" className="btn btn-outline-dark fw-bold" onClick={() => abrirRenovacion()}><i className="fas fa-sync-alt me-2"></i> Renovar membresía</button>
+      <button type="button" className="btn btn-gym fw-bold" onClick={abrirCrear}><i className="fas fa-cash-register me-2"></i> Cobrar / Registrar Pago</button>
     </>
   );
-  const columnas = esCliente ? 8 : 9;
+  const columnas = esCliente ? 7 : 8;
 
   return (
-    <Pagina titulo="Registro de Pagos" sesion={sesion} ir={ir} acciones={acciones}>
-      <div className="mb-3">
-        <div className="input-group" style={{ maxWidth: 400 }}>
-          <span className="input-group-text"><i className="fas fa-search"></i></span>
-          <input type="text" className="form-control" id="buscador-pagos" placeholder="Buscar pago..." autoComplete="off"
-            value={lista.q} onChange={(e) => lista.buscar(e.target.value)} />
-        </div>
+    <Pagina titulo="Registro de Pagos" icono="fa-money-bill-wave" sesion={sesion} ir={ir} acciones={acciones}
+      ayuda="Aquí cobras y ves los pagos de las clientas. Un pago equivocado no se borra: se anula y queda en el historial.">
+      <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <Buscador id="buscador-pagos" placeholder="Buscar por clienta, concepto o nota de venta" valor={lista.q} alCambiar={lista.buscar} />
+        <FiltrosRapidos opciones={opcionesFiltro} valor={filtro} alCambiar={setFiltro} />
       </div>
+
+      {cajaHoy ? (
+        <div className="pagos-total mb-3" id="pagos-total">
+          <span className="pagos-total-monto">Cobrado hoy: {soles(cajaHoy.total)}</span>
+          <span className="text-muted"> · {cajaHoy.cantidad} {cajaHoy.cantidad === 1 ? 'pago' : 'pagos'}</span>
+        </div>
+      ) : null}
 
       <div className="table-container" id="admin-view">
         <table className="table table-hover align-middle">
           <thead className="table-active">
             <tr>
-              <th>ID</th><th>Cliente</th><th>Concepto</th><th>Monto</th><th>Método</th><th>Estado</th><th>Nota de Venta</th><th>Fecha</th>
+              <th className="d-none d-md-table-cell">ID</th><th>Cliente</th><th className="d-none d-md-table-cell">Concepto</th><th>Monto</th><th className="d-none d-md-table-cell">Método</th><th>Estado</th><th className="d-none d-md-table-cell">Fecha</th>
               {esCliente ? null : <th>Acciones</th>}
             </tr>
           </thead>
           <tbody id="tabla-pagos">
             {lista.error && !lista.datos ? <tr><td colSpan={columnas} className="text-center text-danger">{lista.error}</td></tr>
               : lista.cargando ? <tr><td colSpan={columnas} className="text-center">Cargando pagos...</td></tr>
-                : !lista.filas.length ? <tr><td colSpan={columnas} className="text-center">No se encontraron pagos</td></tr>
-                  : lista.filas.map(p => {
+                : !visibles.length ? (
+                  <FilaVacia columnas={columnas} icono="fa-receipt"
+                    texto={!lista.filas.length && !lista.q.trim() ? 'Aún no hay pagos registrados' : 'No se encontraron pagos'}
+                    detalle={filtro !== 'todos' ? 'Prueba con "Todos" para ver los pagos de otros días.' : (lista.q.trim() ? 'Revisa cómo escribiste la búsqueda.' : undefined)}
+                    accion={esCliente ? undefined : { texto: 'Cobrar / Registrar Pago', icono: 'fa-cash-register', onClick: abrirCrear }} />
+                )
+                  : visibles.map(p => {
                     const anulado = p.estado === 'Cancelado';
-                    let estadoBadge = 'bg-secondary';
-                    if (p.estado === 'Pagado') estadoBadge = 'bg-success';
-                    if (p.estado === 'Cancelado') estadoBadge = 'bg-danger';
-                    if (p.estado === 'Pendiente') estadoBadge = 'bg-warning text-dark';
+                    const tipoEstado = p.estado === 'Pagado' ? 'ok' : (p.estado === 'Pendiente' ? 'aviso' : (anulado ? 'error' : 'neutro'));
                     return (
                       <tr key={p.id} className={anulado ? 'text-muted' : ''}>
-                        <td>{p.id}</td>
-                        <td><strong>{nombreDe(p)}</strong></td>
+                        <td className="d-none d-md-table-cell">{p.id}</td>
                         <td>
+                          <strong>{nombreDe(p)}</strong>
+                          {p.comprobante ? <div className="small text-muted">Nota de venta {p.comprobante}</div> : null}
+                          <div className="small text-muted d-md-none">{p.concepto}</div>
+                        </td>
+                        <td className="d-none d-md-table-cell">
                           {p.concepto}
                           {anulado ? <div className="small text-danger">Anulado{p.anulado_en ? ' el ' + new Date(p.anulado_en).toLocaleDateString('es-PE') : ''}: {p.anulado_motivo || ''}</div> : null}
                         </td>
-                        <td className="fw-bold" style={{ color: 'var(--gf-pink)', ...(anulado ? { textDecoration: 'line-through' } : {}) }}>S/. {Number(p.monto).toFixed(2)}</td>
-                        <td>
-                          <span className="badge" style={{ backgroundColor: COLORES_METODO[p.metodo_pago] || '#6c757d' }}>{p.metodo_pago}</span>
-                          {p.canal === 'En línea' ? <> <span className="badge bg-dark" title="Cobrado por la pasarela">En línea</span></> : null}
+                        <td className="monto" style={anulado ? { textDecoration: 'line-through' } : undefined}>S/. {Number(p.monto).toFixed(2)}</td>
+                        <td className="d-none d-md-table-cell text-muted">
+                          {p.metodo_pago}{p.canal === 'En línea' ? <span title="Cobrado por la pasarela"> · En línea</span> : null}
                         </td>
-                        <td><span className={`badge ${estadoBadge}`}>{anulado ? 'Anulado' : p.estado}</span></td>
-                        <td>{p.comprobante || '-'}</td>
-                        <td>{new Date(p.fecha_pago).toLocaleDateString('es-PE', { hour: '2-digit', minute: '2-digit' })}</td>
+                        <td>
+                          <Estado tipo={tipoEstado}>{anulado ? 'Anulado' : p.estado}</Estado>
+                          {anulado ? <div className="small text-danger d-md-none">{p.anulado_motivo || ''}</div> : null}
+                        </td>
+                        <td className="d-none d-md-table-cell">{new Date(p.fecha_pago).toLocaleDateString('es-PE', { hour: '2-digit', minute: '2-digit' })}</td>
                         {esCliente ? null : (
                           <td className="admin-action-col text-end">
-                            <button type="button" className="btn btn-sm btn-outline-info" title="Imprimir Nota de Venta" onClick={() => imprimirComprobante(p)}><i className="fas fa-file-invoice"></i></button>
-                            {anulado ? null : (
-                              <>
-                                {' '}<button type="button" className="btn btn-sm btn-outline-primary" title="Editar" onClick={() => abrirEditar(p)}><i className="fas fa-edit"></i></button>
-                                {' '}<button type="button" className="btn btn-sm btn-outline-danger" title="Anular (no se borra: queda en el historial)" onClick={() => anularPago(p)}><i className="fas fa-ban"></i></button>
-                              </>
-                            )}
+                            <AccionesFila
+                              acciones={[{ texto: 'Imprimir', icono: 'fa-print', titulo: 'Imprimir Nota de Venta', onClick: () => imprimirComprobante(p) }]}
+                              menu={[
+                                { texto: 'Editar', icono: 'fa-edit', onClick: () => abrirEditar(p), oculto: anulado },
+                                { texto: 'Anular (no se borra: queda en el historial)', icono: 'fa-ban', peligro: true, onClick: () => anularPago(p), oculto: anulado }
+                              ]} />
                           </td>
                         )}
                       </tr>
@@ -313,9 +346,9 @@ export default function Pagos({ sesion, ir, ruta }) {
                 </select>
               </div>
               <div className="mb-3">
-                <label className="form-label fw-bold" htmlFor="renovar_plan">Plan</label>
+                <label className="form-label fw-bold" htmlFor="renovar_plan">Membresía</label>
                 <select className="form-select" id="renovar_plan" required value={renovar.planId} onChange={(e) => ponerR('planId')(e.target.value)}>
-                  <option value="">Selecciona un plan...</option>
+                  <option value="">Selecciona una membresía...</option>
                   {renovar.planes.map(p => (
                     <option key={p.id} value={String(p.id)}>{p.nombre} — S/ {parseFloat(p.precio_vigente ?? p.precio).toFixed(2)}{p.en_oferta ? ' (oferta)' : ''} ({p.duracion_dias} días)</option>
                   ))}
@@ -359,15 +392,24 @@ export default function Pagos({ sesion, ir, ruta }) {
                   Pago ya cobrado: solo se pueden corregir el concepto y el comprobante. Si el monto o la clienta están mal, anúlalo y registra uno nuevo.
                 </div>
               ) : null}
-              <Selector id="pago_usuario" etiqueta="Cliente" valor={pago.cliente_id} alCambiar={ponerP('cliente_id')} required disabled={pago.bloqueado} clase="mb-3"
+              <p className="small text-muted mb-2">Los campos con * son obligatorios.</p>
+              <Selector id="pago_usuario" etiqueta="Cliente *" valor={pago.cliente_id} alCambiar={ponerP('cliente_id')} required disabled={pago.bloqueado} clase="mb-3"
                 opciones={[{ valor: '', texto: 'Selecciona un cliente...' }, ...clientes.map(c => ({ valor: String(c.id), texto: `${c.documento ? c.documento + ' - ' : ''}${c.nombre}` }))]} />
-              <Campo id="pago_concepto" etiqueta="Concepto" valor={pago.concepto} alCambiar={ponerP('concepto')} obligatorio placeholder="Ej: Membresía Mensual - Octubre 2026" clase="mb-3" />
-              <div className="row">
-                <div className="col-md-6"><CampoNumero id="pago_monto" etiqueta="Monto (S/.)" valor={pago.monto} alCambiar={ponerP('monto')} decimales={2} min={0} obligatorio disabled={pago.bloqueado} clase="mb-3" /></div>
-                <div className="col-md-6"><Selector id="pago_metodo" etiqueta="Método de Pago" valor={pago.metodo} alCambiar={ponerP('metodo')} opciones={METODOS} required disabled={pago.bloqueado} clase="mb-3" /></div>
+              <Campo id="pago_concepto" etiqueta="Concepto *" valor={pago.concepto} alCambiar={ponerP('concepto')} obligatorio placeholder="Ej: Membresía Mensual - Octubre 2026" clase="mb-1" />
+              <div className="d-flex flex-wrap gap-2 mb-3" aria-label="Atajos de concepto">
+                {ATAJOS_CONCEPTO.map(a => (
+                  <button key={a.texto} type="button" className="btn btn-sm btn-outline-secondary" onClick={() => ponerAtajo(a.valor)}>{a.texto}</button>
+                ))}
               </div>
-              <Selector id="pago_estado" etiqueta="Estado del Pago" valor={pago.estado} alCambiar={ponerP('estado')} opciones={['Pagado', 'Pendiente']} required disabled={pago.bloqueado} clase="mb-3" />
-              <Campo id="pago_comprobante" etiqueta="Nota de Venta" valor={pago.comprobante} alCambiar={ponerP('comprobante')} placeholder="Automático" disabled clase="mb-3" />
+              <div className="row">
+                <div className="col-md-6"><CampoNumero id="pago_monto" etiqueta="Monto (S/.) *" valor={pago.monto} alCambiar={ponerP('monto')} decimales={2} min={0} obligatorio disabled={pago.bloqueado} clase="mb-3" /></div>
+                <div className="col-md-6"><Selector id="pago_metodo" etiqueta="Método de pago *" valor={pago.metodo} alCambiar={ponerP('metodo')} opciones={METODOS} required disabled={pago.bloqueado} clase="mb-3" /></div>
+              </div>
+              <details className="mb-2">
+                <summary className="small fw-semibold text-muted mb-2">Más opciones</summary>
+                <Selector id="pago_estado" etiqueta="Estado del pago (por defecto: Pagado)" valor={pago.estado} alCambiar={ponerP('estado')} opciones={['Pagado', 'Pendiente']} required disabled={pago.bloqueado} clase="mb-2" />
+              </details>
+              <p className="small text-muted mb-0">El número de la nota de venta se genera al guardar y lo ves al imprimir.</p>
             </Modal.Body>
             <Modal.Footer>
               <button type="button" className="btn btn-secondary" onClick={() => setPago(null)}>Cancelar</button>

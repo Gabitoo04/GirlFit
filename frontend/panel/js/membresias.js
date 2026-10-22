@@ -259,7 +259,7 @@ async function cargarCatalogo() {
     const grid = document.getElementById('grid-planes');
     
     if (catalogoPlanes.length === 0) {
-      grid.innerHTML = '<div class="col-12 text-center text-muted">No hay planes registrados.</div>';
+      grid.innerHTML = '<div class="col-12 text-center text-muted">No hay membresías registradas.</div>';
       return;
     }
     
@@ -365,7 +365,7 @@ document.addEventListener('DOMContentLoaded', () => {
           cargarCatalogo(); // Recargar grid
           showToast('Membresía del catálogo actualizada', 'success');
         } else {
-          Swal.fire('Atención', 'Error guardando plan', 'info');
+          Swal.fire('Atención', 'Error guardando la membresía', 'info');
         }
       } catch (err) { console.error(err); }
     });

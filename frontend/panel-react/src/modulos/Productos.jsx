@@ -11,9 +11,11 @@ import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { api, fecha } from '../nucleo/api';
-import { advertencia, Swal, toast } from '../nucleo/avisos';
+import { AccionesFila, Buscador, Estado, FiltrosRapidos, FilaVacia } from '../componentes/Ui.jsx';
+import { advertencia, confirmar, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { reducirFoto } from '../nucleo/util';
+import './Productos.css';
 
 // Estilos de la tienda (los tenía la página antigua dentro del propio HTML)
 const ESTILOS = `
@@ -59,7 +61,7 @@ const mensajeDe = (e, porDefecto) => (e.estado ? (e.datos && e.datos.error) || p
 // Texto de la fila del inventario (lo que buscaba filtrarTabla en el panel antiguo)
 function textoFila(p) {
   const minimo = p.stock_minimo ?? 5;
-  const aviso = p.estado === 'Activo' && p.stock <= 0 ? ' Agotado' : p.estado === 'Activo' && p.stock <= minimo ? ' Stock bajo' : '';
+  const aviso = p.estado === 'Activo' && p.stock <= 0 ? ' Agotado' : p.estado === 'Activo' && p.stock <= minimo ? ' Stock bajo Quedan pocos' : '';
   const oferta = p.precio_oferta ? ` Oferta: S/. ${dinero(p.precio_oferta)}${p.oferta_hasta ? ' hasta ' + fecha(p.oferta_hasta) : ''}` : '';
   return `${p.nombre} ${p.categoria} ${p.presentacion} S/. ${dinero(p.precio)}${oferta} ${p.stock}${aviso} ${p.estado}`.toLowerCase();
 }
@@ -68,6 +70,8 @@ export default function Productos({ sesion, ir }) {
   const [productos, setProductos] = useState(null); // null = cargando
   const [falla, setFalla] = useState('');
   const [busqueda, setBusqueda] = useState('');
+  const [filtro, setFiltro] = useState('todos'); // todos | bajo | agotados
+  const [masAbierto, setMasAbierto] = useState(false); // "Más opciones" del formulario
   const [modoVenta, setModoVenta] = useState(false);
   const [editando, setEditando] = useState(null); // formulario del producto (null = cerrado)
   const [fotos, setFotos] = useState([]);
@@ -114,6 +118,7 @@ export default function Productos({ sesion, ir }) {
     setPresentaciones([]);
     setNuevaPres({ nombre: '', precio: '' });
     setFotos([]);
+    setMasAbierto(false);
   };
   const abrirEditar = (p) => {
     const pres = leerJSON(p.precios_presentacion || {}, {});
@@ -126,6 +131,8 @@ export default function Productos({ sesion, ir }) {
     setPresentaciones(Object.entries(pres && typeof pres === 'object' ? pres : {}).map(([nombre, precio]) => ({ nombre, precio: Number(precio) || 0 })));
     setNuevaPres({ nombre: '', precio: '' });
     setFotos([...new Set(fotosDe(p))]);
+    // Si ya tiene descripción, oferta o presentaciones, se muestran abiertas
+    setMasAbierto(!!(p.descripcion || p.precio_oferta || p.oferta_hasta || Object.keys(pres && typeof pres === 'object' ? pres : {}).length));
   };
   const poner = (campo) => (valor) => setEditando(e => ({ ...e, [campo]: valor }));
 
@@ -173,16 +180,13 @@ export default function Productos({ sesion, ir }) {
   }
 
   async function eliminar(id) {
-    const r = await Swal.fire({
-      title: 'Confirmación', text: '¿Eliminar este producto?', icon: 'warning', showCancelButton: true,
-      confirmButtonColor: 'var(--gf-pink)', cancelButtonColor: '#6c757d', confirmButtonText: 'Sí, continuar', cancelButtonText: 'Cancelar'
-    });
-    if (!r.isConfirmed) return;
+    const si = await confirmar({ titulo: '¿Ocultar este producto?', texto: 'Dejará de verse y de venderse; se conserva el historial.', boton: 'Sí, ocultar', peligro: true });
+    if (!si) return;
     try {
       await api(`/api/productos/${id}`, { metodo: 'DELETE' });
       cargar();
-      toast('Producto eliminado');
-    } catch (e) { toast('Error al eliminar', 'error'); }
+      toast('Producto ocultado');
+    } catch (e) { toast('No se pudo ocultar el producto', 'error'); }
   }
 
   // ---------- Galería del producto ----------
@@ -221,7 +225,11 @@ export default function Productos({ sesion, ir }) {
   // ---------- Pantalla ----------
   const q = busqueda.toLowerCase();
   const lista = productos || [];
-  const filas = lista.filter(p => textoFila(p).includes(q));
+  const agotado = (p) => p.estado === 'Activo' && p.stock <= 0;
+  const bajo = (p) => p.estado === 'Activo' && p.stock > 0 && p.stock <= (p.stock_minimo ?? 5);
+  const nAgotados = lista.filter(agotado).length;
+  const nBajos = lista.filter(bajo).length;
+  const filas = lista.filter(p => textoFila(p).includes(q) && (filtro === 'agotados' ? agotado(p) : filtro === 'bajo' ? bajo(p) : true));
   const tarjetas = lista
     .filter(p => p.estado === 'Activo' && p.stock > 0 && (modoVenta || p.categoria === 'Suplementos'))
     .filter(p => p.nombre.toLowerCase().includes(q));
@@ -229,12 +237,12 @@ export default function Productos({ sesion, ir }) {
 
   const acciones = (
     <>
-      <button type="button" className="btn btn-outline-dark fw-bold" id="btn-modo-venta" onClick={() => setModoVenta(m => !m)}>
-        {modoVenta ? <><i className="fas fa-boxes me-2"></i> Ver Inventario</> : <><i className="fas fa-cash-register me-2"></i> Modo Venta</>}
-      </button>
       {!esCliente && !modoVenta ? (
-        <button type="button" className="btn btn-gym fw-bold" id="btn-nuevo-prod" onClick={abrirNuevo}><i className="fas fa-plus me-2"></i> Nuevo Producto</button>
+        <button type="button" className="btn btn-outline-dark fw-bold" id="btn-nuevo-prod" onClick={abrirNuevo}><i className="fas fa-plus me-2"></i> Nuevo producto</button>
       ) : null}
+      <button type="button" className="btn btn-gym fw-bold" id="btn-modo-venta" onClick={() => setModoVenta(m => !m)}>
+        {modoVenta ? <><i className="fas fa-boxes me-2"></i> Ver inventario</> : <><i className="fas fa-cash-register me-2"></i> Vender productos</>}
+      </button>
     </>
   );
 
@@ -243,26 +251,32 @@ export default function Productos({ sesion, ir }) {
   const galeriaClaves = galeriaPres && typeof galeriaPres === 'object' ? Object.keys(galeriaPres) : [];
 
   return (
-    <Pagina titulo={titulo} sesion={sesion} ir={ir} acciones={acciones}>
+    <Pagina titulo={titulo} icono={verTienda ? 'fa-cash-register' : 'fa-box'} sesion={sesion} ir={ir} acciones={acciones}
+      ayuda={verTienda ? 'Toca el + de un producto para agregarlo al carrito y cobrar.' : 'Aquí ves el stock, cambias precios y vendes los productos del gimnasio.'}>
       <style>{ESTILOS}</style>
 
-      <div className="mb-3">
-        <div className="input-group" style={{ maxWidth: 400 }}>
-          <span className="input-group-text"><i className="fas fa-search"></i></span>
-          <input type="text" className="form-control" id="buscador-productos" placeholder="Buscar producto..." value={busqueda} onChange={e => setBusqueda(e.target.value)} />
-        </div>
+      <div className="mb-3 d-flex flex-wrap align-items-center gap-3">
+        <Buscador id="buscador-productos" placeholder="Buscar producto por nombre o categoría" valor={busqueda} alCambiar={setBusqueda} ancho={400} />
+        {!verTienda ? (
+          <FiltrosRapidos valor={filtro} alCambiar={setFiltro} opciones={[
+            { id: 'todos', texto: 'Todos' },
+            { id: 'bajo', texto: 'Stock bajo', n: nBajos, tipo: 'aviso' },
+            { id: 'agotados', texto: 'Agotados', n: nAgotados, tipo: 'error' }
+          ]} />
+        ) : null}
       </div>
 
       {!verTienda ? (
         <div className="table-container" id="admin-view">
           <table className="table table-hover align-middle">
             <thead className="table-active">
-              <tr><th>Foto</th><th>Producto</th><th>Categoría</th><th>Presentación</th><th>Precio</th><th>Stock</th><th>Estado</th><th className="admin-action-col">Acciones</th></tr>
+              <tr><th>Foto</th><th>Producto</th><th className="d-none d-md-table-cell">Categoría</th><th className="d-none d-lg-table-cell">Presentación</th><th>Precio</th><th>Stock</th><th className="d-none d-md-table-cell">Estado</th><th className="admin-action-col">Acciones</th></tr>
             </thead>
             <tbody id="tabla-productos">
               {falla ? <tr><td colSpan={8} className="text-danger text-center">Error al cargar: {falla}</td></tr>
                 : productos === null ? <tr><td colSpan={8} className="text-center">Cargando productos...</td></tr>
-                  : !productos.length ? <tr><td colSpan={8} className="text-center">No hay productos registrados</td></tr>
+                  : !productos.length ? <FilaVacia columnas={8} icono="fa-box-open" texto="Aún no hay productos" detalle="Agrega el primero para empezar a venderlo." accion={{ texto: 'Nuevo producto', icono: 'fa-plus', onClick: abrirNuevo }} />
+                    : !filas.length ? <FilaVacia columnas={8} icono="fa-search" texto="No se encontró ningún producto" detalle="Prueba con otro nombre o quita el filtro." />
                     : filas.map(p => {
                       const minimo = p.stock_minimo ?? 5;
                       return (
@@ -273,10 +287,10 @@ export default function Productos({ sesion, ir }) {
                             </div>
                           </td>
                           <td><strong>{p.nombre}</strong></td>
-                          <td>{p.categoria}</td>
-                          <td>{p.presentacion}</td>
+                          <td className="d-none d-md-table-cell">{p.categoria}</td>
+                          <td className="d-none d-lg-table-cell">{p.presentacion}</td>
                           <td>
-                            S/. {dinero(p.precio)}
+                            <span className="monto">S/. {dinero(p.precio)}</span>
                             {p.precio_oferta ? (
                               <><br /><small className={`${p.en_oferta ? 'text-success' : 'text-muted text-decoration-line-through'} fw-bold`} title={p.en_oferta ? 'Oferta vigente' : 'Oferta vencida'}>
                                 Oferta: S/. {dinero(p.precio_oferta)}{p.oferta_hasta ? ' hasta ' + fecha(p.oferta_hasta) : ''}
@@ -284,14 +298,13 @@ export default function Productos({ sesion, ir }) {
                             ) : null}
                           </td>
                           <td>
-                            {p.stock}
-                            {p.estado === 'Activo' && p.stock <= 0 ? <> <span className="badge bg-danger">Agotado</span></>
-                              : p.estado === 'Activo' && p.stock <= minimo ? <> <span className="badge bg-warning text-dark" title={`Llegó a su stock mínimo (${minimo})`}>Stock bajo</span></> : null}
+                            {p.estado === 'Activo' && p.stock <= 0 ? <><span className="stock-agotado">{p.stock}</span> <Estado tipo="error">Agotado</Estado></>
+                              : p.estado === 'Activo' && p.stock <= minimo ? <><span className="stock-bajo">{p.stock}</span> <span title={`Llegó a su mínimo (${minimo})`}><Estado tipo="aviso">Quedan pocos</Estado></span></> : p.stock}
                           </td>
-                          <td><span className={`badge ${p.estado === 'Activo' ? 'bg-success' : 'bg-danger'}`}>{p.estado}</span></td>
+                          <td className="d-none d-md-table-cell"><Estado tipo={p.estado === 'Activo' ? 'ok' : 'neutro'}>{p.estado}</Estado></td>
                           <td className="admin-action-col">
-                            <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => abrirEditar(p)}><i className="fas fa-edit"></i></button>{' '}
-                            <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => eliminar(p.id)}><i className="fas fa-trash"></i></button>
+                            <AccionesFila acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrirEditar(p) }]}
+                              menu={[{ texto: 'Ocultar', icono: 'fa-eye-slash', peligro: true, onClick: () => eliminar(p.id) }]} />
                           </td>
                         </tr>
                       );
@@ -340,10 +353,19 @@ export default function Productos({ sesion, ir }) {
       <Modal show={!!editando} onHide={() => setEditando(null)} centered>
         {editando ? (
           <form id="formProducto" onSubmit={guardar}>
-            <Modal.Header closeButton><Modal.Title className="fw-bold fs-5">{editando.id ? 'Editar Producto' : 'Nuevo Producto'}</Modal.Title></Modal.Header>
+            <Modal.Header closeButton><Modal.Title className="fw-bold fs-5">{editando.id ? 'Editar producto' : 'Nuevo producto'}</Modal.Title></Modal.Header>
             <Modal.Body>
+              <p className="prod-seccion">Básico</p>
+              <Campo etiqueta="Nombre del producto *" id="prod_nombre" valor={editando.nombre} alCambiar={poner('nombre')} obligatorio placeholder="Ej.: Proteína Whey 2 kg" clase="mb-3" />
+
+              <div className="row">
+                <div className="col-md-6"><Selector etiqueta="Categoría *" id="prod_categoria" valor={editando.categoria} alCambiar={poner('categoria')} opciones={CATEGORIAS} required clase="mb-3" /></div>
+                <div className="col-md-3 col-6"><CampoNumero etiqueta="Precio (S/) *" id="prod_precio" valor={editando.precio} alCambiar={poner('precio')} decimales={2} min={0} obligatorio placeholder="0.00" clase="mb-3" /></div>
+                <div className="col-md-3 col-6"><CampoNumero etiqueta="Stock (unidades) *" id="prod_stock" valor={editando.stock} alCambiar={poner('stock')} min={0} max={99999} obligatorio placeholder="0" clase="mb-3" /></div>
+              </div>
+
               <div className="mb-3">
-                <label className="form-label d-block text-start">Fotos del Producto (Selecciona varias)</label>
+                <label className="form-label d-block text-start" htmlFor="prod_imagen_file">Foto del producto (puedes elegir varias)</label>
                 <input type="file" className="form-control" id="prod_imagen_file" ref={archivoFotos} accept="image/png, image/jpeg, image/webp" multiple onChange={elegirFotos} />
                 {fotos.length ? (
                   <div id="prod_img_gallery" className="mt-3 d-flex gap-2 flex-wrap" style={{ justifyContent: 'center' }}>
@@ -351,64 +373,61 @@ export default function Productos({ sesion, ir }) {
                       <div key={i} style={{ position: 'relative', height: 80, width: 80, backgroundColor: '#fff', border: '1px solid #ddd', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 2, overflow: 'hidden' }}>
                         <img src={foto} alt="" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 8, boxShadow: '0 2px 4px rgba(0,0,0,0.2)' }} />
                         <button type="button" className="btn btn-danger btn-sm p-0" style={{ position: 'absolute', top: -5, right: -5, width: 22, height: 22, borderRadius: '50%', fontSize: 11, fontWeight: 'bold', lineHeight: 1, zIndex: 100, cursor: 'pointer' }}
-                          onClick={() => setFotos(l => l.filter((_, j) => j !== i))}>X</button>
+                          title="Quitar esta foto" aria-label="Quitar esta foto" onClick={() => setFotos(l => l.filter((_, j) => j !== i))}>X</button>
                       </div>
                     ))}
                   </div>
                 ) : null}
               </div>
 
-              <Campo etiqueta="Nombre del Producto" id="prod_nombre" valor={editando.nombre} alCambiar={poner('nombre')} obligatorio clase="mb-3" />
+              <details className="prod-mas" open={masAbierto} onToggle={e => setMasAbierto(e.currentTarget.open)}>
+                <summary>Más opciones (descripción, ofertas, tamaños)</summary>
 
-              <div className="row">
-                <div className="col-md-6"><Selector etiqueta="Categoría" id="prod_categoria" valor={editando.categoria} alCambiar={poner('categoria')} opciones={CATEGORIAS} required clase="mb-3" /></div>
-                <div className="col-md-6"><Selector etiqueta="Estado" id="prod_estado" valor={editando.estado} alCambiar={poner('estado')} opciones={['Activo', 'Inactivo']} required clase="mb-3" /></div>
-              </div>
+                <div className="mb-3">
+                  <label className="form-label" htmlFor="prod_descripcion">Descripción breve</label>
+                  <textarea className="form-control" id="prod_descripcion" rows={2} placeholder="Ej.: Proteína de alta calidad..." value={editando.descripcion} onChange={e => poner('descripcion')(e.target.value)}></textarea>
+                </div>
 
-              <div className="mb-3">
-                <label className="form-label">Descripción Breve</label>
-                <textarea className="form-control" id="prod_descripcion" rows={2} placeholder="Ej: Proteína de alta calidad..." value={editando.descripcion} onChange={e => poner('descripcion')(e.target.value)}></textarea>
-              </div>
-
-              <div className="card mb-3 border-0 bg-light">
-                <div className="card-body p-3">
-                  <label className="form-label fw-bold">Presentaciones Dinámicas (Pote, Caja, etc.)</label>
-                  <div className="d-flex gap-2 mb-2">
-                    <Campo id="new_pres_name" valor={nuevaPres.nombre} alCambiar={v => setNuevaPres(n => ({ ...n, nombre: v }))} className="form-control form-control-sm" placeholder="Ej: Pote 2kg" clase="flex-grow-1" />
-                    <CampoNumero id="new_pres_price" valor={nuevaPres.precio} alCambiar={v => setNuevaPres(n => ({ ...n, precio: v }))} decimales={2} min={0} className="form-control form-control-sm" placeholder="S/ Precio" style={{ width: 100 }} clase="" />
-                    <button type="button" className="btn btn-gym btn-sm text-white" onClick={agregarPresentacion}><i className="fas fa-plus"></i></button>
+                <div className="row">
+                  <div className="col-md-4"><Selector etiqueta="Estado" id="prod_estado" valor={editando.estado} alCambiar={poner('estado')} opciones={['Activo', 'Inactivo']} required clase="mb-3" /></div>
+                  <div className="col-md-8">
+                    <CampoNumero etiqueta="Avisarme cuando queden ___ o menos" id="prod_stock_minimo" valor={editando.stock_minimo} alCambiar={poner('stock_minimo')} min={0} max={9999} title="Al llegar a esta cantidad, los administradores reciben un aviso por correo" clase="mb-3" />
                   </div>
-                  <div id="lista_presentaciones" className="d-flex flex-column gap-2 mt-2">
-                    {!presentaciones.length ? <span className="text-muted small">No hay presentaciones agregadas</span>
-                      : presentaciones.map((x, i) => (
-                        <div key={x.nombre} className="d-flex justify-content-between bg-white border p-2 rounded align-items-center shadow-sm">
-                          <span className="fw-bold text-dark">{x.nombre}</span>
-                          <div>
-                            <span className="text-gym fw-bold me-3">S/ {dinero(x.precio)}</span>
-                            <button type="button" className="btn btn-sm btn-outline-danger border-0" onClick={() => setPresentaciones(l => l.filter((_, j) => j !== i))}><i className="fas fa-trash"></i></button>
+                </div>
+
+                <div className="row">
+                  <div className="col-md-6"><CampoNumero etiqueta="Precio de oferta (S/)" id="prod_precio_oferta" valor={editando.precio_oferta} alCambiar={poner('precio_oferta')} decimales={2} min={0} placeholder="Opcional" clase="mb-3" /></div>
+                  <div className="col-md-6"><Campo etiqueta="Oferta hasta" id="prod_oferta_hasta" tipo="date" valor={editando.oferta_hasta} alCambiar={poner('oferta_hasta')} title="Último día de la oferta (vacío = sin fecha de fin)" clase="mb-3" /></div>
+                </div>
+
+                <div className="card mb-2 border-0 bg-light">
+                  <div className="card-body p-3">
+                    <label className="form-label fw-bold">Tamaños o presentaciones (ej.: Pote 2 kg)</label>
+                    <div className="d-flex flex-wrap gap-2 mb-2">
+                      <Campo id="new_pres_name" valor={nuevaPres.nombre} alCambiar={v => setNuevaPres(n => ({ ...n, nombre: v }))} className="form-control form-control-sm" placeholder="Ej.: Pote 2 kg" clase="flex-grow-1" />
+                      <CampoNumero id="new_pres_price" valor={nuevaPres.precio} alCambiar={v => setNuevaPres(n => ({ ...n, precio: v }))} decimales={2} min={0} className="form-control form-control-sm" placeholder="S/ Precio" style={{ width: 100 }} clase="" />
+                      <button type="button" className="btn btn-outline-dark btn-sm fw-bold" onClick={agregarPresentacion}>+ Agregar</button>
+                    </div>
+                    <div id="lista_presentaciones" className="d-flex flex-column gap-2 mt-2">
+                      {!presentaciones.length ? <span className="text-muted small">Si el producto viene en un solo tamaño, no necesitas agregar nada.</span>
+                        : presentaciones.map((x, i) => (
+                          <div key={x.nombre} className="d-flex justify-content-between bg-white border p-2 rounded align-items-center shadow-sm">
+                            <span className="fw-bold text-dark">{x.nombre}</span>
+                            <div>
+                              <span className="monto me-3">S/ {dinero(x.precio)}</span>
+                              <button type="button" className="btn btn-sm btn-outline-danger border-0" title="Quitar este tamaño" aria-label="Quitar este tamaño" onClick={() => setPresentaciones(l => l.filter((_, j) => j !== i))}><i className="fas fa-trash"></i></button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        ))}
+                    </div>
                   </div>
                 </div>
-              </div>
-
-              <div className="row">
-                <div className="col-md-4"><CampoNumero etiqueta="Precio Referencial" id="prod_precio" valor={editando.precio} alCambiar={poner('precio')} decimales={2} min={0} obligatorio clase="mb-3" /></div>
-                <div className="col-md-4"><CampoNumero etiqueta="Precio Oferta" id="prod_precio_oferta" valor={editando.precio_oferta} alCambiar={poner('precio_oferta')} decimales={2} min={0} placeholder="Opcional" clase="mb-3" /></div>
-                <div className="col-md-4"><Campo etiqueta="Oferta hasta" id="prod_oferta_hasta" tipo="date" valor={editando.oferta_hasta} alCambiar={poner('oferta_hasta')} title="Último día de la oferta (vacío = sin fecha de fin)" clase="mb-3" /></div>
-              </div>
-              <div className="row">
-                <div className="col-md-4"><CampoNumero etiqueta="Stock Total" id="prod_stock" valor={editando.stock} alCambiar={poner('stock')} min={0} max={99999} obligatorio clase="mb-3" /></div>
-                <div className="col-md-4">
-                  <CampoNumero etiqueta="Stock mínimo" id="prod_stock_minimo" valor={editando.stock_minimo} alCambiar={poner('stock_minimo')} min={0} max={9999} title="Al llegar a esta cantidad, los administradores reciben un aviso por correo" clase="mb-3" />
-                  <small className="text-muted d-block" style={{ marginTop: '-1rem' }}>Avisa por correo al llegar aquí.</small>
-                </div>
-              </div>
+              </details>
+              <p className="small text-muted mb-0 mt-2">* Obligatorio</p>
             </Modal.Body>
             <Modal.Footer>
               <button type="button" className="btn btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-gym text-white fw-bold" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+              <button type="submit" className="btn btn-gym fw-bold" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
             </Modal.Footer>
           </form>
         ) : null}

@@ -29,7 +29,7 @@ const terminos = (EMPRESA = empresa()) => [
   ] },
   { titulo: '3. Membresías, precios y pagos', texto: [
     'Los precios se muestran en soles (S/) e incluyen el IGV. Se paga en recepción (efectivo, tarjeta o Yape) o en la página web con tarjeta, Yape o Mercado Pago.',
-    'Cada membresía dura el número de días indicado en su plan, contado desde la fecha de inicio. No se renueva ni se cobra automáticamente: al vencer, la clienta decide si renueva.',
+    'Cada membresía dura el número de días indicado en ella, contado desde la fecha de inicio. No se renueva ni se cobra automáticamente: al vencer, la clienta decide si renueva.',
     'La membresía es personal e intransferible. El acceso se valida con el DNI y, si la clienta lo autoriza, con su rostro o huella.'
   ] },
   { titulo: '4. Congelamiento', texto: [

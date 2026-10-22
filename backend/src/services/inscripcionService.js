@@ -115,7 +115,7 @@ class InscripcionService {
 
       // El precio sale del catálogo, no del formulario
       const plan = await Membresia.findOne({ where: { nombre: data.membresia_tipo, estado: 'Activo' }, transaction: t });
-      if (!plan) throw new AppError('El plan de membresía seleccionado no existe o está inactivo.');
+      if (!plan) throw new AppError('La membresía seleccionada no existe o está inactivo.');
       const dias = plan.duracion_dias;
       data.monto_pago = precioVigente(plan); // con la oferta vigente, si la hay
 

@@ -7,10 +7,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
+import { AccionesFila, Buscador, FilaVacia } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
-import { confirmar, Swal, toast } from '../nucleo/avisos';
+import { confirmar, escaparHTML, Swal, toast } from '../nucleo/avisos';
+import { GRUPOS, pantallaDe } from '../nucleo/modulos'; // solo para leer las secciones del menú
 
 const VACIO = { id: null, nombre: '', descripcion: '', estado: 'Activo' };
+const VISIBLES = 3; // nombres de módulos que se ven en la tabla; el resto va como "+N"
+
+// Sección del menú a la que pertenece una opción (por su ruta o, si no, por su nombre)
+function seccionDe(opc) {
+  const ruta = pantallaDe(opc.ruta || '');
+  const nombre = String(opc.nombre || '').trim().toLowerCase();
+  for (const [titulo, , items] of GRUPOS) {
+    if (items.some(([r, , texto]) => (ruta && r === ruta) || texto.toLowerCase() === nombre)) return titulo || 'General';
+  }
+  return 'Otros';
+}
 
 export default function Perfiles({ sesion, ir }) {
   const [perfiles, setPerfiles] = useState(null); // null = cargando
@@ -34,7 +47,7 @@ export default function Perfiles({ sesion, ir }) {
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     if (!q || !perfiles) return perfiles;
-    return perfiles.filter(p => [p.id, p.nombre, p.descripcion || '-', `${(p.opciones || []).length} Accesos`].join(' ').toLowerCase().includes(q));
+    return perfiles.filter(p => [p.id, p.nombre, p.descripcion || '-', `${(p.opciones || []).length} Accesos`, ...(p.opciones || []).map(o => o.nombre)].join(' ').toLowerCase().includes(q));
   }, [perfiles, busqueda]);
 
   const poner = (campo) => (ev) => setEditando(e => ({ ...e, [campo]: ev.target.value }));
@@ -53,7 +66,7 @@ export default function Perfiles({ sesion, ir }) {
   }
 
   async function eliminar(p) {
-    const si = await confirmar({ titulo: 'Confirmación', texto: '¿Seguro que deseas eliminar este perfil?', boton: 'Sí, continuar' });
+    const si = await confirmar({ titulo: '¿Eliminar este perfil?', html: `El perfil <b>${escaparHTML(p.nombre)}</b> dejará de verse. No se borra: queda oculto.`, boton: 'Sí, eliminar', peligro: true });
     if (!si) return;
     try {
       await api(`/api/perfiles/${p.id}`, { metodo: 'DELETE' });
@@ -87,41 +100,65 @@ export default function Perfiles({ sesion, ir }) {
   }
 
   const esAdmin = permisos && permisos.perfil.nombre === 'Admin';
+  const OCULTA = 'd-none d-md-table-cell'; // columnas secundarias: se ocultan en celular
+  // Casillas de permisos agrupadas por sección del menú (en el mismo orden del menú)
+  const secciones = [];
+  for (const opc of opciones) {
+    const titulo = seccionDe(opc);
+    let sec = secciones.find(x => x.titulo === titulo);
+    if (!sec) { sec = { titulo, lista: [] }; secciones.push(sec); }
+    sec.lista.push(opc);
+  }
+  const orden = [...GRUPOS.map(g => g[0] || 'General'), 'Otros'];
+  secciones.sort((a, b) => orden.indexOf(a.titulo) - orden.indexOf(b.titulo));
 
   return (
-    <Pagina titulo="Gestión de Perfiles" sesion={sesion} ir={ir}
-      acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => setEditando({ ...VACIO })}><i className="fas fa-plus me-2"></i> Nuevo Perfil</button>}>
+    <Pagina titulo="Gestión de Perfiles" icono="fa-id-badge" sesion={sesion} ir={ir}
+      ayuda="Un perfil es un rol del personal (por ejemplo Recepcionista) y define a qué módulos puede entrar."
+      acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => setEditando({ ...VACIO })}><i className="fas fa-plus me-2"></i>Nuevo Perfil</button>}>
       <div className="mb-3">
-        <div className="input-group" style={{ maxWidth: 400 }}>
-          <span className="input-group-text"><i className="fas fa-search"></i></span>
-          <input type="text" className="form-control" id="buscador-perfiles" placeholder="Buscar..." value={busqueda} onChange={e => setBusqueda(e.target.value)} />
-        </div>
+        <Buscador id="buscador-perfiles" valor={busqueda} alCambiar={setBusqueda} placeholder="Buscar por nombre del perfil o módulo" />
       </div>
       <div className="table-container">
-        <table className="table table-hover align-middle">
-          <thead className="table-active">
-            <tr><th>ID</th><th>Nombre del Perfil</th><th>Descripción</th><th>Permisos Asignados</th><th>Acciones</th></tr>
-          </thead>
-          <tbody id="tabla-perfiles">
-            {perfiles === null ? <tr><td colSpan={5} className="text-center">Cargando perfiles...</td></tr>
-              : !perfiles.length ? <tr><td colSpan={5} className="text-center">No hay perfiles</td></tr>
-                : filtrados.map(item => (
-                  <tr key={item.id}>
-                    <td>{item.id}</td>
-                    <td>{item.nombre}</td>
-                    <td>{item.descripcion || '-'}</td>
-                    <td><span className="badge bg-info">{item.opciones && item.opciones.length ? item.opciones.length : 0} Accesos</span></td>
-                    <td>
-                      <button type="button" className="btn btn-sm btn-outline-warning" title="Permisos" onClick={() => abrirPermisos(item)}><i className="fas fa-key"></i></button>{' '}
-                      <button type="button" className="btn btn-sm btn-outline-primary" title="Editar" onClick={() => setEditando({ id: item.id, nombre: item.nombre, descripcion: item.descripcion || '', estado: item.estado })}><i className="fas fa-edit"></i></button>{' '}
-                      {item.nombre === 'Admin'
-                        ? <button type="button" className="btn btn-sm btn-outline-secondary" title="El perfil Admin no puede eliminarse" disabled><i className="fas fa-lock"></i></button>
-                        : <button type="button" className="btn btn-sm btn-outline-danger" title="Eliminar" onClick={() => eliminar(item)}><i className="fas fa-trash"></i></button>}
-                    </td>
-                  </tr>
-                ))}
-          </tbody>
-        </table>
+        <div className="table-responsive">
+          <table className="table table-hover align-middle mb-0">
+            <thead className="table-active">
+              <tr><th className={OCULTA}>ID</th><th>Nombre del Perfil</th><th className={OCULTA}>Descripción</th><th>Módulos a los que entra</th><th className="text-end">Acciones</th></tr>
+            </thead>
+            <tbody id="tabla-perfiles">
+              {perfiles === null ? <tr><td colSpan={5} className="text-center">Cargando perfiles...</td></tr>
+                : !perfiles.length ? <FilaVacia columnas={5} icono="fa-id-badge" texto="Aún no hay perfiles" accion={{ texto: 'Crear el primer perfil', icono: 'fa-plus', onClick: () => setEditando({ ...VACIO }) }} />
+                  : !filtrados.length ? <FilaVacia columnas={5} icono="fa-search" texto="Ningún perfil coincide con tu búsqueda" />
+                    : filtrados.map(item => {
+                      const mods = item.opciones || [];
+                      const resto = mods.slice(VISIBLES);
+                      return (
+                        <tr key={item.id}>
+                          <td className={OCULTA}>{item.id}</td>
+                          <td>{item.nombre}</td>
+                          <td className={OCULTA}>{item.descripcion || '-'}</td>
+                          <td>
+                            {mods.length ? (
+                              <div className="d-flex flex-wrap gap-1">
+                                {mods.slice(0, VISIBLES).map(o => <span key={o.id} className="badge text-bg-light border">{o.nombre}</span>)}
+                                {resto.length ? <span className="badge text-bg-secondary" title={resto.map(o => o.nombre).join(', ')}>+{resto.length}</span> : null}
+                              </div>
+                            ) : <span className="text-muted small">Ninguno</span>}
+                          </td>
+                          <td className="text-end">
+                            <AccionesFila
+                              acciones={[
+                                { texto: 'Permisos', icono: 'fa-key', clase: 'btn-outline-warning', onClick: () => abrirPermisos(item) },
+                                { texto: 'Editar', icono: 'fa-edit', onClick: () => setEditando({ id: item.id, nombre: item.nombre, descripcion: item.descripcion || '', estado: item.estado }) }
+                              ]}
+                              menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, oculto: item.nombre === 'Admin', onClick: () => eliminar(item) }]} />
+                          </td>
+                        </tr>
+                      );
+                    })}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Ventana: crear / editar datos básicos del perfil */}
@@ -148,7 +185,7 @@ export default function Perfiles({ sesion, ir }) {
             </Modal.Body>
             <Modal.Footer>
               <button type="button" className="btn btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-gym text-white fw-bold" disabled={guardando}>Guardar Perfil</button>
+              <button type="submit" className="btn btn-gym fw-bold" disabled={guardando}>Guardar Perfil</button>
             </Modal.Footer>
           </form>
         ) : null}
@@ -163,16 +200,23 @@ export default function Perfiles({ sesion, ir }) {
             </Modal.Header>
             <Modal.Body>
               <p className="text-muted mb-3">Selecciona a qué módulos tendrá acceso este perfil.</p>
-              <div className="row p-3 rounded" style={{ background: '#f8f9fa', border: '1px solid #ddd' }} id="modulos-container-permisos">
-                {opciones.length === 0 ? <div className="col-12 text-center text-muted"><small>No hay opciones disponibles</small></div>
-                  : opciones.map(opc => (
-                    <div className="col-6 mb-2" key={opc.id}>
-                      <div className="form-check">
-                        <input className="form-check-input chk-modulo" type="checkbox" id={`chk-opc-${opc.id}`} value={opc.id}
-                          checked={permisos.marcadas.includes(opc.id)} disabled={esAdmin} onChange={() => alternar(opc.id)} />
-                        <label className="form-check-label" htmlFor={`chk-opc-${opc.id}`}>
-                          <i className={`${opc.icono} me-1`}></i> {opc.nombre}
-                        </label>
+              <div className="p-3 rounded" style={{ background: '#f8f9fa', border: '1px solid #ddd' }} id="modulos-container-permisos">
+                {opciones.length === 0 ? <div className="text-center text-muted"><small>No hay opciones disponibles</small></div>
+                  : secciones.map(sec => (
+                    <div key={sec.titulo} className="mb-3">
+                      <div className="small fw-bold text-uppercase text-muted border-bottom pb-1 mb-2">{sec.titulo}</div>
+                      <div className="row">
+                        {sec.lista.map(opc => (
+                          <div className="col-12 col-sm-6 mb-2" key={opc.id}>
+                            <div className="form-check">
+                              <input className="form-check-input chk-modulo" type="checkbox" id={`chk-opc-${opc.id}`} value={opc.id}
+                                checked={permisos.marcadas.includes(opc.id)} disabled={esAdmin} onChange={() => alternar(opc.id)} />
+                              <label className="form-check-label" htmlFor={`chk-opc-${opc.id}`}>
+                                <i className={`${opc.icono} me-1`}></i> {opc.nombre}
+                              </label>
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   ))}
@@ -180,7 +224,7 @@ export default function Perfiles({ sesion, ir }) {
             </Modal.Body>
             <Modal.Footer>
               <button type="button" className="btn btn-secondary" onClick={() => setPermisos(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-gym text-white fw-bold" disabled={esAdmin}>{esAdmin ? 'Bloqueado' : 'Guardar Permisos'}</button>
+              <button type="submit" className="btn btn-gym fw-bold" disabled={esAdmin}>{esAdmin ? 'Bloqueado' : 'Guardar Permisos'}</button>
             </Modal.Footer>
           </form>
         ) : null}

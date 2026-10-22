@@ -79,7 +79,7 @@
         <div class="col-md-8 col-lg-5">
           <div class="card shadow-lg border-0" style="border-radius: 18px; overflow: hidden; background: #222; color: #fff;">
             <div class="card-header border-0 text-center py-4" style="background: linear-gradient(135deg, var(--gf-pink), #ff5e9c);">
-              <h2 class="fw-bold mt-2 mb-0 text-dark" id="vip-tipo" style="text-shadow: 2px 2px 4px rgba(0,0,0,0.3);">Sin Plan Activo</h2>
+              <h2 class="fw-bold mt-2 mb-0 text-dark" id="vip-tipo" style="text-shadow: 2px 2px 4px rgba(0,0,0,0.3);">Sin Membresía Activa</h2>
               <span class="badge bg-white mt-2 fs-6" id="vip-estado">INACTIVO</span>
             </div>
             <div class="card-body p-4 text-center">
@@ -98,7 +98,7 @@
               </ul>
               
               <a href="pagos" class="btn btn-gym w-100 fw-bold py-3 text-dark shadow" style="border-radius: 12px; font-size: 1.1rem; background: var(--gf-pink); border:none;">
-                <i class="fas fa-sync-alt me-2"></i> Pagar o Renovar Plan
+                <i class="fas fa-sync-alt me-2"></i> Pagar o Renovar Membresía
               </a>
             </div>
           </div>
@@ -118,7 +118,7 @@
         </div>
         <div class="modal-body">
           <div class="row" id="grid-planes">
-            <div class="col-12 text-center text-muted">Cargando planes...</div>
+            <div class="col-12 text-center text-muted">Cargando membresías...</div>
           </div>
         </div>
       </div>
@@ -137,7 +137,7 @@
           <div class="modal-body">
             <input type="hidden" id="plan_id">
             <div class="mb-3">
-              <label class="form-label text-dark">Nombre del Plan</label>
+              <label class="form-label text-dark">Nombre de la Membresía</label>
               <input type="text" class="form-control bg-white text-dark border" id="plan_nombre" required>
             </div>
             <div class="row">
@@ -170,7 +170,7 @@
                 </div>
             </div>
             <div class="mb-3">
-              <label class="form-label text-dark">Estado del Plan</label>
+              <label class="form-label text-dark">Estado de la Membresía</label>
               <select class="form-select bg-white text-dark border" id="plan_estado">
                 <option value="Activo">Activo (Visible para venta)</option>
                 <option value="Inactivo">Inactivo (Oculto)</option>
@@ -210,10 +210,10 @@
             <div class="mb-3">
               <label class="form-label">Tipo de Membresía</label>
               <select class="form-select" id="membresia_tipo" required data-on-change="actualizarPlan">
-                <option value="Plan interdiario">Plan interdiario (S/. 70)</option>
+                <option value="Plan interdiario">Membresía interdiaria (S/. 70)</option>
                 <option value="Mensualidad">Mensualidad (S/. 100)</option>
-                <option value="Plan 2 meses">Plan 2 meses (S/. 180)</option>
-                <option value="Plan 3 meses">Plan 3 meses (S/. 260)</option>
+                <option value="Plan 2 meses">Membresía de 2 meses (S/. 180)</option>
+                <option value="Plan 3 meses">Membresía de 3 meses (S/. 260)</option>
               </select>
             </div>
             <div class="row">
@@ -256,6 +256,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
   <script src="/js/common.js?v=20261021r"></script>
-  <script src="/js/membresias.js?v=20261020lim"></script>
+  <script src="/js/membresias.js?v=20261021m"></script>
 </body>
 </html>

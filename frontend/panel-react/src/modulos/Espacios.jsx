@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
+import { AccionesFila, Estado, EstadoVacio } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -101,7 +102,7 @@ export default function Espacios({ sesion, ir }) {
   }
 
   async function eliminar(e) {
-    const si = await confirmar({ titulo: 'Eliminar espacio', html: `¿Eliminar <b>${escaparHTML(e.nombre)}</b> y sus fotos? Dejará de verse en la web.`, boton: 'Eliminar', peligro: true });
+    const si = await confirmar({ titulo: 'Eliminar espacio', html: `¿Eliminar <b>${escaparHTML(e.nombre)}</b> y sus fotos? Dejará de verse en la web. No se borra: queda oculto.`, boton: 'Eliminar', peligro: true });
     if (!si) return;
     try {
       await api(`/api/espacios/${e.id}`, { metodo: 'DELETE' });
@@ -111,16 +112,14 @@ export default function Espacios({ sesion, ir }) {
   }
 
   return (
-    <Pagina titulo="Espacios" icono="fa-images" sesion={sesion} ir={ir}>
-      <div className="table-container mb-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
-        <small className="text-muted">Los espacios activos se muestran en la página web (sección Espacios), con sus fotos. La primera foto es la portada.</small>
-        <button type="button" className="btn btn-gym fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Nuevo espacio</button>
-      </div>
+    <Pagina titulo="Espacios" icono="fa-images" sesion={sesion} ir={ir}
+      ayuda="Los espacios activos se muestran en la página web (sección Espacios), con sus fotos. La primera foto es la portada."
+      acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Nuevo espacio</button>}>
 
       <div className="row g-3" id="grid-espacios">
         {falla ? <div className="col-12 text-center text-danger py-4">{falla}</div>
           : lista === null ? <div className="col-12 text-center py-4">Cargando...</div>
-            : !lista.length ? <div className="col-12 text-center text-muted py-4">Aún no hay espacios registrados</div>
+            : !lista.length ? <div className="col-12"><div className="table-container"><EstadoVacio icono="fa-images" texto="Aún no hay espacios" detalle="Agrega la zona de pesas, cardio u otro ambiente con sus fotos." accion={{ texto: 'Agregar el primer espacio', icono: 'fa-plus', onClick: () => abrir(null) }} /></div></div>
               : lista.map(e => (
                 <div className="col-sm-6 col-lg-4 col-xl-3" key={e.id}>
                   <div className="table-container h-100 p-0 overflow-hidden d-flex flex-column">
@@ -131,13 +130,12 @@ export default function Espacios({ sesion, ir }) {
                       <span className="badge bg-dark position-absolute top-0 end-0 m-2"><i className="fas fa-camera me-1"></i>{e.fotos.length}</span>
                     </div>
                     <div className="p-3 d-flex flex-column flex-grow-1">
-                      <h6 className="fw-bold mb-1">{e.nombre} <span className={`badge ${e.estado === 'Activo' ? 'bg-success' : 'bg-secondary'} align-middle`}>{e.estado}</span></h6>
+                      <h6 className="fw-bold mb-1">{e.nombre} <Estado tipo={e.estado === 'Activo' ? 'ok' : 'neutro'}>{e.estado}</Estado></h6>
                       {e.sede ? <div className="small mb-1" style={{ color: 'var(--gf-pink)' }}><i className="fas fa-map-marker-alt me-1"></i>{e.sede}</div> : null}
                       <p className="small text-muted mb-2 flex-grow-1">{e.descripcion || ''}</p>
-                      <div>
-                        <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => abrir(e)}><i className="fas fa-edit"></i> Editar</button>{' '}
-                        <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => eliminar(e)}><i className="fas fa-trash"></i></button>
-                      </div>
+                      <AccionesFila
+                        acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrir(e) }]}
+                        menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminar(e) }]} />
                     </div>
                   </div>
                 </div>

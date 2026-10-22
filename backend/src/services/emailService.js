@@ -47,7 +47,7 @@ class EmailService {
           : '<h2 style="color: #333335;">Hola, ' + escaparHtml(clienteNombre) + '</h2>' +
             '<p>¡Qué emoción tenerte con nosotras! Te confirmamos que tu inscripción ha sido un éxito.</p>') +
         '<div style="background-color: #ebe5d9; padding: 15px; border-radius: 8px; margin: 20px 0;">' +
-          '<h3 style="margin-top: 0; color: #333335;">Detalles de tu Plan:</h3>' +
+          '<h3 style="margin-top: 0; color: #333335;">Detalles de tu membresía:</h3>' +
           '<ul style="list-style-type: none; padding-left: 0;">' +
             '<li style="margin-bottom: 10px;"><strong>🏆 Membresía:</strong> ' + escaparHtml(membresiaTipo) + '</li>' +
             '<li style="margin-bottom: 10px;"><strong>💰 Monto abonado:</strong> S/. ' + montoPago.toFixed(2) + '</li>' +

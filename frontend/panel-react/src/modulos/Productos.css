@@ -1,0 +1,12 @@
+/* Productos: stock, secciones del formulario y "Más opciones" */
+.stock-bajo { color: #8a6200; font-weight: 700; }
+.stock-agotado { color: #a12a2a; font-weight: 700; }
+.dark-theme .stock-bajo { color: #ffd36b; }
+.dark-theme .stock-agotado { color: #ff8a8a; }
+.prod-seccion { font-weight: 700; font-size: .95rem; margin: 0 0 .6rem; padding-bottom: .3rem; border-bottom: 1px solid rgba(0,0,0,.1); }
+.prod-mas { border: 1px solid rgba(0,0,0,.12); border-radius: 8px; padding: .6rem .8rem; margin-bottom: .5rem; }
+.prod-mas > summary { cursor: pointer; font-weight: 700; min-height: 38px; display: flex; align-items: center; }
+.prod-mas[open] > summary { margin-bottom: .6rem; }
+@media (max-width: 575.98px) {
+  .acciones-fila { flex-wrap: wrap; }
+}

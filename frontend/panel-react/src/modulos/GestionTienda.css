@@ -1,0 +1,5 @@
+/* Gestión de Tienda (GestionTienda.jsx): pestañas en píldora, como en Reportes */
+.gt-pestanas .nav-link { color: #495057; font-weight: 600; border-radius: 999px; padding: .45rem 1rem; }
+.gt-pestanas .nav-link.active { background: var(--gf-pink, #f192b9); color: var(--gf-dark, #2e2e2e); }
+.dark-theme .gt-pestanas .nav-link { color: #ced4da; }
+.dark-theme .gt-pestanas .nav-link.active { color: var(--gf-dark, #2e2e2e); }

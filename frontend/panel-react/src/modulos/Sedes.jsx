@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
+import { AccionesFila, Estado, EstadoVacio } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -47,7 +48,7 @@ export default function Sedes({ sesion, ir }) {
   }
 
   async function eliminar(s) {
-    const si = await confirmar({ titulo: 'Eliminar sede', html: `¿Eliminar <b>${escaparHTML(s.nombre)}</b>? Dejará de verse en la web y sus entrenadoras quedarán sin sede.`, boton: 'Eliminar', peligro: true });
+    const si = await confirmar({ titulo: 'Eliminar sede', html: `¿Eliminar <b>${escaparHTML(s.nombre)}</b>? Dejará de verse en la web y sus entrenadoras quedarán sin sede. No se borra: queda oculta.`, boton: 'Eliminar', peligro: true });
     if (!si) return;
     try {
       await api(`/api/sedes/${s.id}`, { metodo: 'DELETE' });
@@ -56,39 +57,45 @@ export default function Sedes({ sesion, ir }) {
     } catch (e) { error('Error', e.message); }
   }
 
-  return (
-    <Pagina titulo="Sedes" icono="fa-map-marker-alt" sesion={sesion} ir={ir}>
-      <div className="table-container mb-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
-        <small className="text-muted">Las sedes activas se muestran en la página web (sección Locales) con su mapa.</small>
-        <button type="button" className="btn btn-gym fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Nueva sede</button>
-      </div>
+  const sinSedes = !falla && sedes !== null && !sedes.length;
+  const OCULTA = 'd-none d-md-table-cell'; // columnas secundarias: se ocultan en celular
 
-      <div className="table-container">
+  return (
+    <Pagina titulo="Sedes" icono="fa-map-marker-alt" sesion={sesion} ir={ir}
+      ayuda="Las sedes activas se muestran en la página web (sección Locales) con su mapa."
+      acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Nueva sede</button>}>
+      {sinSedes ? (
+        <div className="table-container mb-3">
+          <EstadoVacio icono="fa-map-marker-alt" texto="Aún no hay sedes" detalle="Agrega tu primer local para que se vea en la página web." accion={{ texto: 'Agregar la primera sede', icono: 'fa-plus', onClick: () => abrir(null) }} />
+        </div>
+      ) : null}
+
+      <div className="table-container" hidden={sinSedes}>
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0">
-            <thead className="table-active"><tr><th>Orden</th><th>Sede</th><th>Dirección</th><th>Horario</th><th>Teléfono</th><th>Entrenadoras</th><th>Estado</th><th></th></tr></thead>
+            <thead className="table-active"><tr><th className={OCULTA}>Orden</th><th>Sede</th><th className={OCULTA}>Dirección</th><th className={OCULTA}>Horario</th><th className={OCULTA}>Teléfono</th><th className={OCULTA}>Entrenadoras</th><th>Estado</th><th></th></tr></thead>
             <tbody id="tabla-sedes">
               {falla ? <tr><td colSpan={8} className="text-center text-danger py-4">{falla}</td></tr>
                 : sedes === null ? <tr><td colSpan={8} className="text-center py-4">Cargando...</td></tr>
-                  : !sedes.length ? <tr><td colSpan={8} className="text-center text-muted py-4">Aún no hay sedes registradas</td></tr>
-                    : sedes.map(s => (
-                      <tr key={s.id}>
-                        <td>{s.orden}</td>
-                        <td>
-                          <strong>{s.nombre}</strong>
-                          {s.latitud !== null ? <div><a className="small" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps?q=${s.latitud},${s.longitud}`}><i className="fas fa-map-marker-alt"></i> Ver mapa</a></div> : null}
-                        </td>
-                        <td>{s.direccion}</td>
-                        <td className="small">{s.horario || '-'}</td>
-                        <td>{s.telefono || '-'}</td>
-                        <td>{s.entrenadoras}</td>
-                        <td><span className={`badge ${s.estado === 'Activo' ? 'bg-success' : 'bg-secondary'}`}>{s.estado}</span></td>
-                        <td className="text-nowrap">
-                          <button type="button" className="btn btn-sm btn-outline-primary me-1" title="Editar" onClick={() => abrir(s)}><i className="fas fa-edit"></i></button>
-                          <button type="button" className="btn btn-sm btn-outline-danger" title="Eliminar" onClick={() => eliminar(s)}><i className="fas fa-trash"></i></button>
-                        </td>
-                      </tr>
-                    ))}
+                  : sedes.map(s => (
+                    <tr key={s.id}>
+                      <td className={OCULTA}>{s.orden}</td>
+                      <td>
+                        <strong>{s.nombre}</strong>
+                        {s.latitud !== null ? <div><a className="small" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps?q=${s.latitud},${s.longitud}`}><i className="fas fa-map-marker-alt"></i> Ver mapa</a></div> : null}
+                      </td>
+                      <td className={OCULTA}>{s.direccion}</td>
+                      <td className={`small ${OCULTA}`}>{s.horario || '-'}</td>
+                      <td className={OCULTA}>{s.telefono || '-'}</td>
+                      <td className={OCULTA}>{s.entrenadoras}</td>
+                      <td><Estado tipo={s.estado === 'Activo' ? 'ok' : 'neutro'}>{s.estado}</Estado></td>
+                      <td className="text-end">
+                        <AccionesFila
+                          acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrir(s) }]}
+                          menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminar(s) }]} />
+                      </td>
+                    </tr>
+                  ))}
             </tbody>
           </table>
         </div>

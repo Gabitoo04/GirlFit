@@ -305,6 +305,7 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     try {
       await nav.login(page, e.base, 'recepcion');
       await page.waitForSelector('.gf-usuario .gf-avatar span'); // sin foto: iniciales
+      await page.waitForSelector('.gf-notif-btn'); // la campana se agrega al lado y mueve el avatar: esperar a que esté
       assert.equal(await page.$('.sidebar .cerrar-sesion'), null, 'Cerrar sesión ya no está en el menú lateral');
       await page.click('.gf-usuario-btn');
       await page.waitForSelector('.gf-usuario-menu:not([hidden])');

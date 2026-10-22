@@ -20,7 +20,7 @@ function renovacion(pagoId) {
     await emailService.enviarComprobante({
       correo: p.correo, nombre: p.nombre, titulo: 'Membresía renovada',
       intro: 'Te confirmamos la renovación de tu membresía. ¡Gracias por seguir entrenando con nosotras!',
-      filas: [['Plan', p.tipo], ['Vigente desde', fecha(p.inicio)], ['Hasta', fecha(p.vence)], ['Monto', soles(p.monto)],
+      filas: [['Membresía', p.tipo], ['Vigente desde', fecha(p.inicio)], ['Hasta', fecha(p.vence)], ['Monto', soles(p.monto)],
         ['Medio de pago', p.canal === 'En línea' ? `${p.metodo_pago} (en línea)` : p.metodo_pago], ['Comprobante', p.comprobante], ['Referencia', p.referencia]],
       nota: 'Guarda este correo como constancia de tu pago.'
     });

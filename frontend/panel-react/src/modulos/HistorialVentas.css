@@ -1,0 +1,8 @@
+/* Historial de ventas (HistorialVentas.jsx): meses plegables con el total en la cabecera */
+.hv-mes { border-radius: 12px; overflow: hidden; }
+.hv-cabecera { cursor: pointer; list-style: none; background: #e9ecef; }
+.hv-cabecera::-webkit-details-marker { display: none; }
+.hv-flecha { font-size: .8rem; color: #495057; transition: transform .15s; }
+.hv-mes[open] > .hv-cabecera .hv-flecha { transform: rotate(90deg); }
+.dark-theme .hv-cabecera { background: #2a2a2a; }
+.dark-theme .hv-flecha { color: #ccc; }

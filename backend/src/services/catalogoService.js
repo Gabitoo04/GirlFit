@@ -11,15 +11,15 @@ const CAMPOS = ['nombre', 'precio', 'precio_oferta', 'oferta_hasta', 'duracion_d
 
 function validar(datos, esNuevo, precioActual) {
   validarOferta(datos, precioActual, AppError);
-  if (esNuevo && (!datos.nombre || !String(datos.nombre).trim())) throw new AppError('El nombre del plan es obligatorio.');
-  if (datos.precio !== undefined || esNuevo) datos.precio = monto(datos.precio, { campo: 'El precio del plan', max: 100000 });
+  if (esNuevo && (!datos.nombre || !String(datos.nombre).trim())) throw new AppError('El nombre de la membresía es obligatorio.');
+  if (datos.precio !== undefined || esNuevo) datos.precio = monto(datos.precio, { campo: 'El precio de la membresía', max: 100000 });
   if (datos.duracion_dias !== undefined || esNuevo) datos.duracion_dias = entero(datos.duracion_dias, { campo: 'La duración (días)', min: 1, max: 3650 });
   if (datos.estado !== undefined && !['Activo', 'Inactivo'].includes(datos.estado)) throw new AppError('Estado inválido.');
 }
 
 async function buscar(id) {
   const plan = await Membresia.findByPk(id);
-  if (!plan || plan.estado === 'Eliminado') throw new AppError('Plan no encontrado.', 404);
+  if (!plan || plan.estado === 'Eliminado') throw new AppError('Membresía no encontrada.', 404);
   return plan;
 }
 

@@ -1,0 +1,4 @@
+/* Rutinas (Rutinas.jsx): "3 clientas" en la tarjeta (el número es el botón; la palabra la pone el estilo) */
+.rt-clientas { font-weight: 600; color: #495057; text-decoration: none; }
+.rt-clientas::after { content: attr(data-unidad); }
+.rt-clientas:hover { text-decoration: underline; color: #212529; }

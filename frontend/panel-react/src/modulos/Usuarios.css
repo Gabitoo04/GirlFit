@@ -1,0 +1,5 @@
+/* Pestañas de Usuarios (mismo estilo que las de Reportes) */
+.usu-pestanas .nav-link { color: #495057; font-weight: 600; border-radius: 999px; padding: .45rem 1rem; }
+.usu-pestanas .nav-link.active { background: var(--gf-pink, #f192b9); color: #fff; }
+.dark-theme .usu-pestanas .nav-link { color: #ced4da; }
+.dark-theme .usu-pestanas .nav-link.active { color: #fff; }

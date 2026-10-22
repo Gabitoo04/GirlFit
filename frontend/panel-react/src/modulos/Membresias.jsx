@@ -10,9 +10,10 @@ import { useCallback, useEffect, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
+import { AccionesFila, Buscador, Estado, FilaVacia, FiltrosRapidos } from '../componentes/Ui.jsx';
 import { ControlesPagina, usePaginado } from '../componentes/Paginado.jsx';
 import { api, fecha as fechaCorta } from '../nucleo/api';
-import { Swal, escaparHTML, toast } from '../nucleo/avisos';
+import { Swal, confirmar, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 
@@ -34,6 +35,27 @@ const sumarDias = (texto, dias) => {
   return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().split('T')[0];
 };
 const precioDe = (p) => parseFloat(p.precio_vigente ?? p.precio);
+// WhatsApp con un mensaje listo (el celular peruano lleva el 51 delante), como en Reportes
+function enlaceWhatsApp(telefono, texto) {
+  const n = String(telefono || '').replace(/\D/g, '');
+  if (!/^9\d{8}$/.test(n)) return null;
+  return `https://wa.me/51${n}?text=${encodeURIComponent(texto)}`;
+}
+const primerNombre = (n) => String(n || '').trim().split(/\s+/)[0] || '';
+const telefonoDe = (m) => (m.Cliente ? m.Cliente.telefono : m.cliente_telefono) || '';
+const textoDias = (d) => (d <= 0 ? 'Vence hoy' : d === 1 ? 'Vence mañana' : `Vence en ${d} días`);
+
+// Situación de una membresía: vigente, porvencer, vencida, congelada o anulada
+function situacionDe(m) {
+  const dias = diasHasta(m.fecha_vencimiento);
+  const g = m.congelamiento;
+  const hoy = hoyTexto();
+  if (m.estado === 'Cancelada') return { id: 'anulada', dias };
+  if (m.estado === 'Vencida' || dias < 0) return { id: 'vencida', dias };
+  if (g && g.desde <= hoy && g.hasta >= hoy) return { id: 'congelada', dias };
+  if (dias <= 7) return { id: 'porvencer', dias };
+  return { id: 'vigente', dias };
+}
 const nombreDe = (m) => (m.Cliente ? m.Cliente.nombre : (m.cliente_nombre || 'Desconocido'));
 
 export default function Membresias({ sesion, ir }) {
@@ -46,6 +68,7 @@ export default function Membresias({ sesion, ir }) {
   const [gestor, setGestor] = useState(false); // ventana "Membresías Disponibles"
   const [plan, setPlan] = useState(null); // plan del formulario abierto (null = cerrado)
   const [editando, setEditando] = useState(null); // membresía del formulario abierto (null = cerrado)
+  const [filtro, setFiltro] = useState('todas'); // filtro rápido (se aplica a las filas de la página cargada)
 
   const cargarCatalogo = useCallback(async () => {
     try { setCatalogo(await api('/api/catalogo')); } catch (e) { console.error('Error cargando planes:', e); }
@@ -93,17 +116,18 @@ export default function Membresias({ sesion, ir }) {
     }
   }
 
-  async function eliminarMembresia(id) {
-    const r = await Swal.fire({
-      title: 'Confirmación', text: '¿Eliminar esta membresía?', icon: 'warning', showCancelButton: true,
-      confirmButtonColor: 'var(--gf-pink)', cancelButtonColor: '#6c757d', confirmButtonText: 'Sí, continuar', cancelButtonText: 'Cancelar'
+  // El servidor no borra: la deja como cancelada y queda en el historial
+  async function anularMembresia(m) {
+    const ok = await confirmar({
+      titulo: 'Anular membresía', peligro: true, boton: 'Sí, anular',
+      html: `La membresía <b>${escaparHTML(m.tipo)}</b> de <b>${escaparHTML(nombreDe(m))}</b> quedará cancelada y ya no podrá ingresar con ella.<br><small class="text-muted">No se borra: queda en el historial.</small>`
     });
-    if (!r.isConfirmed) return;
+    if (!ok) return;
     try {
-      await api(`/api/membresias/${id}`, { metodo: 'DELETE' });
+      await api(`/api/membresias/${m.id}`, { metodo: 'DELETE' });
       lista.recargar();
-      toast('Membresía eliminada', 'success');
-    } catch (e) { toast(e.estado ? e.message : 'Error al eliminar', 'error'); }
+      toast('Membresía anulada', 'success');
+    } catch (e) { toast(e.estado ? e.message : 'Error al anular', 'error'); }
   }
 
   // ---------- Catálogo ----------
@@ -132,8 +156,8 @@ export default function Membresias({ sesion, ir }) {
       await api(id ? `/api/catalogo/${id}` : '/api/catalogo', { metodo: id ? 'PUT' : 'POST', cuerpo });
       volverGestor();
       cargarCatalogo();
-      toast('Membresía del catálogo actualizada', 'success');
-    } catch (e) { Swal.fire('Atención', 'Error guardando plan', 'info'); }
+      toast('Membresía guardada', 'success');
+    } catch (e) { Swal.fire('Atención', 'Error guardando la membresía', 'info'); }
   }
 
   // ---------- Congelamiento ----------
@@ -188,9 +212,25 @@ export default function Membresias({ sesion, ir }) {
   // ---------- Pantalla ----------
   const filas = lista.filas;
   const verTarjeta = esCliente && filas.length > 0; // la clienta ve su tarjeta VIP en lugar de la tabla
-  const botonCatalogo = esCliente ? null : (
-    <button type="button" className="btn btn-gym fw-bold" onClick={abrirCrearPlan}><i className="fas fa-plus me-2"></i> Nueva Membresía (Catálogo)</button>
+  const botones = esCliente ? null : (
+    <>
+      <button type="button" className="btn btn-outline-secondary" onClick={() => setGestor(true)}><i className="fas fa-tags me-2"></i>Membresías y precios</button>
+      <button type="button" className="btn btn-gym fw-bold" onClick={() => ir('/pagos')}><i className="fas fa-sync-alt me-2"></i>Renovar o vender membresía</button>
+    </>
   );
+  // Los filtros se aplican a lo que ya está cargado (la API no filtra por situación)
+  const situaciones = filas.map(m => situacionDe(m).id);
+  const cuenta = (id) => situaciones.filter(x => x === id).length;
+  const opcionesFiltro = [
+    { id: 'porvencer', texto: 'Por vencer', n: cuenta('porvencer'), tipo: 'aviso' },
+    { id: 'vencida', texto: 'Vencidas', n: cuenta('vencida'), tipo: 'error' },
+    { id: 'activas', texto: 'Activas' },
+    { id: 'todas', texto: 'Todas' }
+  ];
+  const filasVisibles = filas.filter(m => {
+    const id = situacionDe(m).id;
+    return filtro === 'todas' || (filtro === 'activas' ? ['vigente', 'porvencer', 'congelada'].includes(id) : id === filtro);
+  });
 
   function tarjeta() {
     const m = filas[0]; // la primera es la más reciente
@@ -218,7 +258,7 @@ export default function Membresias({ sesion, ir }) {
                 </ul>
                 <a href="/pagos" onClick={(e) => { e.preventDefault(); ir('/pagos'); }} className="btn btn-gym w-100 fw-bold py-3 text-dark shadow"
                   style={{ borderRadius: 12, fontSize: '1.1rem', background: 'var(--gf-pink)', border: 'none' }}>
-                  <i className="fas fa-sync-alt me-2"></i> Pagar o Renovar Plan
+                  <i className="fas fa-sync-alt me-2"></i> Pagar o Renovar Membresía
                 </a>
               </div>
             </div>
@@ -231,38 +271,45 @@ export default function Membresias({ sesion, ir }) {
   function filaDe(m) {
     const inicio = fechaCorta(m.fecha_inicio);
     const vence = fechaCorta(m.fecha_vencimiento);
-    const dias = diasHasta(m.fecha_vencimiento);
+    const { id: sit, dias } = situacionDe(m);
     const g = m.congelamiento;
-    const congeladaHoy = g && g.desde <= hoyTexto() && g.hasta >= hoyTexto();
-    let badge = 'bg-success';
-    let estadoTexto = m.estado;
-    if (m.estado === 'Vencida' || dias < 0) badge = 'bg-danger';
-    else if (m.estado === 'Cancelada') badge = 'bg-secondary';
-    else if (congeladaHoy) { badge = 'bg-info text-dark'; estadoTexto = 'Congelada'; }
-    else if (dias <= 7) badge = 'bg-warning text-dark';
+    const estado = {
+      vigente: <Estado tipo="ok">Vigente</Estado>,
+      porvencer: <Estado tipo="aviso">{textoDias(dias)}</Estado>,
+      vencida: <Estado tipo="error">Vencida</Estado>,
+      congelada: <Estado tipo="neutro" icono="fa-snowflake">Congelada</Estado>,
+      anulada: <Estado tipo="error">Anulada</Estado>
+    }[sit];
     const puedeCongelar = m.estado === 'Activa' && dias >= 0 && !g;
     const correo = (m.Cliente ? m.Cliente.correo : m.cliente_correo) || '';
+    const mensaje = `Hola ${primerNombre(nombreDe(m))}, te saludamos de GIRL FIT. Tu membresía ${sit === 'vencida' ? 'venció' : 'vence'} el ${vence}. ¿Te ayudamos a renovarla para que sigas entrenando?`;
+    const wa = (sit === 'porvencer' || sit === 'vencida') ? enlaceWhatsApp(telefonoDe(m), mensaje) : null;
     return (
       <tr key={m.id}>
-        <td>{m.id}</td>
-        <td><strong>{nombreDe(m)}</strong><br /><small className="text-muted">{correo}</small></td>
+        <td className="col-nombre"><strong>{nombreDe(m)}</strong><br /><small className="text-muted">{correo}</small></td>
         <td><span className="badge" style={{ backgroundColor: 'var(--gf-pink)', color: '#333' }}>{m.tipo}</span></td>
-        <td>S/. {Number(m.precio).toFixed(2)}</td>
-        <td>{inicio}</td>
+        <td className="d-none d-md-table-cell monto">S/. {Number(m.precio).toFixed(2)}</td>
+        <td className="d-none d-xxl-table-cell">{inicio}</td>
         <td>
           {vence}
           {dias >= 0 && m.estado === 'Activa' ? <><br /><small className="text-muted">{dias} días restantes</small></> : null}
-          {g ? <><br /><small className="text-info fw-bold"><i className="fas fa-snowflake"></i> {congeladaHoy ? 'Congelada' : 'Congelamiento programado'}: {fechaCorta(g.desde)} al {fechaCorta(g.hasta)}</small></> : null}
+          {g ? <><br /><small className="text-info fw-bold"><i className="fas fa-snowflake"></i> {sit === 'congelada' ? 'Congelada' : 'Congelamiento programado'}: {fechaCorta(g.desde)} al {fechaCorta(g.hasta)}</small></> : null}
         </td>
-        <td><span className={`badge ${badge}`}>{estadoTexto}</span></td>
+        <td>{estado}</td>
         {esCliente ? null : (
           <td className="admin-action-col text-nowrap">
-            <a className="btn btn-sm btn-outline-success" href={`/pagos?renovar=${m.cliente_id}`} onClick={(e) => { e.preventDefault(); ir(`/pagos?renovar=${m.cliente_id}`); }}
-              title="Renovar (cobra y extiende en una sola operación)"><i className="fas fa-sync-alt"></i></a>{' '}
-            {puedeCongelar ? <button type="button" className="btn btn-sm btn-outline-info" title="Congelar (pausar) la membresía" onClick={() => congelar(m)}><i className="fas fa-snowflake"></i></button> : null}{' '}
-            {g ? <button type="button" className="btn btn-sm btn-info text-dark" title="Terminar el congelamiento" onClick={() => terminarCongelamiento(m)}><i className="fas fa-play"></i></button> : null}{' '}
-            <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => abrirEditar(m)}><i className="fas fa-edit"></i></button>{' '}
-            <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => eliminarMembresia(m.id)}><i className="fas fa-trash"></i></button>
+            <AccionesFila
+              acciones={[
+                { texto: 'Renovar', icono: 'fa-sync-alt', clase: 'btn-outline-success', titulo: 'Renovar (cobra y extiende en una sola operación)', onClick: () => ir(`/pagos?renovar=${m.cliente_id}`) },
+                { texto: 'WhatsApp', icono: 'fa-comment-dots', clase: 'btn-success', titulo: 'Escribir por WhatsApp', oculto: !wa, onClick: () => window.open(wa, '_blank', 'noopener,noreferrer') }
+              ]}
+              menu={[
+                { texto: 'Congelar (pausar)', icono: 'fa-snowflake', oculto: !puedeCongelar, onClick: () => congelar(m) },
+                { texto: 'Terminar congelamiento', icono: 'fa-play', oculto: !g, onClick: () => terminarCongelamiento(m) },
+                { texto: 'Editar', icono: 'fa-edit', onClick: () => abrirEditar(m) },
+                { separador: true, oculto: m.estado === 'Cancelada' },
+                { texto: 'Anular membresía', icono: 'fa-ban', peligro: true, oculto: m.estado === 'Cancelada', onClick: () => anularMembresia(m) }
+              ]} />
           </td>
         )}
       </tr>
@@ -271,39 +318,40 @@ export default function Membresias({ sesion, ir }) {
 
   const opcionesTipo = activos.map(p => ({ valor: p.nombre, texto: `${p.nombre} (S/. ${Number(p.precio_vigente ?? p.precio).toFixed(2)}${p.en_oferta ? ' oferta' : ''})` }));
   if (editando && editando.tipo && !opcionesTipo.some(o => o.valor === editando.tipo)) opcionesTipo.unshift({ valor: editando.tipo, texto: editando.tipo });
-  const columnas = esCliente ? 7 : 8;
+  const columnas = esCliente ? 6 : 7;
+  const sinResultados = lista.q.trim() || filtro !== 'todas';
 
   return (
-    <Pagina titulo="Gestión de Membresías" sesion={sesion} ir={ir} acciones={botonCatalogo}>
-      <div className="mb-3 d-flex gap-3 align-items-center">
-        {verTarjeta ? null : (
-          <div className="input-group" style={{ maxWidth: 400 }}>
-            <span className="input-group-text"><i className="fas fa-search"></i></span>
-            <input type="text" className="form-control" id="buscador-membresias" placeholder="Buscar membresía..." autoComplete="off"
-              value={lista.q} onChange={(e) => lista.buscar(e.target.value)} />
-          </div>
-        )}
-        {esCliente ? null : (
-          <button type="button" className="btn btn-outline-gym fw-bold border-2" style={{ borderColor: 'var(--gf-pink)' }} onClick={() => setGestor(true)}>
-            <i className="fas fa-tags me-2" style={{ color: 'var(--gf-pink)' }}></i> Gestor de Membresías (Catálogo)
-          </button>
-        )}
-      </div>
+    <Pagina titulo="Gestión de Membresías" icono="fa-id-card" sesion={sesion} ir={ir} acciones={botones}
+      ayuda="Mira quién está al día, quién vence pronto y quién ya venció. Para cobrar una renovación usa el botón verde.">
+      {verTarjeta ? null : (
+        <div className="mb-3 d-flex flex-wrap gap-3 align-items-center">
+          <Buscador id="buscador-membresias" placeholder="Buscar por nombre, DNI o tipo de membresía" valor={lista.q} alCambiar={lista.buscar} />
+          <FiltrosRapidos opciones={opcionesFiltro} valor={filtro} alCambiar={setFiltro} />
+        </div>
+      )}
+      {verTarjeta || !filas.length || filtro === 'todas' ? null : (
+        <p className="small text-muted mb-2">Los filtros se aplican a las {filas.length} membresías de esta página.</p>
+      )}
 
       {verTarjeta ? tarjeta() : (
         <div className="table-container" id="admin-view">
           <table className="table table-hover align-middle">
             <thead className="table-active">
               <tr>
-                <th>ID</th><th>Cliente</th><th>Tipo</th><th>Precio</th><th>Inicio</th><th>Vencimiento</th><th>Estado</th>
+                <th>Clienta</th><th>Membresía</th><th className="d-none d-md-table-cell">Precio</th><th className="d-none d-xxl-table-cell">Inicio</th><th>Vencimiento</th><th>Estado</th>
                 {esCliente ? null : <th className="admin-action-col">Acciones</th>}
               </tr>
             </thead>
             <tbody id="tabla-membresias">
               {lista.error && !lista.datos ? <tr><td colSpan={columnas} className="text-center text-danger">{lista.error}</td></tr>
                 : lista.cargando ? <tr><td colSpan={columnas} className="text-center">Cargando membresías...</td></tr>
-                  : !filas.length ? <tr><td colSpan={columnas} className="text-center">No se encontraron membresías</td></tr>
-                    : filas.map(m => filaDe(m))}
+                  : !filasVisibles.length ? (
+                    <FilaVacia columnas={columnas} icono="fa-id-card"
+                      texto={sinResultados ? 'No se encontraron membresías' : 'Aún no hay membresías'}
+                      detalle={sinResultados ? 'Prueba con otro nombre o cambia el filtro.' : 'Las membresías aparecen cuando una clienta paga una membresía.'}
+                      accion={esCliente ? null : { texto: 'Renovar o vender membresía', icono: 'fa-sync-alt', onClick: () => ir('/pagos') }} />
+                  ) : filasVisibles.map(m => filaDe(m))}
             </tbody>
           </table>
           <div id="paginacion-membresias"><ControlesPagina lista={lista} /></div>
@@ -313,11 +361,15 @@ export default function Membresias({ sesion, ir }) {
       {/* Gestor de Membresías (Catálogo) */}
       <Modal show={gestor} onHide={() => setGestor(false)} size="lg" centered id="modalGestorPlanes">
         <Modal.Header closeButton className="border-0">
-          <Modal.Title className="fw-bold fs-5"><i className="fas fa-tags" style={{ color: 'var(--gf-pink)' }}></i> Membresías Disponibles</Modal.Title>
+          <Modal.Title className="fw-bold fs-5"><i className="fas fa-tags" style={{ color: 'var(--gf-pink)' }}></i> Membresías y precios</Modal.Title>
         </Modal.Header>
         <Modal.Body>
+          <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <p className="small text-muted mb-0">Las membresías que ves aquí son los que se venden en recepción y en la web.</p>
+            <button type="button" className="btn btn-gym fw-bold" onClick={abrirCrearPlan}><i className="fas fa-plus me-2"></i>Nueva membresía</button>
+          </div>
           <div className="row" id="grid-planes">
-            {!catalogo.length ? <div className="col-12 text-center text-muted">No hay planes registrados.</div> : catalogo.map(p => (
+            {!catalogo.length ? <div className="col-12 text-center text-muted">No hay membresías registradas.</div> : catalogo.map(p => (
               <div className="col-md-6 mb-3" key={p.id}>
                 <div className="card h-100 shadow-sm border">
                   <div className="card-body">
@@ -335,8 +387,8 @@ export default function Membresias({ sesion, ir }) {
                     <ul className="list-unstyled text-dark mt-2 mb-3">
                       {(p.beneficios || '').split('\n').map((b, i) => <li className="small" key={i}><i className="fas fa-check text-success me-1"></i> {b}</li>)}
                     </ul>
-                    <button type="button" className="btn btn-sm btn-gym text-white fw-bold w-100" onClick={() => abrirEditarPlan(p)}>
-                      <i className="fas fa-edit me-1"></i> Editar Precio/Detalles
+                    <button type="button" className="btn btn-sm btn-gym fw-bold w-100" onClick={() => abrirEditarPlan(p)}>
+                      <i className="fas fa-edit me-1"></i> Editar membresía
                     </button>
                   </div>
                 </div>
@@ -351,26 +403,30 @@ export default function Membresias({ sesion, ir }) {
         {plan ? (
           <form id="formPlan" onSubmit={guardarPlan}>
             <Modal.Header closeButton className="border-0">
-              <Modal.Title className="fw-bold fs-5">{plan.id ? 'Editar Membresía (Catálogo)' : 'Crear Nueva Membresía (Catálogo)'}</Modal.Title>
+              <Modal.Title className="fw-bold fs-5">{plan.id ? 'Editar membresía' : 'Crear nueva membresía'}</Modal.Title>
             </Modal.Header>
             <Modal.Body>
-              <Campo id="plan_nombre" etiqueta="Nombre del Plan" valor={plan.nombre} alCambiar={ponerP('nombre')} obligatorio clase="mb-3" />
-              <CampoNumero id="plan_precio" etiqueta="Precio (S/.)" valor={plan.precio} alCambiar={ponerP('precio')} decimales={2} min={0} obligatorio clase="mb-3" />
-              <div className="row">
-                <div className="col-6"><CampoNumero id="plan_precio_oferta" etiqueta="Precio oferta (opcional)" valor={plan.precio_oferta} alCambiar={ponerP('precio_oferta')} decimales={2} min={0} placeholder="Sin oferta" clase="mb-3" /></div>
-                <div className="col-6"><Campo id="plan_oferta_hasta" etiqueta="Oferta hasta" tipo="date" valor={plan.oferta_hasta} alCambiar={ponerP('oferta_hasta')} title="Último día de la oferta (vacío = sin fecha de fin)" clase="mb-3" /></div>
-              </div>
-              <Selector id="plan_meses" etiqueta="Duración" valor={plan.meses} alCambiar={ponerP('meses')} opciones={DURACIONES} required clase="mb-3" />
-              <Selector id="plan_estado" etiqueta="Estado del Plan" valor={plan.estado} alCambiar={ponerP('estado')} clase="mb-3"
-                opciones={[{ valor: 'Activo', texto: 'Activo (Visible para venta)' }, { valor: 'Inactivo', texto: 'Inactivo (Oculto)' }]} />
+              <p className="small text-muted">Los campos con * son obligatorios.</p>
+              <Campo id="plan_nombre" etiqueta="Nombre de la membresía *" valor={plan.nombre} alCambiar={ponerP('nombre')} obligatorio placeholder="Ej.: Mensual" clase="mb-3" />
+              <CampoNumero id="plan_precio" etiqueta="Precio (S/.) *" valor={plan.precio} alCambiar={ponerP('precio')} decimales={2} min={0} obligatorio placeholder="Ej.: 120.00" clase="mb-3" />
+              <Selector id="plan_meses" etiqueta="Duración *" valor={plan.meses} alCambiar={ponerP('meses')} opciones={DURACIONES} required clase="mb-3" />
+              <Selector id="plan_estado" etiqueta="Estado de la membresía" valor={plan.estado} alCambiar={ponerP('estado')} clase="mb-3"
+                opciones={[{ valor: 'Activo', texto: 'Activo (a la venta)' }, { valor: 'Inactivo', texto: 'Inactivo (oculto)' }]} />
               <div className="mb-3">
-                <label className="form-label" htmlFor="plan_beneficios">Beneficios (Uno por línea)</label>
-                <textarea id="plan_beneficios" className="form-control" rows={3} value={plan.beneficios} onChange={(e) => ponerP('beneficios')(e.target.value)}></textarea>
+                <label className="form-label" htmlFor="plan_beneficios">Beneficios (uno por línea)</label>
+                <textarea id="plan_beneficios" className="form-control" rows={3} value={plan.beneficios} placeholder={'Ej.:\nAcceso total a pesas y cardio\nUso de duchas y lockers'} onChange={(e) => ponerP('beneficios')(e.target.value)}></textarea>
               </div>
+              <details className="mb-2" ref={(el) => { if (el && !el.dataset.listo) { el.dataset.listo = '1'; el.open = !!(plan.precio_oferta || plan.oferta_hasta); } }}>
+                <summary className="fw-semibold mb-2">Oferta (opcional)</summary>
+                <div className="row">
+                  <div className="col-6"><CampoNumero id="plan_precio_oferta" etiqueta="Precio de oferta (S/.)" valor={plan.precio_oferta} alCambiar={ponerP('precio_oferta')} decimales={2} min={0} placeholder="Sin oferta" clase="mb-3" /></div>
+                  <div className="col-6"><Campo id="plan_oferta_hasta" etiqueta="Oferta hasta" tipo="date" valor={plan.oferta_hasta} alCambiar={ponerP('oferta_hasta')} title="Último día de la oferta (vacío = sin fecha de fin)" clase="mb-3" /></div>
+                </div>
+              </details>
             </Modal.Body>
             <Modal.Footer className="border-0">
               <button type="button" className="btn btn-secondary" onClick={volverGestor}>Cancelar</button>
-              <button type="submit" className="btn btn-gym text-white fw-bold">Guardar Cambios</button>
+              <button type="submit" className="btn btn-gym fw-bold">Guardar membresía</button>
             </Modal.Footer>
           </form>
         ) : null}
@@ -400,7 +456,7 @@ export default function Membresias({ sesion, ir }) {
             </Modal.Body>
             <Modal.Footer>
               <button type="button" className="btn btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-gym text-white fw-bold">Guardar</button>
+              <button type="submit" className="btn btn-gym fw-bold">Guardar</button>
             </Modal.Footer>
           </form>
         ) : null}

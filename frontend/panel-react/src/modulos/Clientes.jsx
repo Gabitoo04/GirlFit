@@ -10,13 +10,13 @@
 //   - Tiempo real: área "cuentas" (cualquier cambio en /api/clientes, inscripción, asistencias, pagos...).
 import { useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
-import Dropdown from 'react-bootstrap/Dropdown';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo } from '../componentes/Campos.jsx';
+import { AccionesFila, Buscador, Estado, FilaVacia } from '../componentes/Ui.jsx';
 import { CamposNombre } from '../componentes/Varios.jsx';
 import { ControlesPagina, usePaginado } from '../componentes/Paginado.jsx';
 import { api } from '../nucleo/api';
-import { Swal, escaparHTML, toast } from '../nucleo/avisos';
+import { Swal, confirmar, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { cargarEscaneo } from '../nucleo/escaneoFacial';
 import { SOLO } from '../nucleo/validar';
@@ -120,15 +120,15 @@ export default function Clientes({ sesion, ir, ruta }) {
     setGuardando(false);
   }
 
-  async function eliminarCliente(id) {
-    const r = await Swal.fire({
-      title: 'Confirmación', text: '¿Estás seguro de que deseas eliminar este cliente?', icon: 'warning',
-      showCancelButton: true, confirmButtonColor: 'var(--gf-pink)', cancelButtonColor: '#6c757d', confirmButtonText: 'Sí, eliminar'
+  async function eliminarCliente(c) {
+    const ok = await confirmar({
+      titulo: 'Eliminar clienta', peligro: true, boton: 'Sí, eliminar',
+      html: `<b>${escaparHTML(c.nombre)}</b> dejará de verse en la lista y se cancelarán sus membresías activas. También se borran su rostro y huella.<br><small class="text-muted">No se borra: queda oculta en el historial.</small>`
     });
-    if (!r.isConfirmed) return;
+    if (!ok) return;
     try {
-      await api(`/api/clientes/${id}`, { metodo: 'DELETE' });
-      Swal.fire('Eliminado', 'El cliente ha sido eliminado con éxito.', 'success');
+      await api(`/api/clientes/${c.id}`, { metodo: 'DELETE' });
+      toast('Clienta eliminada (queda oculta)', 'success');
       recargar();
     } catch (e) {
       Swal.fire('Atención', e.estado ? errorDelServidor(e, e.message) : 'Error de conexión', 'error');
@@ -139,9 +139,9 @@ export default function Clientes({ sesion, ir, ruta }) {
   function tieneConsentimiento(c) {
     if (c && c.consentimiento_biometrico) return true;
     Swal.fire({
-      icon: 'warning', title: 'Falta la autorización',
-      text: 'Antes de registrar rostro o huella, registra la autorización de datos biométricos de la clienta.',
-      showCancelButton: true, confirmButtonText: 'Registrar autorización', cancelButtonText: 'Cancelar'
+      icon: 'warning', title: 'Falta el permiso',
+      text: 'Antes de registrar el rostro o la huella, registra el permiso de uso de rostro/huella de la clienta.',
+      showCancelButton: true, confirmButtonText: 'Registrar permiso', cancelButtonText: 'Cancelar'
     }).then(r => { if (r.isConfirmed && c) gestionarConsentimiento(c); });
     return false;
   }
@@ -169,7 +169,7 @@ export default function Clientes({ sesion, ir, ruta }) {
         html: `<p class="mb-1"><b>${escaparHTML(c.nombre)}</b> autorizó el uso de sus datos biométricos.</p>
                <p class="small text-muted">Revocar borra de inmediato sus patrones faciales y huellas; podrá seguir asistiendo con registro manual.</p>${tablaHistorial}`,
         width: 650, showCancelButton: true, showConfirmButton: true,
-        confirmButtonText: 'Revocar y borrar biometría', confirmButtonColor: '#d33', cancelButtonText: 'Cerrar'
+        confirmButtonText: 'Revocar y borrar rostro/huella', confirmButtonColor: '#d33', cancelButtonText: 'Cerrar'
       });
       if (!r.isConfirmed) return undefined;
       const m = await Swal.fire({
@@ -322,7 +322,7 @@ export default function Clientes({ sesion, ir, ruta }) {
 
   async function limpiarPatronesRapido(id) {
     const res = await Swal.fire({
-      title: 'Restablecer Biometría', text: '¿Qué datos biométricos deseas borrar de este cliente?', icon: 'question',
+      title: 'Borrar rostro registrado', text: '¿Qué deseas borrar de esta clienta?', icon: 'question',
       showDenyButton: true, showCancelButton: true,
       confirmButtonColor: '#f192b9', denyButtonColor: '#6f42c1', cancelButtonColor: '#6c757d',
       confirmButtonText: '<i class="fas fa-camera"></i> Solo Rostro',
@@ -427,54 +427,56 @@ export default function Clientes({ sesion, ir, ruta }) {
   function fila(c) {
     const edad = edadDesde(c.fecha_nacimiento);
     const menor = edad !== null && edad < MAYORIA_EDAD;
-    const badgeFacial = c.patrones_count > 0
-      ? <span title="Facial Registrado"><i className="fas fa-camera fa-lg text-success"></i> <small className="fw-bold text-muted">({c.patrones_count})</small></span>
+    const chipRostro = c.patrones_count > 0
+      ? <Estado tipo="ok" icono="fa-camera">Rostro ✓ ({c.patrones_count})</Estado>
       : c.patrones_antiguos > 0
-        ? <span title="Registrado con el sistema anterior: volver a escanear"><i className="fas fa-camera fa-lg text-warning"></i> <small className="fw-bold text-warning">Re-escanear</small></span>
-        : <span title="Sin registro facial"><i className="fas fa-camera fa-lg text-secondary opacity-25"></i></span>;
-    const badgeHuella = c.huella_count > 0
-      ? <span title="Huella Registrada"><i className="fas fa-fingerprint fa-lg text-success"></i></span>
-      : <span title="Sin huella"><i className="fas fa-fingerprint fa-lg text-secondary opacity-25"></i></span>;
-    const badgeConsentimiento = c.consentimiento_biometrico
-      ? <span className="badge bg-success" title="Autorización vigente">Vigente{menor ? ' · menor' : ''}</span>
-      : (c.patrones_count || c.huella_count)
-        ? <span className="badge bg-danger" title="Tiene biometría pero no autorización: el escáner no la reconoce">Falta</span>
-        : <span className="badge bg-light text-muted border">No</span>;
+        ? <Estado tipo="aviso" icono="fa-camera">Volver a escanear</Estado>
+        : <Estado tipo="neutro" icono="fa-camera">Sin rostro</Estado>;
+    const chipHuella = c.huella_count > 0
+      ? <Estado tipo="ok" icono="fa-fingerprint">Huella ✓</Estado>
+      : <Estado tipo="neutro" icono="fa-fingerprint">Sin huella</Estado>;
+    const sinApoderado = menor && !c.apoderado_correo;
+    const chipPermiso = sinApoderado
+      ? <Estado tipo="error">Menor: falta apoderado</Estado>
+      : c.consentimiento_biometrico
+        ? <Estado tipo="ok">Permiso vigente{menor ? ' · menor' : ''}</Estado>
+        : (c.patrones_count || c.huella_count)
+          ? <span title="Tiene rostro o huella pero no permiso: el escáner no la reconoce"><Estado tipo="error">Falta permiso</Estado></span>
+          : <Estado tipo="aviso">Falta permiso</Estado>;
     return (
       <tr key={c.id} className="align-middle">
-        <td>{c.id}</td>
         <td className="fw-bold">{c.documento || '-'}</td>
-        <td>{c.nombre}{c.rutina_actual ? <div className="small text-muted"><i className="fas fa-dumbbell me-1"></i>{c.rutina_actual}</div> : null}</td>
-        <td>{c.telefono || '-'}</td>
-        <td>
+        <td style={{ minWidth: 180 }}>
+          <strong>{c.nombre}</strong>
+          <div className="small text-muted d-md-none">{c.telefono || ''}</div>
+          {c.rutina_actual ? <div className="small text-muted"><i className="fas fa-dumbbell me-1"></i>{c.rutina_actual}</div> : null}
+        </td>
+        <td className="d-none d-md-table-cell">{c.telefono || '-'}</td>
+        <td className="d-none d-lg-table-cell">
           {c.correo || '-'}
           {c.correo ? (c.correo_verificado
             ? <> <i className="fas fa-check-circle text-success" title="Correo verificado"></i></>
             : <> <button type="button" className="btn btn-link btn-sm p-0 ms-1" onClick={() => verificarCorreoCliente(c)} title="Enviar código para verificar el correo">Verificar</button></>) : null}
         </td>
-        <td className="text-center">{badgeFacial}</td>
-        <td className="text-center">{badgeHuella}</td>
-        <td className="text-center">{badgeConsentimiento}</td>
-        <td style={{ whiteSpace: 'nowrap' }}>
-          {menor && !c.apoderado_correo ? <button type="button" className="btn btn-sm btn-warning me-1" onClick={() => gestionarApoderado(c)} title="Falta el correo del apoderado"><i className="fas fa-child"></i></button> : null}
-          <button type="button" className="btn btn-sm btn-outline-primary me-1" onClick={() => editarCliente(c)} title="Editar datos"><i className="fas fa-edit"></i></button>
-          <button type="button" className="btn btn-sm btn-outline-secondary me-1" onClick={() => abrirRegistroFacial(c)} title="Registrar rostro"><i className="fas fa-camera"></i></button>
-          <Dropdown className="d-inline-block">
-            {/* bsPrefix="btn": el botón ⋮ sin la flechita de "dropdown-toggle", como en el panel antiguo */}
-            <Dropdown.Toggle as="button" type="button" bsPrefix="btn" className="btn-sm btn-outline-dark" title="Más opciones"><i className="fas fa-ellipsis-v px-1"></i></Dropdown.Toggle>
-            <Dropdown.Menu align="end" className="shadow-sm" popperConfig={{ strategy: 'fixed' }}>
-              {menor ? (
-                <Dropdown.Item as="button" type="button" onClick={() => gestionarApoderado(c)}>
-                  <i className="fas fa-child fa-fw me-2 text-info"></i>Apoderado{c.aviso_ingreso_apoderado ? <> <small className="text-muted">(aviso con foto)</small></> : null}
-                </Dropdown.Item>
-              ) : null}
-              <Dropdown.Item as="button" type="button" onClick={() => gestionarConsentimiento(c)}><i className="fas fa-user-shield fa-fw me-2"></i>Autorización biométrica</Dropdown.Item>
-              <Dropdown.Item as="button" type="button" onClick={() => agregarHuellaCliente(c)}><i className="fas fa-fingerprint fa-fw me-2 text-success"></i>Registrar huella</Dropdown.Item>
-              <Dropdown.Item as="button" type="button" onClick={() => limpiarPatronesRapido(c.id)}><i className="fas fa-sync-alt fa-fw me-2 text-warning"></i>Restablecer biometría</Dropdown.Item>
-              <Dropdown.Divider />
-              <Dropdown.Item as="button" type="button" className="text-danger" onClick={() => eliminarCliente(c.id)}><i className="fas fa-trash fa-fw me-2"></i>Eliminar clienta</Dropdown.Item>
-            </Dropdown.Menu>
-          </Dropdown>
+        <td className="d-none d-sm-table-cell">
+          <div className="d-flex flex-column align-items-start gap-1">{chipRostro}{chipHuella}</div>
+        </td>
+        <td>{chipPermiso}</td>
+        <td className="text-nowrap">
+          <AccionesFila
+            acciones={[
+              { texto: 'Editar', icono: 'fa-edit', clase: 'btn-outline-primary', titulo: 'Editar datos', onClick: () => editarCliente(c) },
+              { texto: 'Rostro', icono: 'fa-camera', clase: 'btn-outline-secondary', titulo: 'Registrar rostro', onClick: () => abrirRegistroFacial(c) }
+            ]}
+            menu={[
+              { texto: 'Apoderado (padre, madre o tutor)', icono: 'fa-child', oculto: !menor, onClick: () => gestionarApoderado(c) },
+              { texto: 'Permiso de uso de rostro/huella', icono: 'fa-user-shield', onClick: () => gestionarConsentimiento(c) },
+              { texto: 'Registrar huella', icono: 'fa-fingerprint', onClick: () => agregarHuellaCliente(c) },
+              { texto: 'Borrar rostro registrado', icono: 'fa-eraser', onClick: () => limpiarPatronesRapido(c.id) },
+              { texto: 'Verificar correo', icono: 'fa-envelope', oculto: !c.correo || !!c.correo_verificado, onClick: () => verificarCorreoCliente(c) },
+              { separador: true },
+              { texto: 'Eliminar clienta', icono: 'fa-trash', peligro: true, onClick: () => eliminarCliente(c) }
+            ]} />
         </td>
       </tr>
     );
@@ -483,34 +485,33 @@ export default function Clientes({ sesion, ir, ruta }) {
   const fijo = nombreFijo(editando);
 
   return (
-    <Pagina titulo="Gestión de Clientes" sesion={sesion} ir={ir}>
+    <Pagina titulo="Gestión de Clientes" icono="fa-users" sesion={sesion} ir={ir}
+      ayuda="Busca a una clienta para editar sus datos, registrar su rostro o revisar su permiso de uso de rostro/huella."
+      acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => ir('/inscripcion')}><i className="fas fa-user-plus me-2"></i>Inscribir clienta</button>}>
       <div className="mb-3">
-        <div className="input-group" style={{ maxWidth: 400 }}>
-          <span className="input-group-text"><i className="fas fa-search"></i></span>
-          <input type="text" className="form-control" id="buscador-clientes" placeholder="Buscar por DNI, Nombre..." autoComplete="off"
-            value={lista.q} onChange={(e) => lista.buscar(e.target.value)} />
-        </div>
+        <Buscador id="buscador-clientes" placeholder="Buscar por nombre, DNI o celular" valor={lista.q} alCambiar={lista.buscar} />
       </div>
       <div className="table-container">
         <table className="table table-hover align-middle">
           <thead className="table-active">
             <tr>
-              <th>ID</th>
-              <th>Documento</th>
+              <th>DNI</th>
               <th>Nombre</th>
-              <th>Teléfono</th>
-              <th>Correo</th>
-              <th className="text-center"><i className="fas fa-camera"></i> Facial</th>
-              <th className="text-center"><i className="fas fa-fingerprint"></i> Huella</th>
-              <th className="text-center" title="Autorización para datos biométricos (Ley 29733)"><i className="fas fa-user-shield"></i> Autorización</th>
+              <th className="d-none d-md-table-cell">Celular</th>
+              <th className="d-none d-lg-table-cell">Correo</th>
+              <th className="d-none d-sm-table-cell">Rostro / huella</th>
+              <th title="Permiso para usar el rostro y la huella (Ley 29733)">Permiso</th>
               <th>Acciones</th>
             </tr>
           </thead>
           <tbody id="tabla-clientes">
-            {lista.error && !lista.datos ? <tr><td colSpan={9} className="text-center text-danger">Error cargando los datos</td></tr>
-              : lista.cargando ? <tr><td colSpan={9} className="text-center">Cargando clientes...</td></tr>
-                : !lista.filas.length ? <tr><td colSpan={9} className="text-center">No se encontraron clientas</td></tr>
-                  : lista.filas.map(fila)}
+            {lista.error && !lista.datos ? <tr><td colSpan={7} className="text-center text-danger">Error cargando los datos</td></tr>
+              : lista.cargando ? <tr><td colSpan={7} className="text-center">Cargando clientes...</td></tr>
+                : !lista.filas.length ? (
+                  <FilaVacia columnas={7} icono="fa-users" texto="No se encontraron clientas"
+                    detalle={lista.q.trim() ? 'Prueba con otro nombre, DNI o celular.' : 'Cuando inscribas a una clienta aparecerá aquí.'}
+                    accion={{ texto: 'Inscribir clienta', icono: 'fa-user-plus', onClick: () => ir('/inscripcion') }} />
+                ) : lista.filas.map(fila)}
           </tbody>
         </table>
         <div id="paginacion-clientes"><ControlesPagina lista={lista} /></div>
@@ -533,7 +534,7 @@ export default function Clientes({ sesion, ir, ruta }) {
             </Modal.Body>
             <Modal.Footer>
               <button type="button" className="btn btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-gym text-white fw-bold" disabled={guardando}>Guardar Cambios</button>
+              <button type="submit" className="btn btn-gym fw-bold" disabled={guardando}>Guardar Cambios</button>
             </Modal.Footer>
           </form>
         ) : null}
@@ -573,7 +574,7 @@ export default function Clientes({ sesion, ir, ruta }) {
             <Modal.Footer>
               <button type="button" className="btn btn-secondary" onClick={cerrarFacial}>Cerrar</button>
               <button type="button" className="btn btn-primary" onClick={iniciarCamara}><i className="fas fa-video me-2"></i>Iniciar Cámara</button>
-              <button type="button" className="btn btn-gym text-white fw-bold" id="btn-capture" disabled={!camaraActiva || escaneando} onClick={iniciarEscaneoGuiado}><i className="fas fa-crosshairs me-2"></i>Iniciar Escaneo Guiado</button>
+              <button type="button" className="btn btn-gym fw-bold" id="btn-capture" disabled={!camaraActiva || escaneando} onClick={iniciarEscaneoGuiado}><i className="fas fa-crosshairs me-2"></i>Iniciar Escaneo Guiado</button>
             </Modal.Footer>
           </>
         ) : null}

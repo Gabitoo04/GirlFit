@@ -17,7 +17,7 @@ class CatalogoController {
   async create(req, res, next) {
     try {
       const plan = await catalogoService.crear(req.body);
-      await registro(req, 'CREACION', `Creó el plan "${plan.nombre}" (S/ ${plan.precio}, ${plan.duracion_dias} días)`, plan);
+      await registro(req, 'CREACION', `Creó la membresía "${plan.nombre}" (S/ ${plan.precio}, ${plan.duracion_dias} días)`, plan);
       res.status(201).json(plan);
     } catch (error) {
       next(error);
@@ -27,7 +27,7 @@ class CatalogoController {
   async update(req, res, next) {
     try {
       const { plan, cambios } = await catalogoService.actualizar(req.params.id, req.body);
-      if (Object.keys(cambios).length) await registro(req, 'MODIFICACION', `Editó el plan "${plan.nombre}"`, plan, cambios);
+      if (Object.keys(cambios).length) await registro(req, 'MODIFICACION', `Editó la membresía "${plan.nombre}"`, plan, cambios);
       res.json({ success: true });
     } catch (error) {
       next(error);
@@ -37,7 +37,7 @@ class CatalogoController {
   async delete(req, res, next) {
     try {
       const plan = await catalogoService.eliminar(req.params.id);
-      await registro(req, 'ELIMINACION', `Eliminó el plan "${plan.nombre}"`, plan);
+      await registro(req, 'ELIMINACION', `Eliminó la membresía "${plan.nombre}"`, plan);
       res.json({ success: true });
     } catch (error) {
       next(error);

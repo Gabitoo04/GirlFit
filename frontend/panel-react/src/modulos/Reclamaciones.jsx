@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
+import { AccionesFila, Estado, FilaVacia } from '../componentes/Ui.jsx';
 import { api, fecha as fechaPe } from '../nucleo/api';
 import { advertencia, confirmar, toast } from '../nucleo/avisos';
 
@@ -14,9 +15,20 @@ function Fila({ k, v }) {
   return <tr><th className="text-muted fw-normal" style={{ width: '35%' }}>{k}</th><td>{String(v)}</td></tr>;
 }
 
+// Días que faltan para la fecha límite (fecha "AAAA-MM-DD" o con hora); negativo = ya venció
+function diasRestantes(limite) {
+  const [a, m, d] = String(limite).slice(0, 10).split('-').map(Number);
+  const hoy = new Date();
+  const h = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  return Math.round((new Date(a, m - 1, d) - h) / 86400000);
+}
 function Plazo({ r }) {
   if (r.estado === 'Respondido') return <span className="text-muted small">Respondido el {new Date(r.respondido_en).toLocaleDateString('es-PE')}</span>;
-  return <span className={`badge ${r.vencida ? 'bg-danger' : 'bg-warning text-dark'}`}>{r.vencida ? 'Vencido: ' : ''}{fechaPe(r.fecha_limite)}</span>;
+  const n = diasRestantes(r.fecha_limite);
+  const vencido = r.vencida || n < 0;
+  const tipo = vencido ? 'error' : n <= 3 ? 'aviso' : 'ok';
+  const texto = vencido ? 'Vencido' : n === 0 ? 'Vence hoy' : `Vence en ${n} ${n === 1 ? 'día' : 'días'}`;
+  return <div><Estado tipo={tipo}>{texto}</Estado><div className="small text-muted mt-1">{fechaPe(r.fecha_limite)}</div></div>;
 }
 
 export default function Reclamaciones({ sesion, ir }) {
@@ -54,32 +66,38 @@ export default function Reclamaciones({ sesion, ir }) {
   const pendiente = !!r && r.estado === 'Pendiente';
 
   return (
-    <Pagina titulo="Libro de Reclamaciones" icono="fa-book" sesion={sesion} ir={ir}>
+    <Pagina titulo="Libro de Reclamaciones" icono="fa-book" sesion={sesion} ir={ir}
+      ayuda="Reclamos y quejas que llegan desde la página web; la respuesta le llega a la clienta por correo.">
       <div className="table-container mb-3 d-flex flex-wrap gap-3 align-items-center justify-content-between">
-        <small className="text-muted">Hojas registradas en el Libro de Reclamaciones virtual de la página web. Por ley se responden en un plazo máximo de <strong>15 días hábiles</strong>; la respuesta le llega a la consumidora por correo.</small>
+        <details className="small text-muted">
+          <summary className="fw-semibold">¿En cuánto tiempo hay que responder?</summary>
+          <p className="mt-2 mb-0">Por ley se responden en un plazo máximo de <strong>15 días hábiles</strong>. Las hojas registradas en el Libro de Reclamaciones virtual de la página web aparecen aquí.</p>
+        </details>
         <div className="d-flex gap-2" id="resumen-reclamos">
-          {reclamos ? <span className="badge bg-warning text-dark fs-6">{pendientes.length} pendiente(s)</span> : null}
-          {reclamos && vencidas.length ? <span className="badge bg-danger fs-6">{vencidas.length} fuera de plazo</span> : null}
+          {reclamos ? <Estado tipo="aviso">{pendientes.length} pendiente(s)</Estado> : null}
+          {reclamos && vencidas.length ? <Estado tipo="error">{vencidas.length} fuera de plazo</Estado> : null}
         </div>
       </div>
       <div className="table-container">
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0">
-            <thead className="table-active"><tr><th>Hoja</th><th>Fecha</th><th>Tipo</th><th>Consumidora</th><th>Detalle</th><th>Responder hasta</th><th>Estado</th><th></th></tr></thead>
+            <thead className="table-active"><tr><th>Hoja</th><th className="d-none d-md-table-cell">Fecha</th><th className="d-none d-md-table-cell">Tipo</th><th>Consumidora</th><th className="d-none d-lg-table-cell">Detalle</th><th>Responder hasta</th><th>Estado</th><th></th></tr></thead>
             <tbody id="tabla-reclamos">
               {falla ? <tr><td colSpan={8} className="text-center text-danger py-4">{falla}</td></tr>
                 : reclamos === null ? <tr><td colSpan={8} className="text-center py-4">Cargando...</td></tr>
-                  : !reclamos.length ? <tr><td colSpan={8} className="text-center text-muted py-4">Aún no hay hojas de reclamación</td></tr>
+                  : !reclamos.length ? <FilaVacia columnas={8} icono="fa-book" texto="Aún no hay hojas de reclamación" detalle="Cuando una clienta llene el libro en la página web, aparecerá aquí." />
                     : reclamos.map(x => (
                       <tr key={x.id}>
                         <td><strong>{x.codigo}</strong></td>
-                        <td className="small">{new Date(x.creado_en).toLocaleDateString('es-PE')}</td>
-                        <td><span className={`badge ${x.tipo === 'Reclamo' ? 'bg-primary' : 'bg-info text-dark'}`}>{x.tipo}</span></td>
-                        <td>{x.nombre}{x.cliente_id ? <> <span className="badge bg-success" title="Su DNI está registrado como socia">Socia</span></> : null}<div className="small text-muted">{x.correo}</div></td>
-                        <td className="small" style={{ maxWidth: 280 }}>{x.detalle.length > 90 ? x.detalle.slice(0, 90) + '…' : x.detalle}</td>
+                        <td className="small d-none d-md-table-cell">{new Date(x.creado_en).toLocaleDateString('es-PE')}</td>
+                        <td className="d-none d-md-table-cell"><Estado tipo="neutro">{x.tipo}</Estado></td>
+                        <td>{x.nombre}{x.cliente_id ? <> <Estado tipo="ok">Socia</Estado></> : null}<div className="small text-muted">{x.correo}</div></td>
+                        <td className="small d-none d-lg-table-cell" style={{ maxWidth: 280 }}>{x.detalle.length > 90 ? x.detalle.slice(0, 90) + '…' : x.detalle}</td>
                         <td><Plazo r={x} /></td>
-                        <td><span className={`badge ${x.estado === 'Respondido' ? 'bg-success' : 'bg-secondary'}`}>{x.estado}</span></td>
-                        <td><button type="button" className={`btn btn-sm ${x.estado === 'Pendiente' ? 'btn-gym' : 'btn-outline-secondary'}`} onClick={() => abrir(x)}>{x.estado === 'Pendiente' ? 'Responder' : 'Ver'}</button></td>
+                        <td><Estado tipo={x.estado === 'Respondido' ? 'ok' : 'aviso'}>{x.estado}</Estado></td>
+                        <td className="text-end"><AccionesFila acciones={[x.estado === 'Pendiente'
+                          ? { texto: 'Responder', icono: 'fa-reply', clase: 'btn-gym fw-bold', onClick: () => abrir(x) }
+                          : { texto: 'Ver', icono: 'fa-eye', clase: 'btn-outline-secondary', onClick: () => abrir(x) }]} /></td>
                       </tr>
                     ))}
             </tbody>

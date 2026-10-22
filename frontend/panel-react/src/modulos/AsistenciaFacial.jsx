@@ -13,7 +13,7 @@ import './AsistenciaFacial.css';
 const COLORES = { reconocido: 'rgba(40, 167, 69, 0.95)', analizando: 'rgba(255, 193, 7, 0.95)', desconocido: 'rgba(220, 53, 69, 0.95)' };
 const ESTILOS = {
   exito: { clase: 'text-success', icono: 'fa-check-circle', texto: () => 'INGRESO REGISTRADO' },
-  ya_registrada: { clase: 'text-info', icono: 'fa-check-double', texto: () => 'YA REGISTRADA HOY' },
+  ya_registrada: { clase: 'text-info', icono: 'fa-check-double', texto: () => 'YA SE REGISTRÓ HOY' },
   denegado: { clase: 'text-danger', icono: 'fa-times-circle', texto: () => 'DENEGADO' },
   error: { clase: 'text-danger', icono: 'fa-exclamation-triangle', texto: () => 'ERROR' }
 };
@@ -74,11 +74,12 @@ export default function AsistenciaFacial({ sesion, ir }) {
   const escaneo = useRef(null);
   const contador = useRef(0);
 
-  const [aviso, setAviso] = useState({ tipo: 'cargando', texto: 'Cargando Sistema Biométrico...' }); // null = sin capa encima
+  const [aviso, setAviso] = useState({ tipo: 'cargando', texto: 'Preparando el escáner...' }); // null = sin capa encima
   const [listo, setListo] = useState(false);
   const [camara, setCamara] = useState('apagada'); // apagada | iniciando | encendida
   const [estadisticas, setEstadisticas] = useState('');
   const [registros, setRegistros] = useState([]);
+  const [registradas, setRegistradas] = useState(null);
 
   // Conexión con el servidor (con la sesión del personal) y librería de la cámara
   useEffect(() => {
@@ -90,7 +91,7 @@ export default function AsistenciaFacial({ sesion, ir }) {
     s.on('listo', ({ registradas }) => {
       if (!vivo) return;
       setListo(true);
-      if (!activa.current) setAviso({ tipo: 'info', texto: `Sistema listo · ${registradas} clienta(s) registrada(s)`, detalle: 'Presione "Activar Cámara" para iniciar' });
+      if (!activa.current) { setRegistradas(registradas); setAviso({ tipo: 'info', texto: 'Todo listo', detalle: 'Pulsa "Activar cámara" para empezar a registrar asistencias' }); }
     });
     s.on('error-motor', ({ mensaje }) => setAviso({ tipo: 'error', texto: mensaje }));
     s.on('connect_error', (err) => { setListo(false); setAviso({ tipo: 'error', texto: err.message || 'No se pudo conectar con el servidor' }); });
@@ -101,6 +102,7 @@ export default function AsistenciaFacial({ sesion, ir }) {
     });
     return () => {
       vivo = false;
+
       activa.current = false;
       if (flujo.current) flujo.current.getTracks().forEach(t => t.stop());
       s.disconnect();
@@ -137,7 +139,7 @@ export default function AsistenciaFacial({ sesion, ir }) {
     const c = lienzo.current;
     if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
     setEstadisticas('');
-    setAviso({ tipo: 'info', texto: 'Cámara Desactivada' });
+    setAviso({ tipo: 'info', texto: 'La cámara está apagada', detalle: 'Pulsa "Activar cámara" cuando quieras registrar asistencias' });
     setCamara('apagada');
   }
 
@@ -145,7 +147,7 @@ export default function AsistenciaFacial({ sesion, ir }) {
     if (camara === 'encendida') return apagar();
     if (!listo || !escaneo.current) return undefined;
     setCamara('iniciando');
-    setAviso({ tipo: 'cargando', texto: 'Accediendo a la cámara...' });
+    setAviso({ tipo: 'cargando', texto: 'Abriendo la cámara... acepta el permiso si el navegador lo pide' });
     try {
       flujo.current = await escaneo.current.abrirCamara(video.current);
     } catch (e) {
@@ -161,13 +163,14 @@ export default function AsistenciaFacial({ sesion, ir }) {
   }
 
   const boton = camara === 'encendida'
-    ? { clase: 'btn btn-danger text-white fw-bold shadow-sm', icono: 'fa-stop-circle', texto: 'Desactivar Cámara' }
+    ? { clase: 'btn btn-danger text-white fw-bold shadow-sm', icono: 'fa-stop-circle', texto: 'Apagar cámara' }
     : camara === 'iniciando'
       ? { clase: 'btn btn-dark text-white fw-bold shadow-sm', icono: 'fa-spinner fa-spin', texto: 'Iniciando...' }
-      : { clase: `btn ${listo ? 'btn-dark' : 'btn-gym'} text-white fw-bold shadow-sm`, icono: 'fa-power-off', texto: 'Activar Cámara' };
+      : { clase: `btn ${listo ? 'btn-dark' : 'btn-gym'} text-white fw-bold shadow-sm`, icono: 'fa-power-off', texto: 'Activar cámara' };
 
   return (
-    <Pagina titulo="Escáner de Asistencia Facial" sesion={sesion} ir={ir}>
+    <Pagina titulo="Escáner de Asistencia Facial" icono="fa-camera" sesion={sesion} ir={ir}
+      ayuda="La cámara reconoce el rostro de cada clienta y registra su ingreso sola. Si no la reconoce, márcala a mano en Asistencias.">
       <div className="row">
         {/* Cámara */}
         <div className="col-md-8 mb-4">
@@ -183,10 +186,14 @@ export default function AsistenciaFacial({ sesion, ir }) {
                 {aviso ? (
                   <div id="loading-overlay">
                     {aviso.tipo === 'cargando' ? <div className="spinner-border text-light mb-3" role="status"></div> : null}
-                    <h5 className={aviso.tipo === 'error' ? 'text-danger' : ''}>
-                      {aviso.texto}
-                      {aviso.detalle ? <><br /><small className="text-muted">{aviso.detalle}</small></> : null}
-                    </h5>
+                    <h5 className={`aviso-titulo${aviso.tipo === 'error' ? ' error' : ''}`}>{aviso.texto}</h5>
+                    {aviso.detalle ? <p className="aviso-detalle">{aviso.detalle}</p> : null}
+                    {aviso.tipo !== 'cargando' && camara === 'apagada' ? (
+                      <button type="button" id="btn-activar-centro" className="btn btn-gym btn-lg fw-bold mt-2 px-5 py-3" disabled={!listo} onClick={alternar}>
+                        <i className="fas fa-power-off me-2"></i>Activar cámara
+                      </button>
+                    ) : null}
+                    {registradas !== null && aviso.tipo === 'info' ? <small className="aviso-pequeno">{registradas} persona(s) con rostro registrado</small> : null}
                   </div>
                 ) : null}
                 <video id="video-live" ref={video} autoPlay muted playsInline></video>
@@ -206,7 +213,7 @@ export default function AsistenciaFacial({ sesion, ir }) {
               {!registros.length ? (
                 <div id="empty-logs" className="text-center text-muted mt-5">
                   <i className="fas fa-user-clock fa-3x mb-3 opacity-50"></i>
-                  <p>Esperando clientes...</p>
+                  <p>Aquí aparecerán las clientas que vayan entrando</p>
                 </div>
               ) : null}
               <div id="logs-container">
@@ -219,7 +226,7 @@ export default function AsistenciaFacial({ sesion, ir }) {
                       <div className="log-details">
                         <p className="log-name d-flex justify-content-between fw-bold mb-1" style={{ color: 'var(--gf-dark)' }}>
                           <span>{l.nombre}</span>
-                          <span className="text-muted" style={{ fontSize: '0.8rem' }}>{Math.round(l.similitud * 100)}%</span>
+                          <span className="text-muted" style={{ fontSize: '0.8rem' }}>{Math.round(l.similitud * 100)}% seguro</span>
                         </p>
                         <p className={`log-meta ${e.clase} fw-bold mb-1`}><i className={`fas ${e.icono} me-1`}></i> {e.texto(l)}{detalle}</p>
                         <p className="log-meta"><i className="far fa-clock"></i> {hora}</p>

@@ -114,7 +114,7 @@
 
     const m = d.membresia;
     $('mcMembresia').innerHTML = !m
-      ? '<p class="mc-vacio">Aún no tienes una membresía. <a href="membresias.html">Elige un plan</a>.</p>'
+      ? '<p class="mc-vacio">Aún no tienes una membresía. <a href="membresias.html">Elige una membresía</a>.</p>'
       : `<div class="mc-membresia">
           <div>
             <span class="mc-etiqueta ${SITUACION[m.situacion] || ''}">${esc(m.situacion)}</span>

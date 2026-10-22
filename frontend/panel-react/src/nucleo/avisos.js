@@ -19,6 +19,16 @@ export async function confirmar({ titulo, texto, html, boton = 'Aceptar', peligr
   return r.isConfirmed;
 }
 
+// Pide un motivo antes de algo que afecta dinero o datos (anular, eliminar). Devuelve el texto o null si cancela.
+export async function pedirMotivo({ titulo, texto, boton = 'Confirmar', minimo = 5, placeholder = 'Escribe el motivo' }) {
+  const r = await Swal.fire({
+    icon: 'warning', title: titulo, text: texto, input: 'textarea', inputPlaceholder: placeholder,
+    showCancelButton: true, confirmButtonText: boton, cancelButtonText: 'Cancelar', confirmButtonColor: '#d33',
+    inputValidator: (v) => (String(v || '').trim().length < minimo ? `Escribe el motivo (al menos ${minimo} letras).` : undefined)
+  });
+  return r.isConfirmed ? String(r.value).trim() : null;
+}
+
 const MAPA = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escaparHTML = (t) => String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, c => MAPA[c]);
 

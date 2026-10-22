@@ -15,7 +15,7 @@ class RenovacionService {
     if (!cliente || cliente.estado !== 'Activo') throw new AppError('La clienta no existe o no está activa.', 404);
 
     const plan = await Membresia.findOne({ where: { id: planId, estado: 'Activo' }, transaction });
-    if (!plan) throw new AppError('El plan seleccionado no existe o está inactivo.', 400);
+    if (!plan) throw new AppError('La membresía seleccionada no existe o está inactiva.', 400);
 
     const hoy = fechaLocal();
     // La membresía vigente que vence más tarde (si renueva antes de tiempo, no pierde días)

@@ -438,7 +438,7 @@ export default function Reportes({ sesion, ir }) {
                     <td>{f.tipo || '-'}</td>
                     <td>{fecha(f.vencio)} <span className="badge bg-secondary">hace {f.dias} días</span></td>
                     <td>{f.asistencias}</td>
-                    <Contactar f={f} mensaje={`Hola ${primerNombre(f.nombre)}, te extrañamos en GIRL FIT. ¿Te gustaría volver a entrenar con nosotras? Tenemos planes para ti.`} />
+                    <Contactar f={f} mensaje={`Hola ${primerNombre(f.nombre)}, te extrañamos en GIRL FIT. ¿Te gustaría volver a entrenar con nosotras? Tenemos membresías para ti.`} />
                   </tr>
                 )}
               </Filas>

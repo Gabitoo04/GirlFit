@@ -480,8 +480,21 @@ export default function Inscripcion({ sesion, ir }) {
 
   const opcional = esInscripcionMenor ? <span className="text-muted small opcional-menor"> (opcional)</span> : null;
 
+  // Lo que falta para poder guardar (solo se muestra; las validaciones de verdad son las de arriba y las del servidor)
+  const faltas = [];
+  if (!f.documento.trim()) faltas.push('DNI');
+  if (!nombre) faltas.push('nombre');
+  if (edad === null || edad < 0) faltas.push('fecha de nacimiento');
+  if (!f.membresia_tipo) faltas.push('membresía');
+  if (!f.metodo_pago) faltas.push('método de pago');
+  if (conApoderado && (apoderadoNombre.length < 5 || !f.apoderado_documento.trim() || !f.apoderado_parentesco || !f.apoderado_correo.trim() || !f.apoderado_telefono.trim())) faltas.push('datos del apoderado');
+  if (f.medio === 'hoja') {
+    if (!f.acepta_terminos) faltas.push('marcar que firmó la hoja de términos');
+  } else if (!envioTerminos) faltas.push('enviar los términos al correo');
+  else if (!/^\d{6}$/.test(f.codigo_terminos.trim())) faltas.push('código de 6 dígitos de los términos');
+
   return (
-    <Pagina titulo="Inscripción Rápida" sesion={sesion} ir={ir}>
+    <Pagina titulo="Inscripción Rápida" icono="fa-user-plus" ayuda="Registra a una clienta nueva: sus datos, la membresía, el pago y los términos." sesion={sesion} ir={ir}>
       <div className="row w-100 m-0">
         <div className={dividida ? 'col-md-7' : 'col-md-8 mx-auto'} id="zona-formulario">
           <div className="card shadow-sm border-0">
@@ -557,7 +570,7 @@ export default function Inscripcion({ sesion, ir }) {
                 <h5 className="fw-bold mt-4 mb-3 text-secondary">Membresía</h5>
                 <div className="row mb-4">
                   <Selector etiqueta="Tipo de Membresía" valor={f.membresia_tipo} alCambiar={elegirPlan} required id="membresia_tipo" clase="col-md-6 mb-3"
-                    opciones={[{ valor: '', texto: 'Selecciona un plan...' }, ...planes]} />
+                    opciones={[{ valor: '', texto: 'Selecciona una membresía...' }, ...planes]} />
                 </div>
 
                 <hr />
@@ -565,8 +578,11 @@ export default function Inscripcion({ sesion, ir }) {
                 {/* Pago */}
                 <h5 className="fw-bold mt-4 mb-3 text-secondary">Pago</h5>
                 <div className="row mb-4">
-                  <CampoNumero etiqueta="Monto a Pagar" valor={f.monto_pago} alCambiar={poner('monto_pago')} decimales={2} min={0} obligatorio readOnly id="monto_pago"
-                    style={{ backgroundColor: '#e9ecef', cursor: 'not-allowed' }} clase="col-md-6 mb-3" />
+                  <div className="col-md-6 mb-3">
+                    <CampoNumero etiqueta="Monto a Pagar" valor={f.monto_pago} alCambiar={poner('monto_pago')} decimales={2} min={0} obligatorio readOnly id="monto_pago"
+                      style={{ backgroundColor: '#e9ecef', cursor: 'not-allowed' }} clase="" />
+                    <small className="text-muted d-block mt-1">Se llena solo al elegir la membresía</small>
+                  </div>
                   <Selector etiqueta="Método de Pago" valor={f.metodo_pago} alCambiar={poner('metodo_pago')} required id="metodo_pago" clase="col-md-6 mb-3"
                     opciones={[{ valor: '', texto: 'Seleccione...' }, { valor: 'Efectivo', texto: 'Efectivo' }, { valor: 'Yape', texto: 'Yape' }, { valor: 'Plin', texto: 'Plin' }, { valor: 'Tarjeta', texto: 'Tarjeta (POS)' }]} />
                 </div>
@@ -589,11 +605,13 @@ export default function Inscripcion({ sesion, ir }) {
                     <div className="col-md-6 mb-3">
                       <button type="button" className="btn btn-outline-primary w-100 fw-bold p-3 btn-biometria" disabled={!f.consentimiento} onClick={abrirRegistroFacialSplit}>
                         <i className="fas fa-camera fa-2x mb-2 d-block"></i> Registrar Rostro
+                        <small className="d-block fw-normal mt-1">Con la cámara, unos 20 segundos</small>
                       </button>
                     </div>
                     <div className="col-md-6 mb-3">
                       <button type="button" className="btn btn-outline-success w-100 fw-bold p-3 btn-biometria" disabled={!f.consentimiento} onClick={iniciarRegistroHuella}>
                         <i className="fas fa-fingerprint fa-2x mb-2 d-block"></i> Registrar Huella
+                        <small className="d-block fw-normal mt-1">Apoyando el dedo en el lector</small>
                       </button>
                     </div>
                   </div>
@@ -647,7 +665,8 @@ export default function Inscripcion({ sesion, ir }) {
                 </div>
 
                 <div className="text-end mt-4">
-                  <button type="submit" className="btn btn-gym text-white fw-bold px-4 py-2">Procesar Inscripción Completa</button>
+                  <button type="submit" className="btn btn-gym btn-lg fw-bold px-5"><i className="fas fa-check-circle me-2"></i>Procesar Inscripción Completa</button>
+                  {faltas.length ? <div className="small text-danger mt-2" id="falta-inscripcion">Falta: {faltas.join(', ')}</div> : null}
                 </div>
               </form>
             </div>
@@ -671,7 +690,7 @@ export default function Inscripcion({ sesion, ir }) {
               <div id="scan-guia" ref={cajaGuia} className="p-3"></div>
             </div>
             <div className="card-footer d-flex justify-content-center">
-              <button type="button" className="btn btn-gym text-white fw-bold w-100" id="btn-iniciar-escaneo" disabled={botonEscaneo.deshabilitado} onClick={iniciarEscaneoGuiadoSplit}>{botonEscaneo.texto}</button>
+              <button type="button" className="btn btn-gym fw-bold w-100" id="btn-iniciar-escaneo" disabled={botonEscaneo.deshabilitado} onClick={iniciarEscaneoGuiadoSplit}>{botonEscaneo.texto}</button>
             </div>
           </div>
         </div>

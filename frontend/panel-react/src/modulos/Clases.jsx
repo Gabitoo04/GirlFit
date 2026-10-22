@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
+import { AccionesFila, Estado } from '../componentes/Ui.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
@@ -74,7 +75,7 @@ export default function Clases({ sesion, ir }) {
   }
 
   async function eliminar(c) {
-    const si = await confirmar({ titulo: `¿Eliminar ${escaparHTML(c.nombre)}?`, texto: 'Se cancelan sus reservas futuras y se avisa por correo a esas clientas.', boton: 'Eliminar', peligro: true });
+    const si = await confirmar({ titulo: `¿Eliminar ${escaparHTML(c.nombre)}?`, texto: 'Se cancelan sus reservas futuras y se avisa por correo a esas clientas. La clase deja de verse en el horario.', boton: 'Eliminar', peligro: true });
     if (!si) return;
     try {
       const d = await api(`/api/clases/${c.id}`, { metodo: 'DELETE' });
@@ -92,11 +93,13 @@ export default function Clases({ sesion, ir }) {
   const opcionesDe = (lista) => [{ valor: '', texto: 'Sin asignar' }, ...lista.map(x => ({ valor: String(x.id), texto: x.nombre }))];
 
   return (
-    <Pagina titulo="Clases" icono="fa-calendar-alt" sesion={sesion} ir={ir}>
-      <div className="table-container mb-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
-        <small className="text-muted">Las clientas reservan desde <b>Mi cuenta</b> en la página web (próximos 7 días, con membresía vigente). Si una clase se llena, quedan en lista de espera y suben solas cuando alguien cancela.</small>
-        <button type="button" className="btn btn-gym fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Nueva clase</button>
-      </div>
+    <Pagina titulo="Clases" icono="fa-calendar-alt" sesion={sesion} ir={ir}
+      ayuda="Arma el horario semanal; las clientas reservan desde la página web."
+      acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Nueva clase</button>}>
+      <details className="mb-3 small text-muted">
+        <summary className="fw-semibold">¿Cómo reservan las clientas?</summary>
+        <p className="mt-2 mb-0">Las clientas reservan desde <b>Mi cuenta</b> en la página web (próximos 7 días, con membresía vigente). Si una clase se llena, quedan en lista de espera y suben solas cuando alguien cancela.</p>
+      </details>
 
       <h5 className="fw-bold mb-3"><i className="fas fa-clock me-2" style={{ color: 'var(--gf-pink)' }}></i>Próximos 7 días</h5>
       <div className="row g-3 mb-4" id="sesiones-clases">
@@ -129,21 +132,29 @@ export default function Clases({ sesion, ir }) {
       <div className="table-container">
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0">
-            <thead className="table-active"><tr><th>Día</th><th>Hora</th><th>Clase</th><th>Entrenadora</th><th>Sede</th><th>Duración</th><th>Cupos</th><th>Estado</th><th></th></tr></thead>
+            <thead className="table-active"><tr><th>Día</th><th>Hora</th><th>Clase</th><th className="d-none d-md-table-cell">Entrenadora</th><th className="d-none d-lg-table-cell">Sede</th><th className="d-none d-md-table-cell">Duración</th><th>Cupos</th><th>Estado</th><th></th></tr></thead>
             <tbody id="tabla-clases">
               {fallaClases ? <tr><td colSpan={9} className="text-center text-danger py-4">{fallaClases}</td></tr>
                 : clases === null ? <tr><td colSpan={9} className="text-center py-4">Cargando...</td></tr>
-                  : !clases.length ? <tr><td colSpan={9} className="text-center text-muted py-4">Aún no hay clases en el horario</td></tr>
+                  : !clases.length ? <tr><td colSpan={9} className="p-0 border-0">
+                      <div className="estado-vacio">
+                        <i className="fas fa-calendar-plus"></i>
+                        <p className="fw-semibold mb-1">Aún no hay clases en el horario</p>
+                        <p className="small text-muted mb-3">Crea la primera y aparecerá en la página web para que las clientas reserven.</p>
+                        <button type="button" className="btn btn-gym btn-lg fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Crear la primera clase</button>
+                      </div>
+                    </td></tr>
                     : clases.map(c => (
                       <tr key={c.id}>
                         <td>{c.dia}</td><td>{c.hora}</td>
                         <td><strong>{c.nombre}</strong>{c.descripcion ? <div className="small text-muted">{c.descripcion}</div> : null}</td>
-                        <td>{c.entrenadora || '-'}</td><td>{c.sede || '-'}</td>
-                        <td>{c.duracion_min} min</td><td>{c.cupos}</td>
-                        <td><span className={`badge ${c.estado === 'Activa' ? 'bg-success' : 'bg-secondary'}`}>{c.estado}</span></td>
-                        <td className="text-nowrap">
-                          <button type="button" className="btn btn-sm btn-outline-primary" title="Editar" onClick={() => abrir(c)}><i className="fas fa-edit"></i></button>{' '}
-                          <button type="button" className="btn btn-sm btn-outline-danger" title="Eliminar" onClick={() => eliminar(c)}><i className="fas fa-trash"></i></button>
+                        <td className="d-none d-md-table-cell">{c.entrenadora || '-'}</td><td className="d-none d-lg-table-cell">{c.sede || '-'}</td>
+                        <td className="d-none d-md-table-cell">{c.duracion_min} min</td><td>{c.cupos}</td>
+                        <td><Estado tipo={c.estado === 'Activa' ? 'ok' : 'neutro'}>{c.estado}</Estado></td>
+                        <td className="text-end">
+                          <AccionesFila
+                            acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrir(c) }]}
+                            menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminar(c) }]} />
                         </td>
                       </tr>
                     ))}
@@ -189,7 +200,7 @@ export default function Clases({ sesion, ir }) {
                     {reservas.lista.map((r, i) => (
                       <tr key={i}>
                         <td>{i + 1}</td><td>{r.nombre}</td><td>{r.documento || '-'}</td><td>{r.telefono || '-'}</td>
-                        <td><span className={`badge ${r.estado === 'Reservada' ? 'bg-success' : 'bg-warning text-dark'}`}>{r.estado}</span></td>
+                        <td><Estado tipo={r.estado === 'Reservada' ? 'ok' : 'aviso'}>{r.estado}</Estado></td>
                       </tr>
                     ))}
                   </tbody>

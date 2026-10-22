@@ -144,10 +144,10 @@ describe('Panel React', { skip: (!nav.rutaNavegador() && 'No se encontró Edge n
       await page.click('.modal.show button[type=submit]');
       await page.waitForFunction(() => [...document.querySelectorAll('#tabla-sedes td')].some(td => td.textContent.includes('Sede React Prueba')), { timeout: 10000 });
       // Eliminar (borrado lógico): desaparece de la lista
-      await page.evaluate(() => {
-        const fila = [...document.querySelectorAll('#tabla-sedes tr')].find(tr => tr.textContent.includes('Sede React Prueba'));
-        fila.querySelector('button[title="Eliminar"]').click();
-      });
+      const enFila = (item) => page.evaluate((i) => { const tr = [...document.querySelectorAll('#tabla-sedes tr')].find(x => x.textContent.includes('Sede React Prueba')); if (!i) tr.querySelector('.acciones-mas').click(); else [...tr.querySelectorAll('.dropdown-item')].find(x => x.textContent.includes(i)).click(); }, item);
+      await enFila();
+      await nav.esperar(250);
+      await enFila('Eliminar');
       await page.waitForSelector('.swal2-confirm');
       await page.click('.swal2-confirm');
       await page.waitForFunction(() => ![...document.querySelectorAll('#tabla-sedes td')].some(td => td.textContent.includes('Sede React Prueba')), { timeout: 10000 });

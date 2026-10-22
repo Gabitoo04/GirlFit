@@ -48,6 +48,17 @@ const clicFila = (page, filas, texto, boton) => page.evaluate((f, t, b) => {
   if (!el) throw new Error(`la fila no tiene ${b}`);
   el.click();
 }, filas, texto, boton);
+// Abre el menú ⋮ de la fila y hace clic en el ítem por su texto
+const menuFila = async (page, filas, texto, item) => {
+  await clicFila(page, filas, texto, '.acciones-mas');
+  await new Promise(r => setTimeout(r, 250));
+  await page.evaluate((f, t, i) => {
+    const tr = [...document.querySelectorAll(f)].find(x => x.textContent.includes(t));
+    const el = [...tr.querySelectorAll('.dropdown-item')].find(x => x.textContent.includes(i));
+    if (!el) throw new Error(`la fila no tiene el ítem "${i}" en el menú`);
+    el.click();
+  }, filas, texto, item);
+};
 const hayTexto = (page, selector, texto, timeout = 10000) =>
   page.waitForFunction((s, t) => [...document.querySelectorAll(s)].some(x => x.textContent.includes(t)), { timeout }, selector, texto);
 const noHayTexto = (page, selector, texto, timeout = 10000) =>
@@ -83,7 +94,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.waitForFunction((t) => [...document.querySelectorAll('#tabla-sedes strong')].some(s => s.textContent === t), { timeout: 10000 }, xss);
       assert.equal(await page.$('#tabla-sedes img[src="x"]'), null);
       // El aviso de confirmación (con html:) también lo escapa
-      await clicFila(page, '#tabla-sedes tr', 'onerror', 'button[title="Eliminar"]');
+      await menuFila(page, '#tabla-sedes tr', 'onerror', 'Eliminar');
       await page.waitForSelector('.swal2-html-container b');
       assert.equal(await page.$eval('.swal2-html-container b', b => b.textContent), xss);
       assert.equal(await page.$('.swal2-html-container img'), null);
@@ -107,6 +118,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.waitForSelector('#prod_precio');
       assert.equal(await escribir(page, '#prod_precio', '1e+-5.678'), '15.67', 'precio: sin e/+/- y con 2 decimales');
       assert.equal(await escribir(page, '#prod_stock', '-1.5e3'), '153', 'stock: entero, sin signo ni punto');
+      await page.click('details.prod-mas summary');
       assert.equal(await escribir(page, '#prod_precio_oferta', 'abc9.999'), '9.99', 'oferta: letras fuera y 2 decimales');
       // Pegar notación científica no entra
       await page.focus('#prod_precio');
@@ -406,7 +418,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await campos[1].type('Funcional');
       await page.click('.modal.show button[type=submit]');
       await hayTexto(page, '#grid-entrenadoras h6', nombre);
-      await clicFila(page, '#grid-entrenadoras .table-container', nombre, 'button.btn-outline-danger');
+      await menuFila(page, '#grid-entrenadoras .table-container', nombre, 'Eliminar');
       await confirmar(page);
       await noHayTexto(page, '#grid-entrenadoras h6', nombre);
       assert.deepEqual(page.erroresJS, []);
@@ -426,7 +438,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.click('.modal.show button[type=submit]');
       await hayTexto(page, '#tabla-clases tr', nombre);
       await hayTexto(page, '#sesiones-clases .fw-bold', nombre); // sale también en los próximos 7 días
-      await clicFila(page, '#tabla-clases tr', nombre, 'button[title="Eliminar"]');
+      await menuFila(page, '#tabla-clases tr', nombre, 'Eliminar');
       await confirmar(page);
       await noHayTexto(page, '#tabla-clases tr', nombre);
       assert.deepEqual(page.erroresJS, []);
@@ -449,7 +461,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       const fila = await page.evaluate((n) => [...document.querySelectorAll('#tabla-productos tr')].find(t => t.textContent.includes(n)).innerText.replace(/\s+/g, ' '), nombre);
       assert.match(fila, /S\/\. 12\.34/);
       assert.match(fila, /\b7\b/);
-      await clicFila(page, '#tabla-productos tr', nombre, 'button.btn-outline-danger');
+      await menuFila(page, '#tabla-productos tr', nombre, 'Ocultar');
       await confirmar(page);
       await noHayTexto(page, '#tabla-productos tr', nombre);
       assert.deepEqual(page.erroresJS, []);
@@ -475,7 +487,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       const fila = await page.evaluate((c) => [...document.querySelectorAll('#tabla-pagos tr')].find(t => t.textContent.includes(c)).innerText.replace(/\s+/g, ' '), concepto);
       assert.match(fila, /S\/\. 45\.67/);
       assert.match(fila, new RegExp(`Clienta Prueba ${clienta.dni}`));
-      await clicFila(page, '#tabla-pagos tr', concepto, 'button[title^="Anular"]');
+      await menuFila(page, '#tabla-pagos tr', concepto, 'Anular');
       await page.waitForSelector('.swal2-input');
       await page.type('.swal2-input', 'ab');
       await page.click('.swal2-confirm');
@@ -498,14 +510,14 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.type('#buscador-membresias', clienta.dni);
       await hayTexto(page, '#tabla-membresias tr', nombre);
       // Editar
-      await clicFila(page, '#tabla-membresias tr', nombre, 'button.btn-outline-primary');
+      await menuFila(page, '#tabla-membresias tr', nombre, 'Editar');
       await page.waitForSelector('#membresia_precio');
       assert.equal(await escribir(page, '#membresia_precio', '123.456'), '123.45');
       await page.click('#formMembresia button[type=submit]');
       await page.waitForSelector('#modalMembresia', { hidden: true });
       await hayTexto(page, '#tabla-membresias tr', 'S/. 123.45');
       // Congelar
-      await clicFila(page, '#tabla-membresias tr', nombre, 'button[title^="Congelar"]');
+      await menuFila(page, '#tabla-membresias tr', nombre, 'Congelar');
       await page.waitForSelector('#cong_dias');
       await escribir(page, '#cong_dias', '5');
       await page.type('#cong_motivo', 'Viaje');
@@ -514,7 +526,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.click('.swal2-confirm');
       await hayTexto(page, '#tabla-membresias tr', 'Congelada:');
       // Terminar el congelamiento
-      await clicFila(page, '#tabla-membresias tr', nombre, 'button[title^="Terminar"]');
+      await menuFila(page, '#tabla-membresias tr', nombre, 'Terminar congelamiento');
       await confirmar(page);
       await nav.esperarTitulo(page, /Listo/);
       await page.click('.swal2-confirm');

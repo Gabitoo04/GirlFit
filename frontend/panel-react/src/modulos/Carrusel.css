@@ -8,7 +8,7 @@
     .diapo-texto h5 { font-weight: 800; margin: 0 0 .2rem; text-shadow: 0 2px 6px rgba(0,0,0,.4); }
     .diapo-texto p { margin: 0 0 .5rem; font-size: .85rem; opacity: .92; }
     .diapo-boton { display: inline-block; background: #fff; color: #8A2F57; font-weight: 700; font-size: .78rem; padding: .3rem .8rem; border-radius: 20px; }
-    .diapo .badge { position: absolute; top: .6rem; right: .6rem; z-index: 1; }
+    .diapo .badge, .diapo .estado-chip { position: absolute; top: .6rem; right: .6rem; z-index: 1; }
     .diapo.encuadrable { cursor: grab; touch-action: none; user-select: none; }
     .diapo.encuadrable.arrastrando { cursor: grabbing; }
     .diapo.encuadrable::after { pointer-events: none; }

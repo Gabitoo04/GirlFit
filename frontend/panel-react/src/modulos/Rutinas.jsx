@@ -10,11 +10,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
+import { AccionesFila, Buscador, Estado, EstadoVacio } from '../componentes/Ui.jsx';
 import { Campo, Selector } from '../componentes/Campos.jsx';
 import { api, fecha } from '../nucleo/api';
 import { Swal, toast } from '../nucleo/avisos';
 import { hoyTexto } from '../nucleo/util';
 import { useTiempoReal } from '../nucleo/tiempoReal';
+import './Rutinas.css';
 
 const DIAS_SEMANA = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 7: 'Domingo' };
 const DIAS = [['dLun', 'Lunes'], ['dMar', 'Martes'], ['dMie', 'Miércoles'], ['dJue', 'Jueves'], ['dVie', 'Viernes'], ['dSab', 'Sábado'], ['dDom', 'Domingo']];
@@ -264,8 +266,8 @@ export default function Rutinas({ sesion, ir }) {
 
   async function eliminar(id) {
     const r = await Swal.fire({
-      title: 'Confirmación', text: '¿Estás seguro de eliminar esta rutina?', icon: 'warning', showCancelButton: true,
-      confirmButtonColor: 'var(--gf-pink)', cancelButtonColor: '#6c757d', confirmButtonText: 'Sí, continuar', cancelButtonText: 'Cancelar'
+      title: '¿Eliminar esta rutina?', text: 'Dejará de verse en la lista. No se borra: queda en el historial.', icon: 'warning', showCancelButton: true,
+      confirmButtonColor: '#d33', cancelButtonColor: '#6c757d', confirmButtonText: 'Sí, eliminar', cancelButtonText: 'Cancelar'
     });
     if (!r.isConfirmed) return;
     try {
@@ -350,32 +352,30 @@ export default function Rutinas({ sesion, ir }) {
     .filter(({ r, t }) => !q.trim() || [r.nombre, r.estado, t.dias.join(' '), t.musculos.join(' '), t.texto].join(' ').toLowerCase().includes(q.trim().toLowerCase()));
 
   const acciones = (
-    <div className="d-flex gap-2">
-      <button type="button" className="btn btn-outline-light fw-bold" style={{ borderColor: 'var(--gf-yellow)', color: 'var(--gf-yellow)' }} onClick={abrirPlantillas}><i className="fas fa-flask me-2"></i> Plantillas</button>
-      <button type="button" className="btn btn-gym fw-bold" onClick={nueva}><i className="fas fa-plus me-2"></i> Nueva Rutina</button>
-    </div>
+    <>
+      <button type="button" className="btn btn-outline-dark fw-bold" onClick={abrirPlantillas}><i className="fas fa-clone me-2"></i>Usar una plantilla</button>
+      <button type="button" className="btn btn-gym fw-bold" onClick={nueva}><i className="fas fa-plus me-2"></i>Nueva Rutina</button>
+    </>
   );
 
   return (
-    <Pagina titulo="Gestión de Rutinas" acciones={acciones} sesion={sesion} ir={ir}>
+    <Pagina titulo="Gestión de Rutinas" icono="fa-dumbbell" ayuda="Crea rutinas de entrenamiento y asígnalas a tus clientas." acciones={acciones} sesion={sesion} ir={ir}>
       <div className="mb-3">
-        <div className="input-group" style={{ maxWidth: 400 }}>
-          <span className="input-group-text"><i className="fas fa-search"></i></span>
-          <input type="text" className="form-control" id="buscador-rutinas" placeholder="Buscar..." value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
+        <Buscador id="buscador-rutinas" placeholder="Buscar rutina por nombre o músculo" valor={q} alCambiar={setQ} />
       </div>
 
       <h5 className="fw-bold mb-3"><i className="fas fa-dumbbell me-2" style={{ color: 'var(--gf-pink)' }}></i> Mis Rutinas</h5>
       <div className="row" id="grid-rutinas">
         {falla ? <div className="col-12 text-center text-danger py-5"><p>{falla}</p></div>
           : rutinas === null ? <div className="col-12 text-center text-muted py-5"><i className="fas fa-spinner fa-spin fa-2x mb-3"></i><p>Cargando rutinas...</p></div>
-            : !rutinas.length ? <div className="col-12 text-center text-muted py-5"><i className="fas fa-dumbbell fa-3x mb-3"></i><p>No hay rutinas creadas aún.</p></div>
+            : !rutinas.length ? <div className="col-12"><EstadoVacio icono="fa-dumbbell" texto="No hay rutinas creadas aún." detalle="Crea una desde cero o parte de una plantilla lista para usar." accion={{ texto: 'Nueva Rutina', icono: 'fa-plus', onClick: nueva }} /></div>
+              : !lista.length ? <div className="col-12"><EstadoVacio icono="fa-search" texto="No se encontró ninguna rutina con esa búsqueda." detalle="Prueba con otro nombre o con un músculo, por ejemplo Pierna." accion={{ texto: 'Ver todas', icono: 'fa-times', onClick: () => setQ('') }} /></div>
               : lista.map(({ r, t }) => (
                 <div className="col-md-6 mb-4" key={r.id}>
                   <div className="card h-100 shadow-sm bg-white text-dark border" style={{ borderRadius: 12, overflow: 'hidden' }}>
                     <div className="card-header bg-white text-dark border-bottom d-flex justify-content-between align-items-center pt-3 pb-2">
                       <h5 className="card-title fw-bold mb-0 text-truncate" title={r.nombre}>{r.nombre}</h5>
-                      <span className={`badge ${r.estado === 'Activa' ? 'bg-success' : 'bg-danger'}`}>{r.estado === 'Activa' ? 'Activa' : 'Inactiva'}</span>
+                      <Estado tipo={r.estado === 'Activa' ? 'ok' : 'neutro'}>{r.estado === 'Activa' ? 'Activa' : 'Inactiva'}</Estado>
                     </div>
                     <div className="card-body">
                       <div className="mb-3">
@@ -392,11 +392,15 @@ export default function Rutinas({ sesion, ir }) {
                         <p className="small mb-0 text-dark" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{t.texto}</p>
                       </div>
                     </div>
-                    <div className="card-footer bg-white border-top pt-2 pb-3 d-flex flex-wrap gap-2">
-                      {r.estado === 'Activa' ? <button type="button" className="btn btn-sm btn-gym" onClick={() => abrirAsignar(r)}><i className="fas fa-user-plus me-1"></i> Asignar</button> : null}
-                      <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => abrirClientas(r)} title="Clientas con esta rutina"><i className="fas fa-users me-1"></i> {r.clientas || 0}</button>
-                      <button type="button" className="btn btn-sm btn-outline-primary flex-grow-1" onClick={() => editar(r)}><i className="fas fa-edit me-1"></i> Editar</button>
-                      <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => eliminar(r.id)}><i className="fas fa-trash"></i></button>
+                    <div className="card-footer bg-white border-top pt-2 pb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                      {/* El número va dentro del botón; la palabra "clienta(s)" la pone el estilo (Rutinas.css) */}
+                      <button type="button" className="btn btn-link btn-sm p-0 rt-clientas" data-unidad={(r.clientas || 0) === 1 ? ' clienta' : ' clientas'} onClick={() => abrirClientas(r)} title="Clientas con esta rutina">{r.clientas || 0}</button>
+                      <AccionesFila
+                        acciones={[
+                          { texto: 'Asignar a clientas', icono: 'fa-user-plus', clase: 'btn-gym fw-bold', onClick: () => abrirAsignar(r), oculto: r.estado !== 'Activa' },
+                          { texto: 'Editar', icono: 'fa-edit', onClick: () => editar(r) }
+                        ]}
+                        menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminar(r.id) }]} />
                     </div>
                   </div>
                 </div>
@@ -442,7 +446,7 @@ export default function Rutinas({ sesion, ir }) {
             </Modal.Body>
             <Modal.Footer>
               <button type="button" className="btn btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-gym text-white fw-bold" disabled={guardando}>Guardar Rutina</button>
+              <button type="submit" className="btn btn-gym fw-bold" disabled={guardando}>Guardar Rutina</button>
             </Modal.Footer>
           </form>
         ) : null}
@@ -451,7 +455,7 @@ export default function Rutinas({ sesion, ir }) {
       {/* Plantillas científicas */}
       <Modal show={!!plantillas} onHide={() => setPlantillas(null)} size="lg" centered scrollable>
         <Modal.Header closeButton>
-          <Modal.Title className="fw-bold fs-5" style={{ color: 'var(--gf-pink)' }}><i className="fas fa-flask me-2"></i> Plantillas Científicas</Modal.Title>
+          <Modal.Title className="fw-bold fs-5" style={{ color: 'var(--gf-pink)' }}><i className="fas fa-clone me-2"></i> Plantillas de rutinas</Modal.Title>
         </Modal.Header>
         <Modal.Body className="bg-white text-dark">
           <div id="lista-plantillas">
@@ -463,7 +467,7 @@ export default function Rutinas({ sesion, ir }) {
                     <div className="card bg-white text-dark border h-100">
                       <div className="card-body d-flex flex-column">
                         <h5 className="card-title fw-bold" style={{ color: 'var(--gf-pink)' }}>{p.nombre}</h5>
-                        <h6 className="card-subtitle mb-2 text-warning">{p.nivel}</h6>
+                        <div className="mb-2"><Estado tipo="neutro">{p.nivel}</Estado></div>
                         <p className="card-text small mb-2">{p.resumen}</p>
                         <TiraFotos nombres={todos} fotos={fotos} />
                         <button type="button" className="btn btn-sm btn-outline-secondary w-100 mb-2" onClick={() => setAbiertas(a => ({ ...a, [p.id]: !a[p.id] }))}>
@@ -579,7 +583,7 @@ export default function Rutinas({ sesion, ir }) {
                             <tr key={a.id} className={a.estado === 'Activa' ? '' : 'text-muted'}>
                               <td>{a.cliente}<div className="small text-muted">DNI {a.documento || '-'}</div></td>
                               <td className="small">{fecha(a.desde)}</td>
-                              <td className="small">{a.hasta ? fecha(a.hasta) : <span className="badge bg-success">Activa</span>}</td>
+                              <td className="small">{a.hasta ? fecha(a.hasta) : <Estado tipo="ok">Activa</Estado>}</td>
                               <td className="small">{a.observaciones || '-'}</td>
                               <td className="small">{a.asignado_por || '-'}</td>
                               <td>{a.estado === 'Activa' ? <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => terminarAsignacion(a)}>Terminar</button> : null}</td>

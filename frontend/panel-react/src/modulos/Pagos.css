@@ -1,0 +1,4 @@
+.pagos-total { background: #fff; border: 1px solid #e9ecef; border-radius: 12px; padding: .7rem 1rem; }
+.pagos-total-monto { font-size: 1.5rem; font-weight: 800; color: var(--gf-dark, #2e2e2e); }
+.dark-theme .pagos-total { background: #1e1e1e; border-color: #3a3a3a; }
+.dark-theme .pagos-total-monto { color: #f1f1f1; }

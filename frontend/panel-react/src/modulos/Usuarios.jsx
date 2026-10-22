@@ -10,10 +10,12 @@ import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, Selector } from '../componentes/Campos.jsx';
 import { CamposNombre } from '../componentes/Varios.jsx';
+import { AccionesFila, Buscador, Estado, FilaVacia } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { confirmar, error, escaparHTML, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { dividirNombre, hoyTexto, unirNombre } from '../nucleo/util';
+import './Usuarios.css';
 
 const VACIO = { id: null, nombres: '', apellidos: '', dni: '', celular: '', correo: '', password: '', perfil: '', estado: 'Activo' };
 
@@ -39,6 +41,7 @@ export default function Usuarios({ sesion, ir }) {
   const [busqueda, setBusqueda] = useState('');
   const [editando, setEditando] = useState(null); // usuario del formulario abierto (null = cerrado)
   const [guardando, setGuardando] = useState(false);
+  const [pestana, setPestana] = useState('personal'); // personal | asistencia
 
   const cargarUsuarios = useCallback(async () => {
     try {
@@ -78,17 +81,18 @@ export default function Usuarios({ sesion, ir }) {
     try {
       await api(id ? `/api/usuarios/${id}` : '/api/usuarios', { metodo: id ? 'PUT' : 'POST', cuerpo: data });
       setEditando(null);
+      toast('Usuario guardado');
       cargarUsuarios();
     } catch (e) { toast(e.message || 'Error al guardar', 'error'); }
     setGuardando(false);
   }
 
   async function eliminar(u) {
-    const si = await confirmar({ titulo: 'Confirmación', texto: '¿Seguro que deseas eliminar este usuario?', boton: 'Sí, continuar' });
+    const si = await confirmar({ titulo: '¿Desactivar este usuario?', html: `<b>${escaparHTML(u.nombre)}</b> ya no podrá entrar al sistema. No se borra: queda oculto.`, boton: 'Sí, desactivar', peligro: true });
     if (!si) return;
     try {
       await api(`/api/usuarios/${u.id}`, { metodo: 'DELETE' });
-      Swal.fire('Eliminado', 'Se ha eliminado correctamente', 'success');
+      Swal.fire('Desactivado', 'El usuario quedó oculto y ya no puede entrar', 'success');
       cargarUsuarios();
     } catch (e) {
       if (e.estado) Swal.fire('Atención', e.message || 'No se pudo eliminar', 'warning');
@@ -156,7 +160,7 @@ export default function Usuarios({ sesion, ir }) {
   }
 
   async function borrarRegistro(f) {
-    const si = await confirmar({ titulo: '¿Eliminar este registro?', html: `${escaparHTML(f.nombre)} · ${fechaCorta(f.fecha)} ${escaparHTML(f.entrada)}`, boton: 'Eliminar', peligro: true });
+    const si = await confirmar({ titulo: '¿Eliminar este registro?', html: `${escaparHTML(f.nombre)} · ${fechaCorta(f.fecha)} ${escaparHTML(f.entrada)}<br>Dejará de verse en la lista y no sumará horas.`, boton: 'Eliminar', peligro: true });
     if (!si) return;
     try {
       await api(`/api/personal/asistencias/${f.id}`, { metodo: 'DELETE' });
@@ -167,119 +171,148 @@ export default function Usuarios({ sesion, ir }) {
 
   const enTurno = personal.filter(u => u.en_turno);
 
+  // DNI y teléfono: si ninguna fila los tiene, la columna no se muestra
+  const hayDni = !!(usuarios || []).some(u => u.dni);
+  const hayTelefono = !!(usuarios || []).some(u => u.celular);
+  const OCULTA = 'd-none d-md-table-cell'; // columnas secundarias: se ocultan en celular
+  const columnas = 6 + (hayDni ? 1 : 0) + (hayTelefono ? 1 : 0);
+  const PESTANAS = [['personal', 'fa-users', 'Personal'], ['asistencia', 'fa-id-badge', 'Asistencia del personal']];
+
   return (
-    <Pagina titulo="Gestión de Usuarios" sesion={sesion} ir={ir}
-      acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i> Nuevo Usuario</button>}>
-      {/* Buscador */}
-      <div className="mb-3">
-        <div className="input-group" style={{ maxWidth: 400 }}>
-          <span className="input-group-text"><i className="fas fa-search"></i></span>
-          <input type="text" className="form-control" id="buscador-usuarios" placeholder="Buscar..." value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+    <Pagina titulo="Gestión de Usuarios" icono="fa-users" sesion={sesion} ir={ir}
+      ayuda="Quiénes trabajan en el gimnasio, qué perfil tienen y cuándo marcaron su turno."
+      acciones={pestana === 'personal'
+        ? <button type="button" className="btn btn-gym fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Nuevo Usuario</button>
+        : <button type="button" className="btn btn-gym fw-bold" id="ap-agregar" onClick={abrirAgregar}><i className="fas fa-plus me-2"></i>Agregar registro</button>}>
+      {/* Pestañas */}
+      <ul className="nav nav-pills usu-pestanas mb-3" role="tablist">
+        {PESTANAS.map(([id, icono, texto]) => (
+          <li key={id} className="nav-item" role="presentation">
+            <button type="button" role="tab" aria-selected={pestana === id} className={`nav-link${pestana === id ? ' active' : ''}`} onClick={() => setPestana(id)}>
+              <i className={`fas ${icono} me-2`}></i>{texto}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {/* ---------- Personal ---------- */}
+      <div hidden={pestana !== 'personal'}>
+        <div className="mb-3">
+          <Buscador id="buscador-usuarios" valor={busqueda} alCambiar={setBusqueda} placeholder="Buscar por nombre, correo, perfil o DNI" />
+        </div>
+        <div className="table-container">
+          <div className="table-responsive">
+            <table className="table table-hover align-middle mb-0">
+              <thead className="table-active">
+                <tr>
+                  <th>Nombre</th><th className={OCULTA}>Correo</th><th>Perfil</th>
+                  {hayDni ? <th className={OCULTA}>DNI</th> : null}
+                  {hayTelefono ? <th className={OCULTA}>Teléfono</th> : null}
+                  <th>Estado</th><th className={OCULTA}>Fecha Registro</th><th className="text-end">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-usuarios">
+                {usuarios === null ? <tr><td colSpan={columnas} className="text-center">Cargando usuarios...</td></tr>
+                  : !usuarios.length ? <FilaVacia columnas={columnas} icono="fa-users" texto="Aún no hay usuarios" accion={{ texto: 'Agregar el primer usuario', icono: 'fa-plus', onClick: () => abrir(null) }} />
+                    : !filtrados.length ? <FilaVacia columnas={columnas} icono="fa-search" texto="Nadie coincide con tu búsqueda" detalle="Prueba con otro nombre, correo o DNI." />
+                      : filtrados.map(item => (
+                        <tr key={item.id}>
+                          <td>{item.nombre}<div className="small text-muted d-md-none">{item.correo}</div></td>
+                          <td className={OCULTA}>{item.correo}</td>
+                          <td>{item.perfil}</td>
+                          {hayDni ? <td className={OCULTA}>{item.dni || '-'}</td> : null}
+                          {hayTelefono ? <td className={OCULTA}>{item.celular || '-'}</td> : null}
+                          <td><Estado tipo={item.estado === 'Activo' ? 'ok' : 'neutro'}>{item.estado}</Estado></td>
+                          <td className={OCULTA}>{item.fecha_registro ? new Date(item.fecha_registro).toLocaleDateString() : 'N/A'}</td>
+                          <td className="text-end">
+                            <AccionesFila
+                              acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrir(item) }]}
+                              menu={[{ texto: 'Desactivar', icono: 'fa-user-slash', peligro: true, onClick: () => eliminar(item) }]} />
+                          </td>
+                        </tr>
+                      ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
-      <div className="table-container">
-        <table className="table table-hover align-middle">
-          <thead className="table-active">
-            <tr><th>Nombre</th><th>Correo</th><th>Perfil</th><th>DNI</th><th>Teléfono</th><th>Estado</th><th>Fecha Registro</th><th>Acciones</th></tr>
-          </thead>
-          <tbody id="tabla-usuarios">
-            {usuarios === null ? <tr><td colSpan={6} className="text-center">Cargando usuarios...</td></tr>
-              : !usuarios.length ? <tr><td colSpan={6} className="text-center">No hay usuarios</td></tr>
-                : filtrados.map(item => (
-                  <tr key={item.id}>
-                    <td>{item.nombre}</td>
-                    <td>{item.correo}</td>
-                    <td>{item.perfil}</td>
-                    <td>{item.dni || '-'}</td>
-                    <td>{item.celular || '-'}</td>
-                    <td><span className={`badge bg-${item.estado === 'Activo' ? 'success' : 'secondary'}`}>{item.estado}</span></td>
-                    <td>{item.fecha_registro ? new Date(item.fecha_registro).toLocaleDateString() : 'N/A'}</td>
-                    <td>
-                      <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => abrir(item)}><i className="fas fa-edit"></i></button>{' '}
-                      <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => eliminar(item)}><i className="fas fa-trash"></i></button>
-                    </td>
-                  </tr>
+
+      {/* ---------- Asistencia del personal ---------- */}
+      <div hidden={pestana !== 'asistencia'} id="ap-seccion">
+        <div className="table-container mb-3">
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <div className="btn-group" role="group" aria-label="Período">
+              <button type="button" className={`btn btn-outline-secondary${rango === 'hoy' ? ' active' : ''}`} onClick={() => elegirRango('hoy')}>Hoy</button>
+              <button type="button" className={`btn btn-outline-secondary${rango === 'semana' ? ' active' : ''}`} onClick={() => elegirRango('semana')}>7 días</button>
+              <button type="button" className={`btn btn-outline-secondary${rango === 'mes' ? ' active' : ''}`} onClick={() => elegirRango('mes')}>Este mes</button>
+            </div>
+            <input type="date" className="form-control" id="ap-desde" aria-label="Desde" style={{ width: 'auto' }} value={desde} onChange={e => { setDesde(e.target.value); setRango(null); }} />
+            <input type="date" className="form-control" id="ap-hasta" aria-label="Hasta" style={{ width: 'auto' }} value={hasta} onChange={e => { setHasta(e.target.value); setRango(null); }} />
+          </div>
+          <details className="mt-2">
+            <summary className="small text-muted">¿Cómo marca su turno el personal?</summary>
+            <small className="text-muted d-block mt-1">Cada trabajador marca su entrada con <b>Iniciar mi turno</b> y su salida con <b>Terminar mi turno</b> (menú de su foto, arriba a la derecha; la salida también al cerrar sesión). Aquí puedes corregir, agregar o borrar registros.</small>
+          </details>
+        </div>
+
+        <div id="ap-en-turno" className="mb-3">
+          {personal.length ? (
+            <>
+              <div className="small text-muted mb-1">En turno ahora ({enTurno.length} de {personal.length}):</div>
+              <div className="d-flex flex-wrap gap-2">
+                {personal.map(u => (
+                  <span key={u.id} className={`badge rounded-pill ${u.en_turno ? 'text-bg-success' : 'text-bg-light border'} d-inline-flex align-items-center gap-1 py-1 pe-2`}
+                    title={u.en_turno ? `En turno desde las ${u.desde}` : 'Sin turno abierto'}>
+                    <Avatar u={u} clase="mini" />{u.nombre}{u.en_turno ? <> · {u.desde}</> : null}
+                  </span>
                 ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Asistencia del personal: cada trabajador marca su entrada y salida desde el menú de su foto */}
-      <div className="card border-0 shadow-sm mt-4" id="ap-seccion">
-        <div className="card-body">
-          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <div>
-              <h5 className="fw-bold mb-0"><i className="fas fa-id-badge me-2 text-gf-pink"></i>Asistencia del personal</h5>
-              <small className="text-muted">Cada trabajador marca su entrada con <b>Iniciar mi turno</b> y su salida con <b>Terminar mi turno</b> (menú de su foto, arriba a la derecha; la salida también al cerrar sesión). Aquí puedes corregir, agregar o borrar registros.</small>
-            </div>
-            <div className="d-flex flex-wrap align-items-center gap-2">
-              <div className="btn-group btn-group-sm" role="group" aria-label="Período">
-                <button type="button" className={`btn btn-outline-secondary${rango === 'hoy' ? ' active' : ''}`} onClick={() => elegirRango('hoy')}>Hoy</button>
-                <button type="button" className={`btn btn-outline-secondary${rango === 'semana' ? ' active' : ''}`} onClick={() => elegirRango('semana')}>7 días</button>
-                <button type="button" className={`btn btn-outline-secondary${rango === 'mes' ? ' active' : ''}`} onClick={() => elegirRango('mes')}>Este mes</button>
               </div>
-              <input type="date" className="form-control form-control-sm" id="ap-desde" aria-label="Desde" style={{ width: 'auto' }} value={desde} onChange={e => { setDesde(e.target.value); setRango(null); }} />
-              <input type="date" className="form-control form-control-sm" id="ap-hasta" aria-label="Hasta" style={{ width: 'auto' }} value={hasta} onChange={e => { setHasta(e.target.value); setRango(null); }} />
-              <button type="button" className="btn btn-sm btn-gym" id="ap-agregar" onClick={abrirAgregar}><i className="fas fa-plus me-1"></i>Agregar registro</button>
-            </div>
-          </div>
+            </>
+          ) : null}
+        </div>
 
-          <div id="ap-en-turno" className="mb-3">
-            {personal.length ? (
-              <>
-                <div className="small text-muted mb-1">En turno ahora ({enTurno.length} de {personal.length}):</div>
-                <div className="d-flex flex-wrap gap-2">
-                  {personal.map(u => (
-                    <span key={u.id} className={`badge rounded-pill ${u.en_turno ? 'text-bg-success' : 'text-bg-light border'} d-inline-flex align-items-center gap-1 py-1 pe-2`}
-                      title={u.en_turno ? `En turno desde las ${u.desde}` : 'Sin turno abierto'}>
-                      <Avatar u={u} clase="mini" />{u.nombre}{u.en_turno ? <> · {u.desde}</> : null}
-                    </span>
-                  ))}
-                </div>
-              </>
-            ) : null}
-          </div>
-
-          <div id="ap-resumen" className="row g-2 mb-3">
-            {datos && !falla ? datos.resumen.map(u => (
-              <div key={u.usuario_id || u.id} className="col-sm-6 col-lg-4 col-xl-3">
-                <div className="border rounded-3 p-2 d-flex align-items-center gap-2 h-100">
-                  <Avatar u={u} />
-                  <div className="small">
-                    <div className="fw-bold">{u.nombre}</div>
-                    <div className="text-muted">
-                      {u.dias} día{u.dias === 1 ? '' : 's'} · {horas(u.minutos)}
-                      {u.en_turno ? <> · <span className="text-success fw-semibold">en turno</span></> : null}
-                      {u.sin_salida ? <> · <span className="text-warning" title="Entradas sin salida marcada (no suman horas)">{u.sin_salida} sin salida</span></> : null}
-                    </div>
+        <div id="ap-resumen" className="row g-2 mb-3">
+          {datos && !falla ? datos.resumen.map(u => (
+            <div key={u.usuario_id || u.id} className="col-sm-6 col-lg-4 col-xl-3">
+              <div className="border rounded-3 p-2 d-flex align-items-center gap-2 h-100">
+                <Avatar u={u} />
+                <div className="small">
+                  <div className="fw-bold">{u.nombre}</div>
+                  <div className="text-muted">
+                    {u.dias} día{u.dias === 1 ? '' : 's'} · {horas(u.minutos)}
+                    {u.en_turno ? <> · <span className="text-success fw-semibold">en turno</span></> : null}
+                    {u.sin_salida ? <> · <span className="text-warning" title="Entradas sin salida marcada (no suman horas)">{u.sin_salida} sin salida</span></> : null}
                   </div>
                 </div>
               </div>
-            )) : null}
-          </div>
+            </div>
+          )) : null}
+        </div>
 
-          <div className="table-container">
+        <div className="table-container">
+          <div className="table-responsive">
             <table className="table table-hover align-middle mb-0">
               <thead className="table-active"><tr><th>Trabajador</th><th>Fecha</th><th>Entrada</th><th>Salida</th><th>Tiempo</th><th className="text-end">Acciones</th></tr></thead>
               <tbody id="ap-tabla">
                 {falla ? <tr><td colSpan={6} className="text-center text-danger">{falla}</td></tr>
                   : datos === null ? <tr><td colSpan={6} className="text-center text-muted">Cargando...</td></tr>
-                    : !datos.filas.length ? <tr><td colSpan={6} className="text-center text-muted">Sin registros en este período</td></tr>
+                    : !datos.filas.length ? <FilaVacia columnas={6} icono="fa-clock" texto="Sin registros en este período" detalle="Cuando alguien marque su turno aparecerá aquí." accion={{ texto: 'Agregar registro', icono: 'fa-plus', onClick: abrirAgregar }} />
                       : datos.filas.map(f => (
                         <tr key={f.id}>
-                          <td><div className="d-flex align-items-center gap-2"><Avatar u={f} clase="mini" /><span>{f.nombre}</span><small className="text-muted">{f.perfil}</small></div></td>
+                          <td><div className="d-flex align-items-center gap-2"><Avatar u={f} clase="mini" /><span>{f.nombre}</span><small className="text-muted d-none d-md-inline">{f.perfil}</small></div></td>
                           <td>{fechaCorta(f.fecha)}</td>
                           <td>{f.entrada}</td>
                           <td>{f.salida ? f.salida : <span className="text-muted">—</span>}</td>
                           <td>
                             {f.minutos !== null ? horas(Number(f.minutos))
-                              : f.en_turno ? <span className="badge text-bg-success">En turno</span>
-                                : <span className="badge text-bg-warning" title="Olvidó marcar su salida: corrígela con el lápiz">Sin salida</span>}
+                              : f.en_turno ? <Estado tipo="ok">En turno</Estado>
+                                : <span title="Olvidó marcar su salida: corrígela con el botón Corregir"><Estado tipo="aviso">Sin salida</Estado></span>}
                             {/Manual|corregido/.test(f.metodo) ? <> <i className="fas fa-pen-nib text-muted ms-1" title="Registro agregado o corregido por un administrador"></i></> : null}
                           </td>
-                          <td className="text-end text-nowrap">
-                            <button type="button" className="btn btn-sm btn-outline-primary" title="Corregir horas" onClick={() => abrirCorregir(f)}><i className="fas fa-pen"></i></button>{' '}
-                            <button type="button" className="btn btn-sm btn-outline-danger" title="Eliminar registro" onClick={() => borrarRegistro(f)}><i className="fas fa-trash"></i></button>
+                          <td className="text-end">
+                            <AccionesFila
+                              acciones={[{ texto: 'Corregir', icono: 'fa-pen', titulo: 'Corregir horas', onClick: () => abrirCorregir(f) }]}
+                              menu={[{ texto: 'Eliminar registro', icono: 'fa-trash', peligro: true, onClick: () => borrarRegistro(f) }]} />
                           </td>
                         </tr>
                       ))}
@@ -314,7 +347,7 @@ export default function Usuarios({ sesion, ir }) {
             </Modal.Body>
             <Modal.Footer>
               <button type="button" className="btn btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-gym text-white fw-bold" disabled={guardando}>Guardar Cambios</button>
+              <button type="submit" className="btn btn-gym fw-bold" disabled={guardando}>Guardar Cambios</button>
             </Modal.Footer>
           </form>
         ) : null}

@@ -312,7 +312,7 @@ window.abrirRenovacion = async function(clienteIdPreseleccionado) {
 
   try {
     const [resC, resP] = await Promise.all([fetch('/api/clientes'), fetch('/api/catalogo')]);
-    if (!resC.ok || !resP.ok) throw new Error('No se pudieron cargar clientas o planes');
+    if (!resC.ok || !resP.ok) throw new Error('No se pudieron cargar clientas o membresías');
     _renovarClientes = (await resC.json()).filter(c => c.estado === 'Activo');
     _renovarPlanes = (await resP.json()).filter(p => p.estado === 'Activo');
   } catch (e) {
@@ -321,7 +321,7 @@ window.abrirRenovacion = async function(clienteIdPreseleccionado) {
   }
 
   pintarClientesRenovar('');
-  selPlan.innerHTML = '<option value="">Selecciona un plan...</option>' + _renovarPlanes.map(p =>
+  selPlan.innerHTML = '<option value="">Selecciona una membresía...</option>' + _renovarPlanes.map(p =>
     `<option value="${p.id}">${escaparHTML(p.nombre)} — S/ ${parseFloat(p.precio_vigente ?? p.precio).toFixed(2)}${p.en_oferta ? ' (oferta)' : ''} (${p.duracion_dias} días)</option>`
   ).join('');
   if (clienteIdPreseleccionado) selCliente.value = String(clienteIdPreseleccionado);

@@ -94,7 +94,7 @@ async function cargarMembresiasCatalogo() {
         if (!select) return;
 
         // Mantener la primera opción
-        select.innerHTML = '<option value="">Selecciona un plan...</option>';
+        select.innerHTML = '<option value="">Selecciona una membresía...</option>';
 
         planes.filter(p => p.estado === 'Activo').forEach(plan => {
             const opt = document.createElement('option');

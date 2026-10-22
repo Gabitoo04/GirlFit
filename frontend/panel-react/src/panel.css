@@ -28,3 +28,45 @@ body.panel-react { height: 100vh; height: 100dvh; overflow: hidden; }
 .mp-horas strong { font-size: 1rem; color: #8A2F57; }
 .mp-turnos { max-height: 240px; overflow-y: auto; }
 .dark-theme .mp-horas { background: #2a1a22; }
+
+/* ===== Piezas comunes de usabilidad (componentes/Ui.jsx) ===== */
+/* Botón principal: rosa de la marca con letra oscura, siempre legible (algunos módulos le ponían letra blanca) */
+.panel-modulo .btn-gym, .modal .btn-gym { color: var(--gf-dark, #2e2e2e) !important; }
+.panel-modulo .btn-gym:disabled, .modal .btn-gym:disabled { opacity: .55; }
+.pagina-acciones .btn { font-weight: 600; }
+
+.acciones-fila { display: inline-flex; align-items: center; gap: .35rem; justify-content: flex-end; flex-wrap: nowrap; }
+.acciones-mas { border: 1px solid #dee2e6; background: #fff; padding: .2rem .55rem; }
+.acciones-mas::after { display: none; }
+.dark-theme .acciones-mas { background: #1e1e1e; border-color: #3a3a3a; color: #ddd; }
+
+.estado-vacio { text-align: center; padding: 1.8rem 1rem; color: #495057; }
+.estado-vacio > i { font-size: 2rem; color: var(--gf-pink, #f192b9); margin-bottom: .6rem; display: block; }
+
+.buscador .input-group-text { border-right: 0; }
+.dark-theme .buscador .input-group-text { background: #1e1e1e !important; border-color: #3a3a3a; }
+
+.filtros-rapidos { display: flex; flex-wrap: wrap; gap: .4rem; }
+.filtro-chip { border: 1px solid #dee2e6; background: #fff; color: #495057; border-radius: 999px; padding: .3rem .8rem; font-size: .88rem; font-weight: 600; }
+.filtro-chip.activo { background: var(--gf-pink, #f192b9); border-color: var(--gf-pink, #f192b9); color: var(--gf-dark, #2e2e2e); }
+.filtro-n { display: inline-block; margin-left: .4rem; min-width: 1.4rem; padding: 0 .35rem; border-radius: 999px; background: rgba(0,0,0,.08); font-size: .78rem; }
+.filtro-n.aviso { background: #ffc107; color: #3a2f00; }
+.filtro-n.error { background: #dc3545; color: #fff; }
+.dark-theme .filtro-chip { background: #1e1e1e; border-color: #3a3a3a; color: #ddd; }
+
+.estado-chip { display: inline-flex; align-items: center; font-size: .8rem; font-weight: 700; padding: .2rem .6rem; border-radius: 999px; white-space: nowrap; }
+.estado-chip.ok { background: #e7f6ec; color: #1e7a46; }
+.estado-chip.aviso { background: #fff4d6; color: #8a6200; }
+.estado-chip.error { background: #fdecec; color: #a12a2a; }
+.estado-chip.neutro { background: #eef0f3; color: #495057; }
+.dark-theme .estado-chip.ok { background: #12301f; color: #7fdca2; }
+.dark-theme .estado-chip.aviso { background: #3a2f0e; color: #ffd36b; }
+.dark-theme .estado-chip.error { background: #3a1616; color: #ff8a8a; }
+.dark-theme .estado-chip.neutro { background: #2a2a2a; color: #ccc; }
+
+/* Montos: en negro y negrita (antes en rosa claro, poco contraste) */
+.monto { font-weight: 700; color: var(--gf-dark, #2e2e2e); white-space: nowrap; }
+.dark-theme .monto { color: #f1f1f1; }
+
+/* Tablas anchas: se desplazan dentro de su tarjeta en vez de salirse (los botones de la derecha siempre visibles) */
+.panel-modulo .table-container { overflow-x: auto; }

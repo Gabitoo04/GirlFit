@@ -44,7 +44,7 @@ function manejadorErrores(err, req, res, next) {
     return res.status(409).json({ error: 'Ya existe un registro con esos datos.' });
   }
   if (codigo === 'ER_NO_REFERENCED_ROW_2') {
-    return res.status(400).json({ error: 'El registro relacionado (cliente, producto, plan...) no existe.' });
+    return res.status(400).json({ error: 'El registro relacionado (cliente, producto, membresía...) no existe.' });
   }
   if (codigo === 'ER_ROW_IS_REFERENCED_2') {
     return res.status(409).json({ error: 'No se puede eliminar: tiene pagos, ventas o asistencias asociadas. Márcalo como eliminado o inactivo.' });

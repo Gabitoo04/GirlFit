@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
+import { AccionesFila, Estado, EstadoVacio } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -21,10 +22,10 @@ const fecha = (f) => (f ? f.split('-').reverse().join('/') : '');
 // Estado según las fechas: lo que la web mostraría hoy
 function vigencia(d) {
   const hoy = hoyTexto();
-  if (d.estado !== 'Activo') return ['Inactiva', 'bg-secondary'];
-  if (d.desde && d.desde > hoy) return [`Desde el ${fecha(d.desde)}`, 'bg-info text-dark'];
-  if (d.hasta && d.hasta < hoy) return ['Vencida', 'bg-warning text-dark'];
-  return ['En la web', 'bg-success'];
+  if (d.estado !== 'Activo') return ['Inactiva', 'neutro'];
+  if (d.desde && d.desde > hoy) return [`Desde el ${fecha(d.desde)}`, 'aviso'];
+  if (d.hasta && d.hasta < hoy) return ['Vencida', 'error'];
+  return ['En la web', 'ok'];
 }
 
 function leerEncuadre(texto) {
@@ -158,13 +159,36 @@ export default function Carrusel({ sesion, ir }) {
   }
 
   async function eliminar(d) {
-    const si = await confirmar({ titulo: 'Eliminar diapositiva', html: `¿Eliminar <b>${escaparHTML(d.titulo)}</b>? Dejará de verse en la web.`, boton: 'Eliminar', peligro: true });
+    const si = await confirmar({ titulo: 'Eliminar diapositiva', html: `¿Eliminar <b>${escaparHTML(d.titulo)}</b>? Dejará de verse en la web. No se borra: queda oculta.`, boton: 'Eliminar', peligro: true });
     if (!si) return;
     try {
       await api(`/api/carrusel/${d.id}`, { metodo: 'DELETE' });
       toast('Diapositiva eliminada');
       cargar();
     } catch (e) { error('Error', e.message); }
+  }
+
+  // Cambia el lugar de una diapositiva: se numera toda la lista (1, 2, 3...) y se guardan solo las que cambian de número
+  async function mover(d, paso) {
+    const i = lista.findIndex(x => x.id === d.id);
+    const j = i + paso;
+    if (i < 0 || j < 0 || j >= lista.length) return;
+    const nueva = [...lista];
+    nueva.splice(j, 0, nueva.splice(i, 1)[0]);
+    try {
+      for (const [k, x] of nueva.entries()) {
+        if (Number(x.orden) === k + 1) continue;
+        await api(`/api/carrusel/${x.id}`, {
+          metodo: 'PUT',
+          cuerpo: {
+            titulo: x.titulo || '', texto: x.texto || '', boton_texto: x.boton_texto || '', boton_destino: x.boton_destino || '',
+            desde: x.desde || '', hasta: x.hasta || '', estado: x.estado, encuadre: x.encuadre, ajuste: x.ajuste, orden: k + 1
+          }
+        });
+      }
+      toast('Orden actualizado');
+    } catch (e) { advertencia('No se pudo cambiar el orden', e.message); }
+    cargar();
   }
 
   async function cambiarOfertas(ev) {
@@ -182,42 +206,46 @@ export default function Carrusel({ sesion, ir }) {
   const completa = !!(editando && editando.completa);
 
   return (
-    <Pagina titulo="Carrusel del inicio" icono="fa-photo-film" sesion={sesion} ir={ir}>
+    <Pagina titulo="Carrusel del inicio" icono="fa-photo-film" sesion={sesion} ir={ir}
+      ayuda="Las diapositivas de la portada de la página web: promociones, frases y eventos."
+      acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Nueva diapositiva</button>}>
       <div className="table-container mb-3">
-        <div className="d-flex flex-wrap gap-3 align-items-center justify-content-between">
-          <small className="text-muted" style={{ maxWidth: 640 }}>
-            Diapositivas de la portada de la página web: promociones, frases motivacionales, eventos.
-            Con fechas <b>desde / hasta</b> aparecen y desaparecen solas. Sin diapositivas vigentes se muestran las fotos de <b>Espacios</b>.
-          </small>
-          <button type="button" className="btn btn-gym fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Nueva diapositiva</button>
-        </div>
-        <hr />
         <div className="form-check form-switch mb-0">
           <input className="form-check-input" type="checkbox" id="ofertasAuto" checked={ofertas} onChange={cambiarOfertas} />
-          <label className="form-check-label fw-bold" htmlFor="ofertasAuto">Mostrar automáticamente las ofertas vigentes</label>
-          <small className="text-muted d-block">Cada membresía o producto con precio de oferta vigente aparece como una diapositiva (con su botón) y se quita sola cuando la oferta vence.</small>
+          <label className="form-check-label fw-bold" htmlFor="ofertasAuto">Mostrar las ofertas vigentes</label>
+          <small className="text-muted d-block">Las membresías y productos en oferta aparecen solos y se quitan al vencer.</small>
         </div>
+        <details className="mt-2">
+          <summary className="small text-muted">¿Cómo funcionan las fechas?</summary>
+          <small className="text-muted d-block mt-1">Con fechas <b>desde / hasta</b> las diapositivas aparecen y desaparecen solas. Sin diapositivas vigentes se muestran las fotos de <b>Espacios</b>.</small>
+        </details>
       </div>
 
       <div className="row g-3" id="grid-carrusel">
         {falla ? <div className="col-12 text-center text-danger py-4">{falla}</div>
           : lista === null ? <div className="col-12 text-center py-4">Cargando...</div>
-            : !lista.length ? <div className="col-12 text-center text-muted py-4">Aún no hay diapositivas. En la web se mostrarán las fotos de Espacios (y las ofertas, si está activado).</div>
-              : lista.map(d => {
-                const [estado, color] = vigencia(d);
+            : !lista.length ? <div className="col-12"><div className="table-container"><EstadoVacio icono="fa-photo-film" texto="Aún no hay diapositivas" detalle="Mientras tanto, en la web se mostrarán las fotos de Espacios (y las ofertas, si está activado)." accion={{ texto: 'Agregar la primera diapositiva', icono: 'fa-plus', onClick: () => abrir(null) }} /></div></div>
+              : lista.map((d, pos) => {
+                const [estado, tipo] = vigencia(d);
                 return (
                   <div className="col-sm-6 col-lg-4 col-xl-3" key={d.id}>
                     <div className="table-container h-100 p-2 d-flex flex-column">
                       <Diapo foto={d.foto} encuadre={d.encuadre} completa={d.ajuste === 'Completa'} titulo={d.titulo} texto={d.texto} botonTexto={d.boton_texto}
-                        insignia={<span className={`badge ${color}`}>{estado}</span>} />
+                        insignia={<Estado tipo={tipo}>{estado}</Estado>} />
                       <div className="px-1 pt-2 small text-muted flex-grow-1">
                         {d.boton_destino ? <div><i className="fas fa-link me-1"></i>Botón a {DESTINOS[d.boton_destino]}</div> : null}
                         {d.desde || d.hasta ? <div><i className="far fa-calendar me-1"></i>{d.desde ? 'Del ' + fecha(d.desde) : ''} {d.hasta ? 'al ' + fecha(d.hasta) : ''}</div> : null}
                         <div>Orden {d.orden}</div>
                       </div>
                       <div className="px-1 pt-2">
-                        <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => abrir(d)}><i className="fas fa-edit"></i> Editar</button>{' '}
-                        <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => eliminar(d)}><i className="fas fa-trash"></i></button>
+                        <AccionesFila
+                          acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrir(d) }]}
+                          menu={[
+                            { texto: 'Subir', icono: 'fa-arrow-up', oculto: pos === 0, onClick: () => mover(d, -1) },
+                            { texto: 'Bajar', icono: 'fa-arrow-down', oculto: pos === lista.length - 1, onClick: () => mover(d, 1) },
+                            { separador: true, oculto: lista.length < 2 },
+                            { texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminar(d) }
+                          ]} />
                       </div>
                     </div>
                   </div>

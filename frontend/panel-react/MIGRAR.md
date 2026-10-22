@@ -39,3 +39,31 @@ sintaxis, variables sin definir y sin usar). Debe terminar sin errores. Luego re
 módulo antiguo, función por función, para no perder ningún botón, columna, validación ni mensaje.
 No correr pruebas, no encender servidores, no hacer commits: el registro en `modulos.js`, la compilación final y
 las pruebas en el navegador las hace quien coordina.
+
+# Reglas de usabilidad (auditoría del 21/10/2026)
+
+Pensado para personal de recepción no técnico. Modelos aprobados: `Caja.jsx` y `Reportes.jsx`.
+
+1. **Encabezado**: `<Pagina titulo icono ayuda="una línea que explica para qué sirve" acciones={...}>`. La campana y
+   el avatar quedan siempre arriba a la derecha; los botones del módulo van en `acciones` (fila de abajo), con
+   **un solo botón principal** (`btn btn-gym fw-bold`, ícono + texto) al final. Nunca `text-white` en `btn-gym`.
+2. **Acciones por fila**: `<AccionesFila acciones={[máx. 2 con texto]} menu={[el resto]} />` (componentes/Ui.jsx).
+   Lo destructivo (Anular, Eliminar/Ocultar) va SIEMPRE en el menú con `peligro: true` y confirmación que diga qué
+   pasa ("No se borra: queda en el historial"). Si afecta dinero, pedir el motivo con `pedirMotivo()` (avisos.js)
+   cuando la API lo acepte. Nada de botones solo-ícono sin texto en la acción principal.
+3. **Estados vacíos**: `<EstadoVacio>` o `<FilaVacia columnas={n}>` con ícono, frase amable y el botón de la acción.
+4. **Buscador**: `<Buscador placeholder="Buscar por nombre o DNI">` (decir por qué campos busca).
+5. **Filtros rápidos**: `<FiltrosRapidos opciones={[{id, texto, n, tipo}]}>` con contador (ej. Por vencer 3).
+6. **Estados**: `<Estado tipo="ok|aviso|error|neutro">` con significado fijo: verde bien/vigente/pagado, ámbar
+   atención/por vencer, rojo problema/vencida/anulada, gris inactivo. Los métodos de pago no llevan colores fuertes.
+   "Anulado" (no "Cancelado") para pagos anulados, con el monto tachado.
+7. **Montos**: clase `monto` (negro y negrita), nunca en rosa claro.
+8. **Textos**: sin jerga técnica (no "Catálogo", "biometría", "Presentaciones dinámicas", ".env", códigos de API).
+   Ayudas de una línea; lo largo, en un `<details>` "¿Qué es esto?".
+9. **Formularios**: secciones con título, `*` en lo obligatorio, lo opcional en un `<details>` "Más opciones",
+   ejemplos en los placeholder. Al guardar, `toast('… guardado')`.
+10. **Celular** (< 576 px): que nada se desborde; ocultar columnas secundarias con `d-none d-md-table-cell`;
+    botones de al menos 38 px de alto.
+11. **No romper pruebas**: conservar los `id` y textos que usan las pruebas (busca el módulo en
+    `backend/test/e2e/*.js`, por ejemplo `grep -n "tabla-sedes\|Nueva sede" backend/test/e2e/*.js`). Si un cambio
+    obliga a cambiar una prueba, NO la edites: avísalo en el informe con el selector y el texto nuevo.
