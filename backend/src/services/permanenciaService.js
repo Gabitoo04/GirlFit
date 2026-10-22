@@ -1,15 +1,15 @@
 // =============================================
 // GIRL FIT - Alerta de permanencia (una asistencia por visita)
 // =============================================
-// Una clase dura unos 90 min; con 1 hora de margen, el límite es 2 h 30 min. Si la cámara vuelve a ver a una
-// clienta que sigue dentro pasado ese tiempo, NO se crea otra asistencia: se le envía UN correo con la foto de
-// ese momento ("date un descanso") y recepción ve un aviso en la campana. asistencias.alerta_permanencia_en
+// El límite es 3 horas (igual que la salida automática). Si la cámara vuelve a ver a una clienta que sigue dentro
+// pasado ese tiempo, NO se crea otra asistencia: queda "Fuera de horario", se le envía UN correo con la foto de
+// ese momento ("descansa un rato, vuelve mañana") y recepción ve un aviso en la campana. asistencias.alerta_permanencia_en
 // evita repetirlo en la misma visita. La foto no se guarda: solo viaja en ese correo (igual que el aviso al apoderado).
 const { pool } = require('../config/db');
 const emailService = require('./emailService');
 const { escaparHtml } = require('../utils/html');
 
-const LIMITE_MINUTOS = Number(process.env.PERMANENCIA_MINUTOS) || 150;
+const LIMITE_MINUTOS = Number(process.env.PERMANENCIA_MINUTOS) || 180;
 
 // 150 -> "2 horas y media", 180 -> "3 horas", 200 -> "3 h 20 min"
 function textoLimite(min = LIMITE_MINUTOS) {
@@ -44,16 +44,17 @@ async function revisar(asistenciaId, clienteId, { foto = null } = {}) {
       const nombre = escaparHtml((c.nombres || c.nombre || '').trim().split(/\s+/)[0] || '');
       enviado = await emailService.enviar({
         to: destino,
-        subject: 'Date un descanso 💪',
+        subject: 'Descansa un rato, vuelve mañana 💪',
         html: emailService.plantilla('¡Buen entrenamiento!',
           `<p>Hola${nombre ? ' ' + nombre : ''},</p>` +
-          `<p><strong>Tienes más de ${textoLimite()} entrenando.</strong> Tu cuerpo también necesita descansar para recuperarse: date un descanso y vuelve mañana.</p>` +
+          `<p><strong>Tienes más de ${textoLimite()} entrenando.</strong> Tu cuerpo también necesita recuperarse: descansa un rato y vuelve mañana.</p>` +
           emailService.detalle([['Ingreso de hoy', c.hora]]) +
           (imagen ? '<p style="text-align:center;"><img src="cid:foto-permanencia" alt="Foto de la cámara" width="240" style="width:240px; max-width:80%; border-radius:12px;"></p>' +
             '<p style="font-size:12px; color:#777; text-align:center;">Foto tomada por la cámara del gimnasio. GIRL FIT no la guarda: solo se envía en este correo.</p>' : '')),
         attachments: imagen ? [{ filename: 'gimnasio.jpg', content: imagen, cid: 'foto-permanencia', contentType: 'image/jpeg' }] : []
       });
     }
+    require('../sockets/web').avisarWeb(['cuentas']); // Asistencias muestra "Fuera de horario" al instante
     await require('./notificacionesService').permanencia({ asistenciaId, cliente: c, hora: c.hora, limite: textoLimite(), enviado });
     return enviado;
   } catch (e) {

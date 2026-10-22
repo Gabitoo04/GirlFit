@@ -9,7 +9,7 @@ class AsistenciaService {
     if (!METODOS.includes(metodo)) metodo = 'Manual';
     try {
       // 0. Una asistencia por día: si ya ingresó hoy, no se registra otra. Si la cámara la vuelve a ver y ya pasó el
-      //    límite de permanencia (2 h 30 min), se le avisa por correo (una vez), también si ya tiene su salida
+      //    límite de permanencia (3 horas), se le avisa por correo (una vez), también si ya tiene su salida
       //    automática: que la cámara la vea quiere decir que sigue en el gimnasio.
       const [ingresosHoy] = await pool.execute(`
         SELECT id, DATE_FORMAT(fecha_hora, '%H:%i') AS hora, salida_en FROM asistencias
@@ -89,7 +89,7 @@ class AsistenciaService {
   async obtenerAsistenciasHoy() {
     await cerrarSalidasAutomaticas(); // por si la tarea programada aún no pasó
     const [rows] = await pool.execute(`
-      SELECT a.id, a.fecha_hora, DATE_FORMAT(a.salida_en, '%H:%i') AS salida, a.estado, a.observaciones, c.nombre, c.documento,
+      SELECT a.id, a.fecha_hora, DATE_FORMAT(a.salida_en, '%H:%i') AS salida, a.estado, a.observaciones, a.alerta_permanencia_en IS NOT NULL AS fuera_horario, c.nombre, c.documento,
              IF(a.observaciones LIKE '%mediante: %', SUBSTRING_INDEX(a.observaciones, 'mediante: ', -1), NULL) AS metodo
       FROM asistencias a
       JOIN clientes c ON a.cliente_id = c.id

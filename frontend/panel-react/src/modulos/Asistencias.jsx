@@ -3,7 +3,7 @@
 // =============================================
 // Mismas rutas y mensajes que el módulo antiguo (frontend/panel/js/asistencias.js).
 //   - Registro manual (lista de clientes activas) y por huella (WebAuthn, simulada por ahora).
-//   - Tabla de asistencias de hoy. Una asistencia por día; la salida se registra sola a las 3 horas del ingreso.
+//   - Tabla de asistencias de hoy. Una asistencia por día; si pasa las 3 horas y la cámara la ve, queda "Fuera de horario".
 //   - Tiempo real: si cambian asistencias o el aforo, la tabla se actualiza sola.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
@@ -73,8 +73,6 @@ function fechaLocal(valor) {
   return Number.isNaN(d.getTime()) ? valor : d.toLocaleString('es-ES');
 }
 
-// Hora de la salida automática: 3 horas después del ingreso (backend/src/services/asistenciaService.js)
-const horaSalida = (f) => { const d = new Date(f); d.setHours(d.getHours() + 3); return d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false }); };
 
 export default function Asistencias({ sesion, ir }) {
   const [clientes, setClientes] = useState(null); // null = cargando, 'error' / 'conexion' = falló
@@ -170,7 +168,7 @@ export default function Asistencias({ sesion, ir }) {
 
   return (
     <Pagina titulo="Control de Asistencia" icono="fa-clipboard-check" sesion={sesion} ir={ir}
-      ayuda="Elige a la clienta, mira si su membresía está al día y marca su ingreso. Es una asistencia por día y la salida se registra sola a las 3 horas."
+      ayuda="Elige a la clienta, mira si su membresía está al día y marca su ingreso. Es una asistencia por día."
       acciones={<button type="button" className="btn btn-outline-dark" onClick={marcarBiometrica} title="Marcar asistencia con huella"><i className="fas fa-fingerprint me-1"></i> Marcar con huella</button>}>
       <div className="card mb-4 border-0 shadow-sm">
         <div className="card-body">
@@ -212,12 +210,12 @@ export default function Asistencias({ sesion, ir }) {
         <div className="table-responsive">
           <table className="table table-hover align-middle">
             <thead className="table-active">
-              <tr><th className="d-none d-md-table-cell">ID</th><th>Cliente</th><th>Método</th><th>Estado</th><th>Fecha y Hora</th><th>Salida</th><th className="d-none d-md-table-cell">Notas</th></tr>
+              <tr><th className="d-none d-md-table-cell">ID</th><th>Cliente</th><th>Método</th><th>Estado</th><th>Fecha y Hora</th><th className="d-none d-md-table-cell">Notas</th></tr>
             </thead>
             <tbody id="tabla-asistencias">
-              {falla ? <tr><td colSpan={7} className="text-center text-danger">Error: {falla}</td></tr>
-                : asistencias === null ? <tr><td colSpan={7} className="text-center">Cargando asistencias...</td></tr>
-                  : !asistencias.length ? <FilaVacia columnas={7} icono="fa-user-clock" texto="Todavía no ha entrado nadie hoy" detalle="Cuando marques una asistencia, aparecerá aquí." />
+              {falla ? <tr><td colSpan={6} className="text-center text-danger">Error: {falla}</td></tr>
+                : asistencias === null ? <tr><td colSpan={6} className="text-center">Cargando asistencias...</td></tr>
+                  : !asistencias.length ? <FilaVacia columnas={6} icono="fa-user-clock" texto="Todavía no ha entrado nadie hoy" detalle="Cuando marques una asistencia, aparecerá aquí." />
                     : asistencias.map(a => {
                       const metodo = METODOS[a.metodo];
                       const entro = a.estado === 'Ingreso Exitoso';
@@ -226,13 +224,9 @@ export default function Asistencias({ sesion, ir }) {
                           <td className="d-none d-md-table-cell">{a.id || '-'}</td>
                           <td className="fw-semibold">{a.Cliente ? a.Cliente.nombre : (a.nombre || a.cliente || a.nombre_cliente || '-')}</td>
                           <td>{metodo ? <span className="text-nowrap"><i className={`fas ${metodo.icono} me-1 text-muted`}></i>{metodo.texto}</span> : <span className="text-muted">No indicado</span>}</td>
-                          <td>{entro ? <Estado tipo="ok" icono="fa-check">Ingresó</Estado> : <Estado tipo="error" icono="fa-times">No pudo ingresar</Estado>}</td>
+                          <td>{entro && Number(a.fuera_horario) ? <Estado tipo="aviso" icono="fa-hourglass-end">Fuera de horario</Estado>
+                            : entro ? <Estado tipo="ok" icono="fa-check">Ingresó</Estado> : <Estado tipo="error" icono="fa-times">No pudo ingresar</Estado>}</td>
                           <td>{fechaLocal(a.fecha_hora) || '-'}</td>
-                          <td>
-                            {!entro ? '-'
-                              : a.salida ? <span className="text-muted text-nowrap"><i className="fas fa-door-open me-1"></i>Salió a las {a.salida}</span>
-                                : <span className="text-nowrap"><i className="fas fa-clock me-1 text-muted"></i>Sale a las {horaSalida(a.fecha_hora)}</span>}
-                          </td>
                           <td className="d-none d-md-table-cell">{a.notas || a.observaciones || ''}</td>
                         </tr>
                       );

@@ -10,7 +10,7 @@ const asistencia = () => require('../src/services/asistenciaService');
 const { LIMITE_MINUTOS } = require('../src/services/permanenciaService');
 const clientas = [];
 
-const correosA = (destino) => (email().enviados || []).filter(c => c.to === destino && /descanso/i.test(c.subject));
+const correosA = (destino) => (email().enviados || []).filter(c => c.to === destino && /descansa/i.test(c.subject));
 
 // Clienta con membresía y correo, que entró hace "minutos" y sigue dentro
 async function clientaDentro(minutos, { salida = false } = {}) {
@@ -24,6 +24,8 @@ async function clientaDentro(minutos, { salida = false } = {}) {
   c.asistencia = r.insertId;
   return c;
 }
+// Pasada la medianoche, un ingreso de hace más de 3 horas cae en el día anterior: esas pruebas se saltan
+const cercaMedianoche = async (minutos) => (await ctx.pool.query('SELECT TIMESTAMPDIFF(MINUTE, CURDATE(), NOW()) AS m'))[0][0].m < minutos + 10;
 const alertaDe = async (id) => (await ctx.pool.query('SELECT alerta_permanencia_en FROM asistencias WHERE id = ?', [id]))[0][0].alerta_permanencia_en;
 
 before(async () => {
@@ -49,11 +51,12 @@ after(async () => {
 });
 
 describe('Alerta de permanencia', () => {
-  it('el límite es 2 h 30 min (90 min de clase + 1 hora de margen)', () => {
-    assert.equal(LIMITE_MINUTOS, 150);
+  it('el límite es 3 horas (igual que la salida automática)', () => {
+    assert.equal(LIMITE_MINUTOS, 180);
   });
 
-  it('pasado el límite, la cámara no crea otra asistencia: envía UN correo con la foto y avisa en la campana', async () => {
+  it('pasado el límite, la cámara no crea otra asistencia: envía UN correo con la foto y avisa en la campana', async (t) => {
+    if (await cercaMedianoche(LIMITE_MINUTOS + 5)) return t.skip('muy cerca de la medianoche: el ingreso de prueba caería en el día anterior');
     const c = await clientaDentro(LIMITE_MINUTOS + 5);
     const jpeg = await sharp({ create: { width: 640, height: 480, channels: 3, background: '#d6578f' } }).jpeg().toBuffer();
     const r = await asistencia().registrarIngreso(c.id, 'Facial', { foto: { jpeg, caja: [200, 120, 360, 300] } });
@@ -63,13 +66,13 @@ describe('Alerta de permanencia', () => {
 
     const correos = correosA(c.correo);
     assert.equal(correos.length, 1);
-    assert.match(correos[0].html, /Tienes más de 2 horas y media entrenando/);
+    assert.match(correos[0].html, /Tienes más de 3 horas entrenando/);
     assert.match(correos[0].html, /vuelve mañana/);
     assert.equal(correos[0].attachments.filter(a => a.cid === 'foto-permanencia').length, 1, 'lleva la foto de la cámara');
     assert.ok(await alertaDe(c.asistencia), 'queda marcada en la asistencia');
 
     const [[aviso]] = await ctx.pool.query('SELECT titulo, detalle, opcion FROM notificaciones WHERE clave = ?', [`permanencia:${c.asistencia}`]);
-    assert.match(aviso.titulo, /Lucía Pérez lleva más de 2 horas y media entrenando/);
+    assert.match(aviso.titulo, /Lucía Pérez lleva más de 3 horas entrenando/);
     assert.match(aviso.detalle, /se le envió un correo/);
     assert.equal(aviso.opcion, 'asistencias');
 
@@ -93,9 +96,8 @@ describe('Alerta de permanencia', () => {
   });
 
   it('con la salida automática ya marcada (pasó las 3 h), si la cámara la ve igual se le avisa, sin otra asistencia', async (t) => {
-    const [[{ m }]] = await ctx.pool.query('SELECT TIMESTAMPDIFF(MINUTE, CURDATE(), NOW()) AS m');
-    if (m < 210) return t.skip('muy cerca de la medianoche: el ingreso de prueba caería en el día anterior');
-    const c = await clientaDentro(200, { salida: true });
+    if (await cercaMedianoche(LIMITE_MINUTOS + 20)) return t.skip('muy cerca de la medianoche: el ingreso de prueba caería en el día anterior');
+    const c = await clientaDentro(LIMITE_MINUTOS + 20, { salida: true });
     const r = await asistencia().registrarIngreso(c.id, 'Facial');
     assert.equal(r.estado, 'Duplicado');
     assert.match(r.notas, /una asistencia por día/);
@@ -104,7 +106,8 @@ describe('Alerta de permanencia', () => {
     assert.equal(filas.length, 1);
   });
 
-  it('sin correo propio, se marca igual y recepción ve que debe avisarle', async () => {
+  it('sin correo propio, se marca igual y recepción ve que debe avisarle', async (t) => {
+    if (await cercaMedianoche(LIMITE_MINUTOS + 5)) return t.skip('muy cerca de la medianoche: el ingreso de prueba caería en el día anterior');
     const c = await clientaDentro(LIMITE_MINUTOS + 1);
     await ctx.pool.query('UPDATE clientes SET correo = NULL WHERE id = ?', [c.id]);
     await asistencia().registrarIngreso(c.id, 'Facial');
