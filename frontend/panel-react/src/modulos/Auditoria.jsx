@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
-import { Buscador, Estado, FilaVacia, FiltrosRapidos } from '../componentes/Ui.jsx';
+import { Buscador, Estado, FilaVacia, FiltrosRapidos, NombrePersona } from '../componentes/Ui.jsx';
 import { api, soles } from '../nucleo/api';
 import { Swal, escaparHTML } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -382,7 +382,7 @@ export default function Auditoria({ sesion, ir }) {
                             <tr key={p.id} className={p.estado === 'Anulado' ? 'fila-anulada' : ''}>
                               <td className="text-nowrap">{fechaHora(p.fecha_pago)}</td>
                               <td className="text-nowrap d-none d-lg-table-cell">{p.comprobante || '-'}</td>
-                              <td><strong>{p.cliente}</strong><div className="small text-muted">{p.documento || 'S/D'}</div></td>
+                              <td><NombrePersona nombre={p.cliente} /><div className="small text-muted">{p.documento || 'S/D'}</div></td>
                               <td className="d-none d-lg-table-cell">{p.tipo}</td>
                               <td className="d-none d-md-table-cell">{p.concepto}</td>
                               <td>{p.metodo_pago || '-'}{p.canal === 'En línea' ? (

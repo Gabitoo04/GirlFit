@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
-import { AccionesFila, Buscador, Estado, FilaVacia, FiltrosRapidos } from '../componentes/Ui.jsx';
+import { AccionesFila, Buscador, Estado, FilaVacia, FiltrosRapidos, NombrePersona } from '../componentes/Ui.jsx';
 import { ControlesPagina, usePaginado } from '../componentes/Paginado.jsx';
 import { api, fecha as fechaCorta } from '../nucleo/api';
 import { Swal, confirmar, escaparHTML, toast } from '../nucleo/avisos';
@@ -286,7 +286,7 @@ export default function Membresias({ sesion, ir }) {
     const wa = (sit === 'porvencer' || sit === 'vencida') ? enlaceWhatsApp(telefonoDe(m), mensaje) : null;
     return (
       <tr key={m.id}>
-        <td className="col-nombre"><strong>{nombreDe(m)}</strong><br /><small className="text-muted">{correo}</small></td>
+        <td className="col-nombre"><NombrePersona nombre={nombreDe(m)} /><div className="small text-muted text-truncate" style={{ maxWidth: 260 }}>{correo}</div></td>
         <td><span className="badge" style={{ backgroundColor: 'var(--gf-pink)', color: '#333' }}>{m.tipo}</span></td>
         <td className="d-none d-md-table-cell monto">S/. {Number(m.precio).toFixed(2)}</td>
         <td className="d-none d-xxl-table-cell">{inicio}</td>

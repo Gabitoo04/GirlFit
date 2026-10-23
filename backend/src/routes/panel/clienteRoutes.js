@@ -13,6 +13,7 @@ router.post('/:id/patrones', requireOpcion('clientes'), clienteController.agrega
 router.delete('/:id/patrones', requireOpcion('clientes'), clienteController.borrarPatrones);
 router.delete('/:id/huellas', requireOpcion('clientes'), clienteController.borrarHuellas);
 router.post('/:id/huellas', requireOpcion('clientes'), clienteController.agregarHuellaSimulada);
+router.get('/:id/rutina', requireOpcion('clientes'), clienteController.rutina);
 
 // Verificación del correo con código
 router.post('/:id/correo/codigo', requireOpcion('clientes'), clienteController.enviarCodigoCorreo);

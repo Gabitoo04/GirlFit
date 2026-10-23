@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
-import { AccionesFila, Buscador, Estado, EstadoVacio } from '../componentes/Ui.jsx';
+import { AccionesFila, Buscador, Estado, EstadoVacio, NombrePersona } from '../componentes/Ui.jsx';
 import { Campo, Selector } from '../componentes/Campos.jsx';
 import { api, fecha } from '../nucleo/api';
 import { Swal, toast } from '../nucleo/avisos';
@@ -581,7 +581,7 @@ export default function Rutinas({ sesion, ir }) {
                         <tbody>
                           {verClientas.datos.map(a => (
                             <tr key={a.id} className={a.estado === 'Activa' ? '' : 'text-muted'}>
-                              <td>{a.cliente}<div className="small text-muted">DNI {a.documento || '-'}</div></td>
+                              <td><NombrePersona nombre={a.cliente} /><div className="small text-muted">DNI {a.documento || '-'}</div></td>
                               <td className="small">{fecha(a.desde)}</td>
                               <td className="small">{a.hasta ? fecha(a.hasta) : <Estado tipo="ok">Activa</Estado>}</td>
                               <td className="small">{a.observaciones || '-'}</td>

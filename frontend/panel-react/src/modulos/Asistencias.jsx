@@ -7,7 +7,7 @@
 //   - Tiempo real: si cambian asistencias o el aforo, la tabla se actualiza sola.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
-import { Buscador, Estado, FilaVacia } from '../componentes/Ui.jsx';
+import { Buscador, Estado, FilaVacia, NombrePersona } from '../componentes/Ui.jsx';
 import { api, fecha as fechaCorta } from '../nucleo/api';
 import { Swal } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -241,7 +241,7 @@ export default function Asistencias({ sesion, ir }) {
                       const entro = a.estado === 'Ingreso Exitoso';
                       return (
                         <tr key={a.id} className="align-middle">
-                          <td className="fw-semibold">{a.Cliente ? a.Cliente.nombre : (a.nombre || a.cliente || a.nombre_cliente || '-')}</td>
+                          <td><NombrePersona nombre={a.Cliente ? a.Cliente.nombre : (a.nombre || a.cliente || a.nombre_cliente)} /></td>
                           <td>{metodo ? <span className="text-nowrap"><i className={`fas ${metodo.icono} me-1 text-muted`}></i>{metodo.texto}</span> : <span className="text-muted">No indicado</span>}</td>
                           <td>{entro && Number(a.fuera_horario) ? <Estado tipo="aviso" icono="fa-hourglass-end">Fuera de horario</Estado>
                             : entro ? <Estado tipo="ok" icono="fa-check">Ingresó</Estado> : <Estado tipo="error" icono="fa-times">No pudo ingresar</Estado>}</td>

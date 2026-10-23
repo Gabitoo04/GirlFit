@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
-import { AccionesFila, Estado, FilaVacia } from '../componentes/Ui.jsx';
+import { AccionesFila, Estado, FilaVacia, NombrePersona } from '../componentes/Ui.jsx';
 import { api, fecha as fechaPe } from '../nucleo/api';
 import { advertencia, confirmar, toast } from '../nucleo/avisos';
 
@@ -87,7 +87,7 @@ export default function Reclamaciones({ sesion, ir }) {
                         <td><strong>{x.codigo}</strong></td>
                         <td className="small d-none d-md-table-cell">{new Date(x.creado_en).toLocaleDateString('es-PE')}</td>
                         <td className="d-none d-md-table-cell"><Estado tipo="neutro">{x.tipo}</Estado></td>
-                        <td>{x.nombre}{x.cliente_id ? <> <Estado tipo="ok">Socia</Estado></> : null}<div className="small text-muted">{x.correo}</div></td>
+                        <td><NombrePersona nombre={x.nombre} />{x.cliente_id ? <> <Estado tipo="ok">Socia</Estado></> : null}<div className="small text-muted">{x.correo}</div></td>
                         <td className="small d-none d-lg-table-cell" style={{ maxWidth: 280 }}>{x.detalle.length > 90 ? x.detalle.slice(0, 90) + '…' : x.detalle}</td>
                         <td><Plazo r={x} /></td>
                         <td><Estado tipo={x.estado === 'Respondido' ? 'ok' : 'aviso'}>{x.estado}</Estado></td>

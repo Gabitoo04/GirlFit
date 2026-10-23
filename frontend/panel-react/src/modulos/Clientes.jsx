@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo } from '../componentes/Campos.jsx';
-import { AccionesFila, Buscador, Estado, FilaVacia } from '../componentes/Ui.jsx';
+import { AccionesFila, Buscador, Estado, FilaVacia, NombrePersona, nombrePropio } from '../componentes/Ui.jsx';
 import { CamposNombre } from '../componentes/Varios.jsx';
 import { ControlesPagina, usePaginado } from '../componentes/Paginado.jsx';
 import { api } from '../nucleo/api';
@@ -278,6 +278,31 @@ export default function Clientes({ sesion, ir, ruta }) {
   }
 
   // Verificación del correo desde recepción: se envía un código y la clienta lo dicta
+  // Clic en el nombre: su rutina por días, con acceso a Rutinas si el perfil puede entrar
+  async function verRutina(c) {
+    const nombre = escaparHTML(nombrePropio(c.nombre));
+    Swal.fire({ title: `Rutina de ${nombre}`, html: '<p class="text-muted my-3">Cargando…</p>', showConfirmButton: false, showCloseButton: true });
+    let r;
+    try { r = await api(`/api/clientes/${c.id}/rutina`); } catch (e) { return Swal.fire('Error', 'No se pudo cargar la rutina.', 'error'); }
+    if (!r) return Swal.fire({ title: `Rutina de ${nombre}`, text: 'Ya no tiene una rutina asignada.', icon: 'info' });
+    const e = escaparHTML;
+    const cuerpo = r.dias && r.dias.length
+      ? r.dias.map(d => `<div class="rutina-dia"><div class="rutina-dia-nombre">${e(d.dia)}</div>` +
+          d.musculos.map(m => `<div class="rutina-musculo"><b>${e(m.nombre)}:</b> ${e(m.ejercicios.join(', '))}</div>`).join('') + '</div>').join('')
+      : `<p style="white-space:pre-line">${e(r.texto || 'Sin ejercicios cargados.')}</p>`;
+    const puedeRutinas = sesion.opciones === null || sesion.opciones.includes('rutinas');
+    const res = await Swal.fire({
+      title: `Rutina de ${nombre}`,
+      html: `<div class="rutina-ficha"><div class="rutina-ficha-nombre"><i class="fas fa-dumbbell me-2"></i>${e(r.nombre)}</div>` +
+        `<div class="small text-muted mb-2">${e(r.dias_semana || '')}${r.desde ? ` · desde el ${e(r.desde)}` : ''}</div>` +
+        (r.observaciones ? `<div class="small mb-2"><b>Indicaciones:</b> ${e(r.observaciones)}</div>` : '') + cuerpo + '</div>',
+      width: 560, showCloseButton: true,
+      showConfirmButton: puedeRutinas, confirmButtonText: '<i class="fas fa-dumbbell me-1"></i> Ir a Rutinas', confirmButtonColor: '#f192b9', cancelButtonColor: '#6c757d',
+      showCancelButton: true, cancelButtonText: 'Cerrar'
+    });
+    if (res.isConfirmed) ir('/rutinas');
+  }
+
   async function verificarCorreoCliente(c) {
     try {
       await api(`/api/clientes/${c.id}/correo/codigo`, { metodo: 'POST' });
@@ -447,10 +472,13 @@ export default function Clientes({ sesion, ir, ruta }) {
     return (
       <tr key={c.id} className="align-middle">
         <td className="fw-bold">{c.documento || '-'}</td>
-        <td style={{ minWidth: 180 }}>
-          <strong>{c.nombre}</strong>
+        <td>
+          {c.rutina_actual
+            ? <NombrePersona nombre={c.nombre} onClick={() => verRutina(c)} titulo={`Ver la rutina de ${nombrePropio(c.nombre)}: ${c.rutina_actual}`}>
+                <i className="fas fa-dumbbell nombre-icono" aria-label="Tiene rutina"></i>
+              </NombrePersona>
+            : <NombrePersona nombre={c.nombre} />}
           <div className="small text-muted d-md-none">{c.telefono || ''}</div>
-          {c.rutina_actual ? <div className="small text-muted"><i className="fas fa-dumbbell me-1"></i>{c.rutina_actual}</div> : null}
         </td>
         <td className="d-none d-md-table-cell">{c.telefono || '-'}</td>
         <td className="d-none d-lg-table-cell">

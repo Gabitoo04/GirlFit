@@ -15,6 +15,7 @@ import { error, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './Reportes.css';
+import { NombrePersona } from '../componentes/Ui.jsx';
 
 const ROSA = '#f192b9', ROSA_SUAVE = 'rgba(241, 146, 185, 0.25)', GRIS = '#6c757d';
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic'];
@@ -96,7 +97,7 @@ function enlaceWhatsApp(telefono, texto) {
 const primerNombre = (n) => String(n || '').trim().split(/\s+/)[0] || '';
 
 function Clienta({ f }) {
-  return <td><strong>{f.nombre}</strong><div className="small text-muted">{f.telefono || 'sin celular'}{f.correo ? ` · ${f.correo}` : ''}</div></td>;
+  return <td><NombrePersona nombre={f.nombre} /><div className="small text-muted">{f.telefono || 'sin celular'}{f.correo ? ` · ${f.correo}` : ''}</div></td>;
 }
 function Contactar({ f, mensaje, children }) {
   const wa = enlaceWhatsApp(f.telefono, mensaje);

@@ -49,6 +49,14 @@ module.exports = {
       WHERE a.estado = 'Activa' AND c.estado <> 'Eliminado' GROUP BY a.rutina_id`);
     return new Map(filas.map(f => [f.rutina_id, Number(f.n)]));
   },
+  // Rutina activa de una clienta con sus ejercicios (Clientes: clic en el nombre)
+  async activaDe(clienteId) {
+    const [[r]] = await pool.query(
+      `SELECT r.nombre, r.dias_semana, r.grupos_musculares, r.ejercicios, a.observaciones, DATE_FORMAT(a.desde, '%d/%m/%Y') AS desde
+       FROM cliente_rutinas a JOIN rutinas r ON r.id = a.rutina_id
+       WHERE a.cliente_id = ? AND a.estado = 'Activa' ORDER BY a.id DESC LIMIT 1`, [clienteId]);
+    return r || null;
+  },
   // Rutina activa de cada clienta (para la lista de Clientes)
   async activasPorCliente() {
     const [filas] = await pool.query("SELECT a.cliente_id, r.nombre FROM cliente_rutinas a JOIN rutinas r ON r.id = a.rutina_id WHERE a.estado = 'Activa'");

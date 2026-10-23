@@ -74,6 +74,29 @@ export function FiltrosRapidos({ opciones, valor, alCambiar }) {
   );
 }
 
+// Nombres de personas: todos igual ("ROBERT MORETO" y "gabriel roque" -> "Robert Moreto", "Gabriel Roque"),
+// con "de", "del", "la", "y"... en minúscula. Solo cambia cómo se ve: en la base queda como se escribió.
+const MENORES = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'da', 'van', 'von']);
+export function nombrePropio(texto) {
+  return String(texto || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('es').split(' ')
+    .map((p, i) => (i > 0 && MENORES.has(p) ? p : p.replace(/(^|[-'])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('es'))))
+    .join(' ');
+}
+
+// Nombre en una sola línea (si no entra: "…" y el completo al pasar el mouse). Con onClick se puede tocar.
+export function NombrePersona({ nombre, onClick, titulo, children, ancho }) {
+  const texto = nombrePropio(nombre) || '-';
+  const estilo = ancho ? { maxWidth: ancho } : undefined;
+  if (onClick) {
+    return (
+      <button type="button" className="nombre-persona nombre-tocable" style={estilo} onClick={onClick} title={titulo || texto}>
+        <span className="nombre-persona-texto">{texto}</span>{children}
+      </button>
+    );
+  }
+  return <span className="nombre-persona" style={estilo} title={texto}><span className="nombre-persona-texto">{texto}</span>{children}</span>;
+}
+
 export function Estado({ tipo = 'neutro', icono, children }) {
   return <span className={`estado-chip ${tipo}`}>{icono ? <i className={`fas ${icono} me-1`}></i> : null}{children}</span>;
 }

@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
-import { AccionesFila, Estado } from '../componentes/Ui.jsx';
+import { AccionesFila, Estado, NombrePersona } from '../componentes/Ui.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
@@ -195,7 +195,7 @@ export default function Clases({ sesion, ir }) {
                   <tbody>
                     {reservas.lista.map((r, i) => (
                       <tr key={i}>
-                        <td>{i + 1}</td><td>{r.nombre}</td><td>{r.documento || '-'}</td><td>{r.telefono || '-'}</td>
+                        <td>{i + 1}</td><td><NombrePersona nombre={r.nombre} /></td><td>{r.documento || '-'}</td><td>{r.telefono || '-'}</td>
                         <td><Estado tipo={r.estado === 'Reservada' ? 'ok' : 'aviso'}>{r.estado}</Estado></td>
                       </tr>
                     ))}

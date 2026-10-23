@@ -81,3 +81,19 @@ body.panel-react { height: 100vh; height: 100dvh; overflow: hidden; }
 .bio-icono.aviso { background: #fff4d6; color: #d68c00; }
 .dark-theme .bio-icono { background: #2a2a2a; color: #6c757d; }
 .dark-theme .bio-icono.ok { background: #12301f; color: #7fdca2; }
+
+/* Nombres de personas en las tablas (componentes/Ui.jsx: NombrePersona): una sola línea, todos de la misma altura */
+.nombre-persona{
+  display:inline-flex; align-items:center; gap:.35rem; max-width:300px; min-width:0; vertical-align:middle;
+  font-weight:600; color:inherit;
+}
+.nombre-persona-texto{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.nombre-tocable{ background:none; border:0; padding:0; text-align:left; cursor:pointer; }
+.nombre-tocable:hover .nombre-persona-texto{ color:var(--gf-pink, #AD5577); text-decoration:underline; text-underline-offset:3px; }
+.nombre-icono{ font-size:.8rem; color:var(--gf-pink, #AD5577); flex-shrink:0; }
+/* Ventana "Rutina de…" (Clientes: clic en el nombre) */
+.rutina-ficha{ text-align:left; font-size:.92rem; }
+.rutina-ficha-nombre{ font-weight:700; font-size:1.05rem; margin-bottom:.15rem; }
+.rutina-dia{ border-top:1px solid #eee; padding:.55rem 0; }
+.rutina-dia-nombre{ font-weight:700; color:var(--gf-pink, #AD5577); margin-bottom:.2rem; }
+.rutina-musculo{ line-height:1.5; }

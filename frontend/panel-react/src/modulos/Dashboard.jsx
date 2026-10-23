@@ -8,6 +8,7 @@ import Pagina from '../componentes/Pagina.jsx';
 import { api } from '../nucleo/api';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import './Dashboard.css';
+import { NombrePersona } from '../componentes/Ui.jsx';
 
 // Gráfico de barras de ingresos. Se arma aquí (y no con <Grafico>) porque necesita funciones
 // en las opciones, y <Grafico> solo recibe la configuración como texto.
@@ -145,7 +146,7 @@ export default function Dashboard({ sesion, ir }) {
                   : stats.nuevosClientes && stats.nuevosClientes.length > 0
                     ? stats.nuevosClientes.map((c, i) => (
                       <tr key={i}>
-                        <td className="fw-bold">{c.nombre}</td>
+                        <td><NombrePersona nombre={c.nombre} /></td>
                         <td className="text-muted" style={{ fontSize: '0.85rem' }}>{new Date(c.fecha_registro).toLocaleDateString('es-PE')}</td>
                         <td><span className={`badge ${c.estado === 'Activo' ? 'bg-success' : 'bg-danger'}`}>{c.estado}</span></td>
                       </tr>

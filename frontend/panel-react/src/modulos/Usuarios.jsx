@@ -10,7 +10,7 @@ import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, Selector } from '../componentes/Campos.jsx';
 import { CamposNombre } from '../componentes/Varios.jsx';
-import { AccionesFila, Buscador, Estado, FilaVacia } from '../componentes/Ui.jsx';
+import { AccionesFila, Buscador, Estado, FilaVacia, NombrePersona } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { confirmar, error, escaparHTML, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -217,7 +217,7 @@ export default function Usuarios({ sesion, ir }) {
                     : !filtrados.length ? <FilaVacia columnas={columnas} icono="fa-search" texto="Nadie coincide con tu búsqueda" detalle="Prueba con otro nombre, correo o DNI." />
                       : filtrados.map(item => (
                         <tr key={item.id}>
-                          <td>{item.nombre}<div className="small text-muted d-md-none">{item.correo}</div></td>
+                          <td><NombrePersona nombre={item.nombre} /><div className="small text-muted d-md-none">{item.correo}</div></td>
                           <td className={OCULTA}>{item.correo}</td>
                           <td>{item.perfil}</td>
                           {hayDni ? <td className={OCULTA}>{item.dni || '-'}</td> : null}
@@ -295,7 +295,7 @@ export default function Usuarios({ sesion, ir }) {
                     : !datos.filas.length ? <FilaVacia columnas={6} icono="fa-clock" texto="Sin registros en este período" detalle="Cuando alguien marque su turno aparecerá aquí." accion={{ texto: 'Agregar registro', icono: 'fa-plus', onClick: abrirAgregar }} />
                       : datos.filas.map(f => (
                         <tr key={f.id}>
-                          <td><div className="d-flex align-items-center gap-2"><Avatar u={f} clase="mini" /><span>{f.nombre}</span><small className="text-muted d-none d-md-inline">{f.perfil}</small></div></td>
+                          <td><div className="d-flex align-items-center gap-2"><Avatar u={f} clase="mini" /><NombrePersona nombre={f.nombre} /><small className="text-muted d-none d-md-inline">{f.perfil}</small></div></td>
                           <td>{fechaCorta(f.fecha)}</td>
                           <td>{f.entrada}</td>
                           <td>{f.salida ? f.salida : <span className="text-muted">—</span>}</td>

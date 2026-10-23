@@ -113,6 +113,24 @@ class ClienteController {
     res.json({ version: consentimiento.VERSION, mayoria_edad: consentimiento.MAYORIA_EDAD, parentescos: consentimiento.PARENTESCOS, texto: consentimiento.TEXTO, texto_menor: consentimiento.TEXTO_MENOR });
   }
 
+  // GET /api/clientes/:id/rutina: su rutina activa por días (null si no tiene)
+  async rutina(req, res, next) {
+    try {
+      const r = await require('../../repositories/asignacionRutinaRepository').activaDe(Number(req.params.id));
+      if (!r) return res.json(null);
+      const NOMBRES_DIA = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 7: 'Domingo' };
+      let dias = null;
+      try {
+        const lista = JSON.parse(r.ejercicios || '');
+        if (Array.isArray(lista)) {
+          dias = lista.slice().sort((a, b) => a.diaSemana - b.diaSemana)
+            .map(d => ({ dia: NOMBRES_DIA[d.diaSemana] || `Día ${d.diaSemana}`, musculos: (d.musculos || []).map(m => ({ nombre: m.nombre, ejercicios: m.ejercicios || [] })) }));
+        }
+      } catch (e) { /* rutina antigua en texto libre */ }
+      res.json({ nombre: r.nombre, dias_semana: r.dias_semana, grupos_musculares: r.grupos_musculares, observaciones: r.observaciones, desde: r.desde, dias, texto: dias ? null : (r.ejercicios || '') });
+    } catch (e) { next(e); }
+  }
+
   async historialConsentimiento(req, res, next) {
     try {
       res.json(await consentimiento.historial(req.params.id));

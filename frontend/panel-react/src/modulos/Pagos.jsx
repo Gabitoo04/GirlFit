@@ -11,7 +11,7 @@ import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { ControlesPagina, usePaginado } from '../componentes/Paginado.jsx';
-import { AccionesFila, Buscador, Estado, FilaVacia, FiltrosRapidos } from '../componentes/Ui.jsx';
+import { AccionesFila, Buscador, Estado, FilaVacia, FiltrosRapidos, NombrePersona } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { Swal, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -292,7 +292,7 @@ export default function Pagos({ sesion, ir, ruta }) {
                       <tr key={p.id} className={anulado ? 'text-muted' : ''}>
                         <td className="d-none d-md-table-cell">{p.id}</td>
                         <td>
-                          <strong>{nombreDe(p)}</strong>
+                          <NombrePersona nombre={nombreDe(p)} />
                           {p.comprobante ? <div className="small text-muted">Nota de venta {p.comprobante}</div> : null}
                           <div className="small text-muted d-md-none">{p.concepto}</div>
                         </td>

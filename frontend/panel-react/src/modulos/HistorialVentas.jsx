@@ -6,7 +6,7 @@
 // Mismas rutas y mensajes que el módulo antiguo (frontend/panel/js/historial_ventas.js).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
-import { AccionesFila, Buscador, Estado, EstadoVacio, FiltrosRapidos } from '../componentes/Ui.jsx';
+import { AccionesFila, Buscador, Estado, EstadoVacio, FiltrosRapidos, NombrePersona } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { confirmar, error, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -121,7 +121,7 @@ export default function HistorialVentas({ sesion, ir }) {
                   <tr key={p.id}>
                     <td className="text-nowrap">{new Date(p.fecha_venta).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })}</td>
                     <td className="text-nowrap d-none d-md-table-cell">{p.comprobante || '-'}</td>
-                    <td><strong>{p.cliente}</strong><div className="small text-muted">DNI {p.documento || 'S/D'}{p.telefono ? ' · ' + p.telefono : ''}</div></td>
+                    <td><NombrePersona nombre={p.cliente} /><div className="small text-muted">DNI {p.documento || 'S/D'}{p.telefono ? ' · ' + p.telefono : ''}</div></td>
                     <td className="small d-none d-md-table-cell">{p.productos || ''}</td>
                     <td className="text-end monto">S/ {Number(p.total).toFixed(2)}</td>
                     <td>{p.entrega === 'Por recoger'
@@ -189,7 +189,7 @@ export default function HistorialVentas({ sesion, ir }) {
                               <tr key={v.id}>
                                 <td className="d-none d-md-table-cell"><span className="text-muted small">#{String(v.id)}</span></td>
                                 <td><span className="text-capitalize text-muted" style={{ fontSize: '0.85rem' }}>{diaNombre}</span><br /><span className="fw-bold" style={{ fontSize: '0.9rem' }}>{fechaHora}</span></td>
-                                <td><span className="fw-bold">{v.cliente_nombre || (v.Cliente && v.Cliente.nombre) || v.usuario_nombre || '-'}</span></td>
+                                <td><NombrePersona nombre={v.cliente_nombre || (v.Cliente && v.Cliente.nombre) || v.usuario_nombre} /></td>
                                 <td className="d-none d-md-table-cell" style={{ maxWidth: 220 }}><span className="text-truncate d-block" title={v.concepto}>{v.concepto}</span></td>
                                 <td className="d-none d-md-table-cell"><Estado tipo="neutro">{v.metodo_pago}</Estado></td>
                                 <td><span className="monto" style={est === 'Anulado' ? { textDecoration: 'line-through' } : undefined}>S/. {parseFloat(v.monto).toFixed(2)}</span></td>

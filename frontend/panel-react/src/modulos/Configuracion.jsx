@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo } from '../componentes/Campos.jsx';
-import { AccionesFila, Estado, FilaVacia } from '../componentes/Ui.jsx';
+import { AccionesFila, Estado, FilaVacia, NombrePersona } from '../componentes/Ui.jsx';
 import { api, soles } from '../nucleo/api';
 import { confirmar, error, escaparHTML, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -258,7 +258,7 @@ export default function Configuracion({ sesion, ir }) {
                       {fact.ultimos.map((c, i) => (
                         <tr key={i}>
                           <td className="text-nowrap"><b>{c.tipo} {c.serie}-{c.numero}</b>{c.modifica ? <><br /><span className="text-muted">anula {c.modifica}</span></> : null}{c.modo === 'pruebas' ? <> <span className="badge bg-warning text-dark">prueba</span></> : null}</td>
-                          <td>{c.cliente_nombre}</td>
+                          <td><NombrePersona nombre={c.cliente_nombre} /></td>
                           <td className="text-nowrap d-none d-md-table-cell">{c.nota_venta || ''}</td>
                           <td className="text-end text-nowrap">{soles(c.total)}</td>
                           <td><span className={`badge ${FACT_ESTADOS[c.estado] || 'bg-secondary'}`}>{c.estado}</span>{c.enlace_pdf ? <> <a href={c.enlace_pdf} target="_blank" rel="noopener">PDF</a></> : null}</td>
