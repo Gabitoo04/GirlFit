@@ -103,7 +103,8 @@ describe('Alerta de permanencia', () => {
     const c = await clientaDentro(LIMITE_MINUTOS + 20, { salida: true });
     const r = await asistencia().registrarIngreso(c.id, 'Facial');
     assert.equal(r.estado, 'Duplicado');
-    assert.match(r.notas, /una asistencia por día/);
+    assert.equal(r.fueraHorario, true);
+    assert.match(r.notas, /lleva más de 3 horas/);
     assert.equal(correosA(c.correo).length, 1, 'le llega la alerta de permanencia');
     const [filas] = await ctx.pool.query("SELECT id FROM asistencias WHERE cliente_id = ? AND estado = 'Ingreso Exitoso'", [c.id]);
     assert.equal(filas.length, 1);
