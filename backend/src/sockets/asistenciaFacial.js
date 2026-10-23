@@ -13,6 +13,8 @@ const asistenciaService = require('../services/asistenciaService');
 const { obtenerRutasPerfil } = require('../middlewares/authMiddleware');
 
 const VOTOS_PARA_CONFIRMAR = 2;      // de los últimos 3 intentos
+// Reconocimiento muy claro (como el del aprendizaje): basta un intento. Sirve para quien entra caminando rápido.
+const CLARO = { parecido: 0.50, margen: 0.20 };
 const INTENTOS_DESCONOCIDO = 5;      // sin coincidencia -> "Desconocido"
 const REVERIFICAR_CADA = 20;         // cuadros; por si dos personas se cruzan
 const TRACK_EXPIRA_MS = 1500;        // un rostro que no aparece en 1.5 s se olvida
@@ -79,6 +81,13 @@ function registrarVoto(t, resultado) {
   t.historial.push(ok ? { cliente_id: resultado.cliente_id, nombre: resultado.nombre, similitud: resultado.similitud } : null);
   if (t.historial.length > 3) t.historial.shift();
   t.intentos++;
+
+  if (ok && resultado.similitud >= CLARO.parecido && (resultado.margen ?? 0) >= CLARO.margen) {
+    const cambio = t.cliente && t.cliente.cliente_id !== resultado.cliente_id;
+    t.cliente = { cliente_id: resultado.cliente_id, nombre: resultado.nombre, similitud: resultado.similitud };
+    t.estado = 'reconocido';
+    return { confirmado: true, cambio };
+  }
 
   // ¿Al menos 2 de los últimos 3 apuntan a la misma clienta?
   const conteo = new Map();

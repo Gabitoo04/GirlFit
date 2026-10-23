@@ -43,7 +43,8 @@ function dibujar(canvas, { ancho, alto, rostros }) {
   canvas.height = alto;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, ancho, alto);
-  ctx.font = 'bold 16px Montserrat, Arial, sans-serif';
+  const k = ancho / 640; // los cuadros llegan en alta resolución: el texto y el borde crecen igual
+  ctx.font = `bold ${Math.round(16 * k)}px Montserrat, Arial, sans-serif`;
   for (const r of rostros) {
     // El video se muestra en espejo (CSS); el lienzo no, para que el texto se lea bien
     const x1 = ancho - r.box[2];
@@ -55,14 +56,14 @@ function dibujar(canvas, { ancho, alto, rostros }) {
       ? `${r.nombre} (${Math.round(r.similitud * 100)}%)`
       : r.estado === 'desconocido' ? 'Desconocido' : 'Analizando...';
     ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3 * k;
     ctx.strokeRect(x1, y1, w, h);
-    const anchoTexto = ctx.measureText(etiqueta).width + 12;
-    const yTexto = y1 > 26 ? y1 - 26 : y1 + h;
+    const anchoTexto = ctx.measureText(etiqueta).width + 12 * k;
+    const yTexto = y1 > 26 * k ? y1 - 26 * k : y1 + h;
     ctx.fillStyle = color;
-    ctx.fillRect(x1, yTexto, anchoTexto, 24);
+    ctx.fillRect(x1, yTexto, anchoTexto, 24 * k);
     ctx.fillStyle = '#fff';
-    ctx.fillText(etiqueta, x1 + 6, yTexto + 17);
+    ctx.fillText(etiqueta, x1 + 6 * k, yTexto + 17 * k);
   }
 }
 
@@ -117,7 +118,9 @@ export default function AsistenciaFacial({ sesion, ir }) {
       const v = video.current;
       if (!socket.current.connected || !v || !v.videoWidth) { await esperar(300); continue; }
       try {
-        const jpeg = await escaneo.current.capturar(v, 640);
+        // Alta resolución (hasta 1280 px): el servidor detecta en 640 pero reconoce recortando el rostro de la
+        // imagen grande, como un zoom digital. Así reconoce a más distancia (un rostro lejano tiene el doble de detalle).
+        const jpeg = await escaneo.current.capturar(v, 1280);
         const r = await socket.current.timeout(5000).emitWithAck('cuadro', await jpeg.arrayBuffer());
         if (!activa.current) break; // se apagó mientras el servidor procesaba: no dibujar
         if (r.ocupado) { await esperar(50); continue; }
