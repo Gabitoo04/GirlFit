@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
-import { AccionesFila, Estado, NombrePersona } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Estado, NombrePersona } from '../componentes/Ui.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
@@ -177,8 +177,7 @@ export default function Clases({ sesion, ir }) {
               </div>
             </Modal.Body>
             <Modal.Footer>
-              <button type="button" className="btn btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-gym fw-bold" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+              <BotonesGuardar alCancelar={() => setEditando(null)} guardando={guardando} />
             </Modal.Footer>
           </form>
         ) : null}

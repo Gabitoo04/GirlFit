@@ -11,7 +11,7 @@ import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { api, fecha } from '../nucleo/api';
-import { AccionesFila, Buscador, Estado, FiltrosRapidos, FilaVacia } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, FiltrosRapidos } from '../componentes/Ui.jsx';
 import { advertencia, confirmar, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { reducirFoto } from '../nucleo/util';
@@ -426,8 +426,7 @@ export default function Productos({ sesion, ir }) {
               <p className="small text-muted mb-0 mt-2">* Obligatorio</p>
             </Modal.Body>
             <Modal.Footer>
-              <button type="button" className="btn btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-gym fw-bold" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+              <BotonesGuardar alCancelar={() => setEditando(null)} guardando={guardando} />
             </Modal.Footer>
           </form>
         ) : null}

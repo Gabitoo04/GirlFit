@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
-import { AccionesFila, Buscador, Estado, FilaVacia, FiltrosRapidos, NombrePersona } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, FiltrosRapidos, NombrePersona } from '../componentes/Ui.jsx';
 import { ControlesPagina, usePaginado } from '../componentes/Paginado.jsx';
 import { api, fecha as fechaCorta } from '../nucleo/api';
 import { Swal, confirmar, escaparHTML, toast } from '../nucleo/avisos';
@@ -455,8 +455,7 @@ export default function Membresias({ sesion, ir }) {
               </div>
             </Modal.Body>
             <Modal.Footer>
-              <button type="button" className="btn btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-gym fw-bold">Guardar</button>
+              <BotonesGuardar alCancelar={() => setEditando(null)} />
             </Modal.Footer>
           </form>
         ) : null}

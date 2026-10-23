@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
-import { AccionesFila, Buscador, Estado, EstadoVacio, NombrePersona } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Buscador, Estado, EstadoVacio, NombrePersona } from '../componentes/Ui.jsx';
 import { Campo, Selector } from '../componentes/Campos.jsx';
 import { api, fecha } from '../nucleo/api';
 import { Swal, toast } from '../nucleo/avisos';
@@ -157,6 +157,23 @@ function FilaEjercicio({ nombre, musculo, fotos, verGuia }) {
       <span className="flex-grow-1 lh-sm">{nombre}{musculo ? <><br /><small className="text-muted">{musculo}</small></> : null}</span>
       <span className="text-nowrap"><button type="button" className="btn btn-sm text-secondary" title="Cómo se hace y qué músculos trabaja" onClick={() => verGuia(String(nombre))}><i className="fas fa-info-circle"></i></button></span>
     </li>
+  );
+}
+
+// Casillas para elegir varios (días de la semana, grupos musculares)
+function GrupoCasillas({ icono, titulo, opciones, elegidos, alAlternar }) {
+  return (
+    <>
+      <label className="form-label fw-bold"><i className={`${icono} me-1`}></i> {titulo}</label>
+      <div className="d-flex flex-wrap gap-2">
+        {opciones.map(([id, nombre]) => (
+          <div className="form-check" key={id}>
+            <input className="form-check-input" type="checkbox" id={id} checked={elegidos.includes(nombre)} onChange={() => alAlternar(nombre)} />
+            <label className="form-check-label" htmlFor={id}>{nombre}</label>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -416,26 +433,10 @@ export default function Rutinas({ sesion, ir }) {
               <Campo etiqueta={<span className="fw-bold">Nombre de la Rutina</span>} valor={editando.nombre} alCambiar={poner('nombre')} obligatorio placeholder="Ej: Full Body Principiantes" clase="mb-3" />
               <div className="row mb-3">
                 <div className="col-md-6">
-                  <label className="form-label fw-bold"><i className="far fa-calendar-alt me-1"></i> Días de la Semana</label>
-                  <div className="d-flex flex-wrap gap-2">
-                    {DIAS.map(([id, nombre]) => (
-                      <div className="form-check" key={id}>
-                        <input className="form-check-input" type="checkbox" id={id} checked={editando.dias.includes(nombre)} onChange={() => alternar('dias', nombre)} />
-                        <label className="form-check-label" htmlFor={id}>{nombre}</label>
-                      </div>
-                    ))}
-                  </div>
+                  <GrupoCasillas icono="far fa-calendar-alt" titulo="Días de la Semana" opciones={DIAS} elegidos={editando.dias} alAlternar={(n) => alternar('dias', n)} />
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label fw-bold"><i className="fas fa-dumbbell me-1"></i> Grupos Musculares</label>
-                  <div className="d-flex flex-wrap gap-2">
-                    {MUSCULOS.map(([id, nombre]) => (
-                      <div className="form-check" key={id}>
-                        <input className="form-check-input" type="checkbox" id={id} checked={editando.musculos.includes(nombre)} onChange={() => alternar('musculos', nombre)} />
-                        <label className="form-check-label" htmlFor={id}>{nombre}</label>
-                      </div>
-                    ))}
-                  </div>
+                  <GrupoCasillas icono="fas fa-dumbbell" titulo="Grupos Musculares" opciones={MUSCULOS} elegidos={editando.musculos} alAlternar={(n) => alternar('musculos', n)} />
                 </div>
               </div>
               <div className="mb-3">
@@ -445,8 +446,7 @@ export default function Rutinas({ sesion, ir }) {
               <Selector etiqueta={<span className="fw-bold">Estado</span>} valor={editando.estado} alCambiar={poner('estado')} opciones={['Activa', 'Inactiva']} clase="mb-3" required />
             </Modal.Body>
             <Modal.Footer>
-              <button type="button" className="btn btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-gym fw-bold" disabled={guardando}>Guardar Rutina</button>
+              <BotonesGuardar alCancelar={() => setEditando(null)} guardando={guardando} texto="Guardar Rutina" />
             </Modal.Footer>
           </form>
         ) : null}

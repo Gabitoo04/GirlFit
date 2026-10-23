@@ -36,6 +36,16 @@ export function AccionesFila({ acciones = [], menu = [] }) {
   );
 }
 
+// Pie de los formularios en ventana: Cancelar + Guardar (dice "Guardando…" mientras espera)
+export function BotonesGuardar({ alCancelar, guardando = false, deshabilitado = false, texto = 'Guardar' }) {
+  return (
+    <>
+      <button type="button" className="btn btn-secondary" onClick={alCancelar}>Cancelar</button>
+      <button type="submit" className="btn btn-gym fw-bold" disabled={guardando || deshabilitado}>{guardando ? 'Guardando…' : texto}</button>
+    </>
+  );
+}
+
 // Para usar dentro de una tabla: <FilaVacia columnas={6} ... /> ocupa toda la fila
 export function EstadoVacio({ icono = 'fa-inbox', texto, detalle, accion }) {
   return (

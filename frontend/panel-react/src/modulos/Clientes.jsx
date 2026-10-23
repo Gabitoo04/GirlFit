@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo } from '../componentes/Campos.jsx';
-import { AccionesFila, Buscador, Estado, FilaVacia, NombrePersona, nombrePropio } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, NombrePersona, nombrePropio } from '../componentes/Ui.jsx';
 import { CamposNombre } from '../componentes/Varios.jsx';
 import { ControlesPagina, usePaginado } from '../componentes/Paginado.jsx';
 import { api } from '../nucleo/api';
@@ -562,8 +562,7 @@ export default function Clientes({ sesion, ir, ruta }) {
               <Campo etiqueta="Dirección" valor={editando.direccion} alCambiar={poner('direccion')} obligatorio maxLength={255} clase="mb-3" id="direccion" />
             </Modal.Body>
             <Modal.Footer>
-              <button type="button" className="btn btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-gym fw-bold" disabled={guardando}>Guardar Cambios</button>
+              <BotonesGuardar alCancelar={() => setEditando(null)} guardando={guardando} texto="Guardar Cambios" />
             </Modal.Footer>
           </form>
         ) : null}

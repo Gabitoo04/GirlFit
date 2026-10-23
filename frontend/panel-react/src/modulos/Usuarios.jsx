@@ -10,7 +10,7 @@ import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, Selector } from '../componentes/Campos.jsx';
 import { CamposNombre } from '../componentes/Varios.jsx';
-import { AccionesFila, Buscador, Estado, FilaVacia, NombrePersona } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, NombrePersona } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { confirmar, error, escaparHTML, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -342,8 +342,7 @@ export default function Usuarios({ sesion, ir }) {
               <Selector etiqueta="Estado" valor={editando.estado} alCambiar={poner('estado')} required opciones={['Activo', 'Inactivo']} clase="mb-3" />
             </Modal.Body>
             <Modal.Footer>
-              <button type="button" className="btn btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-gym fw-bold" disabled={guardando}>Guardar Cambios</button>
+              <BotonesGuardar alCancelar={() => setEditando(null)} guardando={guardando} texto="Guardar Cambios" />
             </Modal.Footer>
           </form>
         ) : null}

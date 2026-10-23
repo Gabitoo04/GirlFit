@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
-import { AccionesFila, Buscador, FilaVacia } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Buscador, FilaVacia } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { confirmar, escaparHTML, Swal, toast } from '../nucleo/avisos';
 import { GRUPOS, pantallaDe } from '../nucleo/modulos'; // solo para leer las secciones del menú
@@ -183,8 +183,7 @@ export default function Perfiles({ sesion, ir }) {
               </div>
             </Modal.Body>
             <Modal.Footer>
-              <button type="button" className="btn btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-gym fw-bold" disabled={guardando}>Guardar Perfil</button>
+              <BotonesGuardar alCancelar={() => setEditando(null)} guardando={guardando} texto="Guardar Perfil" />
             </Modal.Footer>
           </form>
         ) : null}
