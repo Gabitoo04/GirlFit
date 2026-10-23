@@ -16,6 +16,7 @@ import { api, fecha as fechaCorta } from '../nucleo/api';
 import { Swal, confirmar, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
+import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
 
 const DURACIONES = [
   { valor: '15', texto: '15 Días (Quincena)' }, { valor: '30', texto: '1 Mes' }, { valor: '60', texto: '2 Meses' },
@@ -64,7 +65,6 @@ export default function Membresias({ sesion, ir }) {
 
   const lista = usePaginado('/api/membresias');
   const [catalogo, setCatalogo] = useState([]);
-  const [clientes, setClientes] = useState([]);
   const [gestor, setGestor] = useState(false); // ventana "Membresías Disponibles"
   const [plan, setPlan] = useState(null); // plan del formulario abierto (null = cerrado)
   const [editando, setEditando] = useState(null); // membresía del formulario abierto (null = cerrado)
@@ -73,14 +73,11 @@ export default function Membresias({ sesion, ir }) {
   const cargarCatalogo = useCallback(async () => {
     try { setCatalogo(await api('/api/catalogo')); } catch (e) { console.error('Error cargando planes:', e); }
   }, []);
-  const cargarClientes = useCallback(async () => {
-    try { setClientes((await api('/api/clientes')).filter(u => u.estado === 'Activo')); } catch (e) { console.error(e); }
-  }, []);
-  useEffect(() => { cargarCatalogo(); cargarClientes(); }, [cargarCatalogo, cargarClientes]);
+  useEffect(() => { cargarCatalogo(); }, [cargarCatalogo]);
   useEffect(() => { if (lista.error) toast(lista.error, 'error'); }, [lista.error]);
 
   // Tiempo real: pagos, renovaciones y congelamientos ('cuentas') y cambios del catálogo ('planes')
-  useTiempoReal(['cuentas'], () => { lista.recargar(); cargarClientes(); cargarCatalogo(); });
+  useTiempoReal(['cuentas'], () => { lista.recargar(); cargarCatalogo(); });
   useTiempoReal(['planes'], cargarCatalogo);
 
   const activos = catalogo.filter(p => p.estado !== 'Inactivo');
@@ -89,7 +86,8 @@ export default function Membresias({ sesion, ir }) {
   const abrirEditar = (m) => setEditando({
     id: m.id, cliente_id: String(m.cliente_id ?? ''), tipo: m.tipo, precio: String(m.precio ?? ''),
     inicio: m.fecha_inicio?.split('T')[0] || '', vencimiento: m.fecha_vencimiento?.split('T')[0] || '',
-    estado: m.estado, obs: m.observaciones || ''
+    estado: m.estado, obs: m.observaciones || '',
+    inicial: { id: m.cliente_id, nombre: nombreDe(m), documento: (m.Cliente && m.Cliente.documento) || m.cliente_documento || '' }
   });
   const ponerM = (campo) => (valor) => setEditando(e => ({ ...e, [campo]: valor }));
   // Al cambiar el tipo o la fecha de inicio: precio del plan y vencimiento = inicio + duración
@@ -438,8 +436,7 @@ export default function Membresias({ sesion, ir }) {
           <form id="formMembresia" onSubmit={guardarMembresia}>
             <Modal.Header closeButton><Modal.Title className="fw-bold fs-5">Editar Membresía</Modal.Title></Modal.Header>
             <Modal.Body>
-              <Selector id="membresia_usuario" etiqueta="Cliente" valor={editando.cliente_id} alCambiar={ponerM('cliente_id')} required clase="mb-3"
-                opciones={[{ valor: '', texto: 'Selecciona un cliente...' }, ...clientes.map(u => ({ valor: String(u.id), texto: `${u.nombre} (${u.correo})` }))]} />
+              <BuscadorCliente id="membresia_usuario" etiqueta="Cliente" valor={editando.cliente_id} alCambiar={(v) => ponerM('cliente_id')(v)} inicial={editando.inicial} />
               <Selector id="membresia_tipo" etiqueta="Tipo de Membresía" valor={editando.tipo} alCambiar={cambiarTipo} opciones={opcionesTipo} required clase="mb-3" />
               <div className="row">
                 <div className="col-md-6"><CampoNumero id="membresia_precio" etiqueta="Precio (S/.)" valor={editando.precio} alCambiar={ponerM('precio')} decimales={2} min={0} obligatorio clase="mb-3" /></div>

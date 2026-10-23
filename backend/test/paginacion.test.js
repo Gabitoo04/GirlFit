@@ -47,6 +47,23 @@ describe('Paginación', () => {
     assert.ok('congelamiento' in m.datos.filas[0]);
   });
 
+  it('buscador de clientas: solo activas, de a 10, y una puntual por id', async () => {
+    await ctx.pool.query("UPDATE clientes SET estado = 'Inactivo' WHERE id = ?", [clientas[2].id]);
+    try {
+      const r = await admin.get(`/api/clientes?pagina=1&por_pagina=10&activos=1&q=${clientas[2].dni}`);
+      assert.equal(r.datos.total, 0, 'la inactiva no aparece en el buscador');
+      const todas = await admin.get(`/api/clientes?pagina=1&q=${clientas[2].dni}`);
+      assert.equal(todas.datos.total, 1, 'en Clientes sí aparece');
+    } finally {
+      await ctx.pool.query("UPDATE clientes SET estado = 'Activo' WHERE id = ?", [clientas[2].id]);
+    }
+    const diez = await admin.get('/api/clientes?pagina=1&por_pagina=10&activos=1');
+    assert.ok(diez.datos.filas.length <= 10);
+    assert.ok(diez.datos.filas.every(c => c.estado === 'Activo'));
+    const una = await admin.get(`/api/clientes?pagina=1&por_pagina=1&id=${clientas[0].id}`);
+    assert.equal(una.datos.filas[0].id, clientas[0].id);
+  });
+
   it('limita el tamaño de página y corrige valores inválidos', async () => {
     const r = await admin.get('/api/clientes?pagina=-3&por_pagina=5000');
     assert.equal(r.datos.pagina, 1);

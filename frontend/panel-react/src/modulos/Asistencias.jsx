@@ -2,12 +2,13 @@
 // GIRL FIT - Módulo Asistencias (control de ingresos del día)
 // =============================================
 // Mismas rutas y mensajes que el módulo antiguo (frontend/panel/js/asistencias.js).
-//   - Registro manual (lista de clientes activas) y por huella (WebAuthn, simulada por ahora).
+//   - Registro manual (buscador de clientas: el servidor devuelve solo 10 coincidencias) y por huella (WebAuthn, simulada por ahora).
 //   - Tabla de asistencias de hoy. Una asistencia por día; si pasa las 3 horas y la cámara la ve, queda "Fuera de horario".
 //   - Tiempo real: si cambian asistencias o el aforo, la tabla se actualiza sola.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
-import { Buscador, Estado, FilaVacia, NombrePersona } from '../componentes/Ui.jsx';
+import { Estado, FilaVacia, NombrePersona } from '../componentes/Ui.jsx';
+import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
 import { api, fecha as fechaCorta } from '../nucleo/api';
 import { Swal } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -75,18 +76,11 @@ function fechaLocal(valor) {
 
 
 export default function Asistencias({ sesion, ir }) {
-  const [clientes, setClientes] = useState(null); // null = cargando, 'error' / 'conexion' = falló
   const [asistencias, setAsistencias] = useState(null);
   const [falla, setFalla] = useState('');
   const [clienteId, setClienteId] = useState('');
-  const [busqueda, setBusqueda] = useState('');
+  const [reinicio, setReinicio] = useState(0); // al marcar, el buscador vuelve a empezar
   const [membresias, setMembresias] = useState(null); // null = cargando, 'sin' = no se pudo leer (sin permiso o sin conexión)
-
-  const cargarClientes = useCallback(async () => {
-    try {
-      setClientes(await api('/api/clientes'));
-    } catch (e) { setClientes(e.estado ? 'error' : 'conexion'); }
-  }, []);
 
   const cargarHoy = useCallback(async () => {
     try {
@@ -105,8 +99,8 @@ export default function Asistencias({ sesion, ir }) {
     } catch (e) { setMembresias('sin'); }
   }, []);
 
-  useEffect(() => { cargarClientes(); cargarHoy(); cargarMembresias(); }, [cargarClientes, cargarHoy, cargarMembresias]);
-  useTiempoReal(['cuentas', 'aforo'], () => { cargarHoy(); cargarClientes(); cargarMembresias(); });
+  useEffect(() => { cargarHoy(); cargarMembresias(); }, [cargarHoy, cargarMembresias]);
+  useTiempoReal(['cuentas', 'aforo'], () => { cargarHoy(); cargarMembresias(); });
   const estadoClienta = useMemo(() => (clienteId && Array.isArray(membresias) ? situacion(membresias, clienteId) : null), [clienteId, membresias]);
 
   async function marcar(ev) {
@@ -116,7 +110,7 @@ export default function Asistencias({ sesion, ir }) {
       await api('/api/asistencias/registrar', { metodo: 'POST', cuerpo: { cliente_id: clienteId, metodo: 'Manual' } });
       Swal.fire('Éxito', 'Asistencia registrada correctamente', 'success');
       setClienteId('');
-      setBusqueda('');
+      setReinicio(r => r + 1);
       cargarHoy();
     } catch (e) {
       if (e.estado) Swal.fire('Denegado', e.message || 'Error al registrar asistencia', 'error');
@@ -158,23 +152,6 @@ export default function Asistencias({ sesion, ir }) {
     }
   }
 
-  const activos = Array.isArray(clientes) ? clientes.filter(c => c.estado === 'Activo') : [];
-  // Búsqueda rápida por nombre, DNI o correo (sin importar tildes ni mayúsculas)
-  const plano = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const filtro = plano(busqueda.trim());
-  const visibles = filtro ? activos.filter(c => plano(`${c.nombre} ${c.documento} ${c.correo}`).includes(filtro)) : activos;
-  function buscar(texto) {
-    setBusqueda(texto);
-    const f = plano(texto.trim());
-    if (!f) return;
-    const encontradas = activos.filter(c => plano(`${c.nombre} ${c.documento} ${c.correo}`).includes(f));
-    if (encontradas.length === 1) setClienteId(String(encontradas[0].id)); // una sola coincidencia: queda elegida
-    else if (!encontradas.some(c => String(c.id) === String(clienteId))) setClienteId('');
-  }
-  const textoPlaceholder = clientes === null ? 'Cargando clientes...'
-    : clientes === 'error' ? 'Error al cargar clientes'
-      : clientes === 'conexion' ? 'Error de conexión'
-        : clientes.length === 0 ? 'No hay clientes disponibles' : 'Seleccione un cliente...';
 
 
   const dentro = Array.isArray(asistencias) ? asistencias.filter(a => a.estado === 'Ingreso Exitoso' && !a.salida).length : 0;
@@ -188,18 +165,8 @@ export default function Asistencias({ sesion, ir }) {
         <div className="card-body">
           <h5 className="card-title fw-bold mb-3">Registrar Ingreso (Manual)</h5>
           <form id="formAsistencia" className="row g-3 align-items-end" onSubmit={marcar}>
-            <div className="col-md-5">
-              <label htmlFor="asistencia_buscar" className="form-label">Buscar cliente</label>
-              <Buscador id="asistencia_buscar" valor={busqueda} alCambiar={buscar} placeholder="Nombre, DNI o correo" ancho="100%" />
-            </div>
-            <div className="col-md-7">
-              <label htmlFor="asistencia_cliente" className="form-label">
-                Seleccionar cliente{filtro ? <span className="text-muted small ms-2">{visibles.length === 1 ? '1 coincidencia' : `${visibles.length} coincidencias`}</span> : null}
-              </label>
-              <select className="form-select" id="asistencia_cliente" required value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
-                <option value="" disabled>{filtro && !visibles.length ? 'Nadie coincide con la búsqueda' : textoPlaceholder}</option>
-                {visibles.map(c => <option key={c.id} value={c.id}>{c.nombre}{c.documento ? ` · DNI ${c.documento}` : ''}</option>)}
-              </select>
+            <div className="col-12">
+              <BuscadorCliente key={reinicio} id="asistencia_cliente" idBuscar="asistencia_buscar" valor={clienteId} alCambiar={(v) => setClienteId(v)} enFila clase="" />
             </div>
             {estadoClienta ? (
               <div className="col-12">

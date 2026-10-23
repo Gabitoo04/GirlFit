@@ -9,8 +9,11 @@ class ClienteRepository {
   }
 
   // Una página de clientas (búsqueda por DNI, nombre, celular o correo) y el total
-  async buscarPagina({ like, q, porPagina, offset }) {
-    const where = { estado: { [Op.ne]: 'Eliminado' } };
+  // activos: solo las activas (buscadores de Asistencias, Pagos, Membresías y Productos)
+  // id: una clienta puntual (el buscador muestra la ya elegida aunque no esté entre las 10 primeras)
+  async buscarPagina({ like, q, porPagina, offset, activos = false, id = null }) {
+    const where = { estado: activos ? 'Activo' : { [Op.ne]: 'Eliminado' } };
+    if (id) where.id = id;
     if (q) where[Op.or] = ['documento', 'nombre', 'telefono', 'correo'].map(c => ({ [c]: { [Op.like]: like } }));
     const { rows, count } = await Cliente.findAndCountAll({ where, order: [['id', 'DESC']], limit: porPagina, offset });
     return { filas: rows, total: count };
@@ -48,11 +51,14 @@ class ClienteRepository {
   }
 
   // Cantidad de patrones faciales (del modelo activo y de modelos anteriores) y de huellas por clienta
-  async conteosBiometria(modeloActivo) {
-    const [patrones] = await pool.execute(
-      'SELECT cliente_id, SUM(modelo = ?) AS actuales, SUM(modelo <> ?) AS antiguos FROM patrones_faciales GROUP BY cliente_id',
-      [modeloActivo, modeloActivo]);
-    const [huellas] = await pool.execute('SELECT cliente_id, COUNT(*) AS c FROM credenciales_huella_clientes GROUP BY cliente_id');
+  // ids: solo esas clientas (una página); sin ids, todas
+  async conteosBiometria(modeloActivo, ids = null) {
+    if (ids && !ids.length) return { patrones: [], huellas: [] };
+    const filtro = ids ? 'WHERE cliente_id IN (?)' : '';
+    const [patrones] = await pool.query(
+      `SELECT cliente_id, SUM(modelo = ?) AS actuales, SUM(modelo <> ?) AS antiguos FROM patrones_faciales ${filtro} GROUP BY cliente_id`,
+      ids ? [modeloActivo, modeloActivo, ids] : [modeloActivo, modeloActivo]);
+    const [huellas] = await pool.query(`SELECT cliente_id, COUNT(*) AS c FROM credenciales_huella_clientes ${filtro} GROUP BY cliente_id`, ids ? [ids] : []);
     return { patrones, huellas };
   }
 

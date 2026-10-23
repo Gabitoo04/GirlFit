@@ -17,6 +17,7 @@ import { Swal, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './Pagos.css';
+import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
 
 const METODOS = [
   { valor: 'Efectivo', texto: 'Efectivo' }, { valor: 'Yape', texto: 'Yape' }, { valor: 'Plin', texto: 'Plin' },
@@ -113,32 +114,28 @@ export default function Pagos({ sesion, ir, ruta }) {
   const esCliente = perfil === 'usuario' || perfil === 'cliente';
 
   const lista = usePaginado('/api/pagos');
-  const [clientes, setClientes] = useState([]); // clientas activas (formulario de pago)
   const [pago, setPago] = useState(null); // pago del formulario abierto (null = cerrado)
   const [renovar, setRenovar] = useState(null); // datos de la ventana de renovación (null = cerrada)
   const [resumen, setResumen] = useState(null); // { d } o { error } de la previsualización
   const [resumenListo, setResumenListo] = useState(false);
   const [procesando, setProcesando] = useState(false);
-  const selCliente = useRef(null);
   const [filtro, setFiltro] = useState('todos'); // todos | hoy (sobre los pagos de la página)
   const [cajaHoy, setCajaHoy] = useState(null); // { total, cantidad } del día, de /api/caja (null = no disponible)
 
-  const cargarClientes = useCallback(async () => {
-    try { setClientes((await api('/api/clientes')).filter(c => c.estado === 'Activo')); } catch (e) { console.error(e); }
-  }, []);
   // Total cobrado hoy: lo calcula el servidor (/api/caja). Si la usuaria no tiene acceso a Caja, se suma lo que hay en pantalla
   const cargarCajaHoy = useCallback(async () => {
     try { const d = await api(`/api/caja?fecha=${hoyTexto()}`); setCajaHoy({ total: d.actual.totalCobrado, cantidad: d.actual.cantidadPagos }); } catch { setCajaHoy(null); }
   }, []);
-  useEffect(() => { cargarClientes(); cargarCajaHoy(); }, [cargarClientes, cargarCajaHoy]);
+  useEffect(() => { cargarCajaHoy(); }, [cargarCajaHoy]);
   useEffect(() => { if (lista.error) toast(lista.error, 'error'); }, [lista.error]);
-  useTiempoReal(['cuentas'], () => { lista.recargar(); cargarClientes(); cargarCajaHoy(); });
+  useTiempoReal(['cuentas'], () => { lista.recargar(); cargarCajaHoy(); });
 
   // ---------- Registrar / editar pago ----------
   const abrirCrear = () => setPago({ ...PAGO_VACIO });
   const abrirEditar = (p) => setPago({
     id: p.id, cliente_id: String(p.cliente_id ?? ''), concepto: p.concepto || '', monto: String(p.monto ?? ''),
-    metodo: p.metodo_pago, estado: p.estado, comprobante: p.comprobante || '', bloqueado: p.estado === 'Pagado'
+    metodo: p.metodo_pago, estado: p.estado, comprobante: p.comprobante || '', bloqueado: p.estado === 'Pagado',
+    inicial: { id: p.cliente_id, nombre: nombreDe(p), documento: (p.Cliente && p.Cliente.documento) || p.cliente_documento || '' }
   });
   // Atajo de concepto: llena el campo (se puede seguir escribiendo)
   const ponerAtajo = (valor) => setPago(p => ({ ...p, concepto: valor }));
@@ -181,23 +178,19 @@ export default function Pagos({ sesion, ir, ruta }) {
     setResumen(null);
     setResumenListo(false);
     try {
-      const [c, p] = await Promise.all([api('/api/clientes'), api('/api/catalogo')]);
+      const p = await api('/api/catalogo');
       setRenovar({
-        clientes: c.filter(x => x.estado === 'Activo'), planes: p.filter(x => x.estado === 'Activo'),
-        buscar: '', clienteId: clienteIdPreseleccionado ? String(clienteIdPreseleccionado) : '', planId: '', metodo: 'Efectivo'
+        planes: p.filter(x => x.estado === 'Activo'),
+        clienteId: clienteIdPreseleccionado ? String(clienteIdPreseleccionado) : '', planId: '', metodo: 'Efectivo'
       });
     } catch (e) { Swal.fire('Error', 'No se pudieron cargar clientas o membresías', 'error'); }
   }
   const ponerR = (campo) => (valor) => setRenovar(r => ({ ...r, [campo]: valor }));
 
-  // Clientas que coinciden con la búsqueda (DNI o nombre)
-  const f = renovar ? renovar.buscar.trim().toLowerCase() : '';
-  const filtradas = renovar ? renovar.clientes.filter(c => !f || (c.documento || '').includes(f) || c.nombre.toLowerCase().includes(f)) : [];
-  const clienteSel = renovar && filtradas.some(c => String(c.id) === renovar.clienteId) ? renovar.clienteId : '';
+  const clienteSel = renovar ? renovar.clienteId : '';
   const planSel = renovar ? renovar.planId : '';
 
   // Sin selección en la lista, la clienta queda sin marcar
-  useEffect(() => { if (renovar && !clienteSel && selCliente.current) selCliente.current.selectedIndex = -1; });
 
   // Muestra "Inicia / Vence" calculado por el servidor antes de cobrar
   const abierta = !!renovar;
@@ -335,16 +328,7 @@ export default function Pagos({ sesion, ir, ruta }) {
               <Modal.Title className="fw-bold fs-5"><i className="fas fa-sync-alt me-2" style={{ color: 'var(--gf-pink)' }}></i>Renovar Membresía</Modal.Title>
             </Modal.Header>
             <Modal.Body>
-              <div className="mb-3">
-                <label className="form-label fw-bold" htmlFor="renovar_buscar">Clienta</label>
-                <input type="text" className="form-control mb-2" id="renovar_buscar" placeholder="Buscar por DNI o nombre..." autoComplete="off"
-                  value={renovar.buscar} onChange={(e) => ponerR('buscar')(e.target.value)} />
-                <select className="form-select" id="renovar_cliente" required size={5} ref={selCliente} value={clienteSel} onChange={(e) => ponerR('clienteId')(e.target.value)}>
-                  {filtradas.length
-                    ? filtradas.map(c => <option key={c.id} value={String(c.id)}>{c.documento || 'S/D'} — {c.nombre}</option>)
-                    : <option value="" disabled>Sin resultados</option>}
-                </select>
-              </div>
+              <BuscadorCliente id="renovar_cliente" idBuscar="renovar_buscar" etiqueta="Clienta" valor={renovar.clienteId} alCambiar={(v) => ponerR('clienteId')(v)} />
               <div className="mb-3">
                 <label className="form-label fw-bold" htmlFor="renovar_plan">Membresía</label>
                 <select className="form-select" id="renovar_plan" required value={renovar.planId} onChange={(e) => ponerR('planId')(e.target.value)}>
@@ -393,8 +377,7 @@ export default function Pagos({ sesion, ir, ruta }) {
                 </div>
               ) : null}
               <p className="small text-muted mb-2">Los campos con * son obligatorios.</p>
-              <Selector id="pago_usuario" etiqueta="Cliente *" valor={pago.cliente_id} alCambiar={ponerP('cliente_id')} required disabled={pago.bloqueado} clase="mb-3"
-                opciones={[{ valor: '', texto: 'Selecciona un cliente...' }, ...clientes.map(c => ({ valor: String(c.id), texto: `${c.documento ? c.documento + ' - ' : ''}${c.nombre}` }))]} />
+              <BuscadorCliente id="pago_usuario" etiqueta="Cliente" valor={pago.cliente_id} alCambiar={(v) => ponerP('cliente_id')(v)} deshabilitado={pago.bloqueado} inicial={pago.inicial} />
               <Campo id="pago_concepto" etiqueta="Concepto *" valor={pago.concepto} alCambiar={ponerP('concepto')} obligatorio placeholder="Ej: Membresía Mensual - Octubre 2026" clase="mb-1" />
               <div className="d-flex flex-wrap gap-2 mb-3" aria-label="Atajos de concepto">
                 {ATAJOS_CONCEPTO.map(a => (

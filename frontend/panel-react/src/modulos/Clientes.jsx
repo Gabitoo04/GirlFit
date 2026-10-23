@@ -46,7 +46,7 @@ function soloEnVentana() {
 const errorDelServidor = (e, respaldo) => (e.datos && e.datos.error) || respaldo;
 
 export default function Clientes({ sesion, ir, ruta }) {
-  const lista = usePaginado('/api/clientes');
+  const lista = usePaginado('/api/clientes', { porPagina: 10 });
   const recargar = lista.recargar;
   useTiempoReal(['cuentas'], () => recargar());
 

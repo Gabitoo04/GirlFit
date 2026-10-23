@@ -31,15 +31,16 @@ class ClienteService {
   async obtenerClientes(query = {}) {
     const p = leerPaginacion(query);
     if (p) {
-      const { filas, total } = await clienteRepository.buscarPagina(p);
-      return respuesta(await this.conBiometria(filas), total, p);
+      const { filas, total } = await clienteRepository.buscarPagina({ ...p, activos: query.activos === '1', id: parseInt(query.id, 10) || null });
+      return respuesta(await this.conBiometria(filas, filas.map(c => c.id)), total, p);
     }
     return this.conBiometria(await clienteRepository.findAll());
   }
 
-  async conBiometria(clientes) {
+  // ids: con una página se cuentan solo sus clientas (no toda la base)
+  async conBiometria(clientes, ids = null) {
     const [{ patrones, huellas }, rutinas] = await Promise.all([
-      clienteRepository.conteosBiometria(nombreModelo()), require('../repositories/asignacionRutinaRepository').activasPorCliente()]);
+      clienteRepository.conteosBiometria(nombreModelo(), ids), require('../repositories/asignacionRutinaRepository').activasPorCliente(ids)]);
     const porCliente = new Map(patrones.map(r => [r.cliente_id, r]));
     const huellasPorCliente = new Map(huellas.map(r => [r.cliente_id, r.c]));
     return clientes.map(c => ({

@@ -58,8 +58,10 @@ module.exports = {
     return r || null;
   },
   // Rutina activa de cada clienta (para la lista de Clientes)
-  async activasPorCliente() {
-    const [filas] = await pool.query("SELECT a.cliente_id, r.nombre FROM cliente_rutinas a JOIN rutinas r ON r.id = a.rutina_id WHERE a.estado = 'Activa'");
+  async activasPorCliente(ids = null) {
+    if (ids && !ids.length) return new Map();
+    const [filas] = await pool.query(
+      `SELECT a.cliente_id, r.nombre FROM cliente_rutinas a JOIN rutinas r ON r.id = a.rutina_id WHERE a.estado = 'Activa'${ids ? ' AND a.cliente_id IN (?)' : ''}`, ids ? [ids] : []);
     return new Map(filas.map(f => [f.cliente_id, f.nombre]));
   },
   async clientaActiva(id) {

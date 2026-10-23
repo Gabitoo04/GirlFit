@@ -477,7 +477,9 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await ir(page, 'pagos', '#tabla-pagos');
       await clicTexto(page, '.panel-modulo button', 'Registrar Pago');
       await page.waitForSelector('#pago_usuario');
-      await page.select('#pago_usuario', String(clienta.id));
+      // El buscador pide al servidor solo 10 clientas: se busca por DNI y queda elegida sola
+      await page.type('#pago_usuario_buscar', clienta.dni);
+      await page.waitForFunction((v) => document.querySelector('#pago_usuario').value === v, { timeout: 10000 }, String(clienta.id));
       await page.type('#pago_concepto', concepto);
       assert.equal(await escribir(page, '#pago_monto', '45.678'), '45.67');
       await page.click('#formPago button[type=submit]');

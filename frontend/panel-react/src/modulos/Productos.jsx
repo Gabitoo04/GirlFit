@@ -16,6 +16,7 @@ import { advertencia, confirmar, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { reducirFoto } from '../nucleo/util';
 import './Productos.css';
+import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
 
 // Estilos de la tienda (los tenía la página antigua dentro del propio HTML)
 const ESTILOS = `
@@ -84,7 +85,6 @@ export default function Productos({ sesion, ir }) {
   const [presGaleria, setPresGaleria] = useState(0); // presentación marcada en la galería
   const [carrito, setCarrito] = useState([]);
   const [carritoAbierto, setCarritoAbierto] = useState(false);
-  const [clientes, setClientes] = useState(null); // null = sin cargar, 'error' = falló
   const [clienteId, setClienteId] = useState('');
   const [metodo, setMetodo] = useState('Yape');
   const [pagando, setPagando] = useState(false);
@@ -104,13 +104,6 @@ export default function Productos({ sesion, ir }) {
   useEffect(() => { cargar(); }, [cargar]);
   useTiempoReal(['productos'], cargar);
 
-  // Clientes del carrito: se piden al abrirlo la primera vez
-  useEffect(() => {
-    if (!carritoAbierto || Array.isArray(clientes)) return;
-    api('/api/clientes')
-      .then(lista => setClientes(lista.filter(c => c.estado === 'Activo')))
-      .catch(() => setClientes('error'));
-  }, [carritoAbierto, clientes]);
 
   // ---------- Crear / editar ----------
   const abrirNuevo = () => {
@@ -456,10 +449,7 @@ export default function Productos({ sesion, ir }) {
             <span>Total a pagar:</span>
             <span id="carrito-total" style={{ color: 'var(--gf-pink)' }}>S/. {dinero(total)}</span>
           </div>
-          <Selector etiqueta={<b>Cliente</b>} id="carrito_cliente" valor={clienteId} alCambiar={setClienteId} clase="mb-3"
-            opciones={clientes === null ? [{ valor: '', texto: 'Cargando clientes...' }]
-              : clientes === 'error' ? [{ valor: '', texto: 'Error cargando clientes' }]
-                : [{ valor: '', texto: 'Seleccione un cliente...' }, ...clientes.map(c => ({ valor: String(c.id), texto: `${c.documento || 'S/D'} - ${c.nombre}` }))]} />
+          <BuscadorCliente id="carrito_cliente" etiqueta="Cliente" valor={clienteId} alCambiar={(v) => setClienteId(v)} />
           <Selector etiqueta={<b>Método de Pago</b>} id="carrito_metodo" valor={metodo} alCambiar={setMetodo} clase="mb-3"
             opciones={[{ valor: 'Yape', texto: 'Yape' }, { valor: 'Plin', texto: 'Plin' }, { valor: 'Tarjeta', texto: 'POS (Tarjeta)' }, { valor: 'Efectivo', texto: 'Efectivo en Recepción' }]} />
         </Modal.Body>
