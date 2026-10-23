@@ -20,7 +20,7 @@ export default function App() {
   // estado: 'cargando' | 'ingreso' | 'cuenta' | 'sin-conexion'
   const [estado, setEstado] = useState('cargando');
   const [datos, setDatos] = useState(null);
-  const [mensaje, setMensaje] = useState('');
+  const [mensaje, setMensaje] = useState({ titulo: '', texto: '' });
 
   // Cuentas ya abiertas (apoderados con varios hijos): cambiar entre ellas es inmediato y se actualiza por detrás
   const cache = useRef({});
@@ -48,7 +48,7 @@ export default function App() {
         await borrarToken();
         setEstado('ingreso');
       } else if (estadoRef.current !== 'cuenta') { // sin conexión al abrir; si ya estaba dentro, sigue con lo que tiene
-        setMensaje(e.message);
+        setMensaje({ titulo: e.titulo || 'Sin conexión', texto: e.message });
         setEstado('sin-conexion');
       }
     }
@@ -64,6 +64,13 @@ export default function App() {
       else setEstado('ingreso');
     })();
   }, [cargarCuenta]);
+
+  // Sin conexión: se reintenta sola cada 15 s (la clienta no tiene que hacer nada)
+  useEffect(() => {
+    if (estado !== 'sin-conexion') return undefined;
+    const t = setInterval(() => cargarCuenta(), 15000);
+    return () => clearInterval(t);
+  }, [estado, cargarCuenta]);
 
   async function salir() {
     await miCuenta.salir().catch(() => {}); // el servidor anula el token
@@ -94,8 +101,8 @@ export default function App() {
 
         {estado === 'sin-conexion' ? (
           <View style={[estilos.centro, { padding: 30 }]}>
-            <Text style={estilos.titulo}>Sin conexión</Text>
-            <Text style={estilos.texto}>{mensaje}</Text>
+            <Text style={estilos.titulo}>{mensaje.titulo}</Text>
+            <Text style={estilos.texto}>{mensaje.texto}</Text>
             <Boton texto="Reintentar" onPress={() => { setEstado('cargando'); cargarCuenta(); }} />
           </View>
         ) : null}

@@ -26,6 +26,7 @@ describe('App instalable', () => {
     assert.match(r.headers.get('cache-control'), /no-cache/);
     const codigo = await r.text();
     assert.match(codigo, /navigationPreload/, 'usa la precarga (la URL fija necesita las cabeceras originales)');
-    assert.match(codigo, /no está encendido/);
+    assert.match(codigo, /no está encendido/, 'el personal ve cómo encenderlo');
+    assert.match(codigo, /Volvemos en un momento/, 'los clientes de la web ven un aviso sin nada técnico');
   });
 });

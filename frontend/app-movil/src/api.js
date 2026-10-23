@@ -12,8 +12,25 @@ export const leerToken = () => SecureStore.getItemAsync(CLAVE_TOKEN);
 export const borrarToken = () => SecureStore.deleteItemAsync(CLAVE_TOKEN);
 
 // Error con el código HTTP (401 = la sesión ya no es válida)
+// titulo: solo cuando no hubo respuesta ("Sin conexión" o "Volvemos en un momento")
 export class ErrorApi extends Error {
-  constructor(mensaje, estado) { super(mensaje); this.estado = estado; }
+  constructor(mensaje, estado, titulo = null) { super(mensaje); this.estado = estado; this.titulo = titulo; }
+}
+
+// Sin respuesta de GIRL FIT: ¿el celular tiene internet? Así no se culpa al internet de la clienta
+// cuando el que no responde es el servidor del gimnasio.
+async function hayInternet() {
+  const control = new AbortController();
+  const limite = setTimeout(() => control.abort(), 4000);
+  try {
+    const r = await fetch('https://clients3.google.com/generate_204', { method: 'HEAD', signal: control.signal });
+    return r.status === 204 || r.ok;
+  } catch (e) { return false; } finally { clearTimeout(limite); }
+}
+async function errorSinRespuesta() {
+  return await hayInternet()
+    ? new ErrorApi('Estamos haciendo mejoras en GIRL FIT. Inténtalo de nuevo en unos minutos.', 0, 'Volvemos en un momento')
+    : new ErrorApi('Revisa tu internet o tus datos móviles e inténtalo de nuevo.', 0, 'Sin conexión');
 }
 
 // Petición a la API: GET si no hay cuerpo, POST si lo hay. Devuelve el JSON o lanza ErrorApi con el mensaje del servidor.
@@ -31,7 +48,7 @@ export async function api(ruta, cuerpo) {
       body: cuerpo ? JSON.stringify(cuerpo) : undefined
     });
   } catch (e) {
-    throw new ErrorApi('No hay conexión con GIRL FIT. Revisa tu internet e inténtalo de nuevo.', 0);
+    throw await errorSinRespuesta();
   }
   const datos = await respuesta.json().catch(() => ({}));
   if (!respuesta.ok) throw new ErrorApi(datos.error || 'Algo salió mal. Inténtalo de nuevo.', respuesta.status);
