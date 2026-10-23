@@ -17,6 +17,7 @@ import { Swal, toast } from '../nucleo/avisos';
 import { hoyTexto } from '../nucleo/util';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import './Rutinas.css';
+import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 
 const DIAS_SEMANA = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 7: 'Domingo' };
 const DIAS = [['dLun', 'Lunes'], ['dMar', 'Martes'], ['dMie', 'Miércoles'], ['dJue', 'Jueves'], ['dVie', 'Viernes'], ['dSab', 'Sábado'], ['dDom', 'Domingo']];
@@ -375,6 +376,7 @@ export default function Rutinas({ sesion, ir }) {
     </>
   );
 
+  const pagClientas = usePaginaLocal(verClientas && verClientas.datos);
   return (
     <Pagina titulo="Gestión de Rutinas" icono="fa-dumbbell" ayuda="Crea rutinas de entrenamiento y asígnalas a tus clientas." acciones={acciones} sesion={sesion} ir={ir}>
       <div className="mb-3">
@@ -576,10 +578,11 @@ export default function Rutinas({ sesion, ir }) {
                 : verClientas.datos === null ? <p className="text-center text-muted py-3">Cargando...</p>
                   : !verClientas.datos.length ? <p className="text-center text-muted py-3">Ninguna clienta tiene esta rutina todavía.</p>
                     : (
+                      <>
                       <table className="table table-sm align-middle mb-0">
                         <thead><tr><th>Clienta</th><th>Desde</th><th>Hasta</th><th>Indicaciones</th><th>Asignó</th><th></th></tr></thead>
                         <tbody>
-                          {verClientas.datos.map(a => (
+                          {pagClientas.filas.map(a => (
                             <tr key={a.id} className={a.estado === 'Activa' ? '' : 'text-muted'}>
                               <td><NombrePersona nombre={a.cliente} /><div className="small text-muted">DNI {a.documento || '-'}</div></td>
                               <td className="small">{fecha(a.desde)}</td>
@@ -591,6 +594,8 @@ export default function Rutinas({ sesion, ir }) {
                           ))}
                         </tbody>
                       </table>
+                      <ControlesPagina lista={pagClientas} />
+                      </>
                     )}
             </Modal.Body>
           </>

@@ -11,6 +11,7 @@ import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
+import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 
 // "2026-10-21" -> "Mié, 21 oct" (primera letra en mayúscula)
 const fechaCorta = (f) => {
@@ -92,6 +93,7 @@ export default function Clases({ sesion, ir }) {
 
   const opcionesDe = (lista) => [{ valor: '', texto: 'Sin asignar' }, ...lista.map(x => ({ valor: String(x.id), texto: x.nombre }))];
 
+  const pagClases = usePaginaLocal(clases);
   return (
     <Pagina titulo="Clases" icono="fa-calendar-alt" sesion={sesion} ir={ir}
       ayuda="Arma el horario semanal; las clientas reservan desde la página web."
@@ -140,7 +142,7 @@ export default function Clases({ sesion, ir }) {
                         <button type="button" className="btn btn-gym btn-lg fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Crear la primera clase</button>
                       </div>
                     </td></tr>
-                    : clases.map(c => (
+                    : pagClases.filas.map(c => (
                       <tr key={c.id}>
                         <td>{c.dia}</td><td>{c.hora}</td>
                         <td><strong>{c.nombre}</strong>{c.descripcion ? <div className="small text-muted">{c.descripcion}</div> : null}</td>
@@ -157,6 +159,7 @@ export default function Clases({ sesion, ir }) {
             </tbody>
           </table>
         </div>
+          <ControlesPagina lista={pagClases} />
       </div>
 
       <Modal show={!!editando} onHide={() => setEditando(null)} centered>

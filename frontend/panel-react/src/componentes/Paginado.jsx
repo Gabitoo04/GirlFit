@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../nucleo/api';
 
-export function usePaginado(url, { porPagina = 25, extra = {} } = {}) {
+export function usePaginado(url, { porPagina = 10, extra = {} } = {}) {
   const [datos, setDatos] = useState(null); // respuesta completa del servidor (null = cargando)
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
@@ -39,9 +39,27 @@ export function usePaginado(url, { porPagina = 25, extra = {} } = {}) {
   return { datos, filas: datos ? datos.filas : [], error, q, buscar, irA: cargar, recargar: () => cargar(estado.current.pagina), cargando: datos === null && !error };
 }
 
+// Listas que ya están en pantalla (pocas filas por consulta): se muestran de a 10 con los mismos controles.
+// Si los datos cambian de tamaño (búsqueda, filtro), vuelve a la página 1.
+export function usePaginaLocal(filas, porPagina = 10) {
+  const [pagina, setPagina] = useState(1);
+  const lista = Array.isArray(filas) ? filas : [];
+  const [largo, setLargo] = useState(lista.length);
+  if (largo !== lista.length) { setLargo(lista.length); setPagina(1); }
+  const paginas = Math.max(1, Math.ceil(lista.length / porPagina));
+  const actual = Math.min(pagina, paginas);
+  return {
+    filas: lista.slice((actual - 1) * porPagina, actual * porPagina),
+    datos: { total: lista.length, pagina: actual, por_pagina: porPagina, paginas },
+    q: '', irA: setPagina, local: true
+  };
+}
+
+// local: si todo entra en una página, no se muestran los controles
 export function ControlesPagina({ lista }) {
   const d = lista.datos;
   if (!d) return null;
+  if (lista.local && d.total <= d.por_pagina) return null;
   const desde = d.total ? (d.pagina - 1) * d.por_pagina + 1 : 0;
   const hasta = Math.min(d.total, d.pagina * d.por_pagina);
   const q = lista.q.trim();

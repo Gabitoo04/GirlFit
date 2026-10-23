@@ -16,6 +16,7 @@ import { confirmar, error, escaparHTML, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { dividirNombre, hoyTexto, unirNombre } from '../nucleo/util';
 import './Usuarios.css';
+import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 
 const VACIO = { id: null, nombres: '', apellidos: '', dni: '', celular: '', correo: '', password: '', perfil: '', estado: 'Activo' };
 
@@ -178,6 +179,8 @@ export default function Usuarios({ sesion, ir }) {
   const columnas = 6 + (hayDni ? 1 : 0) + (hayTelefono ? 1 : 0);
   const PESTANAS = [['personal', 'fa-users', 'Personal'], ['asistencia', 'fa-id-badge', 'Asistencia del personal']];
 
+  const pagUsuarios = usePaginaLocal(filtrados);
+  const pagTurnos = usePaginaLocal(datos ? datos.filas : null);
   return (
     <Pagina titulo="Gestión de Usuarios" icono="fa-users" sesion={sesion} ir={ir}
       ayuda="Quiénes trabajan en el gimnasio, qué perfil tienen y cuándo marcaron su turno."
@@ -215,7 +218,7 @@ export default function Usuarios({ sesion, ir }) {
                 {usuarios === null ? <tr><td colSpan={columnas} className="text-center">Cargando usuarios...</td></tr>
                   : !usuarios.length ? <FilaVacia columnas={columnas} icono="fa-users" texto="Aún no hay usuarios" accion={{ texto: 'Agregar el primer usuario', icono: 'fa-plus', onClick: () => abrir(null) }} />
                     : !filtrados.length ? <FilaVacia columnas={columnas} icono="fa-search" texto="Nadie coincide con tu búsqueda" detalle="Prueba con otro nombre, correo o DNI." />
-                      : filtrados.map(item => (
+                      : pagUsuarios.filas.map(item => (
                         <tr key={item.id}>
                           <td><NombrePersona nombre={item.nombre} /><div className="small text-muted d-md-none">{item.correo}</div></td>
                           <td className={OCULTA}>{item.correo}</td>
@@ -234,6 +237,7 @@ export default function Usuarios({ sesion, ir }) {
               </tbody>
             </table>
           </div>
+          <ControlesPagina lista={pagUsuarios} />
         </div>
       </div>
 
@@ -293,7 +297,7 @@ export default function Usuarios({ sesion, ir }) {
                 {falla ? <tr><td colSpan={6} className="text-center text-danger">{falla}</td></tr>
                   : datos === null ? <tr><td colSpan={6} className="text-center text-muted">Cargando...</td></tr>
                     : !datos.filas.length ? <FilaVacia columnas={6} icono="fa-clock" texto="Sin registros en este período" detalle="Cuando alguien marque su turno aparecerá aquí." accion={{ texto: 'Agregar registro', icono: 'fa-plus', onClick: abrirAgregar }} />
-                      : datos.filas.map(f => (
+                      : pagTurnos.filas.map(f => (
                         <tr key={f.id}>
                           <td><div className="d-flex align-items-center gap-2"><Avatar u={f} clase="mini" /><NombrePersona nombre={f.nombre} /><small className="text-muted d-none d-md-inline">{f.perfil}</small></div></td>
                           <td>{fechaCorta(f.fecha)}</td>
@@ -315,6 +319,7 @@ export default function Usuarios({ sesion, ir }) {
               </tbody>
             </table>
           </div>
+          <ControlesPagina lista={pagTurnos} />
         </div>
       </div>
 

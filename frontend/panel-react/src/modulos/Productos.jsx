@@ -17,6 +17,7 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import { reducirFoto } from '../nucleo/util';
 import './Productos.css';
 import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
+import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 
 // Estilos de la tienda (los tenía la página antigua dentro del propio HTML)
 const ESTILOS = `
@@ -243,6 +244,7 @@ export default function Productos({ sesion, ir }) {
   const galeriaPres = galeria ? leerJSON(galeria.precios_presentacion || {}, {}) : {};
   const galeriaClaves = galeriaPres && typeof galeriaPres === 'object' ? Object.keys(galeriaPres) : [];
 
+  const pagProductos = usePaginaLocal(filas);
   return (
     <Pagina titulo={titulo} icono={verTienda ? 'fa-cash-register' : 'fa-box'} sesion={sesion} ir={ir} acciones={acciones}
       ayuda={verTienda ? 'Toca el + de un producto para agregarlo al carrito y cobrar.' : 'Aquí ves el stock, cambias precios y vendes los productos del gimnasio.'}>
@@ -270,7 +272,7 @@ export default function Productos({ sesion, ir }) {
                 : productos === null ? <tr><td colSpan={8} className="text-center">Cargando productos...</td></tr>
                   : !productos.length ? <FilaVacia columnas={8} icono="fa-box-open" texto="Aún no hay productos" detalle="Agrega el primero para empezar a venderlo." accion={{ texto: 'Nuevo producto', icono: 'fa-plus', onClick: abrirNuevo }} />
                     : !filas.length ? <FilaVacia columnas={8} icono="fa-search" texto="No se encontró ningún producto" detalle="Prueba con otro nombre o quita el filtro." />
-                    : filas.map(p => {
+                    : pagProductos.filas.map(p => {
                       const minimo = p.stock_minimo ?? 5;
                       return (
                         <tr key={p.id}>
@@ -304,6 +306,7 @@ export default function Productos({ sesion, ir }) {
                     })}
             </tbody>
           </table>
+          <ControlesPagina lista={pagProductos} />
         </div>
       ) : (
         <div id="cliente-view">

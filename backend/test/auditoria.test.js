@@ -33,9 +33,9 @@ describe('Auditoría: actividad', () => {
     assert.ok(r.datos.filas.every(f => f.modulo === 'clientes'));
   });
 
-  it('pagina de 50 en 50 e informa el total', async () => {
+  it('pagina de 10 en 10 e informa el total', async () => {
     const r = await admin.get('/api/auditoria/actividad?pagina=1');
-    assert.equal(r.datos.porPagina, 50);
+    assert.equal(r.datos.porPagina, 10);
     assert.ok(r.datos.total >= r.datos.filas.length);
   });
 

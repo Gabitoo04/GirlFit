@@ -8,6 +8,7 @@ import Pagina from '../componentes/Pagina.jsx';
 import { AccionesFila, Estado, FilaVacia, NombrePersona } from '../componentes/Ui.jsx';
 import { api, fecha as fechaPe } from '../nucleo/api';
 import { advertencia, confirmar, toast } from '../nucleo/avisos';
+import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 
 // Una fila "dato: valor" del detalle (no se muestra si el dato está vacío)
 function Fila({ k, v }) {
@@ -65,6 +66,7 @@ export default function Reclamaciones({ sesion, ir }) {
   const r = abierto;
   const pendiente = !!r && r.estado === 'Pendiente';
 
+  const pagReclamos = usePaginaLocal(reclamos);
   return (
     <Pagina titulo="Libro de Reclamaciones" icono="fa-book" sesion={sesion} ir={ir}
       ayuda="Reclamos y quejas que llegan desde la página web; la respuesta le llega a la clienta por correo.">
@@ -82,7 +84,7 @@ export default function Reclamaciones({ sesion, ir }) {
               {falla ? <tr><td colSpan={8} className="text-center text-danger py-4">{falla}</td></tr>
                 : reclamos === null ? <tr><td colSpan={8} className="text-center py-4">Cargando...</td></tr>
                   : !reclamos.length ? <FilaVacia columnas={8} icono="fa-book" texto="Aún no hay hojas de reclamación" detalle="Cuando una clienta llene el libro en la página web, aparecerá aquí." />
-                    : reclamos.map(x => (
+                    : pagReclamos.filas.map(x => (
                       <tr key={x.id}>
                         <td><strong>{x.codigo}</strong></td>
                         <td className="small d-none d-md-table-cell">{new Date(x.creado_en).toLocaleDateString('es-PE')}</td>
@@ -99,6 +101,7 @@ export default function Reclamaciones({ sesion, ir }) {
             </tbody>
           </table>
         </div>
+          <ControlesPagina lista={pagReclamos} />
       </div>
 
       <Modal show={!!r} onHide={() => setAbierto(null)} centered size="lg" scrollable>

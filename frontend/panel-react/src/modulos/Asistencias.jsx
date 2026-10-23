@@ -14,6 +14,7 @@ import { Swal } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './Asistencias.css';
+import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 
 // Cómo se muestra cada método de ingreso (el servidor guarda Manual, Facial o Biométrico)
 const METODOS = {
@@ -157,6 +158,7 @@ export default function Asistencias({ sesion, ir }) {
   const dentro = Array.isArray(asistencias) ? asistencias.filter(a => a.estado === 'Ingreso Exitoso' && !a.salida).length : 0;
   const puedeCobrar = sesion.opciones === null || sesion.opciones.includes('pagos');
 
+  const pagHoy = usePaginaLocal(asistencias);
   return (
     <Pagina titulo="Control de Asistencia" icono="fa-clipboard-check" sesion={sesion} ir={ir}
       ayuda="Elige a la clienta, mira si su membresía está al día y marca su ingreso. Es una asistencia por día."
@@ -203,7 +205,7 @@ export default function Asistencias({ sesion, ir }) {
               {falla ? <tr><td colSpan={5} className="text-center text-danger">Error: {falla}</td></tr>
                 : asistencias === null ? <tr><td colSpan={5} className="text-center">Cargando asistencias...</td></tr>
                   : !asistencias.length ? <FilaVacia columnas={5} icono="fa-user-clock" texto="Todavía no ha entrado nadie hoy" detalle="Cuando marques una asistencia, aparecerá aquí." />
-                    : asistencias.map(a => {
+                    : pagHoy.filas.map(a => {
                       const metodo = METODOS[a.metodo];
                       const entro = a.estado === 'Ingreso Exitoso';
                       return (
@@ -220,6 +222,7 @@ export default function Asistencias({ sesion, ir }) {
             </tbody>
           </table>
         </div>
+          <ControlesPagina lista={pagHoy} />
       </div>
     </Pagina>
   );

@@ -12,6 +12,7 @@ import { confirmar, error, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './HistorialVentas.css';
+import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 
 // Períodos rápidos: llenan Desde y Hasta
 const PERIODOS = [{ id: 'hoy', texto: 'Hoy' }, { id: 'semana', texto: 'Esta semana' }, { id: 'mes', texto: 'Este mes' }];
@@ -77,10 +78,12 @@ export default function HistorialVentas({ sesion, ir }) {
   }, [ventas, texto, desde, hasta]);
 
   // De más reciente a más antiguo, agrupado por mes
+  const ordenadas = useMemo(() => [...filtrados].sort((a, b) => new Date(b.fecha_pago) - new Date(a.fecha_pago)), [filtrados]);
+  const pagVentas = usePaginaLocal(ordenadas);
+  const pagPedidos = usePaginaLocal(pedidos);
   const grupos = useMemo(() => {
-    const ordenadas = [...filtrados].sort((a, b) => new Date(b.fecha_pago) - new Date(a.fecha_pago));
     const mapa = new Map();
-    ordenadas.forEach(v => {
+    pagVentas.filas.forEach(v => {
       const nombreMes = new Date(v.fecha_pago).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
       const titulo = nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1);
       const clave = hoyTexto(new Date(v.fecha_pago)).slice(0, 7);
@@ -88,7 +91,19 @@ export default function HistorialVentas({ sesion, ir }) {
       mapa.get(titulo).lista.push(v);
     });
     return [...mapa.entries()];
-  }, [filtrados]);
+  }, [pagVentas.filas]);
+  // Total y cantidad de cada mes con TODOS sus pagos (no solo los de la página que se ve)
+  const resumenMes = useMemo(() => {
+    const r = new Map();
+    ordenadas.forEach(v => {
+      const clave = hoyTexto(new Date(v.fecha_pago)).slice(0, 7);
+      const m = r.get(clave) || { n: 0, total: 0 };
+      m.n++;
+      if (v.estado === 'Pagado') m.total += parseFloat(v.monto) || 0;
+      r.set(clave, m);
+    });
+    return r;
+  }, [ordenadas]);
 
   async function entregar(id) {
     const si = await confirmar({ icono: 'question', titulo: 'Entregar pedido', texto: '¿Verificaste el DNI de la clienta y le entregaste los productos?', boton: 'Sí, entregado' });
@@ -117,7 +132,7 @@ export default function HistorialVentas({ sesion, ir }) {
             <thead className="table-active"><tr><th>Fecha</th><th className="d-none d-md-table-cell">N.º venta</th><th>Clienta</th><th className="d-none d-md-table-cell">Productos</th><th className="text-end">Total</th><th>Estado</th><th></th></tr></thead>
             <tbody id="tabla-pedidos-web">
               {fallaPedidos ? <tr><td colSpan={7} className="text-danger text-center">{fallaPedidos}</td></tr>
-                : (pedidos || []).map(p => (
+                : pagPedidos.filas.map(p => (
                   <tr key={p.id}>
                     <td className="text-nowrap">{new Date(p.fecha_venta).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })}</td>
                     <td className="text-nowrap d-none d-md-table-cell">{p.comprobante || '-'}</td>
@@ -135,6 +150,7 @@ export default function HistorialVentas({ sesion, ir }) {
             </tbody>
           </table>
         </div>
+          <ControlesPagina lista={pagPedidos} />
         <small className="text-muted d-block mt-2">Pagados en línea. Verifica el DNI de la clienta al entregar.</small>
       </div>
 
@@ -162,14 +178,14 @@ export default function HistorialVentas({ sesion, ir }) {
                 detalle={filtrando ? 'Prueba con otras fechas o con otra búsqueda.' : 'Aquí aparecerán los pagos cuando se registren.'}
                 accion={filtrando ? { texto: 'Limpiar filtros', icono: 'fa-times', onClick: limpiar } : { texto: 'Registrar un pago', icono: 'fa-plus', onClick: () => ir('/pagos') }} />
             ) : grupos.map(([mesYear, { clave, lista }]) => {
-              const totalMes = lista.filter(v => v.estado === 'Pagado').reduce((acc, v) => acc + (parseFloat(v.monto) || 0), 0);
+              const { n: cantidadMes, total: totalMes } = resumenMes.get(clave) || { n: lista.length, total: 0 };
               return (
                 <details key={mesYear} className="hv-mes card border-0 shadow-sm mb-3" open={clave === mesActual || filtrando}>
                   <summary className="hv-cabecera d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-3">
                     <div className="d-flex align-items-center gap-2">
                       <i className="fas fa-chevron-right hv-flecha"></i>
                       <span className="fw-bold">{mesYear}</span>
-                      <span className="small text-muted">{lista.length} transacciones</span>
+                      <span className="small text-muted">{cantidadMes} transacciones</span>
                     </div>
                     <div className="fw-bold text-success"><i className="fas fa-check-circle me-1"></i>Total: S/. {totalMes.toFixed(2)}</div>
                   </summary>
@@ -205,6 +221,7 @@ export default function HistorialVentas({ sesion, ir }) {
                 </details>
               );
             })}
+          <ControlesPagina lista={pagVentas} />
         </div>
       </div>
     </Pagina>

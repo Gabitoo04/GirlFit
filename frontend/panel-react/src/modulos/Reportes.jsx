@@ -16,6 +16,7 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './Reportes.css';
 import { NombrePersona } from '../componentes/Ui.jsx';
+import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 
 const ROSA = '#f192b9', ROSA_SUAVE = 'rgba(241, 146, 185, 0.25)', GRIS = '#6c757d';
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic'];
@@ -81,11 +82,18 @@ function exportar(reporte, { desde, hasta, agrupar, diasVencer, mesesRetencion, 
 }
 const BotonExcel = ({ onClick }) => <button type="button" className="btn btn-outline-success btn-sm" onClick={onClick} title="Descargar en Excel"><i className="fas fa-file-excel me-1"></i>Excel</button>;
 
+// De a 10 por página: los controles van en una última fila de la tabla
 function Filas({ lista, falla, columnas, vacio, children }) {
+  const pagina = usePaginaLocal(lista);
   if (falla) return <tr><td colSpan={columnas} className="text-danger">{falla}</td></tr>;
   if (!lista) return <tr><td colSpan={columnas} className="text-center text-muted">Cargando…</td></tr>;
   if (!lista.length) return <tr><td colSpan={columnas} className="text-center text-muted py-3"><i className="fas fa-check-circle text-success me-1"></i>{vacio}</td></tr>;
-  return lista.map(children);
+  return (
+    <>
+      {pagina.filas.map(children)}
+      {pagina.datos.paginas > 1 ? <tr className="fila-paginas"><td colSpan={columnas} className="border-0 pt-0"><ControlesPagina lista={pagina} /></td></tr> : null}
+    </>
+  );
 }
 
 // WhatsApp con un mensaje listo (el celular peruano lleva el 51 delante)

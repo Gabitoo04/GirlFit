@@ -12,6 +12,7 @@ import { api, soles } from '../nucleo/api';
 import { Swal, escaparHTML } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
+import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 
 // Estilos que el módulo antiguo traía dentro de su página
 const ESTILOS = `
@@ -245,6 +246,8 @@ export default function Auditoria({ sesion, ir }) {
   const desde = act ? (act.total === 0 ? 0 : (act.pagina - 1) * act.porPagina + 1) : 0;
   const hasta = act ? Math.min(act.pagina * act.porPagina, act.total) : 0;
 
+  const pagTx = usePaginaLocal(tx);
+  const pagPagos = usePaginaLocal(pag ? pag.filas : null);
   return (
     <Pagina titulo="Auditoría" icono="fa-shield-alt" sesion={sesion} ir={ir}
       ayuda="Quién hizo qué y cuándo en el sistema, y la revisión de los pagos cobrados."
@@ -378,7 +381,7 @@ export default function Auditoria({ sesion, ir }) {
                     : !pagosAbierto ? <tr><td colSpan={10} className="text-center py-4">Abre esta pestaña para cargar los pagos</td></tr>
                       : pag === null ? <tr><td colSpan={10} className="text-center py-4">Cargando...</td></tr>
                         : pag.filas.length === 0 ? <FilaVacia columnas={10} icono="fa-search-dollar" texto="No hay pagos con esos filtros" detalle="Prueba con otro rango de fechas o quita algún filtro." />
-                          : pag.filas.map(p => (
+                          : pagPagos.filas.map(p => (
                             <tr key={p.id} className={p.estado === 'Anulado' ? 'fila-anulada' : ''}>
                               <td className="text-nowrap">{fechaHora(p.fecha_pago)}</td>
                               <td className="text-nowrap d-none d-lg-table-cell">{p.comprobante || '-'}</td>
@@ -402,6 +405,7 @@ export default function Auditoria({ sesion, ir }) {
                 </tbody>
               </table>
             </div>
+          <ControlesPagina lista={pagPagos} />
             <small className="text-muted d-block mt-2">Los pagos registrados antes de activar la auditoría aparecen como "Sin registro" en la columna "Registró".</small>
           </div>
 
@@ -416,7 +420,7 @@ export default function Auditoria({ sesion, ir }) {
                   {falloTx ? <tr><td colSpan={8} className="text-center text-danger py-3">{falloTx}</td></tr>
                     : tx === null ? <tr><td colSpan={8} className="text-center py-3">Cargando...</td></tr>
                       : !tx.length ? <FilaVacia columnas={8} icono="fa-globe" texto="Sin cobros en línea en ese rango" />
-                        : tx.map((t, i) => (
+                        : pagTx.filas.map((t, i) => (
                           <tr key={t.id ?? i}>
                             <td className="text-nowrap">{fechaHora(t.creado_en)}</td>
                             <td>{t.concepto}{t.modo_prueba ? <> <Estado tipo="aviso">PRUEBA</Estado></> : null}</td>
@@ -431,6 +435,7 @@ export default function Auditoria({ sesion, ir }) {
                 </tbody>
               </table>
             </div>
+          <ControlesPagina lista={pagTx} />
             <small className="text-muted d-block mt-2">Cada intento queda registrado, también los rechazados. "Reembolsado" = anulado o devuelto automáticamente porque no se pudo registrar. "Pendiente" = Mercado Pago lo está revisando; se registra solo cuando lo aprueba.</small>
           </div>
         </div>

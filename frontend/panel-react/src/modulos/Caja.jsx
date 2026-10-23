@@ -14,6 +14,7 @@ import { advertencia, confirmar, error, Swal } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './Caja.css';
+import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 
 const ICONO_METODO = { Efectivo: 'fa-money-bill-wave', Yape: 'fa-mobile-alt', Plin: 'fa-mobile-alt', Tarjeta: 'fa-credit-card', Transferencia: 'fa-university' };
 const ayer = () => { const d = new Date(); d.setDate(d.getDate() - 1); return hoyTexto(d); };
@@ -89,6 +90,7 @@ export default function Caja({ sesion, ir }) {
   const c = datos && datos.cerrado ? datos.cierre : null;
   const totalMetodos = a ? a.porMetodo.reduce((t, m) => t + Number(m.total), 0) : 0;
 
+  const pagHistorial = usePaginaLocal(historial);
   return (
     <Pagina titulo="Cierre de Caja" icono="fa-cash-register" sesion={sesion} ir={ir}>
       {/* Día y estado */}
@@ -234,7 +236,7 @@ export default function Caja({ sesion, ir }) {
               {fallaHistorial ? <tr><td colSpan={7} className="text-danger">{fallaHistorial}</td></tr>
                 : historial === null ? null
                   : !historial.length ? <tr><td colSpan={7} className="text-center text-muted">Aún no hay cierres registrados</td></tr>
-                    : historial.map(h => {
+                    : pagHistorial.filas.map(h => {
                       const e = estadoDiferencia(Number(h.diferencia));
                       return (
                         <tr key={String(h.fecha)} className="caja-fila" onClick={() => verDia(h.fecha)} title="Ver este día">
@@ -248,6 +250,7 @@ export default function Caja({ sesion, ir }) {
             </tbody>
           </table>
         </div>
+          <ControlesPagina lista={pagHistorial} />
       </div>
     </Pagina>
   );

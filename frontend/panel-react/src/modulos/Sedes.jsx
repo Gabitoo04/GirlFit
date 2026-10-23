@@ -14,6 +14,7 @@ import { AccionesFila, BotonesGuardar, Estado, EstadoVacio } from '../componente
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
+import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 
 const VACIA = { id: null, nombre: '', direccion: '', horario: '', telefono: '', latitud: '', longitud: '', orden: '', estado: 'Activo' };
 
@@ -60,6 +61,7 @@ export default function Sedes({ sesion, ir }) {
   const sinSedes = !falla && sedes !== null && !sedes.length;
   const OCULTA = 'd-none d-md-table-cell'; // columnas secundarias: se ocultan en celular
 
+  const pagSedes = usePaginaLocal(sedes);
   return (
     <Pagina titulo="Sedes" icono="fa-map-marker-alt" sesion={sesion} ir={ir}
       ayuda="Las sedes activas se muestran en la página web (sección Locales) con su mapa."
@@ -77,7 +79,7 @@ export default function Sedes({ sesion, ir }) {
             <tbody id="tabla-sedes">
               {falla ? <tr><td colSpan={8} className="text-center text-danger py-4">{falla}</td></tr>
                 : sedes === null ? <tr><td colSpan={8} className="text-center py-4">Cargando...</td></tr>
-                  : sedes.map(s => (
+                  : pagSedes.filas.map(s => (
                     <tr key={s.id}>
                       <td className={OCULTA}>{s.orden}</td>
                       <td>
@@ -99,6 +101,7 @@ export default function Sedes({ sesion, ir }) {
             </tbody>
           </table>
         </div>
+          <ControlesPagina lista={pagSedes} />
       </div>
 
       <Modal show={!!editando} onHide={() => setEditando(null)} centered>

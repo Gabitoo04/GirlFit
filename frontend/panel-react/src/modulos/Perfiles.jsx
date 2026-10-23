@@ -11,6 +11,7 @@ import { AccionesFila, BotonesGuardar, Buscador, FilaVacia } from '../componente
 import { api } from '../nucleo/api';
 import { confirmar, escaparHTML, Swal, toast } from '../nucleo/avisos';
 import { GRUPOS, pantallaDe } from '../nucleo/modulos'; // solo para leer las secciones del menú
+import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 
 const VACIO = { id: null, nombre: '', descripcion: '', estado: 'Activo' };
 const VISIBLES = 2; // nombres de módulos que se ven en la tabla (en una sola línea); el resto va como "+N"
@@ -112,6 +113,7 @@ export default function Perfiles({ sesion, ir }) {
   const orden = [...GRUPOS.map(g => g[0] || 'General'), 'Otros'];
   secciones.sort((a, b) => orden.indexOf(a.titulo) - orden.indexOf(b.titulo));
 
+  const pagPerfiles = usePaginaLocal(filtrados);
   return (
     <Pagina titulo="Gestión de Perfiles" icono="fa-id-badge" sesion={sesion} ir={ir}
       ayuda="Un perfil es un rol del personal (por ejemplo Recepcionista) y define a qué módulos puede entrar."
@@ -129,7 +131,7 @@ export default function Perfiles({ sesion, ir }) {
               {perfiles === null ? <tr><td colSpan={4} className="text-center">Cargando perfiles...</td></tr>
                 : !perfiles.length ? <FilaVacia columnas={4} icono="fa-id-badge" texto="Aún no hay perfiles" accion={{ texto: 'Crear el primer perfil', icono: 'fa-plus', onClick: () => setEditando({ ...VACIO }) }} />
                   : !filtrados.length ? <FilaVacia columnas={4} icono="fa-search" texto="Ningún perfil coincide con tu búsqueda" />
-                    : filtrados.map(item => {
+                    : pagPerfiles.filas.map(item => {
                       const mods = item.opciones || [];
                       const resto = mods.slice(VISIBLES);
                       return (
@@ -158,6 +160,7 @@ export default function Perfiles({ sesion, ir }) {
             </tbody>
           </table>
         </div>
+          <ControlesPagina lista={pagPerfiles} />
       </div>
 
       {/* Ventana: crear / editar datos básicos del perfil */}
