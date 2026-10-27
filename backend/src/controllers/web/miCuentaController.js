@@ -84,6 +84,50 @@ module.exports = {
     res.json(await require('../../services/progresoService').deshacer(id));
   }),
 
+  // Historial de pagos (10 por página)
+  pagos: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await miCuenta.historialPagos(id, { pagina: req.query.pagina }));
+  }),
+  // La app no puede mandar su token al abrir el navegador: pide un enlace firmado de 10 minutos
+  enlaceVoucher: manejar(async (req, res) => {
+    const id = permitida(req, req.body && req.body.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    await miCuenta.datosVoucher(id, req.params.id); // ese pago es de esa cuenta y ya tiene váucher
+    res.json({ url: miCuenta.enlaceVoucher(id, req.params.id) });
+  }),
+  // PDF del váucher: con la sesión de Mi cuenta o con el enlace firmado
+  voucher: manejar(async (req, res) => {
+    const id = req.query.t ? miCuenta.leerEnlaceVoucher(req.query.t, req.params.id) : permitida(req, req.query.cliente);
+    if (!id) return res.status(req.query.t ? 410 : 401).json({ error: req.query.t ? 'El enlace venció. Vuelve a tocar "Váucher" en la app.' : 'Ingresa con tu documento.' });
+    const datos = await miCuenta.datosVoucher(id, req.params.id);
+    const pdf = await require('../../services/pdfService').generarVoucher(datos);
+    const nombre = `voucher-${String(datos.comprobante).replace(/[^\w-]/g, '')}.pdf`;
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `${req.query.descargar === '0' ? 'inline' : 'attachment'}; filename="${nombre}"`,
+      'Cache-Control': 'private, no-store'
+    });
+    res.send(pdf);
+  }),
+
+  // Elegir entrenadora
+  opcionesEntrenadora: manejar(async (req, res) => {
+    const s = require('../../services/solicitudesEntrenadoraService');
+    res.json({ objetivos: s.OBJETIVOS, horarios: s.HORARIOS });
+  }),
+  elegirEntrenadora: manejar(async (req, res) => {
+    const id = permitida(req, req.body && req.body.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa a Mi cuenta para elegir a tu entrenadora.' });
+    res.json(await require('../../services/solicitudesEntrenadoraService').crear(id, req.body || {}));
+  }),
+  cancelarEntrenadora: manejar(async (req, res) => {
+    const id = permitida(req, req.body && req.body.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/solicitudesEntrenadoraService').cancelar(id, req.params.id));
+  }),
+
   salir: manejarBase(async (req, res) => {
     delete req.session.cuentas;
     await dispositivo.olvidar(req, res); // este celular ya no entra solo

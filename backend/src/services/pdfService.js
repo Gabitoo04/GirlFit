@@ -25,6 +25,20 @@ function encabezado(doc, titulo) {
   doc.fontSize(14).font('Helvetica-Bold').text(titulo, { align: 'center' });
 }
 
+// Logo activo reducido a 240 px para el váucher (el original pesa ~1.6 MB). Se recalcula si cambia el logo.
+let logoCache = { clave: null, buffer: null };
+async function logoChico() {
+  try {
+    const fs = require('fs');
+    const archivo = require('./configWebService').archivoLogo('logo.png');
+    const clave = `${archivo}:${fs.statSync(archivo).mtimeMs}`;
+    if (logoCache.clave !== clave) {
+      logoCache = { clave, buffer: await require('sharp')(archivo).resize({ width: 240, withoutEnlargement: true }).png().toBuffer() };
+    }
+    return logoCache.buffer;
+  } catch (e) { return null; } // sin logo, el váucher igual se genera
+}
+
 class PdfService {
   // Términos y condiciones (Buffer)
   // modo: 'aceptado' (copia tras inscribirse), 'previo' (para leer antes de aceptar, va con el código)
@@ -65,6 +79,71 @@ class PdfService {
         doc.font('Helvetica').text(`Socia: ${nombreCliente}`, { align: 'center' });
         doc.text(`Fecha de aceptación: ${fecha}`, { align: 'center' });
       }
+    });
+  }
+
+  // Váucher de un pago (Mi cuenta en la web y en la app). p: datos de miCuentaService.datosVoucher.
+  // Es la nota de venta del gimnasio; si el pago tiene boleta electrónica aceptada, se indica su número.
+  async generarVoucher(p) {
+    const empresa = legal.empresa();
+    const ROSA = '#d6578f', GRIS = '#666666', TEXTO = '#333335';
+    const soles = (n) => 'S/ ' + Number(n || 0).toFixed(2);
+    const logo = await logoChico();
+
+    return crearPdf({ size: 'A5', margin: 36, info: { Title: `Váucher ${p.comprobante} - GIRL FIT` } }, (doc) => {
+      const ancho = doc.page.width - 72;
+      if (logo) {
+        try { doc.image(logo, (doc.page.width - 70) / 2, doc.y, { fit: [70, 70] }); doc.y += 76; } catch (e) { /* formato de logo no admitido */ }
+      }
+      doc.fillColor(TEXTO).fontSize(16).font('Helvetica-Bold').text('GIRL FIT', { align: 'center' });
+      doc.fontSize(8).font('Helvetica').fillColor(GRIS)
+        .text(`${empresa.razon_social} · RUC ${empresa.ruc}`, { align: 'center' })
+        .text(empresa.direccion, { align: 'center' });
+      doc.moveDown(0.8);
+      doc.fillColor(ROSA).fontSize(13).font('Helvetica-Bold').text('VÁUCHER DE PAGO', { align: 'center' });
+      doc.fillColor(TEXTO).fontSize(10).font('Helvetica').text(`Nota de venta N° ${p.comprobante}`, { align: 'center' });
+      if (p.boleta) doc.fontSize(8).fillColor(GRIS).text(`Boleta electrónica ${p.boleta}`, { align: 'center' });
+      doc.moveDown(0.6);
+
+      const linea = () => { doc.moveTo(36, doc.y).lineTo(36 + ancho, doc.y).dash(2, { space: 2 }).strokeColor('#cccccc').stroke().undash(); doc.moveDown(0.5); };
+      const fila = (etiqueta, valor) => {
+        if (valor === null || valor === undefined || valor === '') return;
+        const y = doc.y;
+        doc.fontSize(9).font('Helvetica-Bold').fillColor(GRIS).text(etiqueta, 36, y, { width: ancho * 0.4 });
+        const alto1 = doc.y - y;
+        doc.font('Helvetica').fillColor(TEXTO).text(String(valor), 36 + ancho * 0.4, y, { width: ancho * 0.6, align: 'right' });
+        doc.y = Math.max(doc.y, y + alto1) + 3;
+      };
+
+      linea();
+      fila('Fecha y hora', p.fecha);
+      fila('Clienta', p.cliente);
+      fila('Documento', p.documento);
+      linea();
+      fila('Concepto', p.concepto);
+      if (p.membresia) {
+        fila('Membresía', p.membresia.tipo);
+        fila('Vigencia', `Del ${p.membresia.inicio} al ${p.membresia.vence}`);
+      }
+      for (const d of p.productos || []) fila(`${d.cantidad} × ${d.nombre}`, soles(d.subtotal));
+      fila('Medio de pago', p.canal === 'En línea' ? `${p.metodo_pago} (en línea)` : p.metodo_pago);
+      fila('Referencia', p.referencia);
+      linea();
+
+      const y = doc.y;
+      doc.fontSize(13).font('Helvetica-Bold').fillColor(TEXTO).text('TOTAL', 36, y);
+      doc.fillColor(ROSA).text(soles(p.monto), 36, y, { width: ancho, align: 'right' });
+      doc.moveDown(0.8);
+
+      if (p.estado === 'Cancelado') {
+        doc.fontSize(11).font('Helvetica-Bold').fillColor('#c0392b')
+          .text(`PAGO ANULADO${p.anulado_en ? ' EL ' + p.anulado_en : ''}`, 36, doc.y, { width: ancho, align: 'center' });
+        doc.moveDown(0.5);
+      }
+      doc.fontSize(8).font('Helvetica').fillColor(GRIS)
+        .text('¡Gracias por entrenar con nosotras!', 36, doc.y, { width: ancho, align: 'center' })
+        .text(`Descargado desde Mi cuenta el ${new Date().toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short' })}`, { width: ancho, align: 'center' })
+        .text(`Consultas: ${empresa.correo} · ${empresa.telefono}`, { width: ancho, align: 'center' });
     });
   }
 

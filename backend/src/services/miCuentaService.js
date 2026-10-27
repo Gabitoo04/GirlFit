@@ -132,9 +132,11 @@ async function resumen(clienteId) {
 
   // Membresía: la activa con vencimiento más lejano (o la última que tuvo)
   const [[m]] = await pool.query(
-    `SELECT id, tipo, DATE_FORMAT(fecha_inicio, '%Y-%m-%d') AS desde, DATE_FORMAT(fecha_vencimiento, '%Y-%m-%d') AS vence, estado
-     FROM clientes_membresias WHERE cliente_id = ? AND estado <> 'Cancelada'
-     ORDER BY (estado = 'Activa') DESC, fecha_vencimiento DESC LIMIT 1`, [clienteId]);
+    `SELECT cm.id, cm.tipo, DATE_FORMAT(cm.fecha_inicio, '%Y-%m-%d') AS desde, DATE_FORMAT(cm.fecha_vencimiento, '%Y-%m-%d') AS vence, cm.estado,
+            COALESCE(cat.beneficios, (SELECT b.beneficios FROM membresias b WHERE b.nombre = cm.tipo AND b.estado <> 'Eliminado' LIMIT 1)) AS beneficios
+     FROM clientes_membresias cm LEFT JOIN membresias cat ON cat.id = cm.catalogo_id
+     WHERE cm.cliente_id = ? AND cm.estado <> 'Cancelada'
+     ORDER BY (cm.estado = 'Activa') DESC, cm.fecha_vencimiento DESC LIMIT 1`, [clienteId]);
   let membresia = null;
   if (m) {
     const [[cong]] = await pool.query(
@@ -143,7 +145,7 @@ async function resumen(clienteId) {
     const dias = Math.round((new Date(m.vence + 'T00:00:00') - new Date(hoy + 'T00:00:00')) / 86400000);
     const situacion = m.estado !== 'Activa' || dias < 0 ? 'Vencida'
       : cong && cong.desde <= hoy ? 'Congelada' : dias <= 7 ? 'Por vencer' : 'Vigente';
-    membresia = { plan: m.tipo, desde: m.desde, vence: m.vence, dias_restantes: Math.max(0, dias), situacion, congelamiento: cong || null };
+    membresia = { plan: m.tipo, desde: m.desde, vence: m.vence, dias_restantes: Math.max(0, dias), situacion, congelamiento: cong || null, beneficios: listaBeneficios(m.beneficios) };
   }
 
   // Rutina asignada (con los ejercicios por día si se armó con el armador)
@@ -166,17 +168,81 @@ async function resumen(clienteId) {
      WHERE cliente_id = ? ORDER BY fecha_hora DESC LIMIT 10`, [clienteId]);
   const [[{ mes }]] = await pool.query(
     "SELECT COUNT(*) AS mes FROM asistencias WHERE cliente_id = ? AND estado = 'Ingreso Exitoso' AND fecha_hora >= DATE_FORMAT(CURDATE(), '%Y-%m-01')", [clienteId]);
-  const [pagos] = await pool.query(
-    `SELECT DATE_FORMAT(fecha_pago, '%Y-%m-%d') AS fecha, concepto, monto, metodo_pago, estado, comprobante FROM pagos
-     WHERE cliente_id = ? ORDER BY fecha_pago DESC, id DESC LIMIT 10`, [clienteId]);
+  const { pagos } = await historialPagos(clienteId, { pagina: 1 });
 
   return {
     id: c.id, nombre: c.nombre, correo: c.correo, celular: c.telefono, biometria: !!c.consentimiento_biometrico,
     apoderado: c.apoderado_nombre && c.edad !== null && c.edad < 18
       ? { nombre: c.apoderado_nombre, parentesco: c.apoderado_parentesco, correo: c.apoderado_correo, aviso_ingreso: !!c.aviso_ingreso_apoderado } : null,
     membresia, rutina, asistencias_mes: Number(mes), asistencias,
-    pagos: pagos.map(p => ({ ...p, monto: Number(p.monto) }))
+    pagos,
+    solicitudes_entrenadora: await require('./solicitudesEntrenadoraService').deCliente(clienteId)
   };
 }
 
-module.exports = { solicitarCodigo, crearClave, ingresar, resumen, cuentas, enmascarar, cuentasDe, MAX_INTENTOS };
+// Un beneficio por línea -> lista sin los textos de relleno ("Aún no hay beneficios")
+function listaBeneficios(texto) {
+  return String(texto || '').split(/\r?\n/).map(b => b.trim()).filter(b => b && !/^(a[uú]n no hay|no hay|sin) /i.test(b));
+}
+
+// ---------- Historial de pagos y váucher de cada uno ----------
+const POR_PAGINA = 10;
+const CON_VOUCHER = ['Pagado', 'Cancelado']; // un pago pendiente (en línea sin confirmar) aún no tiene váucher
+
+async function historialPagos(clienteId, { pagina = 1 } = {}) {
+  const pag = Math.max(1, Math.min(1000, parseInt(pagina, 10) || 1));
+  const [filas] = await pool.query(
+    `SELECT id, DATE_FORMAT(fecha_pago, '%Y-%m-%d') AS fecha, DATE_FORMAT(fecha_pago, '%H:%i') AS hora, concepto, monto, metodo_pago, canal, estado, comprobante
+     FROM pagos WHERE cliente_id = ? ORDER BY fecha_pago DESC, id DESC LIMIT ? OFFSET ?`, [clienteId, POR_PAGINA, (pag - 1) * POR_PAGINA]);
+  const [[{ total }]] = await pool.query('SELECT COUNT(*) AS total FROM pagos WHERE cliente_id = ?', [clienteId]);
+  return {
+    pagina: pag, por_pagina: POR_PAGINA, total: Number(total), paginas: Math.max(1, Math.ceil(Number(total) / POR_PAGINA)),
+    pagos: filas.map(p => ({ ...p, monto: Number(p.monto), voucher: CON_VOUCHER.includes(p.estado) }))
+  };
+}
+
+const fechaPe = (f) => (f ? String(f).split('-').reverse().join('/') : '');
+
+// Todo lo que lleva el PDF del váucher. Solo pagos de ESA cuenta (la de la sesión)
+async function datosVoucher(clienteId, pagoId) {
+  const [[p]] = await pool.query(
+    `SELECT p.id, p.concepto, p.monto, p.metodo_pago, p.canal, p.estado, p.comprobante,
+            DATE_FORMAT(p.fecha_pago, '%d/%m/%Y %H:%i') AS fecha, DATE_FORMAT(p.anulado_en, '%d/%m/%Y') AS anulado_en,
+            c.nombre AS cliente, c.documento, cm.tipo, DATE_FORMAT(cm.fecha_inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(cm.fecha_vencimiento, '%Y-%m-%d') AS vence,
+            (SELECT referencia FROM transacciones_pasarela t WHERE t.pago_id = p.id ORDER BY t.id DESC LIMIT 1) AS referencia,
+            (SELECT CONCAT(ce.serie, '-', LPAD(ce.numero, 8, '0')) FROM comprobantes_electronicos ce
+              WHERE ce.pago_id = p.id AND ce.tipo = 'Boleta' AND ce.modo = 'produccion' AND ce.estado = 'Aceptado' LIMIT 1) AS boleta
+     FROM pagos p JOIN clientes c ON c.id = p.cliente_id LEFT JOIN clientes_membresias cm ON cm.id = p.membresia_id
+     WHERE p.id = ? AND p.cliente_id = ?`, [pagoId, clienteId]);
+  if (!p) throw new AppError('No encontramos ese pago en tu cuenta.', 404);
+  if (!CON_VOUCHER.includes(p.estado)) throw new AppError('Este pago aún no se confirma: el váucher estará listo cuando se apruebe.', 409);
+  const [productos] = await pool.query(
+    `SELECT d.cantidad, pr.nombre, d.subtotal FROM ventas v JOIN ventas_detalle d ON d.venta_id = v.id JOIN productos pr ON pr.id = d.producto_id
+     WHERE v.pago_id = ? ORDER BY d.id`, [p.id]);
+  return {
+    ...p, monto: Number(p.monto), comprobante: p.comprobante || 'GF-' + String(p.id).padStart(6, '0'),
+    membresia: p.tipo ? { tipo: p.tipo, inicio: fechaPe(p.inicio), vence: fechaPe(p.vence) } : null,
+    productos: productos.map(d => ({ cantidad: d.cantidad, nombre: d.nombre, subtotal: Number(d.subtotal) }))
+  };
+}
+
+// Enlace firmado de 10 minutos para descargar un váucher sin cookie (la app lo abre en el navegador del celular)
+const crypto = require('crypto');
+const VIGENCIA_ENLACE_MS = 10 * 60 * 1000;
+const firmar = (texto) => crypto.createHmac('sha256', process.env.SESSION_SECRET || '').update('voucher:' + texto).digest('base64url');
+function enlaceVoucher(clienteId, pagoId) {
+  const datos = `${Number(pagoId)}.${Number(clienteId)}.${Date.now() + VIGENCIA_ENLACE_MS}`;
+  return `/api/publico/mi-cuenta/pagos/${Number(pagoId)}/voucher?t=${Buffer.from(datos).toString('base64url')}.${firmar(datos)}`;
+}
+// -> clienteId si el enlace es válido para ese pago; null si no
+function leerEnlaceVoucher(token, pagoId) {
+  const [b64, firma] = String(token || '').split('.');
+  if (!b64 || !firma) return null;
+  const datos = Buffer.from(b64, 'base64url').toString();
+  const esperada = firmar(datos);
+  if (firma.length !== esperada.length || !crypto.timingSafeEqual(Buffer.from(firma), Buffer.from(esperada))) return null;
+  const [pago, cliente, vence] = datos.split('.').map(Number);
+  return pago === Number(pagoId) && vence > Date.now() ? cliente : null;
+}
+
+module.exports = { solicitarCodigo, crearClave, ingresar, resumen, cuentas, enmascarar, cuentasDe, historialPagos, datosVoucher, enlaceVoucher, leerEnlaceVoucher, MAX_INTENTOS };

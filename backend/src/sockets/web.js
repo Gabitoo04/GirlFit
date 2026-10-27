@@ -12,6 +12,7 @@ const AREAS = [
   [/^\/api\/publico\/pedido/, ['productos']],                          // compra en la tienda web: baja el stock
   [/^\/api\/sedes/, ['sedes', 'entrenadoras', 'espacios']],           // las entrenadoras y espacios muestran su sede
   [/^\/api\/entrenadoras/, ['entrenadoras']],
+  [/^\/api\/solicitudes/, ['solicitudes', 'cuentas']],                 // la clienta ve en Mi cuenta si la aceptaron
   [/^\/api\/espacios/, ['espacios', 'portada']],                       // la portada usa sus fotos si no hay carrusel
   [/^\/api\/carrusel/, ['portada']],
   [/^\/api\/(config_web|logos|videos_inicio)/, ['contacto', 'portada', 'logo']],

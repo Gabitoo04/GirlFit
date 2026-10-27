@@ -26,6 +26,7 @@ module.exports = {
 
   // ---------- Entrenadoras ----------
   listarEntrenadoras: manejar(async (req, res) => res.json(await sitio.listarEntrenadoras())),
+  cuentasEntrenadoras: manejar(async (req, res) => res.json(await sitio.cuentasParaEntrenadoras())),
   crearEntrenadora: manejar(async (req, res) => {
     const e = await sitio.guardarEntrenadora(null, req.body || {});
     await registro(req, 'CREACION', `Registró a la entrenadora ${e.nombre}`, 'entrenadoras', e.id);

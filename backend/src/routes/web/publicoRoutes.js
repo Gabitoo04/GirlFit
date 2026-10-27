@@ -65,6 +65,14 @@ router.post('/mi-cuenta/reservas/:id/cancelar', miCuenta.cancelarReserva);
 router.get('/mi-cuenta/progreso', miCuenta.progreso);
 router.post('/mi-cuenta/entrenamientos', miCuenta.marcarEntrenamiento);
 router.post('/mi-cuenta/entrenamientos/deshacer', miCuenta.deshacerEntrenamiento);
+// Historial de pagos y váucher en PDF (con la sesión, o con un enlace firmado de 10 min que pide la app)
+router.get('/mi-cuenta/pagos', miCuenta.pagos);
+router.post('/mi-cuenta/pagos/:id/enlace', miCuenta.enlaceVoucher);
+router.get('/mi-cuenta/pagos/:id/voucher', miCuenta.voucher);
+// Elegir entrenadora: opciones del formulario, enviar la solicitud y cancelarla mientras esté pendiente
+router.get('/mi-cuenta/entrenadora/opciones', miCuenta.opcionesEntrenadora);
+router.post('/mi-cuenta/entrenadora', limiteFallos, miCuenta.elegirEntrenadora);
+router.post('/mi-cuenta/entrenadora/:id/cancelar', miCuenta.cancelarEntrenadora);
 
 // Cobros
 router.post('/inscripcion', limiteFallos, limitePagos, web.inscribir);

@@ -12,6 +12,7 @@ router.delete('/sedes/:id', requireOpcion('sedes'), sitio.eliminarSede);
 
 // Entrenadoras
 router.get('/entrenadoras', requireOpcion('entrenadoras'), sitio.listarEntrenadoras);
+router.get('/entrenadoras/cuentas', requireOpcion('entrenadoras'), sitio.cuentasEntrenadoras); // a quién avisar sus solicitudes
 router.post('/entrenadoras', requireOpcion('entrenadoras'), sitio.crearEntrenadora);
 router.put('/entrenadoras/:id', requireOpcion('entrenadoras'), sitio.editarEntrenadora);
 router.delete('/entrenadoras/:id', requireOpcion('entrenadoras'), sitio.eliminarEntrenadora);

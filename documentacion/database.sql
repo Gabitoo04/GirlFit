@@ -334,12 +334,15 @@ CREATE TABLE `entrenadoras` (
   `descripcion` varchar(500) DEFAULT NULL,
   `foto` mediumtext DEFAULT NULL,
   `sede_id` int(11) DEFAULT NULL,
+  `usuario_id` int(11) DEFAULT NULL,
   `orden` smallint(6) NOT NULL DEFAULT 0,
   `estado` enum('Activo','Inactivo','Eliminado') NOT NULL DEFAULT 'Activo',
   `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `fk_entrenadoras_sede` (`sede_id`),
-  CONSTRAINT `fk_entrenadoras_sede` FOREIGN KEY (`sede_id`) REFERENCES `sedes` (`id`) ON DELETE SET NULL
+  KEY `fk_entrenadoras_usuario` (`usuario_id`),
+  CONSTRAINT `fk_entrenadoras_sede` FOREIGN KEY (`sede_id`) REFERENCES `sedes` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_entrenadoras_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -946,12 +949,14 @@ CREATE TABLE `notificaciones` (
   `detalle` varchar(255) DEFAULT NULL,
   `enlace` varchar(80) DEFAULT NULL,
   `opcion` varchar(50) DEFAULT NULL,
+  `usuario_id` int(11) DEFAULT NULL,
   `clave` varchar(120) DEFAULT NULL,
   `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
   `eliminado_en` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_notificaciones_clave` (`clave`),
-  KEY `idx_notificaciones_fecha` (`creado_en`)
+  KEY `idx_notificaciones_fecha` (`creado_en`),
+  KEY `idx_notificaciones_usuario` (`usuario_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -1020,6 +1025,36 @@ CREATE TABLE `ventas_detalle` (
   KEY `ventas_detalle_ibfk_2` (`producto_id`),
   CONSTRAINT `ventas_detalle_ibfk_1` FOREIGN KEY (`venta_id`) REFERENCES `ventas` (`id`) ON DELETE CASCADE,
   CONSTRAINT `ventas_detalle_ibfk_2` FOREIGN KEY (`producto_id`) REFERENCES `productos` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `solicitudes_entrenadora`
+--
+
+DROP TABLE IF EXISTS `solicitudes_entrenadora`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `solicitudes_entrenadora` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `cliente_id` int(11) NOT NULL,
+  `entrenadora_id` int(11) NOT NULL,
+  `objetivo` varchar(60) NOT NULL,
+  `horario` varchar(60) NOT NULL,
+  `mensaje` varchar(300) DEFAULT NULL,
+  `estado` enum('Pendiente','Aceptada','Rechazada','Cancelada','Finalizada') NOT NULL DEFAULT 'Pendiente',
+  `respuesta` varchar(255) DEFAULT NULL,
+  `respondido_por` int(11) DEFAULT NULL,
+  `respondido_en` datetime DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_solicitudes_estado` (`estado`,`creado_en`),
+  KEY `fk_solicitudes_cliente` (`cliente_id`),
+  KEY `fk_solicitudes_entrenadora` (`entrenadora_id`),
+  KEY `fk_solicitudes_respondido_por` (`respondido_por`),
+  CONSTRAINT `fk_solicitudes_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`),
+  CONSTRAINT `fk_solicitudes_entrenadora` FOREIGN KEY (`entrenadora_id`) REFERENCES `entrenadoras` (`id`),
+  CONSTRAINT `fk_solicitudes_respondido_por` FOREIGN KEY (`respondido_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -1119,6 +1154,7 @@ INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (20,'E
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (21,'Carrusel del inicio','carrusel','fas fa-photo-film','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (22,'Libro de Reclamaciones','reclamaciones','fas fa-book','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (23,'Clases','clases','fas fa-calendar-alt','Activo');
+INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (24,'Solicitudes de entrenamiento','solicitudes','fas fa-hand-holding-heart','Activo');
 /*!40000 ALTER TABLE `opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -1164,6 +1200,9 @@ INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,18);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,19);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,20);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,21);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,24);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (3,24);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,24);
 /*!40000 ALTER TABLE `perfil_opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -1173,11 +1212,29 @@ UNLOCK TABLES;
 
 LOCK TABLES `membresias` WRITE;
 /*!40000 ALTER TABLE `membresias` DISABLE KEYS */;
-INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (1,'Membresía interdiaria',70.00,NULL,NULL,30,'Aun no hay beneficios ','Activo');
-INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (2,'Membresía por 2 meses',180.00,NULL,NULL,60,'Aun no hay beneficios ','Activo');
-INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (3,'Membresía mensual',100.00,NULL,NULL,30,'No hay beneficios por el momento','Activo');
-INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (4,'Membresia por 3 meses',260.00,NULL,NULL,90,'Aun no hay beneficios','Activo');
-INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (5,'Membresía por 6 meses',350.00,NULL,NULL,180,'Sin beneficio por el momento','Activo');
+INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (1,'Membresía interdiaria',70.00,NULL,NULL,30,'Entrena 3 días por semana (interdiario)
+Zona de pesas, cardio y funcional
+Elige a tu entrenadora desde la web
+Ingreso rápido con reconocimiento facial
+App GIRL FIT: guía de ejercicios y Mi progreso','Activo');
+INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (2,'Membresía por 2 meses',180.00,NULL,NULL,60,'Todo lo de la membresía mensual
+Precio fijo por 2 meses aunque suba la tarifa
+Congela tu membresía hasta 7 días (viaje o salud)','Activo');
+INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (3,'Membresía mensual',100.00,NULL,NULL,30,'Acceso libre todos los días
+Zona de pesas, cardio y funcional
+Clases grupales con reserva desde la web o la app
+Elige a tu entrenadora desde la web
+Rutina personalizada armada por tu entrenadora
+Ingreso rápido con reconocimiento facial
+App GIRL FIT: guía de ejercicios y Mi progreso','Activo');
+INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (4,'Membresia por 3 meses',260.00,NULL,NULL,90,'Todo lo de la membresía mensual
+Tu rutina se renueva cada mes
+Entrena en cualquiera de nuestras sedes
+Congela tu membresía hasta 15 días','Activo');
+INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (5,'Membresía por 6 meses',350.00,NULL,NULL,180,'Todo lo de la membresía por 3 meses
+El mejor precio por mes
+Seguimiento mensual de tu progreso con tu entrenadora
+Congela tu membresía hasta 30 días','Activo');
 /*!40000 ALTER TABLE `membresias` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
