@@ -1,7 +1,8 @@
 const RutinaRepository = require("../repositories/rutinaRepository");
 const asignaciones = require("../repositories/asignacionRutinaRepository");
 const { AppError, soloCampos } = require("../utils/errores");
-const { fechaLocal } = require("../utils/constantes");
+const { fechaLocal, sumarDias } = require("../utils/constantes");
+const DIAS_RUTINA = 30; // duración por defecto de una rutina asignada (los beneficios dicen "se renueva cada mes")
 const validarDato = require("../utils/validar");
 const emailService = require("./emailService");
 
@@ -57,13 +58,22 @@ class RutinaService {
     const [a, m, d] = desde.split('-').map(Number);
     const f = new Date(a, (m || 0) - 1, d);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || f.getMonth() !== m - 1 || f.getDate() !== d) throw new AppError('Fecha de inicio inválida.');
+    // Fecha límite: la elegida o "dias" desde el inicio (por defecto 1 mes). Al vencer, la clienta pide una nueva.
+    let vence = data.vence ? String(data.vence) : null;
+    if (!vence) {
+      const dias = validarDato.entero(data.dias, { campo: 'La duración', min: 7, max: 180, obligatorio: false, porDefecto: DIAS_RUTINA });
+      vence = sumarDias(desde, dias);
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(vence) || isNaN(new Date(vence + 'T00:00:00'))) throw new AppError('Fecha límite inválida.');
+    if (vence <= desde) throw new AppError('La fecha límite debe ser posterior al inicio.');
+    if (vence > sumarDias(desde, 180)) throw new AppError('La rutina puede durar como máximo 6 meses.');
     const observaciones = validarDato.textoLibre(data.observaciones, { campo: 'Las indicaciones', max: 255 });
     const clienta = await asignaciones.clientaActiva(clienteId || 0);
     if (!clienta) throw new AppError('Elige una clienta activa.');
-    const id = await asignaciones.asignar({ clienteId, rutinaId: rutina.id, desde, observaciones, usuarioId });
+    const id = await asignaciones.asignar({ clienteId, rutinaId: rutina.id, desde, vence, observaciones, usuarioId });
     // Menor sin correo propio: la rutina le llega a su apoderado
-    if (clienta.correo || clienta.apoderado_correo) this.enviarRutina(clienta, rutina, observaciones).catch(e => console.error('[rutinas] correo:', e.message));
-    return { id, cliente: clienta.nombre, rutina: rutina.nombre };
+    if (clienta.correo || clienta.apoderado_correo) this.enviarRutina(clienta, rutina, observaciones, vence).catch(e => console.error('[rutinas] correo:', e.message));
+    return { id, cliente: clienta.nombre, rutina: rutina.nombre, vence };
   }
 
   async finalizar(id) {
@@ -74,7 +84,7 @@ class RutinaService {
   }
 
   // Correo con la rutina por días (formato del armador) o el texto libre de la rutina
-  async enviarRutina(clienta, rutina, observaciones) {
+  async enviarRutina(clienta, rutina, observaciones, vence = null) {
     const DIAS = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 7: 'Domingo' };
     const esc = require('../utils/html').escaparHtml;
     let detalle = '';
@@ -97,7 +107,7 @@ class RutinaService {
         (alApoderado
           ? `<h2 style="color:#333335;">Hola${clienta.apoderado_nombre ? ', ' + esc(clienta.apoderado_nombre.split(' ')[0]) : ''}</h2><p>La entrenadora le asignó a <strong>${esc(clienta.nombre)}</strong> la rutina <strong>${esc(rutina.nombre)}</strong>.</p>`
           : `<h2 style="color:#333335;">Hola, ${esc(clienta.nombre)}</h2><p>Tu entrenadora te asignó la rutina <strong>${esc(rutina.nombre)}</strong>.</p>`) +
-        emailService.detalle([['Días', rutina.dias_semana], ['Enfoque', rutina.grupos_musculares], ['Indicaciones', observaciones]]) + detalle + guia)
+        emailService.detalle([['Días', rutina.dias_semana], ['Enfoque', rutina.grupos_musculares], ['Indicaciones', observaciones], ['Vigente hasta', vence ? vence.split('-').reverse().join('/') : null]]) + detalle + guia)
     });
   }
 }

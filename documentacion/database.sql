@@ -180,11 +180,13 @@ CREATE TABLE `cliente_rutinas` (
   `asignado_por` int(11) DEFAULT NULL,
   `desde` date NOT NULL,
   `hasta` date DEFAULT NULL,
+  `vence` date DEFAULT NULL,
   `estado` enum('Activa','Finalizada') NOT NULL DEFAULT 'Activa',
   `observaciones` varchar(255) DEFAULT NULL,
   `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_cliente_rutina_estado` (`cliente_id`,`estado`),
+  KEY `idx_cliente_rutinas_vence` (`estado`,`vence`),
   KEY `idx_rutina_estado` (`rutina_id`,`estado`),
   KEY `fk_cliente_rutinas_usuario` (`asignado_por`),
   CONSTRAINT `fk_cliente_rutinas_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE CASCADE,
@@ -1025,6 +1027,23 @@ CREATE TABLE `ventas_detalle` (
   KEY `ventas_detalle_ibfk_2` (`producto_id`),
   CONSTRAINT `ventas_detalle_ibfk_1` FOREIGN KEY (`venta_id`) REFERENCES `ventas` (`id`) ON DELETE CASCADE,
   CONSTRAINT `ventas_detalle_ibfk_2` FOREIGN KEY (`producto_id`) REFERENCES `productos` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `entrenadora_membresias`
+--
+
+DROP TABLE IF EXISTS `entrenadora_membresias`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `entrenadora_membresias` (
+  `entrenadora_id` int(11) NOT NULL,
+  `membresia_id` int(11) NOT NULL,
+  PRIMARY KEY (`entrenadora_id`,`membresia_id`),
+  KEY `fk_entrenadora_membresias_membresia` (`membresia_id`),
+  CONSTRAINT `fk_entrenadora_membresias_entrenadora` FOREIGN KEY (`entrenadora_id`) REFERENCES `entrenadoras` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_entrenadora_membresias_membresia` FOREIGN KEY (`membresia_id`) REFERENCES `membresias` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

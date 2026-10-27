@@ -112,6 +112,15 @@ async function ingresar({ usuario, password }) {
   return { documento: c.documento, ids: c.ids };
 }
 
+// Sesión liviana para la barra de la web (nombre de quien ingresó) y la página de Entrenadoras (qué membresía
+// vigente tiene cada cuenta, para saber a quién puede elegir)
+async function sesion(ids) {
+  const lista = await cuentas(ids);
+  const { membresiasVigentes } = require('./solicitudesEntrenadoraService');
+  for (const c of lista) c.membresias = await membresiasVigentes(c.id);
+  return { id: lista[0] ? lista[0].id : null, nombre: lista[0] ? lista[0].nombre : '', cuentas: lista };
+}
+
 // Nombres de las cuentas para el selector (propia y menores a cargo)
 async function cuentas(ids) {
   if (!ids || !ids.length) return [];
@@ -150,7 +159,7 @@ async function resumen(clienteId) {
 
   // Rutina asignada (con los ejercicios por día si se armó con el armador)
   const [[r]] = await pool.query(
-    `SELECT r.nombre, r.dias_semana, r.grupos_musculares, r.ejercicios, a.observaciones, DATE_FORMAT(a.desde, '%Y-%m-%d') AS desde
+    `SELECT r.nombre, r.dias_semana, r.grupos_musculares, r.ejercicios, a.observaciones, DATE_FORMAT(a.desde, '%Y-%m-%d') AS desde, DATE_FORMAT(a.vence, '%Y-%m-%d') AS vence
      FROM cliente_rutinas a JOIN rutinas r ON r.id = a.rutina_id
      WHERE a.cliente_id = ? AND a.estado = 'Activa' ORDER BY a.desde DESC LIMIT 1`, [clienteId]);
   let rutina = null;
@@ -160,7 +169,7 @@ async function resumen(clienteId) {
       const lista = JSON.parse(r.ejercicios || '');
       if (Array.isArray(lista)) dias = lista.sort((a, b) => a.diaSemana - b.diaSemana).map(d => ({ dia: DIAS[d.diaSemana] || 'Día', musculos: (d.musculos || []).map(x => ({ nombre: x.nombre, ejercicios: x.ejercicios || [] })) }));
     } catch (e) { dias = null; }
-    rutina = { nombre: r.nombre, dias_semana: r.dias_semana, enfoque: r.grupos_musculares, indicaciones: r.observaciones, desde: r.desde, dias, texto: dias ? null : r.ejercicios };
+    rutina = { nombre: r.nombre, dias_semana: r.dias_semana, enfoque: r.grupos_musculares, indicaciones: r.observaciones, desde: r.desde, vence: r.vence, vencida: !!(r.vence && r.vence < hoy), dias, texto: dias ? null : r.ejercicios };
   }
 
   const [asistencias] = await pool.query(
@@ -245,4 +254,4 @@ function leerEnlaceVoucher(token, pagoId) {
   return pago === Number(pagoId) && vence > Date.now() ? cliente : null;
 }
 
-module.exports = { solicitarCodigo, crearClave, ingresar, resumen, cuentas, enmascarar, cuentasDe, historialPagos, datosVoucher, enlaceVoucher, leerEnlaceVoucher, MAX_INTENTOS };
+module.exports = { solicitarCodigo, crearClave, ingresar, resumen, sesion, cuentas, enmascarar, cuentasDe, historialPagos, datosVoucher, enlaceVoucher, leerEnlaceVoucher, MAX_INTENTOS };

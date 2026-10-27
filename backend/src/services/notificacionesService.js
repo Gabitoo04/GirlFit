@@ -73,6 +73,19 @@ async function porVencer(fecha) {
   });
 }
 
+// Rutinas cuya fecha límite llegó (hoy) o ya pasó sin una nueva: la entrenadora debe renovarlas
+async function rutinasPorRenovar(fecha) {
+  const [[c]] = await pool.query(
+    `SELECT COUNT(*) AS n FROM cliente_rutinas a JOIN clientes cl ON cl.id = a.cliente_id
+     WHERE a.estado = 'Activa' AND a.vence <= CURDATE() AND cl.estado = 'Activo'`);
+  const n = Number(c.n || 0);
+  if (!n) return null;
+  return crear({
+    tipo: 'rutina', titulo: `Rutinas por renovar: ${n} clienta${n === 1 ? '' : 's'}`, detalle: 'Su rutina llegó a la fecha límite. Asígnales una nueva en Rutinas.',
+    opcion: 'rutinas', enlace: '/rutinas', clave: `rutinas:${fecha}`
+  });
+}
+
 async function reclamoNuevo({ id, codigo, tipo, nombre, fecha_limite }) {
   return crear({
     tipo: 'reclamo', titulo: `${/queja/i.test(tipo || '') ? 'Nueva queja' : 'Nuevo reclamo'} ${codigo}: ${nombre}`,
@@ -124,4 +137,4 @@ async function marcarTodas(usuarioId, perfil) {
      SELECT n.id, ? FROM notificaciones n WHERE n.eliminado_en IS NULL AND n.creado_en >= NOW() - INTERVAL ? DAY${f.sql}`, [usuarioId, DIAS_VISIBLES, ...f.params]);
 }
 
-module.exports = { crear, ventaWeb, stockBajo, porVencer, reclamoNuevo, permanencia, listar, marcarLeida, marcarTodas };
+module.exports = { crear, ventaWeb, stockBajo, porVencer, rutinasPorRenovar, reclamoNuevo, permanencia, listar, marcarLeida, marcarTodas };

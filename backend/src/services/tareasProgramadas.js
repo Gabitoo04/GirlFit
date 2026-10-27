@@ -73,6 +73,7 @@ async function cadaHora() {
   await recordarPedidosSinRecoger();
   await require('./stockService').revisar(); // stock bajo (por si cambió fuera de una venta)
   await require('./notificacionesService').porVencer(require('../utils/constantes').fechaLocal()); // campana: vencen hoy o mañana
+  await require('./notificacionesService').rutinasPorRenovar(require('../utils/constantes').fechaLocal()); // rutinas en su fecha límite
 }
 
 // Pagos en línea en revisión: respaldo del aviso de Mercado Pago (que necesita una URL pública con HTTPS)

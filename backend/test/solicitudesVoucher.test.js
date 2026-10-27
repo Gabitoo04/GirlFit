@@ -188,3 +188,70 @@ describe('Historial de pagos y váucher', () => {
     assert.equal((await ctx.cliente().crudo(r.datos.url.slice(0, -3) + 'abc')).status, 410, 'firma alterada');
   });
 });
+
+describe('Entrenadoras según la membresía', () => {
+  it('si la entrenadora atiende solo ciertas membresías, otra membresía no puede elegirla', async () => {
+    const s = await socia(); // su membresía de prueba no está en el catálogo con catalogo_id: se reconoce por el nombre
+    const [[mensual]] = await ctx.pool.query("SELECT id FROM membresias WHERE nombre = 'Membresía mensual'");
+    const [[larga]] = await ctx.pool.query("SELECT id, nombre FROM membresias WHERE id <> ? AND estado = 'Activo' ORDER BY duracion_dias DESC LIMIT 1", [mensual.id]);
+    const e = await entrenadoraSinCuenta();
+    const admin = await ctx.cliente().login('admin');
+    const g = await admin.put(`/api/entrenadoras/${e}`, { nombre: 'Coach Sin Cuenta', especialidad: 'Yoga', membresias: [larga.id] });
+    assert.equal(g.status, 200, JSON.stringify(g.datos));
+
+    const publica = (await ctx.cliente().get('/api/publico/entrenadoras')).datos.find(x => x.id === e);
+    assert.deepEqual(publica.membresias.map(m => m.id), [larga.id]);
+
+    const r = await s.web.post('/api/publico/mi-cuenta/entrenadora', { cliente_id: s.id, entrenadora_id: e, ...OPCIONES });
+    assert.equal(r.status, 403);
+    assert.ok(r.datos.error.includes(larga.nombre));
+
+    await admin.put(`/api/entrenadoras/${e}`, { nombre: 'Coach Sin Cuenta', especialidad: 'Yoga', membresias: [larga.id, mensual.id] });
+    assert.equal((await s.web.post('/api/publico/mi-cuenta/entrenadora', { cliente_id: s.id, entrenadora_id: e, ...OPCIONES })).status, 200);
+  });
+
+  it('la sesión liviana da el nombre y la membresía vigente; sin sesión responde 401', async () => {
+    const s = await socia();
+    const r = await s.web.get('/api/publico/mi-cuenta/sesion');
+    assert.equal(r.status, 200);
+    assert.equal(r.datos.id, s.id);
+    assert.match(r.datos.nombre, new RegExp(s.dni));
+    assert.equal(r.datos.cuentas[0].membresias.length, 1);
+    assert.equal(r.datos.correo, undefined, 'no expone datos de la cuenta');
+    assert.equal((await ctx.cliente().get('/api/publico/mi-cuenta/sesion')).status, 401);
+  });
+});
+
+describe('Rutina con fecha límite', () => {
+  async function rutina() {
+    const [r] = await ctx.pool.query("INSERT INTO rutinas (nombre, dias_semana, ejercicios, estado) VALUES ('Rutina vence', 'Lunes', 'Sentadillas', 'Activa')");
+    return r.insertId;
+  }
+  it('por defecto vence en 1 mes; acepta otra duración y rechaza fechas absurdas', async () => {
+    const s = await socia();
+    const rid = await rutina();
+    const admin = await ctx.cliente().login('admin');
+    const a = await admin.post('/api/rutinas/asignaciones', { rutina_id: rid, cliente_id: s.id, desde: '2026-11-01' });
+    assert.ok([200, 201].includes(a.status), JSON.stringify(a.datos));
+    const [[f]] = await ctx.pool.query("SELECT DATE_FORMAT(vence, '%Y-%m-%d') v FROM cliente_rutinas WHERE cliente_id = ? AND estado = 'Activa'", [s.id]);
+    assert.equal(f.v, '2026-12-01');
+    const b = await admin.post('/api/rutinas/asignaciones', { rutina_id: rid, cliente_id: s.id, desde: '2026-11-01', dias: 14 });
+    assert.equal(b.datos.vence, '2026-11-15');
+    assert.equal((await admin.post('/api/rutinas/asignaciones', { rutina_id: rid, cliente_id: s.id, desde: '2026-11-01', vence: '2026-10-01' })).status, 400);
+    assert.equal((await admin.post('/api/rutinas/asignaciones', { rutina_id: rid, cliente_id: s.id, desde: '2026-11-01', dias: 400 })).status, 400);
+  });
+
+  it('Mi cuenta avisa que la rutina venció y la campana pide renovarla', async () => {
+    const s = await socia();
+    const rid = await rutina();
+    await ctx.pool.query("INSERT INTO cliente_rutinas (cliente_id, rutina_id, desde, vence, estado) VALUES (?, ?, CURDATE() - INTERVAL 40 DAY, CURDATE() - INTERVAL 10 DAY, 'Activa')", [s.id, rid]);
+    const r = await s.web.get('/api/publico/mi-cuenta');
+    assert.equal(r.datos.rutina.vencida, true);
+    const notificaciones = require('../src/services/notificacionesService');
+    await ctx.pool.query("DELETE FROM notificaciones WHERE clave = 'rutinas:prueba'");
+    await notificaciones.rutinasPorRenovar('prueba');
+    const [[n]] = await ctx.pool.query("SELECT titulo, opcion FROM notificaciones WHERE clave = 'rutinas:prueba'");
+    assert.match(n.titulo, /Rutinas por renovar/);
+    assert.equal(n.opcion, 'rutinas');
+  });
+});

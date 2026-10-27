@@ -79,7 +79,8 @@ function datosEntrenadora(d) {
 }
 
 async function listarEntrenadoras({ publicas = false } = {}) {
-  const filas = await repo.entrenadoras.listar(publicas);
+  const [lista, membresias] = await Promise.all([repo.entrenadoras.listar(publicas), repo.entrenadoras.membresiasPorEntrenadora()]);
+  const filas = lista.map(e => ({ ...e, membresias: membresias.get(e.id) || [] })); // vacío = la puede elegir cualquier membresía
   return publicas ? filas.map(({ estado: _e, orden: _o, sede_id: _s, usuario_id: _u, usuario: _n, ...resto }) => resto) : filas;
 }
 
@@ -87,11 +88,24 @@ async function guardarEntrenadora(id, datos) {
   const d = datosEntrenadora(datos);
   if (d.sede_id && !await repo.sedes.buscar(d.sede_id)) throw new AppError('La sede elegida no existe.');
   if (d.usuario_id && !(await cuentasParaEntrenadoras()).some(u => u.id === d.usuario_id)) throw new AppError('La cuenta elegida no existe o está inactiva.');
+  const membresias = await membresiasElegidas(datos.membresias);
+  let nuevoId = Number(id);
   if (id) {
     if (!await repo.entrenadoras.actualizar(id, d)) throw new AppError('Entrenadora no encontrada.', 404);
-    return { id: Number(id), ...d };
-  }
-  return { id: await repo.entrenadoras.crear(d), ...d };
+  } else nuevoId = await repo.entrenadoras.crear(d);
+  if (membresias) await repo.entrenadoras.ponerMembresias(nuevoId, membresias);
+  return { id: nuevoId, ...d };
+}
+
+// [ids] de membresías que pueden elegirla (undefined = no cambiar; [] = todas)
+async function membresiasElegidas(lista) {
+  if (lista === undefined) return null;
+  if (!Array.isArray(lista)) throw new AppError('Elige las membresías de la lista.');
+  const ids = [...new Set(lista.map(Number).filter(n => Number.isInteger(n) && n > 0))];
+  if (!ids.length) return [];
+  const [filas] = await require('../config/db').pool.query("SELECT id FROM membresias WHERE id IN (?) AND estado <> 'Eliminado'", [ids]);
+  if (filas.length !== ids.length) throw new AppError('Alguna membresía elegida ya no existe.');
+  return ids;
 }
 
 // Cuentas activas del sistema que pueden recibir las solicitudes de una entrenadora (primero las de perfil Entrenadora)

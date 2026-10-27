@@ -49,6 +49,13 @@ module.exports = {
   clave: manejar(async (req, res) => entrar(req, res, await miCuenta.crearClave(req.body || {}))),
 
   resumen: manejar(async (req, res) => responder(req, res, req.query.cliente)),
+  // ¿Hay sesión abierta? Nombre para la barra de la web (sin datos de la cuenta)
+  sesion: manejar(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const ids = req.session.cuentas || [];
+    if (!ids.length) return res.status(401).json({ error: 'Sin sesión.' });
+    res.json(await miCuenta.sesion(ids));
+  }),
 
   // Clases de los próximos días con el estado de la reserva de esa cuenta
   clases: manejar(async (req, res) => {

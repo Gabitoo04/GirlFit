@@ -56,6 +56,7 @@ router.post('/mi-cuenta/codigo', limiteFallos, miCuenta.codigo);
 router.post('/mi-cuenta/ingresar', limiteFallos, miCuenta.ingresar);
 router.post('/mi-cuenta/clave', limiteFallos, miCuenta.clave);
 router.get('/mi-cuenta', miCuenta.resumen);
+router.get('/mi-cuenta/sesion', miCuenta.sesion);
 router.post('/mi-cuenta/salir', miCuenta.salir);
 // Reservas de clases grupales (con la sesión de Mi cuenta)
 router.get('/mi-cuenta/clases', miCuenta.clases);

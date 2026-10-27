@@ -2,7 +2,7 @@
 const { pool } = require('../config/db');
 
 const CAMPOS = `a.id, a.cliente_id, a.rutina_id, a.estado, a.observaciones, DATE_FORMAT(a.desde, '%Y-%m-%d') AS desde,
-  DATE_FORMAT(a.hasta, '%Y-%m-%d') AS hasta, c.nombre AS cliente, c.documento, r.nombre AS rutina, u.nombre AS asignado_por`;
+  DATE_FORMAT(a.hasta, '%Y-%m-%d') AS hasta, DATE_FORMAT(a.vence, '%Y-%m-%d') AS vence, c.nombre AS cliente, c.documento, r.nombre AS rutina, u.nombre AS asignado_por`;
 const UNIONES = `FROM cliente_rutinas a JOIN clientes c ON c.id = a.cliente_id JOIN rutinas r ON r.id = a.rutina_id
   LEFT JOIN usuarios u ON u.id = a.asignado_por`;
 
@@ -20,13 +20,13 @@ module.exports = {
     return f || null;
   },
   // Asigna en una transacción: la rutina activa anterior de la clienta queda finalizada (una sola activa)
-  async asignar({ clienteId, rutinaId, desde, observaciones, usuarioId }) {
+  async asignar({ clienteId, rutinaId, desde, vence, observaciones, usuarioId }) {
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
       await conn.query("SELECT id FROM clientes WHERE id = ? FOR UPDATE", [clienteId]);
       await conn.query("UPDATE cliente_rutinas SET estado = 'Finalizada', hasta = ? WHERE cliente_id = ? AND estado = 'Activa'", [desde, clienteId]);
-      const [r] = await conn.query('INSERT INTO cliente_rutinas SET ?', [{ cliente_id: clienteId, rutina_id: rutinaId, desde, observaciones, asignado_por: usuarioId || null }]);
+      const [r] = await conn.query('INSERT INTO cliente_rutinas SET ?', [{ cliente_id: clienteId, rutina_id: rutinaId, desde, vence, observaciones, asignado_por: usuarioId || null }]);
       await conn.commit();
       return r.insertId;
     } catch (e) {
@@ -52,7 +52,7 @@ module.exports = {
   // Rutina activa de una clienta con sus ejercicios (Clientes: clic en el nombre)
   async activaDe(clienteId) {
     const [[r]] = await pool.query(
-      `SELECT r.nombre, r.dias_semana, r.grupos_musculares, r.ejercicios, a.observaciones, DATE_FORMAT(a.desde, '%d/%m/%Y') AS desde
+      `SELECT r.nombre, r.dias_semana, r.grupos_musculares, r.ejercicios, a.observaciones, DATE_FORMAT(a.desde, '%d/%m/%Y') AS desde, DATE_FORMAT(a.vence, '%d/%m/%Y') AS vence
        FROM cliente_rutinas a JOIN rutinas r ON r.id = a.rutina_id
        WHERE a.cliente_id = ? AND a.estado = 'Activa' ORDER BY a.id DESC LIMIT 1`, [clienteId]);
     return r || null;

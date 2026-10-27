@@ -40,6 +40,15 @@ async function crear(clienteId, datos = {}) {
      FROM clientes c WHERE c.id = ? AND c.estado = 'Activo'`, [clienteId]);
   if (!c) throw new AppError('Tu cuenta no está disponible. Acércate a recepción.', 404);
   if (!Number(c.vigentes)) throw new AppError('Para elegir entrenadora necesitas una membresía vigente. Renuévala en Membresías.', 409);
+  // Cada entrenadora puede atender solo a ciertas membresías (sin lista = todas)
+  const [permitidas] = await pool.query(
+    'SELECT m.id, m.nombre FROM entrenadora_membresias em JOIN membresias m ON m.id = em.membresia_id WHERE em.entrenadora_id = ? ORDER BY m.duracion_dias', [e.id]);
+  if (permitidas.length) {
+    const suyas = await membresiasVigentes(clienteId);
+    if (!permitidas.some(p => suyas.includes(p.id))) {
+      throw new AppError(`${e.nombre} está disponible con: ${permitidas.map(p => p.nombre).join(', ')}. Mejora tu membresía o elige a otra persona del equipo.`, 403);
+    }
+  }
 
   const [abiertas] = await pool.query(
     `SELECT s.entrenadora_id, s.estado, e.nombre FROM solicitudes_entrenadora s JOIN entrenadoras e ON e.id = s.entrenadora_id
@@ -70,6 +79,14 @@ async function crear(clienteId, datos = {}) {
   }
   avisar();
   return { id: r.insertId, entrenadora: e.nombre, estado: 'Pendiente', con_aviso: !!cuenta };
+}
+
+// Membresías del catálogo que la clienta tiene vigentes hoy (las antiguas sin catalogo_id se reconocen por el nombre)
+async function membresiasVigentes(clienteId) {
+  const [filas] = await pool.query(
+    `SELECT DISTINCT COALESCE(cm.catalogo_id, (SELECT m.id FROM membresias m WHERE m.nombre = cm.tipo AND m.estado <> 'Eliminado' LIMIT 1)) AS id
+     FROM clientes_membresias cm WHERE cm.cliente_id = ? AND cm.estado = 'Activa' AND cm.fecha_inicio <= CURDATE() AND cm.fecha_vencimiento >= CURDATE()`, [clienteId]);
+  return filas.map(f => f.id).filter(Boolean);
 }
 
 // Solicitudes de una clienta (las 5 últimas) para Mi cuenta
@@ -166,4 +183,4 @@ async function responder(id, { estado, respuesta } = {}, { usuarioId, perfil }) 
   return { id: Number(id), estado, cliente: s.cliente, entrenadora: s.entrenadora };
 }
 
-module.exports = { OBJETIVOS, HORARIOS, crear, deCliente, cancelar, listar, responder };
+module.exports = { OBJETIVOS, HORARIOS, membresiasVigentes, crear, deCliente, cancelar, listar, responder };
