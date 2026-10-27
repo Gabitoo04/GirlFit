@@ -69,6 +69,9 @@ export const miCuenta = {
   progreso: (clienteId) => api('/api/publico/mi-cuenta/progreso' + (clienteId ? `?cliente=${clienteId}` : '')),
   marcarEntrenamiento: (clienteId, minutos) => api('/api/publico/mi-cuenta/entrenamientos', { cliente_id: clienteId, minutos }),
   deshacerEntrenamiento: (clienteId) => api('/api/publico/mi-cuenta/entrenamientos/deshacer', { cliente_id: clienteId }),
+  // Historial de pagos (10 por página) y enlace de 10 minutos para descargar el váucher en el navegador
+  pagos: (clienteId, pagina = 1) => api(`/api/publico/mi-cuenta/pagos?cliente=${clienteId}&pagina=${pagina}`),
+  enlaceVoucher: (clienteId, pagoId) => api(`/api/publico/mi-cuenta/pagos/${pagoId}/enlace`, { cliente_id: clienteId }),
   guiaEjercicio: (nombre) => api('/api/publico/ejercicios/guia?nombre=' + encodeURIComponent(nombre)),
   salir: () => api('/api/publico/mi-cuenta/salir', {})
 };

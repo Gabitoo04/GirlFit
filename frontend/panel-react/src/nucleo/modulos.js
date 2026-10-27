@@ -8,7 +8,7 @@ export const GRUPOS = [
     ['inscripcion', 'fa-file-signature', 'Inscripción'], ['clientes', 'fa-user-friends', 'Clientes'],
     ['membresias', 'fa-id-card', 'Membresías'], ['asistencia_live', 'fa-camera', 'Asistencia Facial'],
     ['asistencias', 'fa-clipboard-check', 'Asistencias'], ['rutinas', 'fa-dumbbell', 'Rutinas'],
-    ['clases', 'fa-calendar-alt', 'Clases']]],
+    ['clases', 'fa-calendar-alt', 'Clases'], ['solicitudes', 'fa-hand-holding-heart', 'Solicitudes']]],
   ['Ventas y Caja', 'fa-cash-register', [
     ['pagos', 'fa-money-bill-wave', 'Pagos'], ['productos', 'fa-box', 'Productos'],
     ['historial_ventas', 'fa-receipt', 'Historial Ventas'], ['caja', 'fa-cash-register', 'Cierre de Caja']]],
@@ -33,6 +33,7 @@ export const REACT = {
   configuracion: lazy(() => import('../modulos/Configuracion.jsx')),
   dashboard: lazy(() => import('../modulos/Dashboard.jsx')),
   clases: lazy(() => import('../modulos/Clases.jsx')),
+  solicitudes: lazy(() => import('../modulos/Solicitudes.jsx')),
   reclamaciones: lazy(() => import('../modulos/Reclamaciones.jsx')),
   caja: lazy(() => import('../modulos/Caja.jsx')),
   entrenadoras: lazy(() => import('../modulos/Entrenadoras.jsx')),

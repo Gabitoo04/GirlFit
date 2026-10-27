@@ -77,6 +77,14 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>`;
       }).join('');
       entrenadorasGrid.querySelectorAll('.trainer-photo img').forEach(marcarRecorte);
+      // Venía de Mi cuenta (ingresó para elegir): abre la ficha y el formulario de esa entrenadora
+      const m = /^#elegir-(\d+)$/.exec(location.hash);
+      if (m && !cargarEntrenadoras.abierto) {
+        cargarEntrenadoras.abierto = true;
+        const i = equipo.findIndex(function (t) { return t.id === Number(m[1]); });
+        if (i >= 0) { abrirFicha(equipo[i]); mostrarFormulario(equipo[i]); }
+        history.replaceState(null, '', location.pathname);
+      }
     }).catch(function () { entrenadorasGrid.innerHTML = '<p class="text-center text-muted">No se pudo cargar el equipo.</p>'; });
   }
   cargarEntrenadoras();
@@ -93,7 +101,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <h3 id="modalEntrenadoraNombre"></h3>
             <p class="entrenadora-modal-sede" id="modalEntrenadoraSede"></p>
             <p class="entrenadora-modal-desc" id="modalEntrenadoraDesc"></p>
-            <a href="membresias.html" class="btn-inscribete">Entrena con nosotras</a>
+            <div id="modalEntrenadoraElegir" class="entrenadora-elegir"></div>
           </div>
         </div>
       </div>
@@ -101,7 +109,11 @@ document.addEventListener('DOMContentLoaded', function () {
   entrenadorasGrid.addEventListener('click', function (e) {
     const boton = e.target.closest('[data-entrenadora]');
     const t = boton && equipo[Number(boton.dataset.entrenadora)];
-    if (!t) return;
+    if (t) abrirFicha(t);
+  });
+  function abrirFicha(t) {
+    elegida = t;
+    pintarBotonElegir(t);
     const foto = document.getElementById('modalEntrenadoraFoto');
     foto.classList.remove('recortada');
     foto.innerHTML = t.foto ? `<img src="${esc(t.foto)}" alt="${esc(t.nombre)}">` : '<i class="bi bi-person-fill"></i>';
@@ -111,6 +123,74 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('modalEntrenadoraSede').innerHTML = t.sede ? `<i class="bi bi-geo-alt"></i> ${esc(t.sede)}` : '';
     document.getElementById('modalEntrenadoraDesc').textContent = t.descripcion || (t.genero === 'Masculino' ? 'Pronto compartiremos más sobre él.' : 'Pronto compartiremos más sobre ella.');
     window.bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEntrenadora')).show();
+  }
+
+  // ---------- Elegir con quién entrenar (necesita haber ingresado a Mi cuenta) ----------
+  let elegida = null;
+  const caja = document.getElementById('modalEntrenadoraElegir');
+  const ella = function (t) { return t.genero === 'Masculino' ? 'él' : 'ella'; };
+  async function pedir(url, cuerpo) {
+    const r = await fetch(url, cuerpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) } : undefined);
+    const d = await r.json().catch(function () { return {}; });
+    if (!r.ok) { const e = new Error(d.error || 'No se pudo completar. Intenta de nuevo.'); e.status = r.status; throw e; }
+    return d;
+  }
+  function pintarBotonElegir(t) {
+    caja.innerHTML = `<button type="button" class="btn-inscribete" data-elegir><i class="bi bi-person-hearts"></i> Quiero entrenar con ${ella(t)}</button>`;
+  }
+  async function mostrarFormulario(t) {
+    caja.innerHTML = '<p class="entrenadora-elegir-nota">Cargando…</p>';
+    let cuenta, opciones;
+    try {
+      [cuenta, opciones] = await Promise.all([pedir('/api/publico/mi-cuenta'), pedir('/api/publico/mi-cuenta/entrenadora/opciones')]);
+    } catch (err) {
+      caja.innerHTML = err.status === 401
+        ? `<p class="entrenadora-elegir-nota">Para elegir a tu ${t.genero === 'Masculino' ? 'entrenador' : 'entrenadora'}, ingresa a Mi cuenta. Si aún no eres socia, primero elige tu membresía.</p>
+           <div class="entrenadora-elegir-botones">
+             <a class="btn-inscribete" href="mi-cuenta.html?entrenadora=${t.id}"><i class="bi bi-person-circle"></i> Ingresar a Mi cuenta</a>
+             <a class="entrenadora-elegir-sec" href="membresias.html">Ver membresías</a>
+           </div>`
+        : `<p class="entrenadora-elegir-nota error">${esc(err.message)}</p>`;
+      return;
+    }
+    const cuentas = cuenta.cuentas || [];
+    caja.innerHTML = `
+      <form class="entrenadora-form" novalidate>
+        ${cuentas.length > 1 ? `<label>¿Para quién es?</label><select name="cliente_id">${cuentas.map(function (c) { return `<option value="${c.id}">${esc(c.nombre)}</option>`; }).join('')}</select>` : ''}
+        <label>Tu objetivo</label>
+        <select name="objetivo" required><option value="">Elige…</option>${opciones.objetivos.map(function (o) { return `<option>${esc(o)}</option>`; }).join('')}</select>
+        <label>¿En qué horario prefieres entrenar?</label>
+        <select name="horario" required><option value="">Elige…</option>${opciones.horarios.map(function (o) { return `<option>${esc(o)}</option>`; }).join('')}</select>
+        <label>Mensaje para ${ella(t)} (opcional)</label>
+        <textarea name="mensaje" rows="2" maxlength="300" placeholder="Ej.: tengo una lesión en la rodilla, quiero empezar el lunes…"></textarea>
+        <p class="entrenadora-elegir-nota error" data-error></p>
+        <button type="submit" class="btn-inscribete"><i class="bi bi-send"></i> Enviar solicitud</button>
+      </form>`;
+    caja.dataset.cliente = cuenta.id;
+  }
+  caja.addEventListener('click', function (e) {
+    if (e.target.closest('[data-elegir]') && elegida) mostrarFormulario(elegida);
+  });
+  caja.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const f = e.target;
+    const error = f.querySelector('[data-error]');
+    const boton = f.querySelector('button[type=submit]');
+    if (!f.objetivo.value || !f.horario.value) { error.textContent = 'Elige tu objetivo y el horario.'; return; }
+    boton.disabled = true;
+    error.textContent = '';
+    try {
+      await pedir('/api/publico/mi-cuenta/entrenadora', {
+        cliente_id: Number(f.cliente_id ? f.cliente_id.value : caja.dataset.cliente),
+        entrenadora_id: elegida.id, objetivo: f.objetivo.value, horario: f.horario.value, mensaje: f.mensaje.value
+      });
+      caja.innerHTML = `<div class="entrenadora-elegir-ok"><i class="bi bi-check-circle-fill"></i>
+        <div><strong>¡Listo! Le enviamos tu solicitud a ${esc(elegida.nombre)}.</strong>
+        <p>Te llegará su respuesta por correo y la verás en <a href="mi-cuenta.html">Mi cuenta</a>.</p></div></div>`;
+    } catch (err) {
+      error.textContent = err.message;
+      boton.disabled = false;
+    }
   });
 
   // Tiempo real

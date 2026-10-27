@@ -29,6 +29,7 @@
 .plan-desc{ color:var(--text-muted); font-size:.92rem; margin-bottom:1.5rem; min-height:44px; }
 .plan-price{ font-weight:900; font-size:2.4rem; margin-bottom:.25rem; color:var(--pink-dark); }
 .plan-price span{ font-size:1rem; color:var(--text-muted); font-weight:500; }
+.plan-ahorro{ display:inline-block; font-size:.82rem; font-weight:700; color:#1f7a4d; background:#e3f6ec; border-radius:20px; padding:.2rem .7rem; margin-bottom:.6rem; }
 .plan-features{ list-style:none; padding:0; margin:1.75rem 0; }
 .plan-features li{
   display:flex;

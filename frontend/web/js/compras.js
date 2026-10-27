@@ -86,9 +86,18 @@
       // Destacado: el de mejor precio por día entre los de más de un mes
       const largos = _planes.filter(p => p.duracion_dias > 30);
       const mejor = (largos.length ? largos : _planes).reduce((a, b) => (b.precio / b.duracion_dias < a.precio / a.duracion_dias ? b : a));
+      // Ahorro de las membresías largas frente a pagar mes a mes la mensual (la de 30 días más completa)
+      const mensuales = _planes.filter(p => p.duracion_dias === 30);
+      const base = mensuales.length ? mensuales.reduce((a, b) => (b.precio > a.precio ? b : a)) : null;
+      const ahorro = (p) => {
+        if (!base || p.duracion_dias <= 30) return null;
+        const meses = p.duracion_dias / 30;
+        const dif = Math.round(base.precio * meses - p.precio);
+        return dif > 0 ? { mes: p.precio / meses, dif } : null;
+      };
       grid.innerHTML = _planes.map(p => {
         const destacado = p.id === mejor.id;
-        const beneficios = String(p.beneficios || '').split(/\n|,|;/).map(b => b.trim()).filter(b => b && !/^(aun|aún|no hay|sin) /i.test(b));
+        const beneficios = String(p.beneficios || '').split(/\r?\n|;/).map(b => b.trim()).filter(b => b && !/^(aun|aún|no hay|sin) /i.test(b));
         const periodo = p.duracion_dias === 30 ? '/ mes' : `/ ${p.duracion_dias} días`;
         return `
           <div class="col-md-6 col-lg-4 d-flex justify-content-center">
@@ -98,6 +107,7 @@
               <div class="plan-desc">${p.duracion_dias} días de acceso</div>
               ${p.precio_normal ? `<div class="oferta-tag">OFERTA${p.oferta_hasta ? ' hasta el ' + fecha(p.oferta_hasta) : ''} · <s>${soles(p.precio_normal)}</s></div>` : ''}
               <div class="plan-price">${soles(p.precio)} <span>${periodo}</span></div>
+              ${ahorro(p) ? `<div class="plan-ahorro"><i class="bi bi-piggy-bank"></i> Ahorras S/ ${ahorro(p).dif} · S/ ${Math.round(ahorro(p).mes)} al mes</div>` : ''}
               <ul class="plan-features">
                 ${(beneficios.length ? beneficios : ['Zona de pesas y cardio', 'Acceso con reconocimiento facial']).map(b => `<li><i class="bi bi-check-circle-fill"></i>${escaparHTML(b)}</li>`).join('')}
               </ul>

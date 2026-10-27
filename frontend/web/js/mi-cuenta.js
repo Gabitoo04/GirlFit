@@ -97,7 +97,7 @@
 
   // ---------- Panel ----------
   const SITUACION = { 'Vigente': 'ok', 'Por vencer': 'aviso', 'Congelada': 'info', 'Vencida': 'mal' };
-  function pintar(d) {
+  let pintar = function (d) {
     // Cuenta que se está viendo (al ingresar, al cambiar de cuenta o al actualizarse) y sus clases de la semana
     actual = d.id;
     cargarClases();
@@ -124,6 +124,8 @@
           </div>
           <div class="mc-dias"><span>${m.situacion === 'Vencida' ? 0 : m.dias_restantes}</span>día${m.dias_restantes === 1 ? '' : 's'} restante${m.dias_restantes === 1 ? '' : 's'}</div>
         </div>
+        ${m.beneficios && m.beneficios.length ? `<details class="mc-beneficios"><summary><i class="bi bi-stars"></i> Tus beneficios (${m.beneficios.length})</summary>
+          <ul>${m.beneficios.map(b => `<li><i class="bi bi-check-circle-fill"></i>${esc(b)}</li>`).join('')}</ul></details>` : ''}
         ${m.situacion === 'Vigente' ? '' : '<a class="btn-inscribete mc-renovar" href="membresias.html"><i class="bi bi-arrow-repeat"></i><span>Renovar mi membresía</span></a>'}`;
 
     const r = d.rutina;
@@ -142,10 +144,9 @@
       ? '<p class="mc-vacio">Todavía no hay asistencias registradas.</p>'
       : `<ul class="mc-lista">${d.asistencias.map(a => `<li><span>${fecha(a.fecha)} · ${esc(a.fecha.slice(11))}${a.salida ? ` – ${esc(a.salida)}` : ''}</span>${a.estado === 'Ingreso Exitoso' ? '<i class="bi bi-check-circle-fill ok"></i>' : '<span class="mc-etiqueta mal">Denegado</span>'}</li>`).join('')}</ul>`;
 
-    $('mcPagos').innerHTML = !d.pagos.length
-      ? '<p class="mc-vacio">Aún no hay pagos registrados.</p>'
-      : `<ul class="mc-lista">${d.pagos.map(p => `<li><span>${fecha(p.fecha)} · ${esc(p.concepto)}<small>${esc(p.metodo_pago)}${p.comprobante ? ' · ' + esc(p.comprobante) : ''}</small></span>
-          <strong class="${p.estado === 'Cancelado' ? 'anulado' : ''}">${soles(p.monto)}${p.estado === 'Cancelado' ? ' (anulado)' : ''}</strong></li>`).join('')}</ul>`;
+    pagina = 1;
+    cargarPagos();
+    pintarEntrenadora(d.solicitudes_entrenadora || [], !!(m && m.situacion !== 'Vencida'));
 
     const ap = d.apoderado;
     $('mcDatos').innerHTML = (ap ? `<p><i class="bi bi-people"></i> Apoderado: <strong>${esc(ap.nombre)}</strong> (${esc((ap.parentesco || '').toLowerCase())})</p>
@@ -155,6 +156,71 @@
       `<p><i class="bi bi-person-bounding-box"></i> Ingreso con rostro/huella: <strong>${d.biometria ? 'autorizado' : 'no autorizado'}</strong></p>
       <p class="mc-sub">¿Algún dato está mal? Acércate a recepción para corregirlo.</p>`;
   }
+
+  // ---------- Historial de pagos con váucher en PDF (10 por página) ----------
+  let pagina = 1;
+  const ESTADO_PAGO = { Cancelado: '<span class="mc-etiqueta mal">Anulado</span>', Pendiente: '<span class="mc-etiqueta aviso">En revisión</span>' };
+  async function cargarPagos() {
+    const caja = $('mcPagos');
+    try {
+      const h = await api(`/api/publico/mi-cuenta/pagos?cliente=${encodeURIComponent(actual)}&pagina=${pagina}`);
+      if (!h.total) { caja.innerHTML = '<p class="mc-vacio">Aún no hay pagos registrados.</p>'; return; }
+      caja.innerHTML = `<ul class="mc-lista mc-pagos">${h.pagos.map(p => `<li>
+          <span>${fecha(p.fecha)} · ${esc(p.concepto)}<small>${esc(p.metodo_pago)}${p.canal === 'En línea' ? ' (en línea)' : ''}${p.comprobante ? ' · ' + esc(p.comprobante) : ''} ${ESTADO_PAGO[p.estado] || ''}</small></span>
+          <span class="mc-pago-fin"><strong class="${p.estado === 'Cancelado' ? 'anulado' : ''}">${soles(p.monto)}</strong>
+          ${p.voucher ? `<a class="mc-voucher" href="/api/publico/mi-cuenta/pagos/${p.id}/voucher?cliente=${encodeURIComponent(actual)}" download><i class="bi bi-download"></i> Váucher</a>` : ''}</span>
+        </li>`).join('')}</ul>
+        ${h.paginas > 1 ? `<div class="mc-paginas">
+          <button type="button" class="mc-clase-btn cancelar" data-pagina="${h.pagina - 1}" ${h.pagina <= 1 ? 'disabled' : ''}><i class="bi bi-chevron-left"></i> Anteriores</button>
+          <span class="mc-sub">Página ${h.pagina} de ${h.paginas} · ${h.total} pagos</span>
+          <button type="button" class="mc-clase-btn cancelar" data-pagina="${h.pagina + 1}" ${h.pagina >= h.paginas ? 'disabled' : ''}>Siguientes <i class="bi bi-chevron-right"></i></button>
+        </div>` : ''}`;
+    } catch (err) { caja.innerHTML = `<p class="mc-vacio">${esc(err.message)}</p>`; }
+  }
+  $('mcPagos').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pagina]');
+    if (!b || b.disabled) return;
+    pagina = Number(b.dataset.pagina);
+    cargarPagos();
+  });
+
+  // ---------- Mi entrenadora: estado de la solicitud y elegir desde la página Entrenadoras ----------
+  const ESTADO_SOLICITUD = {
+    Pendiente: ['aviso', 'Esperando respuesta'], Aceptada: ['ok', 'Entrenas con ella'], Rechazada: ['mal', 'Sin espacio por ahora'], Finalizada: ['', 'Anterior']
+  };
+  function pintarEntrenadora(lista, vigente) {
+    const actualS = lista.find(s => s.estado === 'Pendiente') || lista.find(s => s.estado === 'Aceptada') || lista[0];
+    const elegir = vigente
+      ? `<a class="mc-clase-btn" href="entrenadoras.html"><i class="bi bi-person-hearts"></i> ${actualS ? 'Elegir a otra persona' : 'Elegir a mi entrenadora'}</a>`
+      : '<p class="mc-sub">Con tu membresía vigente puedes elegir con quién entrenar.</p>';
+    if (!actualS) {
+      $('mcEntrenadora').innerHTML = `<p class="mc-vacio">Aún no elegiste con quién entrenar. Conoce al equipo y envía tu solicitud: le llega a ella al instante.</p>${elegir}`;
+      return;
+    }
+    const s = actualS;
+    const [tipo, texto] = ESTADO_SOLICITUD[s.estado] || ['', s.estado];
+    const textoEstado = s.estado === 'Aceptada' && s.genero === 'Masculino' ? 'Entrenas con él' : texto;
+    $('mcEntrenadora').innerHTML = `
+      <div class="mc-entrenadora">
+        <div class="mc-entrenadora-foto">${s.foto ? `<img src="${esc(s.foto)}" alt="">` : '<i class="bi bi-person-fill"></i>'}</div>
+        <div class="mc-entrenadora-info">
+          <strong>${esc(s.entrenadora)}</strong>
+          <span class="mc-sub">${esc(s.especialidad || '')}</span>
+          <span><span class="mc-etiqueta ${tipo}">${esc(textoEstado)}</span> <span class="mc-sub">${esc(s.objetivo)} · ${esc(s.horario)}</span></span>
+          ${s.respuesta ? `<p class="mc-nota"><i class="bi bi-chat-heart"></i> ${esc(s.respuesta)}</p>` : ''}
+        </div>
+      </div>
+      <div class="mc-entrenadora-acciones">
+        ${s.estado === 'Pendiente' ? `<button type="button" class="mc-clase-btn cancelar" data-cancelar-solicitud="${s.id}">Cancelar solicitud</button>` : elegir}
+      </div>`;
+  }
+  $('mcEntrenadora').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-cancelar-solicitud]');
+    if (!b) return;
+    b.disabled = true;
+    try { await api(`/api/publico/mi-cuenta/entrenadora/${b.dataset.cancelarSolicitud}/cancelar`, { cliente_id: actual }); } catch (err) { b.disabled = false; return; }
+    cargar(actual).catch(() => {});
+  });
 
   // ---------- Guía de cada ejercicio: fotos, pasos y músculos que trabaja ----------
   const modal = () => bootstrap.Modal.getOrCreateInstance($('mcGuia'));
@@ -295,6 +361,12 @@
   }
 
   const cargar = (id) => api('/api/publico/mi-cuenta' + (id ? '?cliente=' + encodeURIComponent(id) : '')).then(pintar);
+  // Venía de "Quiero entrenar con ella" sin haber ingresado: al entrar vuelve a la página de Entrenadoras
+  const volverA = new URLSearchParams(location.search).get('entrenadora');
+  if (volverA && /^\d+$/.test(volverA)) {
+    const original = pintar;
+    pintar = function (d) { location.href = 'entrenadoras.html#elegir-' + volverA; original(d); };
+  }
   $('mcCuentas').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) cargar(b.dataset.id).catch(() => {}); });
   // Si ya había ingresado (la sesión dura 2 horas), se muestra el panel directo
   cargar().catch(() => {});

@@ -118,3 +118,28 @@
 .modo-app .page-header-gf h1{ font-size:1.7rem; }
 .modo-app .page-header-gf .section-tag{ margin-bottom:.4rem; }
 .modo-app .page-header-gf::before{ content:""; display:block; width:120px; height:56px; margin:0 auto .6rem; background:url("/img/logo-web.png") center/contain no-repeat; }
+
+/* Beneficios de su membresía */
+.mc-beneficios{ margin-top:.8rem; border:1px solid var(--border-soft); border-radius:12px; padding:.55rem .9rem; }
+.mc-beneficios summary{ font-weight:700; color:var(--pink-dark); cursor:pointer; }
+.mc-beneficios ul{ list-style:none; padding:0; margin:.5rem 0 0; display:grid; gap:.3rem; }
+.mc-beneficios li{ font-size:.9rem; display:flex; gap:.45rem; align-items:flex-start; }
+.mc-beneficios li i{ color:var(--pink); margin-top:.15rem; }
+
+/* Historial de pagos con váucher */
+.mc-pagos li{ gap:.6rem; }
+.mc-pago-fin{ display:flex; flex-direction:column; align-items:flex-end; gap:.25rem; flex-shrink:0; }
+.mc-voucher{ font-size:.8rem; font-weight:700; color:var(--pink-dark); text-decoration:none; border:1px solid var(--border-soft-2); border-radius:20px; padding:.15rem .65rem; white-space:nowrap; }
+.mc-voucher:hover{ background:var(--pink-tint); color:var(--pink-dark); }
+.mc-paginas{ display:flex; justify-content:space-between; align-items:center; gap:.5rem; margin-top:.8rem; flex-wrap:wrap; }
+@media (max-width:575.98px){ .mc-paginas .mc-sub{ order:-1; width:100%; text-align:center; } .mc-paginas .mc-clase-btn{ flex:1; width:auto; } }
+
+/* Mi entrenadora */
+.mc-entrenadora{ display:flex; gap:1rem; align-items:center; }
+.mc-entrenadora-foto{ width:72px; height:72px; border-radius:50%; overflow:hidden; background:var(--pink-tint); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:2rem; color:var(--pink); }
+.mc-entrenadora-foto img{ width:100%; height:100%; object-fit:cover; object-position:center 20%; }
+.mc-entrenadora-info{ display:flex; flex-direction:column; gap:.2rem; min-width:0; }
+.mc-entrenadora-info strong{ font-size:1.05rem; }
+.mc-entrenadora-acciones{ margin-top:.8rem; }
+a.mc-clase-btn{ display:inline-block; text-decoration:none; }
+a.mc-clase-btn:hover{ color:#fff; opacity:.92; }
