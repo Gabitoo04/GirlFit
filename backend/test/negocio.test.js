@@ -55,6 +55,10 @@ describe('Congelamiento', () => {
     const c = await ctx.crearClienta({ conMembresia: true, dias: 30 });
     const m = await membresiaDe(c.id);
     assert.equal((await admin.post(`/api/membresias/${m.id}/congelar`, { dias: 0, motivo: 'x' })).status, 400);
+    const largo = await admin.post(`/api/membresias/${m.id}/congelar`, { dias: 31, motivo: 'Viaje largo' });
+    assert.equal(largo.status, 400, 'máximo 30 días calendario');
+    assert.match(largo.datos.error, /30/);
+    assert.equal((await admin.post(`/api/membresias/${m.id}/congelar`, { dias: 788777657567, motivo: 'Viaje' })).status, 400, 'número enorme');
     assert.equal((await admin.post(`/api/membresias/${m.id}/congelar`, { dias: 5 })).status, 400, 'sin motivo');
     assert.equal((await admin.post(`/api/membresias/${m.id}/congelar`, { dias: 5, motivo: 'Viaje', desde: '2020-01-01' })).status, 400, 'fecha pasada');
     assert.equal((await admin.post(`/api/membresias/${m.id}/congelar`, { dias: 5, motivo: 'Viaje' })).status, 201);

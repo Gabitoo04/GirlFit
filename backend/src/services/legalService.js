@@ -16,7 +16,7 @@ const empresa = () => require('./configWebService').leerEmpresa();
 
 // Reglas del negocio que aparecen en los términos (ajustables)
 const REGLAS = {
-  dias_maximos_congelamiento: parseInt(process.env.CONGELAMIENTO_MAX_DIAS, 10) || 60, // el mismo límite que congelamientoService
+  dias_maximos_congelamiento: parseInt(process.env.CONGELAMIENTO_MAX_DIAS, 10) || 30, // el mismo límite que congelamientoService
   dias_desistimiento: 7 // devolución total si no usó la membresía
 };
 

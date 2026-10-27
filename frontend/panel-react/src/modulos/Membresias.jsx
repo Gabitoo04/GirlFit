@@ -22,6 +22,7 @@ const DURACIONES = [
   { valor: '15', texto: '15 Días (Quincena)' }, { valor: '30', texto: '1 Mes' }, { valor: '60', texto: '2 Meses' },
   { valor: '90', texto: '3 Meses' }, { valor: '180', texto: '6 Meses' }, { valor: '365', texto: '1 Año' }
 ];
+const MAX_DIAS_CONGELAR = 30; // días calendario, el mismo límite que congelamientoService
 const PLAN_VACIO = { id: '', nombre: '', precio: '', precio_oferta: '', oferta_hasta: '', meses: '30', estado: 'Activo', beneficios: '' };
 
 // Las fechas de la BD llegan como 'AAAA-MM-DD': no usar new Date(texto) (se toma en UTC y en Perú sale un día antes)
@@ -158,7 +159,7 @@ export default function Membresias({ sesion, ir }) {
     } catch (e) { Swal.fire('Atención', 'Error guardando la membresía', 'info'); }
   }
 
-  // ---------- Congelamiento ----------
+  // ---------- Congelamiento (máximo 30 días calendario, igual que el servidor) ----------
   async function congelar(m) {
     const r = await Swal.fire({
       title: 'Congelar membresía',
@@ -166,13 +167,23 @@ export default function Membresias({ sesion, ir }) {
       <div class="text-start">
         <label class="form-label small fw-bold mb-1">Desde</label>
         <input type="date" id="cong_desde" class="form-control mb-2" value="${hoyTexto()}" min="${hoyTexto()}" max="${escaparHTML(String(m.fecha_vencimiento).slice(0, 10))}">
-        <label class="form-label small fw-bold mb-1">Días a congelar</label>
-        <input type="number" id="cong_dias" class="form-control mb-2" min="1" max="60" value="7">
+        <label class="form-label small fw-bold mb-1">Días a congelar <span class="fw-normal text-muted">(máximo ${MAX_DIAS_CONGELAR} días calendario)</span></label>
+        <input type="text" id="cong_dias" class="form-control mb-2" inputmode="numeric" maxlength="2" autocomplete="off" value="7">
         <label class="form-label small fw-bold mb-1">Motivo</label>
         <input type="text" id="cong_motivo" class="form-control" placeholder="Ej.: viaje, lesión...">
         <small class="text-muted d-block mt-2">Durante esos días no podrá ingresar, y el vencimiento se correrá la misma cantidad de días.</small>
       </div>`,
       showCancelButton: true, confirmButtonText: 'Congelar', cancelButtonText: 'Cancelar', focusConfirm: false,
+      // Solo dígitos (2 como máximo) y nunca más de 30: si escribe 45, queda en 30
+      didOpen: () => {
+        const campo = document.getElementById('cong_dias');
+        campo.addEventListener('input', () => {
+          let v = campo.value.replace(/\D/g, '').slice(0, 2);
+          if (v && Number(v) > MAX_DIAS_CONGELAR) v = String(MAX_DIAS_CONGELAR);
+          if (v === '0') v = '';
+          campo.value = v;
+        });
+      },
       preConfirm: () => {
         const datos = {
           desde: document.getElementById('cong_desde').value,
@@ -180,6 +191,7 @@ export default function Membresias({ sesion, ir }) {
           motivo: document.getElementById('cong_motivo').value.trim()
         };
         if (!datos.dias || datos.dias < 1) { Swal.showValidationMessage('Indica cuántos días'); return false; }
+        if (datos.dias > MAX_DIAS_CONGELAR) { Swal.showValidationMessage(`Máximo ${MAX_DIAS_CONGELAR} días`); return false; }
         if (datos.motivo.length < 3) { Swal.showValidationMessage('Indica el motivo'); return false; }
         return datos;
       }
