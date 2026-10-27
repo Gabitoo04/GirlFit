@@ -39,6 +39,7 @@
     try {
       pintar(await api('/api/publico/mi-cuenta/ingresar', { usuario: $('mcUsuario').value, password: $('mcClave').value, recordar: $('mcRecordar').checked }));
       $('mcClave').value = '';
+      barraSesion();
     } catch (err) {
       mensaje('mcMensaje1', err.message);
     } finally { ocupado(boton, false, 'Entrar'); }
@@ -80,6 +81,7 @@
       pintar(await api('/api/publico/mi-cuenta/clave', { usuario: usuarioClave, codigo: $('mcCodigo').value, password: $('mcNueva').value, recordar: $('mcRecordar2').checked }));
       ['mcCodigo', 'mcNueva', 'mcNueva2'].forEach(id => { $(id).value = ''; });
       paso(1);
+      barraSesion();
     } catch (err) {
       mensaje('mcMensaje3', err.message);
     } finally { ocupado(boton, false, 'Guardar y entrar'); }
@@ -93,7 +95,10 @@
     $('mcIngreso').classList.remove('d-none');
     paso(1);
     $('mcFormIngresar').reset();
+    barraSesion();
   });
+  // La barra de arriba muestra el nombre de quien ingresó (script.js)
+  function barraSesion() { if (window.GF && GF.pintarSesion) GF.pintarSesion(); }
 
   // ---------- Panel ----------
   const SITUACION = { 'Vigente': 'ok', 'Por vencer': 'aviso', 'Congelada': 'info', 'Vencida': 'mal' };
@@ -132,7 +137,8 @@
     $('mcRutina').innerHTML = !r
       ? '<p class="mc-vacio">Aún no tienes una rutina asignada. Pídesela a tu entrenadora en el gimnasio.</p>'
       : `<h3>${esc(r.nombre)}</h3>
-        <p class="mc-sub">${esc(r.dias_semana || '')}${r.enfoque ? ' · ' + esc(r.enfoque) : ''} · desde el ${fecha(r.desde)}</p>
+        <p class="mc-sub">${esc(r.dias_semana || '')}${r.enfoque ? ' · ' + esc(r.enfoque) : ''} · desde el ${fecha(r.desde)}${r.vence && !r.vencida ? ` · <strong>vigente hasta el ${fecha(r.vence)}</strong>` : ''}</p>
+        ${r.vencida ? `<p class="mc-aviso-vence"><i class="bi bi-hourglass-bottom"></i> Tu rutina venció el ${fecha(r.vence)}. Pídele a tu entrenadora una nueva para seguir avanzando.</p>` : ''}
         ${r.indicaciones ? `<p class="mc-nota"><i class="bi bi-chat-heart"></i> ${esc(r.indicaciones)}</p>` : ''}
         ${r.dias ? `<div class="mc-dias-rutina">${r.dias.map(dia => `
           <details class="mc-dia"><summary>${esc(dia.dia)}</summary>

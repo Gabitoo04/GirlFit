@@ -343,3 +343,16 @@ a[role="link"]:not([href]){ cursor:pointer; }
   .footer-gf .footer-logo{ display:block; margin:0 auto; }
   .footer-gf .footer-text{ margin-left:auto; margin-right:auto; text-align:center; }
 }
+
+/* Sesión de Mi cuenta en la barra: nombre de quien ingresó */
+.gf-sesion-boton{
+  display:inline-flex; align-items:center; gap:.5rem; border:1px solid var(--border-soft-2); background:#fff;
+  border-radius:30px; padding:.3rem .8rem .3rem .3rem; font-weight:700; color:var(--pink-dark); font-size:.9rem;
+}
+.gf-sesion-boton:hover, .gf-sesion-boton[aria-expanded="true"]{ background:var(--pink-tint); }
+.gf-sesion-avatar{
+  width:30px; height:30px; border-radius:50%; background:var(--pink); color:#fff; display:inline-flex;
+  align-items:center; justify-content:center; font-size:.85rem; flex-shrink:0;
+}
+.gf-sesion-nombre{ max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gf-sesion .dropdown-menu{ border-radius:14px; border-color:var(--border-soft); box-shadow:0 10px 30px rgba(101,12,53,.12); }

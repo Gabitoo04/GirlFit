@@ -58,6 +58,29 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   let equipo = [];
+  // Cada entrenadora puede atender solo a ciertas membresías (t.membresias vacío = todas). Con la sesión abierta
+  // (script.js deja GF.sesion con la membresía vigente de cada cuenta) se marca a quién puede elegir.
+  const cuentasQuePueden = function (t) {
+    const cuentas = (GF.sesion && GF.sesion.cuentas) || [];
+    if (!t.membresias || !t.membresias.length) return cuentas.filter(function (c) { return (c.membresias || []).length; });
+    const ids = t.membresias.map(function (m) { return m.id; });
+    return cuentas.filter(function (c) { return (c.membresias || []).some(function (id) { return ids.indexOf(id) >= 0; }); });
+  };
+  const listaMembresias = function (t) { return t.membresias.map(function (m) { return m.nombre; }).join(', '); };
+  function sello(t) {
+    if (!GF.sesion || !t.membresias) return '';
+    if (cuentasQuePueden(t).length) return '<span class="trainer-sello ok"><i class="bi bi-check-circle-fill"></i> Puedes elegirla</span>'.replace('elegirla', t.genero === 'Masculino' ? 'elegirlo' : 'elegirla');
+    return `<span class="trainer-sello bloqueada"><i class="bi bi-lock-fill"></i> ${t.membresias.length ? 'Con ' + esc(listaMembresias(t)) : 'Necesitas membresía vigente'}</span>`;
+  }
+  function pintarSellos() {
+    entrenadorasGrid.querySelectorAll('[data-entrenadora]').forEach(function (b) {
+      const t = equipo[Number(b.dataset.entrenadora)];
+      const lugar = b.querySelector('.trainer-sello-lugar');
+      if (t && lugar) lugar.innerHTML = sello(t);
+    });
+  }
+  document.addEventListener('gf:sesion', function () { pintarSellos(); if (elegida) pintarBotonElegir(elegida); });
+
   function cargarEntrenadoras() {
     fetch('/api/publico/entrenadoras').then(function (r) { return r.json(); }).then(function (lista) {
       if (!Array.isArray(lista) || !lista.length) { entrenadorasGrid.innerHTML = '<p class="text-center text-muted">Pronto presentaremos a nuestro equipo.</p>'; return; }
@@ -72,6 +95,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="trainer-photo${t.foto ? '' : ' sin-foto'}">${t.foto ? `<img src="${esc(t.foto)}" alt="${esc(t.nombre)}">` : '<i class="bi bi-person-fill"></i>'}</div>
             <h5>${esc(t.nombre)}</h5>
             <div class="trainer-role">${t.genero === 'Masculino' ? 'Entrenador' : 'Entrenadora'} · ${esc(t.especialidad)}</div>
+            <div class="trainer-sello-lugar">${sello(t)}</div>
             <span class="trainer-ver">Ver más <i class="bi bi-arrow-right"></i></span>
           </button>
         </div>`;
@@ -136,13 +160,24 @@ document.addEventListener('DOMContentLoaded', function () {
     return d;
   }
   function pintarBotonElegir(t) {
-    caja.innerHTML = `<button type="button" class="btn-inscribete" data-elegir><i class="bi bi-person-hearts"></i> Quiero entrenar con ${ella(t)}</button>`;
+    const restringida = t.membresias && t.membresias.length;
+    // Con sesión y sin una membresía que le permita elegirla: se le dice con cuál sí
+    if (GF.sesion && !cuentasQuePueden(t).length) {
+      caja.innerHTML = `<p class="entrenadora-elegir-nota"><i class="bi bi-lock-fill"></i> ${restringida
+        ? `${esc(t.nombre)} entrena a socias con: <strong>${esc(listaMembresias(t))}</strong>. Mejora tu membresía para elegir${t.genero === 'Masculino' ? 'lo' : 'la'} o elige a otra persona del equipo.`
+        : 'Para elegir con quién entrenar necesitas una membresía vigente.'}</p>
+        <a class="btn-inscribete" href="membresias.html"><i class="bi bi-gem"></i> Ver membresías</a>`;
+      return;
+    }
+    caja.innerHTML = (restringida && !GF.sesion ? `<p class="entrenadora-elegir-nota"><i class="bi bi-gem"></i> Disponible con: ${esc(listaMembresias(t))}</p>` : '') +
+      `<button type="button" class="btn-inscribete" data-elegir><i class="bi bi-person-hearts"></i> Quiero entrenar con ${ella(t)}</button>`;
   }
   async function mostrarFormulario(t) {
     caja.innerHTML = '<p class="entrenadora-elegir-nota">Cargando…</p>';
     let cuenta, opciones;
     try {
-      [cuenta, opciones] = await Promise.all([pedir('/api/publico/mi-cuenta'), pedir('/api/publico/mi-cuenta/entrenadora/opciones')]);
+      [cuenta, opciones] = await Promise.all([pedir('/api/publico/mi-cuenta/sesion'), pedir('/api/publico/mi-cuenta/entrenadora/opciones')]);
+      GF.sesion = cuenta;
     } catch (err) {
       caja.innerHTML = err.status === 401
         ? `<p class="entrenadora-elegir-nota">Para elegir a tu ${t.genero === 'Masculino' ? 'entrenador' : 'entrenadora'}, ingresa a Mi cuenta. Si aún no eres socia, primero elige tu membresía.</p>
@@ -153,7 +188,8 @@ document.addEventListener('DOMContentLoaded', function () {
         : `<p class="entrenadora-elegir-nota error">${esc(err.message)}</p>`;
       return;
     }
-    const cuentas = cuenta.cuentas || [];
+    const cuentas = cuentasQuePueden(t);
+    if (!cuentas.length) { pintarBotonElegir(t); return; }
     caja.innerHTML = `
       <form class="entrenadora-form" novalidate>
         ${cuentas.length > 1 ? `<label>¿Para quién es?</label><select name="cliente_id">${cuentas.map(function (c) { return `<option value="${c.id}">${esc(c.nombre)}</option>`; }).join('')}</select>` : ''}
@@ -166,7 +202,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <p class="entrenadora-elegir-nota error" data-error></p>
         <button type="submit" class="btn-inscribete"><i class="bi bi-send"></i> Enviar solicitud</button>
       </form>`;
-    caja.dataset.cliente = cuenta.id;
+    caja.dataset.cliente = cuentas[0].id;
   }
   caja.addEventListener('click', function (e) {
     if (e.target.closest('[data-elegir]') && elegida) mostrarFormulario(elegida);

@@ -34,6 +34,10 @@ export default function Rutina({ datos }) {
         <Text style={estilos.nombre}>{r.nombre}</Text>
         <Text style={estilos.gris}>Desde el {fecha(r.desde)}{r.dias_semana ? ` · ${r.dias_semana} días por semana` : ''}</Text>
         {r.enfoque ? <Text style={[estilos.gris, { marginTop: 4 }]}>Enfoque: {r.enfoque}</Text> : null}
+        {r.vence && !r.vencida ? <Text style={[estilos.gris, { marginTop: 4 }]}>Vigente hasta el {fecha(r.vence)}</Text> : null}
+        {r.vencida ? (
+          <Text style={estilos.vencida}>Tu rutina venció el {fecha(r.vence)}. Pídele a tu entrenadora una nueva para seguir avanzando.</Text>
+        ) : null}
         {r.indicaciones ? <Text style={estilos.indicaciones}>{r.indicaciones}</Text> : null}
       </Tarjeta>
 
@@ -93,6 +97,7 @@ export default function Rutina({ datos }) {
 const estilos = StyleSheet.create({
   nombre: { fontSize: 20, fontWeight: '800', color: colores.texto },
   gris: { color: colores.gris, fontSize: 14 },
+  vencida: { marginTop: 10, backgroundColor: colores.ambarSuave, color: colores.ambar, padding: 10, borderRadius: 10, fontSize: 14, fontWeight: '600' },
   indicaciones: { marginTop: 10, backgroundColor: colores.rosaSuave, color: colores.rosaOscuro, padding: 10, borderRadius: 10, fontSize: 14 },
   cabeceraDia: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   dia: { fontSize: 18, fontWeight: '800', color: colores.rosaOscuro },

@@ -67,3 +67,7 @@
 .entrenadora-elegir-ok{ display:flex; gap:.75rem; align-items:flex-start; background:#e3f6ec; color:#1f7a4d; border-radius:14px; padding:.8rem 1rem; }
 .entrenadora-elegir-ok i{ font-size:1.5rem; }
 .entrenadora-elegir-ok p{ margin:.2rem 0 0; color:#1f5a3c; font-size:.9rem; }
+/* Con la sesión abierta: a quién puede elegir según su membresía */
+.trainer-sello{ display:inline-flex; align-items:center; gap:.3rem; margin-top:.45rem; font-size:.75rem; font-weight:700; border-radius:20px; padding:.15rem .6rem; }
+.trainer-sello.ok{ background:#e3f6ec; color:#1f7a4d; }
+.trainer-sello.bloqueada{ background:#f1eef0; color:var(--gray); }

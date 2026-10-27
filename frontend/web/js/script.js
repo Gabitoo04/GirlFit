@@ -88,6 +88,60 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // Al cambiar de sección sin recargar: contacto del pie, aforo y descarga de la app de la nueva página
   GF.pintarComunes = function () { cargarContacto(); cargarAforo(); pintarDescargaApp(); };
+
+  // ---------- Sesión de Mi cuenta en la barra: nombre de quien ingresó, con "Mi cuenta" y "Cerrar sesión" ----------
+  // Así se nota en cualquier página que la sesión sigue abierta (por ejemplo, en una computadora compartida).
+  GF.sesion = null;
+  function pintarSesion() {
+    const lado = document.querySelector('.navbar-gf .btn-inscribete');
+    const zona = lado && lado.parentElement;
+    if (!zona) return Promise.resolve(null);
+    return fetch('/api/publico/mi-cuenta/sesion', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (s) {
+        GF.sesion = s;
+        let chip = zona.querySelector('.gf-sesion');
+        if (!s || !s.id) {
+          if (chip) chip.remove();
+          lado.classList.remove('d-none');
+          document.dispatchEvent(new CustomEvent('gf:sesion', { detail: null }));
+          return null;
+        }
+        const nombre = String(s.nombre || '').trim().split(/\s+/)[0] || 'Mi cuenta';
+        const varias = s.cuentas && s.cuentas.length > 1;
+        if (!chip) {
+          chip = document.createElement('div');
+          chip.className = 'dropdown gf-sesion';
+          zona.insertBefore(chip, lado);
+        }
+        chip.innerHTML = `
+          <button type="button" class="gf-sesion-boton dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Sesión abierta en este dispositivo">
+            <span class="gf-sesion-avatar">${GF.esc(nombre.charAt(0).toUpperCase())}</span>
+            <span class="gf-sesion-nombre">${GF.esc(nombre)}</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><span class="dropdown-item-text small text-muted">Sesión abierta${varias ? ' · ' + s.cuentas.length + ' cuentas' : ''}</span></li>
+            <li><a class="dropdown-item" href="mi-cuenta.html"><i class="bi bi-person-circle me-2"></i>Mi cuenta</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><button type="button" class="dropdown-item text-danger" data-gf-salir><i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión</button></li>
+          </ul>`;
+        lado.classList.add('d-none'); // ya es socia: en su lugar se ve su nombre
+        document.dispatchEvent(new CustomEvent('gf:sesion', { detail: s }));
+        return s;
+      });
+  }
+  GF.pintarSesion = pintarSesion;
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('[data-gf-salir]')) return;
+    fetch('/api/publico/mi-cuenta/salir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .catch(function () { /* igual se repinta */ })
+      .then(function () {
+        if (/mi-cuenta\.html$/.test(location.pathname)) location.reload();
+        else pintarSesion();
+      });
+  });
+  pintarSesion();
   // Logo activo (Gestión de Tienda → Logos): se cambia en todas las páginas abiertas, también el ícono de la pestaña
   function cambiarLogo() {
     const v = '?v=' + Date.now();

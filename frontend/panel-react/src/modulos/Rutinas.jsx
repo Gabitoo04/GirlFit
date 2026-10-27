@@ -19,6 +19,21 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import './Rutinas.css';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 
+// "2026-11-01" + 30 -> "2026-12-01" (fecha local, sin corrimientos por zona horaria)
+function sumarDiasTexto(texto, dias) {
+  const [a, m, d] = String(texto || '').split('-').map(Number);
+  if (!a || !m || !d) return '';
+  return hoyTexto(new Date(a, m - 1, d + (dias || 0)));
+}
+
+// Fecha límite de una rutina activa: verde vigente, ámbar si vence en 3 días o menos, rojo si ya venció
+function EstadoVence({ vence }) {
+  if (!vence) return <Estado tipo="ok">Activa</Estado>;
+  const faltan = Math.round((new Date(vence + 'T00:00:00') - new Date(hoyTexto() + 'T00:00:00')) / 86400000);
+  if (faltan < 0) return <Estado tipo="error">Venció el {fecha(vence)}</Estado>;
+  return <Estado tipo={faltan <= 3 ? 'aviso' : 'ok'}>{faltan === 0 ? 'Vence hoy' : `Hasta el ${fecha(vence)}`}</Estado>;
+}
+
 const DIAS_SEMANA = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 7: 'Domingo' };
 const DIAS = [['dLun', 'Lunes'], ['dMar', 'Martes'], ['dMie', 'Miércoles'], ['dJue', 'Jueves'], ['dVie', 'Viernes'], ['dSab', 'Sábado'], ['dDom', 'Domingo']];
 const MUSCULOS = [['mPec', 'Pecho'], ['mEsp', 'Espalda'], ['mPie', 'Pierna'], ['mGlu', 'Glúteo'], ['mBic', 'Bíceps'], ['mTri', 'Tríceps'], ['mHom', 'Hombro'], ['mAbd', 'Abdomen']];
@@ -297,7 +312,7 @@ export default function Rutinas({ sesion, ir }) {
 
   // ----- Asignar a una clienta -----
   function abrirAsignar(r) {
-    setAsignar({ rutina: r, buscar: '', resultados: null, elegida: null, desde: hoyTexto(), obs: '', guardando: false });
+    setAsignar({ rutina: r, buscar: '', resultados: null, elegida: null, desde: hoyTexto(), dias: '30', obs: '', guardando: false });
   }
   const ponerAsig = (campo) => (valor) => setAsignar(a => ({ ...a, [campo]: valor }));
 
@@ -323,7 +338,7 @@ export default function Rutinas({ sesion, ir }) {
     if (!asignar.elegida) return Swal.fire('Elige una clienta', 'Busca por nombre o DNI y selecciónala de la lista.', 'info');
     setAsignar(a => ({ ...a, guardando: true }));
     try {
-      const d = await api('/api/rutinas/asignaciones', { metodo: 'POST', cuerpo: { rutina_id: asignar.rutina.id, cliente_id: asignar.elegida.id, desde: asignar.desde, observaciones: asignar.obs } });
+      const d = await api('/api/rutinas/asignaciones', { metodo: 'POST', cuerpo: { rutina_id: asignar.rutina.id, cliente_id: asignar.elegida.id, desde: asignar.desde, dias: asignar.dias, observaciones: asignar.obs } });
       setAsignar(null);
       toast(`Rutina asignada a ${d.cliente}`);
       cargar();
@@ -555,10 +570,15 @@ export default function Rutinas({ sesion, ir }) {
                 </div>
               ) : null}
               <div className="row g-2 mt-2">
-                <div className="col-5"><label className="form-label fw-bold" htmlFor="asig_desde">Desde</label><input type="date" className="form-control" id="asig_desde" required value={asignar.desde} onChange={(e) => ponerAsig('desde')(e.target.value)} /></div>
-                <div className="col-7"><label className="form-label fw-bold" htmlFor="asig_obs">Indicaciones (opcional)</label><input className="form-control" id="asig_obs" maxLength={255} placeholder="Ej.: 3 series de 12, descanso 60 s" value={asignar.obs} onChange={(e) => ponerAsig('obs')(e.target.value)} /></div>
+                <div className="col-6"><label className="form-label fw-bold" htmlFor="asig_desde">Desde</label><input type="date" className="form-control" id="asig_desde" required value={asignar.desde} onChange={(e) => ponerAsig('desde')(e.target.value)} /></div>
+                <div className="col-6"><label className="form-label fw-bold" htmlFor="asig_dias">Duración</label>
+                  <select className="form-select" id="asig_dias" value={asignar.dias} onChange={(e) => ponerAsig('dias')(e.target.value)}>
+                    <option value="14">2 semanas</option><option value="30">1 mes</option><option value="60">2 meses</option><option value="90">3 meses</option>
+                  </select></div>
+                <div className="col-12"><label className="form-label fw-bold" htmlFor="asig_obs">Indicaciones (opcional)</label><input className="form-control" id="asig_obs" maxLength={255} placeholder="Ej.: 3 series de 12, descanso 60 s" value={asignar.obs} onChange={(e) => ponerAsig('obs')(e.target.value)} /></div>
               </div>
-              <small className="text-muted d-block mt-2">Si la clienta ya tenía otra rutina, esa pasa a su historial. Si tiene correo, le enviamos la rutina.</small>
+              <div className="small mt-2"><i className="fas fa-hourglass-half me-1 text-muted"></i>Vigente hasta el <b>{fecha(sumarDiasTexto(asignar.desde, Number(asignar.dias)))}</b>. Al vencer, ella lo verá en Mi cuenta y te llegará el aviso "Rutinas por renovar".</div>
+              <small className="text-muted d-block mt-1">Si la clienta ya tenía otra rutina, esa pasa a su historial. Si tiene correo, le enviamos la rutina.</small>
             </Modal.Body>
             <Modal.Footer>
               <button type="button" className="btn btn-secondary" onClick={() => setAsignar(null)}>Cancelar</button>
@@ -580,13 +600,13 @@ export default function Rutinas({ sesion, ir }) {
                     : (
                       <>
                       <table className="table table-sm align-middle mb-0">
-                        <thead><tr><th>Clienta</th><th>Desde</th><th>Hasta</th><th>Indicaciones</th><th>Asignó</th><th></th></tr></thead>
+                        <thead><tr><th>Clienta</th><th>Desde</th><th>Hasta / vence</th><th>Indicaciones</th><th>Asignó</th><th></th></tr></thead>
                         <tbody>
                           {pagClientas.filas.map(a => (
                             <tr key={a.id} className={a.estado === 'Activa' ? '' : 'text-muted'}>
                               <td><NombrePersona nombre={a.cliente} /><div className="small text-muted">DNI {a.documento || '-'}</div></td>
                               <td className="small">{fecha(a.desde)}</td>
-                              <td className="small">{a.hasta ? fecha(a.hasta) : <Estado tipo="ok">Activa</Estado>}</td>
+                              <td className="small">{a.estado !== 'Activa' ? fecha(a.hasta) : <EstadoVence vence={a.vence} />}</td>
                               <td className="small">{a.observaciones || '-'}</td>
                               <td className="small">{a.asignado_por || '-'}</td>
                               <td>{a.estado === 'Activa' ? <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => terminarAsignacion(a)}>Terminar</button> : null}</td>

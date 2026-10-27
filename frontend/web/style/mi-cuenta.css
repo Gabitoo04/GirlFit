@@ -143,3 +143,4 @@
 .mc-entrenadora-acciones{ margin-top:.8rem; }
 a.mc-clase-btn{ display:inline-block; text-decoration:none; }
 a.mc-clase-btn:hover{ color:#fff; opacity:.92; }
+.mc-aviso-vence{ background:#fff4d6; color:#8a6100; border-radius:12px; padding:.55rem .9rem; font-size:.9rem; margin:.5rem 0; }
