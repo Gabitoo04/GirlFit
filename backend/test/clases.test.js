@@ -183,3 +183,23 @@ describe('Clases: hora de fin y cruces de horario', () => {
     assert.equal(r.status, 409);
   });
 });
+
+describe('Clases en curso', () => {
+  it('quien reservó la sigue viendo mientras dura (en curso); las demás ya no pueden reservarla', async (t) => {
+    const d = new Date();
+    if (d.getHours() < 1 || d.getHours() >= 22) return t.skip('cerca de la medianoche');
+    const hoy = fechaLocal();
+    const inicio = new Date(d.getTime() - 10 * 60000);
+    const hora = `${String(inicio.getHours()).padStart(2, '0')}:${String(inicio.getMinutes()).padStart(2, '0')}`;
+    const cl = await clase(5, { dia_semana: diaDe(hoy), hora_inicio: hora, duracion_min: 60 });
+    const s = await socia(), otra = await socia();
+    await ctx.pool.query("INSERT INTO reservas_clases (clase_id, cliente_id, fecha, estado) VALUES (?, ?, ?, 'Reservada')", [cl.id, s.id, hoy]);
+
+    const mia = (await s.web.get('/api/publico/mi-cuenta/clases')).datos.find(x => x.clase_id === cl.id && x.fecha === hoy);
+    assert.ok(mia, 'la sigue viendo aunque ya empezó');
+    assert.equal(mia.en_curso, true);
+    assert.equal(mia.mi_reserva.estado, 'Reservada');
+    assert.ok(!(await otra.web.get('/api/publico/mi-cuenta/clases')).datos.some(x => x.clase_id === cl.id && x.fecha === hoy), 'quien no reservó ya no la ve');
+    assert.equal((await reservar(otra, cl, hoy)).status, 400, 'ya empezó');
+  });
+});

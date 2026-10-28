@@ -148,12 +148,17 @@ async function sesiones({ dias = DIAS_RESERVA, clienteId = null, desde = null } 
     const dia = diaSemana(fecha);
     // Semanales de ese día de la semana y las de un solo día con esa fecha
     for (const c of clases.filter(x => (x.fecha_unica ? x.fecha_unica === fecha : x.dia_semana === dia))) {
-      if (`${fecha} ${c.hora}:00` <= momento) continue; // ya empezó
+      // Se muestra hasta que TERMINA: quien reservó y llega tarde sigue viendo su clase y cuánto falta
+      const fin = horaFin(c.hora, c.duracion_min);
+      const termina = `${aMinutos(c.hora) + Number(c.duracion_min) >= 1440 ? sumarDias(fecha, 1) : fecha} ${fin}:00`;
+      if (termina <= momento) continue; // ya terminó
+      const enCurso = `${fecha} ${c.hora}:00` <= momento;
       const n = conteos.find(x => x.clase_id === c.id && x.fecha === fecha) || { reservadas: 0, espera: 0 };
       const mia = mias.find(x => x.clase_id === c.id && x.fecha === fecha);
+      if (enCurso && clienteId && !(mia && mia.estado === 'Reservada')) continue; // empezada: ya no se puede reservar
       lista.push({
         clase_id: c.id, nombre: c.nombre, descripcion: c.descripcion, entrenadora: c.entrenadora, sede: c.sede,
-        fecha, dia: DIAS[dia], hora: c.hora, hora_fin: horaFin(c.hora, c.duracion_min), duracion_min: c.duracion_min, cupos: c.cupos, unica: !!c.fecha_unica,
+        fecha, dia: DIAS[dia], hora: c.hora, hora_fin: fin, duracion_min: c.duracion_min, cupos: c.cupos, unica: !!c.fecha_unica, en_curso: enCurso,
         reservadas: Number(n.reservadas), en_espera: Number(n.espera), disponibles: Math.max(0, c.cupos - Number(n.reservadas)),
         ...(clienteId ? { mi_reserva: mia ? { id: mia.id, estado: mia.estado, puesto: mia.estado === 'En espera' ? Number(mia.puesto) : null } : null } : {})
       });

@@ -279,30 +279,76 @@
 
   // ---------- Clases de la semana: reservar, cancelar o esperar cupo ----------
   const fechaClase = (f) => { const [a, m, d] = f.split('-').map(Number); const t = new Date(a, m - 1, d).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1); };
-  async function cargarClases() {
-    const caja = $('mcClases');
-    try {
-      const lista = await api('/api/publico/mi-cuenta/clases' + (actual ? '?cliente=' + encodeURIComponent(actual) : ''));
-      if (!lista.length) { caja.innerHTML = '<p class="mc-vacio">Esta semana no hay clases programadas.</p>'; return; }
-      const porDia = {};
-      lista.forEach(s => { (porDia[s.fecha] = porDia[s.fecha] || []).push(s); });
-      caja.innerHTML = Object.entries(porDia).map(([fecha, sesiones]) => `
-        <div class="mc-clase-dia">${esc(fechaClase(fecha))}</div>
-        ${sesiones.map(s => {
-          const r = s.mi_reserva;
-          const boton = r
-            ? `<button type="button" class="mc-clase-btn cancelar" data-cancelar="${r.id}">${r.estado === 'Reservada' ? 'Cancelar' : 'Salir de la espera'}</button>`
-            : `<button type="button" class="mc-clase-btn" data-reservar="${s.clase_id}" data-fecha="${s.fecha}">${s.disponibles > 0 ? 'Reservar' : 'Unirme a la espera'}</button>`;
-          const estado = r ? (r.estado === 'Reservada' ? '<span class="mc-etiqueta ok">Reservada</span>' : `<span class="mc-etiqueta aviso">En espera · puesto ${r.puesto}</span>`)
-            : `<span class="mc-sub">${s.disponibles > 0 ? `${s.disponibles} cupo${s.disponibles === 1 ? '' : 's'} libre${s.disponibles === 1 ? '' : 's'}` : `Llena${s.en_espera ? ` · ${s.en_espera} en espera` : ''}`}</span>`;
-          return `<div class="mc-clase">
-            <div class="mc-clase-hora">${esc(s.hora)}</div>
-            <div class="mc-clase-info"><strong>${esc(s.nombre)}${s.unica ? ' <span class="mc-etiqueta aviso">Clase especial</span>' : ''}</strong><span class="mc-sub">${s.duracion_min} min${s.entrenadora ? ' · ' + esc(s.entrenadora) : ''}${s.sede ? ' · ' + esc(s.sede) : ''}</span>${estado}</div>
-            ${boton}
-          </div>`;
-        }).join('')}`).join('');
-    } catch (err) { caja.innerHTML = `<p class="mc-vacio">${esc(err.message)}</p>`; }
+  // Minutos que faltan para empezar (negativo = ya empezó) y minutos que van de la clase
+  const fechaHora = (fecha, hora) => { const [a, m, d] = fecha.split('-').map(Number); const [hh, mm] = hora.split(':').map(Number); return new Date(a, m - 1, d, hh, mm); };
+  const textoMin = (n) => (n >= 60 ? `${Math.floor(n / 60)} h${n % 60 ? ' ' + (n % 60) + ' min' : ''}` : `${n} min`);
+  const horaBonita = (h) => { const [hh, mm] = h.split(':').map(Number); return `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'a. m.' : 'p. m.'}`; };
+
+  // Tiempo de una clase reservada: cuánto falta para que empiece o, si ya empezó, cuánto lleva (con barra)
+  function tiempoReserva(s) {
+    const inicio = fechaHora(s.fecha, s.hora);
+    const ahora = new Date();
+    const faltan = Math.ceil((inicio - ahora) / 60000);
+    if (faltan > 0) {
+      const pronto = faltan <= 60;
+      const pct = pronto ? Math.round((60 - faltan) / 60 * 100) : 0;
+      return `<div class="mc-tiempo${pronto ? ' pronto' : ''}">
+        <div class="mc-tiempo-texto"><i class="bi bi-alarm"></i> ${faltan <= 1 ? 'Empieza en 1 minuto' : faltan < 24 * 60 ? `Empieza en ${textoMin(faltan)}` : `Empieza el ${esc(fechaClase(s.fecha).toLowerCase())}`} · a las ${horaBonita(s.hora)}</div>
+        ${pronto ? `<div class="mc-barra-tiempo" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>` : ''}
+      </div>`;
+    }
+    const van = Math.min(s.duracion_min, Math.floor((ahora - inicio) / 60000));
+    const pct = Math.round(van / s.duracion_min * 100);
+    return `<div class="mc-tiempo en-curso">
+      <div class="mc-tiempo-texto"><i class="bi bi-play-circle-fill"></i> <strong>En curso:</strong> van ${textoMin(van)} de ${textoMin(s.duracion_min)} · termina a las ${horaBonita(s.hora_fin)}</div>
+      <div class="mc-barra-tiempo" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+      <div class="mc-sub">Aún puedes unirte: quedan ${textoMin(s.duracion_min - van)}.</div>
+    </div>`;
   }
+
+  let ultimasClases = [];
+  function pintarClases() {
+    const caja = $('mcClases');
+    const lista = ultimasClases;
+    if (!lista.length) { caja.innerHTML = '<p class="mc-vacio">No hay clases programadas en los próximos 30 días.</p>'; return; }
+    // Arriba, sus reservas con el tiempo; abajo, todas las clases por día para reservar
+    const mias = lista.filter(s => s.mi_reserva && s.mi_reserva.estado === 'Reservada');
+    const reservas = mias.length ? `<div class="mc-mis-reservas"><div class="mc-clase-dia"><i class="bi bi-bookmark-heart-fill"></i> Tus reservas</div>
+      ${mias.map(s => `<div class="mc-reserva${s.en_curso ? ' en-curso' : ''}">
+        <div class="mc-reserva-cab"><strong>${esc(s.nombre)}</strong><span class="mc-sub">${esc(fechaClase(s.fecha))} · ${esc(s.hora)} a ${esc(s.hora_fin)}${s.sede ? ' · ' + esc(s.sede) : ''}</span></div>
+        ${tiempoReserva(s)}
+      </div>`).join('')}</div>` : '';
+    const libres = lista.filter(s => !s.en_curso);
+    const porDia = {};
+    libres.forEach(s => { (porDia[s.fecha] = porDia[s.fecha] || []).push(s); });
+    caja.innerHTML = reservas + Object.entries(porDia).map(([fecha, sesiones]) => `
+      <div class="mc-clase-dia">${esc(fechaClase(fecha))}</div>
+      ${sesiones.map(s => {
+        const r = s.mi_reserva;
+        const boton = r
+          ? `<button type="button" class="mc-clase-btn cancelar" data-cancelar="${r.id}">${r.estado === 'Reservada' ? 'Cancelar' : 'Salir de la espera'}</button>`
+          : `<button type="button" class="mc-clase-btn" data-reservar="${s.clase_id}" data-fecha="${s.fecha}">${s.disponibles > 0 ? 'Reservar' : 'Unirme a la espera'}</button>`;
+        const estado = r ? (r.estado === 'Reservada' ? '<span class="mc-etiqueta ok">Reservada</span>' : `<span class="mc-etiqueta aviso">En espera · puesto ${r.puesto}</span>`)
+          : `<span class="mc-sub">${s.disponibles > 0 ? `${s.disponibles} cupo${s.disponibles === 1 ? '' : 's'} libre${s.disponibles === 1 ? '' : 's'}` : `Llena${s.en_espera ? ` · ${s.en_espera} en espera` : ''}`}</span>`;
+        return `<div class="mc-clase">
+          <div class="mc-clase-hora">${esc(s.hora)}<small>a ${esc(s.hora_fin)}</small></div>
+          <div class="mc-clase-info"><strong>${esc(s.nombre)}${s.unica ? ' <span class="mc-etiqueta aviso">Clase especial</span>' : ''}</strong><span class="mc-sub">${s.duracion_min} min${s.entrenadora ? ' · ' + esc(s.entrenadora) : ''}${s.sede ? ' · ' + esc(s.sede) : ''}</span>${estado}</div>
+          ${boton}
+        </div>`;
+      }).join('')}`).join('');
+  }
+  async function cargarClases() {
+    try {
+      ultimasClases = await api('/api/publico/mi-cuenta/clases' + (actual ? '?cliente=' + encodeURIComponent(actual) : ''));
+      pintarClases();
+    } catch (err) { $('mcClases').innerHTML = `<p class="mc-vacio">${esc(err.message)}</p>`; }
+  }
+  // El tiempo de sus reservas avanza solo (cada 30 s); cuando una clase termina se vuelve a pedir la lista
+  setInterval(() => {
+    if ($('mcPanel').classList.contains('d-none') || !ultimasClases.length) return;
+    const termino = ultimasClases.some(s => s.mi_reserva && fechaHora(s.fecha, s.hora).getTime() + s.duracion_min * 60000 <= Date.now());
+    if (termino) cargarClases(); else if (ultimasClases.some(s => s.mi_reserva)) pintarClases();
+  }, 30000);
   $('mcClases').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-reservar], [data-cancelar]');
     if (!b) return;
