@@ -22,8 +22,8 @@ const DURACIONES = [
   { valor: '15', texto: '15 Días (Quincena)' }, { valor: '30', texto: '1 Mes' }, { valor: '60', texto: '2 Meses' },
   { valor: '90', texto: '3 Meses' }, { valor: '180', texto: '6 Meses' }, { valor: '365', texto: '1 Año' }
 ];
-const MAX_DIAS_CONGELAR = 30; // días calendario, el mismo límite que congelamientoService
-const PLAN_VACIO = { id: '', nombre: '', precio: '', precio_oferta: '', oferta_hasta: '', meses: '30', estado: 'Activo', beneficios: '' };
+const MAX_DIAS_CONGELAR = 30; // tope general en días calendario; cada membresía tiene el suyo (dias_congelamiento)
+const PLAN_VACIO = { id: '', nombre: '', precio: '', precio_oferta: '', oferta_hasta: '', meses: '30', dias_congelamiento: '0', estado: 'Activo', beneficios: '' };
 
 // Las fechas de la BD llegan como 'AAAA-MM-DD': no usar new Date(texto) (se toma en UTC y en Perú sale un día antes)
 function diasHasta(texto) {
@@ -138,7 +138,7 @@ export default function Membresias({ sesion, ir }) {
     setGestor(false);
     setPlan({
       id: p.id, nombre: p.nombre, precio: String(p.precio ?? ''), precio_oferta: String(p.precio_oferta || ''),
-      oferta_hasta: p.oferta_hasta || '', meses: String(cercana), estado: p.estado || 'Activo', beneficios: p.beneficios || ''
+      oferta_hasta: p.oferta_hasta || '', meses: String(cercana), dias_congelamiento: String(p.dias_congelamiento ?? 0), estado: p.estado || 'Activo', beneficios: p.beneficios || ''
     });
   };
   const volverGestor = () => { setPlan(null); setGestor(true); };
@@ -146,10 +146,10 @@ export default function Membresias({ sesion, ir }) {
 
   async function guardarPlan(ev) {
     ev.preventDefault();
-    const { id, nombre, precio, precio_oferta, oferta_hasta, meses, beneficios, estado } = plan;
+    const { id, nombre, precio, precio_oferta, oferta_hasta, meses, dias_congelamiento, beneficios, estado } = plan;
     const cuerpo = {
       nombre, precio, precio_oferta: precio_oferta || null, oferta_hasta: oferta_hasta || null,
-      duracion_dias: parseInt(meses, 10) || 30, beneficios, estado
+      duracion_dias: parseInt(meses, 10) || 30, dias_congelamiento: Math.min(MAX_DIAS_CONGELAR, parseInt(dias_congelamiento, 10) || 0), beneficios, estado
     };
     try {
       await api(id ? `/api/catalogo/${id}` : '/api/catalogo', { metodo: id ? 'PUT' : 'POST', cuerpo });
@@ -161,14 +161,16 @@ export default function Membresias({ sesion, ir }) {
 
   // ---------- Congelamiento (máximo 30 días calendario, igual que el servidor) ----------
   async function congelar(m) {
+    const cupo = m.congelar || { maximo: MAX_DIAS_CONGELAR, usados: 0, quedan: MAX_DIAS_CONGELAR };
+    const tope = Math.min(MAX_DIAS_CONGELAR, cupo.quedan);
     const r = await Swal.fire({
       title: 'Congelar membresía',
       html: `<p class="mb-2"><strong>${escaparHTML(nombreDe(m))}</strong> · ${escaparHTML(m.tipo)}<br><small class="text-muted">Vence el ${fechaCorta(m.fecha_vencimiento)}</small></p>
       <div class="text-start">
         <label class="form-label small fw-bold mb-1">Desde</label>
         <input type="date" id="cong_desde" class="form-control mb-2" value="${hoyTexto()}" min="${hoyTexto()}" max="${escaparHTML(String(m.fecha_vencimiento).slice(0, 10))}">
-        <label class="form-label small fw-bold mb-1">Días a congelar <span class="fw-normal text-muted">(máximo ${MAX_DIAS_CONGELAR} días calendario)</span></label>
-        <input type="text" id="cong_dias" class="form-control mb-2" inputmode="numeric" maxlength="2" autocomplete="off" value="7">
+        <label class="form-label small fw-bold mb-1">Días a congelar <span class="fw-normal text-muted">(le quedan ${tope} de ${cupo.maximo} días calendario)</span></label>
+        <input type="text" id="cong_dias" class="form-control mb-2" inputmode="numeric" maxlength="2" autocomplete="off" value="${Math.min(7, tope)}">
         <label class="form-label small fw-bold mb-1">Motivo</label>
         <input type="text" id="cong_motivo" class="form-control" placeholder="Ej.: viaje, lesión...">
         <small class="text-muted d-block mt-2">Durante esos días no podrá ingresar, y el vencimiento se correrá la misma cantidad de días.</small>
@@ -179,7 +181,7 @@ export default function Membresias({ sesion, ir }) {
         const campo = document.getElementById('cong_dias');
         campo.addEventListener('input', () => {
           let v = campo.value.replace(/\D/g, '').slice(0, 2);
-          if (v && Number(v) > MAX_DIAS_CONGELAR) v = String(MAX_DIAS_CONGELAR);
+          if (v && Number(v) > tope) v = String(tope);
           if (v === '0') v = '';
           campo.value = v;
         });
@@ -191,7 +193,7 @@ export default function Membresias({ sesion, ir }) {
           motivo: document.getElementById('cong_motivo').value.trim()
         };
         if (!datos.dias || datos.dias < 1) { Swal.showValidationMessage('Indica cuántos días'); return false; }
-        if (datos.dias > MAX_DIAS_CONGELAR) { Swal.showValidationMessage(`Máximo ${MAX_DIAS_CONGELAR} días`); return false; }
+        if (datos.dias > tope) { Swal.showValidationMessage(`Le quedan ${tope} días`); return false; }
         if (datos.motivo.length < 3) { Swal.showValidationMessage('Indica el motivo'); return false; }
         return datos;
       }
@@ -290,7 +292,7 @@ export default function Membresias({ sesion, ir }) {
       congelada: <Estado tipo="neutro" icono="fa-snowflake">Congelada</Estado>,
       anulada: <Estado tipo="error">Anulada</Estado>
     }[sit];
-    const puedeCongelar = m.estado === 'Activa' && dias >= 0 && !g;
+    const puedeCongelar = m.estado === 'Activa' && dias >= 0 && !g && (!m.congelar || m.congelar.quedan > 0); // según su membresía
     const correo = (m.Cliente ? m.Cliente.correo : m.cliente_correo) || '';
     const mensaje = `Hola ${primerNombre(nombreDe(m))}, te saludamos de GIRL FIT. Tu membresía ${sit === 'vencida' ? 'venció' : 'vence'} el ${vence}. ¿Te ayudamos a renovarla para que sigas entrenando?`;
     const wa = (sit === 'porvencer' || sit === 'vencida') ? enlaceWhatsApp(telefonoDe(m), mensaje) : null;
@@ -420,6 +422,9 @@ export default function Membresias({ sesion, ir }) {
               <Campo id="plan_nombre" etiqueta="Nombre de la membresía *" valor={plan.nombre} alCambiar={ponerP('nombre')} obligatorio placeholder="Ej.: Mensual" clase="mb-3" />
               <CampoNumero id="plan_precio" etiqueta="Precio (S/.) *" valor={plan.precio} alCambiar={ponerP('precio')} decimales={2} min={0} obligatorio placeholder="Ej.: 120.00" clase="mb-3" />
               <Selector id="plan_meses" etiqueta="Duración *" valor={plan.meses} alCambiar={ponerP('meses')} opciones={DURACIONES} required clase="mb-3" />
+              <CampoNumero id="plan_congelar" etiqueta={`Días que se puede congelar (0 a ${MAX_DIAS_CONGELAR}; 0 = no se congela)`} valor={plan.dias_congelamiento}
+                alCambiar={(v) => ponerP('dias_congelamiento')(v === '' ? '' : String(Math.min(MAX_DIAS_CONGELAR, Number(v))))}
+                min={0} max={MAX_DIAS_CONGELAR} maxLength={2} clase="mb-3" />
               <Selector id="plan_estado" etiqueta="Estado de la membresía" valor={plan.estado} alCambiar={ponerP('estado')} clase="mb-3"
                 opciones={[{ valor: 'Activo', texto: 'Activo (a la venta)' }, { valor: 'Inactivo', texto: 'Inactivo (oculto)' }]} />
               <div className="mb-3">

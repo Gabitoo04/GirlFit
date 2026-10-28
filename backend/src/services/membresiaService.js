@@ -35,11 +35,16 @@ class MembresiaService {
   // Con ?pagina=N devuelve una página { filas, total, pagina, paginas }; sin ella, todas
   async getAll(query = {}) {
     const p = leerPaginacion(query);
-    const congelamientos = await require('./congelamientoService').activosPorMembresia();
-    const conCongelamiento = (lista) => lista.map(m => ({ ...m.toJSON(), congelamiento: congelamientos.get(m.id) || null }));
+    const servicio = require('./congelamientoService');
+    const congelamientos = await servicio.activosPorMembresia();
+    // + cuántos días de congelamiento le quedan a cada una (según su membresía del catálogo)
+    const conCongelamiento = async (lista) => {
+      const cupos = await servicio.cupoCongelamiento(lista.map(m => m.id));
+      return lista.map(m => ({ ...m.toJSON(), congelamiento: congelamientos.get(m.id) || null, congelar: cupos.get(m.id) || null }));
+    };
     if (!p) return conCongelamiento(await MembresiaRepository.findAll());
     const { filas, total } = await MembresiaRepository.buscarPagina(p);
-    return respuesta(conCongelamiento(filas), total, p);
+    return respuesta(await conCongelamiento(filas), total, p);
   }
   async getById(id) {
     return await MembresiaRepository.findById(id);

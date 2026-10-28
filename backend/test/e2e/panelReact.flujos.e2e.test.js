@@ -505,6 +505,8 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
   it('Membresías: editar el precio, congelar y terminar el congelamiento', async () => {
     const page = await nav.pagina(e);
     const clienta = await e.ctx.crearClienta({ conMembresia: true, dias: 30 });
+    // La mensual no se congela: su membresía pasa a ser la de 6 meses (hasta 30 días)
+    await e.ctx.pool.query("UPDATE clientes_membresias SET tipo = 'Membresía por 6 meses', catalogo_id = (SELECT id FROM membresias WHERE nombre = 'Membresía por 6 meses') WHERE cliente_id = ?", [clienta.id]);
     const nombre = `Clienta Prueba ${clienta.dni}`;
     try {
       await entrar(page);

@@ -12,6 +12,24 @@ const MAX_DIAS = parseInt(process.env.CONGELAMIENTO_MAX_DIAS, 10) || 30; // día
 
 const consulta = (sql, replacements, t, type = QueryTypes.SELECT) => sequelize.query(sql, { replacements, transaction: t, type });
 
+// Días de congelamiento de cada membresía comprada: el máximo lo fija su membresía del catálogo
+// (membresias.dias_congelamiento; las antiguas sin catalogo_id se reconocen por el nombre; sin coincidencia se usa
+// el máximo general) y se descuentan los días ya usados (los anulados no cuentan; los terminados antes, solo lo usado).
+async function cupoCongelamiento(ids, t) {
+  if (!ids.length) return new Map();
+  const filas = await consulta(
+    `SELECT cm.id,
+            COALESCE(cat.dias_congelamiento, (SELECT b.dias_congelamiento FROM membresias b WHERE b.nombre = cm.tipo AND b.estado <> 'Eliminado' LIMIT 1)) AS maximo,
+            (SELECT COALESCE(SUM(g.dias), 0) FROM congelamientos g WHERE g.membresia_id = cm.id AND g.estado IN ('Activo', 'Terminado')) AS usados
+       FROM clientes_membresias cm LEFT JOIN membresias cat ON cat.id = cm.catalogo_id
+      WHERE cm.id IN (?)`, [ids], t);
+  return new Map(filas.map(f => {
+    const maximo = f.maximo === null || f.maximo === undefined ? MAX_DIAS : Math.min(MAX_DIAS, Number(f.maximo));
+    const usados = Number(f.usados || 0);
+    return [f.id, { maximo, usados, quedan: Math.max(0, maximo - usados) }];
+  }));
+}
+
 function diasEntre(desde, hasta) {
   const [a1, m1, d1] = desde.split('-').map(Number), [a2, m2, d2] = hasta.split('-').map(Number);
   return Math.round((Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1)) / 86400000);
@@ -47,6 +65,13 @@ class CongelamientoService {
       if (!m) throw new AppError('Membresía no encontrada.', 404);
       if (m.estado !== 'Activa' || m.fecha_vencimiento < hoy) throw new AppError('Solo se pueden congelar membresías activas y vigentes.');
       if (desde > m.fecha_vencimiento) throw new AppError('El congelamiento debe empezar antes de que venza la membresía.');
+      const cupo = (await cupoCongelamiento([m.id], t)).get(m.id);
+      if (!cupo.maximo) throw new AppError(`La ${m.tipo} no permite congelar.`);
+      if (dias > cupo.quedan) {
+        throw new AppError(cupo.quedan
+          ? `Le quedan ${cupo.quedan} día(s) de congelamiento (máximo ${cupo.maximo} con la ${m.tipo}; ya usó ${cupo.usados}).`
+          : `Ya usó los ${cupo.maximo} días de congelamiento de la ${m.tipo}.`);
+      }
 
       const hasta = sumarDias(desde, dias - 1);
       const [solapado] = await consulta(
@@ -112,4 +137,5 @@ class CongelamientoService {
 }
 
 module.exports = new CongelamientoService();
+module.exports.cupoCongelamiento = cupoCongelamiento;
 module.exports.MAX_DIAS = MAX_DIAS;

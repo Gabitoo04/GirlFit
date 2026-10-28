@@ -8,6 +8,7 @@ const Membresia = sequelize.define('Membresia', {
   precio_oferta: { type: DataTypes.DECIMAL(10, 2), allowNull: true },
   oferta_hasta: { type: DataTypes.DATEONLY, allowNull: true },
   duracion_dias: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
+  dias_congelamiento: { type: DataTypes.SMALLINT, allowNull: false, defaultValue: 0 }, // 0 = no se congela
   beneficios: { type: DataTypes.TEXT },
   estado: { type: DataTypes.ENUM('Activo', 'Inactivo', 'Eliminado'), defaultValue: 'Activo' }
 }, { tableName: 'membresias', timestamps: false });

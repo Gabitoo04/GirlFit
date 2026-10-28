@@ -18,13 +18,20 @@ async function membresiaDe(clienteId) {
   return m;
 }
 
+// Membresía que se puede congelar (la de 6 meses: hasta 30 días). La mensual de las pruebas no se congela.
+async function congelable(clienteId) {
+  await ctx.pool.query(
+    "UPDATE clientes_membresias SET tipo = 'Membresía por 6 meses', catalogo_id = (SELECT id FROM membresias WHERE nombre = 'Membresía por 6 meses') WHERE cliente_id = ?", [clienteId]);
+  return membresiaDe(clienteId);
+}
+
 describe('Congelamiento', () => {
   it('congelar corre el vencimiento y bloquea la asistencia', async () => {
     const c = await ctx.crearClienta({ conMembresia: true, dias: 20 });
-    const m = await membresiaDe(c.id);
+    const m = await congelable(c.id);
     const r = await admin.post(`/api/membresias/${m.id}/congelar`, { dias: 10, motivo: 'Viaje' });
     assert.equal(r.status, 201, JSON.stringify(r.datos));
-    assert.equal((await membresiaDe(c.id)).vence, await fecha('? + INTERVAL 10 DAY', [m.vence]));
+    assert.equal((await congelable(c.id)).vence, await fecha('? + INTERVAL 10 DAY', [m.vence]));
     const a = await admin.post('/api/asistencias/registrar', { cliente_id: c.id, metodo: 'Manual' });
     assert.equal(a.status, 403);
     assert.match(a.datos.error, /congelada/);
@@ -32,7 +39,7 @@ describe('Congelamiento', () => {
 
   it('también corre las renovaciones ya pagadas que vienen después', async () => {
     const c = await ctx.crearClienta({ conMembresia: true, dias: 5 });
-    const m = await membresiaDe(c.id);
+    const m = await congelable(c.id);
     const ren = await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: plan.id, metodo_pago: 'Yape' });
     const [[antes]] = await ctx.pool.query("SELECT DATE_FORMAT(fecha_inicio, '%Y-%m-%d') i FROM clientes_membresias WHERE id = ?", [ren.datos.membresia_id]);
     await admin.post(`/api/membresias/${m.id}/congelar`, { dias: 7, motivo: 'Lesión' });
@@ -42,18 +49,18 @@ describe('Congelamiento', () => {
 
   it('terminar antes devuelve los días no usados y vuelve a permitir el ingreso', async () => {
     const c = await ctx.crearClienta({ conMembresia: true, dias: 20 });
-    const m = await membresiaDe(c.id);
+    const m = await congelable(c.id);
     const g = await admin.post(`/api/membresias/${m.id}/congelar`, { dias: 10, motivo: 'Viaje corto' });
     const t = await admin.post(`/api/membresias/congelamientos/${g.datos.id}/terminar`);
     assert.equal(t.status, 200, JSON.stringify(t.datos));
     assert.equal(t.datos.diasDevueltos, 10, 'termina el mismo día: se devuelven los 10');
-    assert.equal((await membresiaDe(c.id)).vence, m.vence);
+    assert.equal((await congelable(c.id)).vence, m.vence);
     assert.equal((await admin.post('/api/asistencias/registrar', { cliente_id: c.id, metodo: 'Manual' })).status, 200);
   });
 
   it('valida días, motivo, fechas y solapamientos', async () => {
     const c = await ctx.crearClienta({ conMembresia: true, dias: 30 });
-    const m = await membresiaDe(c.id);
+    const m = await congelable(c.id);
     assert.equal((await admin.post(`/api/membresias/${m.id}/congelar`, { dias: 0, motivo: 'x' })).status, 400);
     const largo = await admin.post(`/api/membresias/${m.id}/congelar`, { dias: 31, motivo: 'Viaje largo' });
     assert.equal(largo.status, 400, 'máximo 30 días calendario');
@@ -68,6 +75,26 @@ describe('Congelamiento', () => {
   it('el listado de membresías muestra el congelamiento vigente', async () => {
     const r = await admin.get('/api/membresias');
     assert.ok(r.datos.some(m => m.congelamiento && m.congelamiento.dias > 0));
+  });
+  it('el máximo depende de la membresía y descuenta los días ya usados', async () => {
+    const mensual = await ctx.crearClienta({ conMembresia: true, dias: 30 });
+    const m1 = await membresiaDe(mensual.id);
+    const r = await admin.post(`/api/membresias/${m1.id}/congelar`, { dias: 3, motivo: 'Viaje' });
+    assert.equal(r.status, 400);
+    assert.match(r.datos.error, /no permite congelar/);
+
+    const c = await ctx.crearClienta({ conMembresia: true, dias: 60 });
+    await ctx.pool.query(
+      "UPDATE clientes_membresias SET tipo = 'Membresía por 2 meses', catalogo_id = (SELECT id FROM membresias WHERE nombre = 'Membresía por 2 meses') WHERE cliente_id = ?", [c.id]);
+    const m = await membresiaDe(c.id);
+    assert.equal((await admin.post(`/api/membresias/${m.id}/congelar`, { dias: 8, motivo: 'Viaje' })).status, 400, 'la de 2 meses permite 7');
+    const g = await admin.post(`/api/membresias/${m.id}/congelar`, { dias: 5, motivo: 'Viaje' });
+    assert.equal(g.status, 201);
+    const lista = await admin.get('/api/membresias');
+    assert.deepEqual(lista.datos.find(x => x.id === m.id).congelar, { maximo: 7, usados: 5, quedan: 2 });
+    await admin.post(`/api/membresias/congelamientos/${g.datos.id}/terminar`);
+    const otra = await admin.post(`/api/membresias/${m.id}/congelar`, { dias: 7, motivo: 'Lesión' });
+    assert.equal(otra.status, 201, 'al terminarlo antes de empezar, se devuelven los días: ' + JSON.stringify(otra.datos));
   });
 });
 
