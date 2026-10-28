@@ -215,7 +215,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     const manana = sumarDias(fechaLocal(), 1);
     const [a, m, d] = manana.split('-').map(Number);
     const dia = ((new Date(a, m - 1, d).getDay() + 6) % 7) + 1;
-    const cl = (await admin.post('/api/clases', { nombre: 'Baile Navegador', dia_semana: dia, hora_inicio: '18:30', duracion_min: 60, cupos: 12 })).datos;
+    const cl = (await admin.post('/api/clases', { nombre: 'Baile Navegador', dia_semana: dia, hora_inicio: '18:30', duracion_min: 60, cupos: 12, confirmar_cruce: true })).datos;
     const s = await e.ctx.crearClienta({ conMembresia: true });
     const correo = `clase.web.${s.dni}@prueba.com`;
     await e.ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '9' + s.dni, s.id]);

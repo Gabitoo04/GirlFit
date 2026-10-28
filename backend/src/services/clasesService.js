@@ -55,11 +55,43 @@ async function listar() {
     `SELECT c.*, DATE_FORMAT(c.fecha, '%Y-%m-%d') AS fecha, TIME_FORMAT(c.hora_inicio, '%H:%i') AS hora, e.nombre AS entrenadora, s.nombre AS sede
      FROM clases c LEFT JOIN entrenadoras e ON e.id = c.entrenadora_id LEFT JOIN sedes s ON s.id = c.sede_id
      WHERE c.estado <> 'Eliminada' ORDER BY c.fecha IS NOT NULL, c.fecha, c.dia_semana, c.hora_inicio`);
-  return filas.map(c => ({ ...c, dia: DIAS[c.dia_semana] }));
+  return filas.map(c => ({ ...c, dia: DIAS[c.dia_semana], hora_fin: horaFin(c.hora, c.duracion_min) }));
+}
+
+// "07:00" + 78 -> "08:18" (hora en que termina)
+function horaFin(inicio, minutos) {
+  const [h, m] = String(inicio).slice(0, 5).split(':').map(Number);
+  const total = h * 60 + m + Number(minutos);
+  return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+const aMinutos = (t) => { const [h, m] = String(t).slice(0, 5).split(':').map(Number); return h * 60 + m; };
+
+// Clases activas de la misma sede que se cruzan en horario con esta (mismo día de la semana o misma fecha).
+// Es un aviso: una sede puede tener varios salones, así que el personal puede guardar igual (confirmar_cruce).
+async function cruces(datos, id = null) {
+  const [otras] = await pool.query(
+    `SELECT id, nombre, dia_semana, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, TIME_FORMAT(hora_inicio, '%H:%i') AS hora, duracion_min
+     FROM clases WHERE estado = 'Activa' AND sede_id <=> ? AND id <> ? AND (fecha IS NULL OR fecha >= CURDATE())`,
+    [datos.sede_id, id || 0]);
+  const ini = aMinutos(datos.hora_inicio), fin = ini + Number(datos.duracion_min);
+  return otras.filter(o => {
+    const mismoDia = datos.fecha && o.fecha ? datos.fecha === o.fecha : o.dia_semana === datos.dia_semana;
+    if (!mismoDia) return false;
+    const oi = aMinutos(o.hora), of = oi + Number(o.duracion_min);
+    return ini < of && oi < fin;
+  }).map(o => `${o.nombre} (${o.fecha ? fechaTexto(o.fecha) : 'los ' + DIAS[o.dia_semana].toLowerCase()} de ${o.hora} a ${horaFin(o.hora, o.duracion_min)})`);
+}
+async function revisarCruces(datos, d, id = null) {
+  if (d.confirmar_cruce === true) return;
+  const lista = await cruces(datos, id);
+  if (lista.length) {
+    throw new AppError(`Se cruza en la misma sede con: ${lista.join('; ')}.`, 409, { cruces: lista });
+  }
 }
 
 async function crear(d) {
   const datos = datosClase(d);
+  await revisarCruces(datos, d);
   const [r] = await pool.query('INSERT INTO clases SET ?', [datos]);
   avisar(['clases']);
   return { id: r.insertId, ...datos };
@@ -67,6 +99,7 @@ async function crear(d) {
 
 async function actualizar(id, d) {
   const datos = datosClase(d);
+  if (datos.estado === 'Activa') await revisarCruces(datos, d, id);
   const [r] = await pool.query("UPDATE clases SET ? WHERE id = ? AND estado <> 'Eliminada'", [datos, id]);
   if (!r.affectedRows) throw new AppError('Clase no encontrada.', 404);
   avisar(['clases', 'cuentas']);
@@ -120,7 +153,7 @@ async function sesiones({ dias = DIAS_RESERVA, clienteId = null, desde = null } 
       const mia = mias.find(x => x.clase_id === c.id && x.fecha === fecha);
       lista.push({
         clase_id: c.id, nombre: c.nombre, descripcion: c.descripcion, entrenadora: c.entrenadora, sede: c.sede,
-        fecha, dia: DIAS[dia], hora: c.hora, duracion_min: c.duracion_min, cupos: c.cupos, unica: !!c.fecha_unica,
+        fecha, dia: DIAS[dia], hora: c.hora, hora_fin: horaFin(c.hora, c.duracion_min), duracion_min: c.duracion_min, cupos: c.cupos, unica: !!c.fecha_unica,
         reservadas: Number(n.reservadas), en_espera: Number(n.espera), disponibles: Math.max(0, c.cupos - Number(n.reservadas)),
         ...(clienteId ? { mi_reserva: mia ? { id: mia.id, estado: mia.estado, puesto: mia.estado === 'En espera' ? Number(mia.puesto) : null } : null } : {})
       });
@@ -223,4 +256,4 @@ function correo(cl, asunto, texto) {
     .catch(e => console.error('[clases] correo:', e.message));
 }
 
-module.exports = { DIAS, DIAS_RESERVA, fechaTexto, listar, crear, actualizar, eliminar, sesiones, reservar, cancelar, reservasDeSesion };
+module.exports = { DIAS, DIAS_RESERVA, fechaTexto, horaFin, listar, crear, actualizar, eliminar, sesiones, reservar, cancelar, reservasDeSesion };

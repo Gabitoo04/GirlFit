@@ -13,7 +13,8 @@ const manana = sumarDias(fechaLocal(), 1);
 const diaDe = (f) => { const [a, m, d] = f.split('-').map(Number); return ((new Date(a, m - 1, d).getDay() + 6) % 7) + 1; };
 
 async function clase(cupos, extra = {}) {
-  const r = await admin.post('/api/clases', { nombre: `Baile ${Date.now()}`, dia_semana: diaDe(manana), hora_inicio: '19:00', duracion_min: 60, cupos, ...extra });
+  // confirmar_cruce: las pruebas crean muchas clases a la misma hora a propósito
+  const r = await admin.post('/api/clases', { nombre: `Baile ${Date.now()}`, dia_semana: diaDe(manana), hora_inicio: '19:00', duracion_min: 60, cupos, confirmar_cruce: true, ...extra });
   assert.equal(r.status, 200, JSON.stringify(r.datos));
   return r.datos;
 }
@@ -139,5 +140,46 @@ describe('Clases de un solo día', () => {
     const cl = await clase(5);
     const s = await socia();
     assert.equal((await reservar(s, cl, sumarDias(manana, 21))).status, 200);
+  });
+});
+
+describe('Clases: hora de fin y cruces de horario', () => {
+  async function sede() {
+    const [r] = await ctx.pool.query("INSERT INTO sedes (nombre, estado) VALUES (?, 'Activo')", [`Sede cruce ${Date.now()}${Math.random()}`]);
+    return r.insertId;
+  }
+  const base = (sede_id, extra = {}) => ({ nombre: `Clase ${Date.now()}`, dia_semana: 3, hora_inicio: '07:00', duracion_min: 78, cupos: 10, sede_id, ...extra });
+
+  it('calcula la hora de fin con la duración', async () => {
+    const s = await sede();
+    const r = await admin.post('/api/clases', base(s));
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.equal((await admin.get('/api/clases')).datos.find(c => c.id === r.datos.id).hora_fin, '08:18');
+  });
+
+  it('avisa si se cruza con otra de la misma sede; se puede guardar igual confirmando', async () => {
+    const s = await sede();
+    await admin.post('/api/clases', base(s, { nombre: 'Baile mañana' }));
+    const cruce = await admin.post('/api/clases', base(s, { nombre: 'Yoga', hora_inicio: '08:00', duracion_min: 60 }));
+    assert.equal(cruce.status, 409);
+    assert.match(cruce.datos.error, /Baile mañana/);
+    assert.equal(cruce.datos.cruces.length, 1);
+    assert.equal((await admin.post('/api/clases', base(s, { nombre: 'Yoga', hora_inicio: '08:00', duracion_min: 60, confirmar_cruce: true }))).status, 200);
+  });
+
+  it('no avisa si termina justo cuando empieza la otra, si es otra sede u otro día', async () => {
+    const s = await sede(), otra = await sede();
+    await admin.post('/api/clases', base(s, { duracion_min: 60 }));
+    assert.equal((await admin.post('/api/clases', base(s, { hora_inicio: '08:00' }))).status, 200, 'una termina 8:00 y la otra empieza 8:00');
+    assert.equal((await admin.post('/api/clases', base(otra))).status, 200, 'otra sede');
+    assert.equal((await admin.post('/api/clases', base(s, { dia_semana: 4 }))).status, 200, 'otro día');
+  });
+
+  it('una clase de un solo día se cruza con la semanal de ese día de la semana', async () => {
+    const s = await sede();
+    const fecha = sumarDias(fechaLocal(), 10);
+    await admin.post('/api/clases', base(s, { dia_semana: diaDe(fecha) }));
+    const r = await admin.post('/api/clases', base(s, { fecha, nombre: 'Evento', hora_inicio: '07:30' }));
+    assert.equal(r.status, 409);
   });
 });

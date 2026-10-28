@@ -27,6 +27,16 @@ const sumarDias = (f, n) => { const [a, m, d] = f.split('-').map(Number); return
 // "2026-11-13" -> "viernes 13 de noviembre"
 const fechaLarga = (f) => { const [a, m, d] = f.split('-').map(Number); return new Date(a, m - 1, d).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' }); };
 
+// Hora de fin: "07:00" + 78 min -> "08:18"; y en texto para leer: "8:18 a. m."
+function horaFin(inicio, minutos) {
+  const [h, m] = String(inicio || '').split(':').map(Number);
+  const n = Number(minutos);
+  if (Number.isNaN(h) || Number.isNaN(m) || !(n >= 15 && n <= 240)) return ''; // misma regla que el servidor
+  const t = h * 60 + m + n;
+  return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+}
+const horaTexto = (h) => { const [hh, mm] = String(h).split(':').map(Number); return `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'a. m.' : 'p. m.'}`; };
+
 const DIAS = [
   { valor: '1', texto: 'Lunes' }, { valor: '2', texto: 'Martes' }, { valor: '3', texto: 'Miércoles' }, { valor: '4', texto: 'Jueves' },
   { valor: '5', texto: 'Viernes' }, { valor: '6', texto: 'Sábado' }, { valor: '7', texto: 'Domingo' }
@@ -69,20 +79,33 @@ export default function Clases({ sesion, ir }) {
     : { ...VACIA });
   const poner = (campo) => (valor) => setEditando(e => ({ ...e, [campo]: valor }));
 
-  async function guardar(ev) {
-    ev.preventDefault();
+  async function guardar(ev, confirmarCruce = false) {
+    if (ev) ev.preventDefault();
     const { id, nombre, descripcion, tipo, dia, fecha, hora, duracion, cupos, entrenadora, sede, estado } = editando;
     if (tipo === 'unica' && !fecha) return advertencia('Falta la fecha', 'Elige el día en que se dictará la clase.');
     setGuardando(true);
     try {
       await api(id ? `/api/clases/${id}` : '/api/clases', {
         metodo: id ? 'PUT' : 'POST',
-        cuerpo: { nombre, descripcion, ...(tipo === 'unica' ? { fecha } : { dia_semana: dia, fecha: null }), hora_inicio: hora, duracion_min: duracion, cupos, entrenadora_id: entrenadora || null, sede_id: sede || null, estado }
+        cuerpo: { confirmar_cruce: confirmarCruce, nombre, descripcion, ...(tipo === 'unica' ? { fecha } : { dia_semana: dia, fecha: null }), hora_inicio: hora, duracion_min: duracion, cupos, entrenadora_id: entrenadora || null, sede_id: sede || null, estado }
       });
       setEditando(null);
       toast('Clase guardada');
       recargar();
-    } catch (e) { advertencia('Revisa los datos', e.message || 'No se pudo guardar'); }
+    } catch (e) {
+      // Se cruza con otra clase de la misma sede: puede ser otro salón, se pregunta antes de guardar igual
+      if (e.estado === 409 && e.datos && e.datos.cruces) {
+        setGuardando(false);
+        const si = await confirmar({
+          titulo: 'Se cruza con otra clase',
+          html: `En la misma sede y a la misma hora ya está:<ul class="text-start mt-2 mb-2">${e.datos.cruces.map(c => `<li>${escaparHTML(c)}</li>`).join('')}</ul>¿Es en otro salón y quieres guardarla igual?`,
+          boton: 'Guardar igual', icono: 'warning'
+        });
+        if (si) return guardar(null, true);
+        return;
+      }
+      advertencia('Revisa los datos', e.message || 'No se pudo guardar');
+    }
     setGuardando(false);
   }
 
@@ -135,7 +158,7 @@ export default function Clases({ sesion, ir }) {
                       <div className="d-flex justify-content-between align-items-start gap-2">
                         <div>
                           <div className="fw-bold">{s.nombre}{s.unica ? <span className="badge rounded-pill text-bg-warning ms-2">Un solo día</span> : null}</div>
-                          <div className="small text-muted">{fechaCorta(s.fecha)} · {s.hora} · {s.duracion_min} min</div>
+                          <div className="small text-muted">{fechaCorta(s.fecha)} · {s.hora} a {s.hora_fin || horaFin(s.hora, s.duracion_min)} ({s.duracion_min} min)</div>
                           <div className="small text-muted">{[s.entrenadora, s.sede].filter(Boolean).join(' · ')}</div>
                         </div>
                         <button type="button" className="btn btn-sm btn-outline-secondary text-nowrap" onClick={() => verReservas(s)}><i className="fas fa-list me-1"></i>Lista</button>
@@ -154,11 +177,11 @@ export default function Clases({ sesion, ir }) {
           <div className="table-container mb-4">
             <div className="table-responsive">
               <table className="table table-hover align-middle mb-0">
-                <thead className="table-active"><tr><th>Fecha</th><th>Hora</th><th>Clase</th><th className="d-none d-md-table-cell">Entrenadora</th><th className="d-none d-lg-table-cell">Sede</th><th>Cupos</th><th>Estado</th><th></th></tr></thead>
+                <thead className="table-active"><tr><th>Fecha</th><th>Horario</th><th>Clase</th><th className="d-none d-md-table-cell">Entrenadora</th><th className="d-none d-lg-table-cell">Sede</th><th>Cupos</th><th>Estado</th><th></th></tr></thead>
                 <tbody>
                   {deUnDia.map(c => (
                     <tr key={c.id}>
-                      <td>{(t => t.charAt(0).toUpperCase() + t.slice(1))(fechaLarga(c.fecha))}</td><td>{c.hora}</td>
+                      <td>{(t => t.charAt(0).toUpperCase() + t.slice(1))(fechaLarga(c.fecha))}</td><td className="text-nowrap">{c.hora} a {c.hora_fin}</td>
                       <td><strong>{c.nombre}</strong>{c.descripcion ? <div className="small text-muted">{c.descripcion}</div> : null}</td>
                       <td className="d-none d-md-table-cell">{c.entrenadora || '-'}</td><td className="d-none d-lg-table-cell">{c.sede || '-'}</td>
                       <td>{c.cupos}</td>
@@ -181,7 +204,7 @@ export default function Clases({ sesion, ir }) {
       <div className="table-container">
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0">
-            <thead className="table-active"><tr><th>Día</th><th>Hora</th><th>Clase</th><th className="d-none d-md-table-cell">Entrenadora</th><th className="d-none d-lg-table-cell">Sede</th><th className="d-none d-md-table-cell">Duración</th><th>Cupos</th><th>Estado</th><th></th></tr></thead>
+            <thead className="table-active"><tr><th>Día</th><th>Horario</th><th>Clase</th><th className="d-none d-md-table-cell">Entrenadora</th><th className="d-none d-lg-table-cell">Sede</th><th className="d-none d-md-table-cell">Duración</th><th>Cupos</th><th>Estado</th><th></th></tr></thead>
             <tbody id="tabla-clases">
               {fallaClases ? <tr><td colSpan={9} className="text-center text-danger py-4">{fallaClases}</td></tr>
                 : semanales === null ? <tr><td colSpan={9} className="text-center py-4">Cargando...</td></tr>
@@ -195,7 +218,7 @@ export default function Clases({ sesion, ir }) {
                     </td></tr>
                     : pagClases.filas.map(c => (
                       <tr key={c.id}>
-                        <td>{c.dia}</td><td>{c.hora}</td>
+                        <td>{c.dia}</td><td className="text-nowrap">{c.hora} a {c.hora_fin}</td>
                         <td><strong>{c.nombre}</strong>{c.descripcion ? <div className="small text-muted">{c.descripcion}</div> : null}</td>
                         <td className="d-none d-md-table-cell">{c.entrenadora || '-'}</td><td className="d-none d-lg-table-cell">{c.sede || '-'}</td>
                         <td className="d-none d-md-table-cell">{c.duracion_min} min</td><td>{c.cupos}</td>
@@ -226,13 +249,16 @@ export default function Clases({ sesion, ir }) {
                   ? <Campo etiqueta="Fecha" tipo="date" valor={editando.fecha} alCambiar={poner('fecha')} obligatorio min={hoy} clase="" />
                   : <Selector etiqueta="Día" valor={editando.dia} alCambiar={poner('dia')} opciones={DIAS} clase="" />}</div>
                 <div className="col-6"><Campo etiqueta="Hora de inicio" tipo="time" valor={editando.hora} alCambiar={poner('hora')} obligatorio clase="" /></div>
-                <div className="col-6"><CampoNumero etiqueta="Duración (min)" valor={editando.duracion} alCambiar={poner('duracion')} min={15} max={240} obligatorio clase="" /></div>
+                <div className="col-6"><CampoNumero etiqueta="Duración (min)" valor={editando.duracion} alCambiar={poner('duracion')} min={15} max={240} maxLength={3} obligatorio clase="" /></div>
                 <div className="col-6"><CampoNumero etiqueta="Cupos" valor={editando.cupos} alCambiar={poner('cupos')} min={1} max={500} obligatorio clase="" /></div>
                 <div className="col-6"><Selector etiqueta="Entrenadora" valor={editando.entrenadora} alCambiar={poner('entrenadora')} opciones={opcionesDe(entrenadoras)} clase="" /></div>
                 <div className="col-6"><Selector etiqueta="Sede" valor={editando.sede} alCambiar={poner('sede')} opciones={opcionesDe(sedes)} clase="" /></div>
                 <div className="col-6"><Selector etiqueta="Estado" valor={editando.estado} alCambiar={poner('estado')} opciones={['Activa', 'Inactiva']} clase="" /></div>
               </div>
-              <small className="text-muted d-block mt-2">{editando.tipo === 'unica'
+              {horaFin(editando.hora, editando.duracion)
+                ? <div className="small mt-2"><i className="fas fa-hourglass-end me-1 text-muted"></i>Termina a las <b>{horaTexto(horaFin(editando.hora, editando.duracion))}</b></div>
+                : null}
+              <small className="text-muted d-block mt-1">{editando.tipo === 'unica'
                 ? (editando.fecha ? `Se dictará solo el ${fechaLarga(editando.fecha)}. Las clientas pueden reservarla desde 30 días antes.` : 'Para eventos o clases especiales, como un taller o una clase con invitada.')
                 : 'Se dicta todas las semanas ese día y a esa hora.'}</small>
             </Modal.Body>
