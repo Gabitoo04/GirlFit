@@ -32,9 +32,8 @@ const sedes = {
 const entrenadoras = {
   async listar(soloActivas) {
     const [filas] = await pool.query(
-      `SELECT e.id, e.nombre, e.genero, e.especialidad, e.descripcion, e.foto, e.sede_id, e.usuario_id, e.orden, e.estado, s.nombre AS sede, u.nombre AS usuario
+      `SELECT e.id, e.nombre, e.genero, e.especialidad, e.descripcion, e.foto, e.sede_id, e.orden, e.estado, s.nombre AS sede
        FROM entrenadoras e LEFT JOIN sedes s ON s.id = e.sede_id AND s.estado <> 'Eliminado'
-       LEFT JOIN usuarios u ON u.id = e.usuario_id AND u.estado = 'Activo'
        WHERE ${soloActivas ? "e.estado = 'Activo'" : "e.estado <> 'Eliminado'"} ORDER BY e.orden, e.nombre`);
     return filas;
   },
@@ -52,20 +51,6 @@ const entrenadoras = {
   },
   async eliminar(id) {
     await pool.query("UPDATE entrenadoras SET estado = 'Eliminado', foto = NULL WHERE id = ?", [id]);
-  },
-  // Membresías que pueden elegir a cada entrenadora (Map id -> [{ id, nombre }]; sin filas = todas)
-  async membresiasPorEntrenadora() {
-    const [filas] = await pool.query(
-      `SELECT em.entrenadora_id, m.id, m.nombre FROM entrenadora_membresias em JOIN membresias m ON m.id = em.membresia_id
-       WHERE m.estado <> 'Eliminado' ORDER BY m.duracion_dias, m.precio`);
-    const mapa = new Map();
-    for (const f of filas) { if (!mapa.has(f.entrenadora_id)) mapa.set(f.entrenadora_id, []); mapa.get(f.entrenadora_id).push({ id: f.id, nombre: f.nombre }); }
-    return mapa;
-  },
-  // Es configuración (qué membresías la pueden elegir), no un registro: se reemplaza la lista completa
-  async ponerMembresias(id, ids) {
-    await pool.query('DELETE FROM entrenadora_membresias WHERE entrenadora_id = ?', [id]);
-    if (ids.length) await pool.query('INSERT INTO entrenadora_membresias (entrenadora_id, membresia_id) VALUES ?', [ids.map(m => [id, m])]);
   }
 };
 

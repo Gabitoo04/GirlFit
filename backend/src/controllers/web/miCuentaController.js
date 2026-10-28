@@ -119,22 +119,6 @@ module.exports = {
     res.send(pdf);
   }),
 
-  // Elegir entrenadora
-  opcionesEntrenadora: manejar(async (req, res) => {
-    const s = require('../../services/solicitudesEntrenadoraService');
-    res.json({ objetivos: s.OBJETIVOS, horarios: s.HORARIOS });
-  }),
-  elegirEntrenadora: manejar(async (req, res) => {
-    const id = permitida(req, req.body && req.body.cliente_id);
-    if (!id) return res.status(401).json({ error: 'Ingresa a Mi cuenta para elegir a tu entrenadora.' });
-    res.json(await require('../../services/solicitudesEntrenadoraService').crear(id, req.body || {}));
-  }),
-  cancelarEntrenadora: manejar(async (req, res) => {
-    const id = permitida(req, req.body && req.body.cliente_id);
-    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
-    res.json(await require('../../services/solicitudesEntrenadoraService').cancelar(id, req.params.id));
-  }),
-
   salir: manejarBase(async (req, res) => {
     delete req.session.cuentas;
     await dispositivo.olvidar(req, res); // este celular ya no entra solo

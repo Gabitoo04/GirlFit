@@ -112,12 +112,9 @@ async function ingresar({ usuario, password }) {
   return { documento: c.documento, ids: c.ids };
 }
 
-// Sesión liviana para la barra de la web (nombre de quien ingresó) y la página de Entrenadoras (qué membresía
-// vigente tiene cada cuenta, para saber a quién puede elegir)
+// Sesión liviana para la barra de la web: nombre de quien ingresó (sin datos de la cuenta)
 async function sesion(ids) {
   const lista = await cuentas(ids);
-  const { membresiasVigentes } = require('./solicitudesEntrenadoraService');
-  for (const c of lista) c.membresias = await membresiasVigentes(c.id);
   return { id: lista[0] ? lista[0].id : null, nombre: lista[0] ? lista[0].nombre : '', cuentas: lista };
 }
 
@@ -184,8 +181,7 @@ async function resumen(clienteId) {
     apoderado: c.apoderado_nombre && c.edad !== null && c.edad < 18
       ? { nombre: c.apoderado_nombre, parentesco: c.apoderado_parentesco, correo: c.apoderado_correo, aviso_ingreso: !!c.aviso_ingreso_apoderado } : null,
     membresia, rutina, asistencias_mes: Number(mes), asistencias,
-    pagos,
-    solicitudes_entrenadora: await require('./solicitudesEntrenadoraService').deCliente(clienteId)
+    pagos
   };
 }
 

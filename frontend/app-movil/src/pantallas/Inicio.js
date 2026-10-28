@@ -1,4 +1,4 @@
-// Inicio: membresía con días restantes y sus beneficios, entrenadora elegida, asistencias e historial de pagos con
+// Inicio: membresía con días restantes y sus beneficios, asistencias e historial de pagos con
 // váucher (los datos llegan del resumen de Mi cuenta; las páginas siguientes de pagos se piden al tocar "Ver más")
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -15,7 +15,6 @@ const navegador = (url) => WebBrowser.openBrowserAsync(url, { toolbarColor: colo
 const renovar = () => navegador(API_URL + '/paginaweb/pages/membresias.html').catch(() => {});
 
 const TIPO_SITUACION = { Vigente: 'ok', 'Por vencer': 'aviso', Congelada: 'neutro', Vencida: 'error' };
-const SOLICITUD = { Pendiente: ['aviso', 'Esperando respuesta'], Aceptada: ['ok', 'Entrenas con ella'], Rechazada: ['error', 'Sin espacio por ahora'] };
 
 export default function Inicio({ datos }) {
   const m = datos.membresia;
@@ -52,9 +51,6 @@ export default function Inicio({ datos }) {
     setDescargando(null);
   }
 
-  const solicitudes = datos.solicitudes_entrenadora || [];
-  const s = solicitudes.find(x => x.estado === 'Pendiente') || solicitudes.find(x => x.estado === 'Aceptada');
-
   return (
     <View>
       <Tarjeta titulo="Membresía">
@@ -84,15 +80,6 @@ export default function Inicio({ datos }) {
         ) : <Text style={estilos.gris}>Aún no tienes una membresía.</Text>}
         {m ? <Boton texto="Renovar membresía" secundario={m.situacion === 'Vigente'} onPress={renovar} /> : null}
       </Tarjeta>
-
-      {s ? (
-        <Tarjeta titulo="Mi entrenadora">
-          <Text style={estilos.plan2}>{s.entrenadora}</Text>
-          <Etiqueta texto={s.estado === 'Aceptada' && s.genero === 'Masculino' ? 'Entrenas con él' : (SOLICITUD[s.estado] || ['neutro', s.estado])[1]} tipo={(SOLICITUD[s.estado] || ['neutro'])[0]} />
-          <Text style={[estilos.gris, { marginTop: 6 }]}>{s.objetivo} · {s.horario}</Text>
-          {s.respuesta ? <Text style={[estilos.texto, { marginTop: 6 }]}>“{s.respuesta}”</Text> : null}
-        </Tarjeta>
-      ) : null}
 
       <Tarjeta titulo={`Asistencias · ${datos.asistencias_mes} este mes`}>
         {datos.asistencias.length ? datos.asistencias.map((a, i) => (
@@ -132,7 +119,6 @@ export default function Inicio({ datos }) {
 
 const estilos = StyleSheet.create({
   plan: { fontSize: 22, fontWeight: '800', color: colores.texto, marginTop: 10 },
-  plan2: { fontSize: 18, fontWeight: '800', color: colores.texto, marginBottom: 6 },
   gris: { color: colores.gris, fontSize: 14 },
   dias: { marginTop: 12 },
   numero: { fontSize: 46, fontWeight: '900', color: colores.rosaOscuro, lineHeight: 50 },

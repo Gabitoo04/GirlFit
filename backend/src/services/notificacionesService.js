@@ -4,7 +4,6 @@
 // Avisos: ventas y pagos web (inscripción, renovación, pedido por recoger) y alertas del negocio (stock bajo,
 // membresías por vencer, reclamo nuevo). Cada aviso pide un módulo (opcion): lo ven quienes tienen ese permiso
 // (el Admin ve todo). "clave" evita repetirlo. Leído es por persona. En tiempo real (área "notificaciones").
-// usuario_id: aviso solo para esa persona (por ejemplo, la entrenadora que eligió una clienta); el Admin ve todo.
 // Crear un aviso nunca debe hacer fallar la venta, el reclamo o la tarea que lo origina.
 const { pool } = require('../config/db');
 const { obtenerRutasPerfil } = require('../middlewares/authMiddleware');
@@ -13,11 +12,11 @@ const DIAS_VISIBLES = 30;
 const LIMITE = 30;
 const soles = (n) => 'S/ ' + Number(n || 0).toFixed(2);
 
-async function crear({ tipo, titulo, detalle = null, enlace = null, opcion = null, usuario_id = null, clave = null }) {
+async function crear({ tipo, titulo, detalle = null, enlace = null, opcion = null, clave = null }) {
   try {
     const [r] = await pool.query(
-      'INSERT IGNORE INTO notificaciones (tipo, titulo, detalle, enlace, opcion, usuario_id, clave) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [tipo, String(titulo).slice(0, 150), detalle ? String(detalle).slice(0, 255) : null, enlace, opcion, usuario_id, clave]);
+      'INSERT IGNORE INTO notificaciones (tipo, titulo, detalle, enlace, opcion, clave) VALUES (?, ?, ?, ?, ?, ?)',
+      [tipo, String(titulo).slice(0, 150), detalle ? String(detalle).slice(0, 255) : null, enlace, opcion, clave]);
     if (r.affectedRows) require('../sockets/web').avisarWeb(['notificaciones']);
     return r.insertId || null;
   } catch (e) {
@@ -104,18 +103,14 @@ async function permanencia({ asistenciaId, cliente, hora, limite, enviado }) {
 }
 
 // ---------- Para el panel ----------
-// Módulos que puede ver y avisos dirigidos a otra persona (esos solo los ve su destinataria y el Admin)
-async function filtroPermisos(perfil, usuarioId) {
+async function filtroPermisos(perfil) {
   if (perfil === 'Admin') return { sql: '', params: [] };
   const rutas = [...await obtenerRutasPerfil(perfil)];
-  const persona = ' AND (n.usuario_id IS NULL OR n.usuario_id = ?)';
-  return rutas.length
-    ? { sql: ' AND (n.opcion IS NULL OR n.opcion IN (?))' + persona, params: [rutas, usuarioId] }
-    : { sql: ' AND n.opcion IS NULL' + persona, params: [usuarioId] };
+  return rutas.length ? { sql: ' AND (n.opcion IS NULL OR n.opcion IN (?))', params: [rutas] } : { sql: ' AND n.opcion IS NULL', params: [] };
 }
 
 async function listar(usuarioId, perfil) {
-  const f = await filtroPermisos(perfil, usuarioId);
+  const f = await filtroPermisos(perfil);
   const [filas] = await pool.query(
     `SELECT n.id, n.tipo, n.titulo, n.detalle, n.enlace, n.creado_en, l.leida_en IS NOT NULL AS leida
      FROM notificaciones n LEFT JOIN notificaciones_leidas l ON l.notificacion_id = n.id AND l.usuario_id = ?
@@ -131,7 +126,7 @@ async function marcarLeida(usuarioId, id) {
   await pool.query('INSERT IGNORE INTO notificaciones_leidas (notificacion_id, usuario_id) SELECT id, ? FROM notificaciones WHERE id = ?', [usuarioId, id]);
 }
 async function marcarTodas(usuarioId, perfil) {
-  const f = await filtroPermisos(perfil, usuarioId);
+  const f = await filtroPermisos(perfil);
   await pool.query(
     `INSERT IGNORE INTO notificaciones_leidas (notificacion_id, usuario_id)
      SELECT n.id, ? FROM notificaciones n WHERE n.eliminado_en IS NULL AND n.creado_en >= NOW() - INTERVAL ? DAY${f.sql}`, [usuarioId, DIAS_VISIBLES, ...f.params]);

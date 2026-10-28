@@ -102,7 +102,7 @@
 
   // ---------- Panel ----------
   const SITUACION = { 'Vigente': 'ok', 'Por vencer': 'aviso', 'Congelada': 'info', 'Vencida': 'mal' };
-  let pintar = function (d) {
+  function pintar(d) {
     // Cuenta que se está viendo (al ingresar, al cambiar de cuenta o al actualizarse) y sus clases de la semana
     actual = d.id;
     cargarClases();
@@ -152,7 +152,6 @@
 
     pagina = 1;
     cargarPagos();
-    pintarEntrenadora(d.solicitudes_entrenadora || [], !!(m && m.situacion !== 'Vencida'));
 
     const ap = d.apoderado;
     $('mcDatos').innerHTML = (ap ? `<p><i class="bi bi-people"></i> Apoderado: <strong>${esc(ap.nombre)}</strong> (${esc((ap.parentesco || '').toLowerCase())})</p>
@@ -188,44 +187,6 @@
     if (!b || b.disabled) return;
     pagina = Number(b.dataset.pagina);
     cargarPagos();
-  });
-
-  // ---------- Mi entrenadora: estado de la solicitud y elegir desde la página Entrenadoras ----------
-  const ESTADO_SOLICITUD = {
-    Pendiente: ['aviso', 'Esperando respuesta'], Aceptada: ['ok', 'Entrenas con ella'], Rechazada: ['mal', 'Sin espacio por ahora'], Finalizada: ['', 'Anterior']
-  };
-  function pintarEntrenadora(lista, vigente) {
-    const actualS = lista.find(s => s.estado === 'Pendiente') || lista.find(s => s.estado === 'Aceptada') || lista[0];
-    const elegir = vigente
-      ? `<a class="mc-clase-btn" href="entrenadoras.html"><i class="bi bi-person-hearts"></i> ${actualS ? 'Elegir a otra persona' : 'Elegir a mi entrenadora'}</a>`
-      : '<p class="mc-sub">Con tu membresía vigente puedes elegir con quién entrenar.</p>';
-    if (!actualS) {
-      $('mcEntrenadora').innerHTML = `<p class="mc-vacio">Aún no elegiste con quién entrenar. Conoce al equipo y envía tu solicitud: le llega a ella al instante.</p>${elegir}`;
-      return;
-    }
-    const s = actualS;
-    const [tipo, texto] = ESTADO_SOLICITUD[s.estado] || ['', s.estado];
-    const textoEstado = s.estado === 'Aceptada' && s.genero === 'Masculino' ? 'Entrenas con él' : texto;
-    $('mcEntrenadora').innerHTML = `
-      <div class="mc-entrenadora">
-        <div class="mc-entrenadora-foto">${s.foto ? `<img src="${esc(s.foto)}" alt="">` : '<i class="bi bi-person-fill"></i>'}</div>
-        <div class="mc-entrenadora-info">
-          <strong>${esc(s.entrenadora)}</strong>
-          <span class="mc-sub">${esc(s.especialidad || '')}</span>
-          <span><span class="mc-etiqueta ${tipo}">${esc(textoEstado)}</span> <span class="mc-sub">${esc(s.objetivo)} · ${esc(s.horario)}</span></span>
-          ${s.respuesta ? `<p class="mc-nota"><i class="bi bi-chat-heart"></i> ${esc(s.respuesta)}</p>` : ''}
-        </div>
-      </div>
-      <div class="mc-entrenadora-acciones">
-        ${s.estado === 'Pendiente' ? `<button type="button" class="mc-clase-btn cancelar" data-cancelar-solicitud="${s.id}">Cancelar solicitud</button>` : elegir}
-      </div>`;
-  }
-  $('mcEntrenadora').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-cancelar-solicitud]');
-    if (!b) return;
-    b.disabled = true;
-    try { await api(`/api/publico/mi-cuenta/entrenadora/${b.dataset.cancelarSolicitud}/cancelar`, { cliente_id: actual }); } catch (err) { b.disabled = false; return; }
-    cargar(actual).catch(() => {});
   });
 
   // ---------- Guía de cada ejercicio: fotos, pasos y músculos que trabaja ----------
@@ -367,12 +328,6 @@
   }
 
   const cargar = (id) => api('/api/publico/mi-cuenta' + (id ? '?cliente=' + encodeURIComponent(id) : '')).then(pintar);
-  // Venía de "Quiero entrenar con ella" sin haber ingresado: al entrar vuelve a la página de Entrenadoras
-  const volverA = new URLSearchParams(location.search).get('entrenadora');
-  if (volverA && /^\d+$/.test(volverA)) {
-    const original = pintar;
-    pintar = function (d) { location.href = 'entrenadoras.html#elegir-' + volverA; original(d); };
-  }
   $('mcCuentas').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) cargar(b.dataset.id).catch(() => {}); });
   // Si ya había ingresado (la sesión dura 2 horas), se muestra el panel directo
   cargar().catch(() => {});

@@ -70,10 +70,6 @@ router.post('/mi-cuenta/entrenamientos/deshacer', miCuenta.deshacerEntrenamiento
 router.get('/mi-cuenta/pagos', miCuenta.pagos);
 router.post('/mi-cuenta/pagos/:id/enlace', miCuenta.enlaceVoucher);
 router.get('/mi-cuenta/pagos/:id/voucher', miCuenta.voucher);
-// Elegir entrenadora: opciones del formulario, enviar la solicitud y cancelarla mientras esté pendiente
-router.get('/mi-cuenta/entrenadora/opciones', miCuenta.opcionesEntrenadora);
-router.post('/mi-cuenta/entrenadora', limiteFallos, miCuenta.elegirEntrenadora);
-router.post('/mi-cuenta/entrenadora/:id/cancelar', miCuenta.cancelarEntrenadora);
 
 // Cobros
 router.post('/inscripcion', limiteFallos, limitePagos, web.inscribir);

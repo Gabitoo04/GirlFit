@@ -14,13 +14,11 @@ import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avi
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { reducirFoto } from '../nucleo/util';
 
-const VACIA = { id: null, nombre: '', genero: 'Femenino', especialidad: '', descripcion: '', sede_id: '', usuario_id: '', membresias: [], orden: '0', estado: 'Activo', foto: null };
+const VACIA = { id: null, nombre: '', genero: 'Femenino', especialidad: '', descripcion: '', sede_id: '', orden: '0', estado: 'Activo', foto: null };
 
 export default function Entrenadoras({ sesion, ir }) {
   const [lista, setLista] = useState(null); // null = cargando
   const [sedes, setSedes] = useState([]);
-  const [cuentas, setCuentas] = useState([]); // cuentas del sistema que pueden recibir sus solicitudes
-  const [planes, setPlanes] = useState([]); // membresías activas (para elegir quiénes pueden entrenar con ella)
   const [falla, setFalla] = useState('');
   const [editando, setEditando] = useState(null); // formulario abierto (null = cerrado)
   const [foto, setFoto] = useState(undefined); // undefined = no cambiar; null = quitar; 'data:...' = nueva
@@ -29,11 +27,9 @@ export default function Entrenadoras({ sesion, ir }) {
 
   const cargar = useCallback(async () => {
     try {
-      const [ent, sed, cue, pla] = await Promise.all([api('/api/entrenadoras'), api('/api/sedes').catch(() => []), api('/api/entrenadoras/cuentas').catch(() => []), api('/api/publico/planes').catch(() => [])]);
+      const [ent, sed] = await Promise.all([api('/api/entrenadoras'), api('/api/sedes').catch(() => [])]);
       setLista(ent);
       setSedes(Array.isArray(sed) ? sed : []);
-      setCuentas(Array.isArray(cue) ? cue : []);
-      setPlanes(Array.isArray(pla) ? pla : []);
       setFalla('');
     } catch (e) { setFalla(e.message); }
   }, []);
@@ -44,7 +40,7 @@ export default function Entrenadoras({ sesion, ir }) {
   const abrir = (e) => {
     setFoto(undefined);
     setEditando(e
-      ? { ...VACIA, ...e, descripcion: e.descripcion || '', sede_id: String(e.sede_id || ''), usuario_id: String(e.usuario_id || ''), membresias: (e.membresias || []).map(m => m.id), orden: String(e.orden ?? (lista || []).length + 1), foto: e.foto || null }
+      ? { ...VACIA, ...e, descripcion: e.descripcion || '', sede_id: String(e.sede_id || ''), orden: String(e.orden ?? (lista || []).length + 1), foto: e.foto || null }
       : { ...VACIA, orden: String((lista || []).length + 1) });
   };
   const poner = (campo) => (valor) => setEditando(f => ({ ...f, [campo]: valor }));
@@ -62,8 +58,8 @@ export default function Entrenadoras({ sesion, ir }) {
 
   async function guardar(ev) {
     ev.preventDefault();
-    const { id, nombre, genero, especialidad, descripcion, sede_id, usuario_id, membresias, orden, estado } = editando;
-    const datos = { nombre, genero, especialidad, descripcion, sede_id: sede_id || null, usuario_id: usuario_id || null, membresias, orden, estado };
+    const { id, nombre, genero, especialidad, descripcion, sede_id, orden, estado } = editando;
+    const datos = { nombre, genero, especialidad, descripcion, sede_id: sede_id || null, orden, estado };
     if (foto !== undefined) datos.foto = foto;
     setGuardando(true);
     try {
@@ -105,12 +101,6 @@ export default function Entrenadoras({ sesion, ir }) {
                     <h6 className="fw-bold mb-0">{e.nombre}</h6>
                     <div className="small" style={{ color: 'var(--gf-pink)' }}>{e.genero === 'Masculino' ? 'Entrenador' : 'Entrenadora'} · {e.especialidad}</div>
                     <div className="small text-muted mt-1">{e.sede || 'Sin sede'} · <Estado tipo={e.estado === 'Activo' ? 'ok' : 'neutro'}>{e.estado}</Estado></div>
-                    <div className="small mt-1" title="Recibe en la campana y por correo las solicitudes de la web">
-                      {e.usuario ? <><i className="fas fa-bell me-1 text-success"></i>Avisos a {e.usuario}</> : <span className="text-muted"><i className="fas fa-bell-slash me-1"></i>Sin cuenta: avisos a recepción</span>}
-                    </div>
-                    <div className="small mt-1 text-muted">
-                      <i className="fas fa-id-card me-1"></i>{e.membresias && e.membresias.length ? `Solo: ${e.membresias.map(m => m.nombre).join(', ')}` : 'Todas las membresías'}
-                    </div>
                     <p className="small mt-2 mb-2">{e.descripcion || ''}</p>
                     <div className="d-flex justify-content-center">
                       <AccionesFila
@@ -150,26 +140,6 @@ export default function Entrenadoras({ sesion, ir }) {
                   opciones={[{ valor: '', texto: 'Sin sede' }, ...sedes.map(s => ({ valor: String(s.id), texto: s.nombre }))]} /></div>
                 <div className="col-3"><CampoNumero etiqueta="Orden" valor={editando.orden} alCambiar={poner('orden')} min={0} max={999} clase="" /></div>
                 <div className="col-3"><Selector etiqueta="Estado" valor={editando.estado} alCambiar={poner('estado')} opciones={['Activo', 'Inactivo']} clase="" /></div>
-              </div>
-              <div className="mt-2">
-                <Selector etiqueta="Cuenta que recibe sus solicitudes" valor={editando.usuario_id} alCambiar={poner('usuario_id')} clase=""
-                  opciones={[{ valor: '', texto: 'Ninguna (avisar a recepción)' }, ...cuentas.map(u => ({ valor: String(u.id), texto: `${u.nombre} · ${u.perfil}` }))]} />
-                <small className="text-muted">Cuando una clienta la elija en la web, le llegará un aviso en la campana y un correo.</small>
-              </div>
-              <div className="mt-3">
-                <label className="form-label mb-1">¿Qué membresías pueden elegirla en la web?</label>
-                <div className="d-flex flex-wrap gap-2">
-                  {planes.map(p => {
-                    const marcada = editando.membresias.includes(p.id);
-                    return (
-                      <button type="button" key={p.id} className={`filtro-chip${marcada ? ' activo' : ''}`} aria-pressed={marcada}
-                        onClick={() => poner('membresias')(marcada ? editando.membresias.filter(x => x !== p.id) : [...editando.membresias, p.id])}>
-                        {marcada ? <i className="fas fa-check me-1"></i> : null}{p.nombre}
-                      </button>
-                    );
-                  })}
-                </div>
-                <small className="text-muted">{editando.membresias.length ? 'Solo las marcadas podrán enviarle solicitudes.' : 'Sin marcar ninguna: la puede elegir cualquier membresía.'}</small>
               </div>
             </Modal.Body>
             <Modal.Footer>
