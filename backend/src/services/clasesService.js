@@ -1,9 +1,10 @@
 // =============================================
 // GIRL FIT - Clases grupales y reservas
 // =============================================
-// - El horario es semanal (clases): "Baile · lunes 19:00 · 60 min · 20 cupos".
-// - Cada clase se repite en fechas concretas (sesiones). La clienta reserva desde "Mi cuenta" las de los
-//   próximos 7 días, si su membresía está vigente (y no congelada) ese día.
+// - Dos tipos de clase: semanal ("Baile · lunes 19:00 · 60 min · 20 cupos", se repite cada semana) o de un solo
+//   día (clases.fecha: un evento como "Baile Fitness · martes 13 de octubre · 8:10 a. m.").
+// - Cada clase se dicta en fechas concretas (sesiones). La clienta reserva desde "Mi cuenta" las de los
+//   próximos 30 días, si su membresía está vigente (y no congelada) ese día.
 // - Llena -> queda "En espera". Al cancelar una reserva, sube la primera de la lista de espera (y se le avisa).
 // - Las reservas nunca se borran: se cancelan. Se puede cancelar hasta que empieza la clase.
 const { pool } = require('../config/db');
@@ -13,7 +14,7 @@ const { fechaLocal, sumarDias, FECHA } = require('../utils/constantes');
 const emailService = require('./emailService');
 
 const DIAS = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 7: 'Domingo' };
-const DIAS_RESERVA = 7;
+const DIAS_RESERVA = 30; // con cuánta anticipación se puede reservar
 
 const diaSemana = (fecha) => { const [a, m, d] = fecha.split('-').map(Number); return ((new Date(a, m - 1, d).getDay() + 6) % 7) + 1; };
 const ahora = () => { const d = new Date(); return `${fechaLocal(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`; };
@@ -24,11 +25,22 @@ const avisar = (areas) => require('../sockets/web').avisarWeb(areas);
 function datosClase(d) {
   const nombre = validar.textoLibre(d.nombre, { campo: 'El nombre de la clase', obligatorio: true, max: 100 });
   if (nombre.length < 3) throw new AppError('El nombre de la clase es muy corto.');
-  const dia = validar.entero(d.dia_semana, { campo: 'El día', min: 1, max: 7 });
+  // De un solo día: la fecha manda (el día de la semana sale de ella). Semanal: el día elegido, sin fecha.
+  let fecha = null, dia;
+  if (d.fecha) {
+    fecha = String(d.fecha);
+    if (!FECHA.test(fecha)) throw new AppError('Elige la fecha de la clase.');
+    const hoy = fechaLocal();
+    if (fecha < hoy) throw new AppError('La fecha de la clase ya pasó.');
+    if (fecha > sumarDias(hoy, 366)) throw new AppError('La fecha de la clase debe estar dentro del próximo año.');
+    dia = diaSemana(fecha);
+  } else {
+    dia = validar.entero(d.dia_semana, { campo: 'El día', min: 1, max: 7 });
+  }
   const h = String(d.hora_inicio || '').trim();
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(h)) throw new AppError('Indica la hora de inicio (HH:MM).');
   return {
-    nombre, dia_semana: dia, hora_inicio: h + ':00',
+    nombre, dia_semana: dia, fecha, hora_inicio: h + ':00',
     descripcion: validar.textoLibre(d.descripcion, { campo: 'La descripción', max: 300 }),
     duracion_min: validar.entero(d.duracion_min, { campo: 'La duración', min: 15, max: 240 }),
     cupos: validar.entero(d.cupos, { campo: 'Los cupos', min: 1, max: 500 }),
@@ -40,9 +52,9 @@ function datosClase(d) {
 
 async function listar() {
   const [filas] = await pool.query(
-    `SELECT c.*, TIME_FORMAT(c.hora_inicio, '%H:%i') AS hora, e.nombre AS entrenadora, s.nombre AS sede
+    `SELECT c.*, DATE_FORMAT(c.fecha, '%Y-%m-%d') AS fecha, TIME_FORMAT(c.hora_inicio, '%H:%i') AS hora, e.nombre AS entrenadora, s.nombre AS sede
      FROM clases c LEFT JOIN entrenadoras e ON e.id = c.entrenadora_id LEFT JOIN sedes s ON s.id = c.sede_id
-     WHERE c.estado <> 'Eliminada' ORDER BY c.dia_semana, c.hora_inicio`);
+     WHERE c.estado <> 'Eliminada' ORDER BY c.fecha IS NOT NULL, c.fecha, c.dia_semana, c.hora_inicio`);
   return filas.map(c => ({ ...c, dia: DIAS[c.dia_semana] }));
 }
 
@@ -76,36 +88,39 @@ async function eliminar(id) {
 }
 
 // ---------- Sesiones (fechas concretas de los próximos días) ----------
-async function sesiones({ dias = DIAS_RESERVA, clienteId = null } = {}) {
+// desde: primer día a mostrar (el panel avanza semana a semana); la clienta siempre ve desde hoy
+async function sesiones({ dias = DIAS_RESERVA, clienteId = null, desde = null } = {}) {
   const hoy = fechaLocal();
-  const hasta = sumarDias(hoy, dias - 1);
+  const inicio = desde && FECHA.test(String(desde)) && !clienteId ? String(desde) : hoy;
+  const hasta = sumarDias(inicio, dias - 1);
   const [clases] = await pool.query(
-    `SELECT c.id, c.nombre, c.descripcion, c.dia_semana, TIME_FORMAT(c.hora_inicio, '%H:%i') AS hora, c.duracion_min, c.cupos,
+    `SELECT c.id, c.nombre, c.descripcion, c.dia_semana, DATE_FORMAT(c.fecha, '%Y-%m-%d') AS fecha_unica, TIME_FORMAT(c.hora_inicio, '%H:%i') AS hora, c.duracion_min, c.cupos,
             e.nombre AS entrenadora, s.nombre AS sede
      FROM clases c LEFT JOIN entrenadoras e ON e.id = c.entrenadora_id LEFT JOIN sedes s ON s.id = c.sede_id
      WHERE c.estado = 'Activa'`);
   const [conteos] = await pool.query(
     `SELECT clase_id, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, SUM(estado = 'Reservada') AS reservadas, SUM(estado = 'En espera') AS espera
-     FROM reservas_clases WHERE fecha BETWEEN ? AND ? AND estado <> 'Cancelada' GROUP BY clase_id, fecha`, [hoy, hasta]);
+     FROM reservas_clases WHERE fecha BETWEEN ? AND ? AND estado <> 'Cancelada' GROUP BY clase_id, fecha`, [inicio, hasta]);
   let mias = [];
   if (clienteId) {
     [mias] = await pool.query(
       `SELECT id, clase_id, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, estado,
               (SELECT COUNT(*) FROM reservas_clases e WHERE e.clase_id = r.clase_id AND e.fecha = r.fecha AND e.estado = 'En espera' AND e.id <= r.id) AS puesto
-       FROM reservas_clases r WHERE cliente_id = ? AND fecha BETWEEN ? AND ? AND estado <> 'Cancelada'`, [clienteId, hoy, hasta]);
+       FROM reservas_clases r WHERE cliente_id = ? AND fecha BETWEEN ? AND ? AND estado <> 'Cancelada'`, [clienteId, inicio, hasta]);
   }
   const momento = ahora();
   const lista = [];
   for (let i = 0; i < dias; i++) {
-    const fecha = sumarDias(hoy, i);
+    const fecha = sumarDias(inicio, i);
     const dia = diaSemana(fecha);
-    for (const c of clases.filter(x => x.dia_semana === dia)) {
+    // Semanales de ese día de la semana y las de un solo día con esa fecha
+    for (const c of clases.filter(x => (x.fecha_unica ? x.fecha_unica === fecha : x.dia_semana === dia))) {
       if (`${fecha} ${c.hora}:00` <= momento) continue; // ya empezó
       const n = conteos.find(x => x.clase_id === c.id && x.fecha === fecha) || { reservadas: 0, espera: 0 };
       const mia = mias.find(x => x.clase_id === c.id && x.fecha === fecha);
       lista.push({
         clase_id: c.id, nombre: c.nombre, descripcion: c.descripcion, entrenadora: c.entrenadora, sede: c.sede,
-        fecha, dia: DIAS[dia], hora: c.hora, duracion_min: c.duracion_min, cupos: c.cupos,
+        fecha, dia: DIAS[dia], hora: c.hora, duracion_min: c.duracion_min, cupos: c.cupos, unica: !!c.fecha_unica,
         reservadas: Number(n.reservadas), en_espera: Number(n.espera), disponibles: Math.max(0, c.cupos - Number(n.reservadas)),
         ...(clienteId ? { mi_reserva: mia ? { id: mia.id, estado: mia.estado, puesto: mia.estado === 'En espera' ? Number(mia.puesto) : null } : null } : {})
       });
@@ -123,9 +138,9 @@ async function reservar(clienteId, { clase_id, fecha }) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [[c]] = await conn.query("SELECT id, nombre, dia_semana, TIME_FORMAT(hora_inicio, '%H:%i') AS hora, cupos FROM clases WHERE id = ? AND estado = 'Activa' FOR UPDATE", [clase_id]);
+    const [[c]] = await conn.query("SELECT id, nombre, dia_semana, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha_unica, TIME_FORMAT(hora_inicio, '%H:%i') AS hora, cupos FROM clases WHERE id = ? AND estado = 'Activa' FOR UPDATE", [clase_id]);
     if (!c) throw new AppError('Esa clase no está disponible.', 404);
-    if (diaSemana(fecha) !== c.dia_semana) throw new AppError('Esa clase no se dicta ese día.');
+    if (c.fecha_unica ? c.fecha_unica !== fecha : diaSemana(fecha) !== c.dia_semana) throw new AppError('Esa clase no se dicta ese día.');
     if (`${fecha} ${c.hora}:00` <= ahora()) throw new AppError('Esa clase ya empezó.');
     // Membresía vigente ese día y sin congelar
     const [[m]] = await conn.query(
@@ -208,4 +223,4 @@ function correo(cl, asunto, texto) {
     .catch(e => console.error('[clases] correo:', e.message));
 }
 
-module.exports = { DIAS, listar, crear, actualizar, eliminar, sesiones, reservar, cancelar, reservasDeSesion };
+module.exports = { DIAS, DIAS_RESERVA, fechaTexto, listar, crear, actualizar, eliminar, sesiones, reservar, cancelar, reservasDeSesion };

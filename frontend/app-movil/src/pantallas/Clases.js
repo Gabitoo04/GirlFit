@@ -1,4 +1,4 @@
-// Clases de los próximos 7 días: reservar, unirse a la lista de espera o cancelar.
+// Clases de los próximos 30 días (semanales y de un solo día): reservar, unirse a la lista de espera o cancelar.
 // "useEffect" ejecuta código cuando la pantalla aparece (aquí: pedir las clases al servidor) o cuando cambia la cuenta.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
@@ -51,13 +51,13 @@ export default function Clases({ clienteId, datos, recargarAviso }) {
   return (
     <View>
       <MensajeError texto={error} />
-      {clases && !clases.length ? <Tarjeta titulo="Clases"><Text style={estilos.gris}>No hay clases programadas en los próximos 7 días.</Text></Tarjeta> : null}
+      {clases && !clases.length ? <Tarjeta titulo="Clases"><Text style={estilos.gris}>No hay clases programadas en los próximos 30 días.</Text></Tarjeta> : null}
       {(clases || []).map((c) => {
         const mia = c.mi_reserva;
         return (
           <Tarjeta key={c.clase_id + c.fecha}>
             <View style={estilos.cabecera}>
-              <Text style={estilos.nombre}>{c.nombre}</Text>
+              <Text style={estilos.nombre}>{c.nombre}{c.unica ? <Text style={estilos.especial}>  · Clase especial</Text> : null}</Text>
               {mia ? <Etiqueta texto={mia.estado === 'Reservada' ? 'Reservada' : `En espera #${mia.puesto}`} tipo={mia.estado === 'Reservada' ? 'ok' : 'aviso'} /> : null}
             </View>
             <Text style={estilos.cuando}>{c.dia} {fecha(c.fecha)} · {c.hora} · {c.duracion_min} min</Text>
@@ -76,6 +76,7 @@ export default function Clases({ clienteId, datos, recargarAviso }) {
 }
 
 const estilos = StyleSheet.create({
+  especial: { fontSize: 13, fontWeight: '700', color: colores.ambar },
   cabecera: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   nombre: { fontSize: 18, fontWeight: '800', color: colores.texto, flex: 1 },
   cuando: { fontSize: 15, color: colores.rosaOscuro, fontWeight: '600', marginTop: 4 },

@@ -79,7 +79,7 @@ describe('Clases: reservas desde Mi cuenta', () => {
     assert.match(r.datos.error, /membresía vigente/);
     const v = await socia();
     assert.equal((await reservar(v, cl, sumarDias(manana, 1))).status, 400, 'esa clase no se dicta ese día');
-    assert.equal((await reservar(v, cl, sumarDias(fechaLocal(), 14))).status, 400, 'solo los próximos 7 días');
+    assert.equal((await reservar(v, cl, sumarDias(manana, 35))).status, 400, 'solo los próximos 30 días');
   });
 
   it('una cuenta no puede reservar ni cancelar por otra; sin sesión, nada', async () => {
@@ -102,5 +102,42 @@ describe('Clases: reservas desde Mi cuenta', () => {
     assert.equal(res.estado, 'Cancelada', 'la reserva no se borra: se cancela');
     for (let i = 0; i < 20 && !(email.enviados || []).some(x => x.to === a.correo && /Se canceló/.test(x.subject)); i++) await new Promise(ok => setTimeout(ok, 50));
     assert.ok((email.enviados || []).some(x => x.to === a.correo && /Se canceló/.test(x.subject)));
+  });
+});
+
+describe('Clases de un solo día', () => {
+  const enDias = (n) => sumarDias(fechaLocal(), n);
+  it('se dicta solo en su fecha, se reserva hasta 30 días antes y el panel la ve semana a semana', async () => {
+    const fecha = enDias(20);
+    const cl = await clase(10, { fecha, dia_semana: undefined, hora_inicio: '08:10', nombre: `Baile Fitness ${Date.now()}` });
+    assert.equal(cl.fecha, fecha);
+    assert.equal(cl.dia_semana, diaDe(fecha), 'el día de la semana sale de la fecha');
+
+    const lista = (await admin.get('/api/clases')).datos.find(x => x.id === cl.id);
+    assert.equal(lista.fecha, fecha);
+
+    const s = await socia();
+    const mias = (await s.web.get('/api/publico/mi-cuenta/clases')).datos.filter(x => x.clase_id === cl.id);
+    assert.deepEqual(mias.map(x => x.fecha), [fecha], 'aparece una sola vez, en su fecha');
+    assert.equal(mias[0].unica, true);
+    assert.equal((await reservar(s, cl, sumarDias(fecha, 7))).status, 400, 'la semana siguiente no se dicta');
+    assert.equal((await reservar(s, cl, fecha)).status, 200);
+
+    assert.ok(!(await admin.get('/api/clases/sesiones')).datos.some(x => x.clase_id === cl.id), 'no está en esta semana');
+    const semana = (await admin.get(`/api/clases/sesiones?desde=${enDias(14)}`)).datos;
+    assert.ok(semana.some(x => x.clase_id === cl.id && x.fecha === fecha && x.reservadas === 1), 'el panel la ve al avanzar de semana');
+  });
+
+  it('no acepta fechas pasadas ni de más de un año', async () => {
+    const base = { nombre: 'Evento', hora_inicio: '08:00', duracion_min: 60, cupos: 10 };
+    assert.equal((await admin.post('/api/clases', { ...base, fecha: enDias(-1) })).status, 400);
+    assert.equal((await admin.post('/api/clases', { ...base, fecha: enDias(400) })).status, 400);
+    assert.equal((await admin.post('/api/clases', { ...base, fecha: 'mañana' })).status, 400);
+  });
+
+  it('reserva de una semanal a 3 semanas: ahora se puede (antes solo 7 días)', async () => {
+    const cl = await clase(5);
+    const s = await socia();
+    assert.equal((await reservar(s, cl, sumarDias(manana, 21))).status, 200);
   });
 });

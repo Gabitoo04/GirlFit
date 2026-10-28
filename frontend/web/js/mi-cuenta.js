@@ -297,7 +297,7 @@
             : `<span class="mc-sub">${s.disponibles > 0 ? `${s.disponibles} cupo${s.disponibles === 1 ? '' : 's'} libre${s.disponibles === 1 ? '' : 's'}` : `Llena${s.en_espera ? ` · ${s.en_espera} en espera` : ''}`}</span>`;
           return `<div class="mc-clase">
             <div class="mc-clase-hora">${esc(s.hora)}</div>
-            <div class="mc-clase-info"><strong>${esc(s.nombre)}</strong><span class="mc-sub">${s.duracion_min} min${s.entrenadora ? ' · ' + esc(s.entrenadora) : ''}${s.sede ? ' · ' + esc(s.sede) : ''}</span>${estado}</div>
+            <div class="mc-clase-info"><strong>${esc(s.nombre)}${s.unica ? ' <span class="mc-etiqueta aviso">Clase especial</span>' : ''}</strong><span class="mc-sub">${s.duracion_min} min${s.entrenadora ? ' · ' + esc(s.entrenadora) : ''}${s.sede ? ' · ' + esc(s.sede) : ''}</span>${estado}</div>
             ${boton}
           </div>`;
         }).join('')}`).join('');
