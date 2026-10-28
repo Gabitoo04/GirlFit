@@ -2,11 +2,13 @@
 // GIRL FIT - Módulo Entrenadoras (se publican en la página web)
 // =============================================
 // Misma API y mensajes que el módulo antiguo (frontend/panel/js/entrenadoras.js).
-//   - La foto se reduce a 700 px en el navegador; los PNG/WEBP con fondo transparente conservan la transparencia.
+//   - Al elegir la foto se recorta en el navegador con la forma de la web (4:5): arrastrar, acercar y centrar.
+//     Los PNG/WEBP con fondo transparente conservan la transparencia.
 //   - foto: undefined = no cambiar; null = quitar; 'data:...' = nueva (igual que antes).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
+import Recortador from '../componentes/Recortador.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { AccionesFila, BotonesGuardar, Estado, EstadoVacio } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
@@ -23,6 +25,7 @@ export default function Entrenadoras({ sesion, ir }) {
   const [editando, setEditando] = useState(null); // formulario abierto (null = cerrado)
   const [foto, setFoto] = useState(undefined); // undefined = no cambiar; null = quitar; 'data:...' = nueva
   const [guardando, setGuardando] = useState(false);
+  const [porRecortar, setPorRecortar] = useState(null); // foto elegida, esperando que se elija qué parte subir
   const archivo = useRef(null);
 
   const cargar = useCallback(async () => {
@@ -48,8 +51,9 @@ export default function Entrenadoras({ sesion, ir }) {
   async function elegirFoto(ev) {
     const f = ev.target.files[0];
     if (!f) return;
-    try { setFoto(await reducirFoto(f, { lado: 700, maxMB: 8, calidad: 0.85, transparencia: true })); }
-    catch (e) { ev.target.value = ''; advertencia('Foto', e.message); }
+    try { setPorRecortar(await reducirFoto(f, { lado: 1600, maxMB: 15, calidad: 0.9, transparencia: true })); }
+    catch (e) { advertencia('Foto', e.message); }
+    ev.target.value = ''; // permite volver a elegir la misma foto
   }
   function quitarFoto() {
     setFoto(null);
@@ -95,7 +99,7 @@ export default function Entrenadoras({ sesion, ir }) {
               : lista.map(e => (
                 <div className="col-sm-6 col-lg-4 col-xl-3" key={e.id}>
                   <div className="table-container h-100 text-center">
-                    <div className="rounded-circle bg-light border mx-auto mb-2 overflow-hidden d-flex align-items-center justify-content-center" style={{ width: 96, height: 96 }}>
+                    <div className="border mx-auto mb-2 overflow-hidden d-flex align-items-center justify-content-center" style={{ width: 96, height: 120, borderRadius: 14, background: '#FCE4EE' }}>
                       {e.foto ? <img src={e.foto} style={{ width: '100%', height: '100%', objectFit: 'cover' }} alt="" /> : <i className="fas fa-user fa-2x text-muted"></i>}
                     </div>
                     <h6 className="fw-bold mb-0">{e.nombre}</h6>
@@ -118,13 +122,14 @@ export default function Entrenadoras({ sesion, ir }) {
             <Modal.Header closeButton><Modal.Title className="fw-bold fs-5">{editando.id ? 'Editar entrenadora' : 'Nueva entrenadora'}</Modal.Title></Modal.Header>
             <Modal.Body>
               <div className="d-flex align-items-center gap-3 mb-3">
-                <div className="rounded-circle bg-light border d-flex align-items-center justify-content-center overflow-hidden" style={{ width: 84, height: 84, flexShrink: 0 }}>
+                <div className="border d-flex align-items-center justify-content-center overflow-hidden" style={{ width: 84, height: 105, flexShrink: 0, borderRadius: 14, background: '#FCE4EE' }}>
                   {fotoVista ? <img src={fotoVista} style={{ width: '100%', height: '100%', objectFit: 'cover' }} alt="" /> : <i className="fas fa-user fa-2x text-muted"></i>}
                 </div>
                 <div className="flex-grow-1">
                   <label className="form-label mb-1">Foto (opcional)</label>
                   <input type="file" ref={archivo} className="form-control form-control-sm" accept="image/png,image/jpeg,image/webp" onChange={elegirFoto} />
-                  <small className="text-muted d-block mt-1">Consejo: sube la foto <b>sin fondo</b> (PNG) y en la web se verá recortada. En Windows 11: app Fotos → Editar → Quitar fondo.</small>
+                  <small className="text-muted d-block mt-1">Al elegirla podrás encuadrarla (que se vea bien la cara). Si la subes <b>sin fondo</b> (PNG), en la web va sobre un fondo rosado. En Windows 11: app Fotos → Editar → Quitar fondo.</small>
+                  {fotoVista ? <button type="button" className="btn btn-link btn-sm p-0 me-3" onClick={() => setPorRecortar(fotoVista)}><i className="fas fa-crop-alt me-1"></i>Ajustar encuadre</button> : null}
                   <button type="button" className="btn btn-link btn-sm p-0 text-danger" onClick={quitarFoto}>Quitar foto</button>
                 </div>
               </div>
@@ -148,6 +153,9 @@ export default function Entrenadoras({ sesion, ir }) {
           </form>
         ) : null}
       </Modal>
+
+      <Recortador foto={porRecortar} proporcion={4 / 5} ancho={800} titulo="Encuadra la foto de la entrenadora"
+        alCancelar={() => setPorRecortar(null)} alListo={(recorte) => { setFoto(recorte); setPorRecortar(null); }} />
     </Pagina>
   );
 }

@@ -1,0 +1,11 @@
+/* Recuadro del recortador: la foto se arrastra dentro; el fondo a cuadros deja ver la transparencia */
+.recortador-marco{
+  position:relative; width:100%; margin:0 auto; overflow:hidden; border-radius:16px; cursor:grab; touch-action:none;
+  border:2px solid var(--gf-pink, #d6578f); user-select:none;
+  background-color:#fff;
+  background-image:linear-gradient(45deg,#eee 25%,transparent 25%),linear-gradient(-45deg,#eee 25%,transparent 25%),
+    linear-gradient(45deg,transparent 75%,#eee 75%),linear-gradient(-45deg,transparent 75%,#eee 75%);
+  background-size:20px 20px; background-position:0 0,0 10px,10px -10px,-10px 0;
+}
+.recortador-marco:active{ cursor:grabbing; }
+.recortador-marco img{ position:absolute; max-width:none; pointer-events:none; }

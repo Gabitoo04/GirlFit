@@ -1,8 +1,9 @@
 @import url("../style/variables.css?v=20261012b");
 
 /* =========================================================
-   ENTRENADORAS: tarjetas sin fondo (foto, nombre, especialidad). Al hacer clic se abre una ventana
-   con su información (script.js). Si la foto viene recortada (sin fondo) va sobre un círculo suave.
+   ENTRENADORAS: tarjetas (foto, nombre, especialidad). Al hacer clic se abre una ventana con su información.
+   Todas las fotos van en el mismo marco 4:5 redondeado: las que tienen fondo lo llenan; las que vienen sin
+   fondo (o con fondo blanco, que se quita solo) van sobre un fondo rosado suave. Así el equipo se ve parejo.
    ========================================================= */
 .trainer-card{
   display:block; width:100%; padding:0; border:0; background:none; color:inherit;
@@ -16,18 +17,15 @@
   display:flex; align-items:center; justify-content:center;
   background:var(--pink-soft); color:var(--pink-logo); font-size:3.5rem; /* sin foto: ícono */
 }
-.trainer-photo img{ width:100%; height:100%; object-fit:cover; display:block; }
+.trainer-photo img{ width:100%; height:100%; object-fit:cover; object-position:center 20%; display:block; transition:transform .35s ease; }
+.trainer-card:hover .trainer-photo img{ transform:scale(1.03); }
 
-/* Foto recortada (sin fondo) o sin foto: sin recuadro; la persona "de pie" sobre un círculo de color suave.
-   script.js ya quitó el espacio vacío de la foto, así que todas se muestran a la misma altura. */
-.trainer-photo.recortada, .trainer-photo.sin-foto{ background:none; overflow:visible; align-items:flex-end; }
-.trainer-photo.recortada::before, .trainer-photo.sin-foto::before{
-  content:''; position:absolute; left:6%; right:6%; bottom:0; aspect-ratio:1/1;
-  border-radius:50%; background:var(--pink-soft); transition:background .25s;
-}
-.trainer-photo.recortada img{ position:relative; height:94%; object-fit:contain; object-position:center bottom; }
-.trainer-photo.sin-foto i{ position:relative; font-size:5rem; line-height:1; margin-bottom:calc(44% - 2.5rem); } /* centrado en el círculo */
-.trainer-card:hover .trainer-photo.recortada::before, .trainer-card:hover .trainer-photo.sin-foto::before{ background:#F8D3E2; }
+/* Foto sin fondo o sin foto: el mismo marco, con fondo rosado suave; la persona apoyada abajo */
+.trainer-photo.recortada, .trainer-photo.sin-foto{ background:linear-gradient(180deg, var(--pink-tint) 0%, var(--pink-soft) 100%); align-items:flex-end; }
+.trainer-photo.recortada img{ height:95%; object-fit:contain; object-position:center bottom; }
+.trainer-photo.sin-foto{ align-items:center; }
+.trainer-photo.sin-foto i{ font-size:5rem; line-height:1; }
+.trainer-card:hover .trainer-photo.recortada, .trainer-card:hover .trainer-photo.sin-foto{ background:linear-gradient(180deg, var(--pink-soft) 0%, #F8D3E2 100%); }
 
 .trainer-card h5{ font-weight:700; margin-bottom:.15rem; color:var(--gray-dark); }
 .trainer-card .trainer-role, .entrenadora-modal .trainer-role{ color:var(--pink); font-size:.85rem; font-weight:600; }
@@ -47,7 +45,6 @@
 .entrenadora-modal-foto{ aspect-ratio:4/3; margin:0; border-radius:0; font-size:5rem; }
 .entrenadora-modal-foto img{ object-position:center 20%; }
 .entrenadora-modal-foto.recortada{ background:var(--pink-tint); padding-top:1.5rem; overflow:hidden; }
-.entrenadora-modal-foto.recortada::before{ left:20%; right:20%; background:var(--pink-soft); }
 .entrenadora-modal-cuerpo{ padding:1.5rem 1.75rem 1.75rem; }
 .entrenadora-modal-cuerpo h3{ font-weight:800; color:var(--gray-dark); margin:.15rem 0 .4rem; }
 .entrenadora-modal-sede{ color:var(--text-muted); font-size:.9rem; margin-bottom:.75rem; }

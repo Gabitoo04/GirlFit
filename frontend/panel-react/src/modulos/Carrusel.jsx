@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
+import Recortador from '../componentes/Recortador.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { AccionesFila, BotonesGuardar, Estado, EstadoVacio } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
@@ -62,6 +63,7 @@ export default function Carrusel({ sesion, ir }) {
   const [arrastrando, setArrastrando] = useState(false);
   const [procesando, setProcesando] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  const [porRecortar, setPorRecortar] = useState(null); // foto elegida, esperando que se elija qué parte subir
   const proporcion = useRef(null); // ancho / alto de la foto actual
   const inicio = useRef(null);
   const archivo = useRef(null);
@@ -103,16 +105,33 @@ export default function Carrusel({ sesion, ir }) {
     if (!f) return;
     setProcesando(true); // no se guarda sin la foto mientras se procesa
     try {
-      const nueva = await reducirFoto(f, { lado: 1600 });
+      setPorRecortar(await reducirFoto(f, { lado: 1600 }));
+    } catch (e) { advertencia('Foto', e.message); }
+    ev.target.value = ''; // permite volver a elegir la misma foto
+    setProcesando(false);
+  }
+
+  // Recorte elegido: se sube solo esa parte (ya tiene la forma del recuadro, va centrada)
+  function usarRecorte(recorte) {
+    setPorRecortar(null);
+    setFoto(recorte);
+    proporcion.current = 4 / 3;
+    setEncuadre({ x: 50, y: 50 });
+    setEditando(e => ({ ...e, completa: false }));
+  }
+  // Banner que ya trae su texto o foto muy vertical: se sube entera, sin recortar
+  async function usarCompleta() {
+    const nueva = porRecortar;
+    setPorRecortar(null);
+    setProcesando(true);
+    try {
       setFoto(nueva);
-      // Foto nueva: centrada; si es vertical, un poco hacia arriba (donde suele estar la cara)
       const img = new Image();
       await new Promise((ok) => { img.onload = ok; img.onerror = ok; img.src = nueva; });
       proporcion.current = img.width / img.height;
-      setEncuadre({ x: 50, y: proporcion.current < 1 ? 22 : 50 });
-      // Muy distinta del recuadro 4:3 (vertical o muy alargada): se recortaría mucho, mejor mostrarla completa
-      if (proporcion.current < 1.1 || proporcion.current > 1.65) setEditando(e => ({ ...e, completa: true }));
-    } catch (e) { ev.target.value = ''; advertencia('Foto', e.message); }
+      setEncuadre({ x: 50, y: 50 });
+      setEditando(e => ({ ...e, completa: true }));
+    } catch (e) { advertencia('Foto', e.message); }
     setProcesando(false);
   }
   function quitarFoto() {
@@ -275,6 +294,7 @@ export default function Carrusel({ sesion, ir }) {
                 <div className="col-md-6">
                   <label className="form-label">Imagen <small className="text-muted">(foto o banner, vertical u horizontal; sin imagen se usa un degradado)</small></label>
                   <input type="file" ref={archivo} className="form-control form-control-sm mb-1" accept="image/*" onChange={elegirFoto} />
+                  {fotoForm ? <button type="button" className="btn btn-link btn-sm p-0 mb-2 me-3" onClick={() => setPorRecortar(fotoForm)}><i className="fas fa-crop-alt me-1"></i>Recortar de nuevo</button> : null}
                   <button type="button" className="btn btn-link btn-sm p-0 text-danger mb-2" onClick={quitarFoto}>Quitar foto</button>
                   <div className="form-check mb-2">
                     <input className="form-check-input" type="checkbox" id="car_completa" checked={completa} onChange={(ev) => poner('completa')(ev.target.checked)} />
@@ -298,6 +318,10 @@ export default function Carrusel({ sesion, ir }) {
           </form>
         ) : null}
       </Modal>
+
+      <Recortador foto={porRecortar} proporcion={4 / 3} ancho={1600} titulo="Elige qué parte de la imagen se verá en el carrusel"
+        alCancelar={() => setPorRecortar(null)} alListo={usarRecorte}
+        extra={{ texto: 'Usar la imagen completa (banner)', onClick: usarCompleta }} />
     </Pagina>
   );
 }
