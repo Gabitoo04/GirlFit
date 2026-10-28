@@ -9,5 +9,6 @@ router.get('/actividad/exportar', auditoria.exportarActividad);
 router.get('/pagos', auditoria.pagos);
 router.get('/pagos/:id/verificar', auditoria.verificarPago);
 router.get('/transacciones', auditoria.transacciones); // incluye los cobros rechazados
+router.get('/caja', auditoria.monitorCaja); // ingresos por medio, egresos, anulados y cierres
 
 module.exports = router;

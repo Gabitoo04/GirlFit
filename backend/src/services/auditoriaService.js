@@ -1,5 +1,5 @@
 // =============================================
-// GIRL FIT - Auditoría: actividad de usuarios y verificación de pagos
+// GIRL FIT - Auditoría: actividad de usuarios, verificación de pagos y monitor de caja
 // =============================================
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
@@ -144,4 +144,73 @@ async function listarTransacciones(f = {}) {
   return filas;
 }
 
-module.exports = { listarActividad, opcionesFiltroActividad, exportarActividadCSV, listarPagos, listarTransacciones };
+// ---------- Monitor de caja ----------
+// Ingresos (cobros por medio: Efectivo, POS, Yape/Plin, Online), egresos (salidas de efectivo), anulados y cierres
+// de un período, más la lista de movimientos en orden, cada uno con su tipo y su medio.
+async function monitorCaja(f = {}) {
+  const { MEDIOS, MEDIO_SQL } = require('./cajaService');
+  const desde = f.desde && FECHA.test(f.desde) ? f.desde : null;
+  const hasta = f.hasta && FECHA.test(f.hasta) ? f.hasta : null;
+  if ((f.desde && !desde) || (f.hasta && !hasta)) throw new AppError('Fecha inválida.');
+  const condP = [], parP = [];
+  rangoFechas({ desde, hasta }, 'p.fecha_pago', condP, parP);
+  const condE = [], parE = [];
+  if (desde) { condE.push('e.fecha >= ?'); parE.push(desde); }
+  if (hasta) { condE.push('e.fecha <= ?'); parE.push(hasta); }
+  const where = (c, extra) => { const t = [...c, ...extra]; return t.length ? 'WHERE ' + t.join(' AND ') : ''; };
+
+  const [medios] = await pool.query(
+    `SELECT ${MEDIO_SQL} AS medio, COUNT(*) cantidad, COALESCE(SUM(p.monto), 0) total FROM pagos p ${where(condP, ["p.estado = 'Pagado'"])} GROUP BY medio`, parP);
+  const [[anul]] = await pool.query(
+    `SELECT COUNT(*) cantidad, COALESCE(SUM(p.monto), 0) total FROM pagos p ${where(condP, ["p.estado = 'Cancelado'"])}`, parP);
+  const [egresosCat] = await pool.query(
+    `SELECT e.categoria, COUNT(*) cantidad, COALESCE(SUM(e.monto), 0) total FROM egresos_caja e ${where(condE, ["e.estado = 'Activo'"])} GROUP BY e.categoria ORDER BY total DESC`, parE);
+  const [[egrAnul]] = await pool.query(
+    `SELECT COUNT(*) cantidad, COALESCE(SUM(e.monto), 0) total FROM egresos_caja e ${where(condE, ["e.estado = 'Anulado'"])}`, parE);
+
+  // Movimientos: cobros (ingreso o anulado) y salidas de efectivo (egreso o egreso anulado), del más reciente al más antiguo
+  const [pagos] = await pool.query(
+    `SELECT p.id, p.fecha_pago AS fecha, IF(p.estado = 'Cancelado', 'Anulado', 'Ingreso') AS tipo, ${MEDIO_SQL} AS medio,
+            p.metodo_pago, p.monto, p.concepto AS detalle, p.comprobante, c.nombre AS persona,
+            COALESCE(ur.nombre, IF(p.canal = 'En línea', 'Página web', NULL)) AS usuario,
+            ua.nombre AS anulado_por, p.anulado_motivo
+       FROM pagos p JOIN clientes c ON c.id = p.cliente_id
+       LEFT JOIN usuarios ur ON ur.id = p.registrado_por LEFT JOIN usuarios ua ON ua.id = p.anulado_por
+      ${where(condP, ["p.estado IN ('Pagado', 'Cancelado')"])} ORDER BY p.fecha_pago DESC LIMIT 500`, parP);
+  const [egresos] = await pool.query(
+    `SELECT e.id, e.creado_en AS fecha, IF(e.estado = 'Anulado', 'Egreso anulado', 'Egreso') AS tipo, 'Efectivo' AS medio,
+            'Efectivo' AS metodo_pago, e.monto, CONCAT(e.categoria, ': ', e.motivo) AS detalle, NULL AS comprobante, NULL AS persona,
+            u.nombre AS usuario, ua.nombre AS anulado_por, e.anulado_motivo
+       FROM egresos_caja e LEFT JOIN usuarios u ON u.id = e.registrado_por LEFT JOIN usuarios ua ON ua.id = e.anulado_por
+      ${where(condE, [])} ORDER BY e.creado_en DESC LIMIT 500`, parE);
+  const movimientos = [...pagos.map(m => ({ ...m, origen: 'pago' })), ...egresos.map(m => ({ ...m, origen: 'egreso' }))]
+    .sort((a, b) => new Date(b.fecha) - new Date(a.fecha)).slice(0, 500)
+    .map(m => ({ ...m, monto: Number(m.monto) }));
+
+  const condC = [], parC = [];
+  if (desde) { condC.push('c.fecha >= ?'); parC.push(desde); }
+  if (hasta) { condC.push('c.fecha <= ?'); parC.push(hasta); }
+  const [cierres] = await pool.query(
+    `SELECT c.id, DATE_FORMAT(c.fecha, '%Y-%m-%d') AS fecha, c.esperado_efectivo, c.declarado_efectivo, c.diferencia, c.total_cobrado,
+            c.observaciones, c.cerrado_en, u.nombre AS cerrado_por
+       FROM cierres_caja c LEFT JOIN usuarios u ON u.id = c.cerrado_por ${condC.length ? 'WHERE ' + condC.join(' AND ') : ''} ORDER BY c.fecha DESC LIMIT 60`, parC);
+
+  const r2 = (n) => Math.round(Number(n || 0) * 100) / 100;
+  const porMedio = MEDIOS.map(m => { const x = medios.find(y => y.medio === m); return { medio: m, cantidad: x ? Number(x.cantidad) : 0, total: r2(x ? x.total : 0) }; });
+  const ingresos = r2(porMedio.reduce((t, m) => t + m.total, 0));
+  const totalEgresos = r2(egresosCat.reduce((t, e) => t + Number(e.total), 0));
+  const efectivo = porMedio.find(m => m.medio === 'Efectivo').total;
+  return {
+    resumen: {
+      ingresos, porMedio,
+      egresos: { total: totalEgresos, cantidad: egresosCat.reduce((t, e) => t + Number(e.cantidad), 0), porCategoria: egresosCat.map(e => ({ categoria: e.categoria, cantidad: Number(e.cantidad), total: r2(e.total) })) },
+      anulados: { pagos: { cantidad: Number(anul.cantidad), total: r2(anul.total) }, egresos: { cantidad: Number(egrAnul.cantidad), total: r2(egrAnul.total) } },
+      efectivoNeto: r2(efectivo - totalEgresos),
+      diferenciaCierres: r2(cierres.reduce((t, c) => t + Number(c.diferencia), 0))
+    },
+    movimientos,
+    cierres: cierres.map(c => ({ ...c, esperado_efectivo: Number(c.esperado_efectivo), declarado_efectivo: Number(c.declarado_efectivo), diferencia: Number(c.diferencia), total_cobrado: Number(c.total_cobrado) }))
+  };
+}
+
+module.exports = { listarActividad, opcionesFiltroActividad, exportarActividadCSV, listarPagos, listarTransacciones, monitorCaja };

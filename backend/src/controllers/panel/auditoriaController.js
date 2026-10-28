@@ -10,6 +10,7 @@ module.exports = {
   filtrosActividad: consulta(() => auditoria.opcionesFiltroActividad()),
   pagos: consulta((req) => auditoria.listarPagos(req.query)),
   transacciones: consulta((req) => auditoria.listarTransacciones(req.query)),
+  monitorCaja: consulta((req) => auditoria.monitorCaja(req.query)),
   // Compara un pago en línea con lo que registra la pasarela
   verificarPago: consulta((req) => pagoOnlineService.verificarPago(req.params.id)),
 

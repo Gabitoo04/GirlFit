@@ -20,5 +20,25 @@ module.exports = {
         { modulo: 'caja', entidad: 'cierres_caja', entidad_id: r.id, detalle: r });
       res.status(201).json({ success: true, ...r });
     } catch (e) { next(e); }
+  },
+
+  // Salida de efectivo (egreso): se resta del efectivo esperado del día
+  async registrarEgreso(req, res, next) {
+    try {
+      const r = await caja.registrarEgreso(req.body || {}, req.session.userId);
+      await bitacoraService.desdeReq(req, 'EGRESO_CAJA', `Registró una salida de efectivo de S/ ${r.monto.toFixed(2)} (${r.categoria}): ${r.motivo}`,
+        { modulo: 'caja', entidad: 'egresos_caja', entidad_id: r.id, detalle: r });
+      res.status(201).json(r);
+    } catch (e) { next(e); }
+  },
+
+  async anularEgreso(req, res, next) {
+    try {
+      const motivo = (req.body || {}).motivo;
+      const r = await caja.anularEgreso(req.params.id, motivo, req.session.userId);
+      await bitacoraService.desdeReq(req, 'ANULACION', `Anuló la salida de efectivo de S/ ${r.monto.toFixed(2)} (${r.categoria}): ${String(motivo || '').trim()}`,
+        { modulo: 'caja', entidad: 'egresos_caja', entidad_id: r.id });
+      res.json({ success: true, ...r });
+    } catch (e) { next(e); }
   }
 };

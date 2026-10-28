@@ -1029,6 +1029,34 @@ CREATE TABLE `ventas_detalle` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `egresos_caja`
+--
+
+DROP TABLE IF EXISTS `egresos_caja`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `egresos_caja` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `fecha` date NOT NULL,
+  `monto` decimal(10,2) NOT NULL,
+  `categoria` enum('Compra','Pago a proveedor','Retiro del dueño','Devolución a clienta','Otro') NOT NULL DEFAULT 'Otro',
+  `motivo` varchar(200) NOT NULL,
+  `estado` enum('Activo','Anulado') NOT NULL DEFAULT 'Activo',
+  `registrado_por` int(11) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  `anulado_por` int(11) DEFAULT NULL,
+  `anulado_en` datetime DEFAULT NULL,
+  `anulado_motivo` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_egresos_fecha` (`fecha`,`estado`),
+  KEY `fk_egresos_registrado` (`registrado_por`),
+  KEY `fk_egresos_anulado` (`anulado_por`),
+  CONSTRAINT `fk_egresos_registrado` FOREIGN KEY (`registrado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_egresos_anulado` FOREIGN KEY (`anulado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `verificaciones_correo`
 --
 

@@ -1,0 +1,16 @@
+/* Etiquetas de la caja: un color fijo por medio de pago y por tipo de movimiento */
+.etq-medio, .etq-tipo{ display:inline-flex; align-items:center; white-space:nowrap; font-size:.78rem; font-weight:700; padding:.2rem .6rem; border-radius:20px; border:1px solid transparent; }
+.etq-medio.efectivo{ background:#e3f6ec; color:#146c43; border-color:#b7e4c7; }
+.etq-medio.pos{ background:#e7f0ff; color:#0a58ca; border-color:#bcd3ff; }
+.etq-medio.yape{ background:#f0e9fb; color:#5a32a3; border-color:#d5c4f2; }
+.etq-medio.online{ background:#fff0e6; color:#c2410c; border-color:#fed7bf; }
+.etq-medio.otro{ background:#f1f1f1; color:#555; }
+.etq-tipo.ingreso{ background:#e3f6ec; color:#146c43; }
+.etq-tipo.egreso{ background:#fdecee; color:#b02a37; }
+.etq-tipo.anulado{ background:#eeeeee; color:#666; }
+.monto-anulado{ text-decoration:line-through; color:#888; }
+.monto-egreso{ color:#b02a37; }
+/* Tarjetas del resumen por medio */
+.medio-tarjeta{ border-radius:14px; padding:.8rem 1rem; border:1px solid var(--bs-border-color, #e5e5e5); background:#fff; height:100%; }
+.medio-tarjeta .medio-total{ font-size:1.35rem; font-weight:800; margin-top:.35rem; }
+.medio-tarjeta .medio-n{ font-size:.8rem; color:#777; }

@@ -6,5 +6,7 @@ const caja = require('../../controllers/panel/cajaController');
 router.get('/', caja.obtener);
 router.get('/historial', caja.historial);
 router.post('/cerrar', caja.cerrar);
+router.post('/egresos', caja.registrarEgreso);
+router.post('/egresos/:id/anular', caja.anularEgreso);
 
 module.exports = router;

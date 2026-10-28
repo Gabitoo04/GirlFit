@@ -13,6 +13,7 @@ import { Swal, escaparHTML } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
+import { EtiquetaMedio, EtiquetaTipo, MEDIOS } from '../componentes/Medio.jsx';
 
 // Estilos que el módulo antiguo traía dentro de su página
 const ESTILOS = `
@@ -229,12 +230,35 @@ export default function Auditoria({ sesion, ir }) {
   const limpiarPagos = () => setFilPag(FILTROS_PAGOS_VACIOS);
   const periodoPag = (id) => setFilPag(f => ({ ...f, ...dias(Number(id)) }));
 
-  const abrirTab = (t) => { setTab(t); if (t === 'pagos') setPagosAbierto(true); };
+  // ---------------- MONITOR DE CAJA ----------------
+  const [filCaja, setFilCaja] = useState(() => dias(1)); // por defecto, hoy
+  const [filtroMedio, setFiltroMedio] = useState('Todos');
+  const [filtroTipo, setFiltroTipo] = useState('Todos');
+  const [cajaMon, setCajaMon] = useState(null);
+  const [falloCaja, setFalloCaja] = useState('');
+  const [cajaAbierto, setCajaAbierto] = useState(false);
+  const filCajaRef = useRef(filCaja);
+  filCajaRef.current = filCaja;
+  const cajaAbiertoRef = useRef(false);
+  cajaAbiertoRef.current = cajaAbierto;
+  const cargarCaja = useCallback(async () => {
+    try { setCajaMon(await api('/api/auditoria/caja?' + parametros(filCajaRef.current))); setFalloCaja(''); }
+    catch (e) { setFalloCaja(e.message || 'No se pudo cargar la caja'); }
+  }, []);
+  useEffect(() => {
+    if (!cajaAbierto) return undefined;
+    const t = setTimeout(cargarCaja, 250);
+    return () => clearTimeout(t);
+  }, [cajaAbierto, filCaja, cargarCaja]);
+  const periodoCaja = (id) => setFilCaja(dias(Number(id)));
+
+  const abrirTab = (t) => { setTab(t); if (t === 'pagos') setPagosAbierto(true); if (t === 'caja') setCajaAbierto(true); };
 
   // Tiempo real: la bitácora y los pagos cambian con casi cualquier operación del sistema
-  useTiempoReal(['cuentas', 'productos', 'sedes', 'entrenadoras', 'espacios', 'clases', 'equipos', 'personal'], () => {
+  useTiempoReal(['cuentas', 'productos', 'sedes', 'entrenadoras', 'espacios', 'clases', 'equipos', 'personal', 'caja'], () => {
     cargarActividad();
     if (pagAbierto.current) cargarPagos();
+    if (cajaAbiertoRef.current) cargarCaja();
   });
 
   // ---------------- Dibujo ----------------
@@ -248,14 +272,21 @@ export default function Auditoria({ sesion, ir }) {
 
   const pagTx = usePaginaLocal(tx);
   const pagPagos = usePaginaLocal(pag ? pag.filas : null);
+  const movFiltrados = cajaMon ? cajaMon.movimientos.filter(m =>
+    (filtroMedio === 'Todos' || m.medio === filtroMedio) &&
+    (filtroTipo === 'Todos' || (filtroTipo === 'Anulados' ? /nulado/.test(m.tipo) : m.tipo === filtroTipo))) : null;
+  const pagMov = usePaginaLocal(movFiltrados);
+  const pagCierres = usePaginaLocal(cajaMon ? cajaMon.cierres : null);
+  const rc = cajaMon ? cajaMon.resumen : null;
   return (
     <Pagina titulo="Auditoría" icono="fa-shield-alt" sesion={sesion} ir={ir}
-      ayuda="Quién hizo qué y cuándo en el sistema, y la revisión de los pagos cobrados."
+      ayuda="Quién hizo qué y cuándo en el sistema, la revisión de los pagos cobrados y el movimiento de la caja."
       acciones={tab === 'actividad' ? <button type="button" className="btn btn-outline-success fw-bold" id="btn-exportar-actividad" onClick={exportarActividad}><i className="fas fa-file-csv me-2"></i>Exportar a Excel (CSV)</button> : null}>
       <style>{ESTILOS}</style>
       <ul className="nav nav-tabs mb-3" role="tablist">
         <li className="nav-item"><button className={`nav-link${tab === 'actividad' ? ' active' : ''}`} type="button" id="btn-tab-actividad" onClick={() => abrirTab('actividad')}><i className="fas fa-user-clock me-2"></i>Actividad de usuarios</button></li>
         <li className="nav-item"><button className={`nav-link${tab === 'pagos' ? ' active' : ''}`} type="button" id="btn-tab-pagos" onClick={() => abrirTab('pagos')}><i className="fas fa-search-dollar me-2"></i>Verificación de pagos</button></li>
+        <li className="nav-item"><button className={`nav-link${tab === 'caja' ? ' active' : ''}`} type="button" id="btn-tab-caja" onClick={() => abrirTab('caja')}><i className="fas fa-cash-register me-2"></i>Monitor de caja</button></li>
       </ul>
 
       <div className="tab-content">
@@ -438,6 +469,121 @@ export default function Auditoria({ sesion, ir }) {
           <ControlesPagina lista={pagTx} />
             <small className="text-muted d-block mt-2">Cada intento queda registrado, también los rechazados. "Reembolsado" = anulado o devuelto automáticamente porque no se pudo registrar. "Pendiente" = Mercado Pago lo está revisando; se registra solo cuando lo aprueba.</small>
           </div>
+        </div>
+
+        {/* ================= MONITOR DE CAJA ================= */}
+        <div className={tab === 'caja' ? '' : 'd-none'} id="tab-caja">
+          <div className="table-container mb-3">
+            <div className="row g-2 align-items-end">
+              <div className="col-12"><FiltrosRapidos opciones={PERIODOS} valor={periodoActual(filCaja)} alCambiar={periodoCaja} /></div>
+              <div className="col-6 col-md-3"><label className="form-label small mb-1" htmlFor="caja_desde">Desde</label>
+                <input type="date" id="caja_desde" className="form-control" value={filCaja.desde} max={filCaja.hasta || hoyTexto()} onChange={(e) => setFilCaja(f => ({ ...f, desde: e.target.value }))} /></div>
+              <div className="col-6 col-md-3"><label className="form-label small mb-1" htmlFor="caja_hasta">Hasta</label>
+                <input type="date" id="caja_hasta" className="form-control" value={filCaja.hasta} max={hoyTexto()} onChange={(e) => setFilCaja(f => ({ ...f, hasta: e.target.value }))} /></div>
+            </div>
+          </div>
+
+          {falloCaja ? <div className="table-container text-danger text-center py-4">{falloCaja}</div> : !rc ? <div className="table-container text-center py-4">Cargando...</div> : (
+            <>
+              {/* Ingresos por medio */}
+              <h6 className="fw-bold mb-2"><i className="fas fa-arrow-down me-2 text-success"></i>Ingresos: {soles(rc.ingresos)}</h6>
+              <div className="row g-2 mb-3">
+                {rc.porMedio.map(m => (
+                  <div className="col-6 col-lg-3" key={m.medio}>
+                    <div className="medio-tarjeta">
+                      <EtiquetaMedio medio={m.medio} />
+                      <div className="medio-total">{soles(m.total)}</div>
+                      <div className="medio-n">{m.cantidad} cobro{m.cantidad === 1 ? '' : 's'}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Egresos, anulados y efectivo */}
+              <div className="row g-2 mb-3">
+                <div className="col-md-4">
+                  <div className="medio-tarjeta">
+                    <EtiquetaTipo tipo="Egreso" />
+                    <div className="medio-total monto-egreso">− {soles(rc.egresos.total)}</div>
+                    <div className="medio-n">{rc.egresos.cantidad} salida{rc.egresos.cantidad === 1 ? '' : 's'} de efectivo{rc.egresos.porCategoria.length ? ': ' + rc.egresos.porCategoria.map(c => `${c.categoria} ${soles(c.total)}`).join(' · ') : ''}</div>
+                  </div>
+                </div>
+                <div className="col-md-4">
+                  <div className="medio-tarjeta">
+                    <EtiquetaTipo tipo="Anulado" />
+                    <div className="medio-total monto-anulado">{soles(rc.anulados.pagos.total)}</div>
+                    <div className="medio-n">{rc.anulados.pagos.cantidad} cobro{rc.anulados.pagos.cantidad === 1 ? '' : 's'} anulado{rc.anulados.pagos.cantidad === 1 ? '' : 's'}{rc.anulados.egresos.cantidad ? ` · ${rc.anulados.egresos.cantidad} salida(s) anulada(s)` : ''} (no cuentan)</div>
+                  </div>
+                </div>
+                <div className="col-md-4">
+                  <div className="medio-tarjeta">
+                    <EtiquetaMedio medio="Efectivo" />
+                    <div className="medio-total">{soles(rc.efectivoNeto)}</div>
+                    <div className="medio-n">efectivo que debió quedar (cobrado − salidas){cajaMon.cierres.length ? ` · diferencia en cierres: ${soles(rc.diferenciaCierres)}` : ''}</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Movimientos */}
+              <div className="table-container mb-3">
+                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                  <h6 className="fw-bold mb-0"><i className="fas fa-exchange-alt me-2"></i>Movimientos</h6>
+                  <div className="d-flex flex-wrap gap-2">
+                    <FiltrosRapidos valor={filtroTipo} alCambiar={setFiltroTipo} opciones={['Todos', 'Ingreso', 'Egreso', 'Anulados'].map(t => ({ id: t, texto: t === 'Ingreso' ? 'Ingresos' : t === 'Egreso' ? 'Egresos' : t }))} />
+                    <select className="form-select form-select-sm" style={{ width: 'auto' }} value={filtroMedio} onChange={(e) => setFiltroMedio(e.target.value)} aria-label="Medio">
+                      <option value="Todos">Todos los medios</option>{MEDIOS.map(m => <option key={m}>{m}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead className="table-active"><tr><th>Fecha</th><th>Tipo</th><th>Medio</th><th>Detalle</th><th>Persona</th><th>Registró</th><th className="text-end">Monto</th></tr></thead>
+                    <tbody id="tabla-caja-mov">
+                      {!movFiltrados.length ? <FilaVacia columnas={7} icono="fa-cash-register" texto="Sin movimientos con esos filtros" />
+                        : pagMov.filas.map(m => {
+                          const anulado = /nulado/.test(m.tipo);
+                          return (
+                            <tr key={m.origen + m.id} className={anulado ? 'text-muted' : ''}>
+                              <td className="text-nowrap">{fechaHora(m.fecha)}</td>
+                              <td><EtiquetaTipo tipo={m.tipo} /></td>
+                              <td><EtiquetaMedio medio={m.medio} />{m.medio !== 'Online' && m.metodo_pago && m.medio === 'Yape/Plin' ? <div className="small text-muted">{m.metodo_pago}</div> : null}</td>
+                              <td className="small">{m.detalle}{m.comprobante ? <div className="text-muted">{m.comprobante}</div> : null}
+                                {anulado ? <div className="text-danger">Anuló {m.anulado_por || '?'}: {m.anulado_motivo || ''}</div> : null}</td>
+                              <td>{m.persona ? <NombrePersona nombre={m.persona} ancho={160} /> : '-'}</td>
+                              <td className="small">{m.usuario || '-'}</td>
+                              <td className={`text-end fw-bold text-nowrap ${anulado ? 'monto-anulado' : m.tipo === 'Egreso' ? 'monto-egreso' : ''}`}>{m.tipo === 'Egreso' ? '− ' : ''}{soles(m.monto)}</td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+                <ControlesPagina lista={pagMov} />
+              </div>
+
+              {/* Cierres del período */}
+              <div className="table-container">
+                <h6 className="fw-bold mb-2"><i className="fas fa-lock me-2"></i>Cierres de caja del período</h6>
+                <div className="table-responsive">
+                  <table className="table table-sm align-middle mb-0">
+                    <thead className="table-active"><tr><th>Día</th><th className="text-end">Total cobrado</th><th className="text-end">Efectivo esperado</th><th className="text-end">Contado</th><th>Resultado</th><th>Cerró</th><th>Observaciones</th></tr></thead>
+                    <tbody>
+                      {!cajaMon.cierres.length ? <FilaVacia columnas={7} icono="fa-lock-open" texto="Sin cierres de caja en ese período" />
+                        : pagCierres.filas.map(c => (
+                          <tr key={c.id}>
+                            <td className="text-nowrap">{String(c.fecha).split('-').reverse().join('/')}</td>
+                            <td className="text-end">{soles(c.total_cobrado)}</td><td className="text-end">{soles(c.esperado_efectivo)}</td><td className="text-end">{soles(c.declarado_efectivo)}</td>
+                            <td><Estado tipo={c.diferencia === 0 ? 'ok' : c.diferencia > 0 ? 'aviso' : 'error'}>{c.diferencia === 0 ? 'Cuadró' : c.diferencia > 0 ? `Sobró ${soles(c.diferencia)}` : `Faltó ${soles(-c.diferencia)}`}</Estado></td>
+                            <td className="small">{c.cerrado_por || '-'}</td><td className="small">{c.observaciones || ''}</td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+                <ControlesPagina lista={pagCierres} />
+              </div>
+            </>
+          )}
         </div>
       </div>
 

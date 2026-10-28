@@ -1,8 +1,9 @@
 // =============================================
 // GIRL FIT - Cierre de caja diario
 // =============================================
-// Pantalla guiada en 3 pasos: 1) revisar lo cobrado, 2) escribir el efectivo contado, 3) cerrar.
-// La diferencia se ve grande y con color.
+// Pantalla guiada en 3 pasos: 1) revisar lo cobrado (por medio: Efectivo, POS, Yape/Plin, Online), 2) escribir el
+// efectivo contado, 3) cerrar. La diferencia se ve grande y con color. Las salidas de efectivo (egresos) del día se
+// anotan aquí con su motivo y se restan de lo que debe haber en la caja.
 // Misma API que el módulo antiguo (/api/caja, /api/caja/historial, /api/caja/cerrar).
 // Tiempo real: un pago, venta o anulación (áreas 'cuentas' y 'productos') actualiza los montos del día.
 import { useCallback, useEffect, useState } from 'react';
@@ -10,13 +11,15 @@ import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero } from '../componentes/Campos.jsx';
 import { Kpi } from '../componentes/Varios.jsx';
 import { api, fecha as fechaCorta, soles } from '../nucleo/api';
-import { advertencia, confirmar, error, Swal } from '../nucleo/avisos';
+import { advertencia, confirmar, error, pedirMotivo, Swal, toast } from '../nucleo/avisos';
+import { AccionesFila, Estado } from '../componentes/Ui.jsx';
+import { EtiquetaMedio } from '../componentes/Medio.jsx';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './Caja.css';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 
-const ICONO_METODO = { Efectivo: 'fa-money-bill-wave', Yape: 'fa-mobile-alt', Plin: 'fa-mobile-alt', Tarjeta: 'fa-credit-card', Transferencia: 'fa-university' };
+const CATEGORIAS = ['Compra', 'Pago a proveedor', 'Retiro del dueño', 'Devolución a clienta', 'Otro'];
 const ayer = () => { const d = new Date(); d.setDate(d.getDate() - 1); return hoyTexto(d); };
 
 // Resultado del conteo: cuadra (verde), sobra (ámbar) o falta (rojo)
@@ -50,7 +53,7 @@ export default function Caja({ sesion, ir }) {
   }, []);
   useEffect(() => { cargarCaja(); }, [cargarCaja]);
   useEffect(() => { cargarHistorial(); }, [cargarHistorial]);
-  useTiempoReal(['cuentas', 'productos'], () => { cargarCaja(); cargarHistorial(); });
+  useTiempoReal(['cuentas', 'productos', 'caja'], () => { cargarCaja(); cargarHistorial(); });
 
   const a = datos ? datos.actual : null;
   const esperado = a ? a.esperadoEfectivo : 0;
@@ -88,7 +91,53 @@ export default function Caja({ sesion, ir }) {
 
   const verDia = (f) => { cambiarFecha(String(f).slice(0, 10)); document.querySelector('.panel-modulo')?.scrollTo({ top: 0, behavior: 'smooth' }); };
   const c = datos && datos.cerrado ? datos.cierre : null;
-  const totalMetodos = a ? a.porMetodo.reduce((t, m) => t + Number(m.total), 0) : 0;
+  const totalMetodos = a ? a.porMedio.reduce((t, m) => t + Number(m.total), 0) : 0;
+  const esHoy = fecha === hoyTexto();
+
+  // ----- Salidas de efectivo -----
+  async function registrarSalida() {
+    const r = await Swal.fire({
+      title: 'Registrar salida de efectivo',
+      html: `<div class="text-start">
+        <p class="small text-muted mb-2">En la caja debería haber <b>${soles(esperado)}</b>. Lo que saques se resta de ahí.</p>
+        <label class="form-label small fw-bold mb-1" for="egr_monto">Monto (S/)</label>
+        <input id="egr_monto" class="form-control mb-2" inputmode="decimal" placeholder="Ej.: 25.00" autocomplete="off">
+        <label class="form-label small fw-bold mb-1" for="egr_cat">Tipo de salida</label>
+        <select id="egr_cat" class="form-select mb-2">${CATEGORIAS.map(c => `<option>${c}</option>`).join('')}</select>
+        <label class="form-label small fw-bold mb-1" for="egr_motivo">Motivo</label>
+        <input id="egr_motivo" class="form-control" maxlength="200" placeholder="Ej.: compra de papel higiénico">
+      </div>`,
+      showCancelButton: true, confirmButtonText: 'Registrar salida', cancelButtonText: 'Cancelar', focusConfirm: false,
+      didOpen: () => {
+        const m = document.getElementById('egr_monto');
+        m.addEventListener('input', () => { m.value = m.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1').replace(/^(\d*\.\d{0,2}).*$/, '$1'); });
+        m.focus();
+      },
+      preConfirm: () => {
+        const monto = Number(document.getElementById('egr_monto').value);
+        const motivo = document.getElementById('egr_motivo').value.trim();
+        if (!(monto > 0)) { Swal.showValidationMessage('Escribe el monto'); return false; }
+        if (monto > esperado) { Swal.showValidationMessage(`En la caja solo debería haber ${soles(esperado)}`); return false; }
+        if (motivo.length < 4) { Swal.showValidationMessage('Escribe para qué se sacó el dinero'); return false; }
+        return { monto, categoria: document.getElementById('egr_cat').value, motivo };
+      }
+    });
+    if (!r.isConfirmed) return;
+    try {
+      await api('/api/caja/egresos', { metodo: 'POST', cuerpo: r.value });
+      toast('Salida de efectivo registrada');
+      cargarCaja();
+    } catch (e) { error('No se pudo registrar', e.message); }
+  }
+  async function anularSalida(e) {
+    const motivo = await pedirMotivo({ titulo: 'Anular salida de efectivo', texto: `${soles(e.monto)} · ${e.categoria}: ${e.motivo}. No se borra: queda anulada en Auditoría.`, boton: 'Anular', minimo: 4 });
+    if (!motivo) return;
+    try {
+      await api(`/api/caja/egresos/${e.id}/anular`, { metodo: 'POST', cuerpo: { motivo } });
+      toast('Salida anulada');
+      cargarCaja();
+    } catch (err) { error('No se pudo anular', err.message); }
+  }
 
   const pagHistorial = usePaginaLocal(historial);
   return (
@@ -147,17 +196,17 @@ export default function Caja({ sesion, ir }) {
             <div className="table-container h-100 caja-paso">
               <div className="caja-paso-titulo"><span>1</span>Revisa los cobros del día</div>
               <ul className="list-unstyled mb-2" id="caja_por_metodo">
-                {a.porMetodo.length ? a.porMetodo.map(m => (
-                  <li key={m.metodo} className={`caja-metodo${m.metodo === 'Efectivo' ? ' efectivo' : ''}`}>
+                {totalMetodos ? a.porMedio.map(m => (
+                  <li key={m.medio} className={`caja-metodo${m.medio === 'Efectivo' ? ' efectivo' : ''}`}>
                     <div className="d-flex justify-content-between align-items-center">
-                      <span><i className={`fas ${ICONO_METODO[m.metodo] || 'fa-wallet'} me-2`}></i>{m.metodo} <small className="text-muted">({m.cantidad})</small></span>
+                      <span><EtiquetaMedio medio={m.medio} /> <small className="text-muted">({m.cantidad})</small></span>
                       <strong>{soles(m.total)}</strong>
                     </div>
                     <div className="caja-barra"><div style={{ width: `${totalMetodos ? Math.round(Number(m.total) * 100 / totalMetodos) : 0}%` }}></div></div>
                   </li>
                 )) : <li className="text-muted">Sin cobros este día.</li>}
               </ul>
-              <p className="small text-muted mb-0">Solo el <b>efectivo</b> debe estar en la caja; Yape, Plin, tarjeta y transferencias llegan a la cuenta.</p>
+              <p className="small text-muted mb-0">Solo el <b>efectivo</b> va en la caja; POS, Yape/Plin y lo pagado online llegan a la cuenta.</p>
               {a.anulados.length || a.pendientes.cantidad ? (
                 <p className="small mb-0 mt-2">
                   {a.anulados.length ? <span className="text-danger me-2"><i className="fas fa-ban me-1"></i>{a.anulados.length} anulado(s)</span> : null}
@@ -173,6 +222,7 @@ export default function Caja({ sesion, ir }) {
             <div className="table-container h-100 caja-paso">
               <div className="caja-paso-titulo"><span>2</span>Cuenta el efectivo de la caja</div>
               <div className="caja-esperado">Debe haber <strong>{soles(esperado)}</strong></div>
+              {a.totalEgresos ? <div className="small text-muted mb-2">Efectivo cobrado {soles(a.efectivoCobrado)} − salidas {soles(a.totalEgresos)}</div> : null}
               <CampoNumero etiqueta="Efectivo contado en caja (S/)" valor={declarado} alCambiar={setDeclarado} decimales={2} min={0} clase="" id="caja_declarado" placeholder="Ej.: 350.00" />
             </div>
           </div>
@@ -194,6 +244,32 @@ export default function Caja({ sesion, ir }) {
           </div>
         </form>
       ) : null}
+
+      {/* Salidas de efectivo del día */}
+      <div className="table-container mb-3" id="caja_egresos">
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <h6 className="fw-bold mb-0"><i className="fas fa-sign-out-alt me-2 text-danger"></i>Salidas de efectivo {a && a.totalEgresos ? <span className="text-danger">· {soles(a.totalEgresos)}</span> : null}</h6>
+          {esHoy && datos && !c ? <button type="button" className="btn btn-outline-danger btn-sm fw-bold" onClick={registrarSalida}><i className="fas fa-minus-circle me-1"></i>Registrar salida de efectivo</button> : null}
+        </div>
+        {!a || !a.egresos.length ? <p className="small text-muted mb-0">{esHoy ? 'Si sacas dinero de la caja (compras, pago a un proveedor, retiro del dueño), anótalo aquí para que el cierre cuadre.' : 'No hubo salidas de efectivo este día.'}</p> : (
+          <table className="table table-sm align-middle mb-0">
+            <thead><tr><th>Hora</th><th>Tipo</th><th>Motivo</th><th>Registró</th><th className="text-end">Monto</th><th></th></tr></thead>
+            <tbody>
+              {a.egresos.map(e => (
+                <tr key={e.id} className={e.estado === 'Anulado' ? 'text-muted' : ''}>
+                  <td>{new Date(e.creado_en).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}</td>
+                  <td>{e.categoria}</td>
+                  <td className="small">{e.motivo}{e.estado === 'Anulado' ? <div><Estado tipo="neutro">Anulada</Estado> <span className="small">{e.anulado_motivo} ({e.anulado_por})</span></div> : null}</td>
+                  <td className="small">{e.registrado_por || '-'}</td>
+                  <td className={`text-end fw-bold ${e.estado === 'Anulado' ? 'monto-anulado' : 'monto-egreso'}`}>− {soles(e.monto)}</td>
+                  <td className="text-end">{esHoy && !c && e.estado === 'Activo'
+                    ? <AccionesFila menu={[{ texto: 'Anular salida', icono: 'fa-ban', peligro: true, onClick: () => anularSalida(e) }]} /> : null}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
 
       {/* Detalle */}
       <details className="table-container mb-3 caja-detalle">
