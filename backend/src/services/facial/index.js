@@ -7,6 +7,7 @@
 //   FACIAL_UMBRAL  = similitud mínima para reconocer (por defecto 0.40)
 const sharp = require('sharp');
 const { MotorInsightFace } = require('./motorInsightFace');
+const { MotorEnHilo } = require('./motorEnHilo');
 
 const CONFIG = {
   paquete: process.env.FACIAL_PAQUETE || 'hibrido',
@@ -21,12 +22,15 @@ const CONFIG = {
 
 let motorPromise = null;
 
-// Un solo motor para todo el servidor (los modelos ocupan ~200 MB en memoria)
+// Un solo motor para todo el servidor (los modelos ocupan ~200 MB en memoria). Corre en un hilo aparte para no
+// frenar al panel ni a la web; FACIAL_HILO=false lo vuelve a correr en el hilo principal (como antes).
 function obtenerMotor() {
   if (!motorPromise) {
-    motorPromise = new MotorInsightFace({ paquete: CONFIG.paquete, tamDeteccion: CONFIG.tamDeteccion })
-      .iniciar()
-      .catch(e => { motorPromise = null; throw e; });
+    const opciones = { paquete: CONFIG.paquete, tamDeteccion: CONFIG.tamDeteccion };
+    const motor = process.env.FACIAL_HILO === 'false'
+      ? new MotorInsightFace(opciones)
+      : new MotorEnHilo(opciones, { alCaer: (e) => { console.error('[facial]', e.message); motorPromise = null; } });
+    motorPromise = motor.iniciar().catch(e => { motorPromise = null; throw e; });
   }
   return motorPromise;
 }
