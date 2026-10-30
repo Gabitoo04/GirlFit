@@ -48,6 +48,8 @@ async function preparar() {
       `INSERT INTO perfil_opciones (perfil_id, opcion_id)
        SELECT p.id, o.id FROM perfiles p JOIN opciones o ON o.ruta IN ('dashboard', 'inscripcion', 'asistencias', 'asistencia_live', 'configuracion')
        WHERE p.nombre = 'Recepcionista'`);
+    // La base de pruebas nace de database.sql, que ya tiene todas las migraciones: se anotan como aplicadas
+    await require('../src/config/migraciones').marcar(conn);
     const [[{ tablas }]] = await conn.query(`SELECT COUNT(*) tablas FROM information_schema.TABLES WHERE TABLE_SCHEMA = '${BD_PRUEBA}'`);
     console.log(`BD de prueba "${BD_PRUEBA}" lista: ${tablas} tablas, 2 usuarios y 1 producto de prueba.`);
   } finally {

@@ -29,6 +29,15 @@ async function iniciarServidor() {
     process.exit(1);
   }
 
+  // Migraciones de la base sin aplicar: se avisa (no se aplican solas; ver npm run migrar)
+  try {
+    const m = await require('./config/migraciones').estado(pool);
+    if (!m.iniciado) console.warn('⚠️  Registro de migraciones sin iniciar: si la base está al día, ejecuta npm run migrar -- --marcar-aplicadas');
+    else if (m.pendientes.length) console.warn(`⚠️  Hay ${m.pendientes.length} migración(es) sin aplicar en la base: ejecuta npm run migrar
+   ${m.pendientes.join('
+   ')}`);
+  } catch (e) { console.warn('⚠️  No se pudo revisar las migraciones:', e.message); }
+
   const avisos = app.get('avisosEnv') || [];
   if (avisos.length) console.warn('⚠️  Funciones opcionales desactivadas:\n' + avisos.join('\n'));
 
