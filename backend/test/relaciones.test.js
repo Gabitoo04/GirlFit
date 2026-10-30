@@ -30,6 +30,9 @@ describe('Rutinas asignadas a clientas', () => {
     // El buscador encuentra a la clienta por DNI
     const busq = (await admin.get(`/api/rutinas/clientas?q=${c.documento}`)).datos;
     assert.equal(busq.length, 1);
+    // Rutinas no muestra datos personales: DNI con sus últimos 4 dígitos y sin correo
+    assert.equal(busq[0].documento, '••••' + String(c.documento).slice(-4));
+    assert.equal(busq[0].correo, undefined);
 
     // Validaciones
     assert.equal((await admin.post('/api/rutinas/asignaciones', { rutina_id: r1.id, cliente_id: 999999 })).status, 400);

@@ -70,3 +70,31 @@ describe('Alertas de stock bajo', () => {
     assert.ok(Number(d.datos.stats.productosBajos) >= 1);
   });
 });
+
+describe('Carrito con el mismo producto en varias líneas', () => {
+  const ventas = () => require('../src/repositories/ventaRepository');
+  async function producto(stockInicial) {
+    const [r] = await ctx.pool.query("INSERT INTO productos (nombre, precio, stock, estado) VALUES (?, 10, ?, 'Activo')", [`Carrito ${Date.now()}${Math.random()}`, stockInicial]);
+    return r.insertId;
+  }
+  const stockDe = async (id) => (await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [id]))[0][0].stock;
+
+  it('se suman las líneas: si en total no alcanza, no se vende y el stock no queda negativo', async () => {
+    const id = await producto(2);
+    const carrito = [{ id, cantidad: 2 }, { id, cantidad: 1 }];
+    await assert.rejects(ventas().calcularTotal(carrito), /Stock insuficiente/);
+    const c = await ctx.crearClienta();
+    await assert.rejects(ventas().ejecutarVenta(c.id, carrito, 'Efectivo'), /Stock insuficiente/);
+    assert.equal(await stockDe(id), 2);
+  });
+
+  it('si alcanza, se vende como una sola línea con el total correcto', async () => {
+    const id = await producto(5);
+    const c = await ctx.crearClienta();
+    assert.equal(await ventas().calcularTotal([{ id, cantidad: 1 }, { id, cantidad: 2 }]), 30);
+    const v = await ventas().ejecutarVenta(c.id, [{ id, cantidad: 1 }, { id, cantidad: 2 }], 'Efectivo');
+    assert.equal(v.montoTotal, 30);
+    assert.equal(v.items.length, 1);
+    assert.equal(await stockDe(id), 2);
+  });
+});

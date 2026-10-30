@@ -12,6 +12,7 @@ const VACIA = () => ({ matriz: new Float32Array(0), dim: 0, filas: [], nombres: 
 let estado = { ...VACIA(), cargadoEn: 0 };
 let cargando = null;
 let invalidada = true;
+let version = 0; // sube con cada invalidar(): una carga que empezó antes no deja la galería como "al día"
 
 function matriz(vectores, filas, nombres) {
   const dim = vectores.length ? vectores[0].length : 0;
@@ -21,6 +22,7 @@ function matriz(vectores, filas, nombres) {
 }
 
 async function cargar() {
+  const versionAlEmpezar = version;
   const [rows] = await pool.execute(
     `SELECT p.cliente_id, c.nombre, c.documento, p.descriptor_json
      FROM patrones_faciales p
@@ -38,7 +40,8 @@ async function cargar() {
   }
   // El personal no se reconoce con la cámara: marca su turno a mano (menú de su foto -> Iniciar mi turno)
   estado = { ...matriz(vectores, filas, nombres), cargadoEn: Date.now() };
-  invalidada = false;
+  // Si mientras se cargaba alguien revocó o borró patrones, estos datos ya están viejos: se vuelve a cargar
+  invalidada = version !== versionAlEmpezar;
   return estado;
 }
 
@@ -51,7 +54,7 @@ async function obtener() {
 }
 
 // Llamar al registrar/borrar patrones o eliminar clientas
-function invalidar() { invalidada = true; }
+function invalidar() { invalidada = true; version++; }
 
 function mejorDe(g, descriptor, excluir = null) {
   if (g.filas.length === 0 || descriptor.length !== g.dim) return null;

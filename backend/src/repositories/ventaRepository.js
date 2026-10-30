@@ -3,17 +3,27 @@ const { precioVigente } = require('../utils/constantes');
 const { sequelize } = require('../models');
 const { QueryTypes } = require('sequelize');
 
+// Une las líneas del mismo producto (el mismo producto en dos líneas se saltaba la revisión de stock)
+function juntarLineas(carrito) {
+  const porProducto = new Map();
+  for (const item of carrito) {
+    const cantidad = parseInt(item.cantidad, 10);
+    if (!cantidad || cantidad <= 0) throw new AppError('Cantidad inválida en el carrito.');
+    const id = Number(item.id);
+    if (!Number.isInteger(id) || id <= 0) throw new AppError('Producto inválido en el carrito.');
+    porProducto.set(id, (porProducto.get(id) || 0) + cantidad);
+  }
+  return [...porProducto].map(([id, cantidad]) => ({ id, cantidad }));
+}
+
 class VentaRepository {
   // Total del carrito con precios y stock de la BD, sin guardar nada (para cobrar en línea antes de registrar)
   async calcularTotal(carrito) {
     let total = 0;
-    for (const item of carrito) {
-      const cantidad = parseInt(item.cantidad, 10);
-      if (!cantidad || cantidad <= 0) throw new AppError('Cantidad inválida en el carrito.');
-      if (!Number.isInteger(Number(item.id)) || Number(item.id) <= 0) throw new AppError('Producto inválido en el carrito.');
+    for (const { id, cantidad } of juntarLineas(carrito)) {
       const [producto] = await sequelize.query(
         "SELECT id, nombre, precio, precio_oferta, oferta_hasta, stock FROM productos WHERE id = ? AND estado = 'Activo'",
-        { replacements: [item.id], type: QueryTypes.SELECT }
+        { replacements: [id], type: QueryTypes.SELECT }
       );
       if (!producto) throw new AppError('Producto no disponible.');
       if (producto.stock < cantidad) throw new AppError(`Stock insuficiente para ${producto.nombre} (quedan ${producto.stock}).`);
@@ -28,13 +38,10 @@ class VentaRepository {
       // 1. Validar productos, precios y stock desde la BD (no confiar en el navegador)
       let montoTotal = 0;
       const items = [];
-      for (const item of carrito) {
-        const cantidad = parseInt(item.cantidad, 10);
-        if (!cantidad || cantidad <= 0) throw new AppError('Cantidad inválida en el carrito.');
-
+      for (const { id, cantidad } of juntarLineas(carrito)) {
         const [producto] = await sequelize.query(
           "SELECT id, nombre, precio, precio_oferta, oferta_hasta, stock FROM productos WHERE id = ? AND estado = 'Activo' FOR UPDATE",
-          { replacements: [item.id], type: QueryTypes.SELECT, transaction: t }
+          { replacements: [id], type: QueryTypes.SELECT, transaction: t }
         );
         if (!producto) throw new AppError('Producto no disponible.');
         if (producto.stock < cantidad) throw new AppError(`Stock insuficiente para ${producto.nombre} (quedan ${producto.stock}).`);
@@ -69,10 +76,12 @@ class VentaRepository {
           { replacements: [ventaId, item.id, item.cantidad, item.precio, item.cantidad * item.precio], type: QueryTypes.INSERT, transaction: t }
         );
 
-        await sequelize.query(
-          "UPDATE productos SET stock = stock - ? WHERE id = ?",
-          { replacements: [item.cantidad, item.id], type: QueryTypes.UPDATE, transaction: t }
+        // Solo descuenta si alcanza: el stock nunca queda negativo
+        const [, cambiados] = await sequelize.query(
+          "UPDATE productos SET stock = stock - ? WHERE id = ? AND stock >= ?",
+          { replacements: [item.cantidad, item.id, item.cantidad], type: QueryTypes.UPDATE, transaction: t }
         );
+        if (cambiados !== 1) throw new AppError('Stock insuficiente: otro pedido se llevó las últimas unidades.');
       }
 
       await t.commit();

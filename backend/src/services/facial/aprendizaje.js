@@ -31,9 +31,13 @@ async function aprender(clienteId, descriptor, { similitud, margen }) {
     const [[{ n }]] = await pool.query(
       "SELECT COUNT(*) AS n FROM patrones_faciales WHERE cliente_id = ? AND origen = 'aprendido' AND DATE(fecha_registro) = CURDATE()", [clienteId]);
     if (n) return false; // ya aprendió hoy (p. ej., antes de reiniciar el servidor)
-    await pool.query(
-      "INSERT INTO patrones_faciales (cliente_id, modelo, origen, descriptor_json) VALUES (?, ?, 'aprendido', ?)",
-      [clienteId, modelo, JSON.stringify(Array.from(descriptor, x => +x.toFixed(6)))]);
+    // Solo si SIGUE activa y con consentimiento, revisado en la misma operación: si justo se revoca, MySQL espera a
+    // que termine la revocación (consentimientoService.revocar bloquea a la clienta) y no guarda nada
+    const [nuevo] = await pool.query(
+      `INSERT INTO patrones_faciales (cliente_id, modelo, origen, descriptor_json)
+       SELECT id, ?, 'aprendido', ? FROM clientes WHERE id = ? AND estado = 'Activo' AND consentimiento_biometrico = 1 LOCK IN SHARE MODE`,
+      [modelo, JSON.stringify(Array.from(descriptor, x => +x.toFixed(6))), clienteId]);
+    if (nuevo.affectedRows !== 1) return false;
     // Se quedan solo los MAX_APRENDIDOS más recientes
     const [viejos] = await pool.query(
       "SELECT id FROM patrones_faciales WHERE cliente_id = ? AND origen = 'aprendido' ORDER BY fecha_registro DESC, id DESC LIMIT 1000 OFFSET ?",

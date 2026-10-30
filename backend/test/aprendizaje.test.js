@@ -10,9 +10,10 @@ const modelo = () => require('../src/services/facial').nombreModelo();
 const descriptor = () => Float32Array.from({ length: 512 }, () => Math.random() - 0.5);
 const contar = async (id, origen) =>
   (await ctx.pool.query('SELECT COUNT(*) AS n FROM patrones_faciales WHERE cliente_id = ? AND origen = ?', [id, origen]))[0][0].n;
-async function nueva() {
+async function nueva({ consentimiento = true } = {}) {
   const c = await ctx.crearClienta();
   clientas.push(c.id);
+  if (consentimiento) await ctx.pool.query('UPDATE clientes SET consentimiento_biometrico = 1 WHERE id = ?', [c.id]);
   return c;
 }
 
@@ -69,5 +70,38 @@ describe('Aprendizaje de la cámara', () => {
     assert.equal(await contar(c.id, 'aprendido'), 1);
     await require('../src/services/biometriaService').borrarPatrones(c.id);
     assert.equal(await contar(c.id, 'aprendido'), 0);
+  });
+});
+
+describe('Sin consentimiento la cámara no aprende', () => {
+  const SEGURO = { similitud: 0.9, margen: 0.5 };
+  it('clienta sin consentimiento o eliminada: no se guarda ningún patrón', async () => {
+    const sin = await nueva({ consentimiento: false });
+    assert.equal(await aprendizaje().aprender(sin.id, descriptor(), SEGURO), false);
+    assert.equal(await contar(sin.id, 'aprendido'), 0);
+    const eliminada = await nueva();
+    await ctx.pool.query("UPDATE clientes SET estado = 'Eliminado' WHERE id = ?", [eliminada.id]);
+    assert.equal(await aprendizaje().aprender(eliminada.id, descriptor(), SEGURO), false);
+    assert.equal(await contar(eliminada.id, 'aprendido'), 0);
+  });
+
+  it('si revoca justo mientras la cámara aprende, no queda ningún patrón', async () => {
+    const c = await nueva();
+    const consentimiento = require('../src/services/consentimientoService');
+    const [aprendio] = await Promise.all([
+      aprendizaje().aprender(c.id, descriptor(), SEGURO),
+      consentimiento.revocar(c.id, 'prueba', { interno: true })
+    ]);
+    assert.equal(await contar(c.id, 'aprendido'), 0, `aprendió=${aprendio}, pero no debe quedar nada`);
+  });
+
+  it('la galería no queda "al día" si se invalidó mientras se cargaba', async () => {
+    const galeria = require('../src/services/facial/galeria');
+    galeria.invalidar();
+    const cargando = galeria.obtener();
+    galeria.invalidar(); // p. ej., una revocación en medio de la carga
+    const primera = await cargando;
+    const segunda = await galeria.obtener();
+    assert.notEqual(primera, segunda, 'se volvió a cargar');
   });
 });

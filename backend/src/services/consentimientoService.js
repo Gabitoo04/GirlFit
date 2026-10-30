@@ -111,9 +111,10 @@ async function revocar(clienteId, motivo, { usuarioId = null, ip = null, interno
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
+    // Primero se bloquea a la clienta: la cámara (aprendizaje.js) no puede guardar un patrón nuevo mientras se revoca
+    const [[{ vigente }]] = await conn.query('SELECT consentimiento_biometrico AS vigente FROM clientes WHERE id = ? FOR UPDATE', [clienteId]);
     const [[{ patrones }]] = await conn.query('SELECT COUNT(*) AS patrones FROM patrones_faciales WHERE cliente_id = ?', [clienteId]);
     const [[{ huellas }]] = await conn.query('SELECT COUNT(*) AS huellas FROM credenciales_huella_clientes WHERE cliente_id = ?', [clienteId]);
-    const [[{ vigente }]] = await conn.query('SELECT consentimiento_biometrico AS vigente FROM clientes WHERE id = ?', [clienteId]);
     await conn.query('DELETE FROM patrones_faciales WHERE cliente_id = ?', [clienteId]);
     await conn.query('DELETE FROM credenciales_huella_clientes WHERE cliente_id = ?', [clienteId]);
     await conn.query('UPDATE clientes SET consentimiento_biometrico = 0 WHERE id = ?', [clienteId]);

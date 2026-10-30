@@ -13,6 +13,13 @@ function validar(datos, esNuevo) {
   if (datos.estado !== undefined && !['Activa', 'Inactiva'].includes(datos.estado)) throw new AppError('Estado inválido (para eliminar usa el botón Eliminar).');
 }
 
+// DNI con sus últimos 4 dígitos ("••••5678") y sin correo
+function sinDatosPersonales(fila) {
+  const { correo, ...resto } = fila;
+  const dni = String(resto.documento || '');
+  return { ...resto, documento: dni ? '••••' + dni.slice(-4) : null };
+}
+
 class RutinaService {
   // Cada rutina con cuántas clientas la tienen asignada ahora
   async getAll() {
@@ -39,14 +46,17 @@ class RutinaService {
   }
 
   // ---------- Rutinas asignadas a clientas ----------
+  // El módulo Rutinas (entrenadoras) no necesita el DNI completo ni el correo de las clientas: el DNI se muestra
+  // con sus últimos 4 dígitos (basta para distinguir a dos con el mismo nombre) y el correo no sale.
   async asignaciones({ rutina_id, cliente_id, activas }) {
-    return asignaciones.listar({ rutinaId: Number(rutina_id) || null, clienteId: Number(cliente_id) || null, soloActivas: activas === '1' || activas === 'true' });
+    const filas = await asignaciones.listar({ rutinaId: Number(rutina_id) || null, clienteId: Number(cliente_id) || null, soloActivas: activas === '1' || activas === 'true' });
+    return filas.map(sinDatosPersonales);
   }
 
   async buscarClientas(q) {
     const texto = String(q || '').trim();
     if (texto.length < 2) return [];
-    return asignaciones.buscarClientas(texto.slice(0, 60));
+    return (await asignaciones.buscarClientas(texto.slice(0, 60))).map(sinDatosPersonales);
   }
 
   // La clienta queda con esta rutina (la anterior pasa al historial) y la recibe por correo
