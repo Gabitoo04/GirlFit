@@ -1,6 +1,12 @@
 // =============================================
 // GIRL FIT - Módulo de Conexión a MySQL (XAMPP)
 // =============================================
+// Dos formas de llegar a la base, con una regla:
+//   - Sequelize (config/database.js + models/): altas, bajas, cambios y búsquedas simples de una tabla
+//     (clientes, membresías, pagos, productos, perfiles...). Valida tipos y arma el SQL solo.
+//   - Este pool (mysql2, SQL escrito a mano y siempre con ?): reportes, caja, auditoría, sumas y consultas con
+//     varios JOIN, donde el SQL directo es más claro y más rápido. También lo usan las sesiones.
+// Ambos protegen de la inyección SQL: los valores nunca se pegan en el texto de la consulta.
 const mysql = require('mysql2/promise');
 require('dotenv').config({ quiet: true, path: require('path').join(__dirname, '../../.env') });
 
@@ -11,7 +17,7 @@ const pool = mysql.createPool({
   database: process.env.DB_NAME || 'girlfit_db',
   port: process.env.DB_PORT || 3306,
   waitForConnections: true,
-  connectionLimit: 10,
+  connectionLimit: 15, // incluye las sesiones (antes tenían su propio grupo de 10)
   queueLimit: 0
 });
 

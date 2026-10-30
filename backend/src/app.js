@@ -70,20 +70,16 @@ const avisosEnv = require('./config/verificarEnv').verificarEnv();
 app.set('avisosEnv', avisosEnv);
 
 // Sesiones guardadas en MySQL (tabla "sessions", se crea sola): sobreviven a reinicios del servidor
-// y no crecen sin límite en memoria como el almacén por defecto.
+// y no crecen sin límite en memoria como el almacén por defecto. Usa las mismas conexiones que el resto
+// del sistema (config/db.js) en vez de abrir otro grupo aparte.
 const MySQLStore = require('express-mysql-session')(session);
 const DOS_HORAS = 1000 * 60 * 60 * 2;
 const sessionStore = new MySQLStore({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT) || 3306,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME,
   createDatabaseTable: true,
   clearExpired: true,
   checkExpirationInterval: 15 * 60 * 1000,
   expiration: DOS_HORAS
-});
+}, require('./config/db').pool);
 app.set('sessionStore', sessionStore);
 
 const sessionMiddleware = session({
