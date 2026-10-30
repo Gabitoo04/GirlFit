@@ -145,7 +145,7 @@ describe('Clases de un solo día', () => {
 
 describe('Clases: hora de fin y cruces de horario', () => {
   async function sede() {
-    const [r] = await ctx.pool.query("INSERT INTO sedes (nombre, estado) VALUES (?, 'Activo')", [`Sede cruce ${Date.now()}${Math.random()}`]);
+    const [r] = await ctx.pool.query("INSERT INTO sedes (nombre, direccion, estado) VALUES (?, 'Av. de Prueba 123', 'Activo')", [`Sede cruce ${Date.now()}${Math.random()}`]);
     return r.insertId;
   }
   const base = (sede_id, extra = {}) => ({ nombre: `Clase ${Date.now()}`, dia_semana: 3, hora_inicio: '07:00', duracion_min: 78, cupos: 10, sede_id, ...extra });
