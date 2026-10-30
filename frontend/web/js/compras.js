@@ -121,6 +121,51 @@
     }
   }
 
+  // ---------- Términos y privacidad en una ventana (sin salir del formulario ni descargar nada) ----------
+  // Se abre encima de la inscripción. El visto solo se marca con "Acepto", que se habilita al llegar al final.
+  // Devuelve true si aceptó. Los textos son los mismos de las páginas legales y de los PDF (/api/publico/legal).
+  function mostrarTerminos() {
+    return new Promise((resolver) => {
+      const capa = document.createElement('div');
+      capa.setAttribute('role', 'dialog');
+      capa.setAttribute('aria-modal', 'true');
+      capa.setAttribute('aria-label', 'Términos y condiciones');
+      capa.style.cssText = 'position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+      capa.innerHTML = `
+        <div style="background:#fff;border-radius:16px;max-width:640px;width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.25)">
+          <div style="padding:16px 20px;border-bottom:1px solid #eee"><b style="font-size:1.1rem">Términos y condiciones y política de privacidad</b></div>
+          <div data-texto tabindex="0" style="padding:16px 20px;overflow-y:auto;font-size:.9rem;line-height:1.5;text-align:left">Cargando...</div>
+          <div style="padding:12px 20px;border-top:1px solid #eee;display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap">
+            <small data-aviso class="text-muted me-auto">Lee hasta el final para poder aceptar.</small>
+            <button type="button" class="btn btn-outline-secondary" data-cerrar>Cerrar</button>
+            <button type="button" class="btn text-white" style="background:var(--pink,#AD5577)" data-acepto disabled>Acepto</button>
+          </div>
+        </div>`;
+      const texto = capa.querySelector('[data-texto]');
+      const acepto = capa.querySelector('[data-acepto]');
+      const aviso = capa.querySelector('[data-aviso]');
+      const alFinal = () => texto.scrollTop + texto.clientHeight >= texto.scrollHeight - 8;
+      const revisarLectura = () => { if (alFinal()) { acepto.disabled = false; aviso.textContent = ''; } };
+      // Escape cierra solo esta ventana (no el formulario de inscripción que está debajo)
+      const teclas = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); cerrar(false); } };
+      const cerrar = (acepto) => { window.removeEventListener('keydown', teclas, true); capa.remove(); resolver(acepto); };
+      const seccion = (titulo, partes) => `<h5 style="margin-top:8px">${escaparHTML(titulo)}</h5>` +
+        partes.map(s => `<p><b>${escaparHTML(s.titulo)}</b><br>${s.texto.map(escaparHTML).join('<br>')}</p>`).join('');
+
+      window.addEventListener('keydown', teclas, true);
+      capa.querySelector('[data-cerrar]').addEventListener('click', () => cerrar(false));
+      acepto.addEventListener('click', () => cerrar(true));
+      texto.addEventListener('scroll', revisarLectura);
+      document.body.appendChild(capa);
+      texto.focus();
+      fetch('/api/publico/legal').then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(d => {
+        texto.innerHTML = `<p class="text-muted small">Versión ${escaparHTML(d.version)} · actualizada el ${escaparHTML(d.actualizado)}</p>` +
+          seccion('Términos y condiciones', d.terminos || []) + seccion('Política de privacidad', d.privacidad || []);
+        revisarLectura(); // si el texto entra completo en la ventana, ya puede aceptar
+      }).catch(() => { texto.textContent = 'No se pudieron cargar los términos. Intenta de nuevo en unos minutos.'; });
+    });
+  }
+
   async function inscribir(planId) {
     const plan = _planes.find(p => p.id === planId);
     if (!plan) return;
@@ -134,11 +179,21 @@
           ${campo('w_correo', 'Correo (te enviamos la confirmación)', 'type="email" maxlength="150"')}
           ${campo('w_nac', 'Fecha de nacimiento', 'type="date"')}
           <div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="w_terminos">
-            <label class="form-check-label small" for="w_terminos">Leí y acepto los <a href="terminos.html" target="_blank">términos y condiciones</a> y la <a href="privacidad.html" target="_blank">política de privacidad</a>, y declaro estar apta para hacer ejercicio (te enviamos una copia por correo).</label></div>
+            <label class="form-check-label small" for="w_terminos">Leí y acepto los <a href="#" data-ver-terminos>términos y condiciones</a> y la <a href="#" data-ver-terminos>política de privacidad</a>, y declaro estar apta para hacer ejercicio (te enviamos una copia por correo).</label></div>
           <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-person-bounding-box"></i> En tu primera visita registramos tu rostro en recepción para que entres sin carné (es opcional y necesita tu autorización).</div>
         </div>`,
       showCancelButton: true, confirmButtonText: 'Continuar al pago', cancelButtonText: 'Cancelar', focusConfirm: false,
-      didOpen: () => soloDigitos(['w_dni', 'w_cel']),
+      didOpen: () => {
+        soloDigitos(['w_dni', 'w_cel']);
+        // El visto se marca solo aceptando en la ventana de términos (los enlaces también la abren)
+        const visto = document.getElementById('w_terminos');
+        const abrir = async (e) => {
+          e.preventDefault();
+          if (await mostrarTerminos()) visto.checked = true;
+        };
+        visto.addEventListener('click', (e) => { if (visto.checked) abrir(e); }); // desmarcar sí se puede
+        document.querySelectorAll('[data-ver-terminos]').forEach(a => a.addEventListener('click', abrir));
+      },
       preConfirm: () => {
         const d = { documento: val('w_dni'), nombres: val('w_nombres'), apellidos: val('w_apellidos'), telefono: val('w_cel'), correo: val('w_correo'), fecha_nacimiento: val('w_nac') };
         d.nombre = `${d.nombres} ${d.apellidos}`.trim();
