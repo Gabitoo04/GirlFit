@@ -40,11 +40,6 @@ const VACIO = {
   consentimiento: false, medio: 'codigo', correo_terminos: '', codigo_terminos: '', acepta_terminos: false
 };
 
-// La librería del escaneo usa, en el selector de cámara, dos funciones globales del panel antiguo (common.js)
-function globalesDelEscaneo() {
-  if (!window.escaparHTML) window.escaparHTML = escaparHTML;
-  if (!window.showToast) window.showToast = (m, tipo) => toast(m, tipo);
-}
 
 
 export default function Inscripcion({ sesion, ir }) {
@@ -282,7 +277,6 @@ export default function Inscripcion({ sesion, ir }) {
     let lib;
     try {
       lib = await cargarEscaneo();
-      globalesDelEscaneo();
     } catch (e) {
       Swal.fire('Error de cámara', e.message, 'error');
       cerrarRegistroFacialSplit();

@@ -25,11 +25,6 @@ import { dividirNombre, edadDesde, unirNombre } from '../nucleo/util';
 
 const MAYORIA_EDAD = 18;
 
-// La librería del escaneo usa, en el selector de cámara, dos funciones globales del panel antiguo (common.js)
-function globalesDelEscaneo() {
-  if (!window.escaparHTML) window.escaparHTML = escaparHTML;
-  if (!window.showToast) window.showToast = (m, tipo) => toast(m, tipo);
-}
 
 // Campos con data-solo dentro de una ventana de SweetAlert (en el panel antiguo lo hacía common.js)
 function soloEnVentana() {
@@ -380,7 +375,6 @@ export default function Clientes({ sesion, ir, ruta }) {
     let lib;
     try {
       lib = await cargarEscaneo();
-      globalesDelEscaneo();
       if (flujo.current) flujo.current.getTracks().forEach(t => t.stop());
       flujo.current = await lib.abrirCamara(video.current);
       setVideoOculto(false);
