@@ -21,8 +21,8 @@
   const REGLAS = {
     dni: [/^\d{8}$/, 'El DNI debe tener 8 dígitos.'],
     nombre: [/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{2,149}$/, 'Escribe tu nombre completo (solo letras).'],
-    nombres: [/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{1,74}$/, 'Escribe tus nombres (solo letras).'],
-    apellidos: [/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{1,74}$/, 'Escribe tus apellidos (solo letras).'],
+    nombres: [/^(?=.*[aeiouáéíóúü])(?!.*(\p{L})\1\1)[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{2,74}$/iu, 'Escribe tus nombres como figuran en tu DNI (mínimo 3 letras).'],
+    apellidos: [/^(?=.*[aeiouáéíóúü])(?!.*(\p{L})\1\1)[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{2,74}$/iu, 'Escribe tus apellidos como figuran en tu DNI (mínimo 3 letras).'],
     celular: [/^9\d{8}$/, 'El celular debe tener 9 dígitos y empezar con 9.'],
     correo: [/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/, 'Correo no válido (ejemplo: nombre@gmail.com).']
   };

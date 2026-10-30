@@ -10,12 +10,15 @@ const texto = (v) => (v === undefined || v === null ? '' : String(v)).trim().rep
 
 const NOMBRE = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]*$/;
 const CORREO = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+// Un nombre real tiene alguna vocal y no repite la misma letra 3 veces seguidas ("Bcd", "Aaa", "Ggg" no pasan)
+const pareceNombre = (n) => /[aeiouáéíóúü]/i.test(n) && !/(\p{L})\1\1/iu.test(n.replace(/[\s'.\-]/g, ''));
 
 function nombrePersona(v, { campo = 'El nombre', obligatorio = true } = {}) {
   const n = texto(v);
   if (!n) { if (obligatorio) throw new AppError(`${campo} es obligatorio.`); return null; }
   if (n.length < 3 || n.length > 150) throw new AppError(`${campo} debe tener entre 3 y 150 caracteres.`);
   if (!NOMBRE.test(n)) throw new AppError(`${campo} solo puede tener letras, espacios, apóstrofo o guion.`);
+  if (!pareceNombre(n)) throw new AppError(`${campo} no parece real: escríbelo como figura en el DNI.`);
   return n;
 }
 
@@ -112,8 +115,9 @@ function nombresApellidos(data) {
 function parteNombre(v, campo) {
   const n = texto(v);
   if (!n) throw new AppError(`${campo} son obligatorios.`);
-  if (n.length < 2 || n.length > 75) throw new AppError(`${campo} deben tener entre 2 y 75 caracteres.`);
+  if (n.length < 3 || n.length > 75) throw new AppError(`${campo} deben tener entre 3 y 75 letras.`);
   if (!NOMBRE.test(n)) throw new AppError(`${campo} solo pueden tener letras, espacios, apóstrofo o guion.`);
+  if (!pareceNombre(n)) throw new AppError(`${campo} no parecen reales: escríbelos como figuran en el DNI.`);
   return n;
 }
 
