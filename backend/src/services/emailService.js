@@ -197,6 +197,18 @@ class EmailService {
     });
   }
 
+  // Una clienta que volvió por la web cambió su correo: aviso al correo anterior por si no fue ella
+  async enviarAvisoCambioCorreo(correoAnterior, nombre, correoNuevoOculto) {
+    return this.enviar({
+      to: correoAnterior,
+      subject: 'Tu cuenta de GIRL FIT ahora usa otro correo',
+      html: this.plantilla('Cambiamos el correo de tu cuenta',
+        '<p>Hola <strong>' + escaparHtml(nombre) + '</strong>,</p>' +
+        '<p>Volviste a inscribirte en GIRL FIT desde la página web y tu cuenta ahora usa el correo <strong>' + escaparHtml(correoNuevoOculto) + '</strong>.</p>' +
+        '<p style="color: #666; font-size: 13px;">Si no fuiste tú, acércate a recepción con tu DNI o responde este correo.</p>')
+    });
+  }
+
   // Comprobante de un pago en línea (renovación o pedido de tienda)
   async enviarComprobante({ correo, nombre, titulo, intro, filas, nota }) {
     return this.enviar({

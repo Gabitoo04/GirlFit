@@ -105,7 +105,7 @@ describe('Clienta dada de baja que vuelve por la web', () => {
   const estado = async (id) => (await ctx.pool.query('SELECT estado FROM clientes WHERE id = ?', [id]))[0][0].estado;
   const transacciones = async (k) => (await ctx.pool.query('SELECT id FROM transacciones_pasarela WHERE clave_idempotencia = ?', [k]))[0].length;
 
-  it('con su DNI pero OTRO correo: la manda a recepción, sin cobrar ni reactivarla', async () => {
+  it('con su DNI pero otro correo y sin su celular: la manda a recepción, sin cobrar ni reactivarla', async () => {
     const e = await eliminada();
     const correo = correoNuevo(), k = crypto.randomUUID();
     const r = await web.post('/api/publico/inscripcion', { documento: e.documento, nombre: 'Otra Persona', telefono: '912345678', correo, verificacion: await verificar(correo), plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: '1995-05-05', token: await token(), clave: k });
@@ -143,6 +143,37 @@ describe('Clienta dada de baja que vuelve por la web', () => {
     assert.equal(c.consentimiento_biometrico, 0, 'la autorización se vuelve a pedir en recepción');
     const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) AS n FROM patrones_faciales WHERE cliente_id = ?', [e.id]);
     assert.equal(n, 0, 'su rostro anterior no vuelve');
+  });
+
+  it('con su DNI, un correo NUEVO y su MISMO celular: vuelve sola, cambia el correo y avisa al anterior', async () => {
+    const e = await eliminada();
+    await ctx.pool.query("UPDATE clientes SET telefono = '987654321' WHERE id = ?", [e.id]);
+    await ctx.pool.query("INSERT INTO mi_cuenta_dispositivos (token_hash, documento, contacto, vence_en) VALUES (SHA2(?, 256), ?, ?, NOW() + INTERVAL 30 DAY)", [crypto.randomUUID(), e.documento, e.correo]);
+    const email = require('../src/services/emailService');
+    const nuevo = correoNuevo();
+    const r = await web.post('/api/publico/inscripcion', { documento: e.documento, nombre: 'Vuelve Con Otro Correo', telefono: '987654321', correo: nuevo, verificacion: await verificar(nuevo), plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: '1995-05-05', token: await token(), clave: crypto.randomUUID() });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    const [[c]] = await ctx.pool.query('SELECT estado, correo FROM clientes WHERE id = ?', [e.id]);
+    assert.equal(c.estado, 'Activo');
+    assert.equal(c.correo, nuevo, 'el correo anterior se reemplazó');
+    await new Promise(res => setTimeout(res, 50));
+    assert.ok((email.enviados || []).some(m => m.to === e.correo && /otro correo/.test(m.subject)), 'avisa al correo anterior');
+    const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) AS n FROM mi_cuenta_dispositivos WHERE documento = ?', [e.documento]);
+    assert.equal(n, 0, 'se cierran las sesiones guardadas de Mi cuenta');
+  });
+
+  it('con un celular distinto, o si el correo nuevo ya es de otra clienta: recepción', async () => {
+    const e = await eliminada();
+    await ctx.pool.query("UPDATE clientes SET telefono = '987654322' WHERE id = ?", [e.id]);
+    const otroCel = correoNuevo();
+    const a = await web.post('/api/publico/inscripcion', { documento: e.documento, nombre: 'Otra Persona', telefono: '911111111', correo: otroCel, verificacion: await verificar(otroCel), plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: '1995-05-05', token: await token(), clave: crypto.randomUUID() });
+    assert.equal(a.status, 409);
+    const activa = await ctx.crearClienta();
+    const ajeno = correoNuevo();
+    await ctx.pool.query('UPDATE clientes SET correo = ? WHERE id = ?', [ajeno, activa.id]);
+    const b = await web.post('/api/publico/inscripcion', { documento: e.documento, nombre: 'Otra Persona', telefono: '987654322', correo: ajeno, verificacion: await verificar(ajeno), plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: '1995-05-05', token: await token(), clave: crypto.randomUUID() });
+    assert.equal(b.status, 409);
+    assert.equal(await estado(e.id), 'Eliminado');
   });
 
   it('en la tienda, con su mismo DNI y correo, también vuelve sola', async (t) => {

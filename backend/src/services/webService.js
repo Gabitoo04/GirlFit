@@ -94,10 +94,11 @@ const notificaciones = require('./notificacionesService');
 // (pagosPendientesService). Por eso reciben solo datos guardables en la BD, nunca objetos de la petición.
 const REGISTRAR = {
   async inscripcion({ datos, fecha_nacimiento, plan_nombre, ip }, metodo) {
-    await revisarEliminada(datos.documento, datos.correo); // si falla tras cobrar, el pago se reembolsa solo
+    const cambio = await revisarEliminada(datos.documento, datos.correo, datos.telefono); // si falla tras cobrar, se reembolsa solo
     const res = await inscripcionService.procesarInscripcionCompleta(
       { ...datos, fecha_nacimiento, membresia_tipo: plan_nombre, metodo_pago: metodo }, null, { canal: 'En línea', ip });
     await verificacion.marcarCliente(res.cliente.id, datos.correo);
+    await correoCambiado(cambio, datos.documento, datos.correo);
     await notificaciones.ventaWeb('inscripcion', res.pago && res.pago.id, plan_nombre); // campana del panel
     return res;
   },
@@ -107,10 +108,11 @@ const REGISTRAR = {
     return r;
   },
   async pedido({ cliente_id, datos_nueva, carrito, correo }, metodo) {
-    if (!cliente_id) await revisarEliminada(datos_nueva.documento, datos_nueva.correo); // tras cobrar: se reembolsa solo
+    const cambio = cliente_id ? null : await revisarEliminada(datos_nueva.documento, datos_nueva.correo, datos_nueva.telefono); // tras cobrar: se reembolsa solo
     const id = cliente_id || (await require('./clienteService').crearCliente(datos_nueva, null)).id;
     const v = await ventaService.procesarVenta(id, carrito, metodo, null, null, { canal: 'En línea', entrega: 'Por recoger' });
     await verificacion.marcarCliente(id, correo);
+    if (!cliente_id) await correoCambiado(cambio, datos_nueva.documento, datos_nueva.correo);
     await notificaciones.ventaWeb('pedido', v.pagoId, `${carrito.reduce((n, i) => n + Number(i.cantidad || 0), 0)} producto(s)`);
     return { pago: { id: v.pagoId, cliente_id: id }, venta: v };
   }
@@ -130,18 +132,34 @@ const COTIZAR = {
   pedido: (d) => require('../repositories/ventaRepository').calcularTotal(d.carrito)
 };
 
-// Clienta dada de baja que vuelve por la web: se reactiva sola solo si escribe el MISMO DNI y el MISMO correo que
-// tenía registrados (el correo ya está verificado con el código: demuestra que es ella). Si no coinciden, o la baja
-// no tenía correo, va a recepción con su DNI (otra persona con su DNI vería su historial en Mi cuenta).
-// Al reactivarse se borra su biometría y vuelve a pedirse la autorización (rostro y huella se registran en recepción).
-async function revisarEliminada(documento, correo) {
+// Clienta dada de baja que vuelve por la web: se reactiva sola si demuestra que es ella:
+//   - mismo DNI y mismo correo que tenía (el correo ya está verificado con el código), o
+//   - mismo DNI y mismo celular que tenía, con un correo nuevo (verificado): su correo se cambia por el nuevo y se
+//     avisa al anterior por si no fue ella.
+// Si no, va a recepción con su DNI (el DNI no es secreto: con solo el DNI, otra persona vería su historial).
+// Devuelve { correoAnterior, nombre } si se cambiará el correo; null si no hay nada especial que hacer.
+const A_RECEPCION = 'Tus datos tienen un registro anterior en el gimnasio. Acércate a recepción con tu DNI para reactivarlo.';
+async function revisarEliminada(documento, correo, telefono) {
   const criterios = [documento && { documento }, correo && { correo }].filter(Boolean);
-  if (!criterios.length) return;
+  if (!criterios.length) return null;
   const eliminadas = await Cliente.findAll({ where: { [Op.or]: criterios, estado: 'Eliminado' } });
-  if (!eliminadas.length) return;
-  const misma = (c) => c.documento === documento && c.correo && correo && c.correo.toLowerCase() === String(correo).toLowerCase();
-  if (eliminadas.length !== 1 || !misma(eliminadas[0])) {
-    throw new AppError('Tus datos tienen un registro anterior en el gimnasio. Acércate a recepción con tu DNI para reactivarlo.', 409);
+  if (!eliminadas.length) return null;
+  const e = eliminadas[0];
+  if (eliminadas.length !== 1 || e.documento !== documento) throw new AppError(A_RECEPCION, 409);
+  if (e.correo && correo && e.correo.toLowerCase() === String(correo).toLowerCase()) return null; // mismo correo
+  if (!e.telefono || !telefono || e.telefono !== telefono) throw new AppError(A_RECEPCION, 409);
+  // Correo nuevo con el mismo celular: el correo nuevo no puede ser de otra clienta
+  if (await Cliente.findOne({ where: { correo, id: { [Op.ne]: e.id } } })) throw new AppError(A_RECEPCION, 409);
+  return { correoAnterior: e.correo, nombre: e.nombre };
+}
+
+// Después de reactivarla con un correo nuevo: cierra las sesiones guardadas de Mi cuenta y avisa al correo anterior
+async function correoCambiado(cambio, documento, correoNuevo) {
+  if (!cambio) return;
+  await pool.query('DELETE FROM mi_cuenta_dispositivos WHERE documento = ?', [documento]);
+  if (cambio.correoAnterior) {
+    require('./emailService').enviarAvisoCambioCorreo(cambio.correoAnterior, cambio.nombre, require('./miCuentaService').enmascarar(correoNuevo))
+      .catch(e => console.error('[web] aviso de cambio de correo:', e.message));
   }
 }
 
@@ -168,7 +186,7 @@ async function inscribir(data, ip) {
   // Recién con el correo verificado se dice si el DNI ya es socia: antes, cualquiera podía averiguarlo probando DNIs
   const activa = await Cliente.findOne({ where: { documento: datos.documento, estado: 'Activo' } });
   if (activa) throw new AppError('Ese DNI ya está registrado como socia. Usa la opción "Ya soy socia, renovar".');
-  await revisarEliminada(datos.documento, datos.correo);
+  await revisarEliminada(datos.documento, datos.correo, datos.telefono);
 
   const compra = { datos, fecha_nacimiento: fecha, plan_id: plan.id, plan_nombre: plan.nombre, ip };
   const r = await cobrarYRegistrar(
@@ -202,7 +220,7 @@ async function clienteParaCompra(data) {
   if (existente && existente.estado !== 'Eliminado') return identificarSocia({ documento: dni, telefono: data.telefono, correo: data.correo });
   const datos = validar.datosClienta(data);
   if (!datos.telefono) throw new AppError('El celular es obligatorio (te avisamos cuando tu pedido esté listo).');
-  await revisarEliminada(datos.documento, datos.correo);
+  await revisarEliminada(datos.documento, datos.correo, datos.telefono);
   return null; // se crea al registrar la venta (dentro del cobro), para no dejar registros si el pago falla
 }
 
