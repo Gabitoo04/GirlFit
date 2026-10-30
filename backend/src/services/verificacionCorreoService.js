@@ -17,9 +17,35 @@ const MAX_INTENTOS = 5;
 const sha = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const hashCodigo = (correo, codigo) => sha(`${correo}:${codigo}`);
 
+// Topes de envío (protegen la cuota de Gmail del gimnasio y evitan usarlo para mandar correos a cualquiera):
+//   - en total, por hora (todos los códigos: web, Mi cuenta y recepción)
+//   - por conexión, por hora (solo la web pública: la recepción comparte la conexión del gimnasio)
+const limite = (variable, porDefecto) => Number(process.env[variable]) || porDefecto;
+const enviando = new Set(); // correos con un envío en curso: dos pedidos a la vez no mandan dos códigos
+
 // enviar(correo, codigo): correo propio en lugar del genérico (por ejemplo, los términos con el código)
-async function solicitar(correoTexto, ip = null, { enviar = null } = {}) {
+// publico: lo pidió la página web o Mi cuenta (cuenta para el tope por conexión)
+async function solicitar(correoTexto, ip = null, { enviar = null, publico = false } = {}) {
   const correo = validar.correo(correoTexto, { obligatorio: true });
+  if (enviando.has(correo)) throw new AppError('Ya te enviamos un código hace un momento. Espera un minuto para pedir otro.', 429);
+  enviando.add(correo);
+  try {
+    return await enviarCodigo(correo, ip, { enviar, publico });
+  } finally {
+    enviando.delete(correo);
+  }
+}
+
+async function enviarCodigo(correo, ip, { enviar, publico }) {
+  const [[total]] = await pool.query(
+    `SELECT COUNT(*) AS hora, SUM(ip = ?) AS ip_hora FROM verificaciones_correo WHERE creado_en > NOW() - INTERVAL 1 HOUR`, [ip]);
+  if (Number(total.hora) >= limite('WEB_LIMITE_CORREOS_HORA', 200)) {
+    console.warn(`[seguridad] Tope de códigos por correo alcanzado (${total.hora} en la última hora)`);
+    throw new AppError('Por ahora no podemos enviar más códigos. Intenta en un rato o acércate a recepción.', 503);
+  }
+  if (publico && ip && Number(total.ip_hora) >= limite('WEB_LIMITE_CORREOS_IP', 10)) {
+    throw new AppError('Pediste demasiados códigos desde tu conexión. Intenta en una hora.', 429);
+  }
   const [[ultimos]] = await pool.query(
     `SELECT SUM(creado_en > NOW() - INTERVAL 1 MINUTE) AS minuto, COUNT(*) AS hora
      FROM verificaciones_correo WHERE correo = ? AND creado_en > NOW() - INTERVAL 1 HOUR`, [correo]);

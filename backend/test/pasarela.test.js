@@ -143,10 +143,13 @@ describe('Inscripción web', () => {
     assert.equal((await transacciones(k)).length, 1);
   });
 
-  it('DNI de una socia activa: se rechaza antes de cobrar y sugiere renovar', async () => {
+  it('DNI de una socia activa: se rechaza antes de cobrar y sugiere renovar (recién con el correo verificado)', async () => {
     const s = await socia();
     const k = clave();
-    const r = await web.post('/api/publico/inscripcion', { ...datos(), documento: s.dni, token: await token(), clave: k });
+    const sinVerificar = await web.post('/api/publico/inscripcion', { ...datos(), documento: s.dni, token: await token(), clave: clave() });
+    assert.equal(sinVerificar.status, 403, 'sin correo verificado no se revela que es socia');
+    const d = datos();
+    const r = await web.post('/api/publico/inscripcion', { ...d, documento: s.dni, verificacion: await verificar(d.correo), token: await token(), clave: k });
     assert.equal(r.status, 400);
     assert.match(r.datos.error, /renovar/);
     assert.equal((await transacciones(k)).length, 0);

@@ -66,7 +66,7 @@ async function persona(usuario) {
 async function solicitarCodigo({ usuario }, ip) {
   const { documento, destino } = await persona(usuario);
   if (!destino) throw new AppError('No tienes un correo registrado. Acércate a recepción para agregarlo y podrás crear tu contraseña.', 409);
-  const { vence_minutos } = await verificacion.solicitar(destino, ip);
+  const { vence_minutos } = await verificacion.solicitar(destino, ip, { publico: true });
   const [[clave]] = await pool.query('SELECT id FROM mi_cuenta_claves WHERE documento = ?', [documento]);
   return { correo: enmascarar(destino), vence_minutos, tiene_clave: !!clave };
 }

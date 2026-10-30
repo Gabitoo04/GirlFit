@@ -20,7 +20,7 @@ module.exports = {
   tokenizar: responder((req, body) => pasarela.tokenizar(body)),
 
   consultarSocia: responder((req, body) => web.consultarSocia(body)),
-  solicitarCodigo: responder((req, body) => verificacion.solicitar(body.correo, req.ip)),
+  solicitarCodigo: responder((req, body) => verificacion.solicitar(body.correo, req.ip, { publico: true })),
   verificarCodigo: responder((req, body) => verificacion.verificar(body.correo, body.codigo)),
 
   inscribir: responder((req, body) => web.inscribir(body, req.ip)),

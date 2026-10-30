@@ -143,12 +143,13 @@ async function inscribir(data, ip) {
   const datos = validar.datosClienta(data);
   if (!datos.telefono) throw new AppError('El celular es obligatorio.');
   if (!datos.correo) throw new AppError('El correo es obligatorio (ahí te enviamos la confirmación).');
-  const activa = await Cliente.findOne({ where: { documento: datos.documento, estado: 'Activo' } });
-  if (activa) throw new AppError('Ese DNI ya está registrado como socia. Usa la opción "Ya soy socia, renovar".');
   if (data.acepta_terminos !== true && data.acepta_terminos !== 'true') throw new AppError('Debes aceptar los términos y condiciones.');
   const { fecha, edad } = require('./consentimientoService').validarNacimiento(data.fecha_nacimiento);
   if (edad < require('./consentimientoService').MAYORIA_EDAD) throw new AppError('Las menores de edad se inscriben en la sede, junto a su madre, padre o tutor.');
   await verificacion.exigirToken(datos.correo, data.verificacion);
+  // Recién con el correo verificado se dice si el DNI ya es socia: antes, cualquiera podía averiguarlo probando DNIs
+  const activa = await Cliente.findOne({ where: { documento: datos.documento, estado: 'Activo' } });
+  if (activa) throw new AppError('Ese DNI ya está registrado como socia. Usa la opción "Ya soy socia, renovar".');
 
   const compra = { datos, fecha_nacimiento: fecha, plan_id: plan.id, plan_nombre: plan.nombre, ip };
   const r = await cobrarYRegistrar(
@@ -190,8 +191,9 @@ async function comprar(data) {
   if (previo) return previo;
   const carrito = Array.isArray(data.carrito) ? data.carrito.slice(0, 30) : [];
   if (!carrito.length) throw new AppError('Tu carrito está vacío.');
-  const existente = await clienteParaCompra(data);
+  // Primero el correo verificado y recién después se busca el DNI: así la tienda no revela quién es socia
   const correoVerificado = await verificacion.exigirToken(data.correo, data.verificacion);
+  const existente = await clienteParaCompra(data);
   const total = await require('../repositories/ventaRepository').calcularTotal(carrito);
   const datosNueva = existente ? null : validar.datosClienta(data);
   const nombre = existente ? existente.nombre : datosNueva.nombre;
