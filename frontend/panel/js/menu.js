@@ -32,7 +32,7 @@
 
   let html = `
     <a href="dashboard" class="logo-link" style="display:block; text-align:center;"><img src="/img/logo.png" alt="Logo GIRL FIT" class="logo-sidebar"></a>
-    <a href="/paginaweb/pages/index.html" target="_blank" class="text-info fw-bold mb-2"><i class="fas fa-globe me-2"></i> Ver Web</a>`;
+    <a href="/paginaweb/pages/index.html" target="_blank" class="ver-web fw-bold mb-2"><i class="fas fa-arrow-up-right-from-square me-2"></i> Ver Web</a>`;
   // Módulos permitidos recordados en la pestaña (common.js los guarda al validar la sesión): el menú se arma
   // ya filtrado y no "salta" al cambiar de módulo. Sin datos (primera carga) se dibuja completo y common.js filtra.
   let permitidos = null;

@@ -55,8 +55,8 @@ export default function Menu({ sesion, actual, ir }) {
       <Enlace ruta="dashboard" ir={ir} className="logo-link">
         <img src="/img/logo.png" alt="Logo GIRL FIT" className="logo-sidebar" />
       </Enlace>
-      <a href="/paginaweb/pages/index.html" target="_blank" rel="noopener" className="text-info fw-bold mb-2">
-        <i className="fas fa-globe me-2"></i> Ver Web
+      <a href="/paginaweb/pages/index.html" target="_blank" rel="noopener" className="ver-web fw-bold mb-2">
+        <i className="fas fa-arrow-up-right-from-square me-2"></i> Ver Web
       </a>
 
       {GRUPOS.map(([titulo, iconoGrupo, todos]) => {
