@@ -22,6 +22,11 @@ const COOLDOWN_REGISTRO_MS = 5 * 60 * 1000;
 
 // Compartido entre todas las cámaras: evita registrar dos veces a la misma clienta
 const ultimoRegistro = new Map(); // cliente_id -> timestamp
+// Se olvidan los registros que ya pasaron la espera: el mapa no crece con cada clienta del día
+setInterval(() => {
+  const limite = Date.now() - COOLDOWN_REGISTRO_MS;
+  for (const [id, t] of ultimoRegistro) if (t < limite) ultimoRegistro.delete(id);
+}, COOLDOWN_REGISTRO_MS).unref();
 
 // Solo clientas: el personal marca su turno a mano (menú de su foto -> Iniciar mi turno)
 // Precisión extra: si el rostro se parece casi igual a otra clienta (diferencia menor a MARGEN), no se reconoce a

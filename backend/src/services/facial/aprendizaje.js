@@ -25,6 +25,8 @@ function conviene({ similitud, margen }) {
 // Nunca lanza error: no debe frenar la cámara. Devuelve true si guardó un patrón.
 async function aprender(clienteId, descriptor, { similitud, margen }) {
   if (!conviene({ similitud, margen }) || aprendidoHoy.get(clienteId) === hoy()) return false;
+  // Al cambiar el día se olvidan los de ayer: el mapa solo guarda a quienes aprendió hoy
+  for (const [id, dia] of aprendidoHoy) if (dia !== hoy()) aprendidoHoy.delete(id);
   aprendidoHoy.set(clienteId, hoy());
   try {
     const modelo = nombreModelo();

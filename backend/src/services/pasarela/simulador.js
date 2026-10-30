@@ -61,6 +61,7 @@ function tokenizar({ metodo, numero, vencimiento, cvv, celular, codigo }) {
     datos = { metodo: 'Tarjeta', marca: t.marca, ultimos4: num.slice(-4), resultado: t.resultado };
   }
   const token = aleatorio('tkn_test_');
+  for (const [k, v] of tokens) if (v.expira < Date.now()) tokens.delete(k); // los vencidos sin usar no se acumulan
   tokens.set(token, { ...datos, expira: Date.now() + TOKEN_EXPIRA_MS });
   return { token, metodo: datos.metodo, marca: datos.marca, ultimos4: datos.ultimos4 };
 }

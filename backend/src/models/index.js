@@ -10,8 +10,7 @@ const Asistencia = require('./Asistencia');
 const Perfil = require('./Perfil');
 const Opcion = require('./Opcion');
 const PerfilOpcion = require('./PerfilOpcion');
-let Rutina;
-try { Rutina = require('./Rutina'); } catch(e) {}
+const Rutina = require('./Rutina'); // si falla al cargar, el servidor avisa al arrancar (antes se ocultaba el error)
 
 Cliente.hasMany(ClienteMembresia, { foreignKey: 'cliente_id' });
 ClienteMembresia.belongsTo(Cliente, { foreignKey: 'cliente_id' });
