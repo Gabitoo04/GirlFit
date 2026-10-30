@@ -381,33 +381,21 @@ window.iniciarEscaneoGuiadoSplit = async function() {
     }
 }
 
-// ==== WEBAUTHN HUELLA (SIMULACIÓN COHERENTE) ====
+// ==== HUELLA (lector del equipo: Windows Hello u otro compatible) ====
+// Se lee antes de guardar: el servidor la deja en la sesión y la asocia a la clienta del mismo DNI al inscribir
 window.iniciarRegistroHuella = async function() {
     const problema = validarConsentimientoLocal();
     if (problema) return Swal.fire('Falta la autorización', problema, 'warning');
-    const res = await Swal.fire({
-        title: 'Registrar Huella',
-        text: '¿El cliente ha colocado el dedo en el sensor biométrico?',
-        icon: 'info',
-        showCancelButton: true,
-        confirmButtonText: 'Sí, capturar huella',
-        cancelButtonText: 'Cancelar'
-    });
-
-    if (res.isConfirmed) {
-        Swal.fire({
-            title: 'Leyendo huella...',
-            allowOutsideClick: false,
-            didOpen: () => { Swal.showLoading() }
-        });
-
-        setTimeout(() => {
-            huellaCapturada = true;
-            Swal.fire('Huella Capturada', 'Se asociará al guardar la inscripción.', 'success');
-        }, 2000);
-    } else {
+    const documento = document.getElementById('documento').value.trim();
+    if (!documento) return Swal.fire('Falta el DNI', 'Escribe primero el DNI de la clienta.', 'warning');
+    Swal.fire({ title: 'Registrar huella', text: 'Pide a la clienta que apoye el dedo en el lector.', icon: 'info', showConfirmButton: false, allowOutsideClick: false });
+    try {
+        await GF_registrarHuella('/api/inscripcion/huella', { documento, nombre: document.getElementById('nombre').value.trim() });
+        huellaCapturada = true;
+        Swal.fire('Huella registrada', 'Se asociará a la clienta al guardar la inscripción.', 'success');
+    } catch (e) {
         huellaCapturada = false;
-        Swal.fire('Cancelado', 'No se capturó ninguna huella.', 'warning');
+        Swal.fire('No se registró la huella', GF_mensajeErrorHuella(e), 'warning');
     }
 }
 
@@ -429,7 +417,6 @@ async function procesarInscripcion(e) {
         monto_pago: document.getElementById('monto_pago').value,
         metodo_pago: document.getElementById('metodo_pago').value,
         patrones_faciales: faceDescriptors, // array de vectores
-        huella_capturada: huellaCapturada, // booleano
         fecha_nacimiento: document.getElementById('fecha_nacimiento').value,
         acepta: document.getElementById('consentimiento_biometrico').checked,
         acepta_terminos: medioTerminos() === 'hoja' && document.getElementById('acepta_terminos').checked,

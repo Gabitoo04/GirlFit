@@ -338,31 +338,16 @@ async function iniciarEscaneoGuiado() {
   }
 }
 
-// Registro de huella (simulado, igual que en Inscripción, hasta tener lector real)
+// Registro de huella con el lector del equipo (Windows Hello u otro compatible)
 async function agregarHuellaCliente(id, nombre) {
     if (!tieneConsentimiento(id)) return;
-    const res = await Swal.fire({
-        title: 'Registrar Huella',
-        text: `¿${nombre} ha colocado el dedo en el sensor biométrico?`,
-        icon: 'info',
-        showCancelButton: true,
-        confirmButtonText: 'Sí, capturar huella',
-        cancelButtonText: 'Cancelar'
-    });
-    if (!res.isConfirmed) return;
-
+    Swal.fire({ title: 'Registrar huella', text: `Pide a ${nombre} que apoye el dedo en el lector.`, icon: 'info', showConfirmButton: false, allowOutsideClick: false });
     try {
-        const response = await fetch(`/api/clientes/${id}/huellas`, { method: 'POST' });
-        const data = await response.json();
-        if (response.ok && data.success) {
-            Swal.fire('Huella Registrada', 'La huella se asoció al cliente.', 'success');
-            cargarClientes();
-        } else {
-            Swal.fire('Error', data.error || 'No se pudo registrar la huella', 'error');
-        }
+        await GF_registrarHuella(`/api/clientes/${id}/huellas`);
+        Swal.fire('Huella registrada', 'Ya puede marcar su asistencia con la huella.', 'success');
+        cargarClientes();
     } catch (e) {
-        console.error(e);
-        Swal.fire('Error', 'Fallo de conexión', 'error');
+        Swal.fire('No se registró la huella', GF_mensajeErrorHuella(e), 'warning');
     }
 }
 

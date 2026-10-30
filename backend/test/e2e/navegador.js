@@ -68,4 +68,26 @@ async function cerrar(entorno) {
   await entorno.ctx.cerrar();
 }
 
-module.exports = { preparar, pagina, login, cerrar, esperar, textoAlerta, esperarTitulo, rutaNavegador };
+// Lector de huellas virtual de Chrome/Edge (WebAuthn de DevTools): responde como Windows Hello, con la huella ya
+// "verificada", para probar el registro real sin hardware
+async function lectorHuellaVirtual(page) {
+  const cdp = await page.target().createCDPSession();
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', { options: {
+    protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true
+  } });
+  return cdp;
+}
+
+// Ventana de términos de la inscripción web: se lee hasta el final y se acepta
+async function aceptarTerminosWeb(page) {
+  await page.click('#w_terminos');
+  await page.waitForSelector('[data-acepto]');
+  await page.waitForFunction(() => !/Cargando/.test(document.querySelector('[data-texto]').textContent));
+  await page.evaluate(() => { const t = document.querySelector('[data-texto]'); t.scrollTop = t.scrollHeight; t.dispatchEvent(new Event('scroll')); });
+  await page.waitForFunction(() => !document.querySelector('[data-acepto]').disabled);
+  await page.click('[data-acepto]');
+  await page.waitForFunction(() => document.getElementById('w_terminos').checked);
+}
+
+module.exports = { preparar, pagina, login, cerrar, esperar, textoAlerta, esperarTitulo, rutaNavegador, lectorHuellaVirtual, aceptarTerminosWeb };

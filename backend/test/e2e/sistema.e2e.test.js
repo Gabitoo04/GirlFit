@@ -273,9 +273,10 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     await page.type('#telefono', '987654321'); await page.type('#correo', `menor.${dni}@gmail.com`); await page.type('#direccion', 'Av. Prueba 1');
     const tipo = await page.$eval('#membresia_tipo', s => [...s.options].find(o => o.value).value);
     await page.select('#membresia_tipo', tipo); await page.select('#metodo_pago', 'Efectivo');
+    await nav.lectorHuellaVirtual(page); // lector de huellas virtual (como Windows Hello)
     await page.click('.btn-biometria[data-on-click="iniciarRegistroHuella"]');
-    await page.waitForSelector('.swal2-confirm'); await page.click('.swal2-confirm');
-    await nav.esperarTitulo(page, /Huella Capturada/);
+    await nav.esperarTitulo(page, /Huella registrada|No se registró/);
+    assert.match(await nav.textoAlerta(page), /Se asociará/);
     await page.click('.swal2-confirm'); await nav.esperar(400);
     // Términos: se envían al correo del apoderado con un código; él los lee en su celular y lo dicta
     assert.equal(await page.$eval('#correo_terminos', x => x.value), `elena.${dni}@gmail.com`, 'por defecto, al apoderado');
@@ -288,6 +289,8 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     const [[k]] = await e.ctx.pool.query('SELECT k.es_menor, k.apoderado_parentesco FROM consentimientos_biometricos k JOIN clientes c ON c.id = k.cliente_id WHERE c.documento = ?', [dni]);
     assert.equal(k.es_menor, 1);
     assert.equal(k.apoderado_parentesco, 'Madre');
+    const [[{ huellas }]] = await e.ctx.pool.query('SELECT COUNT(*) AS huellas FROM credenciales_huella_clientes h JOIN clientes c ON c.id = h.cliente_id WHERE c.documento = ?', [dni]);
+    assert.equal(huellas, 1, 'la huella leída quedó guardada');
     const [[ap]] = await e.ctx.pool.query('SELECT apoderado_correo, aviso_ingreso_apoderado FROM clientes WHERE documento = ?', [dni]);
     assert.deepEqual([ap.apoderado_correo, ap.aviso_ingreso_apoderado], [`elena.${dni}@gmail.com`, 1]);
     const [[tm]] = await e.ctx.pool.query('SELECT terminos_medio FROM clientes WHERE documento = ?', [dni]);

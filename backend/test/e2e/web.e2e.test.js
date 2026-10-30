@@ -96,7 +96,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.type('#w_dni', dni); await page.type('#w_nombres', 'Socia'); await page.type('#w_apellidos', 'Navegador Ríos'); await page.type('#w_cel', '912345678');
     await page.type('#w_correo', `socia.${dni}@gmail.com`);
     await page.$eval('#w_nac', x => { x.value = '1996-04-20'; }); // fecha obligatoria (las menores se inscriben en la sede)
-    await page.click('#w_terminos');
+    await nav.aceptarTerminosWeb(page); // ventana de términos: leer hasta el final y aceptar
     await page.click('.swal2-confirm');
     await verificarCorreo(page);
     await pagarConTarjeta(page);
