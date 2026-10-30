@@ -6,6 +6,7 @@
 // del anterior (nunca hay cuadros en cola). Al salir del módulo se apagan la cámara y la conexión.
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
+import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { cargarEscaneo } from '../nucleo/escaneoFacial';
 import './AsistenciaFacial.css';
@@ -19,6 +20,55 @@ const ESTILOS = {
   error: { clase: 'text-danger', icono: 'fa-exclamation-triangle', texto: () => 'ERROR' }
 };
 const esperar = (ms) => new Promise(r => setTimeout(r, ms));
+const fecha = (f) => (f ? f.split('-').reverse().join('/') : '—');
+const COLOR_ESTADO = { Activa: 'success', Vencida: 'secondary', Cancelada: 'danger' };
+
+// Ventana "Ver más": el historial de una clienta que vuelve (membresías, asistencias y congelamientos)
+function VentanaHistorial({ registro, alCerrar }) {
+  const h = registro?.historial;
+  return (
+    <Modal show={!!h} onHide={alCerrar} centered size="lg" aria-labelledby="historialTitulo">
+      {h ? (
+        <>
+          <Modal.Header closeButton>
+            <Modal.Title as="h5" className="fw-bold" id="historialTitulo"><i className="fas fa-clock-rotate-left text-warning me-2"></i>Historial de {registro.nombre}</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            <div className="row g-3 mb-3 text-center">
+              <div className="col-6 col-md-3"><div className="historial-dato"><small>Socia desde</small><strong>{fecha(h.socia_desde)}</strong></div></div>
+              <div className="col-6 col-md-3"><div className="historial-dato"><small>Tiempo como socia</small><strong>{h.tiempo_socia}</strong></div></div>
+              <div className="col-6 col-md-3"><div className="historial-dato"><small>Última visita antes de hoy</small><strong>{h.ultima_visita ? fecha(h.ultima_visita) : 'Nunca vino'}</strong>{h.ausencia ? <span>hace {h.ausencia}</span> : null}</div></div>
+              <div className="col-6 col-md-3"><div className="historial-dato"><small>Asistencias en total</small><strong>{h.total_asistencias}</strong></div></div>
+            </div>
+            <h6 className="fw-bold mb-2">Membresías que tuvo</h6>
+            <div className="table-responsive">
+              <table className="table table-sm align-middle mb-0">
+                <thead><tr><th>Membresía</th><th>Desde</th><th>Hasta</th><th>Estado</th><th className="text-end">Asistencias</th></tr></thead>
+                <tbody>
+                  {h.membresias.map((m, i) => (
+                    <tr key={i}>
+                      <td>
+                        {m.tipo}
+                        {m.congelamientos.map((g, j) => (
+                          <div key={j} className="small text-info"><i className="fas fa-snowflake me-1"></i>Congelada {g.dias} días ({fecha(g.desde)} al {fecha(g.hasta)}){g.estado === 'Activo' ? ' · en curso' : ''}{g.motivo ? ` · ${g.motivo}` : ''}</div>
+                        ))}
+                      </td>
+                      <td>{fecha(m.inicio)}</td>
+                      <td>{fecha(m.vence)}</td>
+                      <td><span className={`badge bg-${COLOR_ESTADO[m.estado] || 'secondary'}`}>{m.estado}</span></td>
+                      <td className="text-end fw-bold">{m.asistencias}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Modal.Body>
+          <Modal.Footer><button type="button" className="btn btn-gym text-white fw-bold" onClick={alCerrar}>Entendido</button></Modal.Footer>
+        </>
+      ) : null}
+    </Modal>
+  );
+}
 
 // Pitido corto sin archivos de audio
 let audioCtx = null;
@@ -110,6 +160,7 @@ export default function AsistenciaFacial({ sesion, ir }) {
   const [estadisticas, setEstadisticas] = useState('');
   const [registros, setRegistros] = useState([]);
   const [registradas, setRegistradas] = useState(null);
+  const [verHistorial, setVerHistorial] = useState(null);
 
   // Conexión con el servidor (con la sesión del personal) y librería de la cámara
   useEffect(() => {
@@ -121,10 +172,13 @@ export default function AsistenciaFacial({ sesion, ir }) {
     s.on('listo', ({ registradas }) => {
       if (!vivo) return;
       setListo(true);
-      if (!activa.current) { setRegistradas(registradas); setAviso({ tipo: 'info', texto: 'Todo listo', detalle: 'Pulsa "Activar cámara" para empezar a registrar asistencias' }); }
+      setRegistradas(registradas);
+      // Si la cámara ya estaba encendida (volvió la conexión), se quita el aviso de error
+      if (activa.current) setAviso(null);
+      else setAviso({ tipo: 'info', texto: 'Todo listo', detalle: 'Pulsa "Activar cámara" para empezar a registrar asistencias' });
     });
     s.on('error-motor', ({ mensaje }) => setAviso({ tipo: 'error', texto: mensaje }));
-    s.on('connect_error', (err) => { setListo(false); setAviso({ tipo: 'error', texto: err.message || 'No se pudo conectar con el servidor' }); });
+    s.on('connect_error', () => { setListo(false); setAviso({ tipo: 'error', texto: 'Se perdió la conexión con el servidor', detalle: 'Reintentando solo... no cierres esta pantalla' }); });
     s.on('disconnect', () => { setListo(false); if (activa.current) setEstadisticas('Reconectando...'); });
     s.on('asistencia', (ev) => {
       setRegistros(lista => [{ ...ev, clave: ++contador.current }, ...lista].slice(0, 15));
@@ -275,6 +329,13 @@ export default function AsistenciaFacial({ sesion, ir }) {
                           <span className="text-muted" style={{ fontSize: '0.8rem' }}>{Math.round(l.similitud * 100)}% seguro</span>
                         </p>
                         <p className={`log-meta ${e.clase} fw-bold mb-1`}><i className={`fas ${e.icono} me-1`}></i> {e.texto(l)}{detalle}</p>
+                        {l.historial ? (
+                          <div className="log-historial">
+                            <i className={`fas ${l.historial.volvio ? 'fa-clock-rotate-left' : 'fa-snowflake'} me-1`}></i>
+                            <span>{l.historial.resumen}</span>
+                            <button type="button" className="btn btn-link btn-sm p-0 ms-1 fw-bold" onClick={() => setVerHistorial(l)}>Ver más</button>
+                          </div>
+                        ) : null}
                         <p className="log-meta"><i className="far fa-clock"></i> {hora}</p>
                       </div>
                     </div>
@@ -285,6 +346,7 @@ export default function AsistenciaFacial({ sesion, ir }) {
           </div>
         </div>
       </div>
+      <VentanaHistorial registro={verHistorial} alCerrar={() => setVerHistorial(null)} />
     </Pagina>
   );
 }

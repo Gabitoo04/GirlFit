@@ -16,3 +16,11 @@
 
 @keyframes gf-resultado-entra { from { transform: translate(-50%, -46%) scale(.94); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .log-item { animation: none; } }
+
+/* Clienta que vuelve: línea debajo del nombre y datos de la ventana "Ver más" */
+.log-historial { background: #fff8e1; border-left: 3px solid #ffc107; border-radius: 4px; padding: 4px 8px; margin-bottom: 4px; font-size: 0.8rem; color: #7a5a00; }
+.log-historial .btn-link { font-size: 0.8rem; color: #7a5a00; text-decoration: underline; vertical-align: baseline; }
+.historial-dato { background: #f8f9fa; border-radius: 8px; padding: 10px 6px; height: 100%; }
+.historial-dato small { display: block; color: #6c757d; font-size: 0.75rem; }
+.historial-dato strong { display: block; font-size: 1.05rem; }
+.historial-dato span { display: block; font-size: 0.75rem; color: #6c757d; }

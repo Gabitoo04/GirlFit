@@ -1,0 +1,117 @@
+// =============================================
+// GIRL FIT - Historial de una clienta que vuelve
+// =============================================
+// Cuando la cámara reconoce a alguien, recepción debe saber si es una clienta que "volvió": desde su última
+// visita estuvo al menos un día sin membresía (se fue, se dio de baja, se le venció y renovó tarde) o tuvo un
+// congelamiento. En ese caso se arma su historial: cuánto tiempo fue socia, sus membresías con las asistencias
+// de cada una y sus congelamientos. Si no hay nada que avisar, devuelve null.
+const { pool } = require('../config/db');
+
+const DIA = 86400000;
+const aDia = (f) => Math.floor(Date.UTC(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10)) / DIA);
+
+// 1 día · 12 días · 3 meses · 1 año y 2 meses
+function textoDuracion(dias) {
+  if (dias < 1) dias = 1;
+  if (dias < 60) return `${dias} ${dias === 1 ? 'día' : 'días'}`;
+  const meses = Math.round(dias / 30.44);
+  if (meses < 12) return `${meses} meses`;
+  const anios = Math.floor(meses / 12), resto = meses % 12;
+  const a = `${anios} ${anios === 1 ? 'año' : 'años'}`;
+  return resto ? `${a} y ${resto} ${resto === 1 ? 'mes' : 'meses'}` : a;
+}
+
+// Une rangos [desde, hasta] de días (incluidos) que se tocan o se pisan
+function unir(rangos) {
+  const orden = [...rangos].sort((a, b) => a[0] - b[0]);
+  const res = [];
+  for (const [d, h] of orden) {
+    const ult = res[res.length - 1];
+    if (ult && d <= ult[1] + 1) ult[1] = Math.max(ult[1], h);
+    else res.push([d, h]);
+  }
+  return res;
+}
+
+async function obtener(clienteId) {
+  const [[base]] = await pool.query(
+    `SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS hoy,
+            (SELECT DATE_FORMAT(MAX(fecha_hora), '%Y-%m-%d') FROM asistencias
+              WHERE cliente_id = ? AND estado = 'Ingreso Exitoso' AND fecha_hora < CURDATE()) AS ultima`, [clienteId]);
+  const [membresias] = await pool.query(
+    `SELECT cm.id, cm.tipo, cm.estado,
+            DATE_FORMAT(cm.fecha_inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(cm.fecha_vencimiento, '%Y-%m-%d') AS vence,
+            (SELECT COUNT(*) FROM asistencias a WHERE a.cliente_id = cm.cliente_id AND a.estado = 'Ingreso Exitoso'
+               AND a.fecha_hora >= cm.fecha_inicio AND a.fecha_hora < cm.fecha_vencimiento + INTERVAL 1 DAY) AS asistencias
+       FROM clientes_membresias cm WHERE cm.cliente_id = ? AND cm.fecha_inicio <= CURDATE()
+      ORDER BY cm.fecha_inicio, cm.id`, [clienteId]);
+  if (!membresias.length) return null;
+
+  // Una membresía cancelada sin asistencias es un pago anulado: no cuenta como tiempo de socia
+  const usadas = membresias.filter(m => m.estado !== 'Cancelada' || m.asistencias > 0);
+  if (!usadas.length) return null;
+
+  const [congelamientos] = await pool.query(
+    `SELECT g.membresia_id, g.dias, g.motivo, g.estado,
+            DATE_FORMAT(g.desde, '%Y-%m-%d') AS desde,
+            DATE_FORMAT(IF(g.estado = 'Terminado' AND g.terminado_en IS NOT NULL, LEAST(g.hasta, DATE(g.terminado_en)), g.hasta), '%Y-%m-%d') AS hasta
+       FROM congelamientos g WHERE g.membresia_id IN (?) AND g.estado <> 'Anulado' AND g.desde <= CURDATE()
+      ORDER BY g.desde`, [usadas.map(m => m.id)]);
+
+  const hoy = aDia(base.hoy);
+  const ultima = base.ultima ? aDia(base.ultima) : null;
+  // Días con membresía vigente (las canceladas ya no cubren: la clienta dejó de ser socia)
+  const cubiertos = unir(usadas.filter(m => m.estado !== 'Cancelada').map(m => [aDia(m.inicio), aDia(m.vence)]));
+  // Tiempo como socia: todas las membresías usadas, hasta hoy
+  const tiempo = unir(usadas.map(m => [aDia(m.inicio), Math.min(aDia(m.vence), hoy)]))
+    .reduce((s, [d, h]) => s + Math.max(0, h - d + 1), 0);
+
+  // Desde el día siguiente a su última visita (o desde su primera membresía) hasta hoy: ¿hubo días sin membresía?
+  const desde = ultima !== null ? ultima + 1 : aDia(usadas[0].inicio);
+  let diasSinMembresia = 0;
+  for (let d = desde, i = 0; d <= hoy; d++) {
+    while (i < cubiertos.length && cubiertos[i][1] < d) i++;
+    if (!(i < cubiertos.length && cubiertos[i][0] <= d)) diasSinMembresia++;
+  }
+  // Congelamientos que tocan ese mismo período
+  const congelo = congelamientos.filter(g => aDia(g.hasta) >= desde && aDia(g.desde) <= hoy);
+  const tieneVigente = cubiertos.some(([d, h]) => d <= hoy && hoy <= h);
+  const congeladaHoy = congelo.some(g => g.estado === 'Activo' && aDia(g.desde) <= hoy && hoy <= aDia(g.hasta));
+
+  if (!diasSinMembresia && !congelo.length) return null;
+
+  // Línea corta debajo del nombre
+  const partes = [];
+  if (diasSinMembresia) {
+    partes.push(`Fue socia ${textoDuracion(tiempo)}`);
+    if (ultima !== null) partes.push(`no venía hace ${textoDuracion(hoy - ultima)}`);
+    if (!tieneVigente) partes.push('sin membresía vigente');
+  }
+  if (congelo.length) {
+    const g = congelo[congelo.length - 1];
+    partes.push(congeladaHoy ? 'membresía congelada' : `vuelve de un congelamiento de ${g.dias} días`);
+  }
+
+  return {
+    resumen: partes.join(' · '),
+    volvio: diasSinMembresia > 0,
+    congelamiento: congelo.length > 0,
+    sinMembresia: !tieneVigente,
+    socia_desde: usadas[0].inicio,
+    tiempo_socia: textoDuracion(tiempo),
+    ultima_visita: base.ultima,
+    ausencia: ultima !== null ? textoDuracion(hoy - ultima) : null,
+    total_asistencias: usadas.reduce((s, m) => s + Number(m.asistencias), 0),
+    membresias: usadas.map(m => ({
+      tipo: m.tipo,
+      inicio: m.inicio,
+      vence: m.vence,
+      estado: m.estado === 'Activa' && aDia(m.vence) < hoy ? 'Vencida' : m.estado,
+      asistencias: Number(m.asistencias),
+      congelamientos: congelamientos.filter(g => g.membresia_id === m.id)
+        .map(g => ({ desde: g.desde, hasta: g.hasta, dias: g.dias, motivo: g.motivo, estado: g.estado }))
+    })).reverse() // la más reciente primero
+  };
+}
+
+module.exports = { obtener, textoDuracion };

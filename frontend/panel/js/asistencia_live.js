@@ -41,9 +41,12 @@ function conectar() {
     socket.on("listo", ({ registradas }) => {
         sistemaListo = true;
         btnToggle.disabled = false;
-        btnToggle.className = "btn btn-dark text-white fw-bold shadow-sm";
         if (!camaraActiva) {
+            btnToggle.className = "btn btn-dark text-white fw-bold shadow-sm";
             mostrarOverlay(`<h5>Sistema listo · ${registradas} clienta(s) registrada(s)<br><small class="text-muted">Presione "Activar Cámara" para iniciar</small></h5>`);
+        } else {
+            // Volvió la conexión con la cámara encendida: se quita el aviso de error
+            overlayEl.classList.add("d-none");
         }
     });
 
@@ -51,10 +54,10 @@ function conectar() {
         mostrarOverlay(`<h5 class="text-danger">${escaparHTML(mensaje)}</h5>`);
     });
 
-    socket.on("connect_error", (err) => {
+    socket.on("connect_error", () => {
         sistemaListo = false;
         btnToggle.disabled = true;
-        mostrarOverlay(`<h5 class="text-danger">${escaparHTML(err.message || "No se pudo conectar con el servidor")}</h5>`);
+        mostrarOverlay(`<h5 class="text-danger">Se perdió la conexión con el servidor<br><small class="text-muted">Reintentando solo... no cierres esta pantalla</small></h5>`);
     });
 
     socket.on("disconnect", () => {

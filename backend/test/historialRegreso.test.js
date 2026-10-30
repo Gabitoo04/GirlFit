@@ -1,0 +1,103 @@
+// Historial de una clienta que vuelve (lo que ve recepción debajo del nombre en el escáner facial)
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { iniciar } = require('./helpers/entorno');
+
+let ctx;
+const historial = () => require('../src/services/historialRegresoService');
+const clientas = [];
+
+// Clienta con membresías [desde, hasta] en días respecto de hoy (negativo = pasado) y asistencias en esos días
+async function clienta({ membresias = [], asistencias = [], congelamientos = [], canceladas = [] }) {
+  const c = await ctx.crearClienta({});
+  clientas.push(c.id);
+  const ids = [];
+  for (const [i, [d, h]] of membresias.entries()) {
+    const [r] = await ctx.pool.query(
+      `INSERT INTO clientes_membresias (cliente_id, tipo, precio, fecha_inicio, fecha_vencimiento, estado)
+       VALUES (?, ?, 100, CURDATE() + INTERVAL ? DAY, CURDATE() + INTERVAL ? DAY, ?)`,
+      [c.id, `Mensual ${i + 1}`, d, h, canceladas.includes(i) ? 'Cancelada' : (h < 0 ? 'Vencida' : 'Activa')]);
+    ids.push(r.insertId);
+  }
+  for (const d of asistencias) {
+    await ctx.pool.query("INSERT INTO asistencias (cliente_id, fecha_hora, estado) VALUES (?, CURDATE() + INTERVAL ? DAY + INTERVAL 9 HOUR, 'Ingreso Exitoso')", [c.id, d]);
+  }
+  for (const { membresia, desde, hasta, estado = 'Terminado' } of congelamientos) {
+    await ctx.pool.query(
+      `INSERT INTO congelamientos (membresia_id, desde, hasta, dias, motivo, estado)
+       VALUES (?, CURDATE() + INTERVAL ? DAY, CURDATE() + INTERVAL ? DAY, ?, 'Viaje', ?)`,
+      [ids[membresia], desde, hasta, hasta - desde + 1, estado]);
+  }
+  return c.id;
+}
+
+before(async () => { ctx = await iniciar(); });
+after(async () => {
+  if (clientas.length) {
+    await ctx.pool.query('DELETE g FROM congelamientos g JOIN clientes_membresias cm ON cm.id = g.membresia_id WHERE cm.cliente_id IN (?)', [clientas]);
+    await ctx.pool.query('DELETE FROM asistencias WHERE cliente_id IN (?)', [clientas]);
+    await ctx.pool.query('DELETE FROM clientes_membresias WHERE cliente_id IN (?)', [clientas]);
+    await ctx.pool.query('DELETE FROM clientes WHERE id IN (?)', [clientas]);
+  }
+  await ctx.cerrar();
+});
+
+describe('Historial de la clienta que vuelve', () => {
+  it('clienta de siempre, sin cortes: no se avisa nada', async () => {
+    const id = await clienta({ membresias: [[-60, -31], [-30, 0], [1, 30]], asistencias: [-50, -20, -1] });
+    assert.equal(await historial().obtener(id), null);
+  });
+
+  it('clienta nueva: no se avisa nada', async () => {
+    const id = await clienta({ membresias: [[0, 29]] });
+    assert.equal(await historial().obtener(id), null);
+  });
+
+  it('volvió después de 3 años con membresía nueva', async () => {
+    const id = await clienta({ membresias: [[-1460, -1431], [-1430, -1096], [0, 29]], asistencias: [-1450, -1440, -1200, -1100] });
+    const h = await historial().obtener(id);
+    assert.ok(h);
+    assert.equal(h.volvio, true);
+    assert.equal(h.sinMembresia, false);
+    assert.match(h.resumen, /Fue socia 1 año · no venía hace 3 años/);
+    assert.equal(h.total_asistencias, 4);
+    assert.equal(h.membresias.length, 3);
+    assert.equal(h.membresias[0].tipo, 'Mensual 3'); // la más reciente primero
+    assert.equal(h.membresias[2].asistencias, 2);
+  });
+
+  it('se le venció y renovó un día tarde: también se avisa', async () => {
+    const id = await clienta({ membresias: [[-30, -2], [0, 29]], asistencias: [-5] });
+    const h = await historial().obtener(id);
+    assert.equal(h.volvio, true);
+    assert.match(h.resumen, /no venía hace 5 días/);
+  });
+
+  it('ex socia que llega sin membresía', async () => {
+    const id = await clienta({ membresias: [[-200, -100]], asistencias: [-150] });
+    const h = await historial().obtener(id);
+    assert.equal(h.sinMembresia, true);
+    assert.match(h.resumen, /sin membresía vigente/);
+  });
+
+  it('vuelve de un congelamiento de 30 días', async () => {
+    const id = await clienta({ membresias: [[-60, 30]], asistencias: [-45], congelamientos: [{ membresia: 0, desde: -40, hasta: -11 }] });
+    const h = await historial().obtener(id);
+    assert.equal(h.volvio, false);
+    assert.equal(h.congelamiento, true);
+    assert.match(h.resumen, /vuelve de un congelamiento de 30 días/);
+    assert.equal(h.membresias[0].congelamientos[0].dias, 30);
+  });
+
+  it('un pago anulado (cancelada sin asistencias) no cuenta como tiempo de socia', async () => {
+    const id = await clienta({ membresias: [[-100, -71], [0, 29]], canceladas: [0] });
+    assert.equal(await historial().obtener(id), null);
+  });
+
+  it('dada de baja (cancelada con asistencias) y vuelve: se avisa', async () => {
+    const id = await clienta({ membresias: [[-100, 30], [0, 29]], asistencias: [-90, -80], canceladas: [0] });
+    const h = await historial().obtener(id);
+    assert.equal(h.volvio, true);
+    assert.equal(h.membresias.find(m => m.estado === 'Cancelada').asistencias, 2);
+  });
+});

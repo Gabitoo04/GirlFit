@@ -10,6 +10,7 @@ const { CONFIG, obtenerMotor, decodificarJPEG } = require('../services/facial');
 const galeria = require('../services/facial/galeria');
 const aprendizaje = require('../services/facial/aprendizaje');
 const asistenciaService = require('../services/asistenciaService');
+const historialRegreso = require('../services/historialRegresoService');
 const { obtenerRutasPerfil } = require('../middlewares/authMiddleware');
 
 const VOTOS_PARA_CONFIRMAR = 2;      // de los últimos 3 intentos
@@ -111,6 +112,12 @@ function registrarVoto(t, resultado) {
   return { confirmado: false };
 }
 
+// Si la clienta vuelve (estuvo sin membresía o congelada desde su última visita), su historial para recepción
+async function historialDe(clienteId) {
+  try { return await historialRegreso.obtener(clienteId); }
+  catch (e) { console.error('[asistenciaFacial] Error armando el historial:', e); return null; }
+}
+
 async function registrarAsistencia(socket, cliente, foto) {
   const ahora = Date.now();
   const previo = ultimoRegistro.get(cliente.cliente_id);
@@ -122,7 +129,7 @@ async function registrarAsistencia(socket, cliente, foto) {
     if (aviso && ahora - aviso < COOLDOWN_REGISTRO_MS) return;
     avisados.set(cliente.cliente_id, ahora);
     const hace = Math.max(1, Math.round((ahora - previo) / 60000));
-    socket.emit('asistencia', { nombre: cliente.nombre, similitud: +cliente.similitud.toFixed(3), hora: new Date().toISOString(), resultado: 'ya_registrada', mensaje: `Ya se registró hace ${hace} min` });
+    socket.emit('asistencia', { cliente_id: cliente.cliente_id, nombre: cliente.nombre, similitud: +cliente.similitud.toFixed(3), hora: new Date().toISOString(), resultado: 'ya_registrada', mensaje: `Ya se registró hace ${hace} min`, historial: await historialDe(cliente.cliente_id) });
     return;
   }
   ultimoRegistro.set(cliente.cliente_id, ahora);
@@ -131,6 +138,7 @@ async function registrarAsistencia(socket, cliente, foto) {
   const evento = { cliente_id: cliente.cliente_id, nombre: cliente.nombre, similitud: +cliente.similitud.toFixed(3), hora: new Date().toISOString() };
   try {
     const r = await asistenciaService.registrarIngreso(cliente.cliente_id, 'Facial', { foto });
+    evento.historial = await historialDe(cliente.cliente_id);
     if (r.estado === 'Aprobado') socket.emit('asistencia', { ...evento, resultado: 'exito', mensaje: r.notas });
     else if (r.estado === 'Duplicado') socket.emit('asistencia', { ...evento, resultado: r.fueraHorario ? 'fuera_horario' : 'ya_registrada', mensaje: r.notas });
     else socket.emit('asistencia', { ...evento, resultado: 'denegado', mensaje: r.notas });
