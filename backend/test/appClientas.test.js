@@ -206,6 +206,10 @@ describe('Baja y reactivación: Mi cuenta pide ingresar de nuevo', () => {
     assert.ok(re.status < 300, JSON.stringify(re.datos));
     assert.equal((await celular.get('/api/publico/mi-cuenta')).status, 401, 'la sesión vieja no sirve');
     assert.equal((await navegador({ gf_cuenta: token }).get('/api/publico/mi-cuenta')).status, 401, 'el token viejo tampoco');
+    // Su contraseña anterior ya no existe: la app le pide crear una nueva (con el código a su correo)
+    const sinClave = await navegador().post('/api/publico/mi-cuenta/ingresar', { usuario: s.dni, password: 'MiClave2026' });
+    assert.equal(sinClave.status, 409);
+    assert.match(sinClave.datos.error, /contraseña nueva/);
     const nuevo = navegador();
     assert.equal((await entrar(nuevo, s, false)).status, 200);
     assert.equal((await nuevo.get('/api/publico/mi-cuenta')).status, 200, 'ingresando de nuevo, sí');
