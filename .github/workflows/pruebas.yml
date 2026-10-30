@@ -37,13 +37,19 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/panel-react/package-lock.json
       - name: Instalar dependencias
         run: npm ci
         working-directory: backend
       - name: Pruebas de la API
         run: npm test
         working-directory: backend
+      # Panel en React compilado: sin esto, sus pruebas en el navegador se omitían en GitHub
+      - name: Compilar el panel React
+        run: npm ci && npm run build
+        working-directory: frontend/panel-react
       - name: Pruebas en el navegador
         run: npm run test:e2e
         working-directory: backend
