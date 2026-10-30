@@ -12,6 +12,23 @@ async function validarPerfil(nombre) {
   if (rows.length === 0) throw new AppError('El perfil seleccionado no está registrado.');
 }
 
+// Solo un Admin crea Admins o edita a un Admin; nadie cambia su propio perfil ni su estado (ni volverse Admin
+// ni dejar el sistema sin Admin por error). El perfil de quien hace el cambio se lee de la BD.
+async function perfilDe(usuarioId) {
+  const [[u]] = await pool.execute('SELECT perfil FROM usuarios WHERE id = ?', [usuarioId || 0]);
+  return u ? u.perfil : null;
+}
+async function revisarPermiso(usuarioSesionId, { perfilNuevo, objetivo = null, estadoNuevo } = {}) {
+  const esAdmin = (await perfilDe(usuarioSesionId)) === 'Admin';
+  if (objetivo && Number(objetivo.id) === Number(usuarioSesionId)) {
+    if (perfilNuevo !== undefined && perfilNuevo !== objetivo.perfil) throw new AppError('No puedes cambiar tu propio perfil.', 403);
+    if (estadoNuevo !== undefined && estadoNuevo !== objetivo.estado) throw new AppError('No puedes cambiar el estado de tu propia cuenta.', 403);
+  }
+  if (esAdmin) return;
+  if (objetivo && objetivo.perfil === 'Admin') throw new AppError('Solo un administrador puede editar a otro administrador.', 403);
+  if (perfilNuevo === 'Admin') throw new AppError('Solo un administrador puede asignar el perfil Administrador.', 403);
+}
+
 // Datos personales del usuario del staff (nombre y correo obligatorios; DNI y celular opcionales)
 function datosUsuario(data) {
   return {
@@ -34,6 +51,7 @@ class UsuarioService {
       throw new AppError('El correo ya está registrado.');
     }
     await validarPerfil(data.perfil || 'Recepcionista');
+    await revisarPermiso(usuarioSesionId, { perfilNuevo: data.perfil || 'Recepcionista' });
     validarPassword(data.password); // antes, sin contraseña se creaba un usuario que nunca podía entrar
 
     const salt = await bcrypt.genSalt(10);
@@ -59,6 +77,9 @@ class UsuarioService {
       throw new AppError('El correo ya pertenece a otro usuario.');
     }
     if (data.perfil) await validarPerfil(data.perfil);
+    const objetivo = await usuarioRepository.findById(id);
+    if (!objetivo) throw new AppError('Usuario no encontrado.', 404);
+    await revisarPermiso(usuarioSesionId, { objetivo, perfilNuevo: data.perfil || undefined, estadoNuevo: data.estado || undefined });
 
     const payload = {
       nombre: data.nombre,
