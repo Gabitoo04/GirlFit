@@ -32,7 +32,7 @@ describe('Mi cuenta: ingreso con contraseña', () => {
     const web = ctx.cliente();
     const sinClave = await web.post('/api/publico/mi-cuenta/ingresar', { usuario: s.dni, password: 'loquesea123' });
     assert.equal(sinClave.status, 409, 'aún no tiene contraseña');
-    assert.match(sinClave.datos.error, /Crear contraseña/);
+    assert.match(sinClave.datos.error, /crear una contraseña nueva/);
 
     const codigo = await web.post('/api/publico/mi-cuenta/codigo', { usuario: s.dni });
     assert.equal(codigo.status, 200, JSON.stringify(codigo.datos));

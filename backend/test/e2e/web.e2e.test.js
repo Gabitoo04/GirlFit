@@ -304,7 +304,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     assert.equal(await page.$eval('.nav-gf .nav-link.active', a => a.innerText.trim()), 'Mi cuenta', 'el menú marca "Mi cuenta"');
     // Primera vez: aún no tiene contraseña
     await page.type('#mcUsuario', s.dni); await page.type('#mcClave', 'Algo12345'); await page.click('#mcEntrar');
-    await page.waitForFunction(() => /Crear o recuperar/.test(document.querySelector('#mcMensaje1').textContent), { timeout: 8000 });
+    await page.waitForFunction(() => /crear una contraseña nueva/.test(document.querySelector('#mcMensaje1').textContent), { timeout: 8000 });
     // La crea con el código del correo (el DNI se acepta con guion)
     await page.click('#mcIrClave');
     await page.waitForSelector('#mcPaso2:not(.d-none)', { timeout: 8000 });

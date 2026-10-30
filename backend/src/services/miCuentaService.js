@@ -99,7 +99,7 @@ async function ingresar({ usuario, password }) {
     `SELECT id, password_hash, intentos_fallidos,
             IF(bloqueado_hasta > NOW(), CEIL(TIMESTAMPDIFF(SECOND, NOW(), bloqueado_hasta) / 60), 0) AS faltan
      FROM mi_cuenta_claves WHERE documento = ?`, [c.documento]);
-  if (!clave) throw new AppError('Necesitas crear una contraseña nueva. Toca "Crear contraseña" y te enviamos un código a tu correo.', 409, { sin_clave: true });
+  if (!clave) throw new AppError('Necesitas crear una contraseña nueva: toca el botón para crear tu contraseña y te enviamos un código a tu correo.', 409, { sin_clave: true });
   if (Number(clave.faltan) > 0) throw new AppError(`Demasiados intentos. Espera ${clave.faltan} min o crea una contraseña nueva con "Crear o recuperar mi contraseña".`, 429);
   if (!(await bcrypt.compare(String(password || ''), clave.password_hash))) {
     // Se suma y se decide el bloqueo en la BD, en un solo paso (con varios intentos a la vez, cada uno cuenta).
