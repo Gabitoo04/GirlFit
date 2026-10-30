@@ -90,6 +90,9 @@ class InscripcionService {
           }, { transaction: t });
           await sequelize.query('DELETE FROM patrones_faciales WHERE cliente_id = ?', { replacements: [clienteExistente.id], transaction: t });
           await sequelize.query('DELETE FROM credenciales_huella_clientes WHERE cliente_id = ?', { replacements: [clienteExistente.id], transaction: t });
+          // Vuelve: las sesiones de Mi cuenta de antes no valen (ingresa de nuevo con DNI y contraseña)
+          await sequelize.query('UPDATE clientes SET sesion_desde = NOW(3) WHERE id = ?', { replacements: [clienteExistente.id], transaction: t });
+          await sequelize.query('DELETE FROM mi_cuenta_dispositivos WHERE documento = ?', { replacements: [clienteExistente.documento], transaction: t });
           nuevoCliente = clienteExistente;
         } else {
           // Cliente ya existe y está activo

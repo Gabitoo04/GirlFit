@@ -160,6 +160,7 @@ CREATE TABLE `clientes` (
   `aviso_ingreso_apoderado` tinyint(1) NOT NULL DEFAULT 0,
   `estado` enum('Activo','Inactivo','Eliminado') DEFAULT 'Activo',
   `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
+  `sesion_desde` datetime(3) DEFAULT NULL,
   `nombre_verificado` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_clientes_apoderado` (`apoderado_documento`),

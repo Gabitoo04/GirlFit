@@ -253,4 +253,20 @@ function leerEnlaceVoucher(token, pagoId) {
   return pago === Number(pagoId) && vence > Date.now() ? cliente : null;
 }
 
-module.exports = { solicitarCodigo, crearClave, ingresar, resumen, sesion, cuentas, enmascarar, cuentasDe, historialPagos, datosVoucher, enlaceVoucher, leerEnlaceVoucher, MAX_INTENTOS };
+// Al dar de baja o reactivar a una clienta: toda sesión de Mi cuenta abierta antes deja de valer (web y app) y se
+// olvidan los celulares con "Mantener mi sesión". Al reactivarla tiene que volver a ingresar con DNI y contraseña.
+async function cerrarSesiones(clienteId, conn = pool) {
+  await conn.query('UPDATE clientes SET sesion_desde = NOW(3) WHERE id = ?', [clienteId]);
+  await conn.query('DELETE d FROM mi_cuenta_dispositivos d JOIN clientes c ON c.documento = d.documento WHERE c.id = ?', [clienteId]);
+}
+
+// ¿Siguen valiendo las cuentas de esta sesión? (todas activas y sin baja/reactivación después de ingresar)
+async function sesionVigente(ids, desdeMs) {
+  if (!ids || !ids.length) return false;
+  const [[{ n }]] = await pool.query(
+    "SELECT COUNT(*) AS n FROM clientes WHERE id IN (?) AND estado = 'Activo' AND (sesion_desde IS NULL OR sesion_desde < FROM_UNIXTIME(? / 1000))",
+    [ids, Number(desdeMs) || 0]);
+  return Number(n) === ids.length;
+}
+
+module.exports = { cerrarSesiones, sesionVigente, solicitarCodigo, crearClave, ingresar, resumen, sesion, cuentas, enmascarar, cuentasDe, historialPagos, datosVoucher, enlaceVoucher, leerEnlaceVoucher, MAX_INTENTOS };

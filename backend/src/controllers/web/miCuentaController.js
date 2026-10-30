@@ -5,8 +5,16 @@ const dispositivo = require('../../services/dispositivoMiCuentaService');
 const { manejar: manejarBase } = require('../../utils/controlador');
 
 // Antes de cada acción: si este celular eligió "mantener mi sesión", se recuperan sus cuentas
+// Después: si a una de sus cuentas la dieron de baja o la reactivaron, la sesión se cierra y debe volver a ingresar
 const manejar = (fn) => manejarBase(async (req, res) => {
   await dispositivo.restaurar(req, res, miCuenta.cuentasDe);
+  const ids = req.session.cuentas;
+  if (ids && ids.length && !(await miCuenta.sesionVigente(ids, req.session.cuentasDesde))) {
+    delete req.session.cuentas;
+    delete req.session.cuentasDesde;
+    await dispositivo.olvidar(req, res);
+    return res.status(401).json({ error: 'Tu sesión terminó. Vuelve a ingresar con tu DNI y contraseña.' });
+  }
   return fn(req, res);
 });
 
@@ -29,7 +37,7 @@ function permitida(req, id) {
 // Abre la sesión con las cuentas permitidas. Sesión nueva (evita reutilizar un id de sesión previo); si en este
 // navegador hay personal conectado al sistema, se conserva su sesión y solo se agrega la de "Mi cuenta".
 async function entrar(req, res, { documento, ids }) {
-  const poner = () => { req.session.cuentas = ids; }; // express-session la guarda al responder
+  const poner = () => { req.session.cuentas = ids; req.session.cuentasDesde = Date.now(); }; // express-session la guarda al responder
   if (req.session.userId) poner();
   else await new Promise((ok, mal) => req.session.regenerate((e) => (e ? mal(e) : (poner(), ok()))));
   const b = req.body || {};

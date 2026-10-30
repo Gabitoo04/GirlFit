@@ -176,3 +176,38 @@ describe('App de las clientas (/app)', () => {
     }
   });
 });
+
+describe('Baja y reactivación: Mi cuenta pide ingresar de nuevo', () => {
+  const dispositivos = async (dni) => (await ctx.pool.query('SELECT COUNT(*) AS n FROM mi_cuenta_dispositivos WHERE documento = ?', [dni]))[0][0].n;
+
+  it('al eliminarla, su celular sale de Mi cuenta al instante (sesión y "mantener mi sesión")', async () => {
+    const admin = await ctx.cliente().login('admin');
+    const s = await socia();
+    const celular = navegador();
+    assert.equal((await entrar(celular, s, true)).status, 200);
+    assert.equal((await celular.get('/api/publico/mi-cuenta')).status, 200);
+    const token = celular.galletas.gf_cuenta;
+    assert.equal((await admin.del(`/api/clientes/${s.id}`)).status, 200);
+    const r = await celular.get('/api/publico/mi-cuenta');
+    assert.equal(r.status, 401, 'la app vuelve a la pantalla de ingreso');
+    assert.equal((await navegador({ gf_cuenta: token }).get('/api/publico/mi-cuenta')).status, 401, 'el token guardado ya no sirve');
+    assert.equal(await dispositivos(s.dni), 0);
+  });
+
+  it('al reactivarla, la sesión de antes no vale: entra de nuevo con su DNI y contraseña', async () => {
+    const admin = await ctx.cliente().login('admin');
+    const s = await socia();
+    const celular = navegador();
+    assert.equal((await entrar(celular, s, true)).status, 200);
+    const token = celular.galletas.gf_cuenta;
+    assert.equal((await admin.del(`/api/clientes/${s.id}`)).status, 200);
+    // Vuelve antes de que su celular haga otra petición (por ejemplo, en recepción)
+    const re = await admin.post('/api/clientes', { documento: s.dni, nombres: 'Vuelve', apellidos: 'Al Gimnasio', telefono: s.celular });
+    assert.ok(re.status < 300, JSON.stringify(re.datos));
+    assert.equal((await celular.get('/api/publico/mi-cuenta')).status, 401, 'la sesión vieja no sirve');
+    assert.equal((await navegador({ gf_cuenta: token }).get('/api/publico/mi-cuenta')).status, 401, 'el token viejo tampoco');
+    const nuevo = navegador();
+    assert.equal((await entrar(nuevo, s, false)).status, 200);
+    assert.equal((await nuevo.get('/api/publico/mi-cuenta')).status, 200, 'ingresando de nuevo, sí');
+  });
+});

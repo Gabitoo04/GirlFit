@@ -65,6 +65,7 @@ class ClienteService {
         await require('./biometriaService').borrarHuellas(existe.id);
         await pool.execute('DELETE FROM patrones_faciales WHERE cliente_id = ?', [existe.id]);
         require('./facial/galeria').invalidar();
+        await require('./miCuentaService').cerrarSesiones(existe.id); // vuelve a ingresar con su DNI y contraseña
         return await clienteRepository.update(existe.id, { ...datos, consentimiento_biometrico: false, estado: 'Activo' });
       }
       throw new AppError('El DNI o el correo ya está registrado en otra clienta.');
@@ -103,6 +104,7 @@ class ClienteService {
     if (!eliminado) throw new AppError('Clienta no encontrada.', 404);
     const membresiasCanceladas = await clienteRepository.cancelarMembresiasActivas(eliminado.id, 'Cancelada al eliminar a la clienta');
     const biometria = await consentimiento.revocar(eliminado.id, 'Clienta eliminada', { usuarioId, ip, interno: true });
+    await require('./miCuentaService').cerrarSesiones(eliminado.id); // su celular sale de Mi cuenta al instante
     galeria.invalidar();
     return { cliente: eliminado, membresiasCanceladas, biometria };
   }
