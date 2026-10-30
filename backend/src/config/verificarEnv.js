@@ -28,7 +28,18 @@ function verificarEnv() {
   const avisos = OPCIONALES
     .filter(o => o.nombres.some(n => !process.env[n]))
     .map(o => `  - Sin ${o.nombres.join(' / ')}: desactivado ${o.funcion}`);
-  return avisos;
+  return avisos.concat(avisosPasarela());
+}
+
+// Pagos en línea: se avisa al arrancar si no cobran o si cobran en modo prueba (sin dinero real)
+function avisosPasarela() {
+  const pasarela = (process.env.PASARELA || '').trim().toLowerCase();
+  if (!pasarela) return ['  - Sin PASARELA: desactivados los pagos en línea de la página web'];
+  if (pasarela === 'simulador') return ['  - PASARELA=simulador: los pagos en línea son de prueba (no cobran dinero real)'];
+  if (pasarela === 'mercadopago' && /^TEST-/.test((process.env.MP_ACCESS_TOKEN || '').trim())) {
+    return ['  - Mercado Pago con credenciales de PRUEBA (TEST-): no cobra dinero real'];
+  }
+  return [];
 }
 
 module.exports = { verificarEnv };

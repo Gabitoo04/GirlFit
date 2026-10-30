@@ -19,8 +19,10 @@ const ADAPTADORES = {
 // real del proveedor. Al completarlos, se pasan a ADAPTADORES.
 const PREPARADAS = { culqi: 'Culqi', izipay: 'Izipay' };
 
+// Sin PASARELA en el .env no se cobra: antes caía al simulador y aceptaba tarjetas de prueba como pagos reales
 function obtenerPasarela() {
-  const nombre = (process.env.PASARELA || 'simulador').toLowerCase();
+  const nombre = (process.env.PASARELA || '').trim().toLowerCase();
+  if (!nombre) throw new AppError('Los pagos en línea no están disponibles por ahora. Acércate a recepción para pagar.', 503);
   if (PREPARADAS[nombre]) throw new AppError(`${PREPARADAS[nombre]} está preparada pero aún no activada: falta su formulario de pago en la web y probarla con la cuenta del gimnasio. Usa PASARELA=mercadopago o simulador.`, 503);
   const crear = ADAPTADORES[nombre];
   if (!crear) throw new Error(`Pasarela "${nombre}" no implementada (PASARELA en el .env)`);

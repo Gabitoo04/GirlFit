@@ -70,6 +70,55 @@ describe('Catálogo público', () => {
   });
 });
 
+describe('Sin PASARELA en el .env (falla cerrado)', () => {
+  // Antes caía al simulador y aceptaba tarjetas de prueba como pagos reales
+  async function sinPasarela(fn) {
+    const antes = process.env.PASARELA;
+    delete process.env.PASARELA;
+    try { await fn(); } finally { process.env.PASARELA = antes; }
+  }
+
+  it('la web no ofrece pagar ni tokeniza', () => sinPasarela(async () => {
+    const c = await web.get('/api/publico/pasarela/config');
+    assert.equal(c.status, 503);
+    assert.match(c.datos.error, /no están disponibles/);
+    const t = await web.post('/api/publico/pasarela/tokenizar', { metodo: 'Tarjeta', numero: '4111111111111111', vencimiento: vencimiento(), cvv: '123' });
+    assert.equal(t.status, 503);
+  }));
+
+  it('una inscripción con token no cobra ni registra nada', async () => {
+    const tk = await token(); // obtenido mientras la pasarela sí estaba configurada
+    const correo = `sinpasarela${Date.now()}@gmail.com`;
+    const verificacion = await verificar(correo);
+    const k = clave(), documento = dniNuevo();
+    await sinPasarela(async () => {
+      const r = await web.post('/api/publico/inscripcion', { documento, nombre: 'Sin Pasarela', telefono: '912345678', correo, verificacion, plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: '1995-05-05', token: tk, clave: k });
+      assert.equal(r.status, 503, JSON.stringify(r.datos));
+    });
+    assert.equal((await transacciones(k)).length, 0, 'no queda ninguna transacción');
+    const [clientas] = await ctx.pool.query('SELECT id FROM clientes WHERE documento = ?', [documento]);
+    assert.equal(clientas.length, 0, 'no se crea la clienta');
+  });
+
+  it('al arrancar avisa si los pagos están desactivados o en modo prueba', () => {
+    const { verificarEnv } = require('../src/config/verificarEnv');
+    const antes = { PASARELA: process.env.PASARELA, MP_ACCESS_TOKEN: process.env.MP_ACCESS_TOKEN };
+    try {
+      delete process.env.PASARELA;
+      assert.ok(verificarEnv().some(a => /Sin PASARELA/.test(a)));
+      process.env.PASARELA = 'simulador';
+      assert.ok(verificarEnv().some(a => /simulador/.test(a)));
+      process.env.PASARELA = 'mercadopago'; process.env.MP_ACCESS_TOKEN = 'TEST-123';
+      assert.ok(verificarEnv().some(a => /credenciales de PRUEBA/.test(a)));
+      process.env.MP_ACCESS_TOKEN = 'APP_USR-123';
+      assert.ok(!verificarEnv().some(a => /PASARELA|PRUEBA/.test(a)), 'credenciales reales: sin aviso');
+    } finally {
+      process.env.PASARELA = antes.PASARELA;
+      if (antes.MP_ACCESS_TOKEN === undefined) delete process.env.MP_ACCESS_TOKEN; else process.env.MP_ACCESS_TOKEN = antes.MP_ACCESS_TOKEN;
+    }
+  });
+});
+
 describe('Inscripción web', () => {
   const datos = () => ({ documento: dniNuevo(), nombre: 'Nueva Web', telefono: '912345678', correo: `nueva${Date.now()}@gmail.com`, plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: '1995-05-05' });
 
