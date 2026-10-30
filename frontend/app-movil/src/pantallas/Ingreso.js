@@ -74,7 +74,7 @@ export default function Ingreso({ alIngresar }) {
     <>
       <Text style={estilos.etiqueta}>DNI o correo</Text>
       <TextInput style={estilos.campo} placeholderTextColor={GRIS_EJEMPLO} value={usuario} onChangeText={setUsuario} autoCapitalize="none" autoCorrect={false}
-        keyboardType="email-address" placeholder="76209532 o tu@correo.com" textContentType="username" />
+        keyboardType="email-address" placeholder="12345678 o tu@correo.com" textContentType="username" />
     </>
   );
 
