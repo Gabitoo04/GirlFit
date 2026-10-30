@@ -7,6 +7,7 @@
 // - Renovación: la socia se identifica con DNI + celular o correo registrados (no se revelan datos ajenos).
 // - Tienda: el pedido queda "Por recoger" en recepción.
 const { pool } = require('../config/db');
+const { Op } = require('sequelize');
 const { Cliente, Membresia } = require('../models');
 const { AppError } = require('../utils/errores');
 const validar = require('../utils/validar');
@@ -93,6 +94,7 @@ const notificaciones = require('./notificacionesService');
 // (pagosPendientesService). Por eso reciben solo datos guardables en la BD, nunca objetos de la petición.
 const REGISTRAR = {
   async inscripcion({ datos, fecha_nacimiento, plan_nombre, ip }, metodo) {
+    await rechazarEliminada(datos.documento, datos.correo); // si falla tras cobrar, el pago se reembolsa solo
     const res = await inscripcionService.procesarInscripcionCompleta(
       { ...datos, fecha_nacimiento, membresia_tipo: plan_nombre, metodo_pago: metodo }, null, { canal: 'En línea', ip });
     await verificacion.marcarCliente(res.cliente.id, datos.correo);
@@ -105,6 +107,7 @@ const REGISTRAR = {
     return r;
   },
   async pedido({ cliente_id, datos_nueva, carrito, correo }, metodo) {
+    if (!cliente_id) await rechazarEliminada(datos_nueva.documento, datos_nueva.correo); // tras cobrar: se reembolsa solo
     const id = cliente_id || (await require('./clienteService').crearCliente(datos_nueva, null)).id;
     const v = await ventaService.procesarVenta(id, carrito, metodo, null, null, { canal: 'En línea', entrega: 'Por recoger' });
     await verificacion.marcarCliente(id, correo);
@@ -126,6 +129,16 @@ const COTIZAR = {
   renovacion: async (d) => precioVigente(await planActivo(d.plan_id)),
   pedido: (d) => require('../repositories/ventaRepository').calcularTotal(d.carrito)
 };
+
+// DNI de una clienta eliminada: la web no la reactiva (quien llena el formulario podría no ser ella y vería su
+// historial de pagos, asistencias y rutina en Mi cuenta). En recepción se confirma con su DNI y se reactiva.
+// Se revisa por DNI y por correo (la inscripción y el registro de la tienda reutilizan a la eliminada por cualquiera).
+async function rechazarEliminada(documento, correo) {
+  const criterios = [documento && { documento }, correo && { correo }].filter(Boolean);
+  if (!criterios.length) return;
+  const eliminada = await Cliente.findOne({ where: { [Op.or]: criterios, estado: 'Eliminado' } });
+  if (eliminada) throw new AppError('Tus datos tienen un registro anterior en el gimnasio. Acércate a recepción con tu DNI para reactivarlo.', 409);
+}
 
 // ---------- Inscripción web (clienta nueva) ----------
 // Reenvío del mismo intento: si ya se pagó se devuelve el resultado sin validar ni cobrar de nuevo;
@@ -150,6 +163,7 @@ async function inscribir(data, ip) {
   // Recién con el correo verificado se dice si el DNI ya es socia: antes, cualquiera podía averiguarlo probando DNIs
   const activa = await Cliente.findOne({ where: { documento: datos.documento, estado: 'Activo' } });
   if (activa) throw new AppError('Ese DNI ya está registrado como socia. Usa la opción "Ya soy socia, renovar".');
+  await rechazarEliminada(datos.documento, datos.correo);
 
   const compra = { datos, fecha_nacimiento: fecha, plan_id: plan.id, plan_nombre: plan.nombre, ip };
   const r = await cobrarYRegistrar(
@@ -183,6 +197,7 @@ async function clienteParaCompra(data) {
   if (existente && existente.estado !== 'Eliminado') return identificarSocia({ documento: dni, telefono: data.telefono, correo: data.correo });
   const datos = validar.datosClienta(data);
   if (!datos.telefono) throw new AppError('El celular es obligatorio (te avisamos cuando tu pedido esté listo).');
+  await rechazarEliminada(datos.documento, datos.correo);
   return null; // se crea al registrar la venta (dentro del cobro), para no dejar registros si el pago falla
 }
 

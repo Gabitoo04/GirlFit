@@ -80,3 +80,63 @@ describe('Topes de códigos por correo', () => {
     assert.equal(n, 1);
   });
 });
+
+describe('Clienta eliminada: la web no la reactiva (sí la recepción)', () => {
+  const vencimiento = () => `12/${String((new Date().getFullYear() + 3) % 100).padStart(2, '0')}`;
+  async function token() {
+    const r = await web.post('/api/publico/pasarela/tokenizar', { metodo: 'Tarjeta', numero: '4111111111111111', vencimiento: vencimiento(), cvv: '123' });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    return r.datos.token;
+  }
+  async function verificar(correo) {
+    assert.equal((await web.post('/api/publico/correo/codigo', { correo })).status, 200);
+    const v = await web.post('/api/publico/correo/verificar', { correo, codigo: '123456' });
+    assert.equal(v.status, 200, JSON.stringify(v.datos));
+    return v.datos.verificacion;
+  }
+  // Clienta con historial que luego se eliminó
+  async function eliminada() {
+    const c = await ctx.crearClienta({ conMembresia: true });
+    const correo = correoNuevo();
+    await ctx.pool.query("UPDATE clientes SET correo = ?, estado = 'Eliminado' WHERE id = ?", [correo, c.id]);
+    const [[f]] = await ctx.pool.query('SELECT documento FROM clientes WHERE id = ?', [c.id]);
+    return { id: c.id, documento: f.documento, correo };
+  }
+  const estado = async (id) => (await ctx.pool.query('SELECT estado FROM clientes WHERE id = ?', [id]))[0][0].estado;
+  const transacciones = async (k) => (await ctx.pool.query('SELECT id FROM transacciones_pasarela WHERE clave_idempotencia = ?', [k]))[0].length;
+
+  it('inscripción web con su DNI: la manda a recepción, sin cobrar ni reactivarla', async () => {
+    const e = await eliminada();
+    const correo = correoNuevo(), k = crypto.randomUUID();
+    const r = await web.post('/api/publico/inscripcion', { documento: e.documento, nombre: 'Otra Persona', telefono: '912345678', correo, verificacion: await verificar(correo), plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: '1995-05-05', token: await token(), clave: k });
+    assert.equal(r.status, 409, JSON.stringify(r.datos));
+    assert.match(r.datos.error, /recepción/);
+    assert.equal(await transacciones(k), 0, 'no se cobró');
+    assert.equal(await estado(e.id), 'Eliminado');
+  });
+
+  it('inscripción web con su correo y otro DNI: tampoco', async () => {
+    const e = await eliminada();
+    const r = await web.post('/api/publico/inscripcion', { documento: dniNuevo(), nombre: 'Otra Persona', telefono: '912345678', correo: e.correo, verificacion: await verificar(e.correo), plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: '1995-05-05', token: await token(), clave: crypto.randomUUID() });
+    assert.equal(r.status, 409, JSON.stringify(r.datos));
+    assert.equal(await estado(e.id), 'Eliminado');
+  });
+
+  it('compra en la tienda web con su DNI: tampoco', async (t) => {
+    if (!producto) return t.skip('sin productos con stock');
+    const e = await eliminada();
+    const correo = correoNuevo(), k = crypto.randomUUID();
+    const r = await web.post('/api/publico/pedido', { documento: e.documento, nombre: 'Otra Persona', telefono: '934567890', correo, verificacion: await verificar(correo), carrito: [{ id: producto.id, cantidad: 1 }], token: await token(), clave: k });
+    assert.equal(r.status, 409, JSON.stringify(r.datos));
+    assert.equal(await transacciones(k), 0, 'no se cobró');
+    assert.equal(await estado(e.id), 'Eliminado');
+  });
+
+  it('en recepción sí se reactiva (el personal ve su DNI)', async () => {
+    const e = await eliminada();
+    const admin = await ctx.cliente().login('admin');
+    const r = await admin.post('/api/clientes', { documento: e.documento, nombres: 'Vuelve', apellidos: 'Al Gimnasio', telefono: '956789012' });
+    assert.ok(r.status < 300, JSON.stringify(r.datos));
+    assert.equal(await estado(e.id), 'Activo');
+  });
+});
