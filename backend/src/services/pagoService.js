@@ -7,6 +7,7 @@ const { METODOS_PAGO } = require("../utils/constantes");
 
 const ESTADOS_EDITABLES = ['Pagado', 'Pendiente']; // 'Cancelado' solo mediante anular()
 
+const validar = require("../utils/validar");
 // Hasta 2 decimales, sin "1e3" ni negativos (utils/validar.js)
 const validarMonto = (monto) => require("../utils/validar").monto(monto, { campo: 'El monto', max: 100000 });
 
@@ -25,7 +26,8 @@ class PagoService {
   async create(data, usuarioId = null) {
     const datos = soloCampos(data, ['cliente_id', 'concepto', 'monto', 'metodo_pago', 'estado', 'comprobante']);
     if (!datos.cliente_id) throw new AppError('Selecciona la clienta del pago.');
-    if (!datos.concepto || !String(datos.concepto).trim()) throw new AppError('El concepto es obligatorio.');
+    datos.cliente_id = validar.entero(datos.cliente_id, { campo: 'La clienta', min: 1 });
+    datos.concepto = validar.textoLibre(datos.concepto, { campo: 'El concepto', obligatorio: true, max: 200 });
     if (!METODOS_PAGO.includes(datos.metodo_pago)) throw new AppError('Método de pago inválido.');
     datos.estado = datos.estado || 'Pagado';
     if (!ESTADOS_EDITABLES.includes(datos.estado)) throw new AppError('Estado inválido para un pago nuevo.');

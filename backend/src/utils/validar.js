@@ -9,7 +9,7 @@ const { AppError } = require('./errores');
 const texto = (v) => (v === undefined || v === null ? '' : String(v)).trim().replace(/\s+/g, ' ');
 
 const NOMBRE = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]*$/;
-const CORREO = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+const CORREO = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/; // solo letras, números y . _ % + - antes de la @
 // Un nombre real tiene alguna vocal y no repite la misma letra 3 veces seguidas ("Bcd", "Aaa", "Ggg" no pasan)
 const pareceNombre = (n) => /[aeiouáéíóúü]/i.test(n) && !/(\p{L})\1\1/iu.test(n.replace(/[\s'.\-]/g, ''));
 
@@ -26,6 +26,7 @@ function dni(v, { campo = 'El DNI', obligatorio = true } = {}) {
   const d = texto(v).replace(/\s/g, '');
   if (!d) { if (obligatorio) throw new AppError(`${campo} es obligatorio.`); return null; }
   if (!/^\d{8}$/.test(d)) throw new AppError(`${campo} debe tener exactamente 8 dígitos.`);
+  if (/^(\d)\1{7}$/.test(d)) throw new AppError(`${campo} no es válido.`); // 00000000, 11111111...
   return d;
 }
 

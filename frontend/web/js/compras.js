@@ -19,12 +19,12 @@
 
   // Mismas reglas que el sistema (el servidor vuelve a validar)
   const REGLAS = {
-    dni: [/^\d{8}$/, 'El DNI debe tener 8 dígitos.'],
+    dni: [/^(?!(\d)\1{7}$)\d{8}$/, 'El DNI debe tener 8 dígitos y ser real.'],
     nombre: [/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{2,149}$/, 'Escribe tu nombre completo (solo letras).'],
     nombres: [/^(?=.*[aeiouáéíóúü])(?!.*(\p{L})\1\1)[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{2,74}$/iu, 'Escribe tus nombres como figuran en tu DNI (mínimo 3 letras).'],
     apellidos: [/^(?=.*[aeiouáéíóúü])(?!.*(\p{L})\1\1)[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{2,74}$/iu, 'Escribe tus apellidos como figuran en tu DNI (mínimo 3 letras).'],
     celular: [/^9\d{8}$/, 'El celular debe tener 9 dígitos y empezar con 9.'],
-    correo: [/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/, 'Correo no válido (ejemplo: nombre@gmail.com).']
+    correo: [/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/, 'Correo no válido (ejemplo: nombre@gmail.com).']
   };
   function revisar(valores) {
     for (const [campo, valor] of Object.entries(valores)) {
