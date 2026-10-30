@@ -163,6 +163,28 @@ async function correoCambiado(cambio, documento, correoNuevo) {
   }
 }
 
+// Los nombres (y la fecha de nacimiento, si RENIEC la da) deben ser los del DNI: en recepción se ve el DNI físico,
+// en la web no. Se compara el primer nombre escrito con los nombres oficiales y el primer apellido con el paterno
+// (sin importar tildes ni mayúsculas; no hace falta escribir el segundo nombre). Nunca se muestra el nombre oficial.
+// Si RENIEC no responde (sin cuota o caído) no se bloquea la venta: el nombre lo revisa recepción.
+const palabras = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(Boolean);
+async function coincideConDni(datos, fechaNacimiento = null) {
+  let oficial;
+  try { oficial = await require('./consultaDniService').consultar(datos.documento); }
+  catch (e) {
+    if (e.status === 404) throw new AppError('Ese DNI no figura en RENIEC. Revisa el número.');
+    return; // sin servicio de consulta: no se puede comprobar
+  }
+  const [primerNombre] = palabras(datos.nombres || datos.nombre);
+  const [primerApellido] = palabras(datos.apellidos || '');
+  const nombresOk = primerNombre && palabras(oficial.nombres).includes(primerNombre);
+  const apellidoOk = primerApellido && primerApellido === palabras(oficial.apellido_paterno)[0];
+  if (!nombresOk || !apellidoOk) throw new AppError('Tus nombres no coinciden con tu DNI. Escríbelos tal como figuran en tu DNI.');
+  if (fechaNacimiento && oficial.fecha_nacimiento && oficial.fecha_nacimiento !== fechaNacimiento) {
+    throw new AppError('Tu fecha de nacimiento no coincide con tu DNI.');
+  }
+}
+
 // ---------- Inscripción web (clienta nueva) ----------
 // Reenvío del mismo intento: si ya se pagó se devuelve el resultado sin validar ni cobrar de nuevo;
 // si quedó en revisión se repite el aviso.
@@ -183,6 +205,7 @@ async function inscribir(data, ip) {
   const { fecha, edad } = require('./consentimientoService').validarNacimiento(data.fecha_nacimiento);
   if (edad < require('./consentimientoService').MAYORIA_EDAD) throw new AppError('Las menores de edad se inscriben en la sede, junto a su madre, padre o tutor.');
   await verificacion.exigirToken(datos.correo, data.verificacion);
+  await coincideConDni(datos, fecha);
   // Recién con el correo verificado se dice si el DNI ya es socia: antes, cualquiera podía averiguarlo probando DNIs
   const activa = await Cliente.findOne({ where: { documento: datos.documento, estado: 'Activo' } });
   if (activa) throw new AppError('Ese DNI ya está registrado como socia. Usa la opción "Ya soy socia, renovar".');
@@ -220,6 +243,7 @@ async function clienteParaCompra(data) {
   if (existente && existente.estado !== 'Eliminado') return identificarSocia({ documento: dni, telefono: data.telefono, correo: data.correo });
   const datos = validar.datosClienta(data);
   if (!datos.telefono) throw new AppError('El celular es obligatorio (te avisamos cuando tu pedido esté listo).');
+  await coincideConDni(datos);
   await revisarEliminada(datos.documento, datos.correo, datos.telefono);
   return null; // se crea al registrar la venta (dentro del cobro), para no dejar registros si el pago falla
 }

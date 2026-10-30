@@ -14,6 +14,8 @@ process.env.WEB_LIMITE_FALLOS = '1000';
 process.env.WEB_LIMITE_RECLAMOS = '1000';
 process.env.WEB_LIMITE_CORREOS_HORA = '100000'; // topes de códigos por correo: tienen su propia prueba
 process.env.WEB_LIMITE_CORREOS_IP = '100000';
+// Las pruebas nunca consultan RENIEC de verdad (consultaDni.test.js y privacidadWeb.test.js simulan al proveedor)
+for (const k of ['FACTILIZA_TOKEN', 'APISPERU_TOKEN', 'DECOLECTA_TOKEN']) process.env[k] = '';
 process.env.CORREO_SIMULADO = '1'; // los correos no salen: quedan en emailService.enviados
 process.env.VERIFICACION_CODIGO_FIJO = '123456';
 process.env.LOG_DIR = require('os').tmpdir() + '/girlfit-pruebas-logs'; // los errores de las pruebas no ensucian logs/

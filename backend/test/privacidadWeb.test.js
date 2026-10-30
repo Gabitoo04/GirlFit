@@ -192,3 +192,62 @@ describe('Clienta dada de baja que vuelve por la web', () => {
     assert.equal(await estado(e.id), 'Activo');
   });
 });
+
+describe('Nombres que no son los del DNI (se comparan con RENIEC)', () => {
+  const originalFetch = global.fetch;
+  const vencimiento = () => `12/${String((new Date().getFullYear() + 3) % 100).padStart(2, '0')}`;
+  let respuesta = null;
+  before(() => {
+    process.env.FACTILIZA_TOKEN = 'prueba';
+    // Proveedor de RENIEC simulado: el resto de peticiones (al servidor de pruebas) siguen igual
+    global.fetch = async (url, op) => {
+      if (!String(url).includes('factiliza')) return originalFetch(url, op);
+      return new Response(JSON.stringify(respuesta.body), { status: respuesta.status, headers: { 'content-type': 'application/json' } });
+    };
+  });
+  after(() => { global.fetch = originalFetch; process.env.FACTILIZA_TOKEN = ''; });
+  const oficial = (nombres, paterno, materno, fecha = '1995-05-05') =>
+    ({ status: 200, body: { success: true, data: { numero: 'x', nombres, apellido_paterno: paterno, apellido_materno: materno, fecha_nacimiento: fecha } } });
+  async function inscribir(d) {
+    const correo = correoNuevo();
+    assert.equal((await web.post('/api/publico/correo/codigo', { correo })).status, 200);
+    const verificacion = (await web.post('/api/publico/correo/verificar', { correo, codigo: '123456' })).datos.verificacion;
+    const t = (await web.post('/api/publico/pasarela/tokenizar', { metodo: 'Tarjeta', numero: '4111111111111111', vencimiento: vencimiento(), cvv: '123' })).datos.token;
+    return web.post('/api/publico/inscripcion', { telefono: '912345678', correo, verificacion, plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: '1995-05-05', token: t, clave: crypto.randomUUID(), ...d });
+  }
+
+  it('nombres inventados para un DNI real: se rechaza sin decir el nombre verdadero', async () => {
+    respuesta = oficial('MARÍA JOSÉ', 'QUISPE', 'HUAMÁN');
+    const r = await inscribir({ documento: dniNuevo(), nombres: 'Lucía', apellidos: 'Ramos Pérez' });
+    assert.equal(r.status, 400, JSON.stringify(r.datos));
+    assert.match(r.datos.error, /no coinciden con tu DNI/);
+    assert.doesNotMatch(JSON.stringify(r.datos), /QUISPE|MAR[IÍ]A/i, 'no revela el nombre oficial');
+  });
+
+  it('los nombres del DNI pasan aunque cambien tildes, mayúsculas o falte el segundo nombre', async () => {
+    respuesta = oficial('MARÍA JOSÉ', 'QUISPE', 'HUAMÁN');
+    const documento = dniNuevo();
+    const r = await inscribir({ documento, nombres: 'maria', apellidos: 'Quispe' });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    const [[c]] = await ctx.pool.query('SELECT nombre, nombre_verificado FROM clientes WHERE documento = ?', [documento]);
+    assert.equal(c.nombre_verificado, 1, 'se guarda el nombre oficial');
+    assert.match(c.nombre, /QUISPE/i);
+  });
+
+  it('fecha de nacimiento distinta a la del DNI, o DNI que no existe: se rechaza', async () => {
+    respuesta = oficial('MARÍA JOSÉ', 'QUISPE', 'HUAMÁN', '1990-01-01');
+    const r = await inscribir({ documento: dniNuevo(), nombres: 'María José', apellidos: 'Quispe Huamán' });
+    assert.equal(r.status, 400);
+    assert.match(r.datos.error, /fecha de nacimiento/);
+    respuesta = { status: 404, body: { success: false } };
+    const r2 = await inscribir({ documento: dniNuevo(), nombres: 'María José', apellidos: 'Quispe Huamán' });
+    assert.equal(r2.status, 400);
+    assert.match(r2.datos.error, /no figura en RENIEC/);
+  });
+
+  it('si RENIEC no responde, no se bloquea la inscripción', async () => {
+    respuesta = { status: 500, body: {} };
+    const r = await inscribir({ documento: dniNuevo(), nombres: 'Lucía', apellidos: 'Ramos Pérez' });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+  });
+});
