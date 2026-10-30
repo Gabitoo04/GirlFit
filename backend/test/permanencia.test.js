@@ -82,7 +82,8 @@ describe('Alerta de permanencia', () => {
     assert.equal(correosA(c.correo).length, 1);
   });
 
-  it('antes del límite, solo se ignora (ni correo ni aviso)', async () => {
+  it('antes del límite, solo se ignora (ni correo ni aviso)', async (t) => {
+    if (await cercaMedianoche(40)) return t.skip('muy cerca de la medianoche: el ingreso de prueba caería en el día anterior');
     const c = await clientaDentro(40);
     const r = await asistencia().registrarIngreso(c.id, 'Facial');
     assert.equal(r.estado, 'Duplicado');
