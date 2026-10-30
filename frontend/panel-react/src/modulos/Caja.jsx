@@ -130,7 +130,7 @@ export default function Caja({ sesion, ir }) {
     } catch (e) { error('No se pudo registrar', e.message); }
   }
   async function anularSalida(e) {
-    const motivo = await pedirMotivo({ titulo: 'Anular salida de efectivo', texto: `${soles(e.monto)} · ${e.categoria}: ${e.motivo}. No se borra: queda anulada en Auditoría.`, boton: 'Anular', minimo: 4 });
+    const motivo = await pedirMotivo({ titulo: 'Anular salida de efectivo', texto: `${soles(e.monto)} · ${e.categoria}: ${e.motivo}`, boton: 'Anular', minimo: 4 });
     if (!motivo) return;
     try {
       await api(`/api/caja/egresos/${e.id}/anular`, { metodo: 'POST', cuerpo: { motivo } });

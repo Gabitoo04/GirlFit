@@ -2,6 +2,7 @@
 // GIRL FIT - Clientas (alta, edición, baja y verificación del correo)
 // =============================================
 const clienteRepository = require('../repositories/clienteRepository');
+const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
 const { datosClienta } = require('../utils/validar');
 const { leerPaginacion, respuesta } = require('../utils/paginacion');
@@ -59,7 +60,13 @@ class ClienteService {
     const existe = await clienteRepository.findByDocumentoOrCorreo(datos.documento, datos.correo);
     if (existe) {
       // Una clienta eliminada que vuelve: se reutiliza su registro
-      if (existe.estado === 'Eliminado') return await clienteRepository.update(existe.id, { ...datos, estado: 'Activo' });
+      if (existe.estado === 'Eliminado') {
+        // Vuelve: su biometría anterior no se hereda (rostro y huella se registran de nuevo con autorización)
+        await require('./biometriaService').borrarHuellas(existe.id);
+        await pool.execute('DELETE FROM patrones_faciales WHERE cliente_id = ?', [existe.id]);
+        require('./facial/galeria').invalidar();
+        return await clienteRepository.update(existe.id, { ...datos, consentimiento_biometrico: false, estado: 'Activo' });
+      }
       throw new AppError('El DNI o el correo ya está registrado en otra clienta.');
     }
     return await clienteRepository.create({ ...datos, estado: 'Activo' });

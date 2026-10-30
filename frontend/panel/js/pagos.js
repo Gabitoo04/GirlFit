@@ -70,7 +70,7 @@ function pintarPagos(data) {
             <button class="btn btn-sm btn-outline-info" title="Imprimir Nota de Venta" data-on-click="imprimirComprobante" data-args="${accionArgs(p.id)}"><i class="fas fa-file-invoice"></i></button>
             ${anulado ? '' : `
             <button class="btn btn-sm btn-outline-primary" title="Editar" data-on-click="editarPago" data-args="${accionArgs(p.id)}"><i class="fas fa-edit"></i></button>
-            <button class="btn btn-sm btn-outline-danger" title="Anular (no se borra: queda en el historial)" data-on-click="anularPago" data-args="${accionArgs(p.id)}"><i class="fas fa-ban"></i></button>`}
+            <button class="btn btn-sm btn-outline-danger" title="Anular" data-on-click="anularPago" data-args="${accionArgs(p.id)}"><i class="fas fa-ban"></i></button>`}
           </td>
       </tr>`;
     }).join('');

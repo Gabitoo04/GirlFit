@@ -299,7 +299,7 @@ export default function Rutinas({ sesion, ir }) {
 
   async function eliminar(id) {
     const r = await Swal.fire({
-      title: '¿Eliminar esta rutina?', text: 'Dejará de verse en la lista. No se borra: queda en el historial.', icon: 'warning', showCancelButton: true,
+      title: '¿Eliminar esta rutina?', text: 'Dejará de verse en la lista.', icon: 'warning', showCancelButton: true,
       confirmButtonColor: '#d33', cancelButtonColor: '#6c757d', confirmButtonText: 'Sí, eliminar', cancelButtonText: 'Cancelar'
     });
     if (!r.isConfirmed) return;

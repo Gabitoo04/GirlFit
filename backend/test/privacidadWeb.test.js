@@ -81,7 +81,7 @@ describe('Topes de códigos por correo', () => {
   });
 });
 
-describe('Clienta eliminada: la web no la reactiva (sí la recepción)', () => {
+describe('Clienta dada de baja que vuelve por la web', () => {
   const vencimiento = () => `12/${String((new Date().getFullYear() + 3) % 100).padStart(2, '0')}`;
   async function token() {
     const r = await web.post('/api/publico/pasarela/tokenizar', { metodo: 'Tarjeta', numero: '4111111111111111', vencimiento: vencimiento(), cvv: '123' });
@@ -105,7 +105,7 @@ describe('Clienta eliminada: la web no la reactiva (sí la recepción)', () => {
   const estado = async (id) => (await ctx.pool.query('SELECT estado FROM clientes WHERE id = ?', [id]))[0][0].estado;
   const transacciones = async (k) => (await ctx.pool.query('SELECT id FROM transacciones_pasarela WHERE clave_idempotencia = ?', [k]))[0].length;
 
-  it('inscripción web con su DNI: la manda a recepción, sin cobrar ni reactivarla', async () => {
+  it('con su DNI pero OTRO correo: la manda a recepción, sin cobrar ni reactivarla', async () => {
     const e = await eliminada();
     const correo = correoNuevo(), k = crypto.randomUUID();
     const r = await web.post('/api/publico/inscripcion', { documento: e.documento, nombre: 'Otra Persona', telefono: '912345678', correo, verificacion: await verificar(correo), plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: '1995-05-05', token: await token(), clave: k });
@@ -122,7 +122,7 @@ describe('Clienta eliminada: la web no la reactiva (sí la recepción)', () => {
     assert.equal(await estado(e.id), 'Eliminado');
   });
 
-  it('compra en la tienda web con su DNI: tampoco', async (t) => {
+  it('compra en la tienda con su DNI y otro correo: tampoco', async (t) => {
     if (!producto) return t.skip('sin productos con stock');
     const e = await eliminada();
     const correo = correoNuevo(), k = crypto.randomUUID();
@@ -130,6 +130,27 @@ describe('Clienta eliminada: la web no la reactiva (sí la recepción)', () => {
     assert.equal(r.status, 409, JSON.stringify(r.datos));
     assert.equal(await transacciones(k), 0, 'no se cobró');
     assert.equal(await estado(e.id), 'Eliminado');
+  });
+
+  it('con su MISMO DNI y su MISMO correo (verificado): se reactiva sola, sin su biometría anterior', async () => {
+    const e = await eliminada();
+    await ctx.pool.query("INSERT INTO patrones_faciales (cliente_id, modelo, origen, descriptor_json) VALUES (?, 'arcface_mbf', 'registro', '[0.1]')", [e.id]);
+    await ctx.pool.query('UPDATE clientes SET consentimiento_biometrico = 1 WHERE id = ?', [e.id]);
+    const r = await web.post('/api/publico/inscripcion', { documento: e.documento, nombre: 'Vuelve Sola', telefono: '912345678', correo: e.correo, verificacion: await verificar(e.correo), plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: '1995-05-05', token: await token(), clave: crypto.randomUUID() });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    const [[c]] = await ctx.pool.query('SELECT estado, consentimiento_biometrico FROM clientes WHERE id = ?', [e.id]);
+    assert.equal(c.estado, 'Activo', 'es el mismo registro, reactivado');
+    assert.equal(c.consentimiento_biometrico, 0, 'la autorización se vuelve a pedir en recepción');
+    const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) AS n FROM patrones_faciales WHERE cliente_id = ?', [e.id]);
+    assert.equal(n, 0, 'su rostro anterior no vuelve');
+  });
+
+  it('en la tienda, con su mismo DNI y correo, también vuelve sola', async (t) => {
+    if (!producto) return t.skip('sin productos con stock');
+    const e = await eliminada();
+    const r = await web.post('/api/publico/pedido', { documento: e.documento, nombre: 'Vuelve Comprando', telefono: '934567890', correo: e.correo, verificacion: await verificar(e.correo), carrito: [{ id: producto.id, cantidad: 1 }], token: await token(), clave: crypto.randomUUID() });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.equal(await estado(e.id), 'Activo');
   });
 
   it('en recepción sí se reactiva (el personal ve su DNI)', async () => {

@@ -119,7 +119,7 @@ export default function Membresias({ sesion, ir }) {
   async function anularMembresia(m) {
     const ok = await confirmar({
       titulo: 'Anular membresía', peligro: true, boton: 'Sí, anular',
-      html: `La membresía <b>${escaparHTML(m.tipo)}</b> de <b>${escaparHTML(nombreDe(m))}</b> quedará cancelada y ya no podrá ingresar con ella.<br><small class="text-muted">No se borra: queda en el historial.</small>`
+      html: `La membresía <b>${escaparHTML(m.tipo)}</b> de <b>${escaparHTML(nombreDe(m))}</b> quedará cancelada y ya no podrá ingresar con ella.`
     });
     if (!ok) return;
     try {

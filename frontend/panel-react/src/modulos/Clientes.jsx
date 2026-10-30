@@ -129,7 +129,7 @@ export default function Clientes({ sesion, ir, ruta }) {
     if (!ok) return;
     try {
       await api(`/api/clientes/${c.id}`, { metodo: 'DELETE' });
-      toast('Clienta eliminada (queda oculta)', 'success');
+      toast('Clienta eliminada', 'success');
       recargar();
     } catch (e) {
       Swal.fire('Atención', e.estado ? errorDelServidor(e, e.message) : 'Error de conexión', 'error');

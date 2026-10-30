@@ -47,7 +47,7 @@ function manejadorErrores(err, req, res, next) {
     return res.status(400).json({ error: 'El registro relacionado (cliente, producto, membresía...) no existe.' });
   }
   if (codigo === 'ER_ROW_IS_REFERENCED_2') {
-    return res.status(409).json({ error: 'No se puede eliminar: tiene pagos, ventas o asistencias asociadas. Márcalo como eliminado o inactivo.' });
+    return res.status(409).json({ error: 'No se puede eliminar porque tiene pagos, ventas o asistencias. Puedes desactivarlo.' });
   }
   if (err.name === 'SequelizeValidationError' || codigo === 'WARN_DATA_TRUNCATED' || (err.name === 'SequelizeDatabaseError' && /Data truncated|Incorrect/.test(err.message))) {
     return res.status(400).json({ error: 'Datos inválidos.' });

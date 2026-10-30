@@ -248,7 +248,7 @@ export default function Pagos({ sesion, ir, ruta }) {
 
   return (
     <Pagina titulo="Registro de Pagos" icono="fa-money-bill-wave" sesion={sesion} ir={ir} acciones={acciones}
-      ayuda="Aquí cobras y ves los pagos de las clientas. Un pago equivocado no se borra: se anula y queda en el historial.">
+      ayuda="Aquí cobras y ves los pagos de las clientas. Un pago equivocado se anula indicando el motivo.">
       <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
         <Buscador id="buscador-pagos" placeholder="Buscar por clienta, concepto o nota de venta" valor={lista.q} alCambiar={lista.buscar} />
         <FiltrosRapidos opciones={opcionesFiltro} valor={filtro} alCambiar={setFiltro} />
@@ -308,7 +308,7 @@ export default function Pagos({ sesion, ir, ruta }) {
                               acciones={[{ texto: 'Imprimir', icono: 'fa-print', titulo: 'Imprimir Nota de Venta', onClick: () => imprimirComprobante(p) }]}
                               menu={[
                                 { texto: 'Editar', icono: 'fa-edit', onClick: () => abrirEditar(p), oculto: anulado },
-                                { texto: 'Anular (no se borra: queda en el historial)', icono: 'fa-ban', peligro: true, onClick: () => anularPago(p), oculto: anulado }
+                                { texto: 'Anular', icono: 'fa-ban', peligro: true, onClick: () => anularPago(p), oculto: anulado }
                               ]} />
                           </td>
                         )}
