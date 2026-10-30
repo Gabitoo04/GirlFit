@@ -76,7 +76,7 @@ export default function Entrenadoras({ sesion, ir }) {
   }
 
   async function eliminar(e) {
-    const si = await confirmar({ titulo: 'Eliminar entrenadora', html: `¿Eliminar a <b>${escaparHTML(e.nombre)}</b>? Dejará de verse en la web. No se borra: queda oculta.`, boton: 'Eliminar', peligro: true });
+    const si = await confirmar({ titulo: 'Eliminar entrenadora', html: `¿Eliminar a <b>${escaparHTML(e.nombre)}</b>? Dejará de verse en la web.`, boton: 'Eliminar', peligro: true });
     if (!si) return;
     try {
       await api(`/api/entrenadoras/${e.id}`, { metodo: 'DELETE' });

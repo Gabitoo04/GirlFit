@@ -17,6 +17,7 @@ import { api } from '../nucleo/api';
 import { Swal, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { cargarEscaneo } from '../nucleo/escaneoFacial';
+import { registrarHuella, mensajeErrorHuella } from '../nucleo/huella';
 import { SOLO } from '../nucleo/validar';
 import { edadDesde, unirNombre } from '../nucleo/util';
 
@@ -358,23 +359,20 @@ export default function Inscripcion({ sesion, ir }) {
     }
   }
 
-  // ====== HUELLA (simulación coherente hasta tener lector real) ======
+  // ====== HUELLA (lector del equipo: Windows Hello u otro compatible) ======
+  // Se lee antes de guardar: el servidor la deja en la sesión y la asocia a la clienta del mismo DNI al inscribir
   async function iniciarRegistroHuella() {
     const problema = validarConsentimientoLocal();
     if (problema) return Swal.fire('Falta la autorización', problema, 'warning');
-    const res = await Swal.fire({
-      title: 'Registrar Huella', text: '¿El cliente ha colocado el dedo en el sensor biométrico?', icon: 'info',
-      showCancelButton: true, confirmButtonText: 'Sí, capturar huella', cancelButtonText: 'Cancelar'
-    });
-    if (res.isConfirmed) {
-      Swal.fire({ title: 'Leyendo huella...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
-      setTimeout(() => {
-        huella.current = true;
-        Swal.fire('Huella Capturada', 'Se asociará al guardar la inscripción.', 'success');
-      }, 2000);
-    } else {
+    if (!f.documento.trim()) return Swal.fire('Falta el DNI', 'Escribe primero el DNI de la clienta.', 'warning');
+    Swal.fire({ title: 'Registrar huella', text: 'Pide a la clienta que apoye el dedo en el lector.', icon: 'info', showConfirmButton: false, allowOutsideClick: false });
+    try {
+      await registrarHuella('/api/inscripcion/huella', { documento: f.documento.trim(), nombre });
+      huella.current = true;
+      Swal.fire('Huella registrada', 'Se asociará a la clienta al guardar la inscripción.', 'success');
+    } catch (e) {
       huella.current = false;
-      Swal.fire('Cancelado', 'No se capturó ninguna huella.', 'warning');
+      Swal.fire('No se registró la huella', mensajeErrorHuella(e), 'warning');
     }
     return undefined;
   }
@@ -395,7 +393,6 @@ export default function Inscripcion({ sesion, ir }) {
       monto_pago: f.monto_pago,
       metodo_pago: f.metodo_pago,
       patrones_faciales: descriptores.current, // array de vectores
-      huella_capturada: huella.current, // booleano
       fecha_nacimiento: f.fecha_nacimiento,
       acepta: f.consentimiento,
       acepta_terminos: !codigo && f.acepta_terminos,
@@ -644,7 +641,8 @@ export default function Inscripcion({ sesion, ir }) {
 
         {/* Zona Pantalla Dividida (Facial): siempre montada (oculta) para que la cámara tenga dónde dibujar */}
         <div className={`col-md-5${dividida ? '' : ' d-none'}`} id="zona-biometria">
-          <div className="card shadow-sm border-0 h-100">
+          {/* Fija a la vista al bajar: el botón "Registrar Rostro" está al final del formulario y la cámara quedaba arriba, fuera de la pantalla */}
+          <div className="card shadow-sm border-0" style={{ position: 'sticky', top: '1rem' }}>
             <div className="card-header bg-dark text-white fw-bold d-flex justify-content-between align-items-center">
               <span><i className="fas fa-camera"></i> Registro Facial</span>
               <button type="button" className="btn btn-sm btn-danger" onClick={cerrarRegistroFacialSplit} aria-label="Cerrar registro facial"><i className="fas fa-times"></i></button>

@@ -4,6 +4,9 @@ const inscripcionController = require('../../controllers/panel/inscripcionContro
 
 // Permiso: opción "inscripcion" (se valida al montar el router en app.js)
 router.post('/', inscripcionController.inscribir);
+// Huella con el lector del equipo, antes de guardar (queda en la sesión y se asocia al inscribir)
+router.post('/huella/opciones', inscripcionController.opcionesHuella);
+router.post('/huella', inscripcionController.leerHuella);
 
 // Términos antes de aceptar: hoja para imprimir/firmar, cartel con QR y envío del código al correo
 router.get('/terminos/pdf', inscripcionController.terminosPdf);

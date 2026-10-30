@@ -176,18 +176,12 @@ class InscripcionService {
       }
       // -----------------------------------
       
-      // --- HUELLA SIMULADA ---
-      if (data.huella_capturada) {
-         // Insertar un registro falso de huella para que el módulo de clientes lo reconozca
-         await sequelize.query(
-             'INSERT INTO credenciales_huella_clientes (cliente_id, credential_id, public_key, transports) VALUES (?, ?, ?, ?)',
-             {
-               replacements: [nuevoCliente.id, 'HUELLA_MANUAL_' + Date.now(), 'simulated_key_not_webauthn', 'usb'],
-               transaction: t
-             }
-         );
+      // Huella leída con el lector del equipo (inscripcionController la toma de la sesión; nunca del navegador)
+      if (data.huella) {
+        await sequelize.query(
+          'INSERT INTO credenciales_huella_clientes (cliente_id, credential_id, public_key, counter, transports) VALUES (?, ?, ?, ?, ?)',
+          { replacements: [nuevoCliente.id, data.huella.credential_id, data.huella.public_key, data.huella.counter, data.huella.transports], transaction: t });
       }
-      // -----------------------------------
       await t.commit();
       galeria.invalidar(); // La nueva clienta ya puede ser reconocida en la asistencia en vivo
       // Dictó el código que llegó a SU correo: queda verificado

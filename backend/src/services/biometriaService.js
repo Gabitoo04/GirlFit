@@ -29,13 +29,4 @@ async function borrarHuellas(clienteId) {
   return r.affectedRows;
 }
 
-// Huella simulada (decisión del proyecto: no hay lector físico)
-async function agregarHuellaSimulada(clienteId) {
-  const cliente = await consentimiento.exigirVigente(clienteId);
-  await pool.execute(
-    'INSERT INTO credenciales_huella_clientes (cliente_id, credential_id, public_key, transports) VALUES (?, ?, ?, ?)',
-    [clienteId, 'HUELLA_MANUAL_' + Date.now(), 'simulated_key_not_webauthn', 'usb']);
-  return cliente;
-}
-
-module.exports = { agregarPatrones, borrarPatrones, borrarHuellas, agregarHuellaSimulada };
+module.exports = { agregarPatrones, borrarPatrones, borrarHuellas };

@@ -1,10 +1,12 @@
 // =============================================
 // GIRL FIT - Asistencia con huella (WebAuthn)
 // =============================================
-// Verifica una credencial guardada en credenciales_huella_clientes. El registro de huellas desde
-// Clientes es simulado (sin lector), por eso aquí solo existe la verificación.
+// Registro y verificación de huellas con el lector del equipo (Windows Hello u otro lector compatible con
+// WebAuthn). El navegador nunca ve la huella: el lector la compara y firma; aquí se guarda solo la llave pública.
+// Con el lector de una laptop sirve como prueba (ese lector solo reconoce los dedos registrados en Windows);
+// para todas las clientas se usará un lector USB.
 const { pool } = require('../config/db');
-const { generateAuthenticationOptions, verifyAuthenticationResponse } = require('@simplewebauthn/server');
+const { generateAuthenticationOptions, verifyAuthenticationResponse, generateRegistrationOptions, verifyRegistrationResponse } = require('@simplewebauthn/server');
 const { AppError } = require('../utils/errores');
 
 function base64urlABytes(texto) {
@@ -34,4 +36,32 @@ async function verificarLogin({ respuesta, challenge, origin, rpID }) {
   return { cliente_id: cred.cliente_id, nombre: cliente.nombre };
 }
 
-module.exports = { opcionesLogin, verificarLogin };
+// ---------- Registro ----------
+// La huella queda en el lector (credencial "residente"): al marcar asistencia no hace falta decir quién es
+function opcionesRegistro(rpID, { nombre, documento }) {
+  return generateRegistrationOptions({
+    rpName: 'GIRL FIT', rpID,
+    userName: String(documento || 'clienta'), userDisplayName: String(nombre || 'Clienta'),
+    attestationType: 'none',
+    authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', userVerification: 'required' }
+  });
+}
+
+// Verifica la respuesta del lector y devuelve la credencial lista para guardar
+async function verificarRegistro({ respuesta, challenge, origin, rpID }) {
+  if (!challenge) throw new AppError('Vuelve a pedir la huella: la solicitud anterior venció.');
+  let v;
+  try {
+    v = await verifyRegistrationResponse({ response: respuesta, expectedChallenge: challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true });
+  } catch (e) { throw new AppError('El lector no devolvió una huella válida.'); }
+  if (!v.verified) throw new AppError('El lector no devolvió una huella válida.');
+  const c = v.registrationInfo.credential;
+  return { credential_id: c.id, public_key: Buffer.from(c.publicKey).toString('base64url'), counter: c.counter, transports: (c.transports || []).join(',') || null };
+}
+
+async function guardar(clienteId, cred, conn = pool) {
+  await conn.query('INSERT INTO credenciales_huella_clientes (cliente_id, credential_id, public_key, counter, transports) VALUES (?, ?, ?, ?, ?)',
+    [clienteId, cred.credential_id, cred.public_key, cred.counter, cred.transports]);
+}
+
+module.exports = { opcionesLogin, verificarLogin, opcionesRegistro, verificarRegistro, guardar };

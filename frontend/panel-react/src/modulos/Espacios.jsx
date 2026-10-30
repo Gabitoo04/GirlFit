@@ -102,7 +102,7 @@ export default function Espacios({ sesion, ir }) {
   }
 
   async function eliminar(e) {
-    const si = await confirmar({ titulo: 'Eliminar espacio', html: `¿Eliminar <b>${escaparHTML(e.nombre)}</b> y sus fotos? Dejará de verse en la web. No se borra: queda oculto.`, boton: 'Eliminar', peligro: true });
+    const si = await confirmar({ titulo: 'Eliminar espacio', html: `¿Eliminar <b>${escaparHTML(e.nombre)}</b> y sus fotos? Dejará de verse en la web.`, boton: 'Eliminar', peligro: true });
     if (!si) return;
     try {
       await api(`/api/espacios/${e.id}`, { metodo: 'DELETE' });

@@ -2,7 +2,7 @@
 // GIRL FIT - Módulo Asistencias (control de ingresos del día)
 // =============================================
 // Mismas rutas y mensajes que el módulo antiguo (frontend/panel/js/asistencias.js).
-//   - Registro manual (buscador de clientas: el servidor devuelve solo 10 coincidencias) y por huella (WebAuthn, simulada por ahora).
+//   - Registro manual (buscador de clientas: el servidor devuelve solo 10 coincidencias) y por huella (lector del equipo con WebAuthn).
 //   - Tabla de asistencias de hoy. Una asistencia por día; si pasa las 3 horas y la cámara la ve, queda "Fuera de horario".
 //   - Tiempo real: si cambian asistencias o el aforo, la tabla se actualiza sola.
 import { useCallback, useEffect, useMemo, useState } from 'react';

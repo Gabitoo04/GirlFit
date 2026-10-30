@@ -6,6 +6,8 @@ const rpID = (req) => req.hostname;
 const origin = (req) => `${req.protocol}://${req.get('host')}`;
 
 module.exports = {
+  rpID, origin, // también los usan el registro de huellas en Clientes e Inscripción
+
   async opcionesLogin(req, res, next) {
     try {
       const opciones = await huella.opcionesLogin(rpID(req));

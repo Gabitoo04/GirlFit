@@ -3,6 +3,9 @@ const bitacoraService = require('../../services/bitacoraService');
 const clienteService = require('../../services/clienteService');
 const biometria = require('../../services/biometriaService');
 const consentimiento = require('../../services/consentimientoService');
+const huella = require('../../services/huellaService');
+const huellaWeb = require('./huellaController');
+const { AppError } = require('../../utils/errores');
 
 const registro = (req, accion, texto, id, detalle) =>
   bitacoraService.desdeReq(req, accion, texto, { modulo: 'clientes', entidad: 'clientes', entidad_id: Number(id), ...(detalle ? { detalle } : {}) });
@@ -81,10 +84,28 @@ class ClienteController {
     }
   }
 
-  async agregarHuellaSimulada(req, res, next) {
+  // ---------- Huella (lector del equipo, WebAuthn) ----------
+  // 1) opciones: el navegador se las pasa al lector;  2) agregarHuella: el lector respondió, se verifica y se guarda
+  async opcionesHuella(req, res, next) {
     try {
-      const cliente = await biometria.agregarHuellaSimulada(req.params.id);
-      await registro(req, 'MODIFICACION', `Registró una huella (simulada) de ${cliente.nombre}`, req.params.id);
+      const cliente = await consentimiento.exigirVigente(req.params.id); // sin autorización vigente: 403
+      const opciones = await huella.opcionesRegistro(huellaWeb.rpID(req), { nombre: cliente.nombre, documento: cliente.documento });
+      req.session.webauthnRegistro = { challenge: opciones.challenge, cliente_id: Number(req.params.id) };
+      res.json(opciones);
+    } catch (e) {
+      next(e);
+    }
+  }
+
+  async agregarHuella(req, res, next) {
+    try {
+      const cliente = await consentimiento.exigirVigente(req.params.id);
+      const pedido = req.session.webauthnRegistro;
+      req.session.webauthnRegistro = undefined; // un solo uso
+      if (!pedido || pedido.cliente_id !== Number(req.params.id)) throw new AppError('Primero pide la huella al lector.');
+      const cred = await huella.verificarRegistro({ respuesta: req.body, challenge: pedido.challenge, origin: huellaWeb.origin(req), rpID: huellaWeb.rpID(req) });
+      await huella.guardar(cliente.id, cred);
+      await registro(req, 'MODIFICACION', `Registró una huella de ${cliente.nombre}`, req.params.id);
       res.json({ success: true });
     } catch (e) {
       next(e);

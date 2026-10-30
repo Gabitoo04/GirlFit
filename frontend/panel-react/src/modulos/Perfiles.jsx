@@ -67,7 +67,7 @@ export default function Perfiles({ sesion, ir }) {
   }
 
   async function eliminar(p) {
-    const si = await confirmar({ titulo: '¿Eliminar este perfil?', html: `El perfil <b>${escaparHTML(p.nombre)}</b> dejará de verse. No se borra: queda oculto.`, boton: 'Sí, eliminar', peligro: true });
+    const si = await confirmar({ titulo: '¿Eliminar este perfil?', html: `El perfil <b>${escaparHTML(p.nombre)}</b> dejará de verse.`, boton: 'Sí, eliminar', peligro: true });
     if (!si) return;
     try {
       await api(`/api/perfiles/${p.id}`, { metodo: 'DELETE' });

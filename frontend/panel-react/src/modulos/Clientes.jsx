@@ -19,6 +19,7 @@ import { api } from '../nucleo/api';
 import { Swal, confirmar, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { cargarEscaneo } from '../nucleo/escaneoFacial';
+import { registrarHuella, mensajeErrorHuella } from '../nucleo/huella';
 import { SOLO } from '../nucleo/validar';
 import { dividirNombre, edadDesde, unirNombre } from '../nucleo/util';
 
@@ -123,7 +124,7 @@ export default function Clientes({ sesion, ir, ruta }) {
   async function eliminarCliente(c) {
     const ok = await confirmar({
       titulo: 'Eliminar clienta', peligro: true, boton: 'Sí, eliminar',
-      html: `<b>${escaparHTML(c.nombre)}</b> dejará de verse en la lista y se cancelarán sus membresías activas. También se borran su rostro y huella.<br><small class="text-muted">No se borra: queda oculta en el historial.</small>`
+      html: `<b>${escaparHTML(c.nombre)}</b> dejará de verse en la lista y se cancelarán sus membresías activas. También se borran su rostro y huella.`
     });
     if (!ok) return;
     try {
@@ -328,20 +329,16 @@ export default function Clientes({ sesion, ir, ruta }) {
     return recargar();
   }
 
-  // ---------- Huella (simulada, igual que en Inscripción, hasta tener lector real) ----------
+  // ---------- Huella (lector del equipo: Windows Hello u otro compatible) ----------
   async function agregarHuellaCliente(c) {
     if (!tieneConsentimiento(c)) return;
-    const res = await Swal.fire({
-      title: 'Registrar Huella', text: `¿${c.nombre} ha colocado el dedo en el sensor biométrico?`, icon: 'info',
-      showCancelButton: true, confirmButtonText: 'Sí, capturar huella', cancelButtonText: 'Cancelar'
-    });
-    if (!res.isConfirmed) return;
+    Swal.fire({ title: 'Registrar huella', text: `Pide a ${c.nombre} que apoye el dedo en el lector.`, icon: 'info', showConfirmButton: false, allowOutsideClick: false });
     try {
-      const d = await api(`/api/clientes/${c.id}/huellas`, { metodo: 'POST' });
-      if (d.success) { Swal.fire('Huella Registrada', 'La huella se asoció al cliente.', 'success'); recargar(); }
-      else Swal.fire('Error', d.error || 'No se pudo registrar la huella', 'error');
+      await registrarHuella(`/api/clientes/${c.id}/huellas`);
+      Swal.fire('Huella registrada', 'Ya puede marcar su asistencia con la huella.', 'success');
+      recargar();
     } catch (e) {
-      Swal.fire('Error', e.estado ? errorDelServidor(e, 'No se pudo registrar la huella') : 'Fallo de conexión', 'error');
+      Swal.fire('No se registró la huella', e.estado ? errorDelServidor(e, 'No se pudo registrar la huella') : mensajeErrorHuella(e), 'warning');
     }
   }
 

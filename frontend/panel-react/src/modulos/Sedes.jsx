@@ -49,7 +49,7 @@ export default function Sedes({ sesion, ir }) {
   }
 
   async function eliminar(s) {
-    const si = await confirmar({ titulo: 'Eliminar sede', html: `¿Eliminar <b>${escaparHTML(s.nombre)}</b>? Dejará de verse en la web y sus entrenadoras quedarán sin sede. No se borra: queda oculta.`, boton: 'Eliminar', peligro: true });
+    const si = await confirmar({ titulo: 'Eliminar sede', html: `¿Eliminar <b>${escaparHTML(s.nombre)}</b>? Dejará de verse en la web y sus entrenadoras quedarán sin sede.`, boton: 'Eliminar', peligro: true });
     if (!si) return;
     try {
       await api(`/api/sedes/${s.id}`, { metodo: 'DELETE' });

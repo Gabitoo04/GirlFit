@@ -37,10 +37,37 @@ function sonar(resultado) {
   } catch (e) { /* sin audio */ }
 }
 
+// Seguimiento suave: el servidor responde ~6 veces por segundo con la posición que tenía cada rostro cuando se
+// tomó el cuadro (~200 ms antes). Si la persona camina, el recuadro quedaba atrás de la cara. Con dos respuestas
+// seguidas se calcula hacia dónde y a qué velocidad va cada rostro (el servidor le da un id fijo) y, entre
+// respuesta y respuesta, el recuadro se sigue moviendo así (60 veces por segundo). Solo cambia el dibujo:
+// el reconocimiento usa el rostro del mismo cuadro en que se encontró.
+const PREDICCION_MAX_MS = 350; // si el servidor tarda más, el recuadro se queda quieto (no se "escapa")
+
+// previos: Map id -> { box, v, t }   ->   nuevo Map con la velocidad de cada rostro (px/ms, suavizada)
+function seguir(previos, rostros, tomadoEn) {
+  const nuevos = new Map();
+  for (const r of rostros) {
+    const p = previos.get(r.id);
+    let v = [0, 0, 0, 0];
+    if (p && tomadoEn > p.t) {
+      const dt = tomadoEn - p.t;
+      v = r.box.map((b, i) => 0.6 * ((b - p.box[i]) / dt) + 0.4 * p.v[i]);
+    }
+    nuevos.set(r.id, { ...r, v, t: tomadoEn });
+  }
+  return nuevos;
+}
+
+const predecir = (s, ahora) => {
+  const dt = Math.min(Math.max(0, ahora - s.t), PREDICCION_MAX_MS);
+  return s.box.map((b, i) => b + s.v[i] * dt);
+};
+
 // Recuadros y nombres sobre el video
 function dibujar(canvas, { ancho, alto, rostros }) {
-  canvas.width = ancho;
-  canvas.height = alto;
+  if (canvas.width !== ancho) canvas.width = ancho;
+  if (canvas.height !== alto) canvas.height = alto;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, ancho, alto);
   const k = ancho / 640; // los cuadros llegan en alta resolución: el texto y el borde crecen igual
@@ -75,6 +102,7 @@ export default function AsistenciaFacial({ sesion, ir }) {
   const activa = useRef(false);
   const escaneo = useRef(null);
   const contador = useRef(0);
+  const seguidos = useRef({ ancho: 0, alto: 0, rostros: new Map() }); // última respuesta, con velocidad por rostro
 
   const [aviso, setAviso] = useState({ tipo: 'cargando', texto: 'Preparando el escáner...' }); // null = sin capa encima
   const [listo, setListo] = useState(false);
@@ -111,21 +139,35 @@ export default function AsistenciaFacial({ sesion, ir }) {
     };
   }, []);
 
+  // Dibuja 60 veces por segundo con la posición estimada de cada rostro (ver seguir / predecir)
+  function animar() {
+    if (!activa.current) return;
+    const { ancho, alto, rostros } = seguidos.current;
+    if (lienzo.current && ancho) {
+      const ahora = performance.now();
+      dibujar(lienzo.current, { ancho, alto, rostros: [...rostros.values()].map(s => ({ ...s, box: predecir(s, ahora) })) });
+    }
+    requestAnimationFrame(animar);
+  }
+
   async function bucle() {
     let cuadros = 0;
     let inicio = performance.now();
+    seguidos.current = { ancho: 0, alto: 0, rostros: new Map() };
+    requestAnimationFrame(animar);
     while (activa.current) {
       const v = video.current;
       if (!socket.current.connected || !v || !v.videoWidth) { await esperar(300); continue; }
       try {
         // Alta resolución (hasta 1280 px): el servidor detecta en 640 pero reconoce recortando el rostro de la
         // imagen grande, como un zoom digital. Así reconoce a más distancia (un rostro lejano tiene el doble de detalle).
+        const tomadoEn = performance.now(); // momento del cuadro: desde aquí se estima cuánto se movió cada rostro
         const jpeg = await escaneo.current.capturar(v, 1280);
         const r = await socket.current.timeout(5000).emitWithAck('cuadro', await jpeg.arrayBuffer());
         if (!activa.current) break; // se apagó mientras el servidor procesaba: no dibujar
         if (r.ocupado) { await esperar(50); continue; }
         if (r.error) { await esperar(300); continue; }
-        dibujar(lienzo.current, r);
+        seguidos.current = { ancho: r.ancho, alto: r.alto, rostros: seguir(seguidos.current.rostros, r.rostros, tomadoEn) };
         cuadros++;
         const pasado = performance.now() - inicio;
         if (pasado > 1000) {

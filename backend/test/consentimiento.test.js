@@ -2,6 +2,7 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { iniciar } = require('./helpers/entorno');
+const { registrarHuella } = require('./helpers/lectorHuella');
 
 let ctx, admin, recepcion, plan;
 const fechaHaceAnios = (anios) => {
@@ -20,18 +21,26 @@ before(async () => {
 after(() => ctx.cerrar());
 
 describe('Inscripción con biometría', () => {
-  const base = () => ({ acepta_terminos: true, fecha_nacimiento: '1995-05-05', documento: dniNuevo(), nombre: 'Clienta Consentimiento', membresia_tipo: plan.nombre, metodo_pago: 'Efectivo', huella_capturada: true });
+  const base = () => ({ acepta_terminos: true, fecha_nacimiento: '1995-05-05', documento: dniNuevo(), nombre: 'Clienta Consentimiento', membresia_tipo: plan.nombre, metodo_pago: 'Efectivo' });
+  // Como en Inscripción: primero se lee la huella con el lector (queda en la sesión) y luego se guarda
+  async function inscribirConHuella(d) {
+    const { respuesta } = await registrarHuella(admin, ctx.base, '/api/inscripcion/huella', { documento: d.documento, nombre: d.nombre });
+    assert.equal(respuesta.status, 200, JSON.stringify(respuesta.datos));
+    return admin.post('/api/inscripcion', d);
+  }
 
   it('sin autorización no se registra huella ni rostro', async () => {
-    const r = await admin.post('/api/inscripcion', { ...base(), fecha_nacimiento: fechaHaceAnios(25) });
+    const r = await inscribirConHuella({ ...base(), fecha_nacimiento: fechaHaceAnios(25) });
     assert.equal(r.status, 400);
     assert.match(r.datos.error, /consentimiento/i);
   });
 
   it('adulta con autorización: guarda la huella y el historial', async () => {
     const d = { ...base(), fecha_nacimiento: fechaHaceAnios(25), acepta: true };
-    const r = await admin.post('/api/inscripcion', d);
+    const r = await inscribirConHuella(d);
     assert.equal(r.status, 200, JSON.stringify(r.datos));
+    const [[{ huellas }]] = await ctx.pool.query('SELECT COUNT(*) AS huellas FROM credenciales_huella_clientes WHERE cliente_id = ?', [r.datos.cliente_id]);
+    assert.equal(huellas, 1, 'la huella leída quedó asociada a la nueva clienta');
     const [[c]] = await ctx.pool.query("SELECT consentimiento_biometrico, DATE_FORMAT(fecha_nacimiento, '%Y-%m-%d') f FROM clientes WHERE id = ?", [r.datos.cliente_id]);
     assert.equal(c.consentimiento_biometrico, 1);
     assert.equal(c.f, d.fecha_nacimiento);
@@ -42,7 +51,7 @@ describe('Inscripción con biometría', () => {
 
   it('menor de edad sin apoderado se rechaza; con apoderado se acepta', async () => {
     const d = { ...base(), fecha_nacimiento: fechaHaceAnios(15), acepta: true };
-    const sin = await admin.post('/api/inscripcion', d);
+    const sin = await inscribirConHuella(d);
     assert.equal(sin.status, 400);
     assert.match(sin.datos.error, /15 años/);
     const mismoDni = await admin.post('/api/inscripcion', { ...d, apoderado_nombre: 'Rosa Díaz Pérez', apoderado_documento: d.documento, apoderado_parentesco: 'Madre' });
@@ -56,8 +65,7 @@ describe('Inscripción con biometría', () => {
   });
 
   it('sin biometría se puede inscribir sin autorización (es voluntaria)', async () => {
-    const { huella_capturada, ...d } = base();
-    const r = await admin.post('/api/inscripcion', d);
+    const r = await admin.post('/api/inscripcion', base());
     assert.equal(r.status, 200, JSON.stringify(r.datos));
   });
 
@@ -72,8 +80,8 @@ describe('Inscripción con biometría', () => {
 describe('Clientas existentes', () => {
   it('no se registran patrones ni huellas sin autorización vigente', async () => {
     const c = await ctx.crearClienta();
-    const h = await admin.post(`/api/clientes/${c.id}/huellas`, {});
-    assert.equal(h.status, 403);
+    const { opciones } = await registrarHuella(admin, ctx.base, `/api/clientes/${c.id}/huellas`);
+    assert.equal(opciones.status, 403, 'ni siquiera se pide la huella al lector');
     const p = await admin.post(`/api/clientes/${c.id}/patrones`, { patrones: [[0.1, 0.2]] });
     assert.equal(p.status, 403);
   });
@@ -82,7 +90,7 @@ describe('Clientas existentes', () => {
     const c = await ctx.crearClienta();
     const o = await admin.post(`/api/clientes/${c.id}/consentimiento`, { acepta: true, fecha_nacimiento: fechaHaceAnios(30) });
     assert.equal(o.status, 200, JSON.stringify(o.datos));
-    assert.equal((await admin.post(`/api/clientes/${c.id}/huellas`, {})).status, 200);
+    assert.equal((await registrarHuella(admin, ctx.base, `/api/clientes/${c.id}/huellas`)).respuesta.status, 200);
 
     const sinMotivo = await admin.post(`/api/clientes/${c.id}/consentimiento/revocar`, {});
     assert.equal(sinMotivo.status, 400);
@@ -100,7 +108,7 @@ describe('Clientas existentes', () => {
   it('eliminar a una clienta cancela sus membresías activas y borra su biometría', async () => {
     const c = await ctx.crearClienta({ conMembresia: true });
     await admin.post(`/api/clientes/${c.id}/consentimiento`, { acepta: true, fecha_nacimiento: fechaHaceAnios(40) });
-    await admin.post(`/api/clientes/${c.id}/huellas`, {});
+    await registrarHuella(admin, ctx.base, `/api/clientes/${c.id}/huellas`);
     const r = await admin.del(`/api/clientes/${c.id}`);
     assert.equal(r.status, 200);
     assert.equal(r.datos.membresiasCanceladas, 1);

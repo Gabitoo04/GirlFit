@@ -178,7 +178,7 @@ export default function Carrusel({ sesion, ir }) {
   }
 
   async function eliminar(d) {
-    const si = await confirmar({ titulo: 'Eliminar diapositiva', html: `¿Eliminar <b>${escaparHTML(d.titulo)}</b>? Dejará de verse en la web. No se borra: queda oculta.`, boton: 'Eliminar', peligro: true });
+    const si = await confirmar({ titulo: 'Eliminar diapositiva', html: `¿Eliminar <b>${escaparHTML(d.titulo)}</b>? Dejará de verse en la web.`, boton: 'Eliminar', peligro: true });
     if (!si) return;
     try {
       await api(`/api/carrusel/${d.id}`, { metodo: 'DELETE' });

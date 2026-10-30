@@ -89,7 +89,7 @@ export default function Usuarios({ sesion, ir }) {
   }
 
   async function eliminar(u) {
-    const si = await confirmar({ titulo: '¿Desactivar este usuario?', html: `<b>${escaparHTML(u.nombre)}</b> ya no podrá entrar al sistema. No se borra: queda oculto.`, boton: 'Sí, desactivar', peligro: true });
+    const si = await confirmar({ titulo: '¿Desactivar este usuario?', html: `<b>${escaparHTML(u.nombre)}</b> ya no podrá entrar al sistema.`, boton: 'Sí, desactivar', peligro: true });
     if (!si) return;
     try {
       await api(`/api/usuarios/${u.id}`, { metodo: 'DELETE' });
