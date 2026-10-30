@@ -102,10 +102,13 @@ async function ingresar({ usuario, password }) {
   if (!clave) throw new AppError('Aún no creaste tu contraseña. Toca "Crear o recuperar mi contraseña".', 409, { sin_clave: true });
   if (Number(clave.faltan) > 0) throw new AppError(`Demasiados intentos. Espera ${clave.faltan} min o crea una contraseña nueva con "Crear o recuperar mi contraseña".`, 429);
   if (!(await bcrypt.compare(String(password || ''), clave.password_hash))) {
-    const bloquear = clave.intentos_fallidos + 1 >= MAX_INTENTOS;
+    // Se suma y se decide el bloqueo en la BD, en un solo paso (con varios intentos a la vez, cada uno cuenta).
+    // MySQL aplica las asignaciones en orden: primero el bloqueo (con el valor de antes) y luego el contador.
     await pool.query(
-      `UPDATE mi_cuenta_claves SET intentos_fallidos = IF(?, 0, intentos_fallidos + 1),
-              bloqueado_hasta = IF(?, NOW() + INTERVAL ? MINUTE, NULL) WHERE id = ?`, [bloquear, bloquear, BLOQUEO_MINUTOS, clave.id]);
+      `UPDATE mi_cuenta_claves SET bloqueado_hasta = IF(intentos_fallidos + 1 >= ?, NOW() + INTERVAL ? MINUTE, bloqueado_hasta),
+              intentos_fallidos = IF(intentos_fallidos + 1 >= ?, 0, intentos_fallidos + 1) WHERE id = ?`,
+      [MAX_INTENTOS, BLOQUEO_MINUTOS, MAX_INTENTOS, clave.id]);
+    const [[{ bloquear }]] = await pool.query('SELECT bloqueado_hasta > NOW() AS bloquear FROM mi_cuenta_claves WHERE id = ?', [clave.id]);
     throw new AppError(bloquear ? `Demasiados intentos. Espera ${BLOQUEO_MINUTOS} min o crea una contraseña nueva.` : INCORRECTO, bloquear ? 429 : 401);
   }
   await pool.query('UPDATE mi_cuenta_claves SET intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = ?', [clave.id]);

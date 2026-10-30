@@ -41,15 +41,26 @@ async function validar(correo, codigo, consumir) {
   const [[c]] = await pool.execute(
     'SELECT id, codigo, intentos FROM codigos_recuperacion WHERE usuario_id = ? AND usado = 0 AND expira_en > NOW() ORDER BY id DESC LIMIT 1', [usuario.id]);
   if (!c) throw new AppError(CODIGO_INVALIDO);
+  // El intento se reserva ANTES de comparar y en un solo paso: con muchos intentos a la vez solo se revisan 5
+  // (un código con 5 intentos ya no se puede reservar: queda inutilizado)
+  const [reserva] = await pool.execute(
+    'UPDATE codigos_recuperacion SET intentos = intentos + 1 WHERE id = ? AND usado = 0 AND intentos < ?', [c.id, MAX_INTENTOS_CODIGO]);
+  if (reserva.affectedRows !== 1) throw new AppError(CODIGO_INVALIDO + ' Se agotaron los intentos: solicita un código nuevo.');
   const ingresado = Buffer.from(String(codigo || '').padEnd(6).slice(0, 6));
   const esperado = Buffer.from(c.codigo.padEnd(6));
   if (!crypto.timingSafeEqual(ingresado, esperado)) {
-    const intentos = c.intentos + 1;
-    await pool.execute('UPDATE codigos_recuperacion SET intentos = ?, usado = ? WHERE id = ?', [intentos, intentos >= MAX_INTENTOS_CODIGO ? 1 : 0, c.id]);
+    await pool.execute('UPDATE codigos_recuperacion SET usado = 1 WHERE id = ? AND intentos >= ?', [c.id, MAX_INTENTOS_CODIGO]);
+    const [[{ intentos }]] = await pool.execute('SELECT intentos FROM codigos_recuperacion WHERE id = ?', [c.id]);
     const restantes = Math.max(0, MAX_INTENTOS_CODIGO - intentos);
     throw new AppError(CODIGO_INVALIDO + (restantes > 0 ? ` Te quedan ${restantes} intento(s).` : ' Se agotaron los intentos: solicita un código nuevo.'));
   }
-  if (consumir) await pool.execute('UPDATE codigos_recuperacion SET usado = 1 WHERE id = ?', [c.id]);
+  // Acertar no gasta intentos: quien acierta en el 5.º puede igual cambiar su contraseña en el paso siguiente
+  await pool.execute('UPDATE codigos_recuperacion SET intentos = intentos - 1 WHERE id = ?', [c.id]);
+  if (consumir) {
+    // Solo una petición puede usarlo (dos cambios de contraseña a la vez con el mismo código: gana uno)
+    const [uso] = await pool.execute('UPDATE codigos_recuperacion SET usado = 1 WHERE id = ? AND usado = 0', [c.id]);
+    if (uso.affectedRows !== 1) throw new AppError(CODIGO_INVALIDO);
+  }
   return usuario.id;
 }
 

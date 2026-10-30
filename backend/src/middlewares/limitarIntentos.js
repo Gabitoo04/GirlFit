@@ -26,12 +26,13 @@ function limitarIntentos({ nombre, maxFallos, ventanaMs, mensaje }) {
       return res.status(429).json({ error: `${mensaje} Intenta de nuevo en ${minutos} minuto(s).` });
     }
 
+    // El intento se cuenta ANTES de atenderlo: con muchos a la vez, solo maxFallos llegan a revisarse.
+    // Si sale bien (o lo frenó otro límite con 429), se devuelve el lugar al terminar.
+    if (!r) { r = { fallos: 0, desde: ahora }; registros.set(ip, r); }
+    r.fallos++;
+    const reservado = r;
     res.on('finish', () => {
-      if (res.statusCode >= 400 && res.statusCode !== 429) {
-        const actual = registros.get(ip);
-        if (actual && Date.now() - actual.desde <= ventanaMs) actual.fallos++;
-        else registros.set(ip, { fallos: 1, desde: Date.now() });
-      }
+      if ((res.statusCode < 400 || res.statusCode === 429) && reservado.fallos > 0) reservado.fallos--;
     });
     next();
   };

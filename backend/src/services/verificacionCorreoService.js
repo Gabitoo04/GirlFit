@@ -45,13 +45,19 @@ async function verificar(correoTexto, codigoTexto) {
     `SELECT id, codigo_hash, intentos FROM verificaciones_correo
      WHERE correo = ? AND verificado_en IS NULL AND expira_en > NOW() ORDER BY id DESC LIMIT 1`, [correo]);
   if (!v) throw new AppError('El código venció o no existe. Pide uno nuevo.');
-  if (v.intentos >= MAX_INTENTOS) throw new AppError('Demasiados intentos con este código. Pide uno nuevo.', 429);
+  // El intento se reserva ANTES de comparar y en un solo paso: con muchos intentos a la vez solo pasan MAX_INTENTOS
+  const [reserva] = await pool.query(
+    'UPDATE verificaciones_correo SET intentos = intentos + 1 WHERE id = ? AND verificado_en IS NULL AND intentos < ?', [v.id, MAX_INTENTOS]);
+  if (reserva.affectedRows !== 1) throw new AppError('Demasiados intentos con este código. Pide uno nuevo.', 429);
   if (codigo.length !== 6 || hashCodigo(correo, codigo) !== v.codigo_hash) {
-    await pool.query('UPDATE verificaciones_correo SET intentos = intentos + 1 WHERE id = ?', [v.id]);
-    throw new AppError(`Código incorrecto. Te quedan ${MAX_INTENTOS - v.intentos - 1} intento(s).`);
+    const [[{ intentos }]] = await pool.query('SELECT intentos FROM verificaciones_correo WHERE id = ?', [v.id]);
+    const quedan = Math.max(0, MAX_INTENTOS - intentos);
+    throw new AppError(quedan ? `Código incorrecto. Te quedan ${quedan} intento(s).` : 'Código incorrecto. Se agotaron los intentos: pide un código nuevo.');
   }
   const token = crypto.randomBytes(24).toString('hex');
-  await pool.query('UPDATE verificaciones_correo SET verificado_en = NOW(), token_hash = ? WHERE id = ?', [sha(token), v.id]);
+  // Solo una petición puede marcarlo como verificado (dos aciertos a la vez no dan dos verificaciones)
+  const [marca] = await pool.query('UPDATE verificaciones_correo SET verificado_en = NOW(), token_hash = ? WHERE id = ? AND verificado_en IS NULL', [sha(token), v.id]);
+  if (marca.affectedRows !== 1) throw new AppError('El código ya se usó. Pide uno nuevo.');
   return { correo, verificacion: token };
 }
 

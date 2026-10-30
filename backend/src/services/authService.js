@@ -39,19 +39,22 @@ class AuthService {
     // 3. Verificar contraseña
     const esValida = await bcrypt.compare(password_plana, usuario.password_hash);
     if (!esValida) {
-      // Incrementar intentos fallidos
-      const nuevosIntentos = (usuario.intentos_fallidos || 0) + 1;
-      
-      if (nuevosIntentos >= 3) {
-        // Bloquear usando el NOW() nativo de MySQL
-        await pool.execute('UPDATE usuarios SET intentos_fallidos = ?, bloqueado_hasta = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE id = ?', [nuevosIntentos, usuario.id]);
-        
-        emailService.enviarAlertaBloqueo(usuario.correo, usuario.nombre).catch(() => {}); // aviso al dueño de la cuenta
+      // Sumar el intento en la BD en un solo paso (con varios intentos a la vez, cada uno cuenta) y bloquear
+      // al 3.º con el NOW() de MySQL. MySQL aplica las asignaciones en orden: la segunda ya ve el valor sumado.
+      // LAST_INSERT_ID(valor) devuelve a ESTA petición el número de su intento (insertId), aunque otras sumen a la vez.
+      const [suma] = await pool.execute(
+        'UPDATE usuarios SET intentos_fallidos = LAST_INSERT_ID(intentos_fallidos + 1), bloqueado_hasta = IF(intentos_fallidos >= 3, DATE_ADD(NOW(), INTERVAL 15 MINUTE), bloqueado_hasta) WHERE id = ?',
+        [usuario.id]);
+      const nuevosIntentos = Number(suma.insertId);
 
-        await bitacoraService.registrar(usuario.id, 'BLOQUEO', `Cuenta bloqueada 15 minutos tras ${nuevosIntentos} intentos fallidos`, { modulo: 'auth', entidad: 'usuarios', entidad_id: usuario.id, ip });
+      if (nuevosIntentos >= 3) {
+        // El aviso y la bitácora, una sola vez: el intento que bloqueó (con varios a la vez, los demás ya llegan bloqueados)
+        if (nuevosIntentos === 3) {
+          emailService.enviarAlertaBloqueo(usuario.correo, usuario.nombre).catch(() => {}); // aviso al dueño de la cuenta
+          await bitacoraService.registrar(usuario.id, 'BLOQUEO', `Cuenta bloqueada 15 minutos tras ${nuevosIntentos} intentos fallidos`, { modulo: 'auth', entidad: 'usuarios', entidad_id: usuario.id, ip });
+        }
         throw new AppError('Cuenta bloqueada por múltiples intentos fallidos. Intente de nuevo en 15 minutos.', 401);
       } else {
-        await pool.execute('UPDATE usuarios SET intentos_fallidos = ? WHERE id = ?', [nuevosIntentos, usuario.id]);
         await bitacoraService.registrar(usuario.id, 'LOGIN_FALLIDO', `Contraseña incorrecta (intento ${nuevosIntentos}/3)`, { modulo: 'auth', entidad: 'usuarios', entidad_id: usuario.id, ip });
         throw new AppError(`Credenciales inválidas. Intentos fallidos: ${nuevosIntentos}/3`, 401);
       }
