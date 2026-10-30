@@ -183,7 +183,9 @@ function iniciarSocketAsistencia(io, sessionMiddleware) {
     try { if (!(await require('../services/equiposService').permitido(socket.request))) return next(new Error('Este equipo no está autorizado para el panel.')); }
     catch (e) { return next(new Error('Error verificando el equipo')); }
     const s = socket.request.session;
-    if (!s || !s.userId) return next(new Error('No autorizado. Inicia sesión.'));
+    // Cuenta desactivada o con la contraseña cambiada: tampoco abre la cámara
+    try { if (!(await require('../middlewares/sesionVigente').vigente(s))) return next(new Error('No autorizado. Inicia sesión.')); }
+    catch (e) { return next(new Error('Error verificando la sesión')); }
     if (s.userPerfil === 'Admin') return next();
     try {
       const rutas = await obtenerRutasPerfil(s.userPerfil);

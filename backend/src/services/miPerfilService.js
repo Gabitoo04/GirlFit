@@ -63,8 +63,10 @@ async function cambiarClave(usuarioId, { actual, nueva }) {
   if (!actual || !(await bcrypt.compare(String(actual), u.password_hash))) throw new AppError('La contraseña actual no es correcta.');
   const clave = validar.contrasena(nueva);
   if (await bcrypt.compare(clave, u.password_hash)) throw new AppError('La nueva contraseña debe ser distinta de la actual.');
-  await pool.query('UPDATE usuarios SET password_hash = ? WHERE id = ?', [await bcrypt.hash(clave, 10), usuarioId]);
-  return { ok: true };
+  const hash = await bcrypt.hash(clave, 10);
+  await pool.query('UPDATE usuarios SET password_hash = ? WHERE id = ?', [hash, usuarioId]);
+  // El sello nuevo mantiene abierta la sesión de quien la cambió; sus otras sesiones se cierran
+  return { ok: true, sello: require('../middlewares/sesionVigente').sello(hash) };
 }
 
 // Mis horas: hoy, últimos 7 días y este mes, y mis turnos del mes (el turno abierto cuenta hasta ahora)

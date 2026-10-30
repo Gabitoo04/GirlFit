@@ -67,7 +67,8 @@ class AuthService {
       id: usuario.id,
       nombre: usuario.nombre,
       correo: usuario.correo,
-      perfil: usuario.perfil
+      perfil: usuario.perfil,
+      sello: require('../middlewares/sesionVigente').sello(usuario.password_hash)
     };
   }
 }

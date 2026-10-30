@@ -26,7 +26,8 @@ router.put('/contacto', json(async (req, body) => {
   return r;
 }));
 router.put('/clave', json(async (req, body) => {
-  const r = await perfil.cambiarClave(req.session.userId, body);
+  const { sello, ...r } = await perfil.cambiarClave(req.session.userId, body);
+  req.session.sello = sello; // esta sesión sigue abierta; las demás de la misma cuenta se cierran
   await registro(req, 'Cambió su contraseña');
   return r;
 }));

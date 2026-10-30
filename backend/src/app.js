@@ -100,6 +100,8 @@ const sessionMiddleware = session({
   }
 });
 app.use(sessionMiddleware);
+// Sesión del personal desactivado o con la contraseña cambiada: se cierra en su siguiente petición
+app.use(require('./middlewares/sesionVigente').middleware);
 // El panel del personal solo en la laptop del gimnasio o en equipos autorizados (la web y Mi cuenta son públicas)
 require('./middlewares/equiposAutorizados').instalar(app);
 app.set('sessionMiddleware', sessionMiddleware); // El WebSocket de asistencia facial usa la misma sesión

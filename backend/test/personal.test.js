@@ -131,6 +131,9 @@ describe('Mi perfil: cambiar la contraseña', () => {
       await ctx.pool.query('UPDATE usuarios SET password_hash = ? WHERE id = ?', [original.password_hash, yo.id]);
     }
     assert.equal((await ctx.cliente().post('/api/login', { correo, password })).status, 200, 'contraseña original restaurada');
+    // Restaurar la clave desde la BD cuenta como "otra persona la cambió": esa sesión se cerró (sesionVigente.js)
+    assert.equal((await recepcion.get('/api/mi-perfil')).status, 401);
+    recepcion = await ctx.cliente().login('recepcion');
   });
 });
 

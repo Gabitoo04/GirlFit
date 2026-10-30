@@ -12,6 +12,7 @@ function iniciarSesion(req, usuario) {
       req.session.userNombre = usuario.nombre;
       req.session.userCorreo = usuario.correo;
       req.session.userPerfil = usuario.perfil;
+      req.session.sello = usuario.sello; // si la contraseña cambia, esta sesión se cierra (sesionVigente.js)
       req.session.save((e) => (e ? reject(e) : resolve()));
     });
   });
