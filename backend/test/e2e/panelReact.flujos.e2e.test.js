@@ -691,6 +691,29 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     } finally { await page.cerrar(); }
   });
 
+  it('Inscripción: al bajar por el formulario, la cámara del registro facial sigue a la vista', async () => {
+    const page = await nav.pagina(e);
+    try {
+      await page.setViewport({ width: 1366, height: 700 });
+      await entrar(page);
+      await ir(page, 'inscripcion', '#fecha_nacimiento');
+      await page.$eval('#fecha_nacimiento', (x) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(x, '1995-05-05');
+        x.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await page.click('#consentimiento_biometrico');
+      await page.evaluate(() => [...document.querySelectorAll('.btn-biometria')].find(b => /rostro/i.test(b.textContent)).click());
+      await page.waitForSelector('#zona-biometria:not(.d-none)');
+      // Baja hasta el final del formulario (quien se desplaza es el módulo)
+      await page.evaluate(() => { const m = document.querySelector('.panel-modulo'); m.scrollTop = m.scrollHeight; });
+      await nav.esperar(400);
+      const caja = await page.$eval('#zona-biometria .card', c => { const r = c.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+      const alto = await page.evaluate(() => window.innerHeight);
+      assert.ok(caja.top >= 0 && caja.top < alto / 2, `la cámara quedó fuera de la vista: ${JSON.stringify(caja)}`);
+      assert.deepEqual(page.erroresJS, []);
+    } finally { await page.cerrar(); }
+  });
+
   it('Asistencias: registrar una asistencia manual', async () => {
     const page = await nav.pagina(e);
     const clienta = await e.ctx.crearClienta({ conMembresia: true });

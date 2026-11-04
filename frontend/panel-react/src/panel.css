@@ -6,6 +6,9 @@ body.panel-react { height: 100vh; height: 100dvh; overflow: hidden; }
 
 /* El módulo abierto */
 .panel-modulo { position: absolute; inset: 0; overflow-y: auto; }
+/* Quien se desplaza es .panel-modulo: si .content también tuviera su propia barra, lo "sticky" (la cámara de
+   Inscripción que acompaña al bajar) se quedaba quieto arriba */
+.panel-modulo .content { overflow: visible; }
 
 /* Línea rosada arriba mientras carga el módulo nuevo */
 .panel-cargando { position: absolute; top: 0; left: 0; height: 3px; z-index: 5; background: var(--gf-pink, #AD5577);
