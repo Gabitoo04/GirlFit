@@ -37,7 +37,8 @@ async function obtener(clienteId) {
   const [[base]] = await pool.query(
     `SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS hoy,
             (SELECT DATE_FORMAT(MAX(fecha_hora), '%Y-%m-%d') FROM asistencias
-              WHERE cliente_id = ? AND estado = 'Ingreso Exitoso' AND fecha_hora < CURDATE()) AS ultima`, [clienteId]);
+              WHERE cliente_id = ? AND estado = 'Ingreso Exitoso' AND fecha_hora < CURDATE()) AS ultima,
+            (SELECT COUNT(*) FROM asistencias WHERE cliente_id = ? AND estado = 'Ingreso Exitoso') AS total`, [clienteId, clienteId]);
   const [membresias] = await pool.query(
     `SELECT cm.id, cm.tipo, cm.estado,
             DATE_FORMAT(cm.fecha_inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(cm.fecha_vencimiento, '%Y-%m-%d') AS vence,
@@ -68,13 +69,18 @@ async function obtener(clienteId) {
 
   // Desde el día siguiente a su última visita (o desde su primera membresía) hasta hoy: ¿hubo días sin membresía?
   const desde = ultima !== null ? ultima + 1 : aDia(usadas[0].inicio);
-  let diasSinMembresia = 0;
-  for (let d = desde, i = 0; d <= hoy; d++) {
-    while (i < cubiertos.length && cubiertos[i][1] < d) i++;
-    if (!(i < cubiertos.length && cubiertos[i][0] <= d)) diasSinMembresia++;
-  }
-  // Congelamientos que tocan ese mismo período
-  const congelo = congelamientos.filter(g => aDia(g.hasta) >= desde && aDia(g.desde) <= hoy);
+  const diasSin = (d0) => {
+    let n = 0;
+    for (let d = d0, i = 0; d <= hoy; d++) {
+      while (i < cubiertos.length && cubiertos[i][1] < d) i++;
+      if (!(i < cubiertos.length && cubiertos[i][0] <= d)) n++;
+    }
+    return n;
+  };
+  const diasSinMembresia = diasSin(desde);
+  // Congelamientos de ese período de los que volvió directo (sin quedarse después sin membresía): uno de hace años,
+  // seguido de una ausencia larga, se ve en el detalle pero no es "vuelve de un congelamiento"
+  const congelo = congelamientos.filter(g => aDia(g.hasta) >= desde && aDia(g.desde) <= hoy && !diasSin(aDia(g.hasta) + 1));
   const tieneVigente = cubiertos.some(([d, h]) => d <= hoy && hoy <= h);
   const congeladaHoy = congelo.some(g => g.estado === 'Activo' && aDia(g.desde) <= hoy && hoy <= aDia(g.hasta));
 
@@ -101,7 +107,7 @@ async function obtener(clienteId) {
     tiempo_socia: textoDuracion(tiempo),
     ultima_visita: base.ultima,
     ausencia: ultima !== null ? textoDuracion(hoy - ultima) : null,
-    total_asistencias: usadas.reduce((s, m) => s + Number(m.asistencias), 0),
+    total_asistencias: Number(base.total), // cada asistencia una vez (las membresías pueden superponerse)
     membresias: usadas.map(m => ({
       tipo: m.tipo,
       inicio: m.inicio,

@@ -89,6 +89,21 @@ describe('Historial de la clienta que vuelve', () => {
     assert.equal(h.membresias[0].congelamientos[0].dias, 30);
   });
 
+  it('un congelamiento de hace años, seguido de una ausencia larga, no es "vuelve de un congelamiento"', async () => {
+    const id = await clienta({ membresias: [[-1200, -1100], [0, 29]], asistencias: [-1190], congelamientos: [{ membresia: 0, desde: -1150, hasta: -1121 }] });
+    const h = await historial().obtener(id);
+    assert.equal(h.volvio, true);
+    assert.equal(h.congelamiento, false);
+    assert.doesNotMatch(h.resumen, /congelamiento/);
+    assert.equal(h.membresias[1].congelamientos.length, 1, 'el detalle sí lo muestra');
+  });
+
+  it('con membresías que se superponen, cada asistencia se cuenta una vez en el total', async () => {
+    const id = await clienta({ membresias: [[-400, -341], [-390, -331], [0, 29]], asistencias: [-380, -370] });
+    const h = await historial().obtener(id);
+    assert.equal(h.total_asistencias, 2);
+  });
+
   it('un pago anulado (cancelada sin asistencias) no cuenta como tiempo de socia', async () => {
     const id = await clienta({ membresias: [[-100, -71], [0, 29]], canceladas: [0] });
     assert.equal(await historial().obtener(id), null);
