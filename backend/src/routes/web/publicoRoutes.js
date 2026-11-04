@@ -73,6 +73,7 @@ router.post('/mi-cuenta/pagos/:id/enlace', miCuenta.enlaceVoucher);
 router.get('/mi-cuenta/pagos/:id/voucher', miCuenta.voucher);
 
 // Cobros
+router.post('/inscripcion/revisar', limiteFallos, web.revisarInscripcion);
 router.post('/inscripcion', limiteFallos, limitePagos, web.inscribir);
 router.post('/renovacion', limiteFallos, limitePagos, web.renovar);
 router.post('/pedido', limiteFallos, limitePagos, web.comprar);

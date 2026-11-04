@@ -195,9 +195,9 @@ async function yaPagado(clave) {
   return tx ? { ...(await resumenPago(tx.pago_id)), referencia: tx.referencia, repetido: true } : null;
 }
 
-async function inscribir(data, ip) {
-  const previo = await yaPagado(data.clave);
-  if (previo) return previo;
+// Todo lo que se revisa antes de cobrar (datos, edad, correo verificado, nombres y fecha con RENIEC, que no sea
+// socia). La web lo pide ANTES de mostrar el formulario de la tarjeta: si algo no cuadra, no escribe su tarjeta en vano.
+async function revisarInscripcion(data) {
   const plan = await planActivo(data.plan_id);
   const datos = validar.datosClienta(data);
   if (!datos.telefono) throw new AppError('El celular es obligatorio.');
@@ -211,7 +211,13 @@ async function inscribir(data, ip) {
   const activa = await Cliente.findOne({ where: { documento: datos.documento, estado: 'Activo' } });
   if (activa) throw new AppError('Ese DNI ya está registrado como socia. Usa la opción "Ya soy socia, renovar".');
   await revisarEliminada(datos.documento, datos.correo, datos.telefono);
+  return { plan, datos, fecha };
+}
 
+async function inscribir(data, ip) {
+  const previo = await yaPagado(data.clave);
+  if (previo) return previo;
+  const { plan, datos, fecha } = await revisarInscripcion(data);
   const compra = { datos, fecha_nacimiento: fecha, plan_id: plan.id, plan_nombre: plan.nombre, ip };
   const r = await cobrarYRegistrar(
     { clave: data.clave, token: data.token, pago: data.pago, email: datos.correo, monto: precioVigente(plan), concepto: `Inscripción web - ${plan.nombre} (${datos.nombre})`,
@@ -309,4 +315,4 @@ async function resumenPago(pagoId) {
   return p ? { comprobante: p.comprobante, monto: Number(p.monto), concepto: p.concepto, inicio: p.inicio, vence: p.vence } : {};
 }
 
-module.exports = { planes, productos, consultarSocia, inscribir, renovar, comprar, cotizarPedido, REGISTRAR, CONFIRMAR, COTIZAR };
+module.exports = { planes, productos, consultarSocia, revisarInscripcion, inscribir, renovar, comprar, cotizarPedido, REGISTRAR, CONFIRMAR, COTIZAR };

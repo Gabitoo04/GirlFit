@@ -215,8 +215,13 @@
     if (!f.isConfirmed) return;
     const verificacion = await verificarCorreo(f.value.correo);
     if (!verificacion) return;
+    // Antes de pedir la tarjeta: nombres y fecha de nacimiento con RENIEC (y que no sea socia). Si algo no cuadra,
+    // se le avisa ahora y no escribe su tarjeta en vano.
+    const cuerpo = { ...f.value, plan_id: plan.id, acepta_terminos: true, verificacion };
+    Swal.fire({ title: 'Revisando tus datos…', html: 'Comprobamos tu nombre con tu DNI.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    try { await api('/api/publico/inscripcion/revisar', cuerpo); } catch (e) { Swal.fire('Revisa tus datos', escaparHTML(e.message), 'warning'); return; }
     const r = await PagoOnline.pagar({
-      url: '/api/publico/inscripcion', cuerpo: { ...f.value, plan_id: plan.id, acepta_terminos: true, verificacion },
+      url: '/api/publico/inscripcion', cuerpo,
       monto: plan.precio, concepto: `Inscripción ${plan.nombre}`, email: f.value.correo
     });
     if (!r) return;

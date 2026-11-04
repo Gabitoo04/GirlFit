@@ -245,6 +245,24 @@ describe('Nombres que no son los del DNI (se comparan con RENIEC)', () => {
     assert.match(r2.datos.error, /no figura en RENIEC/);
   });
 
+  it('se revisa con RENIEC ANTES de pedir la tarjeta (sin cobrar nada)', async () => {
+    respuesta = oficial('MARÍA JOSÉ', 'QUISPE', 'HUAMÁN');
+    const correo = correoNuevo();
+    await web.post('/api/publico/correo/codigo', { correo });
+    const verificacion = (await web.post('/api/publico/correo/verificar', { correo, codigo: '123456' })).datos.verificacion;
+    const base = { telefono: '912345678', correo, verificacion, plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: '1995-05-05' };
+    const documento = dniNuevo();
+    const mal = await web.post('/api/publico/inscripcion/revisar', { ...base, documento, nombres: 'Lucía', apellidos: 'Ramos Pérez' });
+    assert.equal(mal.status, 400);
+    assert.match(mal.datos.error, /no coinciden con tu DNI/);
+    const ok = await web.post('/api/publico/inscripcion/revisar', { ...base, documento, nombres: 'María', apellidos: 'Quispe' });
+    assert.equal(ok.status, 200, JSON.stringify(ok.datos));
+    const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) n FROM clientes WHERE documento = ?', [documento]);
+    assert.equal(n, 0, 'revisar no registra ni cobra nada');
+    const sinVerificar = await web.post('/api/publico/inscripcion/revisar', { ...base, verificacion: undefined, documento, nombres: 'María', apellidos: 'Quispe' });
+    assert.equal(sinVerificar.status, 403, 'sin el correo verificado no responde (no revela quién es socia)');
+  });
+
   it('si RENIEC no responde, no se bloquea la inscripción', async () => {
     respuesta = { status: 500, body: {} };
     const r = await inscribir({ documento: dniNuevo(), nombres: 'Lucía', apellidos: 'Ramos Pérez' });
