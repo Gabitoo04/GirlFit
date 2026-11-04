@@ -27,6 +27,7 @@ class InscripcionController {
     try {
       const documento = String((req.body || {}).documento || '').trim();
       if (!documento) throw new AppError('Escribe primero el DNI de la clienta.');
+      if (await huella.huellaDelOtroLado({ clienteDni: documento })) throw new AppError('Ya tiene su huella registrada como personal del gimnasio: con esa misma huella marca su ingreso, no hace falta otra.', 409);
       const opciones = await huella.opcionesRegistro(huellaWeb.rpID(req), { nombre: (req.body || {}).nombre, documento });
       req.session.webauthnRegistro = { challenge: opciones.challenge, documento };
       res.json(opciones);

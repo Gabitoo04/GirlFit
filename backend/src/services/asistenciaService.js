@@ -8,6 +8,11 @@ class AsistenciaService {
   async registrarIngreso(cliente_id, metodo, { foto = null } = {}) {
     if (!METODOS.includes(metodo)) metodo = 'Manual';
     try {
+      // La cámara no cuenta como clienta a quien es del personal y está en su turno (llega a trabajar, no a entrenar)
+      if (metodo === 'Facial') {
+        const desde = await require('./asistenciaPersonalService').clientaEnTurno(cliente_id);
+        if (desde) return { estado: 'Personal', notas: `Está en su turno de trabajo desde las ${desde}: no se cuenta como clienta.` };
+      }
       // 0. Una asistencia por día: si ya ingresó hoy, no se registra otra. Si la cámara la vuelve a ver y ya pasó el
       //    límite de permanencia (3 horas), se le avisa por correo (una vez), también si ya tiene su salida
       //    automática: que la cámara la vea quiere decir que sigue en el gimnasio.

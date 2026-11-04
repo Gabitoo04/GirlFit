@@ -302,6 +302,27 @@ CREATE TABLE `consentimientos_biometricos` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `credenciales_huella_personal`
+--
+
+DROP TABLE IF EXISTS `credenciales_huella_personal`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `credenciales_huella_personal` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `usuario_id` int(11) NOT NULL,
+  `credential_id` text NOT NULL,
+  `public_key` text NOT NULL,
+  `counter` int(11) NOT NULL DEFAULT 0,
+  `transports` varchar(100) DEFAULT NULL,
+  `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `usuario_id` (`usuario_id`),
+  CONSTRAINT `fk_huella_personal_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `credenciales_huella_clientes`
 --
 
@@ -832,6 +853,8 @@ CREATE TABLE `usuarios` (
   `asistencia_facial_en` datetime DEFAULT NULL,
   `descriptor_facial` text DEFAULT NULL,
   `modelo_facial` varchar(50) DEFAULT NULL,
+  `contrato_planta` tinyint(1) NOT NULL DEFAULT 0,
+  `huella_autorizada_en` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `correo` (`correo`),
   UNIQUE KEY `dni` (`dni`),
@@ -850,6 +873,7 @@ DROP TABLE IF EXISTS `asistencias_personal`;
 CREATE TABLE `asistencias_personal` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `usuario_id` int(11) NOT NULL,
+  `tipo` enum('Turno','Entrenamiento') NOT NULL DEFAULT 'Turno',
   `entrada` datetime NOT NULL DEFAULT current_timestamp(),
   `salida` datetime DEFAULT NULL,
   `metodo` varchar(20) NOT NULL DEFAULT 'Facial',

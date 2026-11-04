@@ -1,10 +1,13 @@
-const { Usuario } = require('../models');
+const { Usuario, sequelize } = require('../models');
 const { Op } = require('sequelize');
 
 class UsuarioRepository {
   async findAll() {
     return await Usuario.findAll({
-      attributes: { exclude: ['password_hash'] },
+      attributes: {
+        exclude: ['password_hash'],
+        include: [[sequelize.literal('(SELECT COUNT(*) FROM credenciales_huella_personal h WHERE h.usuario_id = `Usuario`.`id`)'), 'huellas']]
+      },
       order: [['id', 'DESC']]
     });
   }

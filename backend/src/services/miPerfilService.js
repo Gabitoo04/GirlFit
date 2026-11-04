@@ -77,11 +77,11 @@ async function horas(usuarioId) {
             COALESCE(SUM(CASE WHEN entrada >= CURDATE() - INTERVAL 6 DAY THEN ${minutos} END), 0) AS semana,
             COALESCE(SUM(CASE WHEN entrada >= DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN ${minutos} END), 0) AS mes,
             COUNT(DISTINCT CASE WHEN entrada >= DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN DATE(entrada) END) AS dias_mes
-     FROM asistencias_personal WHERE usuario_id = ? AND eliminado_en IS NULL AND entrada >= LEAST(CURDATE() - INTERVAL 6 DAY, DATE_FORMAT(CURDATE(), '%Y-%m-01'))`, [usuarioId]);
+     FROM asistencias_personal WHERE usuario_id = ? AND tipo = 'Turno' AND eliminado_en IS NULL AND entrada >= LEAST(CURDATE() - INTERVAL 6 DAY, DATE_FORMAT(CURDATE(), '%Y-%m-01'))`, [usuarioId]);
   const [turnos] = await pool.query(
     `SELECT DATE_FORMAT(entrada, '%Y-%m-%d') AS fecha, DATE_FORMAT(entrada, '%H:%i') AS entrada,
             DATE_FORMAT(salida, '%H:%i') AS salida, ${minutos} AS minutos, salida IS NULL AS abierto
-     FROM asistencias_personal WHERE usuario_id = ? AND eliminado_en IS NULL AND entrada >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+     FROM asistencias_personal WHERE usuario_id = ? AND tipo = 'Turno' AND eliminado_en IS NULL AND entrada >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
      ORDER BY entrada DESC LIMIT 62`, [usuarioId]);
   return {
     hoy: Number(r.hoy), semana: Number(r.semana), mes: Number(r.mes), dias_mes: Number(r.dias_mes),

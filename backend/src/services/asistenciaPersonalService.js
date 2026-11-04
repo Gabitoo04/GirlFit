@@ -1,8 +1,11 @@
 // =============================================
 // GIRL FIT - Asistencia del personal
 // =============================================
-// ENTRADA y SALIDA: las marca cada trabajador desde el menú de su foto ("Iniciar mi turno" / "Terminar mi turno");
-//   la salida también al cerrar sesión. Desde el 21/10/2026 el personal ya no marca con la cámara (solo clientas).
+// ENTRADA y SALIDA: con su huella en recepción (Asistencias -> Marcar con huella) o, como respaldo, desde el menú de
+//   su foto ("Iniciar mi turno" / "Terminar mi turno"); la salida también al cerrar sesión. El personal no marca con
+//   la cámara (solo clientas). Cada registro guarda cómo se marcó (Huella o Manual) para que el admin lo vea.
+// ENTRENAMIENTO: quien tiene contrato en planta 100% entrena gratis, nunca durante su turno (supervisa a las
+//   clientas). Queda como tipo 'Entrenamiento': no suma horas trabajadas.
 //   Tras terminar un turno no se abre otro hasta pasados MIN_NUEVO_TURNO minutos.
 // El administrador corrige, agrega o borra registros en Usuarios (queda en la bitácora).
 const { pool } = require('../config/db');
@@ -24,7 +27,7 @@ async function trabajador(usuarioId) {
 async function turnoAbierto(usuarioId) {
   const [[t]] = await pool.query(
     `SELECT id, DATE_FORMAT(entrada, '%H:%i') AS desde, TIMESTAMPDIFF(MINUTE, entrada, NOW()) AS minutos
-     FROM asistencias_personal WHERE usuario_id = ? AND eliminado_en IS NULL AND salida IS NULL AND DATE(entrada) = CURDATE()
+     FROM asistencias_personal WHERE usuario_id = ? AND tipo = 'Turno' AND eliminado_en IS NULL AND salida IS NULL AND DATE(entrada) = CURDATE()
      ORDER BY entrada DESC LIMIT 1`, [usuarioId]);
   return t || null;
 }
@@ -36,7 +39,7 @@ async function marcar(usuarioId, metodo = 'Manual') {
   if (abierto) return { tipo: 'en_turno', id: abierto.id, nombre: u.nombre, hora: abierto.desde, mensaje: `En turno desde las ${abierto.desde}` };
   const [[recien]] = await pool.query(
     `SELECT DATE_FORMAT(salida, '%H:%i') AS hora FROM asistencias_personal
-     WHERE usuario_id = ? AND eliminado_en IS NULL AND salida IS NOT NULL AND salida >= NOW() - INTERVAL ? MINUTE ORDER BY salida DESC LIMIT 1`, [usuarioId, MIN_NUEVO_TURNO]);
+     WHERE usuario_id = ? AND tipo = 'Turno' AND eliminado_en IS NULL AND salida IS NOT NULL AND salida >= NOW() - INTERVAL ? MINUTE ORDER BY salida DESC LIMIT 1`, [usuarioId, MIN_NUEVO_TURNO]);
   if (recien) return { tipo: 'turno_terminado', nombre: u.nombre, hora: recien.hora, mensaje: `Terminó su turno a las ${recien.hora}` };
   const [r] = await pool.query('INSERT INTO asistencias_personal (usuario_id, metodo) VALUES (?, ?)', [usuarioId, metodo]);
   const [[a]] = await pool.query("SELECT DATE_FORMAT(entrada, '%H:%i') AS hora FROM asistencias_personal WHERE id = ?", [r.insertId]);
@@ -51,7 +54,7 @@ async function miTurno(usuarioId) {
   const abierto = await turnoAbierto(usuarioId);
   const [[hoy]] = await pool.query(
     `SELECT COALESCE(SUM(TIMESTAMPDIFF(MINUTE, entrada, COALESCE(salida, NOW()))), 0) AS minutos
-     FROM asistencias_personal WHERE usuario_id = ? AND eliminado_en IS NULL AND DATE(entrada) = CURDATE()`, [usuarioId]);
+     FROM asistencias_personal WHERE usuario_id = ? AND tipo = 'Turno' AND eliminado_en IS NULL AND DATE(entrada) = CURDATE()`, [usuarioId]);
   return { abierto: !!abierto, desde: abierto ? abierto.desde : null, minutos_hoy: Number(hoy.minutos), manual: true };
 }
 
@@ -60,6 +63,40 @@ async function iniciarTurno(usuarioId) {
   const r = await marcar(usuarioId, 'Manual');
   if (r.tipo !== 'entrada') throw new AppError(r.tipo === 'en_turno' ? `Ya estás en turno desde las ${r.hora}.` : `${r.mensaje}: podrás iniciar otro turno más tarde.`);
   return { ...r, ...(await miTurno(usuarioId)) };
+}
+
+// Entrenamiento gratis (contrato en planta 100%): uno por día y nunca con el turno abierto
+async function entrenar(usuarioId, metodo = 'Huella') {
+  const [[u]] = await pool.query("SELECT id, nombre, contrato_planta FROM usuarios WHERE id = ? AND estado = 'Activo'", [usuarioId]);
+  if (!u) throw new AppError('Trabajador no encontrado', 404);
+  if (!u.contrato_planta) throw new AppError('Solo el personal con contrato en planta 100% entrena gratis. Si es socia, marca su ingreso como clienta.', 403);
+  const abierto = await turnoAbierto(usuarioId);
+  if (abierto) throw new AppError(`Estás en tu turno desde las ${abierto.desde}: durante el turno no se entrena. Termina tu turno primero.`, 409);
+  const [[hoy]] = await pool.query(
+    "SELECT DATE_FORMAT(entrada, '%H:%i') AS hora FROM asistencias_personal WHERE usuario_id = ? AND tipo = 'Entrenamiento' AND eliminado_en IS NULL AND DATE(entrada) = CURDATE() LIMIT 1", [usuarioId]);
+  if (hoy) return { tipo: 'ya_entreno', nombre: u.nombre, hora: hoy.hora, mensaje: `Ya registró su entrenamiento hoy a las ${hoy.hora}` };
+  const [r] = await pool.query("INSERT INTO asistencias_personal (usuario_id, tipo, metodo, salida) VALUES (?, 'Entrenamiento', ?, NOW())", [usuarioId, metodo]);
+  const [[a]] = await pool.query("SELECT DATE_FORMAT(entrada, '%H:%i') AS hora FROM asistencias_personal WHERE id = ?", [r.insertId]);
+  avisar();
+  return { tipo: 'entrenamiento', id: r.insertId, nombre: u.nombre, hora: a.hora, mensaje: `Entrenamiento registrado a las ${a.hora}` };
+}
+
+// Lo que necesita recepción al reconocer su huella: si está en turno y si entrena gratis
+async function situacion(usuarioId) {
+  const [[u]] = await pool.query("SELECT id, nombre, contrato_planta FROM usuarios WHERE id = ? AND estado = 'Activo'", [usuarioId]);
+  if (!u) return null;
+  const abierto = await turnoAbierto(usuarioId);
+  return { usuario_id: u.id, nombre: u.nombre, planta: !!u.contrato_planta, en_turno: !!abierto, desde: abierto ? abierto.desde : null };
+}
+
+// ¿Esta clienta es del personal y está en su turno? (la cámara no la cuenta como clienta mientras trabaja)
+async function clientaEnTurno(clienteId) {
+  const [[r]] = await pool.query(
+    `SELECT DATE_FORMAT(a.entrada, '%H:%i') AS desde FROM clientes c
+     JOIN usuarios u ON u.dni = c.documento AND u.estado = 'Activo'
+     JOIN asistencias_personal a ON a.usuario_id = u.id AND a.tipo = 'Turno' AND a.eliminado_en IS NULL AND a.salida IS NULL AND DATE(a.entrada) = CURDATE()
+     WHERE c.id = ? LIMIT 1`, [clienteId]);
+  return r ? r.desde : null;
 }
 
 async function terminarTurno(usuarioId) {
@@ -88,7 +125,8 @@ function validarHoras(fecha, entrada, salida) {
 async function crear({ usuario_id, fecha, entrada, salida }) {
   const u = await trabajador(Number(usuario_id) || 0);
   const s = validarHoras(fecha, entrada, salida);
-  const [r] = await pool.query("INSERT INTO asistencias_personal (usuario_id, entrada, salida, metodo) VALUES (?, ?, ?, 'Manual')",
+  // 'Agregado': lo puso el administrador (distinto de 'Manual', que es la trabajadora desde Mi perfil)
+  const [r] = await pool.query("INSERT INTO asistencias_personal (usuario_id, entrada, salida, metodo) VALUES (?, ?, ?, 'Agregado')",
     [u.id, `${fecha} ${entrada}:00`, s ? `${fecha} ${s}:00` : null]);
   avisar();
   return { id: r.insertId, nombre: u.nombre, fecha, entrada, salida: s };
@@ -96,10 +134,10 @@ async function crear({ usuario_id, fecha, entrada, salida }) {
 
 async function corregir(id, { entrada, salida }) {
   const [[a]] = await pool.query(
-    `SELECT a.id, u.nombre, DATE_FORMAT(a.entrada, '%Y-%m-%d') AS fecha FROM asistencias_personal a JOIN usuarios u ON u.id = a.usuario_id WHERE a.id = ? AND a.eliminado_en IS NULL`, [id]);
+    `SELECT a.id, u.nombre, DATE_FORMAT(a.entrada, '%Y-%m-%d') AS fecha FROM asistencias_personal a JOIN usuarios u ON u.id = a.usuario_id WHERE a.id = ? AND a.eliminado_en IS NULL AND a.tipo = 'Turno'`, [id]);
   if (!a) throw new AppError('Registro no encontrado', 404);
   const s = validarHoras(a.fecha, entrada, salida);
-  await pool.query("UPDATE asistencias_personal SET entrada = ?, salida = ?, metodo = IF(metodo = 'Manual', 'Manual', CONCAT(metodo, ' (corregido)')) WHERE id = ?",
+  await pool.query("UPDATE asistencias_personal SET entrada = ?, salida = ?, metodo = IF(metodo = 'Agregado' OR metodo LIKE '%(corregido)', metodo, CONCAT(metodo, ' (corregido)')) WHERE id = ?",
     [`${a.fecha} ${entrada}:00`, s ? `${a.fecha} ${s}:00` : null, id]);
   avisar();
   return { id: a.id, nombre: a.nombre, fecha: a.fecha, entrada, salida: s };
@@ -125,15 +163,16 @@ async function listar(q = {}) {
   const [filas] = await pool.query(
     `SELECT a.id, a.usuario_id, u.nombre, u.perfil, u.foto IS NOT NULL AS tiene_foto, u.foto_version,
             DATE_FORMAT(a.entrada, '%Y-%m-%d') AS fecha, DATE_FORMAT(a.entrada, '%H:%i') AS entrada,
-            DATE_FORMAT(a.salida, '%H:%i') AS salida, a.metodo,
-            IF(a.salida IS NULL, NULL, TIMESTAMPDIFF(MINUTE, a.entrada, a.salida)) AS minutos,
-            (a.salida IS NULL AND DATE(a.entrada) = CURDATE()) AS en_turno
+            DATE_FORMAT(a.salida, '%H:%i') AS salida, a.metodo, a.tipo,
+            IF(a.salida IS NULL OR a.tipo <> 'Turno', NULL, TIMESTAMPDIFF(MINUTE, a.entrada, a.salida)) AS minutos,
+            (a.tipo = 'Turno' AND a.salida IS NULL AND DATE(a.entrada) = CURDATE()) AS en_turno
      FROM asistencias_personal a JOIN usuarios u ON u.id = a.usuario_id
      WHERE a.eliminado_en IS NULL AND a.entrada >= ? AND a.entrada < (? + INTERVAL 1 DAY)
      ORDER BY a.entrada DESC`, [desde, hasta]);
   const porUsuario = new Map();
   for (const f of filas) {
     f.tiene_foto = !!f.tiene_foto; f.en_turno = !!f.en_turno;
+    if (f.tipo !== 'Turno') continue; // los entrenamientos se listan pero no suman días ni horas
     const r = porUsuario.get(f.usuario_id) || { usuario_id: f.usuario_id, nombre: f.nombre, perfil: f.perfil, tiene_foto: f.tiene_foto, foto_version: f.foto_version, dias: new Set(), minutos: 0, sin_salida: 0 };
     r.dias.add(f.fecha);
     if (f.minutos !== null) r.minutos += Number(f.minutos); else if (f.en_turno) r.en_turno = true; else r.sin_salida++;
@@ -149,9 +188,9 @@ async function enTurno() {
     `SELECT u.id, u.nombre, u.perfil, u.foto IS NOT NULL AS tiene_foto, u.foto_version,
             DATE_FORMAT(MAX(a.entrada), '%H:%i') AS desde
      FROM usuarios u
-     LEFT JOIN asistencias_personal a ON a.usuario_id = u.id AND a.eliminado_en IS NULL AND a.salida IS NULL AND DATE(a.entrada) = CURDATE()
+     LEFT JOIN asistencias_personal a ON a.usuario_id = u.id AND a.tipo = 'Turno' AND a.eliminado_en IS NULL AND a.salida IS NULL AND DATE(a.entrada) = CURDATE()
      WHERE u.estado = 'Activo' GROUP BY u.id ORDER BY u.nombre`);
   return rows.map(r => ({ ...r, tiene_foto: !!r.tiene_foto, en_turno: !!r.desde }));
 }
 
-module.exports = { marcar, miTurno, iniciarTurno, terminarTurno, crear, corregir, eliminar, listar, enTurno, MIN_NUEVO_TURNO };
+module.exports = { marcar, miTurno, iniciarTurno, terminarTurno, entrenar, situacion, clientaEnTurno, crear, corregir, eliminar, listar, enTurno, MIN_NUEVO_TURNO };

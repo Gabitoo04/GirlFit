@@ -89,6 +89,7 @@ class ClienteController {
   async opcionesHuella(req, res, next) {
     try {
       const cliente = await consentimiento.exigirVigente(req.params.id); // sin autorización vigente: 403
+      if (await huella.huellaDelOtroLado({ clienteDni: cliente.documento })) throw new AppError('Ya tiene su huella registrada como personal del gimnasio: con esa misma huella marca su ingreso, no hace falta otra.', 409);
       const opciones = await huella.opcionesRegistro(huellaWeb.rpID(req), { nombre: cliente.nombre, documento: cliente.documento });
       req.session.webauthnRegistro = { challenge: opciones.challenge, cliente_id: Number(req.params.id) };
       res.json(opciones);

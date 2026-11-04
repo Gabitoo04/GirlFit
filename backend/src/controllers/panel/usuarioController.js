@@ -32,7 +32,7 @@ class UsuarioController {
       const antes = previo ? previo.toJSON() : null;
       const actualizado = await usuarioService.actualizarUsuario(req.params.id, req.body, req.session.userId);
       const { password_hash, ...seguro } = actualizado.toJSON();
-      const cambios = diferencias(antes, seguro, ['nombre', 'correo', 'perfil', 'dni', 'celular', 'estado']);
+      const cambios = diferencias(antes, seguro, ['nombre', 'correo', 'perfil', 'dni', 'celular', 'estado', 'contrato_planta']);
       if (req.body.password && req.body.password.trim()) cambios.password = 'cambiada';
       if (Object.keys(cambios).length) {
         await bitacoraService.desdeReq(req, 'MODIFICACION', `Editó el usuario del staff ${seguro.nombre}`, { modulo: 'usuarios', entidad: 'usuarios', entidad_id: seguro.id, detalle: cambios });

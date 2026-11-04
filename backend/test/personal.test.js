@@ -252,7 +252,7 @@ describe('Asistencia del personal: administración', () => {
     const dia = (await admin.get(`/api/personal/asistencias?desde=${fecha}&hasta=${fecha}`)).datos;
     const fila = dia.filas.find(f => f.id === nuevo.datos.id);
     assert.equal(fila.minutos, 390);
-    assert.equal(fila.metodo, 'Manual');
+    assert.equal(fila.metodo, 'Agregado', 'lo agregó el administrador');
 
     assert.equal((await admin.put(`/api/personal/asistencias/${nuevo.datos.id}`, { entrada: '15:00', salida: '14:00' })).status, 400, 'salida antes de la entrada');
     assert.equal((await admin.put(`/api/personal/asistencias/${nuevo.datos.id}`, { entrada: '25:00' })).status, 400, 'hora inválida');

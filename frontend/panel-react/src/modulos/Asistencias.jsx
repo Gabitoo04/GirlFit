@@ -120,7 +120,34 @@ export default function Asistencias({ sesion, ir }) {
   }
 
 
-  // Huella: pide la huella al lector, el servidor dice quién es y se registra su ingreso
+  // Huella de alguien del personal: solo trabajar -> se inicia el turno de una vez; si puede elegir, dos botones
+  // grandes ("Vengo a trabajar" / "Vengo a entrenar"); en turno -> confirmar que termina su turno
+  async function accionPersonal({ nombre, personal, opciones }) {
+    let accion = opciones.length === 1 && opciones[0] === 'trabajar' ? 'trabajar' : null;
+    if (!accion && opciones[0] === 'terminar') {
+      const r = await Swal.fire({
+        title: nombre, icon: 'question', text: `Está en su turno desde las ${personal.desde}. ¿Termina su turno?`,
+        footer: 'Durante el turno no se entrena: si viene a entrenar, primero termina su turno.',
+        showCancelButton: true, confirmButtonText: '<i class="fas fa-door-closed me-1"></i> Terminar mi turno', cancelButtonText: 'Cancelar'
+      });
+      accion = r.isConfirmed ? 'terminar' : null;
+    } else if (!accion) {
+      const r = await Swal.fire({
+        title: nombre, icon: 'question', text: '¿A qué viene?',
+        footer: personal.planta ? 'Contrato en planta: entrena gratis fuera de su turno.' : 'Entrena como socia, con su membresía.',
+        showDenyButton: true, showCancelButton: true,
+        confirmButtonText: '<i class="fas fa-id-badge me-1"></i> Vengo a trabajar',
+        denyButtonText: '<i class="fas fa-dumbbell me-1"></i> Vengo a entrenar', cancelButtonText: 'Cancelar'
+      });
+      accion = r.isConfirmed ? 'trabajar' : r.isDenied ? 'entrenar' : null;
+    }
+    if (!accion) return Swal.fire('Cancelado', 'No se marcó nada.', 'info');
+    const r = await enviar('/api/webauthn/clientes/personal', { accion });
+    if (r.ok) { Swal.fire('¡Listo!', r.datos.mensaje, 'success'); cargarHoy(); }
+    else Swal.fire('Atención', r.datos.error || 'No se pudo marcar', 'warning');
+  }
+
+  // Huella: pide la huella al lector, el servidor dice quién es y se registra su ingreso (clientas) o su turno (personal)
   async function marcarBiometrica() {
     if (!window.PublicKeyCredential) return Swal.fire('Atención', 'Tu navegador no soporta biometría', 'error');
     try {
@@ -140,7 +167,8 @@ export default function Asistencias({ sesion, ir }) {
           userHandle: cred.response.userHandle ? bytesABase64url(new Uint8Array(cred.response.userHandle)) : null
         }
       });
-      if (ver.datos.success && ver.datos.cliente_id) {
+      if (ver.datos.success && ver.datos.opciones) await accionPersonal(ver.datos);
+      else if (ver.datos.success && ver.datos.cliente_id) {
         const reg = await enviar('/api/asistencias/registrar', { cliente_id: ver.datos.cliente_id, metodo: 'Biométrico' });
         if (reg.ok) {
           Swal.fire('¡Éxito!', 'Asistencia biométrica registrada para ' + (ver.datos.nombre || 'el cliente'), 'success');

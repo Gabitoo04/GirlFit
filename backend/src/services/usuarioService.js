@@ -64,6 +64,7 @@ class UsuarioService {
       perfil: data.perfil || 'Recepcionista',
       dni: data.dni || null,
       celular: data.celular || null,
+      contrato_planta: data.contrato_planta === true,
       estado: data.estado || 'Activo'
     });
 
@@ -89,6 +90,7 @@ class UsuarioService {
       celular: data.celular || null,
       estado: data.estado
     };
+    if (typeof data.contrato_planta === 'boolean') payload.contrato_planta = data.contrato_planta;
 
     // Actualizar contraseña solo si el admin escribe una nueva
     if (data.password && data.password.trim() !== '') {
@@ -116,6 +118,9 @@ class UsuarioService {
 
     const eliminado = await usuarioRepository.logicalDelete(id);
     if (!eliminado) throw new AppError('Usuario no encontrado.', 404);
+    // Biometría: al eliminarla se borra su huella (excepción al borrado lógico)
+    await pool.query('DELETE FROM credenciales_huella_personal WHERE usuario_id = ?', [id]);
+    await pool.query('UPDATE usuarios SET huella_autorizada_en = NULL WHERE id = ?', [id]);
     require('./facial/galeria').invalidar();
     return eliminado;
   }

@@ -4,6 +4,7 @@
 // Migrado de frontend/panel/js/usuarios.js y frontend/panel/js/asistenciaPersonal.js (misma API y mismos mensajes).
 //   - Usuarios: nombres y apellidos en dos campos, DNI, celular, correo, contraseña, perfil y estado.
 //   - Asistencia del personal: entradas y salidas que marca cada trabajador, y quién está en turno (tiempo real, área 'personal').
+//   - Huella para marcar el turno en recepción (con su autorización) y contrato en planta 100% (entrena gratis).
 // Eliminar = borrado lógico en el servidor (el usuario se oculta, no se borra de la base).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
@@ -18,8 +19,25 @@ import { dividirNombre, hoyTexto, unirNombre } from '../nucleo/util';
 import './Usuarios.css';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 import { rangoFecha } from '../nucleo/fechas';
+import { registrarHuella, mensajeErrorHuella } from '../nucleo/huella';
 
-const VACIO = { id: null, nombres: '', apellidos: '', dni: '', celular: '', correo: '', password: '', perfil: '', estado: 'Activo' };
+const VACIO = { id: null, nombres: '', apellidos: '', dni: '', celular: '', correo: '', password: '', perfil: '', estado: 'Activo', contrato_planta: false };
+
+// Cómo se marcó cada registro del personal
+const COMO = {
+  Huella: { icono: 'fa-fingerprint', texto: 'Huella' },
+  Manual: { icono: 'fa-hand-pointer', texto: 'Manual', titulo: 'Lo marcó desde Mi perfil (sin huella)' },
+  Agregado: { icono: 'fa-pen-nib', texto: 'Agregado', titulo: 'Lo agregó un administrador' }
+};
+function Como({ metodo }) {
+  const corregido = / \(corregido\)$/.test(metodo || '');
+  const c = COMO[String(metodo || '').replace(/ \(corregido\)$/, '')] || { icono: 'fa-question', texto: metodo || '—' };
+  return (
+    <span className="text-nowrap small" title={corregido ? 'Un administrador corrigió las horas' : c.titulo}>
+      <i className={`fas ${c.icono} me-1 text-muted`}></i>{c.texto}{corregido ? <i className="fas fa-pen-nib text-muted ms-1"></i> : null}
+    </span>
+  );
+}
 
 // ---------- Utilidades de la asistencia ----------
 const menosDias = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
@@ -66,14 +84,14 @@ export default function Usuarios({ sesion, ir }) {
   const abrir = (u) => {
     if (!u) { setEditando({ ...VACIO, perfil: perfiles.length ? perfiles[0].nombre : '' }); return; }
     const partes = dividirNombre(u.nombre);
-    setEditando({ id: u.id, nombres: partes.nombres, apellidos: partes.apellidos, dni: u.dni || '', celular: u.celular || '', correo: u.correo || '', password: '', perfil: u.perfil, estado: u.estado });
+    setEditando({ id: u.id, nombres: partes.nombres, apellidos: partes.apellidos, dni: u.dni || '', celular: u.celular || '', correo: u.correo || '', password: '', perfil: u.perfil, estado: u.estado, contrato_planta: !!u.contrato_planta });
   };
   const poner = (campo) => (valor) => setEditando(e => ({ ...e, [campo]: valor }));
 
   async function guardar(ev) {
     ev.preventDefault();
-    const { id, nombres, apellidos, correo, perfil, dni, celular, estado, password } = editando;
-    const data = { nombre: unirNombre(nombres, apellidos), correo, perfil, dni, celular, estado };
+    const { id, nombres, apellidos, correo, perfil, dni, celular, estado, password, contrato_planta } = editando;
+    const data = { nombre: unirNombre(nombres, apellidos), correo, perfil, dni, celular, estado, contrato_planta: !!contrato_planta };
     if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/.test(data.nombre)) {
       toast('El nombre solo puede contener letras y espacios', 'error');
       return;
@@ -100,6 +118,35 @@ export default function Usuarios({ sesion, ir }) {
       if (e.estado) Swal.fire('Atención', e.message || 'No se pudo eliminar', 'warning');
       else Swal.fire('Error', 'Error de conexión', 'error');
     }
+  }
+
+  // Huella para marcar su turno: es un dato biométrico, la trabajadora tiene que autorizarlo
+  async function pedirHuella(u) {
+    const r = await Swal.fire({
+      title: `Huella de ${u.nombre}`, icon: 'info',
+      html: 'Con su huella marcará su turno en recepción (Asistencias → Marcar con huella). El lector guarda la huella; el sistema solo guarda una llave.',
+      input: 'checkbox', inputValue: 0, inputPlaceholder: 'Ella autoriza el uso de su huella para marcar su asistencia',
+      inputValidator: (v) => (v ? undefined : 'Necesitas su autorización'),
+      showCancelButton: true, confirmButtonText: '<i class="fas fa-fingerprint me-1"></i> Leer huella', cancelButtonText: 'Cancelar'
+    });
+    if (!r.isConfirmed) return;
+    try {
+      Swal.fire({ title: 'Coloca el dedo', text: 'Esperando al lector biométrico...', icon: 'info', showConfirmButton: false, allowOutsideClick: false });
+      await registrarHuella(`/api/usuarios/${u.id}/huella`, { autoriza: true });
+      Swal.fire('Huella registrada', 'Ya puede marcar su turno con la huella.', 'success');
+      cargarUsuarios();
+    } catch (e) {
+      Swal.fire('No se registró la huella', e.estado ? (e.message || 'No se pudo registrar la huella') : mensajeErrorHuella(e), 'warning');
+    }
+  }
+  async function quitarHuella(u) {
+    const si = await confirmar({ titulo: '¿Quitar su huella?', html: `<b>${escaparHTML(u.nombre)}</b> marcará su turno a mano desde Mi perfil hasta que se registre otra.`, boton: 'Quitar huella', peligro: true });
+    if (!si) return;
+    try {
+      await api(`/api/usuarios/${u.id}/huella`, { metodo: 'DELETE' });
+      toast('Huella quitada');
+      cargarUsuarios();
+    } catch (e) { error('No se pudo', e.message); }
   }
 
   // ---------- Asistencia del personal ----------
@@ -221,7 +268,12 @@ export default function Usuarios({ sesion, ir }) {
                     : !filtrados.length ? <FilaVacia columnas={columnas} icono="fa-search" texto="Nadie coincide con tu búsqueda" detalle="Prueba con otro nombre, correo o DNI." />
                       : pagUsuarios.filas.map(item => (
                         <tr key={item.id}>
-                          <td><NombrePersona nombre={item.nombre} /><div className="small text-muted d-md-none">{item.correo}</div></td>
+                          <td>
+                            <NombrePersona nombre={item.nombre} />
+                            {Number(item.huellas) ? <i className="fas fa-fingerprint text-success ms-2" title="Tiene huella para marcar su turno"></i> : null}
+                            {item.contrato_planta ? <span className="badge text-bg-light border ms-2" title="Contrato en planta 100%: entrena gratis fuera de su turno">Planta</span> : null}
+                            <div className="small text-muted d-md-none">{item.correo}</div>
+                          </td>
                           <td className={OCULTA}>{item.correo}</td>
                           <td>{item.perfil}</td>
                           {hayDni ? <td className={OCULTA}>{item.dni || '-'}</td> : null}
@@ -231,7 +283,10 @@ export default function Usuarios({ sesion, ir }) {
                           <td className="text-end">
                             <AccionesFila
                               acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrir(item) }]}
-                              menu={[{ texto: 'Desactivar', icono: 'fa-user-slash', peligro: true, onClick: () => eliminar(item) }]} />
+                              menu={[
+                                Number(item.huellas) ? { texto: 'Quitar huella', icono: 'fa-fingerprint', onClick: () => quitarHuella(item) }
+                                  : { texto: 'Registrar huella', icono: 'fa-fingerprint', onClick: () => pedirHuella(item) },
+                                { texto: 'Desactivar', icono: 'fa-user-slash', peligro: true, onClick: () => eliminar(item) }]} />
                           </td>
                         </tr>
                       ))}
@@ -293,26 +348,27 @@ export default function Usuarios({ sesion, ir }) {
         <div className="table-container">
           <div className="table-responsive">
             <table className="table table-hover align-middle mb-0">
-              <thead className="table-active"><tr><th>Trabajador</th><th>Fecha</th><th>Entrada</th><th>Salida</th><th>Tiempo</th><th className="text-end">Acciones</th></tr></thead>
+              <thead className="table-active"><tr><th>Trabajador</th><th>Fecha</th><th>Entrada</th><th>Salida</th><th>Tiempo</th><th className="d-none d-md-table-cell">Cómo</th><th className="text-end">Acciones</th></tr></thead>
               <tbody id="ap-tabla">
-                {falla ? <tr><td colSpan={6} className="text-center text-danger">{falla}</td></tr>
-                  : datos === null ? <tr><td colSpan={6} className="text-center text-muted">Cargando...</td></tr>
-                    : !datos.filas.length ? <FilaVacia columnas={6} icono="fa-clock" texto="Sin registros en este período" detalle="Cuando alguien marque su turno aparecerá aquí." accion={{ texto: 'Agregar registro', icono: 'fa-plus', onClick: abrirAgregar }} />
+                {falla ? <tr><td colSpan={7} className="text-center text-danger">{falla}</td></tr>
+                  : datos === null ? <tr><td colSpan={7} className="text-center text-muted">Cargando...</td></tr>
+                    : !datos.filas.length ? <FilaVacia columnas={7} icono="fa-clock" texto="Sin registros en este período" detalle="Cuando alguien marque su turno aparecerá aquí." accion={{ texto: 'Agregar registro', icono: 'fa-plus', onClick: abrirAgregar }} />
                       : pagTurnos.filas.map(f => (
                         <tr key={f.id}>
                           <td><div className="d-flex align-items-center gap-2"><Avatar u={f} clase="mini" /><NombrePersona nombre={f.nombre} /><small className="text-muted d-none d-md-inline">{f.perfil}</small></div></td>
                           <td>{fechaCorta(f.fecha)}</td>
                           <td>{f.entrada}</td>
-                          <td>{f.salida ? f.salida : <span className="text-muted">—</span>}</td>
+                          <td>{f.tipo !== 'Entrenamiento' && f.salida ? f.salida : <span className="text-muted">—</span>}</td>
                           <td>
-                            {f.minutos !== null ? horas(Number(f.minutos))
-                              : f.en_turno ? <Estado tipo="ok">En turno</Estado>
-                                : <span title="Olvidó marcar su salida: corrígela con el botón Corregir"><Estado tipo="aviso">Sin salida</Estado></span>}
-                            {/Manual|corregido/.test(f.metodo) ? <> <i className="fas fa-pen-nib text-muted ms-1" title="Registro agregado o corregido por un administrador"></i></> : null}
+                            {f.tipo === 'Entrenamiento' ? <span title="Contrato en planta: entrenó gratis. No suma horas trabajadas."><Estado tipo="neutro" icono="fa-dumbbell">Entrenó</Estado></span>
+                              : f.minutos !== null ? horas(Number(f.minutos))
+                                : f.en_turno ? <Estado tipo="ok">En turno</Estado>
+                                  : <span title="Olvidó marcar su salida: corrígela con el botón Corregir"><Estado tipo="aviso">Sin salida</Estado></span>}
                           </td>
+                          <td className="d-none d-md-table-cell"><Como metodo={f.metodo} /></td>
                           <td className="text-end">
                             <AccionesFila
-                              acciones={[{ texto: 'Corregir', icono: 'fa-pen', titulo: 'Corregir horas', onClick: () => abrirCorregir(f) }]}
+                              acciones={f.tipo === 'Entrenamiento' ? [] : [{ texto: 'Corregir', icono: 'fa-pen', titulo: 'Corregir horas', onClick: () => abrirCorregir(f) }]}
                               menu={[{ texto: 'Eliminar registro', icono: 'fa-trash', peligro: true, onClick: () => borrarRegistro(f) }]} />
                           </td>
                         </tr>
@@ -346,6 +402,11 @@ export default function Usuarios({ sesion, ir }) {
               <Selector etiqueta="Perfil" valor={editando.perfil} alCambiar={poner('perfil')} required clase="mb-3"
                 opciones={perfiles.some(p => p.nombre === editando.perfil) || !editando.perfil ? perfiles.map(p => p.nombre) : [editando.perfil, ...perfiles.map(p => p.nombre)]} />
               <Selector etiqueta="Estado" valor={editando.estado} alCambiar={poner('estado')} required opciones={['Activo', 'Inactivo']} clase="mb-3" />
+              <div className="form-check">
+                <input className="form-check-input" type="checkbox" id="u-planta" checked={!!editando.contrato_planta} onChange={e => poner('contrato_planta')(e.target.checked)} />
+                <label className="form-check-label" htmlFor="u-planta">Contrato en planta 100%</label>
+                <div className="form-text">Entrena gratis, siempre fuera de su turno.</div>
+              </div>
             </Modal.Body>
             <Modal.Footer>
               <BotonesGuardar alCancelar={() => setEditando(null)} guardando={guardando} texto="Guardar Cambios" />

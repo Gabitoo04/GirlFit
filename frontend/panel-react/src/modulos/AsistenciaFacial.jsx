@@ -16,6 +16,7 @@ const ESTILOS = {
   exito: { clase: 'text-success', icono: 'fa-check-circle', texto: () => 'INGRESO REGISTRADO' },
   ya_registrada: { clase: 'text-info', icono: 'fa-check-double', texto: () => 'YA SE REGISTRÓ HOY' },
   fuera_horario: { clase: 'text-warning', icono: 'fa-hourglass-end', texto: () => 'FUERA DE HORARIO' },
+  personal: { clase: 'text-info', icono: 'fa-id-badge', texto: () => 'EN SU TURNO (PERSONAL)' },
   denegado: { clase: 'text-danger', icono: 'fa-times-circle', texto: () => 'DENEGADO' },
   error: { clase: 'text-danger', icono: 'fa-exclamation-triangle', texto: () => 'ERROR' }
 };
@@ -76,7 +77,7 @@ function VentanaHistorial({ registro, alCerrar }) {
 // Pitido corto sin archivos de audio
 let audioCtx = null;
 function sonar(resultado) {
-  if (resultado === 'ya_registrada' || resultado === 'fuera_horario') return;
+  if (resultado === 'ya_registrada' || resultado === 'fuera_horario' || resultado === 'personal') return;
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const osc = audioCtx.createOscillator();

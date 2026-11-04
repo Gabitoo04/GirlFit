@@ -140,6 +140,7 @@ async function registrarAsistencia(socket, cliente, foto) {
     const r = await asistenciaService.registrarIngreso(cliente.cliente_id, 'Facial', { foto });
     evento.historial = await historialDe(cliente.cliente_id);
     if (r.estado === 'Aprobado') socket.emit('asistencia', { ...evento, resultado: 'exito', mensaje: r.notas });
+    else if (r.estado === 'Personal') socket.emit('asistencia', { ...evento, resultado: 'personal', mensaje: r.notas });
     else if (r.estado === 'Duplicado') socket.emit('asistencia', { ...evento, resultado: r.fueraHorario ? 'fuera_horario' : 'ya_registrada', mensaje: r.notas });
     else socket.emit('asistencia', { ...evento, resultado: 'denegado', mensaje: r.notas });
   } catch (e) {

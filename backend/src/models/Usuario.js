@@ -13,7 +13,10 @@ const Usuario = sequelize.define('Usuario', {
   estado: { type: DataTypes.ENUM('Activo', 'Inactivo', 'Eliminado'), defaultValue: 'Activo' },
   fecha_registro: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   intentos_fallidos: { type: DataTypes.INTEGER, defaultValue: 0 },
-  bloqueado_hasta: { type: DataTypes.DATE, allowNull: true }
+  bloqueado_hasta: { type: DataTypes.DATE, allowNull: true },
+  // Contrato en planta 100%: entrena gratis (fuera de su turno). huella_autorizada_en: autorizó usar su huella
+  contrato_planta: { type: DataTypes.BOOLEAN, defaultValue: false },
+  huella_autorizada_en: { type: DataTypes.DATE, allowNull: true }
 }, { tableName: 'usuarios', timestamps: false });
 
 module.exports = Usuario;

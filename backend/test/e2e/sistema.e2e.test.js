@@ -138,4 +138,45 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       assert.deepEqual(page.erroresJS, []);
     } finally { await page.cerrar(); }
   });
+
+  it('turno con huella: se registra en Usuarios (con su autorización) y marca en Asistencias', async () => {
+    const dni = String(76900000 + Math.floor(Math.random() * 99999));
+    const hash = await require('bcryptjs').hash('ClaveTurno2026', 4);
+    const [r] = await e.ctx.pool.query(
+      "INSERT INTO usuarios (nombre, correo, password_hash, perfil, dni, contrato_planta) VALUES ('Entrenadora Navegador Paz', ?, ?, 'Entrenadora', ?, 1)",
+      [`turno.${dni}@gmail.com`, hash, dni]);
+    const page = await nav.pagina(e);
+    try {
+      await nav.login(page, e.base);
+      await nav.lectorHuellaVirtual(page);
+      await page.goto(e.base + '/usuarios', { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => [...document.querySelectorAll('#tabla-usuarios tr')].some(t => t.textContent.includes('Entrenadora Navegador Paz')));
+      await page.evaluate(() => [...document.querySelectorAll('#tabla-usuarios tr')].find(t => t.textContent.includes('Entrenadora Navegador Paz')).querySelector('.acciones-mas').click());
+      await nav.esperar(300);
+      await page.evaluate(() => [...document.querySelectorAll('.dropdown-menu.show .dropdown-item')].find(b => /Registrar huella/.test(b.textContent)).click());
+      await page.waitForSelector('.swal2-confirm');
+      await page.click('.swal2-confirm'); // sin marcar la autorización no deja seguir
+      await nav.esperar(300);
+      assert.match(await nav.textoAlerta(page), /Necesitas su autorización/);
+      await page.click('#swal2-checkbox');
+      await page.click('.swal2-confirm');
+      await nav.esperarTitulo(page, /Huella registrada|No se registró/);
+      assert.match(await nav.textoAlerta(page), /Huella registrada/);
+      await cerrarAviso(page);
+      await page.waitForFunction(() => [...document.querySelectorAll('#tabla-usuarios tr')].find(t => t.textContent.includes('Entrenadora Navegador Paz')).querySelector('.fa-fingerprint'), { timeout: 8000 });
+
+      // En recepción: pone el dedo y elige "Vengo a trabajar"
+      await page.goto(e.base + '/asistencias', { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#formAsistencia');
+      await page.evaluate(() => [...document.querySelectorAll('button')].find(b => /Marcar con huella/.test(b.textContent)).click());
+      await nav.esperarTitulo(page, /Entrenadora Navegador Paz/);
+      assert.match(await nav.textoAlerta(page), /Vengo a trabajar.*Vengo a entrenar/);
+      await page.click('.swal2-confirm');
+      await nav.esperarTitulo(page, /Listo|Atención/);
+      assert.match(await nav.textoAlerta(page), /turno iniciado/);
+      const [[t]] = await e.ctx.pool.query('SELECT tipo, metodo, salida FROM asistencias_personal WHERE usuario_id = ?', [r.insertId]);
+      assert.deepEqual([t.tipo, t.metodo, t.salida], ['Turno', 'Huella', null]);
+      assert.deepEqual(page.erroresJS, []);
+    } finally { await page.cerrar(); }
+  });
 });
