@@ -18,10 +18,11 @@ const TABLA = `CREATE TABLE IF NOT EXISTS migraciones_aplicadas (
   PRIMARY KEY (archivo)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci`;
 
-// Archivos en orden (el nombre empieza con la fecha: AAAA-MM-DD_nombre.sql)
+// Archivos en orden (el nombre empieza con la fecha: AAAA-MM-DD_nombre.sql). También .js para lo que SQL no puede
+// hacer solo (p. ej., convertir datos): exporta async function (conn) y corre en la base elegida.
 function archivos() {
   if (!fs.existsSync(carpeta())) return [];
-  return fs.readdirSync(carpeta()).filter(f => /^\d{4}-\d{2}-\d{2}_.+\.sql$/.test(f)).sort();
+  return fs.readdirSync(carpeta()).filter(f => /^\d{4}-\d{2}-\d{2}_.+\.(sql|js)$/.test(f)).sort();
 }
 
 // Contenido listo para correr en la base elegida: sin las líneas "USE girlfit_db;" que traen las migraciones
@@ -58,7 +59,13 @@ async function estado(conn) {
 async function aplicar(conn, archivo) {
   const { sql, huella } = leer(archivo);
   await conn.query(TABLA);
-  await conn.query(sql);
+  if (archivo.endsWith('.js')) {
+    const ruta = path.join(carpeta(), archivo);
+    delete require.cache[require.resolve(ruta)];
+    await require(ruta)(conn);
+  } else {
+    await conn.query(sql);
+  }
   await conn.query("INSERT INTO migraciones_aplicadas (archivo, huella, modo) VALUES (?, ?, 'Aplicada')", [archivo, huella]);
 }
 

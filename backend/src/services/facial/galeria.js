@@ -5,6 +5,7 @@
 // (6 rostros contra 2500 patrones ≈ 10 ms). Los patrones nunca salen al navegador.
 const { pool } = require('../../config/db');
 const { CONFIG, nombreModelo } = require('./index');
+const { deBinario } = require('./descriptor');
 
 const RECARGA_MAX_MS = 60 * 1000;
 
@@ -24,7 +25,7 @@ function matriz(vectores, filas, nombres) {
 async function cargar() {
   const versionAlEmpezar = version;
   const [rows] = await pool.execute(
-    `SELECT p.cliente_id, c.nombre, c.documento, p.descriptor_json
+    `SELECT p.cliente_id, c.nombre, c.documento, p.descriptor
      FROM patrones_faciales p
      JOIN clientes c ON c.id = p.cliente_id
      WHERE p.modelo = ? AND c.estado = 'Activo' AND c.consentimiento_biometrico = 1`,
@@ -32,11 +33,9 @@ async function cargar() {
   );
   const vectores = [], filas = [], nombres = new Map();
   for (const r of rows) {
-    try {
-      const v = JSON.parse(r.descriptor_json);
-      if (!Array.isArray(v) || v.length === 0) continue;
-      vectores.push(v); filas.push(r.cliente_id); nombres.set(r.cliente_id, r.nombre);
-    } catch (e) { /* patrón corrupto: se ignora */ }
+    const v = deBinario(r.descriptor);
+    if (!v) continue; // patrón dañado: se ignora
+    vectores.push(v); filas.push(r.cliente_id); nombres.set(r.cliente_id, r.nombre);
   }
   // El personal no se reconoce con la cámara: marca su turno a mano (menú de su foto -> Iniciar mi turno)
   estado = { ...matriz(vectores, filas, nombres), cargadoEn: Date.now() };

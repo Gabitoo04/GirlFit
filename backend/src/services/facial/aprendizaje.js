@@ -10,6 +10,7 @@
 const { pool } = require('../../config/db');
 const galeria = require('./galeria');
 const { nombreModelo } = require('./index');
+const { aBinario } = require('./descriptor');
 
 const MAX_APRENDIDOS = 5;
 const PARECIDO_MINIMO = 0.45;
@@ -36,9 +37,9 @@ async function aprender(clienteId, descriptor, { similitud, margen }) {
     // Solo si SIGUE activa y con consentimiento, revisado en la misma operación: si justo se revoca, MySQL espera a
     // que termine la revocación (consentimientoService.revocar bloquea a la clienta) y no guarda nada
     const [nuevo] = await pool.query(
-      `INSERT INTO patrones_faciales (cliente_id, modelo, origen, descriptor_json)
+      `INSERT INTO patrones_faciales (cliente_id, modelo, origen, descriptor)
        SELECT id, ?, 'aprendido', ? FROM clientes WHERE id = ? AND estado = 'Activo' AND consentimiento_biometrico = 1 LOCK IN SHARE MODE`,
-      [modelo, JSON.stringify(Array.from(descriptor, x => +x.toFixed(6))), clienteId]);
+      [modelo, aBinario(descriptor), clienteId]);
     if (nuevo.affectedRows !== 1) return false;
     // Se quedan solo los MAX_APRENDIDOS más recientes
     const [viejos] = await pool.query(

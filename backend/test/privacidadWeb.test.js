@@ -134,7 +134,7 @@ describe('Clienta dada de baja que vuelve por la web', () => {
 
   it('con su MISMO DNI y su MISMO correo (verificado): se reactiva sola, sin su biometría anterior', async () => {
     const e = await eliminada();
-    await ctx.pool.query("INSERT INTO patrones_faciales (cliente_id, modelo, origen, descriptor_json) VALUES (?, 'arcface_mbf', 'registro', '[0.1]')", [e.id]);
+    await ctx.pool.query("INSERT INTO patrones_faciales (cliente_id, modelo, origen, descriptor) VALUES (?, 'arcface_mbf', 'registro', ?)", [e.id, Buffer.alloc(2048)]);
     await ctx.pool.query('UPDATE clientes SET consentimiento_biometrico = 1 WHERE id = ?', [e.id]);
     const r = await web.post('/api/publico/inscripcion', { documento: e.documento, nombre: 'Vuelve Sola', telefono: '912345678', correo: e.correo, verificacion: await verificar(e.correo), plan_id: plan.id, acepta_terminos: true, fecha_nacimiento: '1995-05-05', token: await token(), clave: crypto.randomUUID() });
     assert.equal(r.status, 200, JSON.stringify(r.datos));

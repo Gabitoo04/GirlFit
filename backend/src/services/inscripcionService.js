@@ -4,6 +4,7 @@ const { Op } = require('sequelize');
 
 const galeria = require('./facial/galeria');
 const { validarPatrones } = require('./facial/patrones');
+const { aBinario } = require('./facial/descriptor');
 
 const { METODOS_PAGO, fechaLocal, sumarDias, precioVigente } = require('../utils/constantes');
 const { AppError } = require('../utils/errores');
@@ -175,9 +176,9 @@ class InscripcionService {
       if (hayPatrones) {
         for (const descriptor of data.patrones_faciales) {
            await sequelize.query(
-             'INSERT INTO patrones_faciales (cliente_id, modelo, descriptor_json) VALUES (?, ?, ?)',
+             'INSERT INTO patrones_faciales (cliente_id, modelo, descriptor) VALUES (?, ?, ?)',
              {
-               replacements: [nuevoCliente.id, modeloFacial, JSON.stringify(descriptor)],
+               replacements: [nuevoCliente.id, modeloFacial, aBinario(descriptor)],
                transaction: t
              }
            );

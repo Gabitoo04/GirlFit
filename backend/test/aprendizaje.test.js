@@ -2,6 +2,7 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { iniciar } = require('./helpers/entorno');
+const { aBinario } = require('../src/services/facial/descriptor');
 
 let ctx;
 const clientas = [];
@@ -48,13 +49,13 @@ describe('Aprendizaje de la cámara', () => {
   it('se queda con los 5 más recientes y nunca toca los del registro', async () => {
     const c = await nueva();
     for (let i = 0; i < 2; i++) {
-      await ctx.pool.query("INSERT INTO patrones_faciales (cliente_id, modelo, origen, descriptor_json) VALUES (?, ?, 'registro', ?)",
-        [c.id, modelo(), JSON.stringify(Array.from(descriptor()))]);
+      await ctx.pool.query("INSERT INTO patrones_faciales (cliente_id, modelo, origen, descriptor) VALUES (?, ?, 'registro', ?)",
+        [c.id, modelo(), aBinario(descriptor())]);
     }
     for (let dias = 1; dias <= 6; dias++) {
       await ctx.pool.query(
-        "INSERT INTO patrones_faciales (cliente_id, modelo, origen, descriptor_json, fecha_registro) VALUES (?, ?, 'aprendido', ?, NOW() - INTERVAL ? DAY)",
-        [c.id, modelo(), JSON.stringify(Array.from(descriptor())), dias]);
+        "INSERT INTO patrones_faciales (cliente_id, modelo, origen, descriptor, fecha_registro) VALUES (?, ?, 'aprendido', ?, NOW() - INTERVAL ? DAY)",
+        [c.id, modelo(), aBinario(descriptor()), dias]);
     }
     assert.equal(await aprendizaje().aprender(c.id, descriptor(), { similitud: 0.55, margen: 0.35 }), true);
     assert.equal(await contar(c.id, 'aprendido'), aprendizaje().MAX_APRENDIDOS);

@@ -6,13 +6,14 @@ const { pool } = require('../config/db');
 const consentimiento = require('./consentimientoService');
 const galeria = require('./facial/galeria');
 const { validarPatrones } = require('./facial/patrones');
+const { aBinario } = require('./facial/descriptor');
 
 async function agregarPatrones(clienteId, patrones) {
   const id = parseInt(clienteId, 10);
   const cliente = await consentimiento.exigirVigente(id);
   const { modelo } = await validarPatrones(patrones, id);
   for (const desc of patrones) {
-    await pool.execute('INSERT INTO patrones_faciales (cliente_id, modelo, descriptor_json) VALUES (?, ?, ?)', [id, modelo, JSON.stringify(desc)]);
+    await pool.execute('INSERT INTO patrones_faciales (cliente_id, modelo, descriptor) VALUES (?, ?, ?)', [id, modelo, aBinario(desc)]);
   }
   galeria.invalidar(); // ya puede ser reconocida en la asistencia en vivo
   return { cliente, cantidad: patrones.length };
