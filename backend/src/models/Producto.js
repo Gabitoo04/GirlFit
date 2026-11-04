@@ -9,6 +9,7 @@ const Producto = sequelize.define('Producto', {
   precio: { type: DataTypes.DECIMAL(10, 2), defaultValue: 0.00 },
   precio_oferta: { type: DataTypes.DECIMAL(10, 2), allowNull: true },
   oferta_hasta: { type: DataTypes.DATEONLY, allowNull: true },
+  descuento_socias: { type: DataTypes.INTEGER, defaultValue: 0 }, // % para socias con membresía vigente (0 a 15)
   stock: { type: DataTypes.INTEGER, defaultValue: 0 },
   stock_minimo: { type: DataTypes.INTEGER, defaultValue: 5 }, // a partir de aquí se avisa (stockService)
   alerta_stock_en: { type: DataTypes.DATE },

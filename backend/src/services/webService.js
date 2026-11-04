@@ -35,7 +35,7 @@ async function planes() {
 
 async function productos() {
   const [filas] = await pool.query(
-    `SELECT id, nombre, categoria, presentacion, precio, precio_oferta, oferta_hasta, imagen, imagenes, descripcion, stock
+    `SELECT id, nombre, categoria, presentacion, precio, precio_oferta, oferta_hasta, descuento_socias, imagen, imagenes, descripcion, stock
      FROM productos WHERE estado = 'Activo' AND stock > 0 ORDER BY categoria, nombre`);
   return filas.map(p => {
     let imagenes = p.imagenes;
@@ -44,6 +44,7 @@ async function productos() {
     return {
       id: p.id, nombre: p.nombre, categoria: p.categoria, presentacion: p.presentacion, descripcion: p.descripcion,
       precio, ...(precio_normal ? { precio_normal, oferta_hasta } : {}),
+      descuento_socias: Number(p.descuento_socias) || 0, // % para socias con membresía vigente (se aplica al pagar)
       imagen: p.imagen, imagenes: Array.isArray(imagenes) ? imagenes : [],
       stock: Math.min(Number(p.stock), 20) // no se publica el inventario exacto
     };
@@ -129,7 +130,7 @@ const CONFIRMAR = {
 const COTIZAR = {
   inscripcion: async (d) => precioVigente(await planActivo(d.plan_id)),
   renovacion: async (d) => precioVigente(await planActivo(d.plan_id)),
-  pedido: (d) => require('../repositories/ventaRepository').calcularTotal(d.carrito)
+  pedido: (d) => require('../repositories/ventaRepository').calcularTotal(d.carrito, d.cliente_id)
 };
 
 // Clienta dada de baja que vuelve por la web: se reactiva sola si demuestra que es ella:
@@ -256,7 +257,7 @@ async function comprar(data) {
   // Primero el correo verificado y recién después se busca el DNI: así la tienda no revela quién es socia
   const correoVerificado = await verificacion.exigirToken(data.correo, data.verificacion);
   const existente = await clienteParaCompra(data);
-  const total = await require('../repositories/ventaRepository').calcularTotal(carrito);
+  const total = await require('../repositories/ventaRepository').calcularTotal(carrito, existente ? existente.id : null); // socia: con su descuento
   const datosNueva = existente ? null : validar.datosClienta(data);
   const nombre = existente ? existente.nombre : datosNueva.nombre;
   const correo = correoVerificado;
@@ -272,6 +273,18 @@ async function comprar(data) {
   return resumen;
 }
 
+// Precio del carrito antes de pagar. Con el correo ya verificado y el DNI de una socia (con el mismo celular o
+// correo registrado en el gimnasio) le sale su descuento; si no es socia, el precio normal. Mismos pasos que
+// comprar(): sin correo verificado no responde, así la tienda no revela quién es socia.
+async function cotizarPedido(data) {
+  const carrito = Array.isArray(data.carrito) ? data.carrito.slice(0, 30) : [];
+  if (!carrito.length) throw new AppError('Tu carrito está vacío.');
+  await verificacion.exigirToken(data.correo, data.verificacion);
+  const existente = await clienteParaCompra(data);
+  const c = await require('../repositories/ventaRepository').cotizar(carrito, existente ? existente.id : null);
+  return { total: c.total, descuento: c.descuento, socia: c.socia && c.descuento > 0 };
+}
+
 async function resumenPago(pagoId) {
   const [[p]] = await pool.query(
     `SELECT p.comprobante, p.monto, p.concepto, DATE_FORMAT(cm.fecha_inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(cm.fecha_vencimiento, '%Y-%m-%d') AS vence
@@ -279,4 +292,4 @@ async function resumenPago(pagoId) {
   return p ? { comprobante: p.comprobante, monto: Number(p.monto), concepto: p.concepto, inicio: p.inicio, vence: p.vence } : {};
 }
 
-module.exports = { planes, productos, consultarSocia, inscribir, renovar, comprar, REGISTRAR, CONFIRMAR, COTIZAR };
+module.exports = { planes, productos, consultarSocia, inscribir, renovar, comprar, cotizarPedido, REGISTRAR, CONFIRMAR, COTIZAR };

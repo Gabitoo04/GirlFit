@@ -536,6 +536,39 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     } finally { await page.cerrar(); }
   });
 
+  it('Productos: la socia con membresía vigente paga con su descuento y la que no, el precio normal', async () => {
+    const page = await nav.pagina(e);
+    const nombre = `Batido socias ${sufijo()}`;
+    const [r] = await e.ctx.pool.query("INSERT INTO productos (nombre, categoria, precio, descuento_socias, stock, estado) VALUES (?, 'Suplementos', 490.70, 10, 20, 'Activo')", [nombre]);
+    const socia = await e.ctx.crearClienta({ conMembresia: true });
+    const otra = await e.ctx.crearClienta();
+    try {
+      await entrar(page);
+      await ir(page, 'productos', '.panel-modulo .content h2');
+      await clicTexto(page, '.panel-modulo button', 'Vender productos');
+      await page.waitForFunction((n) => [...document.querySelectorAll('.product-card')].some(c => c.textContent.includes(n)), { timeout: 10000 }, nombre);
+      await page.evaluate((n) => [...document.querySelectorAll('.product-card')].find(c => c.textContent.includes(n)).querySelector('button[title="Añadir al carrito"]').click(), nombre);
+      await page.click('.cart-btn');
+      await page.waitForSelector('#carrito_cliente_buscar');
+      await page.type('#carrito_cliente_buscar', otra.dni);
+      await page.waitForFunction((v) => document.querySelector('#carrito_cliente').value === v, { timeout: 10000 }, String(otra.id));
+      await page.waitForFunction(() => /precio normal/.test((document.getElementById('carrito-socia') || {}).textContent || ''), { timeout: 10000 });
+      assert.match(await page.$eval('#carrito-total', x => x.textContent), /490\.70/);
+      await escribir(page, '#carrito_cliente_buscar', socia.dni);
+      await page.waitForFunction((v) => document.querySelector('#carrito_cliente').value === v, { timeout: 10000 }, String(socia.id));
+      await page.waitForFunction(() => /ahorra/.test((document.getElementById('carrito-socia') || {}).textContent || ''), { timeout: 10000 });
+      assert.match(await page.$eval('#carrito-total', x => x.textContent), /441\.63/);
+      await page.click('#btn-pagar-carrito');
+      await page.waitForSelector('#btn-pagar-carrito', { hidden: true, timeout: 10000 });
+      const [[v]] = await e.ctx.pool.query('SELECT total FROM ventas WHERE cliente_id = ?', [socia.id]);
+      assert.equal(Number(v.total), 441.63);
+      assert.deepEqual(page.erroresJS, []);
+    } finally {
+      await e.ctx.pool.query("UPDATE productos SET estado = 'Eliminado' WHERE id = ?", [r.insertId]);
+      await page.cerrar();
+    }
+  });
+
   it('Membresías: editar el precio, congelar y terminar el congelamiento', async () => {
     const page = await nav.pagina(e);
     const clienta = await e.ctx.crearClienta({ conMembresia: true, dias: 30 });

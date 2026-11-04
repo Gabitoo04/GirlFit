@@ -57,6 +57,18 @@ function precioVigente(item, hoy = fechaLocal()) {
   return oferta;
 }
 
+// Descuento para socias (pedido del docente): cada producto tiene su % de 0 a 15. Lo recibe solo quien tiene una
+// membresía vigente. Si el producto además está en oferta, se cobra el menor de los dos precios (no se suman).
+const MAX_DESCUENTO_SOCIAS = 15;
+function precioParaSocia(item, hoy = fechaLocal()) {
+  const vigente = precioVigente(item, hoy);
+  const pct = Math.min(MAX_DESCUENTO_SOCIAS, Math.max(0, Number(item.descuento_socias) || 0));
+  if (!pct) return vigente;
+  // Al céntimo: 49.90 con 10% = 44.91
+  const conDescuento = Math.round(Math.round(Number(item.precio) * 100) * (100 - pct) / 100) / 100;
+  return Math.min(vigente, conDescuento);
+}
+
 // Agrega precio_vigente y en_oferta a un plan o producto (para mostrar en pantallas)
 function conPrecioVigente(item) {
   const vigente = precioVigente(item);
@@ -84,4 +96,4 @@ function validarOferta(datos, precioActual, Error) {
 // Entrenadoras: marcan su asistencia a mano en el panel, nunca con la cámara (el nombre del perfil lo edita el Admin)
 const esEntrenador = (perfil) => /^entrenador/i.test(String(perfil || '').trim());
 
-module.exports = { esEntrenador, METODOS_PAGO, FECHA, esFechaReal, rangoFecha, fechaLocal, sumarDias, sumarAnios, precioVigente, conPrecioVigente, validarOferta };
+module.exports = { esEntrenador, METODOS_PAGO, FECHA, esFechaReal, rangoFecha, fechaLocal, sumarDias, sumarAnios, precioVigente, precioParaSocia, MAX_DESCUENTO_SOCIAS, conPrecioVigente, validarOferta };

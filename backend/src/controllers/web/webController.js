@@ -26,6 +26,7 @@ module.exports = {
   inscribir: responder((req, body) => web.inscribir(body, req.ip)),
   renovar: responder((req, body) => web.renovar(body)),
   comprar: responder((req, body) => web.comprar(body)),
+  cotizarPedido: responder((req, body) => web.cotizarPedido(body)),
 
   // Aviso de Mercado Pago: si algo falla responde 500 y Mercado Pago lo reintenta más tarde
   webhookMercadoPago: responder((req, body) => pendientes.notificacionMercadoPago({ query: req.query, body, headers: req.headers }))

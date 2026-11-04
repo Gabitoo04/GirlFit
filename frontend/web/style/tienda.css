@@ -9,6 +9,7 @@
 .producto-img i{ font-size:3rem; color:var(--pink-logo); }
 .producto-card h6{ color:var(--text-primary); font-weight:700; }
 .producto-cat{ color:var(--text-muted); font-size:.75rem; text-transform:uppercase; letter-spacing:.04em; }
+.producto-socias{ display:inline-block; margin-top:.35rem; align-self:flex-start; background:rgba(173,85,119,.12); color:#AD5577; font-weight:700; font-size:.72rem; padding:2px 8px; border-radius:999px; }
 .producto-precio{ color:var(--pink); font-weight:800; font-size:1.1rem; }
 .btn-agregar{ background:linear-gradient(135deg,var(--pink),var(--pink-dark)); color:#fff; border-radius:50%; width:38px; height:38px; }
 .btn-agregar:hover{ color:#fff; filter:brightness(1.08); }

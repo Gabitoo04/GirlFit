@@ -1,9 +1,9 @@
 const ProductoRepository = require("../repositories/productoRepository");
 const { AppError, soloCampos } = require("../utils/errores");
-const { conPrecioVigente, validarOferta } = require("../utils/constantes");
+const { conPrecioVigente, validarOferta, MAX_DESCUENTO_SOCIAS } = require("../utils/constantes");
 const { monto, entero } = require("../utils/validar");
 
-const CAMPOS = ['nombre', 'presentacion', 'categoria', 'precio', 'precio_oferta', 'oferta_hasta', 'stock', 'stock_minimo', 'estado', 'imagen', 'imagenes', 'descripcion', 'precios_presentacion'];
+const CAMPOS = ['nombre', 'presentacion', 'categoria', 'precio', 'precio_oferta', 'oferta_hasta', 'descuento_socias', 'stock', 'stock_minimo', 'estado', 'imagen', 'imagenes', 'descripcion', 'precios_presentacion'];
 
 function validar(datos, esNuevo, precioActual) {
   validarOferta(datos, precioActual, AppError);
@@ -23,6 +23,8 @@ function validar(datos, esNuevo, precioActual) {
       monto(precio, { campo: `El precio de la presentación "${nombre}"`, max: 100000 });
     }
   }
+  // % para socias (pedido del docente): de 0 a 15 como máximo
+  if (datos.descuento_socias !== undefined) datos.descuento_socias = entero(datos.descuento_socias, { campo: 'El descuento para socias', min: 0, max: MAX_DESCUENTO_SOCIAS, porDefecto: 0 });
   if (datos.stock !== undefined) datos.stock = entero(datos.stock, { campo: 'El stock', min: 0, max: 99999 });
   if (datos.stock_minimo !== undefined && datos.stock_minimo !== '') datos.stock_minimo = entero(datos.stock_minimo, { campo: 'El stock mínimo', min: 0, max: 9999 });
   else delete datos.stock_minimo;

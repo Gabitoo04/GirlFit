@@ -1,5 +1,5 @@
 const { AppError } = require('../utils/errores');
-const { precioVigente } = require('../utils/constantes');
+const { precioVigente, precioParaSocia } = require('../utils/constantes');
 const { sequelize } = require('../models');
 const { QueryTypes } = require('sequelize');
 
@@ -16,40 +16,72 @@ function juntarLineas(carrito) {
   return [...porProducto].map(([id, cantidad]) => ({ id, cantidad }));
 }
 
+// Socia = membresía vigente hoy (pedido del docente: el descuento de socias es solo para ellas; vencida o
+// sin membresía paga el precio normal). Con la transacción de la venta si la hay.
+async function esSocia(clienteId, transaction) {
+  if (!clienteId) return false;
+  const [fila] = await sequelize.query(
+    `SELECT 1 AS si FROM clientes_membresias WHERE cliente_id = ? AND estado = 'Activa'
+       AND fecha_inicio <= CURDATE() AND fecha_vencimiento >= CURDATE() LIMIT 1`,
+    { replacements: [clienteId], type: QueryTypes.SELECT, transaction });
+  return !!fila;
+}
+
+// Precio de una unidad para esta clienta y cuánto se le descontó por ser socia
+function precioDe(producto, socia) {
+  const normal = precioVigente(producto);
+  const precio = socia ? precioParaSocia(producto) : normal;
+  return { precio, descuento: Math.round((normal - precio) * 100) / 100 };
+}
+
 class VentaRepository {
-  // Total del carrito con precios y stock de la BD, sin guardar nada (para cobrar en línea antes de registrar)
-  async calcularTotal(carrito) {
-    let total = 0;
+  // Precios del carrito para esta clienta (con el descuento de socia si le toca), sin guardar nada.
+  // { total, descuento, socia, lineas: [{ id, nombre, cantidad, precio, descuento }] }
+  async cotizar(carrito, clienteId = null) {
+    const socia = await esSocia(clienteId);
+    let centimos = 0, centimosDescuento = 0;
+    const lineas = [];
     for (const { id, cantidad } of juntarLineas(carrito)) {
       const [producto] = await sequelize.query(
-        "SELECT id, nombre, precio, precio_oferta, oferta_hasta, stock FROM productos WHERE id = ? AND estado = 'Activo'",
+        "SELECT id, nombre, precio, precio_oferta, oferta_hasta, descuento_socias, stock FROM productos WHERE id = ? AND estado = 'Activo'",
         { replacements: [id], type: QueryTypes.SELECT }
       );
       if (!producto) throw new AppError('Producto no disponible.');
       if (producto.stock < cantidad) throw new AppError(`Stock insuficiente para ${producto.nombre} (quedan ${producto.stock}).`);
-      total += precioVigente(producto) * cantidad;
+      const { precio, descuento } = precioDe(producto, socia);
+      centimos += Math.round(precio * 100) * cantidad;
+      centimosDescuento += Math.round(descuento * 100) * cantidad;
+      lineas.push({ id: producto.id, nombre: producto.nombre, cantidad, precio, descuento, descuento_socias: Number(producto.descuento_socias) || 0 });
     }
-    return Math.round(total * 100) / 100;
+    return { total: centimos / 100, descuento: centimosDescuento / 100, socia, lineas };
+  }
+
+  // Total del carrito con precios y stock de la BD (para cobrar en línea antes de registrar)
+  async calcularTotal(carrito, clienteId = null) {
+    return (await this.cotizar(carrito, clienteId)).total;
   }
 
   async ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null, canal = 'Presencial', entrega = 'Inmediata', partes = null) {
     const t = await sequelize.transaction();
     try {
       // 1. Validar productos, precios y stock desde la BD (no confiar en el navegador)
-      let montoTotal = 0;
+      let centimos = 0;
       const items = [];
+      const socia = await esSocia(cliente_id, t);
       for (const { id, cantidad } of juntarLineas(carrito)) {
         const [producto] = await sequelize.query(
-          "SELECT id, nombre, precio, precio_oferta, oferta_hasta, stock FROM productos WHERE id = ? AND estado = 'Activo' FOR UPDATE",
+          "SELECT id, nombre, precio, precio_oferta, oferta_hasta, descuento_socias, stock FROM productos WHERE id = ? AND estado = 'Activo' FOR UPDATE",
           { replacements: [id], type: QueryTypes.SELECT, transaction: t }
         );
         if (!producto) throw new AppError('Producto no disponible.');
         if (producto.stock < cantidad) throw new AppError(`Stock insuficiente para ${producto.nombre} (quedan ${producto.stock}).`);
 
-        const precio = precioVigente(producto); // con la oferta vigente, si la hay
-        montoTotal += precio * cantidad;
-        items.push({ id: producto.id, cantidad, precio });
+        // Con la oferta vigente o, si es socia, con su descuento (el menor de los dos)
+        const { precio, descuento } = precioDe(producto, socia);
+        centimos += Math.round(precio * 100) * cantidad;
+        items.push({ id: producto.id, cantidad, precio, descuento });
       }
+      const montoTotal = centimos / 100; // sumado en céntimos: sin decimales de más ni redondeos
 
       // Pago en partes: las partes deben sumar justo el total calculado aquí (no el del navegador)
       const pagoPartes = require('../utils/pagoPartes');
@@ -78,8 +110,8 @@ class VentaRepository {
       // 4. Insertar detalles y descontar stock
       for (const item of items) {
         await sequelize.query(
-          "INSERT INTO ventas_detalle (venta_id, producto_id, cantidad, precio_unitario, subtotal) VALUES (?, ?, ?, ?, ?)",
-          { replacements: [ventaId, item.id, item.cantidad, item.precio, item.cantidad * item.precio], type: QueryTypes.INSERT, transaction: t }
+          "INSERT INTO ventas_detalle (venta_id, producto_id, cantidad, precio_unitario, subtotal, descuento_socia) VALUES (?, ?, ?, ?, ?, ?)",
+          { replacements: [ventaId, item.id, item.cantidad, item.precio, Math.round(item.precio * 100) * item.cantidad / 100, Math.round(item.descuento * 100) * item.cantidad / 100], type: QueryTypes.INSERT, transaction: t }
         );
 
         // Solo descuenta si alcanza: el stock nunca queda negativo

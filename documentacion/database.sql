@@ -595,6 +595,7 @@ CREATE TABLE `productos` (
   `precio` decimal(10,2) DEFAULT 0.00,
   `precio_oferta` decimal(10,2) DEFAULT NULL,
   `oferta_hasta` date DEFAULT NULL,
+  `descuento_socias` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `stock` int(11) DEFAULT 0,
   `stock_minimo` int(11) NOT NULL DEFAULT 5,
   `alerta_stock_en` datetime DEFAULT NULL,
@@ -603,7 +604,8 @@ CREATE TABLE `productos` (
   `imagenes` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`imagenes`)),
   `descripcion` text DEFAULT NULL,
   `precios_presentacion` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`precios_presentacion`)),
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  CONSTRAINT `chk_descuento_socias` CHECK (`descuento_socias` <= 15)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -1036,6 +1038,7 @@ CREATE TABLE `ventas_detalle` (
   `cantidad` int(11) NOT NULL,
   `precio_unitario` decimal(10,2) NOT NULL,
   `subtotal` decimal(10,2) NOT NULL,
+  `descuento_socia` decimal(10,2) NOT NULL DEFAULT 0.00,
   PRIMARY KEY (`id`),
   KEY `venta_id` (`venta_id`),
   KEY `ventas_detalle_ibfk_2` (`producto_id`),

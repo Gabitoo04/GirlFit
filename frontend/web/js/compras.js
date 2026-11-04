@@ -293,6 +293,7 @@
             <div class="producto-img position-relative">${p.precio_normal ? '<span class="producto-oferta">OFERTA</span>' : ''}${p.imagen ? `<img src="${escaparHTML(p.imagen)}" alt="${escaparHTML(p.nombre)}" loading="lazy">` : '<i class="bi bi-bag"></i>'}</div>
             <div class="p-3 d-flex flex-column flex-grow-1">
               <span class="producto-cat">${escaparHTML(p.categoria || '')}${p.presentacion ? ' · ' + escaparHTML(p.presentacion) : ''}</span>
+              ${p.descuento_socias > 0 ? `<span class="producto-socias" title="Con tu membresía vigente, al pagar con tu DNI"><i class="bi bi-stars"></i> Socias -${Number(p.descuento_socias)}%</span>` : ''}
               <h6 class="mt-1 mb-2">${escaparHTML(p.nombre)}</h6>
               <div class="mt-auto d-flex justify-content-between align-items-center">
                 <span>${p.precio_normal ? `<s class="producto-normal">${soles(p.precio_normal)}</s> ` : ''}<span class="producto-precio">${soles(p.precio)}</span></span>
@@ -371,7 +372,7 @@
     const f = await Swal.fire({
       title: 'Tus datos',
       html: `<div class="text-start">
-          <div class="small text-muted mb-1">Si ya eres socia, usa el mismo celular o correo que diste en el gimnasio.</div>
+          <div class="small text-muted mb-1">Si ya eres socia, usa el mismo celular o correo que diste en el gimnasio: con tu membresía vigente te sale el precio de socia.</div>
           ${campo('w_dni', 'DNI', 'inputmode="numeric" maxlength="8"')}
           ${camposNombre()}
           ${campo('w_cel', 'Celular (te avisamos cuando esté listo)', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}
@@ -389,9 +390,19 @@
     if (!f.isConfirmed) return verCarrito();
     const verificacion = await verificarCorreo(f.value.correo);
     if (!verificacion) return;
+    const lineas = carrito.map(i => ({ id: i.id, cantidad: i.cantidad }));
+    // Con el correo verificado, el servidor revisa el DNI: si es socia con membresía vigente le sale su descuento
+    let aPagar = total;
+    try {
+      const q = await api('/api/publico/pedido/cotizar', { ...f.value, verificacion, carrito: lineas });
+      aPagar = q.total;
+      if (q.socia) {
+        await Swal.fire({ icon: 'success', title: '¡Precio de socia!', html: `Por tu membresía vigente ahorras <b>${soles(q.descuento)}</b>.<br>Total a pagar: <b>${soles(q.total)}</b>`, confirmButtonText: 'Continuar al pago' });
+      }
+    } catch (e) { Swal.fire('No se pudo continuar', escaparHTML(e.message), 'error'); return; }
     const r = await PagoOnline.pagar({
-      url: '/api/publico/pedido', cuerpo: { ...f.value, verificacion, carrito: carrito.map(i => ({ id: i.id, cantidad: i.cantidad })) },
-      monto: total, concepto: 'Pedido tienda GIRL FIT', email: f.value.correo
+      url: '/api/publico/pedido', cuerpo: { ...f.value, verificacion, carrito: lineas },
+      monto: aPagar, concepto: 'Pedido tienda GIRL FIT', email: f.value.correo
     });
     if (!r) return;
     if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', r.datos.error || 'Intenta nuevamente.', 'error'); cargarTienda(); return; }

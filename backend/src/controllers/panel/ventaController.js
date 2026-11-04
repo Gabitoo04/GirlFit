@@ -15,6 +15,15 @@ class VentaController {
     } catch (e) { next(e); }
   }
 
+  // POST /api/ventas/cotizar { cliente_id, carrito }: total con el descuento de socia (si tiene membresía vigente)
+  async cotizar(req, res, next) {
+    try {
+      const { cliente_id, carrito } = req.body || {};
+      if (!Array.isArray(carrito) || !carrito.length) return res.json({ total: 0, descuento: 0, socia: false, lineas: [] });
+      res.json(await require('../../repositories/ventaRepository').cotizar(carrito.slice(0, 50), Number(cliente_id) || null));
+    } catch (e) { next(e); }
+  }
+
   async procesar(req, res, next) {
     try {
       const { cliente_id, carrito, metodo_pago, comprobante, partes } = req.body;

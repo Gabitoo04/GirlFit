@@ -43,7 +43,7 @@ const CATEGORIAS = [
 ];
 const VACIO = {
   id: null, nombre: '', categoria: 'Suplementos', estado: 'Activo', descripcion: '',
-  precio: '', precio_oferta: '', oferta_hasta: '', stock: '', stock_minimo: '5'
+  precio: '', precio_oferta: '', oferta_hasta: '', descuento_socias: '0', stock: '', stock_minimo: '5'
 };
 const dinero = (n) => Number(n).toFixed(2);
 const MARCO_FOTO = { background: '#fff', border: '1px solid #ddd', borderRadius: 5, boxSizing: 'border-box' };
@@ -91,6 +91,7 @@ export default function Productos({ sesion, ir }) {
   const [clienteId, setClienteId] = useState('');
   const [metodo, setMetodo] = useState('Yape');
   const [partes, setPartes] = useState(partesIniciales);
+  const [cotizacion, setCotizacion] = useState(null); // total del servidor para la clienta elegida (descuento de socia)
   const [pagando, setPagando] = useState(false);
   const archivoFotos = useRef(null);
 
@@ -123,13 +124,14 @@ export default function Productos({ sesion, ir }) {
       ...VACIO, id: p.id, nombre: p.nombre, categoria: p.categoria, estado: p.estado, descripcion: p.descripcion || '',
       precio: String(p.precio ?? ''), precio_oferta: p.precio_oferta ? String(p.precio_oferta) : '',
       oferta_hasta: p.oferta_hasta ? String(p.oferta_hasta).slice(0, 10) : '',
+      descuento_socias: String(p.descuento_socias ?? 0),
       stock: String(p.stock ?? ''), stock_minimo: String(p.stock_minimo ?? 5)
     });
     setPresentaciones(Object.entries(pres && typeof pres === 'object' ? pres : {}).map(([nombre, precio]) => ({ nombre, precio: Number(precio) || 0 })));
     setNuevaPres({ nombre: '', precio: '' });
     setFotos([...new Set(fotosDe(p))]);
     // Si ya tiene descripción, oferta o presentaciones, se muestran abiertas
-    setMasAbierto(!!(p.descripcion || p.precio_oferta || p.oferta_hasta || Object.keys(pres && typeof pres === 'object' ? pres : {}).length));
+    setMasAbierto(!!(p.descripcion || p.precio_oferta || p.oferta_hasta || Number(p.descuento_socias) > 0 || Object.keys(pres && typeof pres === 'object' ? pres : {}).length));
   };
   const poner = (campo) => (valor) => setEditando(e => ({ ...e, [campo]: valor }));
 
@@ -163,6 +165,7 @@ export default function Productos({ sesion, ir }) {
       nombre: f.nombre, categoria: f.categoria, descripcion: f.descripcion,
       precios_presentacion: precios, presentacion: Object.keys(precios).join(', '),
       precio: f.precio, precio_oferta: f.precio_oferta || null, oferta_hasta: f.oferta_hasta || null,
+      descuento_socias: f.descuento_socias === '' ? 0 : f.descuento_socias,
       stock: f.stock, stock_minimo: f.stock_minimo, estado: f.estado,
       imagen: fotos.length > 0 ? fotos[0] : null, imagenes: fotos
     };
@@ -205,11 +208,22 @@ export default function Productos({ sesion, ir }) {
   }
   const total = carrito.reduce((s, x) => s + x.precio * x.cantidad, 0);
   const cantidadCarrito = carrito.reduce((s, x) => s + x.cantidad, 0);
+  // Con la clienta elegida, el servidor dice si es socia (membresía vigente) y el total con su descuento
+  useEffect(() => {
+    if (!carritoAbierto || !carrito.length) { setCotizacion(null); return undefined; }
+    let vigente = true;
+    api('/api/ventas/cotizar', { metodo: 'POST', cuerpo: { cliente_id: clienteId || null, carrito: carrito.map(x => ({ id: x.id, cantidad: x.cantidad })) } })
+      .then(d => { if (vigente) setCotizacion(d); })
+      .catch(() => { if (vigente) setCotizacion(null); });
+    return () => { vigente = false; };
+  }, [carritoAbierto, carrito, clienteId]);
+  const totalCobrar = cotizacion ? cotizacion.total : total;
+  const tieneDescuentos = carrito.some(x => { const p = (productos || []).find(y => y.id === x.id); return p && Number(p.descuento_socias) > 0; });
 
   async function pagar() {
     if (!clienteId) return toast('Selecciona el cliente de la venta', 'warning');
     const enPartes = metodo === 'Mixto';
-    if (enPartes) { const error = errorPartes(total, partes); if (error) return toast(error, 'warning'); }
+    if (enPartes) { const error = errorPartes(totalCobrar, partes); if (error) return toast(error, 'warning'); }
     setPagando(true);
     try {
       await api('/api/ventas', { metodo: 'POST', cuerpo: { cliente_id: clienteId, carrito: carrito.map(x => ({ id: x.id, cantidad: x.cantidad })), metodo_pago: metodo, ...(enPartes ? { partes: partesParaEnviar(partes) } : {}) } });
@@ -297,6 +311,7 @@ export default function Productos({ sesion, ir }) {
                                 Oferta: S/. {dinero(p.precio_oferta)}{p.oferta_hasta ? ' hasta ' + fecha(p.oferta_hasta) : ''}
                               </small></>
                             ) : null}
+                            {Number(p.descuento_socias) > 0 ? <><br /><small className="text-primary fw-bold" title="Descuento para socias con membresía vigente">Socias: -{p.descuento_socias}%</small></> : null}
                           </td>
                           <td>
                             {p.estado === 'Activo' && p.stock <= 0 ? <><span className="stock-agotado">{p.stock}</span> <Estado tipo="error">Agotado</Estado></>
@@ -329,6 +344,7 @@ export default function Productos({ sesion, ir }) {
                       <span className="badge bg-dark mb-2 align-self-start">{p.presentacion}</span>
                       <h5 className="fw-bold mb-1">{p.nombre}</h5>
                       <p className="text-muted mb-0" style={{ fontSize: '0.85em' }}>Stock: {p.stock} unid.</p>
+                      {Number(p.descuento_socias) > 0 ? <small className="text-primary fw-bold" title="Para socias con membresía vigente">Socias: -{p.descuento_socias}%</small> : null}
                       <div className="mt-auto pt-3 d-flex justify-content-between align-items-center">
                         <div>
                           {p.en_oferta ? <span className="text-muted text-decoration-line-through me-2" style={{ fontSize: '0.9em' }}>S/.{dinero(p.precio)}</span> : null}
@@ -383,7 +399,7 @@ export default function Productos({ sesion, ir }) {
               </div>
 
               <details className="prod-mas" open={masAbierto} onToggle={e => setMasAbierto(e.currentTarget.open)}>
-                <summary>Más opciones (descripción, ofertas, tamaños)</summary>
+                <summary>Más opciones (descripción, ofertas, descuento para socias, tamaños)</summary>
 
                 <div className="mb-3">
                   <label className="form-label" htmlFor="prod_descripcion">Descripción breve</label>
@@ -400,6 +416,13 @@ export default function Productos({ sesion, ir }) {
                 <div className="row">
                   <div className="col-md-6"><CampoNumero etiqueta="Precio de oferta (S/)" id="prod_precio_oferta" valor={editando.precio_oferta} alCambiar={poner('precio_oferta')} decimales={2} min={0} placeholder="Opcional" clase="mb-3" /></div>
                   <div className="col-md-6"><Campo etiqueta="Oferta hasta" id="prod_oferta_hasta" tipo="date" {...rangoFecha('hastaUnAnio')} valor={editando.oferta_hasta} alCambiar={poner('oferta_hasta')} title="Último día de la oferta (vacío = sin fecha de fin)" clase="mb-3" /></div>
+                </div>
+                <div className="row">
+                  <div className="col-md-6">
+                    <CampoNumero etiqueta="% de descuento para socias" id="prod_descuento_socias" valor={editando.descuento_socias} alCambiar={poner('descuento_socias')} min={0} max={15}
+                      title="Solo para quien tiene una membresía vigente (máximo 15%). 0 = sin descuento" clase="mb-1" />
+                    <small className="text-muted d-block mb-3">De 0 a 15. Lo paga con descuento solo quien tiene una membresía vigente; las demás pagan el precio normal.</small>
+                  </div>
                 </div>
 
                 <div className="card mb-2 border-0 bg-light">
@@ -456,12 +479,17 @@ export default function Productos({ sesion, ir }) {
           <hr />
           <div className="d-flex justify-content-between fw-bold fs-5 mb-3">
             <span>Total a pagar:</span>
-            <span id="carrito-total" style={{ color: 'var(--gf-pink)' }}>S/. {dinero(total)}</span>
+            <span id="carrito-total" style={{ color: 'var(--gf-pink)' }}>
+              {cotizacion && cotizacion.descuento > 0 ? <s className="text-muted fs-6 me-2">S/. {dinero(total)}</s> : null}S/. {dinero(totalCobrar)}
+            </span>
           </div>
           <BuscadorCliente id="carrito_cliente" etiqueta="Cliente" valor={clienteId} alCambiar={(v) => setClienteId(v)} />
+          {cotizacion && cotizacion.socia && cotizacion.descuento > 0
+            ? <div id="carrito-socia" className="alert alert-success py-2 small"><i className="fas fa-id-card me-1"></i>Socia con membresía vigente: ahorra <b>S/. {dinero(cotizacion.descuento)}</b></div>
+            : (clienteId && tieneDescuentos && cotizacion ? <div id="carrito-socia" className="alert alert-light border py-2 small">No tiene membresía vigente: paga el precio normal.</div> : null)}
           <Selector etiqueta={<b>Método de Pago</b>} id="carrito_metodo" valor={metodo} alCambiar={setMetodo} clase="mb-3"
             opciones={[{ valor: 'Yape', texto: 'Yape' }, { valor: 'Plin', texto: 'Plin' }, { valor: 'Tarjeta', texto: 'POS (Tarjeta)' }, { valor: 'Efectivo', texto: 'Efectivo en Recepción' }, { valor: 'Mixto', texto: 'En partes (2 o más métodos)' }]} />
-          {metodo === 'Mixto' ? <PartesPago idBase="carrito_parte" total={total} partes={partes} alCambiar={setPartes} /> : null}
+          {metodo === 'Mixto' ? <PartesPago idBase="carrito_parte" total={totalCobrar} partes={partes} alCambiar={setPartes} /> : null}
         </Modal.Body>
         <Modal.Footer>
           <button type="button" className="btn btn-secondary" onClick={() => setCarritoAbierto(false)}>Seguir Viendo</button>
