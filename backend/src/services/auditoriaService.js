@@ -5,17 +5,16 @@ const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
 const { generarCSV } = require('../utils/csv');
 
-const { FECHA } = require('../utils/constantes');
 const POR_PAGINA = 10;
 const MAX_EXPORTAR = 10000;
 
 function rangoFechas(f, columna, condiciones, params) {
   if (f.desde) {
-    if (!FECHA.test(f.desde)) throw new AppError('Fecha "desde" inválida.');
+    require('../utils/validar').fecha(f.desde, { campo: 'La fecha "desde"', tipo: 'filtro' });
     condiciones.push(`${columna} >= ?`); params.push(f.desde);
   }
   if (f.hasta) {
-    if (!FECHA.test(f.hasta)) throw new AppError('Fecha "hasta" inválida.');
+    require('../utils/validar').fecha(f.hasta, { campo: 'La fecha "hasta"', tipo: 'filtro' });
     condiciones.push(`${columna} < (? + INTERVAL 1 DAY)`); params.push(f.hasta);
   }
 }
@@ -149,9 +148,9 @@ async function listarTransacciones(f = {}) {
 // de un período, más la lista de movimientos en orden, cada uno con su tipo y su medio.
 async function monitorCaja(f = {}) {
   const { MEDIOS, MEDIO_SQL } = require('./cajaService');
-  const desde = f.desde && FECHA.test(f.desde) ? f.desde : null;
-  const hasta = f.hasta && FECHA.test(f.hasta) ? f.hasta : null;
-  if ((f.desde && !desde) || (f.hasta && !hasta)) throw new AppError('Fecha inválida.');
+  const { fecha } = require('../utils/validar');
+  const desde = fecha(f.desde, { campo: 'La fecha "desde"', tipo: 'filtro', obligatorio: false });
+  const hasta = fecha(f.hasta, { campo: 'La fecha "hasta"', tipo: 'filtro', obligatorio: false });
   const condP = [], parP = [];
   rangoFechas({ desde, hasta }, 'p.fecha_pago', condP, parP);
   const condE = [], parE = [];

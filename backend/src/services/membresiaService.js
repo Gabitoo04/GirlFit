@@ -6,14 +6,13 @@ const { Membresia } = require("../models");
 // Membresías vendidas (clientes_membresias). Para renovar con cobro usar renovacionService.
 const CAMPOS = ['cliente_id', 'tipo', 'precio', 'fecha_inicio', 'fecha_vencimiento', 'estado', 'observaciones'];
 const ESTADOS = ['Activa', 'Vencida', 'Cancelada'];
-const { FECHA } = require('../utils/constantes');
 
 function validar(datos, actual = {}) {
   const inicio = datos.fecha_inicio ?? actual.fecha_inicio;
   const fin = datos.fecha_vencimiento ?? actual.fecha_vencimiento;
-  for (const [nombre, valor] of [['inicio', datos.fecha_inicio], ['vencimiento', datos.fecha_vencimiento]]) {
-    if (valor !== undefined && !FECHA.test(String(valor))) throw new AppError(`Fecha de ${nombre} inválida.`);
-  }
+  const { fecha } = require('../utils/validar');
+  if (datos.fecha_inicio !== undefined) fecha(datos.fecha_inicio, { campo: 'La fecha de inicio', tipo: 'hastaUnAnio' });
+  if (datos.fecha_vencimiento !== undefined) fecha(datos.fecha_vencimiento, { campo: 'La fecha de vencimiento', tipo: 'vencimiento' });
   if (inicio && fin && String(fin) < String(inicio)) throw new AppError('La fecha de vencimiento no puede ser anterior a la de inicio.');
   if (datos.precio !== undefined) {
     const p = Number(datos.precio);

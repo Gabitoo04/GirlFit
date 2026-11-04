@@ -13,6 +13,7 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './HistorialVentas.css';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
+import { rangoFecha } from '../nucleo/fechas';
 
 // Períodos rápidos: llenan Desde y Hasta
 const PERIODOS = [{ id: 'hoy', texto: 'Hoy' }, { id: 'semana', texto: 'Esta semana' }, { id: 'mes', texto: 'Este mes' }];
@@ -161,11 +162,11 @@ export default function HistorialVentas({ sesion, ir }) {
           </div>
           <div>
             <label className="form-label small fw-bold mb-1" htmlFor="filtroDesde">Desde</label>
-            <input type="date" id="filtroDesde" className="form-control" value={desde} onChange={(e) => setDesde(e.target.value)} />
+            <input type="date" {...rangoFecha('filtro')} id="filtroDesde" className="form-control" value={desde} onChange={(e) => setDesde(e.target.value)} />
           </div>
           <div>
             <label className="form-label small fw-bold mb-1" htmlFor="filtroHasta">Hasta</label>
-            <input type="date" id="filtroHasta" className="form-control" value={hasta} onChange={(e) => setHasta(e.target.value)} />
+            <input type="date" {...rangoFecha('filtro')} id="filtroHasta" className="form-control" value={hasta} onChange={(e) => setHasta(e.target.value)} />
           </div>
           <button type="button" className="btn btn-outline-secondary" onClick={limpiar} disabled={!filtrando}><i className="fas fa-times me-1"></i>Limpiar filtros</button>
         </div>

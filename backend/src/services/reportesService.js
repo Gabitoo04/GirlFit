@@ -3,7 +3,7 @@
 // =============================================
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
-const { fechaLocal, sumarDias, FECHA } = require('../utils/constantes');
+const { fechaLocal, sumarDias } = require('../utils/constantes');
 const { SQL_PENDIENTES } = require('./avisosService');
 
 
@@ -11,7 +11,9 @@ const { SQL_PENDIENTES } = require('./avisosService');
 function rango(q) {
   const hasta = q.hasta || fechaLocal();
   const desde = q.desde || sumarDias(hasta, -29);
-  if (!FECHA.test(desde) || !FECHA.test(hasta)) throw new AppError('Fechas inválidas.');
+  const { fecha } = require('../utils/validar');
+  fecha(desde, { campo: 'La fecha "desde"', tipo: 'filtro' });
+  fecha(hasta, { campo: 'La fecha "hasta"', tipo: 'filtro' });
   if (desde > hasta) throw new AppError('La fecha "desde" no puede ser posterior a "hasta".');
   if (sumarDias(desde, 731) < hasta) throw new AppError('El rango máximo es de 2 años.');
   return { desde, hasta };

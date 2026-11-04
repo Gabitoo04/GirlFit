@@ -17,6 +17,7 @@ import { hoyTexto } from '../nucleo/util';
 import './Reportes.css';
 import { NombrePersona } from '../componentes/Ui.jsx';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
+import { rangoFecha } from '../nucleo/fechas';
 
 const ROSA = '#f192b9', ROSA_SUAVE = 'rgba(241, 146, 185, 0.25)', GRIS = '#6c757d';
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic'];
@@ -324,9 +325,9 @@ export default function Reportes({ sesion, ir }) {
             </div>
             {periodo === 'otro' ? (
               <div className="d-flex align-items-center gap-2">
-                <input type="date" className="form-control form-control-sm" id="rep_desde" aria-label="Desde" value={rango.desde} max={rango.hasta} onChange={(e) => e.target.value && setRango(r => ({ ...r, desde: e.target.value }))} />
+                <input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm" id="rep_desde" aria-label="Desde" value={rango.desde} max={rango.hasta} onChange={(e) => e.target.value && setRango(r => ({ ...r, desde: e.target.value }))} />
                 <span className="text-muted small">a</span>
-                <input type="date" className="form-control form-control-sm" id="rep_hasta" aria-label="Hasta" value={rango.hasta} min={rango.desde} max={hoyTexto()} onChange={(e) => e.target.value && setRango(r => ({ ...r, hasta: e.target.value }))} />
+                <input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm" id="rep_hasta" aria-label="Hasta" value={rango.hasta} min={rango.desde} max={hoyTexto()} onChange={(e) => e.target.value && setRango(r => ({ ...r, hasta: e.target.value }))} />
               </div>
             ) : <span className="small text-muted">{fecha(rango.desde)}{rango.desde !== rango.hasta ? ` al ${fecha(rango.hasta)}` : ''}</span>}
             <div className="ms-auto d-flex align-items-center gap-2">

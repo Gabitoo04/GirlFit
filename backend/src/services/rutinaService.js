@@ -68,6 +68,7 @@ class RutinaService {
     const [a, m, d] = desde.split('-').map(Number);
     const f = new Date(a, (m || 0) - 1, d);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || f.getMonth() !== m - 1 || f.getDate() !== d) throw new AppError('Fecha de inicio inválida.');
+    require('../utils/validar').fecha(desde, { campo: 'La fecha de inicio', tipo: 'cercano' });
     // Fecha límite: la elegida o "dias" desde el inicio (por defecto 1 mes). Al vencer, la clienta pide una nueva.
     let vence = data.vence ? String(data.vence) : null;
     if (!vence) {

@@ -14,6 +14,7 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 import { EtiquetaMedio, EtiquetaTipo, MEDIOS } from '../componentes/Medio.jsx';
+import { rangoFecha } from '../nucleo/fechas';
 
 // Estilos que el módulo antiguo traía dentro de su página
 const ESTILOS = `
@@ -300,8 +301,8 @@ export default function Auditoria({ sesion, ir }) {
                   <option value="">Todos</option>
                   {opciones.usuarios.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}
                 </select></div>
-              <div className="col-6 col-md-3"><label className="form-label small fw-bold" htmlFor="act_desde">Desde</label><input type="date" className="form-control form-control-sm" id="act_desde" value={filAct.desde} onChange={poneAct('desde')} /></div>
-              <div className="col-6 col-md-3"><label className="form-label small fw-bold" htmlFor="act_hasta">Hasta</label><input type="date" className="form-control form-control-sm" id="act_hasta" value={filAct.hasta} onChange={poneAct('hasta')} /></div>
+              <div className="col-6 col-md-3"><label className="form-label small fw-bold" htmlFor="act_desde">Desde</label><input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm" id="act_desde" value={filAct.desde} onChange={poneAct('desde')} /></div>
+              <div className="col-6 col-md-3"><label className="form-label small fw-bold" htmlFor="act_hasta">Hasta</label><input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm" id="act_hasta" value={filAct.hasta} onChange={poneAct('hasta')} /></div>
               <div className="col-12 col-md-2"><button type="button" className="btn btn-outline-secondary btn-sm w-100" id="btn-limpiar-actividad" onClick={limpiarActividad}>Limpiar filtros</button></div>
               <div className="col-12">
                 <details>
@@ -363,8 +364,8 @@ export default function Auditoria({ sesion, ir }) {
           <div className="table-container mb-3">
             <form id="formFiltrosPagos" className="row g-2 align-items-end" onSubmit={filtrarPagos}>
               <div className="col-12"><FiltrosRapidos opciones={PERIODOS} valor={periodoActual(filPag)} alCambiar={periodoPag} /></div>
-              <div className="col-6 col-md-2"><label className="form-label small fw-bold" htmlFor="pag_desde">Desde</label><input type="date" className="form-control form-control-sm" id="pag_desde" value={filPag.desde} onChange={ponePag('desde')} /></div>
-              <div className="col-6 col-md-2"><label className="form-label small fw-bold" htmlFor="pag_hasta">Hasta</label><input type="date" className="form-control form-control-sm" id="pag_hasta" value={filPag.hasta} onChange={ponePag('hasta')} /></div>
+              <div className="col-6 col-md-2"><label className="form-label small fw-bold" htmlFor="pag_desde">Desde</label><input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm" id="pag_desde" value={filPag.desde} onChange={ponePag('desde')} /></div>
+              <div className="col-6 col-md-2"><label className="form-label small fw-bold" htmlFor="pag_hasta">Hasta</label><input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm" id="pag_hasta" value={filPag.hasta} onChange={ponePag('hasta')} /></div>
               <div className="col-md-2"><label className="form-label small fw-bold" htmlFor="pag_estado">Estado</label>
                 <select className="form-select form-select-sm" id="pag_estado" value={filPag.estado} onChange={ponePag('estado')}><option value="">Todos</option><option>Pagado</option><option>Pendiente</option><option>Anulado</option></select></div>
               <div className="col-md-2"><label className="form-label small fw-bold" htmlFor="pag_metodo">Método de pago</label>
@@ -477,9 +478,9 @@ export default function Auditoria({ sesion, ir }) {
             <div className="row g-2 align-items-end">
               <div className="col-12"><FiltrosRapidos opciones={PERIODOS} valor={periodoActual(filCaja)} alCambiar={periodoCaja} /></div>
               <div className="col-6 col-md-3"><label className="form-label small mb-1" htmlFor="caja_desde">Desde</label>
-                <input type="date" id="caja_desde" className="form-control" value={filCaja.desde} max={filCaja.hasta || hoyTexto()} onChange={(e) => setFilCaja(f => ({ ...f, desde: e.target.value }))} /></div>
+                <input type="date" {...rangoFecha('filtro')} id="caja_desde" className="form-control" value={filCaja.desde} max={filCaja.hasta || hoyTexto()} onChange={(e) => setFilCaja(f => ({ ...f, desde: e.target.value }))} /></div>
               <div className="col-6 col-md-3"><label className="form-label small mb-1" htmlFor="caja_hasta">Hasta</label>
-                <input type="date" id="caja_hasta" className="form-control" value={filCaja.hasta} max={hoyTexto()} onChange={(e) => setFilCaja(f => ({ ...f, hasta: e.target.value }))} /></div>
+                <input type="date" {...rangoFecha('filtro')} id="caja_hasta" className="form-control" value={filCaja.hasta} max={hoyTexto()} onChange={(e) => setFilCaja(f => ({ ...f, hasta: e.target.value }))} /></div>
             </div>
           </div>
 

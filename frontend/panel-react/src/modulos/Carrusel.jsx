@@ -15,6 +15,7 @@ import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avi
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto, reducirFoto } from '../nucleo/util';
 import './Carrusel.css';
+import { rangoFecha } from '../nucleo/fechas';
 
 const DESTINOS = { membresias: 'Membresías', tienda: 'Tienda', espacios: 'Espacios', entrenadoras: 'Entrenadoras', locales: 'Locales' };
 const VACIA = { id: null, titulo: '', texto: '', boton_texto: '', boton_destino: '', desde: '', hasta: '', orden: '0', estado: 'Activo', completa: false, foto: null };
@@ -283,8 +284,8 @@ export default function Carrusel({ sesion, ir }) {
                       opciones={[{ valor: '', texto: '—' }, ...Object.entries(DESTINOS).map(([valor, texto]) => ({ valor, texto }))]} /></div>
                   </div>
                   <div className="row g-2 mb-2">
-                    <div className="col-6"><Campo etiqueta={<>Desde <small className="text-muted">(opcional)</small></>} tipo="date" valor={editando.desde} alCambiar={poner('desde')} clase="" /></div>
-                    <div className="col-6"><Campo etiqueta={<>Hasta <small className="text-muted">(opcional)</small></>} tipo="date" valor={editando.hasta} alCambiar={poner('hasta')} clase="" /></div>
+                    <div className="col-6"><Campo etiqueta={<>Desde <small className="text-muted">(opcional)</small></>} tipo="date" {...rangoFecha('hastaUnAnio')} valor={editando.desde} alCambiar={poner('desde')} clase="" /></div>
+                    <div className="col-6"><Campo etiqueta={<>Hasta <small className="text-muted">(opcional)</small></>} tipo="date" {...rangoFecha('hastaUnAnio')} valor={editando.hasta} alCambiar={poner('hasta')} clase="" /></div>
                   </div>
                   <div className="row g-2">
                     <div className="col-6"><CampoNumero etiqueta="Orden" valor={editando.orden} alCambiar={poner('orden')} min={0} max={999} clase="" /></div>

@@ -20,6 +20,7 @@ import { cargarEscaneo } from '../nucleo/escaneoFacial';
 import { registrarHuella, mensajeErrorHuella } from '../nucleo/huella';
 import { SOLO } from '../nucleo/validar';
 import { edadDesde, unirNombre } from '../nucleo/util';
+import { rangoFecha } from '../nucleo/fechas';
 
 const MAYORIA_EDAD = 18;
 const correoValido = (c) => /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(c);
@@ -492,7 +493,7 @@ export default function Inscripcion({ sesion, ir }) {
                   <Campo etiqueta={<>Teléfono{opcional}</>} tipo="tel" valor={f.telefono} alCambiar={poner('telefono')} validar="celular" obligatorio={!esInscripcionMenor} placeholder="9XXXXXXXX" id="telefono" clase="col-md-4 mb-3" />
                   <Campo etiqueta={<>Correo{opcional}</>} tipo="email" valor={f.correo} alCambiar={poner('correo')} validar="correo" obligatorio={!esInscripcionMenor} id="correo" clase="col-md-8 mb-3" />
                   <Campo etiqueta={<>Dirección{opcional}</>} valor={f.direccion} alCambiar={poner('direccion')} obligatorio={!esInscripcionMenor} id="direccion" clase="col-md-8 mb-3" />
-                  <Campo etiqueta="Fecha de nacimiento" tipo="date" valor={f.fecha_nacimiento} alCambiar={poner('fecha_nacimiento')} obligatorio readOnly={f.reniecFecha} id="fecha_nacimiento"
+                  <Campo etiqueta="Fecha de nacimiento" tipo="date" {...rangoFecha('nacimiento')} valor={f.fecha_nacimiento} alCambiar={poner('fecha_nacimiento')} obligatorio readOnly={f.reniecFecha} id="fecha_nacimiento"
                     ayuda={edadTexto} clase="col-md-4 mb-3" />
                 </div>
 

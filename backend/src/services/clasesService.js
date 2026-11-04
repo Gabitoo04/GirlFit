@@ -32,6 +32,7 @@ function datosClase(d) {
     if (!FECHA.test(fecha)) throw new AppError('Elige la fecha de la clase.');
     const hoy = fechaLocal();
     if (fecha < hoy) throw new AppError('La fecha de la clase ya pasó.');
+    require('../utils/validar').fecha(fecha, { campo: 'La fecha de la clase', tipo: 'proximo' });
     if (fecha > sumarDias(hoy, 366)) throw new AppError('La fecha de la clase debe estar dentro del próximo año.');
     dia = diaSemana(fecha);
   } else {

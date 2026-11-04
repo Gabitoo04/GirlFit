@@ -33,6 +33,8 @@
     }
     return null;
   }
+  // "AAAA-MM-DD" de hace n años (límites de la fecha de nacimiento: ni futura ni absurda)
+  const haceAnios = (n) => { const d = new Date(); d.setFullYear(d.getFullYear() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const campo = (id, etiqueta, extra = '') => `<label class="form-label small mb-1 mt-2" for="${id}">${etiqueta}</label><input id="${id}" class="form-control" autocomplete="off" ${extra}>`;
   // Nombres y apellidos en dos campos, lado a lado
   const camposNombre = () => `<div class="row g-2"><div class="col-6">${campo('w_nombres', 'Nombres', 'maxlength="75"')}</div><div class="col-6">${campo('w_apellidos', 'Apellidos', 'maxlength="75"')}</div></div>`;
@@ -177,7 +179,7 @@
           ${camposNombre()}
           ${campo('w_cel', 'Celular', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}
           ${campo('w_correo', 'Correo (te enviamos la confirmación)', 'type="email" maxlength="150"')}
-          ${campo('w_nac', 'Fecha de nacimiento', 'type="date"')}
+          ${campo('w_nac', 'Fecha de nacimiento', `type="date" min="${haceAnios(110)}" max="${haceAnios(18)}"`)}
           <div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="w_terminos">
             <label class="form-check-label small" for="w_terminos">Leí y acepto los <a href="#" data-ver-terminos>términos y condiciones</a> y la <a href="#" data-ver-terminos>política de privacidad</a>, y declaro estar apta para hacer ejercicio (te enviamos una copia por correo).</label></div>
           <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-person-bounding-box"></i> En tu primera visita registramos tu rostro en recepción para que entres sin carné (es opcional y necesita tu autorización).</div>
@@ -202,7 +204,9 @@
         if (!/^\d{4}-\d{2}-\d{2}$/.test(d.fecha_nacimiento)) return Swal.showValidationMessage('Indica tu fecha de nacimiento.');
         const [a, m, dd] = d.fecha_nacimiento.split('-').map(Number), h = new Date();
         const edad = h.getFullYear() - a - ((h.getMonth() + 1 < m || (h.getMonth() + 1 === m && h.getDate() < dd)) ? 1 : 0);
+        if (edad < 0) return Swal.showValidationMessage('La fecha de nacimiento no puede ser futura.');
         if (edad < 18) return Swal.showValidationMessage('Las menores de edad se inscriben en la sede, junto a su madre, padre o tutor.');
+        if (edad > 110) return Swal.showValidationMessage('Revisa la fecha de nacimiento.');
         if (!document.getElementById('w_terminos').checked) return Swal.showValidationMessage('Debes aceptar los términos y condiciones.');
         return d;
       }

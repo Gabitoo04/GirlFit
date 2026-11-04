@@ -17,6 +17,7 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import { dividirNombre, hoyTexto, unirNombre } from '../nucleo/util';
 import './Usuarios.css';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
+import { rangoFecha } from '../nucleo/fechas';
 
 const VACIO = { id: null, nombres: '', apellidos: '', dni: '', celular: '', correo: '', password: '', perfil: '', estado: 'Activo' };
 
@@ -250,8 +251,8 @@ export default function Usuarios({ sesion, ir }) {
               <button type="button" className={`btn btn-outline-secondary${rango === 'semana' ? ' active' : ''}`} onClick={() => elegirRango('semana')}>7 días</button>
               <button type="button" className={`btn btn-outline-secondary${rango === 'mes' ? ' active' : ''}`} onClick={() => elegirRango('mes')}>Este mes</button>
             </div>
-            <input type="date" className="form-control" id="ap-desde" aria-label="Desde" style={{ width: 'auto' }} value={desde} onChange={e => { setDesde(e.target.value); setRango(null); }} />
-            <input type="date" className="form-control" id="ap-hasta" aria-label="Hasta" style={{ width: 'auto' }} value={hasta} onChange={e => { setHasta(e.target.value); setRango(null); }} />
+            <input type="date" {...rangoFecha('filtro')} className="form-control" id="ap-desde" aria-label="Desde" style={{ width: 'auto' }} value={desde} onChange={e => { setDesde(e.target.value); setRango(null); }} />
+            <input type="date" {...rangoFecha('filtro')} className="form-control" id="ap-hasta" aria-label="Hasta" style={{ width: 'auto' }} value={hasta} onChange={e => { setHasta(e.target.value); setRango(null); }} />
           </div>
         </div>
 
@@ -369,7 +370,7 @@ export default function Usuarios({ sesion, ir }) {
                   </div>
                   <div className="mb-2">
                     <label className="form-label small fw-semibold mb-1" htmlFor="ap-f-fecha">Fecha</label>
-                    <input type="date" className="form-control" id="ap-f-fecha" value={registro.fecha} max={hoyTexto()} onChange={ponerReg('fecha')} />
+                    <input type="date" {...rangoFecha('filtro')} className="form-control" id="ap-f-fecha" value={registro.fecha} max={hoyTexto()} onChange={ponerReg('fecha')} />
                   </div>
                 </>
               )}

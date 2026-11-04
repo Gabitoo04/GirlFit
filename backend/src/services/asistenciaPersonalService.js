@@ -74,8 +74,8 @@ async function terminarTurno(usuarioId) {
 
 // ---------- Correcciones del administrador ----------
 function validarHoras(fecha, entrada, salida) {
-  if (!FECHA.test(fecha || '')) throw new AppError('Fecha inválida.');
-  if (fecha > fechaLocal()) throw new AppError('No se pueden registrar días futuros.');
+  if (FECHA.test(fecha || '') && fecha > fechaLocal()) throw new AppError('No se pueden registrar días futuros.');
+  fecha = require('../utils/validar').fecha(fecha, { campo: 'La fecha', tipo: 'filtro' });
   if (!HORA.test(entrada || '')) throw new AppError('Hora de entrada inválida (HH:MM).');
   if (salida !== null && salida !== undefined && salida !== '') {
     if (!HORA.test(salida)) throw new AppError('Hora de salida inválida (HH:MM).');
@@ -118,8 +118,9 @@ async function eliminar(id, usuarioId = null) {
 // Registros del período y total por trabajador (horas con entrada y salida; las abiertas no suman)
 async function listar(q = {}) {
   const hoy = fechaLocal();
-  const desde = FECHA.test(q.desde || '') ? q.desde : hoy;
-  const hasta = FECHA.test(q.hasta || '') ? q.hasta : hoy;
+  const { fecha } = require('../utils/validar');
+  const desde = fecha(q.desde, { campo: 'La fecha "desde"', tipo: 'filtro', obligatorio: false }) || hoy;
+  const hasta = fecha(q.hasta, { campo: 'La fecha "hasta"', tipo: 'filtro', obligatorio: false }) || hoy;
   if (desde > hasta) throw new AppError('La fecha inicial no puede ser mayor que la final.');
   const [filas] = await pool.query(
     `SELECT a.id, a.usuario_id, u.nombre, u.perfil, u.foto IS NOT NULL AS tiene_foto, u.foto_version,

@@ -17,6 +17,7 @@ import { Swal, confirmar, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
+import { rangoFecha } from '../nucleo/fechas';
 
 const DURACIONES = [
   { valor: '15', texto: '15 Días (Quincena)' }, { valor: '30', texto: '1 Mes' }, { valor: '60', texto: '2 Meses' },
@@ -435,7 +436,7 @@ export default function Membresias({ sesion, ir }) {
                 <summary className="fw-semibold mb-2">Oferta (opcional)</summary>
                 <div className="row">
                   <div className="col-6"><CampoNumero id="plan_precio_oferta" etiqueta="Precio de oferta (S/.)" valor={plan.precio_oferta} alCambiar={ponerP('precio_oferta')} decimales={2} min={0} placeholder="Sin oferta" clase="mb-3" /></div>
-                  <div className="col-6"><Campo id="plan_oferta_hasta" etiqueta="Oferta hasta" tipo="date" valor={plan.oferta_hasta} alCambiar={ponerP('oferta_hasta')} title="Último día de la oferta (vacío = sin fecha de fin)" clase="mb-3" /></div>
+                  <div className="col-6"><Campo id="plan_oferta_hasta" etiqueta="Oferta hasta" tipo="date" {...rangoFecha('hastaUnAnio')} valor={plan.oferta_hasta} alCambiar={ponerP('oferta_hasta')} title="Último día de la oferta (vacío = sin fecha de fin)" clase="mb-3" /></div>
                 </div>
               </details>
             </Modal.Body>
@@ -460,8 +461,8 @@ export default function Membresias({ sesion, ir }) {
                 <div className="col-md-6"><Selector id="membresia_estado" etiqueta="Estado" valor={editando.estado} alCambiar={ponerM('estado')} opciones={['Activa', 'Vencida', 'Cancelada']} required clase="mb-3" /></div>
               </div>
               <div className="row">
-                <div className="col-md-6"><Campo id="membresia_inicio" etiqueta="Fecha Inicio" tipo="date" valor={editando.inicio} alCambiar={cambiarInicio} obligatorio clase="mb-3" /></div>
-                <div className="col-md-6"><Campo id="membresia_vencimiento" etiqueta="Fecha Vencimiento" tipo="date" valor={editando.vencimiento} alCambiar={ponerM('vencimiento')} obligatorio clase="mb-3" /></div>
+                <div className="col-md-6"><Campo id="membresia_inicio" etiqueta="Fecha Inicio" tipo="date" {...rangoFecha('hastaUnAnio')} valor={editando.inicio} alCambiar={cambiarInicio} obligatorio clase="mb-3" /></div>
+                <div className="col-md-6"><Campo id="membresia_vencimiento" etiqueta="Fecha Vencimiento" tipo="date" {...rangoFecha('vencimiento')} valor={editando.vencimiento} alCambiar={ponerM('vencimiento')} obligatorio clase="mb-3" /></div>
               </div>
               <div className="mb-3">
                 <label className="form-label" htmlFor="membresia_obs">Observaciones</label>

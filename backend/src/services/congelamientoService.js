@@ -57,6 +57,7 @@ class CongelamientoService {
     if (motivo.length < 3) throw new AppError('Indica el motivo del congelamiento.');
     const hoy = fechaLocal();
     if (desde < hoy) throw new AppError('El congelamiento no puede empezar en una fecha pasada.');
+    require('../utils/validar').fecha(desde, { campo: 'La fecha de inicio del congelamiento', tipo: 'congelar' });
 
     return await sequelize.transaction(async (t) => {
       const [m] = await consulta(

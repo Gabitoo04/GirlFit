@@ -2,7 +2,18 @@
 const METODOS_PAGO = ['Efectivo', 'Yape', 'Plin', 'Transferencia', 'Tarjeta'];
 
 // Fechas como 'YYYY-MM-DD' en hora LOCAL (toISOString usaría UTC y después de las 19:00 daría el día siguiente)
-const FECHA = /^\d{4}-\d{2}-\d{2}$/; // texto 'AAAA-MM-DD'
+// FECHA: texto 'AAAA-MM-DD' que existe en el calendario (no 2026-02-31) y dentro del rango general (ver
+// RANGOS_FECHA): ninguna fecha del sistema puede irse a años absurdos como 2030 o 1800 (pedido del docente).
+// Se usa igual que la expresión regular de antes: FECHA.test('2026-11-04')
+const FECHA = { test: (v) => esFechaReal(v) && enRango(String(v), 'general') };
+
+function esFechaReal(v) {
+  const t = String(v ?? '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return false;
+  const [a, m, d] = t.split('-').map(Number);
+  const f = new Date(a, m - 1, d);
+  return f.getFullYear() === a && f.getMonth() === m - 1 && f.getDate() === d;
+}
 
 function fechaLocal(fecha = new Date()) {
   const d = new Date(fecha);
@@ -13,6 +24,26 @@ function sumarDias(fechaTexto, dias) {
   const [a, m, d] = fechaTexto.split('-').map(Number);
   return fechaLocal(new Date(a, m - 1, d + dias));
 }
+
+function sumarAnios(fechaTexto, anios) {
+  const [a, m, d] = fechaTexto.split('-').map(Number);
+  return fechaLocal(new Date(a + anios, m - 1, d));
+}
+
+// Límites de cada tipo de fecha: [mínimo, máximo] como 'AAAA-MM-DD'. Los MISMOS que el panel
+// (frontend/panel-react/src/nucleo/fechas.js), que los usa en el calendario de cada campo.
+const RANGOS_FECHA = {
+  general: (h) => ['1900-01-01', sumarAnios(h, 2)],
+  nacimiento: (h) => [sumarAnios(h, -110), h], // nunca futura; hasta 110 años
+  filtro: (h) => ['2000-01-01', h], // reportes, caja, auditoría, horas del personal: lo que ya pasó
+  hastaUnAnio: (h) => ['2000-01-01', sumarAnios(h, 1)], // fin de una oferta, carrusel, inicio de una membresía
+  proximo: (h) => [h, sumarAnios(h, 1)], // una clase de un solo día: desde hoy hasta 1 año
+  cercano: (h) => [sumarAnios(h, -1), sumarAnios(h, 1)], // inicio de una rutina
+  congelar: (h) => [h, sumarDias(h, 60)], // un congelamiento empieza hoy o en los próximos 60 días
+  vencimiento: (h) => ['2000-01-01', sumarAnios(h, 2)]
+};
+const rangoFecha = (tipo = 'general', hoy = fechaLocal()) => (RANGOS_FECHA[tipo] || RANGOS_FECHA.general)(hoy);
+const enRango = (t, tipo) => { const [min, max] = rangoFecha(tipo); return t >= min && t <= max; };
 
 // Precio que se cobra hoy: la oferta si existe, es menor que el precio y no venció (oferta_hasta incluido)
 function precioVigente(item, hoy = fechaLocal()) {
@@ -46,11 +77,11 @@ function validarOferta(datos, precioActual, Error) {
   }
   if (datos.oferta_hasta !== undefined) {
     if (!datos.oferta_hasta) datos.oferta_hasta = null;
-    else if (!/^\d{4}-\d{2}-\d{2}$/.test(String(datos.oferta_hasta))) throw new Error('Fecha de fin de oferta inválida.');
+    else datos.oferta_hasta = require('./validar').fecha(datos.oferta_hasta, { campo: 'La fecha de fin de oferta', tipo: 'hastaUnAnio' });
   }
 }
 
 // Entrenadoras: marcan su asistencia a mano en el panel, nunca con la cámara (el nombre del perfil lo edita el Admin)
 const esEntrenador = (perfil) => /^entrenador/i.test(String(perfil || '').trim());
 
-module.exports = { esEntrenador, METODOS_PAGO, FECHA, fechaLocal, sumarDias, precioVigente, conPrecioVigente, validarOferta };
+module.exports = { esEntrenador, METODOS_PAGO, FECHA, esFechaReal, rangoFecha, fechaLocal, sumarDias, sumarAnios, precioVigente, conPrecioVigente, validarOferta };

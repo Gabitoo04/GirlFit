@@ -19,6 +19,7 @@ import { api } from '../nucleo/api';
 import { Swal, confirmar, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { cargarEscaneo } from '../nucleo/escaneoFacial';
+import { rangoFecha } from '../nucleo/fechas';
 import { registrarHuella, mensajeErrorHuella } from '../nucleo/huella';
 import { SOLO } from '../nucleo/validar';
 import { dividirNombre, edadDesde, unirNombre } from '../nucleo/util';
@@ -188,7 +189,7 @@ export default function Clientes({ sesion, ir, ruta }) {
           <p class="mb-2"><b>${escaparHTML(c.nombre)}</b> (DNI ${escaparHTML(c.documento || 'S/D')})</p>
           <div class="small border rounded p-2 bg-light mb-2" style="max-height:150px;overflow:auto">${texto.texto.map(p => `<p class="mb-1">${escaparHTML(p)}</p>`).join('')}</div>
           <label class="form-label small mb-1">Fecha de nacimiento</label>
-          <input type="date" id="cs_nacimiento" class="form-control form-control-sm mb-1" value="${escaparHTML(c.fecha_nacimiento || '')}">
+          <input type="date" id="cs_nacimiento" class="form-control form-control-sm mb-1" min="${rangoFecha('nacimiento').min}" max="${rangoFecha('nacimiento').max}" value="${escaparHTML(c.fecha_nacimiento || '')}">
           <small id="cs_edad" class="text-muted d-block mb-2"></small>
           <div id="cs_apoderado" class="d-none border rounded p-2 mb-2">
             <div class="alert alert-warning py-1 small mb-2">${escaparHTML(texto.texto_menor)}</div>

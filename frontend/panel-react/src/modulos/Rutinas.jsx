@@ -17,6 +17,7 @@ import { hoyTexto } from '../nucleo/util';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import './Rutinas.css';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
+import { rangoFecha } from '../nucleo/fechas';
 
 // "2026-11-01" + 30 -> "2026-12-01" (fecha local, sin corrimientos por zona horaria)
 function sumarDiasTexto(texto, dias) {
@@ -563,7 +564,7 @@ export default function Rutinas({ sesion, ir }) {
                 </div>
               ) : null}
               <div className="row g-2 mt-2">
-                <div className="col-6"><label className="form-label fw-bold" htmlFor="asig_desde">Desde</label><input type="date" className="form-control" id="asig_desde" required value={asignar.desde} onChange={(e) => ponerAsig('desde')(e.target.value)} /></div>
+                <div className="col-6"><label className="form-label fw-bold" htmlFor="asig_desde">Desde</label><input type="date" {...rangoFecha('cercano')} className="form-control" id="asig_desde" required value={asignar.desde} onChange={(e) => ponerAsig('desde')(e.target.value)} /></div>
                 <div className="col-6"><label className="form-label fw-bold" htmlFor="asig_dias">Duración</label>
                   <select className="form-select" id="asig_dias" value={asignar.dias} onChange={(e) => ponerAsig('dias')(e.target.value)}>
                     <option value="14">2 semanas</option><option value="30">1 mes</option><option value="60">2 meses</option><option value="90">3 meses</option>

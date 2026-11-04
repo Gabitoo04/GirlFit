@@ -18,6 +18,7 @@ import { reducirFoto } from '../nucleo/util';
 import './Productos.css';
 import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
+import { rangoFecha } from '../nucleo/fechas';
 
 // Estilos de la tienda (los tenía la página antigua dentro del propio HTML)
 const ESTILOS = `
@@ -393,7 +394,7 @@ export default function Productos({ sesion, ir }) {
 
                 <div className="row">
                   <div className="col-md-6"><CampoNumero etiqueta="Precio de oferta (S/)" id="prod_precio_oferta" valor={editando.precio_oferta} alCambiar={poner('precio_oferta')} decimales={2} min={0} placeholder="Opcional" clase="mb-3" /></div>
-                  <div className="col-md-6"><Campo etiqueta="Oferta hasta" id="prod_oferta_hasta" tipo="date" valor={editando.oferta_hasta} alCambiar={poner('oferta_hasta')} title="Último día de la oferta (vacío = sin fecha de fin)" clase="mb-3" /></div>
+                  <div className="col-md-6"><Campo etiqueta="Oferta hasta" id="prod_oferta_hasta" tipo="date" {...rangoFecha('hastaUnAnio')} valor={editando.oferta_hasta} alCambiar={poner('oferta_hasta')} title="Último día de la oferta (vacío = sin fecha de fin)" clase="mb-3" /></div>
                 </div>
 
                 <div className="card mb-2 border-0 bg-light">

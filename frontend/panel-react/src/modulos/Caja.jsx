@@ -18,6 +18,7 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './Caja.css';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
+import { rangoFecha } from '../nucleo/fechas';
 
 const CATEGORIAS = ['Compra', 'Pago a proveedor', 'Retiro del dueño', 'Devolución a clienta', 'Otro'];
 const ayer = () => { const d = new Date(); d.setDate(d.getDate() - 1); return hoyTexto(d); };
@@ -149,7 +150,7 @@ export default function Caja({ sesion, ir }) {
             <button type="button" className={`btn btn-outline-secondary${fecha === hoyTexto() ? ' active' : ''}`} onClick={() => cambiarFecha(hoyTexto())}>Hoy</button>
             <button type="button" className={`btn btn-outline-secondary${fecha === ayer() ? ' active' : ''}`} onClick={() => cambiarFecha(ayer())}>Ayer</button>
           </div>
-          <input type="date" className="form-control" id="caja_fecha" aria-label="Otro día" style={{ width: 'auto' }} value={fecha} max={hoyTexto()} onChange={(e) => cambiarFecha(e.target.value)} />
+          <input type="date" {...rangoFecha('filtro')} className="form-control" id="caja_fecha" aria-label="Otro día" style={{ width: 'auto' }} value={fecha} max={hoyTexto()} onChange={(e) => cambiarFecha(e.target.value)} />
           <div id="caja_estado" className="ms-auto">
             {falla ? <span className="caja-estado falta"><i className="fas fa-times-circle me-1"></i>{falla}</span>
               : c ? <span className="caja-estado cerrada"><i className="fas fa-lock me-1"></i>Caja cerrada</span>

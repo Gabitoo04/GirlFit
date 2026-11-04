@@ -14,6 +14,7 @@ import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avi
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
+import { rangoFecha } from '../nucleo/fechas';
 
 // "2026-10-21" -> "Mié, 21 oct" (primera letra en mayúscula)
 const fechaCorta = (f) => {
@@ -246,7 +247,7 @@ export default function Clases({ sesion, ir }) {
               <Selector etiqueta="¿Cuándo se dicta?" valor={editando.tipo} alCambiar={poner('tipo')} opciones={TIPOS} />
               <div className="row g-2">
                 <div className="col-6">{editando.tipo === 'unica'
-                  ? <Campo etiqueta="Fecha" tipo="date" valor={editando.fecha} alCambiar={poner('fecha')} obligatorio min={hoy} clase="" />
+                  ? <Campo etiqueta="Fecha" tipo="date" {...rangoFecha('proximo')} valor={editando.fecha} alCambiar={poner('fecha')} obligatorio min={hoy} clase="" />
                   : <Selector etiqueta="Día" valor={editando.dia} alCambiar={poner('dia')} opciones={DIAS} clase="" />}</div>
                 <div className="col-6"><Campo etiqueta="Hora de inicio" tipo="time" valor={editando.hora} alCambiar={poner('hora')} obligatorio clase="" /></div>
                 <div className="col-6"><CampoNumero etiqueta="Duración (min)" valor={editando.duracion} alCambiar={poner('duracion')} min={15} max={240} maxLength={3} obligatorio clase="" /></div>

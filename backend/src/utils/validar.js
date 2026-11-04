@@ -73,6 +73,20 @@ function monto(v, { campo = 'El monto', obligatorio = true, min = 0, permiteMin 
   return n;
 }
 
+// Fecha 'AAAA-MM-DD' real y dentro de los límites de su tipo (utils/constantes.js -> RANGOS_FECHA).
+// Devuelve el texto listo para guardar, o null si es opcional y vino vacía.
+//   fecha(q.desde, { campo: 'La fecha "desde"', tipo: 'filtro' })
+function fecha(v, { campo = 'La fecha', obligatorio = true, tipo = 'general' } = {}) {
+  const { esFechaReal, rangoFecha } = require('./constantes');
+  const t = texto(v);
+  if (!t) { if (obligatorio) throw new AppError(`${campo} es obligatoria.`); return null; }
+  if (!esFechaReal(t)) throw new AppError(`${campo} no es una fecha válida.`);
+  const [min, max] = rangoFecha(tipo);
+  const legible = (x) => x.split('-').reverse().join('/');
+  if (t < min || t > max) throw new AppError(`${campo} debe estar entre el ${legible(min)} y el ${legible(max)}.`);
+  return t;
+}
+
 // Números enteros (stock, días, orden): sin decimales, signos ni notación científica
 function entero(v, { campo = 'El valor', obligatorio = true, min = 0, max = 1000000, porDefecto = null } = {}) {
   if (v === undefined || v === null || v === '') {
@@ -142,4 +156,4 @@ function contrasena(v) {
   return p;
 }
 
-module.exports = { contrasena, texto, nombrePersona, nombresApellidos, dividirNombre, dni, celular, correo, textoLibre, monto, entero, datosClienta };
+module.exports = { contrasena, texto, nombrePersona, nombresApellidos, dividirNombre, dni, celular, correo, textoLibre, monto, entero, fecha, datosClienta };

@@ -601,6 +601,29 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     } finally { await page.cerrar(); }
   });
 
+  it('fechas: cada campo tiene su límite y una fecha absurda (2030) se marca en rojo con aviso', async () => {
+    const page = await nav.pagina(e);
+    const hoy = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+    try {
+      await entrar(page);
+      await ir(page, 'inscripcion', '#fecha_nacimiento');
+      assert.equal(await page.$eval('#fecha_nacimiento', x => x.max), hoy, 'el nacimiento no puede ser futuro');
+      await page.$eval('#fecha_nacimiento', (x) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(x, '2030-05-10');
+        x.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await page.focus('#fecha_nacimiento'); await page.focus('#documento'); // sale del campo
+      await page.waitForFunction(() => document.getElementById('fecha_nacimiento').classList.contains('is-invalid'));
+      assert.match(await page.$eval('#fecha_nacimiento', x => x.validationMessage), /debe estar entre/);
+      await ir(page, 'auditoria', '#act_hasta');
+      assert.equal(await page.$eval('#act_hasta', x => x.max), hoy, 'un filtro no llega al futuro');
+      // Un campo sin límite propio recibe el general (hasta 2 años desde hoy)
+      await ir(page, 'membresias', '.panel-modulo .content h2');
+      assert.equal(await page.evaluate(() => [...document.querySelectorAll('input[type=date]')].every(x => x.max && x.max < '2030-01-01')), true);
+      assert.deepEqual(page.erroresJS, []);
+    } finally { await page.cerrar(); }
+  });
+
   it('Asistencias: registrar una asistencia manual', async () => {
     const page = await nav.pagina(e);
     const clienta = await e.ctx.crearClienta({ conMembresia: true });

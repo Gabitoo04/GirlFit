@@ -20,8 +20,8 @@ const CATEGORIAS_EGRESO = ['Compra', 'Pago a proveedor', 'Retiro del dueño', 'D
 
 function validarFecha(fecha) {
   fecha = fecha || fechaLocal();
-  if (!FECHA.test(fecha)) throw new AppError('Fecha inválida.');
-  if (fecha > fechaLocal()) throw new AppError('No se puede cerrar la caja de un día futuro.');
+  if (FECHA.test(fecha) && fecha > fechaLocal()) throw new AppError('No se puede cerrar la caja de un día futuro.');
+  fecha = require('../utils/validar').fecha(fecha, { campo: 'La fecha', tipo: 'filtro' });
   return fecha;
 }
 

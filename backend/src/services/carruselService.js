@@ -7,7 +7,7 @@ const repo = require('../repositories/sitioRepository');
 const configWeb = require('./configWebService');
 const { AppError } = require('../utils/errores');
 const validar = require('../utils/validar');
-const { fechaLocal, FECHA } = require('../utils/constantes');
+const { fechaLocal } = require('../utils/constantes');
 
 const DESTINOS = ['membresias', 'tienda', 'espacios', 'entrenadoras', 'locales'];
 const MAX_FOTO = 3 * 1024 * 1024; // ~2 MB de imagen en base64 (llega reducida a 1600 px)
@@ -22,8 +22,7 @@ function encuadre(v) {
 function datos(d) {
   const fecha = (v, campo) => {
     if (v === undefined || v === null || v === '') return null;
-    if (!FECHA.test(String(v))) throw new AppError(`${campo} inválida.`);
-    return String(v);
+    return validar.fecha(v, { campo, tipo: 'hastaUnAnio' });
   };
   const r = {
     titulo: validar.textoLibre(d.titulo, { campo: 'El título', max: 90 }), // opcional si hay imagen (banner)
