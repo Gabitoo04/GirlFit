@@ -1,7 +1,8 @@
 // Robustez: alguien intenta romper el sistema mandando datos absurdos a TODAS las rutas de la API (las lee del
 // código, así una ruta nueva también se prueba). Textos de 100 000 letras, números negativos o gigantes, listas donde
 // va un número, objetos donde va un texto, "__proto__", fechas imposibles, ids que no son números...
-// Ninguna puede responder 500 ("se cayó"): siempre un mensaje claro (400, 401, 403, 404, 409, 413, 429).
+// Ninguna puede responder 500 ("se cayó"): siempre un mensaje claro (400, 401, 403, 404, 409, 413, 429, o 503 si un
+// servicio no está disponible a propósito).
 // Corre como administrador (llega más lejos en cada ruta) y sin sesión. Va sobre la base de pruebas.
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -77,7 +78,8 @@ describe('Robustez: datos absurdos en todas las rutas', () => {
         for (const cuerpo of cuerpos) {
           for (const [quien, sesion] of [['admin', admin], ['anónimo', anonimo]]) {
             const estado = await probar(sesion, metodo, url, cuerpo);
-            if (estado >= 500) caidas.push(`${quien} ${metodo} ${url} ${cuerpo ? JSON.stringify(cuerpo).slice(0, 60) : ''} -> ${estado}`);
+            // 503 es a propósito: "servicio no disponible" (p. ej., sin los modelos faciales en GitHub), no una caída
+            if (estado >= 500 && estado !== 503) caidas.push(`${quien} ${metodo} ${url} ${cuerpo ? JSON.stringify(cuerpo).slice(0, 60) : ''} -> ${estado}`);
           }
         }
       }
