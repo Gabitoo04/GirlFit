@@ -65,8 +65,8 @@ const noHayTexto = (page, selector, texto, timeout = 10000) =>
   page.waitForFunction((s, t) => ![...document.querySelectorAll(s)].some(x => x.textContent.includes(t)), { timeout }, selector, texto);
 const confirmar = async (page) => { await page.waitForSelector('.swal2-confirm', { visible: true }); await page.click('.swal2-confirm'); };
 const sufijo = () => Date.now().toString().slice(-6);
-// Letras solamente (el campo nombre no acepta dígitos)
-const soloLetras = (n) => String(n).split('').map(d => 'abcdefghij'[d]).join('');
+// Sílabas (no letras sueltas): un nombre sin vocales o con 3 letras iguales seguidas el servidor lo rechaza como "no real"
+const soloLetras = (n) => String(n).split('').map(d => ['ka', 'le', 'mi', 'no', 'pu', 'ra', 'se', 'ti', 'vo', 'zu'][d]).join('');
 
 describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() && 'No se encontró Edge ni Chrome') || (!compilado && 'Panel React sin compilar (npm run build:panel)') }, () => {
   it('seguridad: un nombre con HTML en entrenadoras y sedes se muestra como texto y no se ejecuta', async () => {

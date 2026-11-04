@@ -273,6 +273,77 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.cerrar();
   });
 
+  it('delivery contraentrega: la socia pide a domicilio, recepción lo envía y lo entrega cobrando, y Mi cuenta sigue cada paso sin recargar', async () => {
+    const s = await e.ctx.crearClienta({ conMembresia: true });
+    const correo = `delivery.${s.dni}@gmail.com`;
+    const celular = '9' + s.dni;
+    await e.ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, celular, s.id]);
+    await admin.put('/api/ventas/delivery/config', { activo: true, costo: '7.50', gratis_desde: '' });
+    // Pide desde la tienda
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/tienda.html', { waitUntil: 'networkidle2' });
+    await page.waitForSelector('#productosGrid .btn-agregar');
+    await page.click('#productosGrid .btn-agregar'); await nav.esperar(2200);
+    await page.click('.btn-carrito-flotante');
+    await nav.esperarTitulo(page, /carrito/); await page.click('.swal2-confirm');
+    await page.waitForSelector('#w_nombres');
+    await page.type('#w_dni', s.dni); await page.type('#w_nombres', 'Clienta'); await page.type('#w_apellidos', 'Prueba Delivery'); await page.type('#w_cel', celular);
+    await page.type('#w_correo', correo);
+    assert.match(await nav.textoAlerta(page), /Delivery a domicilio \(envío S\/ 7\.50\)/);
+    await page.click('#w_delivery');
+    await page.waitForSelector('#w_dir', { visible: true });
+    assert.equal(await page.$eval('#w_cel_envio', x => x.value), celular, 'propone su celular para la entrega');
+    await page.type('#w_dir', 'Jr. Las Flores 456, dpto 201'); await page.type('#w_distrito', 'Surco'); await page.type('#w_ref', 'Casa verde');
+    await page.click('#w_pago_recibir');
+    await page.click('.swal2-confirm');
+    await verificarCorreo(page);
+    await nav.esperarTitulo(page, /Confirmar pedido/);
+    assert.match(await nav.textoAlerta(page), /Envío: S\/ 7\.50/);
+    await page.click('.swal2-confirm');
+    await nav.esperarTitulo(page, /Pedido recibido|No se pudo/);
+    assert.match(await nav.textoAlerta(page), /al recibirlo/);
+    await page.cerrar();
+    const [[v]] = await e.ctx.pool.query("SELECT v.id, v.entrega, v.contraentrega, v.costo_envio, p.estado, p.comprobante FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.cliente_id = ? ORDER BY v.id DESC LIMIT 1", [s.id]);
+    assert.deepEqual([v.entrega, v.contraentrega, Number(v.costo_envio), v.estado], ['Por enviar', 1, 7.5, 'Pendiente']);
+
+    // La clienta sigue su pedido en Mi cuenta
+    const cuenta = await nav.pagina(e);
+    await cuenta.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
+    await entrarWeb(cuenta, s);
+    await cuenta.waitForSelector('#mcPedidos .mc-paso.actual', { timeout: 8000 });
+    assert.match(await cuenta.$eval('#mcPedidos .mc-paso.actual', x => x.innerText), /Preparando/);
+    await cuenta.waitForFunction(() => window.io, { timeout: 8000 }); await nav.esperar(800);
+    await cuenta.evaluate(() => { window.__sinRecargar = true; });
+
+    // Recepción lo envía y lo entrega desde Historial de Ventas
+    const staff = await nav.pagina(e);
+    await nav.login(staff, e.base);
+    await staff.goto(e.base + '/historial_ventas', { waitUntil: 'domcontentloaded' });
+    const boton = (texto) => staff.waitForFunction((nv, t) => {
+      const r = [...document.querySelectorAll('#tabla-pedidos-web tr')].find(x => x.innerText.includes(nv));
+      return r && [...r.querySelectorAll('button')].some(b => b.textContent.includes(t));
+    }, { timeout: 15000 }, v.comprobante, texto);
+    const clic = (texto) => staff.$$eval('#tabla-pedidos-web tr', (t, nv, tx) => [...t.find(x => x.innerText.includes(nv)).querySelectorAll('button')].find(b => b.textContent.includes(tx)).click(), v.comprobante, texto);
+    await boton('Enviar'); await clic('Enviar');
+    await staff.waitForSelector('.swal2-input');
+    await staff.type('.swal2-input', 'Carlos (moto)');
+    await staff.click('.swal2-confirm');
+    await cuenta.waitForFunction(() => /En camino/.test((document.querySelector('#mcPedidos .mc-paso.actual') || {}).innerText || ''), { timeout: 10000 });
+    assert.match(await cuenta.$eval('#mcPedidos', x => x.innerText), /lo lleva Carlos \(moto\)/);
+
+    await boton('Entregado'); await clic('Entregado');
+    await staff.waitForSelector('.swal2-select');
+    await staff.select('.swal2-select', 'Yape');
+    await staff.click('.swal2-confirm');
+    await cuenta.waitForFunction(() => /Entregado/.test((document.querySelector('#mcPedidos .mc-paso.actual') || {}).innerText || ''), { timeout: 10000 });
+    assert.equal(await cuenta.evaluate(() => window.__sinRecargar), true, 'Mi cuenta no se recargó');
+    const [[pago]] = await e.ctx.pool.query('SELECT p.estado, p.metodo_pago FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ?', [v.id]);
+    assert.deepEqual([pago.estado, pago.metodo_pago], ['Pagado', 'Yape']);
+    assert.deepEqual(staff.erroresJS, []);
+    assert.deepEqual(cuenta.erroresJS, []);
+    await staff.cerrar(); await cuenta.cerrar();
+  });
+
   it('Mi cuenta en tiempo real: una rutina asignada y una asistencia aparecen sin recargar', async () => {
     const s = await e.ctx.crearClienta({ conMembresia: true });
     const correo = `vivo.${s.dni}@prueba.com`;

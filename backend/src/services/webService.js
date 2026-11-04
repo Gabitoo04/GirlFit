@@ -108,13 +108,13 @@ const REGISTRAR = {
     await notificaciones.ventaWeb('renovacion', r && r.pago && r.pago.id, r && r.plan && r.plan.nombre);
     return r;
   },
-  async pedido({ cliente_id, datos_nueva, carrito, correo }, metodo) {
+  async pedido({ cliente_id, datos_nueva, carrito, correo, envio = null }, metodo) {
     const cambio = cliente_id ? null : await revisarEliminada(datos_nueva.documento, datos_nueva.correo, datos_nueva.telefono); // tras cobrar: se reembolsa solo
     const id = cliente_id || (await require('./clienteService').crearCliente(datos_nueva, null)).id;
-    const v = await ventaService.procesarVenta(id, carrito, metodo, null, null, { canal: 'En línea', entrega: 'Por recoger' });
+    const v = await ventaService.procesarVenta(id, carrito, metodo, null, null, { canal: 'En línea', entrega: envio ? 'Por enviar' : 'Por recoger', envio });
     await verificacion.marcarCliente(id, correo);
     if (!cliente_id) await correoCambiado(cambio, datos_nueva.documento, datos_nueva.correo);
-    await notificaciones.ventaWeb('pedido', v.pagoId, `${carrito.reduce((n, i) => n + Number(i.cantidad || 0), 0)} producto(s)`);
+    await notificaciones.ventaWeb('pedido', v.pagoId, `${carrito.reduce((n, i) => n + Number(i.cantidad || 0), 0)} producto(s)${envio ? (envio.contraentrega ? ' · delivery, paga al recibir' : ' · delivery') : ''}`);
     return { pago: { id: v.pagoId, cliente_id: id }, venta: v };
   }
 };
@@ -123,14 +123,14 @@ const REGISTRAR = {
 const CONFIRMAR = {
   inscripcion: () => {},
   renovacion: (pagoId) => correos.renovacion(pagoId),
-  pedido: (pagoId, d) => correos.pedidoWeb(pagoId, d.correo)
+  pedido: (pagoId, d) => correos.pedidoWeb(pagoId, d.correo, d.envio)
 };
 
 // Precio que se cobraría HOY: un pago que estuvo en revisión no se registra si el precio cambió
 const COTIZAR = {
   inscripcion: async (d) => precioVigente(await planActivo(d.plan_id)),
   renovacion: async (d) => precioVigente(await planActivo(d.plan_id)),
-  pedido: (d) => require('../repositories/ventaRepository').calcularTotal(d.carrito, d.cliente_id)
+  pedido: async (d) => (Math.round((await require('../repositories/ventaRepository').calcularTotal(d.carrito, d.cliente_id)) * 100) + Math.round(((d.envio && d.envio.costo) || 0) * 100)) / 100
 };
 
 // Clienta dada de baja que vuelve por la web: se reactiva sola si demuestra que es ella:
@@ -257,13 +257,22 @@ async function comprar(data) {
   // Primero el correo verificado y recién después se busca el DNI: así la tienda no revela quién es socia
   const correoVerificado = await verificacion.exigirToken(data.correo, data.verificacion);
   const existente = await clienteParaCompra(data);
-  const total = await require('../repositories/ventaRepository').calcularTotal(carrito, existente ? existente.id : null); // socia: con su descuento
+  const subtotal = await require('../repositories/ventaRepository').calcularTotal(carrito, existente ? existente.id : null); // socia: con su descuento
+  // Delivery: dirección y costo del envío (gratis desde el monto configurado); contraentrega = paga al recibir
+  const envio = armarEnvio(data, subtotal);
+  const total = (Math.round(subtotal * 100) + Math.round((envio ? envio.costo : 0) * 100)) / 100;
   const datosNueva = existente ? null : validar.datosClienta(data);
   const nombre = existente ? existente.nombre : datosNueva.nombre;
   const correo = correoVerificado;
   const unidades = carrito.reduce((s, x) => s + (parseInt(x.cantidad, 10) || 0), 0);
 
-  const compra = { cliente_id: existente ? existente.id : null, datos_nueva: datosNueva, carrito, correo: correoVerificado };
+  const compra = { cliente_id: existente ? existente.id : null, datos_nueva: datosNueva, carrito, correo: correoVerificado, envio };
+  if (envio && envio.contraentrega) {
+    // Sin pasarela: el pedido se registra con el pago Pendiente; recepción lo cobra al entregarlo
+    const reg = await REGISTRAR.pedido(compra, 'Efectivo');
+    CONFIRMAR.pedido(reg.pago.id, compra);
+    return { ...(await resumenPago(reg.pago.id)), contraentrega: true, envio: envio.costo };
+  }
   const r = await cobrarYRegistrar(
     { clave: data.clave, token: data.token, pago: data.pago, email: correo, monto: total, concepto: `Pedido web (${unidades} unid.) · ${nombre}`, cliente_id: compra.cliente_id,
       pendiente: { tipo: 'pedido', datos: compra } },
@@ -276,13 +285,21 @@ async function comprar(data) {
 // Precio del carrito antes de pagar. Con el correo ya verificado y el DNI de una socia (con el mismo celular o
 // correo registrado en el gimnasio) le sale su descuento; si no es socia, el precio normal. Mismos pasos que
 // comprar(): sin correo verificado no responde, así la tienda no revela quién es socia.
+function armarEnvio(data, subtotal) {
+  if (data.entrega !== 'Delivery') return null;
+  const delivery = require('./deliveryService');
+  const envio = delivery.validarEnvio(data.envio || {}, { contraentrega: data.contraentrega === true || data.contraentrega === 'true' });
+  return { ...envio, costo: delivery.costoEnvio(subtotal) };
+}
+
 async function cotizarPedido(data) {
   const carrito = Array.isArray(data.carrito) ? data.carrito.slice(0, 30) : [];
   if (!carrito.length) throw new AppError('Tu carrito está vacío.');
   await verificacion.exigirToken(data.correo, data.verificacion);
   const existente = await clienteParaCompra(data);
   const c = await require('../repositories/ventaRepository').cotizar(carrito, existente ? existente.id : null);
-  return { total: c.total, descuento: c.descuento, socia: c.socia && c.descuento > 0 };
+  const envio = data.entrega === 'Delivery' ? require('./deliveryService').costoEnvio(c.total) : 0;
+  return { subtotal: c.total, envio, total: (Math.round(c.total * 100) + Math.round(envio * 100)) / 100, descuento: c.descuento, socia: c.socia && c.descuento > 0 };
 }
 
 async function resumenPago(pagoId) {

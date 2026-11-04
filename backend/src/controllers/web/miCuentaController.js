@@ -100,6 +100,12 @@ module.exports = {
   }),
 
   // Historial de pagos (10 por página)
+  // Pedidos de la tienda (recojo o delivery) con su seguimiento: Por enviar -> En camino -> Entregado
+  pedidos: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/deliveryService').pedidosDeClienta(id));
+  }),
   pagos: manejar(async (req, res) => {
     const id = permitida(req, req.query.cliente);
     if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });

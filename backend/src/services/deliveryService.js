@@ -1,0 +1,124 @@
+// =============================================
+// GIRL FIT - Delivery de la tienda web con seguimiento
+// =============================================
+// Pedido del docente. La clienta pide sus suplementos a domicilio desde la tienda web y sigue su pedido en Mi cuenta;
+// recepción lo maneja en Historial de Ventas. Estados: Por enviar -> En camino (se anota quién lo lleva) -> Entregado.
+// Envío: costo fijo, gratis desde un monto (Gestión de Tienda). Pago en línea o contraentrega (efectivo o Yape al
+// recibir): el pago queda Pendiente y, al entregarlo, se cobra y entra a la caja de ese día.
+const { pool } = require('../config/db');
+const { AppError } = require('../utils/errores');
+const validar = require('../utils/validar');
+const configWeb = require('./configWebService');
+
+const POR_DEFECTO = { activo: true, costo: 10, gratis_desde: 150 };
+const METODOS_CONTRAENTREGA = ['Efectivo', 'Yape', 'Plin'];
+const avisar = () => require('../sockets/web').avisarWeb(['cuentas', 'pedidos']);
+
+// ---------- Configuración (Gestión de Tienda) ----------
+function config() {
+  const c = configWeb.leer().delivery || {};
+  return {
+    activo: c.activo !== undefined ? !!c.activo : POR_DEFECTO.activo,
+    costo: c.costo !== undefined ? Number(c.costo) : POR_DEFECTO.costo,
+    // Guardado vacío (null) = el envío nunca es gratis; sin guardar todavía = el monto por defecto
+    gratis_desde: 'gratis_desde' in c ? (c.gratis_desde === null ? null : Number(c.gratis_desde)) : POR_DEFECTO.gratis_desde
+  };
+}
+
+function guardarConfig(d = {}) {
+  const nueva = {
+    activo: d.activo === true || d.activo === 'true',
+    costo: validar.monto(d.costo, { campo: 'El costo del envío', min: 0, permiteMin: true, max: 500 }),
+    // Vacío = el envío nunca es gratis
+    gratis_desde: d.gratis_desde === '' || d.gratis_desde === null || d.gratis_desde === undefined
+      ? null : validar.monto(d.gratis_desde, { campo: 'El monto para envío gratis', min: 0, permiteMin: true, max: 100000 })
+  };
+  configWeb.guardarAjustes({ delivery: nueva });
+  require('../sockets/web').avisarWeb(['productos']);
+  return config();
+}
+
+// Costo del envío para un pedido de "subtotal" soles (gratis desde el monto configurado)
+function costoEnvio(subtotal, c = config()) {
+  if (c.gratis_desde !== null && Math.round(subtotal * 100) >= Math.round(c.gratis_desde * 100)) return 0;
+  return c.costo;
+}
+
+// Datos de envío del formulario de la web, listos para guardar (lanza AppError con un mensaje claro)
+function validarEnvio(d = {}, { contraentrega = false } = {}) {
+  if (!config().activo) throw new AppError('Por ahora no hacemos delivery: puedes recoger tu pedido en el gimnasio.');
+  const direccion = validar.textoLibre(d.direccion, { campo: 'La dirección de entrega', obligatorio: true, max: 200 });
+  if (direccion.length < 8) throw new AppError('Escribe la dirección completa (calle, número y, si tiene, departamento).');
+  return {
+    direccion,
+    distrito: validar.textoLibre(d.distrito, { campo: 'El distrito', obligatorio: true, max: 80 }),
+    referencia: validar.textoLibre(d.referencia, { campo: 'La referencia', max: 200 }),
+    celular: validar.celular(d.celular, { campo: 'El celular para la entrega', obligatorio: true }),
+    contraentrega: !!contraentrega
+  };
+}
+
+// ---------- Recepción ----------
+async function venta(ventaId) {
+  const [[v]] = await pool.query(
+    `SELECT v.id, v.entrega, v.tipo_entrega, v.contraentrega, v.total, v.pago_id, p.estado AS estado_pago
+       FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ?`, [Number(ventaId)]);
+  if (!v) throw new AppError('No encontramos ese pedido.', 404);
+  if (v.estado_pago === 'Cancelado') throw new AppError('Ese pedido se anuló.', 409);
+  return v;
+}
+
+// Sale del gimnasio: se anota quién lo lleva (repartidor, mototaxi, aplicativo...)
+async function enviar(ventaId, repartidor, usuarioId) {
+  const quien = validar.textoLibre(repartidor, { campo: 'Quién lleva el pedido', obligatorio: true, max: 100 });
+  const v = await venta(ventaId);
+  if (v.tipo_entrega !== 'Delivery') throw new AppError('Ese pedido es para recoger en el gimnasio.');
+  if (v.entrega !== 'Por enviar') throw new AppError(v.entrega === 'En camino' ? 'Ese pedido ya está en camino.' : 'Ese pedido ya se entregó.', 409);
+  await pool.query(
+    "UPDATE ventas SET entrega = 'En camino', repartidor = ?, enviado_en = NOW(), enviado_por = ? WHERE id = ? AND entrega = 'Por enviar'",
+    [quien, usuarioId, v.id]);
+  avisar();
+  return { id: v.id, entrega: 'En camino', repartidor: quien };
+}
+
+// Llegó a la clienta. Contraentrega: se cobra ahora (efectivo o Yape) y entra a la caja de hoy.
+async function entregar(ventaId, usuarioId, { metodo_pago } = {}) {
+  const v = await venta(ventaId);
+  if (v.tipo_entrega !== 'Delivery') throw new AppError('Ese pedido es para recoger en el gimnasio.');
+  if (v.entrega === 'Entregado') throw new AppError('Ese pedido ya se entregó.', 409);
+  if (v.entrega !== 'En camino') throw new AppError('Primero márcalo como "En camino" (anota quién lo lleva).', 409);
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    if (v.contraentrega && v.estado_pago === 'Pendiente') {
+      if (!METODOS_CONTRAENTREGA.includes(metodo_pago)) throw new AppError('Indica cómo pagó al recibir: efectivo, Yape o Plin.');
+      await conn.query(
+        "UPDATE pagos SET estado = 'Pagado', metodo_pago = ?, canal = 'Presencial', fecha_pago = NOW(), registrado_por = ? WHERE id = ? AND estado = 'Pendiente'",
+        [metodo_pago, usuarioId, v.pago_id]);
+    }
+    await conn.query("UPDATE ventas SET entrega = 'Entregado', entregado_en = NOW(), entregado_por = ? WHERE id = ?", [usuarioId, v.id]);
+    await conn.commit();
+  } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
+  avisar();
+  return { id: v.id, entrega: 'Entregado', cobrado: !!v.contraentrega };
+}
+
+// ---------- Mi cuenta: los pedidos de la clienta con su seguimiento ----------
+const PASOS = { Recojo: ['Por recoger', 'Entregado'], Delivery: ['Por enviar', 'En camino', 'Entregado'] };
+
+async function pedidosDeClienta(clienteId) {
+  const [filas] = await pool.query(
+    `SELECT v.id, DATE_FORMAT(v.fecha_venta, '%Y-%m-%d %H:%i') AS fecha, v.total, v.entrega, v.tipo_entrega, v.direccion_envio, v.distrito_envio,
+            v.costo_envio, v.contraentrega, v.repartidor, DATE_FORMAT(v.enviado_en, '%Y-%m-%d %H:%i') AS enviado_en,
+            DATE_FORMAT(v.entregado_en, '%Y-%m-%d %H:%i') AS entregado_en, p.comprobante, p.estado AS estado_pago,
+            (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' × ', pr.nombre) ORDER BY d.id SEPARATOR ', ') FROM ventas_detalle d JOIN productos pr ON pr.id = d.producto_id WHERE d.venta_id = v.id) AS productos
+       FROM ventas v JOIN pagos p ON p.id = v.pago_id
+      WHERE v.cliente_id = ? AND v.entrega <> 'Inmediata' AND p.estado <> 'Cancelado'
+      ORDER BY v.fecha_venta DESC LIMIT 20`, [clienteId]);
+  return filas.map(f => ({
+    ...f, total: Number(f.total), costo_envio: Number(f.costo_envio), contraentrega: !!f.contraentrega,
+    pasos: PASOS[f.tipo_entrega] || PASOS.Recojo
+  }));
+}
+
+module.exports = { config, guardarConfig, costoEnvio, validarEnvio, enviar, entregar, pedidosDeClienta, METODOS_CONTRAENTREGA };

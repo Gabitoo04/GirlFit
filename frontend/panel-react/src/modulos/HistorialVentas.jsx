@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
 import { AccionesFila, Buscador, Estado, EstadoVacio, FiltrosRapidos, NombrePersona } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
-import { confirmar, error, toast } from '../nucleo/avisos';
+import { Swal, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './HistorialVentas.css';
@@ -106,28 +106,63 @@ export default function HistorialVentas({ sesion, ir }) {
     return r;
   }, [ordenadas]);
 
-  async function entregar(id) {
-    const si = await confirmar({ icono: 'question', titulo: 'Entregar pedido', texto: '¿Verificaste el DNI de la clienta y le entregaste los productos?', boton: 'Sí, entregado' });
-    if (!si) return;
+  // Recojo: se entrega en recepción. Delivery: llegó a la clienta (contraentrega: se cobra ahora y entra a la caja de hoy)
+  async function entregar(p) {
+    const id = Number(p.id);
+    let cuerpo = {};
+    if (p.tipo_entrega === 'Delivery' && p.contraentrega && p.estado_pago === 'Pendiente') {
+      const r = await Swal.fire({
+        title: 'Pedido entregado', icon: 'question',
+        html: `<p class="mb-2">Cobra <b>S/ ${Number(p.total).toFixed(2)}</b> a ${escaparHTML(p.cliente)}. ¿Cómo pagó al recibir?</p>`,
+        input: 'select', inputOptions: { Efectivo: 'Efectivo', Yape: 'Yape', Plin: 'Plin' }, inputPlaceholder: 'Elige cómo pagó',
+        inputValidator: (v) => (v ? undefined : 'Elige cómo pagó'),
+        showCancelButton: true, confirmButtonText: 'Cobrado y entregado', cancelButtonText: 'Cancelar'
+      });
+      if (!r.isConfirmed) return;
+      cuerpo = { metodo_pago: r.value };
+    } else {
+      const texto = p.tipo_entrega === 'Delivery' ? '¿El pedido ya llegó a la clienta?' : '¿Verificaste el DNI de la clienta y le entregaste los productos?';
+      const si = await confirmar({ icono: 'question', titulo: 'Entregar pedido', texto, boton: 'Sí, entregado' });
+      if (!si) return;
+    }
     try {
-      await api(`/api/ventas/${id}/entregar`, { metodo: 'POST' });
+      await api(`/api/ventas/${id}/entregar`, { metodo: 'POST', cuerpo });
       toast('Pedido entregado');
       cargarPedidos();
     } catch (e) { error('Error', e.message || 'No se pudo marcar como entregado'); }
   }
 
+  // Delivery: sale del gimnasio con quien lo lleva (todavía no hay repartidor fijo)
+  async function enviar(p) {
+    const r = await Swal.fire({
+      title: 'Enviar pedido', icon: 'info',
+      html: `<p class="mb-1">${escaparHTML(p.direccion_envio || '')}, ${escaparHTML(p.distrito_envio || '')}</p>${p.referencia_envio ? `<p class="small text-muted mb-2">Ref.: ${escaparHTML(p.referencia_envio)}</p>` : ''}`,
+      input: 'text', inputLabel: '¿Quién lo lleva?', inputPlaceholder: 'Ej.: Carlos (moto), Rappi, taxi...', inputAttributes: { maxlength: 100 },
+      inputValidator: (v) => (v && v.trim().length >= 2 ? undefined : 'Escribe quién lleva el pedido'),
+      showCancelButton: true, confirmButtonText: 'Salió del gimnasio', cancelButtonText: 'Cancelar'
+    });
+    if (!r.isConfirmed) return;
+    try {
+      await api(`/api/ventas/${p.id}/enviar`, { metodo: 'POST', cuerpo: { repartidor: r.value.trim() } });
+      toast('Pedido en camino');
+      cargarPedidos();
+    } catch (e) { error('Error', e.message || 'No se pudo marcar como enviado'); }
+  }
+
   const pendientes = pedidos ? pedidos.filter(p => p.entrega === 'Por recoger').length : 0;
+  const porEnviar = pedidos ? pedidos.filter(p => p.entrega === 'Por enviar').length : 0;
+  const enCamino = pedidos ? pedidos.filter(p => p.entrega === 'En camino').length : 0;
   const atrasados = pedidos ? pedidos.filter(p => p.entrega === 'Por recoger' && p.dias >= 7).length : 0;
   const mesActual = hoyTexto(new Date()).slice(0, 7);
   const mostrarBloque = !!fallaPedidos || (pedidos !== null && pedidos.length > 0);
 
   return (
     <Pagina titulo="Historial de Ventas y Transacciones" icono="fa-file-invoice-dollar" sesion={sesion} ir={ir}
-      ayuda="Todos los pagos por mes y los pedidos de la web que se recogen en recepción."
+      ayuda="Todos los pagos por mes y los pedidos de la web: los que se recogen en recepción y los de delivery."
       acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => ir('/pagos')}><i className="fas fa-plus me-2"></i>Registrar un pago</button>}>
       {/* Pedidos de la página web para recoger en recepción */}
       <div className={`table-container mb-4${mostrarBloque ? '' : ' d-none'}`} id="bloque-pedidos-web">
-        <h5 className="fw-bold mb-3"><i className="fas fa-shopping-bag me-2" style={{ color: 'var(--gf-pink)' }}></i>Pedidos de la página web <span className="ms-2" id="pedidos-pendientes-badge">{pendientes ? <Estado tipo={atrasados ? 'error' : 'aviso'}>{`${pendientes} por recoger${atrasados ? ` · ${atrasados} con más de 7 días` : ''}`}</Estado> : null}</span></h5>
+        <h5 className="fw-bold mb-3"><i className="fas fa-shopping-bag me-2" style={{ color: 'var(--gf-pink)' }}></i>Pedidos de la página web <span className="ms-2" id="pedidos-pendientes-badge">{pendientes ? <Estado tipo={atrasados ? 'error' : 'aviso'}>{`${pendientes} por recoger${atrasados ? ` · ${atrasados} con más de 7 días` : ''}`}</Estado> : null}{porEnviar ? <span className="ms-1"><Estado tipo="aviso">{`${porEnviar} delivery por enviar`}</Estado></span> : null}{enCamino ? <span className="ms-1"><Estado tipo="neutro">{`${enCamino} en camino`}</Estado></span> : null}</span></h5>
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0">
             <thead className="table-active"><tr><th>Fecha</th><th className="d-none d-md-table-cell">N.º venta</th><th>Clienta</th><th className="d-none d-md-table-cell">Productos</th><th className="text-end">Total</th><th>Estado</th><th></th></tr></thead>
@@ -138,21 +173,28 @@ export default function HistorialVentas({ sesion, ir }) {
                     <td className="text-nowrap">{new Date(p.fecha_venta).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })}</td>
                     <td className="text-nowrap d-none d-md-table-cell">{p.comprobante || '-'}</td>
                     <td><NombrePersona nombre={p.cliente} /><div className="small text-muted">DNI {p.documento || 'S/D'}{p.telefono ? ' · ' + p.telefono : ''}</div></td>
-                    <td className="small d-none d-md-table-cell">{p.productos || ''}</td>
-                    <td className="text-end monto">S/ {Number(p.total).toFixed(2)}</td>
+                    <td className="small d-none d-md-table-cell">{p.productos || ''}
+                      {p.tipo_entrega === 'Delivery' ? <div className="text-muted mt-1"><i className="fas fa-truck me-1"></i>{p.direccion_envio}, {p.distrito_envio}{p.referencia_envio ? ` (${p.referencia_envio})` : ''}{p.celular_envio ? ` · ${p.celular_envio}` : ''}</div> : null}</td>
+                    <td className="text-end monto">S/ {Number(p.total).toFixed(2)}
+                      {Number(p.costo_envio) > 0 ? <div className="small text-muted">incluye envío S/ {Number(p.costo_envio).toFixed(2)}</div> : null}
+                      {p.contraentrega && p.estado_pago === 'Pendiente' ? <div className="small text-danger fw-bold">Cobrar al entregar</div> : null}</td>
                     <td>{p.entrega === 'Por recoger'
                       ? (p.dias >= 7
                         ? <><Estado tipo="error">Sin recoger hace {p.dias} días</Estado><div className="small text-danger">Llámala o anula el pago en Pagos (se reembolsa)</div></>
                         : <><Estado tipo="aviso">Por recoger</Estado><div className="small text-muted">{p.dias ? 'hace ' + p.dias + ' día(s)' : 'hoy'}{p.recordatorio_en ? ' · recordatorio enviado' : ''}</div></>)
-                      : <><Estado tipo="ok">Entregado</Estado><div className="small text-muted">{p.entregado_por || ''}</div></>}</td>
-                    <td className="text-end">{p.entrega === 'Por recoger' ? <AccionesFila acciones={[{ texto: 'Entregar', icono: 'fa-hand-holding', clase: 'btn-gym fw-bold', onClick: () => entregar(Number(p.id)) }]} /> : null}</td>
+                      : p.entrega === 'Por enviar' ? <><Estado tipo="aviso">Delivery · Por enviar</Estado><div className="small text-muted">{p.dias ? 'hace ' + p.dias + ' día(s)' : 'hoy'}</div></>
+                        : p.entrega === 'En camino' ? <><Estado tipo="neutro">En camino</Estado><div className="small text-muted">con {p.repartidor}</div></>
+                          : <><Estado tipo="ok">Entregado</Estado><div className="small text-muted">{p.entregado_por || ''}{p.tipo_entrega === 'Delivery' && p.repartidor ? ` · llevó ${p.repartidor}` : ''}</div></>}</td>
+                    <td className="text-end">{p.entrega === 'Por recoger' ? <AccionesFila acciones={[{ texto: 'Entregar', icono: 'fa-hand-holding', clase: 'btn-gym fw-bold', onClick: () => entregar(p) }]} />
+                      : p.entrega === 'Por enviar' ? <AccionesFila acciones={[{ texto: 'Enviar', icono: 'fa-truck', clase: 'btn-gym fw-bold', onClick: () => enviar(p) }]} />
+                        : p.entrega === 'En camino' ? <AccionesFila acciones={[{ texto: 'Entregado', icono: 'fa-check', clase: 'btn-gym fw-bold', onClick: () => entregar(p) }]} /> : null}</td>
                   </tr>
                 ))}
             </tbody>
           </table>
         </div>
           <ControlesPagina lista={pagPedidos} />
-        <small className="text-muted d-block mt-2">Pagados en línea. Verifica el DNI de la clienta al entregar.</small>
+        <small className="text-muted d-block mt-2">Recojo: verifica el DNI de la clienta al entregar. Delivery: Enviar (anota quién lo lleva) y luego Entregado; la clienta ve cada paso en Mi cuenta.</small>
       </div>
 
       <div className="table-container">

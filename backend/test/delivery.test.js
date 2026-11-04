@@ -1,0 +1,131 @@
+// Delivery de la tienda web con seguimiento (pedido del docente): envío con costo fijo y gratis desde un monto;
+// Por enviar -> En camino (quién lo lleva) -> Entregado; la clienta lo sigue en Mi cuenta. Pago en línea o
+// contraentrega (efectivo/Yape al recibir: entra a la caja del día en que se entrega).
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('crypto');
+const { iniciar } = require('./helpers/entorno');
+
+let ctx, admin, web, producto;
+const correoNuevo = () => `delivery.${crypto.randomBytes(4).toString('hex')}@gmail.com`;
+const vencimiento = () => `12/${String((new Date().getFullYear() + 3) % 100).padStart(2, '0')}`;
+const tokenTarjeta = async () => (await web.post('/api/publico/pasarela/tokenizar', { metodo: 'Tarjeta', numero: '4111111111111111', vencimiento: vencimiento(), cvv: '123' })).datos.token;
+const envio = { direccion: 'Av. Los Olivos 123, dpto 401', distrito: 'Los Olivos', referencia: 'Frente al parque', celular: '987654321' };
+
+async function verificar(correo) {
+  await web.post('/api/publico/correo/codigo', { correo });
+  return (await web.post('/api/publico/correo/verificar', { correo, codigo: '123456' })).datos.verificacion;
+}
+async function pedir(extra) {
+  const correo = correoNuevo();
+  const dni = String(78300000 + Math.floor(Math.random() * 99999));
+  return web.post('/api/publico/pedido', {
+    documento: dni, nombres: 'Compradora', apellidos: 'Delivery Paz', nombre: 'Compradora Delivery Paz', telefono: '923456789', correo,
+    verificacion: await verificar(correo), carrito: [{ id: producto.id, cantidad: 1 }], clave: crypto.randomUUID(), ...extra
+  });
+}
+const ventaDe = async (comprobante) => (await ctx.pool.query(
+  'SELECT v.*, p.estado AS estado_pago, p.metodo_pago, p.canal, p.monto FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE p.comprobante = ?', [comprobante]))[0][0];
+
+before(async () => {
+  ctx = await iniciar();
+  admin = await ctx.cliente().login('admin');
+  web = ctx.cliente();
+  [[producto]] = await ctx.pool.query("SELECT id, precio FROM productos WHERE nombre = 'Proteína de prueba'");
+  await ctx.pool.query('UPDATE productos SET stock = 200 WHERE id = ?', [producto.id]);
+});
+after(() => ctx.cerrar());
+
+describe('Delivery', () => {
+  it('el panel configura el costo y desde cuánto es gratis; la web lo lee', async () => {
+    const r = await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000' });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.deepEqual((await web.get('/api/publico/delivery')).datos, { activo: true, costo: 8.5, gratis_desde: 1000 });
+    assert.equal((await admin.put('/api/ventas/delivery/config', { activo: true, costo: '-1', gratis_desde: '' })).status, 400);
+    // Vacío = el envío nunca es gratis (no vuelve al monto por defecto)
+    await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '' });
+    assert.equal((await web.get('/api/publico/delivery')).datos.gratis_desde, null);
+    await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000' });
+  });
+
+  it('pagado en línea: suma el envío, queda Por enviar y recepción lo lleva a En camino y Entregado', async () => {
+    const r = await pedir({ entrega: 'Delivery', envio, token: await tokenTarjeta() });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    const total = +(Number(producto.precio) + 8.5).toFixed(2);
+    assert.equal(r.datos.monto, total, 'productos + S/ 8.50 de envío');
+    let v = await ventaDe(r.datos.comprobante);
+    assert.deepEqual([v.entrega, v.tipo_entrega, v.distrito_envio, Number(v.costo_envio), v.estado_pago], ['Por enviar', 'Delivery', 'Los Olivos', 8.5, 'Pagado']);
+
+    const lista = (await admin.get('/api/ventas/pedidos-web')).datos;
+    assert.ok(lista.some(p => p.id === v.id && p.entrega === 'Por enviar' && p.direccion_envio === envio.direccion), 'recepción lo ve con la dirección');
+
+    assert.equal((await admin.post(`/api/ventas/${v.id}/entregar`)).status, 409, 'no se entrega sin salir antes');
+    assert.equal((await admin.post(`/api/ventas/${v.id}/enviar`, {})).status, 400, 'hay que anotar quién lo lleva');
+    assert.equal((await admin.post(`/api/ventas/${v.id}/enviar`, { repartidor: 'Carlos (moto)' })).status, 200);
+    v = await ventaDe(r.datos.comprobante);
+    assert.deepEqual([v.entrega, v.repartidor], ['En camino', 'Carlos (moto)']);
+    assert.equal((await admin.post(`/api/ventas/${v.id}/entregar`)).status, 200);
+    v = await ventaDe(r.datos.comprobante);
+    assert.equal(v.entrega, 'Entregado');
+  });
+
+  it('gratis desde el monto configurado', async () => {
+    await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: String(producto.precio) });
+    const r = await pedir({ entrega: 'Delivery', envio, token: await tokenTarjeta() });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.equal(r.datos.monto, Number(producto.precio), 'sin costo de envío');
+    await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000' });
+  });
+
+  it('contraentrega: sin pasarela, el pago queda Pendiente y al entregar se cobra en la caja de ese día', async () => {
+    const antes = (await admin.get('/api/caja')).datos.actual;
+    const r = await pedir({ entrega: 'Delivery', envio, contraentrega: true });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.equal(r.datos.contraentrega, true);
+    let v = await ventaDe(r.datos.comprobante);
+    assert.deepEqual([v.estado_pago, v.contraentrega, v.entrega], ['Pendiente', 1, 'Por enviar']);
+    const medio = (c, m) => c.porMedio.find(x => x.medio === m).total;
+    assert.equal(medio((await admin.get('/api/caja')).datos.actual, 'Efectivo'), medio(antes, 'Efectivo'), 'todavía no entra a la caja');
+
+    await admin.post(`/api/ventas/${v.id}/enviar`, { repartidor: 'Ana' });
+    const sinMetodo = await admin.post(`/api/ventas/${v.id}/entregar`, {});
+    assert.equal(sinMetodo.status, 400);
+    assert.match(sinMetodo.datos.error, /cómo pagó/);
+    assert.equal((await admin.post(`/api/ventas/${v.id}/entregar`, { metodo_pago: 'Efectivo' })).status, 200);
+    v = await ventaDe(r.datos.comprobante);
+    assert.deepEqual([v.estado_pago, v.metodo_pago, v.canal, v.entrega], ['Pagado', 'Efectivo', 'Presencial', 'Entregado']);
+    const despues = (await admin.get('/api/caja')).datos.actual;
+    assert.equal(+(medio(despues, 'Efectivo') - medio(antes, 'Efectivo')).toFixed(2), Number(v.monto), 'entra al efectivo del día');
+  });
+
+  it('valida la dirección y el celular; con el delivery apagado no se puede pedir', async () => {
+    let r = await pedir({ entrega: 'Delivery', envio: { ...envio, direccion: 'Av' }, contraentrega: true });
+    assert.equal(r.status, 400);
+    r = await pedir({ entrega: 'Delivery', envio: { ...envio, celular: '12345' }, contraentrega: true });
+    assert.equal(r.status, 400);
+    await admin.put('/api/ventas/delivery/config', { activo: false, costo: '8.50', gratis_desde: '' });
+    r = await pedir({ entrega: 'Delivery', envio, contraentrega: true });
+    assert.equal(r.status, 400);
+    assert.match(r.datos.error, /no hacemos delivery/);
+    await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000' });
+  });
+
+  it('Mi cuenta: la clienta ve su pedido y los pasos del seguimiento', async () => {
+    const c = await ctx.crearClienta({ conMembresia: true });
+    const cuenta = ctx.cliente();
+    assert.equal((await ctx.entrarMiCuenta(cuenta, c.dni)).status, 200);
+    const correo = `seguimiento${c.dni}@gmail.com`;
+    await ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '987111222', c.id]);
+    const r = await web.post('/api/publico/pedido', {
+      documento: c.dni, telefono: '987111222', correo, verificacion: await verificar(correo),
+      carrito: [{ id: producto.id, cantidad: 1 }], entrega: 'Delivery', envio, contraentrega: true
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    const [ped] = (await cuenta.get('/api/publico/mi-cuenta/pedidos')).datos;
+    assert.deepEqual([ped.entrega, ped.tipo_entrega, ped.pasos], ['Por enviar', 'Delivery', ['Por enviar', 'En camino', 'Entregado']]);
+    assert.equal(ped.contraentrega, true);
+    await admin.post(`/api/ventas/${ped.id}/enviar`, { repartidor: 'Luis' });
+    const [luego] = (await cuenta.get('/api/publico/mi-cuenta/pedidos')).datos;
+    assert.deepEqual([luego.entrega, luego.repartidor], ['En camino', 'Luis']);
+  });
+});

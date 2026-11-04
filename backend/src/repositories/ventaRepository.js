@@ -61,7 +61,9 @@ class VentaRepository {
     return (await this.cotizar(carrito, clienteId)).total;
   }
 
-  async ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null, canal = 'Presencial', entrega = 'Inmediata', partes = null) {
+  // envio (delivery): { direccion, distrito, referencia, celular, costo, contraentrega } — ver services/deliveryService.js.
+  // Contraentrega: el pago queda Pendiente y se cobra al entregar (entra a la caja de ese día).
+  async ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null, canal = 'Presencial', entrega = 'Inmediata', partes = null, envio = null) {
     const t = await sequelize.transaction();
     try {
       // 1. Validar productos, precios y stock desde la BD (no confiar en el navegador)
@@ -81,7 +83,10 @@ class VentaRepository {
         centimos += Math.round(precio * 100) * cantidad;
         items.push({ id: producto.id, cantidad, precio, descuento });
       }
-      const montoTotal = centimos / 100; // sumado en céntimos: sin decimales de más ni redondeos
+      const subtotal = centimos / 100; // sumado en céntimos: sin decimales de más ni redondeos
+      const costoEnvio = envio ? Number(envio.costo) || 0 : 0;
+      const montoTotal = (centimos + Math.round(costoEnvio * 100)) / 100; // productos + envío
+      const estadoPago = envio && envio.contraentrega ? 'Pendiente' : 'Pagado';
 
       // Pago en partes: las partes deben sumar justo el total calculado aquí (no el del navegador)
       const pagoPartes = require('../utils/pagoPartes');
@@ -90,7 +95,7 @@ class VentaRepository {
       // 2. Insertar en pagos
       const [pagoId] = await sequelize.query(
         "INSERT INTO pagos (cliente_id, concepto, monto, metodo_pago, canal, estado, comprobante, fecha_pago, registrado_por) VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), ?)",
-        { replacements: [cliente_id, 'Compra Tienda', montoTotal, metodo_pago, canal, 'Pagado', comprobante || null, usuarioId], type: QueryTypes.INSERT, transaction: t }
+        { replacements: [cliente_id, envio ? 'Compra Tienda (delivery)' : 'Compra Tienda', montoTotal, metodo_pago, canal, estadoPago, comprobante || null, usuarioId], type: QueryTypes.INSERT, transaction: t }
       );
 
       // Misma numeración de Nota de Venta que inscripciones y renovaciones
@@ -103,8 +108,11 @@ class VentaRepository {
 
       // 3. Insertar en ventas
       const [ventaId] = await sequelize.query(
-        "INSERT INTO ventas (cliente_id, pago_id, total, entrega) VALUES (?, ?, ?, ?)",
-        { replacements: [cliente_id, pagoId, montoTotal, entrega], type: QueryTypes.INSERT, transaction: t }
+        `INSERT INTO ventas (cliente_id, pago_id, total, entrega, tipo_entrega, direccion_envio, distrito_envio, referencia_envio, celular_envio, costo_envio, contraentrega)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        { replacements: [cliente_id, pagoId, montoTotal, envio ? 'Por enviar' : entrega, envio ? 'Delivery' : 'Recojo',
+          envio ? envio.direccion : null, envio ? envio.distrito : null, envio ? envio.referencia : null, envio ? envio.celular : null,
+          costoEnvio, envio && envio.contraentrega ? 1 : 0], type: QueryTypes.INSERT, transaction: t }
       );
 
       // 4. Insertar detalles y descontar stock
@@ -124,22 +132,26 @@ class VentaRepository {
 
       await t.commit();
       require('../services/stockService').revisar(); // ¿algún producto llegó a su mínimo? (no se espera)
-      return { montoTotal, pagoId, ventaId, items };
+      return { montoTotal, subtotal, costoEnvio, pagoId, ventaId, items };
     } catch (error) {
       await t.rollback();
       throw error;
     }
   }
 
-  // Pedidos de la página web pendientes de entrega (y los entregados en los últimos 7 días)
+  // Pedidos de la página web pendientes (recojo o delivery) y los entregados en los últimos 7 días.
+  // Un delivery contraentrega aparece aunque su pago esté Pendiente (se cobra al entregar).
   async pedidosWeb() {
     return await sequelize.query(
-      `SELECT v.id, v.fecha_venta, v.total, v.entrega, v.entregado_en, v.recordatorio_en, DATEDIFF(NOW(), v.fecha_venta) AS dias, p.id AS pago_id, p.comprobante, p.estado AS estado_pago,
+      `SELECT v.id, v.fecha_venta, v.total, v.entrega, v.tipo_entrega, v.direccion_envio, v.distrito_envio, v.referencia_envio, v.celular_envio,
+              v.costo_envio, v.contraentrega, v.repartidor, v.enviado_en, v.entregado_en, v.recordatorio_en,
+              DATEDIFF(NOW(), v.fecha_venta) AS dias, p.id AS pago_id, p.comprobante, p.estado AS estado_pago, p.metodo_pago,
               c.nombre AS cliente, c.documento, c.telefono, u.nombre AS entregado_por,
               (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' × ', pr.nombre) SEPARATOR ', ') FROM ventas_detalle d JOIN productos pr ON pr.id = d.producto_id WHERE d.venta_id = v.id) AS productos
        FROM ventas v JOIN pagos p ON p.id = v.pago_id JOIN clientes c ON c.id = v.cliente_id
        LEFT JOIN usuarios u ON u.id = v.entregado_por
-       WHERE (v.entrega = 'Por recoger' AND p.estado = 'Pagado') OR (v.entrega = 'Entregado' AND v.entregado_en >= NOW() - INTERVAL 7 DAY)
+       WHERE (v.entrega IN ('Por recoger', 'Por enviar', 'En camino') AND (p.estado = 'Pagado' OR (v.contraentrega = 1 AND p.estado = 'Pendiente')))
+          OR (v.entrega = 'Entregado' AND v.entregado_en >= NOW() - INTERVAL 7 DAY)
        ORDER BY v.entrega = 'Entregado', v.fecha_venta`,
       { type: QueryTypes.SELECT }
     );

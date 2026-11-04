@@ -28,7 +28,8 @@ function renovacion(pagoId) {
 }
 
 // Pedido de la tienda web: qué compró y que lo recoja con su DNI
-function pedidoWeb(pagoId, correo) {
+// envio: datos del delivery (si lo pidió a domicilio); con contraentrega paga al recibir
+function pedidoWeb(pagoId, correo, envio = null) {
   enSegundoPlano('pedido web', async () => {
     const [[p]] = await pool.query(
       `SELECT p.comprobante, p.monto, p.metodo_pago, c.nombre,
@@ -38,9 +39,12 @@ function pedidoWeb(pagoId, correo) {
     if (!p) return;
     await emailService.enviarComprobante({
       correo, nombre: p.nombre, titulo: 'Pedido confirmado',
-      intro: 'Recibimos el pago de tu pedido. Ya lo estamos separando para ti.',
-      filas: [['Productos', p.productos], ['Total pagado', soles(p.monto)], ['Medio de pago', `${p.metodo_pago} (en línea)`], ['Pedido', p.comprobante], ['Referencia', p.referencia]],
-      nota: 'Recógelo en recepción presentando tu DNI.'
+      intro: envio && envio.contraentrega ? 'Recibimos tu pedido. Ya lo estamos separando para ti.' : 'Recibimos el pago de tu pedido. Ya lo estamos separando para ti.',
+      filas: [['Productos', p.productos],
+        ...(envio ? [['Envío', envio.costo > 0 ? soles(envio.costo) : 'Gratis'], ['Entrega en', `${envio.direccion}, ${envio.distrito}`]] : []),
+        [envio && envio.contraentrega ? 'Total a pagar al recibir' : 'Total pagado', soles(p.monto)],
+        ['Medio de pago', envio && envio.contraentrega ? 'Contraentrega (efectivo, Yape o Plin)' : `${p.metodo_pago} (en línea)`], ['Pedido', p.comprobante], ['Referencia', p.referencia]],
+      nota: envio ? 'Sigue tu pedido en Mi cuenta: te avisamos cuando salga y cuando llegue.' : 'Recógelo en recepción presentando tu DNI.'
     });
   });
 }

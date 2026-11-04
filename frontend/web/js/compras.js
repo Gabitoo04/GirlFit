@@ -367,8 +367,22 @@
     if (r.isConfirmed) pagarCarrito();
   }
 
+  // Delivery (pedido del docente): recoger en el gimnasio (gratis) o a domicilio con costo fijo, gratis desde un
+  // monto; pago en línea o al recibir (efectivo, Yape o Plin). La clienta sigue su pedido en Mi cuenta.
+  let _delivery = null;
+  async function configDelivery() {
+    if (!_delivery) { try { _delivery = await api('/api/publico/delivery'); } catch (e) { _delivery = { activo: false }; } }
+    return _delivery;
+  }
+  const textoEnvio = (d, subtotal) => {
+    if (!d || !d.activo) return '';
+    if (d.gratis_desde !== null && subtotal >= d.gratis_desde) return 'envío gratis';
+    return `envío ${soles(d.costo)}${d.gratis_desde !== null ? ` · gratis desde ${soles(d.gratis_desde)}` : ''}`;
+  };
+
   async function pagarCarrito() {
     const total = totalCarrito();
+    const delivery = await configDelivery();
     const f = await Swal.fire({
       title: 'Tus datos',
       html: `<div class="text-start">
@@ -377,37 +391,93 @@
           ${camposNombre()}
           ${campo('w_cel', 'Celular (te avisamos cuando esté listo)', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}
           ${campo('w_correo', 'Correo', 'type="email" maxlength="150"')}
+          ${delivery.activo ? `
+          <div class="fw-bold small mt-3 mb-1">¿Cómo lo recibes?</div>
+          <div class="form-check"><input class="form-check-input" type="radio" name="w_entrega" id="w_recojo" value="Recojo" checked>
+            <label class="form-check-label small" for="w_recojo">Lo recojo en el gimnasio (gratis)</label></div>
+          <div class="form-check"><input class="form-check-input" type="radio" name="w_entrega" id="w_delivery" value="Delivery">
+            <label class="form-check-label small" for="w_delivery">Delivery a domicilio (${textoEnvio(delivery, total)})</label></div>
+          <div id="w_zona_delivery" class="d-none">
+            ${campo('w_dir', 'Dirección (calle, número, dpto.)', 'maxlength="200"')}
+            <div class="row g-2"><div class="col-6">${campo('w_distrito', 'Distrito', 'maxlength="80"')}</div>
+              <div class="col-6">${campo('w_cel_envio', 'Celular para la entrega', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}</div></div>
+            ${campo('w_ref', 'Referencia (opcional)', 'maxlength="200" placeholder="Ej.: frente al parque"')}
+            <div class="fw-bold small mt-3 mb-1">¿Cómo pagas?</div>
+            <div class="form-check"><input class="form-check-input" type="radio" name="w_pago" id="w_pago_linea" value="linea" checked>
+              <label class="form-check-label small" for="w_pago_linea">Ahora, con tarjeta</label></div>
+            <div class="form-check"><input class="form-check-input" type="radio" name="w_pago" id="w_pago_recibir" value="recibir">
+              <label class="form-check-label small" for="w_pago_recibir">Al recibir (efectivo, Yape o Plin)</label></div>
+          </div>` : ''}
         </div>`,
-      showCancelButton: true, confirmButtonText: `Pagar ${soles(total)}`, cancelButtonText: 'Volver', focusConfirm: false,
-      didOpen: () => soloDigitos(['w_dni', 'w_cel']),
+      showCancelButton: true, confirmButtonText: 'Continuar', cancelButtonText: 'Volver', focusConfirm: false,
+      didOpen: (popup) => {
+        soloDigitos(['w_dni', 'w_cel', 'w_cel_envio']);
+        popup.querySelectorAll('[name="w_entrega"]').forEach(r => r.addEventListener('change', () => {
+          const esDelivery = document.getElementById('w_delivery').checked;
+          document.getElementById('w_zona_delivery').classList.toggle('d-none', !esDelivery);
+          const cel = document.getElementById('w_cel_envio');
+          if (esDelivery && cel && !cel.value) cel.value = val('w_cel');
+        }));
+      },
       preConfirm: () => {
         const d = { documento: val('w_dni'), nombres: val('w_nombres'), apellidos: val('w_apellidos'), telefono: val('w_cel'), correo: val('w_correo') };
         d.nombre = `${d.nombres} ${d.apellidos}`.trim();
         const error = revisar({ dni: d.documento, nombres: d.nombres, apellidos: d.apellidos, celular: d.telefono, correo: d.correo });
-        return error ? Swal.showValidationMessage(error) : d;
+        if (error) return Swal.showValidationMessage(error);
+        const delivery = document.getElementById('w_delivery');
+        if (delivery && delivery.checked) {
+          d.entrega = 'Delivery';
+          d.envio = { direccion: val('w_dir'), distrito: val('w_distrito'), referencia: val('w_ref'), celular: val('w_cel_envio') };
+          if (d.envio.direccion.length < 8) return Swal.showValidationMessage('Escribe la dirección completa (calle, número y, si tiene, departamento).');
+          if (!d.envio.distrito) return Swal.showValidationMessage('Escribe el distrito.');
+          if (!REGLAS.celular[0].test(d.envio.celular)) return Swal.showValidationMessage('El celular para la entrega debe tener 9 dígitos y empezar con 9.');
+          d.contraentrega = document.getElementById('w_pago_recibir').checked;
+        }
+        return d;
       }
     });
     if (!f.isConfirmed) return verCarrito();
     const verificacion = await verificarCorreo(f.value.correo);
     if (!verificacion) return;
     const lineas = carrito.map(i => ({ id: i.id, cantidad: i.cantidad }));
-    // Con el correo verificado, el servidor revisa el DNI: si es socia con membresía vigente le sale su descuento
-    let aPagar = total;
-    try {
-      const q = await api('/api/publico/pedido/cotizar', { ...f.value, verificacion, carrito: lineas });
-      aPagar = q.total;
-      if (q.socia) {
-        await Swal.fire({ icon: 'success', title: '¡Precio de socia!', html: `Por tu membresía vigente ahorras <b>${soles(q.descuento)}</b>.<br>Total a pagar: <b>${soles(q.total)}</b>`, confirmButtonText: 'Continuar al pago' });
-      }
-    } catch (e) { Swal.fire('No se pudo continuar', escaparHTML(e.message), 'error'); return; }
+    const cuerpo = { ...f.value, verificacion, carrito: lineas };
+    // Con el correo verificado, el servidor revisa el DNI (precio de socia si tiene membresía vigente) y el envío
+    let q;
+    try { q = await api('/api/publico/pedido/cotizar', cuerpo); } catch (e) { Swal.fire('No se pudo continuar', escaparHTML(e.message), 'error'); return; }
+    const detalle = [
+      q.socia ? `Precio de socia: ahorras <b>${soles(q.descuento)}</b>` : '',
+      f.value.entrega === 'Delivery' ? `Envío: <b>${q.envio > 0 ? soles(q.envio) : 'gratis'}</b>` : 'Recojo en el gimnasio: <b>gratis</b>'
+    ].filter(Boolean).join('<br>');
+    if (f.value.contraentrega) {
+      const ok = await Swal.fire({
+        icon: 'question', title: 'Confirmar pedido',
+        html: `${detalle}<br>Total a pagar al recibir: <b>${soles(q.total)}</b><br><small class="text-muted">Efectivo, Yape o Plin al repartidor.</small>`,
+        showCancelButton: true, confirmButtonText: 'Hacer el pedido', cancelButtonText: 'Cancelar'
+      });
+      if (!ok.isConfirmed) return;
+      try {
+        const r = await api('/api/publico/pedido', { ...cuerpo, clave: crypto.randomUUID() });
+        carrito = []; guardarCarrito();
+        Swal.fire({ icon: 'success', title: '¡Pedido recibido!', html: `Pedido <b>${escaparHTML(r.comprobante || '')}</b>. Pagas <b>${soles(r.monto)}</b> al recibirlo.<br><br>Síguelo en <b>Mi cuenta</b>: te avisamos cuando salga y cuando llegue.` });
+      } catch (e) { Swal.fire('No se pudo completar', escaparHTML(e.message), 'error'); }
+      cargarTienda();
+      return;
+    }
+    if (q.socia || f.value.entrega === 'Delivery') {
+      const ok = await Swal.fire({ icon: 'info', title: 'Resumen', html: `${detalle}<br>Total: <b>${soles(q.total)}</b>`, showCancelButton: true, confirmButtonText: 'Continuar al pago', cancelButtonText: 'Cancelar' });
+      if (!ok.isConfirmed) return;
+    }
     const r = await PagoOnline.pagar({
-      url: '/api/publico/pedido', cuerpo: { ...f.value, verificacion, carrito: lineas },
-      monto: aPagar, concepto: 'Pedido tienda GIRL FIT', email: f.value.correo
+      url: '/api/publico/pedido', cuerpo,
+      monto: q.total, concepto: 'Pedido tienda GIRL FIT', email: f.value.correo
     });
     if (!r) return;
     if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', r.datos.error || 'Intenta nuevamente.', 'error'); cargarTienda(); return; }
     carrito = []; guardarCarrito();
-    Swal.fire({ icon: 'success', title: '¡Pedido confirmado!', html: `Pagaste <b>${soles(r.datos.monto)}</b>. Pedido <b>${escaparHTML(r.datos.comprobante || '')}</b>.<br><br>Recógelo en recepción presentando tu DNI. Te enviamos el detalle a tu correo.` });
+    const final = f.value.entrega === 'Delivery'
+      ? 'Te lo llevamos a tu dirección. Síguelo en <b>Mi cuenta</b>: te avisamos cuando salga y cuando llegue.'
+      : 'Recógelo en recepción presentando tu DNI. Te enviamos el detalle a tu correo.';
+    Swal.fire({ icon: 'success', title: '¡Pedido confirmado!', html: `Pagaste <b>${soles(r.datos.monto)}</b>. Pedido <b>${escaparHTML(r.datos.comprobante || '')}</b>.<br><br>${final}` });
     cargarTienda();
   }
 

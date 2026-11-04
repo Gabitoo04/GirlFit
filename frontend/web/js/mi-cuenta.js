@@ -152,6 +152,7 @@
 
     pagina = 1;
     cargarPagos();
+    cargarPedidos();
 
     const ap = d.apoderado;
     $('mcDatos').innerHTML = (ap ? `<p><i class="bi bi-people"></i> Apoderado: <strong>${esc(ap.nombre)}</strong> (${esc((ap.parentesco || '').toLowerCase())})</p>
@@ -188,6 +189,32 @@
     pagina = Number(b.dataset.pagina);
     cargarPagos();
   });
+
+  // ---------- Pedidos de la tienda con su seguimiento (recojo o delivery) ----------
+  // Delivery: Por enviar -> En camino -> Entregado. Recojo: Por recoger -> Entregado. En tiempo real (área "cuentas").
+  const TEXTO_PASO = { 'Por recoger': 'Listo para recoger', 'Por enviar': 'Preparando', 'En camino': 'En camino', Entregado: 'Entregado' };
+  async function cargarPedidos() {
+    const tarjeta = $('mcPedidosTarjeta');
+    try {
+      const pedidos = await api(`/api/publico/mi-cuenta/pedidos?cliente=${encodeURIComponent(actual)}`);
+      tarjeta.classList.toggle('d-none', !pedidos.length);
+      if (!pedidos.length) return;
+      $('mcPedidos').innerHTML = pedidos.map(p => {
+        const actualPaso = p.pasos.indexOf(p.entrega);
+        const pasos = p.pasos.map((paso, i) => `<li class="mc-paso${i < actualPaso ? ' hecho' : ''}${i === actualPaso ? ' actual' : ''}"><span class="mc-paso-punto">${i <= actualPaso ? '<i class="bi bi-check-lg"></i>' : i + 1}</span>${esc(TEXTO_PASO[paso] || paso)}</li>`).join('');
+        const detalle = p.tipo_entrega === 'Delivery'
+          ? `<i class="bi bi-geo-alt"></i> ${esc(p.direccion_envio || '')}, ${esc(p.distrito_envio || '')}${p.entrega === 'En camino' && p.repartidor ? ` · lo lleva ${esc(p.repartidor)}` : ''}`
+          : '<i class="bi bi-shop"></i> Recógelo en recepción con tu DNI';
+        const pago = p.contraentrega && p.estado_pago === 'Pendiente' ? `<span class="mc-etiqueta aviso">Pagas ${soles(p.total)} al recibir</span>` : '';
+        return `<div class="mc-pedido" data-pedido="${Number(p.id)}">
+          <div class="d-flex justify-content-between flex-wrap gap-2"><strong>${esc(p.comprobante || 'Pedido')} · ${fecha(p.fecha)}</strong><span>${soles(p.total)}${p.costo_envio > 0 ? ` <small class="mc-sub">(envío ${soles(p.costo_envio)})</small>` : ''}</span></div>
+          <p class="mc-sub mb-1">${esc(p.productos || '')}</p>
+          <ol class="mc-pasos">${pasos}</ol>
+          <p class="mc-sub mb-0">${detalle} ${pago}</p>
+        </div>`;
+      }).join('');
+    } catch (err) { tarjeta.classList.add('d-none'); }
+  }
 
   // ---------- Guía de cada ejercicio: fotos, pasos y músculos que trabaja ----------
   const modal = () => bootstrap.Modal.getOrCreateInstance($('mcGuia'));

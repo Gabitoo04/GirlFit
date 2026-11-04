@@ -6,12 +6,33 @@ class VentaController {
     try { res.json(await ventaService.pedidosWeb()); } catch (e) { next(e); }
   }
 
-  // POST /api/ventas/:id/entregar
+  // POST /api/ventas/:id/entregar { metodo_pago? } (contraentrega: cómo pagó al recibir)
   async entregar(req, res, next) {
     try {
-      await ventaService.entregar(req.params.id, req.session.userId);
-      await bitacoraService.desdeReq(req, 'MODIFICACION', `Entregó el pedido web #${req.params.id}`, { modulo: 'productos', entidad: 'ventas', entidad_id: Number(req.params.id) });
+      const metodo = req.body && req.body.metodo_pago;
+      await ventaService.entregar(req.params.id, req.session.userId, { metodo_pago: metodo });
+      await bitacoraService.desdeReq(req, 'MODIFICACION', `Entregó el pedido web #${req.params.id}${metodo ? ` (cobrado al recibir en ${metodo})` : ''}`, { modulo: 'productos', entidad: 'ventas', entidad_id: Number(req.params.id) });
       res.json({ success: true });
+    } catch (e) { next(e); }
+  }
+
+  // POST /api/ventas/:id/enviar { repartidor }: el delivery sale del gimnasio (Por enviar -> En camino)
+  async enviar(req, res, next) {
+    try {
+      const r = await require('../../services/deliveryService').enviar(req.params.id, req.body && req.body.repartidor, req.session.userId);
+      await bitacoraService.desdeReq(req, 'MODIFICACION', `Envió el pedido web #${r.id} con ${r.repartidor}`, { modulo: 'productos', entidad: 'ventas', entidad_id: r.id });
+      res.json(r);
+    } catch (e) { next(e); }
+  }
+
+  // GET/PUT /api/ventas/delivery/config: costo del envío y desde cuánto es gratis
+  async configDelivery(req, res, next) {
+    try {
+      const delivery = require('../../services/deliveryService');
+      if (req.method === 'GET') return res.json(delivery.config());
+      const c = delivery.guardarConfig(req.body || {});
+      await bitacoraService.desdeReq(req, 'MODIFICACION', `Cambió el delivery: ${c.activo ? 'activo' : 'apagado'}, S/ ${c.costo.toFixed(2)}${c.gratis_desde !== null ? `, gratis desde S/ ${c.gratis_desde.toFixed(2)}` : ''}`, { modulo: 'gestion_tienda' });
+      res.json(c);
     } catch (e) { next(e); }
   }
 

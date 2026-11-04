@@ -20,7 +20,7 @@ const AREAS = [
   [/^\/api\/caja/, ['caja']],                                          // salidas de efectivo y cierres (Caja y Auditoría)
   // "Mi cuenta" de las clientas y apoderados: rutina asignada, pagos, renovaciones, congelamientos y asistencias.
   // Solo viaja el nombre del área: cada página abierta vuelve a pedir SU resumen con su propia sesión.
-  [/^\/api\/(rutinas|pagos|membresias|clientes|inscripcion|asistencias)/, ['cuentas']],
+  [/^\/api\/(rutinas|pagos|membresias|clientes|inscripcion|asistencias|ventas)/, ['cuentas']], // ventas: seguimiento del pedido
   [/^\/api\/publico\/(inscripcion|renovacion|pedido|webhooks)/, ['cuentas']]
 ];
 

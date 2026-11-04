@@ -68,6 +68,7 @@ router.post('/mi-cuenta/entrenamientos', miCuenta.marcarEntrenamiento);
 router.post('/mi-cuenta/entrenamientos/deshacer', miCuenta.deshacerEntrenamiento);
 // Historial de pagos y váucher en PDF (con la sesión, o con un enlace firmado de 10 min que pide la app)
 router.get('/mi-cuenta/pagos', miCuenta.pagos);
+router.get('/mi-cuenta/pedidos', miCuenta.pedidos);
 router.post('/mi-cuenta/pagos/:id/enlace', miCuenta.enlaceVoucher);
 router.get('/mi-cuenta/pagos/:id/voucher', miCuenta.voucher);
 
@@ -77,6 +78,7 @@ router.post('/renovacion', limiteFallos, limitePagos, web.renovar);
 router.post('/pedido', limiteFallos, limitePagos, web.comprar);
 // Precio del carrito para quien compra (con el descuento de socia si le toca), antes de pagar
 router.post('/pedido/cotizar', limiteFallos, web.cotizarPedido);
+router.get('/delivery', web.delivery); // costo del envío y desde cuánto es gratis
 
 // Avisos de Mercado Pago (pagos que estaban en revisión). Solo dispara una consulta a Mercado Pago.
 const limiteAvisos = limitarSolicitudes({ max: 300, ventanaMs: 10 * 60 * 1000, mensaje: 'Demasiadas notificaciones.' });
