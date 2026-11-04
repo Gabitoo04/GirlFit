@@ -79,7 +79,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     const r = await admin.post('/api/sedes', { nombre: 'Sede Navegador', direccion: 'Av. Prueba 999', latitud: -12.1, longitud: -77.0 });
     assert.equal(r.status, 201);
     const page = await nav.pagina(e);
-    await page.goto(e.base + '/paginaweb/pages/locales.html', { waitUntil: 'networkidle2' });
+    await page.goto(e.base + '/paginaweb/pages/locales.html', { waitUntil: 'domcontentloaded', timeout: 60000 }); // el mapa sigue bajando imágenes: la red nunca queda quieta
     await nav.esperar(800);
     const sedes = await page.$$eval('#localesGrid h5', es => es.map(x => x.innerText));
     assert.ok(sedes.includes('Sede Navegador'), sedes.join(', '));
