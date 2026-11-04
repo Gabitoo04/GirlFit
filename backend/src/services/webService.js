@@ -255,6 +255,20 @@ async function clienteParaCompra(data) {
   return null; // se crea al registrar la venta (dentro del cobro), para no dejar registros si el pago falla
 }
 
+// Contraentrega no cobra por adelantado y el stock se aparta al pedir: sin tope, alguien podría vaciar la tienda con
+// pedidos falsos. Máximo WEB_MAX_CONTRAENTREGA (2) sin entregar por persona, reconocida por su DNI, su correo o el
+// celular de la entrega (cambiar solo uno de ellos no basta).
+async function limiteContraentrega(dni, correo, celular) {
+  const max = Number(process.env.WEB_MAX_CONTRAENTREGA) || 2;
+  const [[{ n }]] = await pool.query(
+    `SELECT COUNT(*) AS n FROM ventas v JOIN pagos p ON p.id = v.pago_id JOIN clientes c ON c.id = v.cliente_id
+      WHERE v.contraentrega = 1 AND p.estado = 'Pendiente' AND v.entrega IN ('Por enviar', 'En camino')
+        AND (c.documento = ? OR c.correo = ? OR v.celular_envio = ?)`, [dni, correo, celular]);
+  if (n >= max) {
+    throw new AppError(`Ya tienes ${n} pedido(s) por pagar al recibir. Cuando los recibas podrás pedir otro así, o paga ahora con tarjeta.`, 409);
+  }
+}
+
 async function comprar(data) {
   const previo = await yaPagado(data.clave);
   if (previo) return previo;
@@ -274,6 +288,7 @@ async function comprar(data) {
 
   const compra = { cliente_id: existente ? existente.id : null, datos_nueva: datosNueva, carrito, correo: correoVerificado, envio };
   if (envio && envio.contraentrega) {
+    await limiteContraentrega(validar.dni(data.documento), correoVerificado, envio.celular);
     // Sin pasarela: el pedido se registra con el pago Pendiente; recepción lo cobra al entregarlo
     const reg = await REGISTRAR.pedido(compra, 'Efectivo');
     CONFIRMAR.pedido(reg.pago.id, compra);

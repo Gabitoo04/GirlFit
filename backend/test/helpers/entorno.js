@@ -13,6 +13,7 @@ process.env.WEB_LIMITE_PAGOS = '1000'; // todas las pruebas salen de la misma IP
 process.env.WEB_LIMITE_FALLOS = '1000';
 process.env.WEB_LIMITE_RECLAMOS = '1000';
 process.env.WEB_LIMITE_POSTULACIONES = '1000';
+process.env.WEB_MAX_CONTRAENTREGA = '1000'; // el tope de pedidos por pagar al recibir tiene su propia prueba
 process.env.WEB_LIMITE_CORREOS_HORA = '100000'; // topes de códigos por correo: tienen su propia prueba
 process.env.WEB_LIMITE_CORREOS_IP = '100000';
 // Las pruebas nunca consultan RENIEC de verdad (consultaDni.test.js y privacidadWeb.test.js simulan al proveedor)

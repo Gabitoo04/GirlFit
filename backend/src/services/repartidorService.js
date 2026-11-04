@@ -29,7 +29,8 @@ async function fotoLista(foto) {
   const bytes = Buffer.from(m[2], 'base64');
   if (bytes.length > 6 * 1024 * 1024) throw new AppError('La foto es muy pesada (máximo 6 MB).');
   try {
-    return await require('sharp')(bytes).rotate().resize(480, 480, { fit: 'cover' }).jpeg({ quality: 82 }).toBuffer();
+    // limitInputPixels: una imagen liviana pero de millones de píxeles ("bomba") no puede llenar la memoria del servidor
+    return await require('sharp')(bytes, { limitInputPixels: 40_000_000 }).rotate().resize(480, 480, { fit: 'cover' }).jpeg({ quality: 82 }).toBuffer();
   } catch (e) { throw new AppError('No pudimos leer la foto. Prueba con otra imagen.'); }
 }
 

@@ -203,3 +203,51 @@ describe('Clases en curso', () => {
     assert.equal((await reservar(otra, cl, hoy)).status, 400, 'ya empezó');
   });
 });
+
+// Varias personas aprietan "Reservar" en el mismo instante: el cupo nunca se pasa del límite.
+// La reserva bloquea la clase (SELECT ... FOR UPDATE) dentro de una transacción: la segunda espera a que termine la
+// primera y ya ve el cupo ocupado, así que queda en lista de espera.
+describe('Clases: reservas al mismo tiempo', () => {
+  const contar = async (cl) => (await ctx.pool.query(
+    "SELECT SUM(estado = 'Reservada') AS reservadas, SUM(estado = 'En espera') AS espera FROM reservas_clases WHERE clase_id = ? AND fecha = ?", [cl.id, manana]))[0][0];
+
+  it('con 19 de 20 ocupados y dos a la vez: entra una sola, la otra queda en espera', async () => {
+    const cl = await clase(20);
+    for (let i = 0; i < 19; i++) assert.equal((await reservar(await socia(), cl)).datos.estado, 'Reservada');
+    const [a, b] = [await socia(), await socia()];
+    const r = await Promise.all([reservar(a, cl), reservar(b, cl)]);
+    assert.deepEqual(r.map(x => x.status), [200, 200]);
+    assert.deepEqual(r.map(x => x.datos.estado).sort(), ['En espera', 'Reservada']);
+    const n = await contar(cl);
+    assert.deepEqual([Number(n.reservadas), Number(n.espera)], [20, 1], 'nunca 21');
+  });
+
+  it('10 a la vez para 3 cupos: exactamente 3 reservadas y 7 en espera', async () => {
+    const cl = await clase(3);
+    const socias = [];
+    for (let i = 0; i < 10; i++) socias.push(await socia());
+    const r = await Promise.all(socias.map(s => reservar(s, cl)));
+    assert.ok(r.every(x => x.status === 200), JSON.stringify(r.map(x => x.datos)));
+    const n = await contar(cl);
+    assert.deepEqual([Number(n.reservadas), Number(n.espera)], [3, 7]);
+  });
+
+  it('la misma socia aprieta dos veces a la vez: una sola reserva', async () => {
+    const cl = await clase(5);
+    const a = await socia();
+    const r = await Promise.all([reservar(a, cl), reservar(a, cl)]);
+    assert.deepEqual(r.map(x => x.status).sort(), [200, 400]);
+    const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) AS n FROM reservas_clases WHERE clase_id = ? AND cliente_id = ?', [cl.id, a.id]);
+    assert.equal(n, 1);
+  });
+
+  it('cancelar dos veces a la vez la misma reserva: sube una sola de la lista de espera', async () => {
+    const cl = await clase(1);
+    const a = await socia(), b = await socia(), c = await socia();
+    const ra = await reservar(a, cl);
+    await reservar(b, cl); await reservar(c, cl);
+    await Promise.all([1, 2].map(() => a.web.post(`/api/publico/mi-cuenta/reservas/${ra.datos.id}/cancelar`, {})));
+    const n = await contar(cl);
+    assert.deepEqual([Number(n.reservadas), Number(n.espera)], [1, 1], 'el cupo liberado lo toma una sola');
+  });
+});

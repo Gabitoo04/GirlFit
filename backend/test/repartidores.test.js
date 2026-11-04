@@ -257,3 +257,13 @@ describe('Repartidores en el panel', () => {
     assert.match(r.headers.get('x-portal-url'), /\/repartidor$/);
   });
 });
+
+describe('Postulación: foto "bomba"', () => {
+  it('una imagen liviana pero gigante en píxeles se rechaza sin colgar el servidor', async () => {
+    const bomba = await require('sharp')({ create: { width: 9000, height: 9000, channels: 3, background: '#ffffff' } }).png({ compressionLevel: 9 }).toBuffer();
+    assert.ok(bomba.length < 6 * 1024 * 1024, 'pesa poco');
+    const r = await web.post('/api/publico/repartidores/postular', postulante({ foto: `data:image/png;base64,${bomba.toString('base64')}` }));
+    assert.equal(r.status, 400);
+    assert.match(r.datos.error, /No pudimos leer la foto/);
+  });
+});

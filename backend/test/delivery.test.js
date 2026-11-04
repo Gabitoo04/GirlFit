@@ -129,3 +129,32 @@ describe('Delivery', () => {
     assert.deepEqual([luego.entrega, luego.repartidor], ['En camino', 'Luis']);
   });
 });
+
+describe('Delivery: abuso de la contraentrega', () => {
+  it('máximo 2 pedidos por pagar al recibir por persona (DNI, correo o celular de entrega): no se vacía el stock con pedidos falsos', async () => {
+    const antes = process.env.WEB_MAX_CONTRAENTREGA;
+    process.env.WEB_MAX_CONTRAENTREGA = '2';
+    try {
+      const correo = correoNuevo();
+      const dni = String(78400000 + Math.floor(Math.random() * 99999));
+      const cel = '9' + String(Math.floor(10000000 + Math.random() * 89999999));
+      const permiso = await verificar(correo); // el correo se verifica una vez (hay espera entre códigos)
+      const datos = async (extra = {}) => ({
+        documento: dni, nombres: 'Compradora', apellidos: 'Abuso Paz', nombre: 'Compradora Abuso Paz', telefono: '923456789', correo,
+        verificacion: permiso, carrito: [{ id: producto.id, cantidad: 1 }], clave: crypto.randomUUID(),
+        entrega: 'Delivery', envio: { ...envio, celular: cel }, contraentrega: true, ...extra
+      });
+      for (let i = 0; i < 2; i++) { const r = await web.post('/api/publico/pedido', await datos()); assert.equal(r.status, 200, JSON.stringify(r.datos)); }
+      const tercero = await web.post('/api/publico/pedido', await datos());
+      assert.equal(tercero.status, 409);
+      assert.match(tercero.datos.error, /por pagar al recibir/);
+      // Con otro correo pero el mismo celular de entrega, tampoco
+      const otroCorreo = correoNuevo();
+      const mismoCelular = await web.post('/api/publico/pedido', { ...(await datos()), documento: String(78500000 + Math.floor(Math.random() * 99999)), correo: otroCorreo, verificacion: await verificar(otroCorreo) });
+      assert.equal(mismoCelular.status, 409);
+      // Pagando ahora con tarjeta sí puede
+      const conTarjeta = await web.post('/api/publico/pedido', await datos({ contraentrega: false, token: await tokenTarjeta() }));
+      assert.equal(conTarjeta.status, 200, JSON.stringify(conTarjeta.datos));
+    } finally { process.env.WEB_MAX_CONTRAENTREGA = antes; }
+  });
+});
