@@ -576,6 +576,31 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     } finally { await page.cerrar(); }
   });
 
+  it('Rutinas: las plantillas y el escaneo facial vienen del panel React (no de los scripts antiguos)', async () => {
+    const page = await nav.pagina(e);
+    const viejos = [];
+    let escaneoNuevo = false;
+    page.on('request', r => {
+      if (/\/js\/(escaneoFacial|tema|data\/plantillas)\.js/.test(r.url())) viejos.push(r.url());
+      if (/\/panel-app\/assets\/escaneoFacialLib-/.test(r.url())) escaneoNuevo = true;
+    });
+    try {
+      await entrar(page);
+      await ir(page, 'rutinas', '#grid-rutinas');
+      await clicTexto(page, '.panel-modulo button', 'Usar una plantilla');
+      await page.waitForSelector('#lista-plantillas .card-title');
+      const n = await page.$$eval('#lista-plantillas .card-title', t => t.length);
+      assert.ok(n >= 3, `se ven las plantillas (${n})`);
+      await page.keyboard.press('Escape');
+      // La asistencia facial carga el escaneo al abrirse
+      await ir(page, 'asistencia_live', '#btn-toggle-camera');
+      await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => /escaneoFacialLib-/.test(r.name)), { timeout: 10000 });
+      assert.ok(escaneoNuevo, 'el escaneo facial se cargó desde el panel React');
+      assert.deepEqual(viejos, [], 'no se pidió ningún script del panel antiguo');
+      assert.deepEqual(page.erroresJS, []);
+    } finally { await page.cerrar(); }
+  });
+
   it('Asistencias: registrar una asistencia manual', async () => {
     const page = await nav.pagina(e);
     const clienta = await e.ctx.crearClienta({ conMembresia: true });

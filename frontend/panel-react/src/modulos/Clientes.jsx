@@ -401,7 +401,7 @@ export default function Clientes({ sesion, ir, ruta }) {
     if (flujo.current) { flujo.current.getTracks().forEach(t => t.stop()); flujo.current = null; }
     if (video.current) video.current.srcObject = null;
     setVideoOculto(true);
-    if (cajaGuia.current && window.EscaneoFacial) window.EscaneoFacial.crearGuia(cajaGuia.current); // vuelve al estado inicial
+    if (cajaGuia.current) cargarEscaneo().then(lib => cajaGuia.current && lib.crearGuia(cajaGuia.current)).catch(() => {}); // vuelve al estado inicial
     setEstadoCamara({ tipo: 'texto', texto: 'Cámara inactiva' });
   }
 

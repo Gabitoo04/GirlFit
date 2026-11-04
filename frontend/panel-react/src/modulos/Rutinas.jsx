@@ -2,8 +2,7 @@
 // GIRL FIT - Módulo Rutinas (tarjetas, plantillas científicas, guía de ejercicios y asignación a clientas)
 // =============================================
 // Mismas rutas y mensajes que el módulo antiguo (frontend/panel/js/rutinas.js).
-//   - Plantillas: /js/data/plantillas.js es un script de DATOS (define window.PLANTILLAS); se carga una sola vez
-//     desde la misma URL que usa la vista antigua. No dibuja nada ni se le pasa ningún dato.
+//   - Plantillas: datos/plantillas.js (solo datos); se carga una sola vez, al abrirlas
 //   - Mapa del cuerpo: se reescribió aquí en React (MapaCuerpo) con los mismos dibujos y colores que
 //     /js/mapaCuerpo.js, así no hay texto SVG armado a mano ni innerHTML.
 //   - Tiempo real: 'cuentas' (el servidor lo emite al cambiar rutinas y sus asignaciones).
@@ -122,18 +121,12 @@ function LeyendaMapa() {
   );
 }
 
-// ---------- Plantillas (script de datos, se carga una sola vez) ----------
+// ---------- Plantillas (datos aparte, se cargan al abrirlas) ----------
 let promesaPlantillas = null;
 function cargarPlantillas() {
-  if (window.PLANTILLAS) return Promise.resolve(window.PLANTILLAS);
   if (!promesaPlantillas) {
-    promesaPlantillas = new Promise((ok, falla) => {
-      const s = document.createElement('script');
-      s.src = '/js/data/plantillas.js?v=20261020lim';
-      s.onload = () => (window.PLANTILLAS ? ok(window.PLANTILLAS) : falla(new Error('Plantillas no disponibles')));
-      s.onerror = () => falla(new Error('No se pudieron cargar las plantillas'));
-      document.head.appendChild(s);
-    }).catch((e) => { promesaPlantillas = null; throw e; });
+    promesaPlantillas = import('../datos/plantillas.js').then(m => m.default)
+      .catch(() => { promesaPlantillas = null; throw new Error('No se pudieron cargar las plantillas'); });
   }
   return promesaPlantillas;
 }
