@@ -43,13 +43,14 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
         working-directory: backend
-      - name: Pruebas de la API
-        run: npm test
-        working-directory: backend
-      # Panel en React compilado: sin esto, sus pruebas en el navegador se omitían en GitHub
+      # El panel se compila ANTES de las pruebas: ya no hay panel antiguo de respaldo y, sin compilar, el servidor
+      # responde 503 en las pantallas del panel (las pruebas de la API también las piden)
       - name: Compilar el panel React
         run: npm ci && npm run build
         working-directory: frontend/panel-react
+      - name: Pruebas de la API
+        run: npm test
+        working-directory: backend
       - name: Pruebas en el navegador
         run: npm run test:e2e
         working-directory: backend
