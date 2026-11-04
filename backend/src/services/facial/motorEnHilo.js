@@ -18,7 +18,6 @@ class MotorEnHilo {
     return new Promise((ok, falla) => {
       const hilo = new Worker(path.join(__dirname, 'hilo.js'), { workerData: this.opciones });
       this.hilo = hilo;
-      hilo.unref(); // no impide que el proceso termine (pruebas, herramientas)
       let listo = false;
       hilo.on('message', (m) => {
         if (m.listo) { listo = true; this.nombre = m.nombre; return ok(this); }
@@ -36,6 +35,8 @@ class MotorEnHilo {
       };
       hilo.on('error', caer);
       hilo.on('exit', (codigo) => { if (codigo !== 0) caer(new Error(`El motor facial se detuvo (código ${codigo})`)); });
+      // Después de los .on(): escuchar 'message' vuelve a retener el proceso y las pruebas no terminaban
+      hilo.unref();
     });
   }
 

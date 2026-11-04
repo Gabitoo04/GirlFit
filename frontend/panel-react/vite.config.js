@@ -3,11 +3,15 @@
 // que pasa al servidor de GIRL FIT (puerto 3000) todo lo demás: API, WebSocket, estilos y módulos antiguos.
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
+
+const pagina = (f) => fileURLToPath(new URL(f, import.meta.url));
 
 export default defineConfig({
   plugins: [react()],
   base: '/panel-app/',
-  build: { outDir: 'dist', emptyOutDir: true },
+  // Dos páginas: el panel (index.html) y el ingreso / recuperar contraseña (acceso.html, sin menú ni sesión)
+  build: { outDir: 'dist', emptyOutDir: true, rollupOptions: { input: { index: pagina('index.html'), acceso: pagina('acceso.html') } } },
   server: {
     port: 5173,
     proxy: { '^/(?!panel-app).*': { target: 'http://localhost:3000', ws: true } }

@@ -202,6 +202,13 @@ app.get(['/img/logo.png', '/img/logo-web.png'], (req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.sendFile(require('./services/configWebService').archivoLogo(path.basename(req.path)));
 });
+// Ingreso y recuperar contraseña en React (dist/acceso.html); sin compilar o con PANEL_REACT=false, las páginas antiguas
+app.get(['/login', '/login.html', '/recuperar', '/recuperar.html'], (req, res, next) => {
+  const acceso = path.join(PANEL_REACT, 'acceso.html');
+  if (!panelReact() || !fs.existsSync(acceso)) return next();
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(acceso);
+});
 app.use(express.static(VISTAS, { extensions: ['html'] }));
 app.use('/css', express.static(path.join(__dirname, '../../frontend/panel/css')));
 app.use('/js', express.static(path.join(__dirname, '../../frontend/panel/js')));
