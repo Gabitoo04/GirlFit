@@ -576,12 +576,12 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     } finally { await page.cerrar(); }
   });
 
-  it('Rutinas: las plantillas y el escaneo facial vienen del panel React (no de los scripts antiguos)', async () => {
+  it('Rutinas: las plantillas, el escaneo facial y los estilos vienen del panel React (no del panel antiguo)', async () => {
     const page = await nav.pagina(e);
     const viejos = [];
     let escaneoNuevo = false;
     page.on('request', r => {
-      if (/\/js\/(escaneoFacial|tema|data\/plantillas)\.js/.test(r.url())) viejos.push(r.url());
+      if (/\/js\/(escaneoFacial|tema|data\/plantillas)\.js|\/css\/style-/.test(r.url())) viejos.push(r.url());
       if (/\/panel-app\/assets\/escaneoFacialLib-/.test(r.url())) escaneoNuevo = true;
     });
     try {

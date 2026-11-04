@@ -6,6 +6,8 @@
 // src/modulos/ y se registran en nucleo/modulos.js.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import './estilos/comun.css';
+import './estilos/dashboard.css';
 import App from './App.jsx';
 
 // Los módulos antiguos (dentro del marco) saben que están en el panel React: esconden su propio menú

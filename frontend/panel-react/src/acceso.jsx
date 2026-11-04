@@ -5,6 +5,8 @@
 // /recuperar; cuál de las dos se ve depende de la dirección.
 import { StrictMode, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import './estilos/comun.css';
+import './estilos/acceso.css';
 
 const ESTILO_BOTON = { backgroundColor: 'var(--gf-pink, #f192b9)', color: 'white', border: 'none', padding: 10 };
 
