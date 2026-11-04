@@ -80,13 +80,26 @@ describe('Historial de la clienta que vuelve', () => {
     assert.match(h.resumen, /sin membresía vigente/);
   });
 
-  it('vuelve de un congelamiento de 30 días', async () => {
-    const id = await clienta({ membresias: [[-60, 30]], asistencias: [-45], congelamientos: [{ membresia: 0, desde: -40, hasta: -11 }] });
+  it('vuelve justo al terminar su congelamiento: se ven los días que le quedan para congelar', async () => {
+    const id = await clienta({ membresias: [[-60, 30]], asistencias: [-45], congelamientos: [{ membresia: 0, desde: -10, hasta: -1 }] });
     const h = await historial().obtener(id);
     assert.equal(h.volvio, false);
     assert.equal(h.congelamiento, true);
-    assert.match(h.resumen, /vuelve de un congelamiento de 30 días/);
-    assert.equal(h.membresias[0].congelamientos[0].dias, 30);
+    assert.match(h.resumen, /Volvió de congelar su membresía 10 días · le quedan 20 de 30 días para congelar/);
+    assert.equal(h.membresias[0].congelamientos[0].dias, 10);
+    assert.deepEqual(h.membresias[0].cupo_congelamiento, { maximo: 30, usados: 10, quedan: 20 });
+  });
+
+  it('vuelve tarde de su congelamiento: se ven los días que no vino', async () => {
+    const id = await clienta({ membresias: [[-60, 30]], asistencias: [-45], congelamientos: [{ membresia: 0, desde: -40, hasta: -11 }] });
+    const h = await historial().obtener(id);
+    assert.match(h.resumen, /Congeló su membresía 30 días · terminó el \d\d\/\d\d y llegó 10 días después/);
+  });
+
+  it('sigue congelada hoy: se ve hasta cuándo', async () => {
+    const id = await clienta({ membresias: [[-60, 30]], asistencias: [-45], congelamientos: [{ membresia: 0, desde: -5, hasta: 2, estado: 'Activo' }] });
+    const h = await historial().obtener(id);
+    assert.match(h.resumen, /Membresía congelada hasta el \d\d\/\d\d · faltan 3 días/);
   });
 
   it('un congelamiento de hace años, seguido de una ausencia larga, no es "vuelve de un congelamiento"', async () => {

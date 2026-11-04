@@ -8,6 +8,7 @@
 const { pool } = require('../config/db');
 
 const DIA = 86400000;
+const fechaCorta = (f) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
 const aDia = (f) => Math.floor(Date.UTC(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10)) / DIA);
 
 // 1 día · 12 días · 3 meses · 1 año y 2 meses
@@ -86,6 +87,9 @@ async function obtener(clienteId) {
 
   if (!diasSinMembresia && !congelo.length) return null;
 
+  // Cupo de congelamiento de cada membresía (lo fija su membresía del catálogo: 0, 7, 15 o 30 días)
+  const cupos = await require('./congelamientoService').cupoCongelamiento(usadas.map(m => m.id));
+
   // Línea corta debajo del nombre
   const partes = [];
   if (diasSinMembresia) {
@@ -95,7 +99,17 @@ async function obtener(clienteId) {
   }
   if (congelo.length) {
     const g = congelo[congelo.length - 1];
-    partes.push(congeladaHoy ? 'membresía congelada' : `vuelve de un congelamiento de ${g.dias} días`);
+    const cupo = cupos.get(g.membresia_id);
+    const resto = cupo && cupo.maximo ? ` · le quedan ${cupo.quedan} de ${cupo.maximo} días para congelar` : '';
+    const tarde = hoy - (aDia(g.hasta) + 1); // días que no vino con la membresía ya corriendo
+    if (congeladaHoy) {
+      const faltan = aDia(g.hasta) - hoy + 1;
+      partes.push(`Membresía congelada hasta el ${fechaCorta(g.hasta)} · faltan ${faltan} ${faltan === 1 ? 'día' : 'días'}`);
+    } else if (tarde > 0) {
+      partes.push(`Congeló su membresía ${g.dias} días · terminó el ${fechaCorta(g.hasta)} y llegó ${tarde} ${tarde === 1 ? 'día' : 'días'} después`);
+    } else {
+      partes.push(`Volvió de congelar su membresía ${g.dias} días${resto}`);
+    }
   }
 
   return {
@@ -114,6 +128,7 @@ async function obtener(clienteId) {
       vence: m.vence,
       estado: m.estado === 'Activa' && aDia(m.vence) < hoy ? 'Vencida' : m.estado,
       asistencias: Number(m.asistencias),
+      cupo_congelamiento: cupos.get(m.id) || null,
       congelamientos: congelamientos.filter(g => g.membresia_id === m.id)
         .map(g => ({ desde: g.desde, hasta: g.hasta, dias: g.dias, motivo: g.motivo, estado: g.estado }))
     })).reverse() // la más reciente primero

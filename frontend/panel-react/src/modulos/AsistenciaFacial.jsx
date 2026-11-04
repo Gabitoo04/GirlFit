@@ -50,8 +50,11 @@ function VentanaHistorial({ registro, alCerrar }) {
                       <td>
                         {m.tipo}
                         {m.congelamientos.map((g, j) => (
-                          <div key={j} className="small text-info"><i className="fas fa-snowflake me-1"></i>Congelada {g.dias} días ({fecha(g.desde)} al {fecha(g.hasta)}){g.estado === 'Activo' ? ' · en curso' : ''}{g.motivo ? ` · ${g.motivo}` : ''}</div>
+                          <div key={j} className="small text-info"><i className="fas fa-snowflake me-1"></i>Congeló su membresía {g.dias} días ({fecha(g.desde)} al {fecha(g.hasta)}){g.estado === 'Activo' ? ' · en curso' : ''}{g.motivo ? ` · ${g.motivo}` : ''}</div>
                         ))}
+                        {m.cupo_congelamiento && m.cupo_congelamiento.usados > 0 ? (
+                          <div className="small text-muted">Usó {m.cupo_congelamiento.usados} de {m.cupo_congelamiento.maximo} días de congelamiento</div>
+                        ) : null}
                       </td>
                       <td>{fecha(m.inicio)}</td>
                       <td>{fecha(m.vence)}</td>
