@@ -76,7 +76,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     const ids = {};
     try {
       // El nombre de una entrenadora solo admite letras (lo valida el servidor): el HTML va en la especialidad y la descripción
-      const nombreEnt = `Entrenadora Xss ${soloLetras(sufijo())}`;
+      const nombreEnt = `Entrenadora Segura ${soloLetras(sufijo())}`;
       const ent = await admin.post('/api/entrenadoras', { nombre: nombreEnt, genero: 'Femenino', especialidad: xss, descripcion: xss, orden: 90, estado: 'Activo' });
       assert.ok(ent.status < 300, 'la API guardó la entrenadora: ' + JSON.stringify(ent.datos));
       const sede = await admin.post('/api/sedes', { nombre: xss, direccion: 'Av. Prueba 1', orden: 90, estado: 'Activo' });
