@@ -33,7 +33,9 @@ async function ingresos(q) {
   const base = "FROM pagos p WHERE p.estado = 'Pagado' AND p.fecha_pago >= ? AND p.fecha_pago < (? + INTERVAL 1 DAY)";
   const params = [desde, hasta];
   const [porPeriodo] = await pool.query(`SELECT ${periodo} AS periodo, COUNT(*) cantidad, SUM(p.monto) total ${base} GROUP BY periodo ORDER BY periodo`, params);
-  const [porMetodo] = await pool.query(`SELECT p.metodo_pago AS metodo, COUNT(*) cantidad, SUM(p.monto) total ${base} GROUP BY p.metodo_pago ORDER BY total DESC`, params);
+  // Pago en partes: cada parte suma en su método
+  const { PAGOS_POR_METODO } = require('../utils/pagoPartes');
+  const [porMetodo] = await pool.query(`SELECT p.metodo_pago AS metodo, COUNT(*) cantidad, SUM(p.monto) total ${base.replace('FROM pagos p', `FROM ${PAGOS_POR_METODO} p`)} GROUP BY p.metodo_pago ORDER BY total DESC`, params);
   const [porTipo] = await pool.query(`SELECT ${TIPO_PAGO} AS tipo, COUNT(*) cantidad, SUM(p.monto) total ${base} GROUP BY tipo ORDER BY total DESC`, params);
   const [[resumen]] = await pool.query(`SELECT COUNT(*) cantidad, COALESCE(SUM(p.monto), 0) total ${base}`, params);
   return { desde, hasta, agrupar, porPeriodo, porMetodo, porTipo, resumen };

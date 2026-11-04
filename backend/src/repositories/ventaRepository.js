@@ -32,7 +32,7 @@ class VentaRepository {
     return Math.round(total * 100) / 100;
   }
 
-  async ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null, canal = 'Presencial', entrega = 'Inmediata') {
+  async ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null, canal = 'Presencial', entrega = 'Inmediata', partes = null) {
     const t = await sequelize.transaction();
     try {
       // 1. Validar productos, precios y stock desde la BD (no confiar en el navegador)
@@ -51,6 +51,10 @@ class VentaRepository {
         items.push({ id: producto.id, cantidad, precio });
       }
 
+      // Pago en partes: las partes deben sumar justo el total calculado aquí (no el del navegador)
+      const pagoPartes = require('../utils/pagoPartes');
+      const cobro = pagoPartes.metodoYPartes(metodo_pago, partes, montoTotal, { canal });
+
       // 2. Insertar en pagos
       const [pagoId] = await sequelize.query(
         "INSERT INTO pagos (cliente_id, concepto, monto, metodo_pago, canal, estado, comprobante, fecha_pago, registrado_por) VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), ?)",
@@ -62,6 +66,8 @@ class VentaRepository {
         "UPDATE pagos SET comprobante = CONCAT('NV-', LPAD(id, 6, '0')) WHERE id = ? AND comprobante IS NULL",
         { replacements: [pagoId], type: QueryTypes.UPDATE, transaction: t }
       );
+
+      await pagoPartes.guardarPartes((sql, params) => sequelize.query(sql, { replacements: params, type: QueryTypes.INSERT, transaction: t }), pagoId, cobro.partes);
 
       // 3. Insertar en ventas
       const [ventaId] = await sequelize.query(

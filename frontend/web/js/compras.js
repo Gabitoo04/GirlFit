@@ -94,8 +94,9 @@
       const ahorro = (p) => {
         if (!base || p.duracion_dias <= 30) return null;
         const meses = p.duracion_dias / 30;
-        const dif = Math.round(base.precio * meses - p.precio);
-        return dif > 0 ? { mes: p.precio / meses, dif } : null;
+        // Con sus céntimos (pedido del docente: los montos no se redondean a soles enteros)
+        const dif = Number(base.precio) * meses - Number(p.precio);
+        return dif >= 0.01 ? { mes: Number(p.precio) / meses, dif } : null;
       };
       grid.innerHTML = _planes.map(p => {
         const destacado = p.id === mejor.id;
@@ -109,7 +110,7 @@
               <div class="plan-desc">${p.duracion_dias} días de acceso</div>
               ${p.precio_normal ? `<div class="oferta-tag">OFERTA${p.oferta_hasta ? ' hasta el ' + fecha(p.oferta_hasta) : ''} · <s>${soles(p.precio_normal)}</s></div>` : ''}
               <div class="plan-price">${soles(p.precio)} <span>${periodo}</span></div>
-              ${ahorro(p) ? `<div class="plan-ahorro"><i class="bi bi-piggy-bank"></i> Ahorras S/ ${ahorro(p).dif} · S/ ${Math.round(ahorro(p).mes)} al mes</div>` : ''}
+              ${ahorro(p) ? `<div class="plan-ahorro"><i class="bi bi-piggy-bank"></i> Ahorras ${soles(ahorro(p).dif)} · ${soles(ahorro(p).mes)} al mes</div>` : ''}
               <ul class="plan-features">
                 ${(beneficios.length ? beneficios : ['Zona de pesas y cardio', 'Acceso con reconocimiento facial']).map(b => `<li><i class="bi bi-check-circle-fill"></i>${escaparHTML(b)}</li>`).join('')}
               </ul>

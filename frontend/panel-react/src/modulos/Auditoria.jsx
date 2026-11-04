@@ -16,6 +16,10 @@ import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 import { EtiquetaMedio, EtiquetaTipo, MEDIOS } from '../componentes/Medio.jsx';
 import { rangoFecha } from '../nucleo/fechas';
 
+// Un pago en partes aparece al filtrar por cualquiera de sus medios (detalle: "Yape S/ 50.00 + Efectivo S/ 50.00")
+const PARTES_DEL_MEDIO = { Efectivo: /Efectivo/, POS: /Tarjeta/, 'Yape/Plin': /Yape|Plin|Transferencia/ };
+const filtroMedioEnPartes = (detalle, medio) => !!(PARTES_DEL_MEDIO[medio] && PARTES_DEL_MEDIO[medio].test(detalle || ''));
+
 // Estilos que el módulo antiguo traía dentro de su página
 const ESTILOS = `
   .aud-card { border: none; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
@@ -274,7 +278,7 @@ export default function Auditoria({ sesion, ir }) {
   const pagTx = usePaginaLocal(tx);
   const pagPagos = usePaginaLocal(pag ? pag.filas : null);
   const movFiltrados = cajaMon ? cajaMon.movimientos.filter(m =>
-    (filtroMedio === 'Todos' || m.medio === filtroMedio) &&
+    (filtroMedio === 'Todos' || m.medio === filtroMedio || (m.medio === 'En partes' && filtroMedioEnPartes(m.metodo_pago, filtroMedio))) &&
     (filtroTipo === 'Todos' || (filtroTipo === 'Anulados' ? /nulado/.test(m.tipo) : m.tipo === filtroTipo))) : null;
   const pagMov = usePaginaLocal(movFiltrados);
   const pagCierres = usePaginaLocal(cajaMon ? cajaMon.cierres : null);
@@ -547,7 +551,7 @@ export default function Auditoria({ sesion, ir }) {
                             <tr key={m.origen + m.id} className={anulado ? 'text-muted' : ''}>
                               <td className="text-nowrap">{fechaHora(m.fecha)}</td>
                               <td><EtiquetaTipo tipo={m.tipo} /></td>
-                              <td><EtiquetaMedio medio={m.medio} />{m.medio !== 'Online' && m.metodo_pago && m.medio === 'Yape/Plin' ? <div className="small text-muted">{m.metodo_pago}</div> : null}</td>
+                              <td><EtiquetaMedio medio={m.medio} />{m.medio !== 'Online' && m.metodo_pago && (m.medio === 'Yape/Plin' || m.medio === 'En partes') ? <div className="small text-muted">{m.metodo_pago}</div> : null}</td>
                               <td className="small">{m.detalle}{m.comprobante ? <div className="text-muted">{m.comprobante}</div> : null}
                                 {anulado ? <div className="text-danger">Anuló {m.anulado_por || '?'}: {m.anulado_motivo || ''}</div> : null}</td>
                               <td>{m.persona ? <NombrePersona nombre={m.persona} ancho={160} /> : '-'}</td>

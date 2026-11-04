@@ -200,7 +200,8 @@ const CON_VOUCHER = ['Pagado', 'Cancelado']; // un pago pendiente (en línea sin
 async function historialPagos(clienteId, { pagina = 1 } = {}) {
   const pag = Math.max(1, Math.min(1000, parseInt(pagina, 10) || 1));
   const [filas] = await pool.query(
-    `SELECT id, DATE_FORMAT(fecha_pago, '%Y-%m-%d') AS fecha, DATE_FORMAT(fecha_pago, '%H:%i') AS hora, concepto, monto, metodo_pago, canal, estado, comprobante
+    `SELECT id, DATE_FORMAT(fecha_pago, '%Y-%m-%d') AS fecha, DATE_FORMAT(fecha_pago, '%H:%i') AS hora, concepto, monto,
+            COALESCE((SELECT GROUP_CONCAT(CONCAT(pp.metodo_pago, ' S/ ', FORMAT(pp.monto, 2)) ORDER BY pp.id SEPARATOR ' + ') FROM pagos_partes pp WHERE pp.pago_id = pagos.id), metodo_pago) AS metodo_pago, canal, estado, comprobante
      FROM pagos WHERE cliente_id = ? ORDER BY fecha_pago DESC, id DESC LIMIT ? OFFSET ?`, [clienteId, POR_PAGINA, (pag - 1) * POR_PAGINA]);
   const [[{ total }]] = await pool.query('SELECT COUNT(*) AS total FROM pagos WHERE cliente_id = ?', [clienteId]);
   return {
@@ -214,7 +215,7 @@ const fechaPe = (f) => (f ? String(f).split('-').reverse().join('/') : '');
 // Todo lo que lleva el PDF del váucher. Solo pagos de ESA cuenta (la de la sesión)
 async function datosVoucher(clienteId, pagoId) {
   const [[p]] = await pool.query(
-    `SELECT p.id, p.concepto, p.monto, p.metodo_pago, p.canal, p.estado, p.comprobante,
+    `SELECT p.id, p.concepto, p.monto, COALESCE((SELECT GROUP_CONCAT(CONCAT(pp.metodo_pago, ' S/ ', FORMAT(pp.monto, 2)) ORDER BY pp.id SEPARATOR ' + ') FROM pagos_partes pp WHERE pp.pago_id = p.id), p.metodo_pago) AS metodo_pago, p.canal, p.estado, p.comprobante,
             DATE_FORMAT(p.fecha_pago, '%d/%m/%Y %H:%i') AS fecha, DATE_FORMAT(p.anulado_en, '%d/%m/%Y') AS anulado_en,
             c.nombre AS cliente, c.documento, cm.tipo, DATE_FORMAT(cm.fecha_inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(cm.fecha_vencimiento, '%Y-%m-%d') AS vence,
             (SELECT referencia FROM transacciones_pasarela t WHERE t.pago_id = p.id ORDER BY t.id DESC LIMIT 1) AS referencia,

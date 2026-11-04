@@ -486,7 +486,7 @@ CREATE TABLE `pagos` (
   `membresia_id` int(11) DEFAULT NULL,
   `concepto` varchar(200) NOT NULL,
   `monto` decimal(10,2) DEFAULT 0.00,
-  `metodo_pago` enum('Efectivo','Yape','Plin','Transferencia','Tarjeta') DEFAULT 'Efectivo',
+  `metodo_pago` enum('Efectivo','Yape','Plin','Transferencia','Tarjeta','Mixto') DEFAULT 'Efectivo',
   `canal` enum('Presencial','En línea') NOT NULL DEFAULT 'Presencial',
   `estado` enum('Pagado','Pendiente','Cancelado') DEFAULT 'Pagado',
   `comprobante` varchar(100) DEFAULT NULL,
@@ -508,6 +508,21 @@ CREATE TABLE `pagos` (
   CONSTRAINT `pagos_ibfk_3` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `pagos_partes`
+--
+
+DROP TABLE IF EXISTS `pagos_partes`;
+CREATE TABLE `pagos_partes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `pago_id` int(11) NOT NULL,
+  `metodo_pago` enum('Efectivo','Yape','Plin','Transferencia','Tarjeta') NOT NULL,
+  `monto` decimal(10,2) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_partes_pago` (`pago_id`),
+  CONSTRAINT `fk_partes_pago` FOREIGN KEY (`pago_id`) REFERENCES `pagos` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Table structure for table `patrones_faciales`

@@ -80,7 +80,8 @@ function filtrosPagos(f) {
     if (!['Pagado', 'Pendiente', 'Cancelado'].includes(estado)) throw new AppError('Estado inválido.');
     condiciones.push('p.estado = ?'); params.push(estado);
   }
-  if (f.metodo) { condiciones.push('p.metodo_pago = ?'); params.push(String(f.metodo)); }
+  // Un pago en partes aparece al filtrar por cualquiera de sus métodos
+  if (f.metodo) { condiciones.push('(p.metodo_pago = ? OR EXISTS (SELECT 1 FROM pagos_partes pp WHERE pp.pago_id = p.id AND pp.metodo_pago = ?))'); params.push(String(f.metodo), String(f.metodo)); }
   if (f.registrado_por) { condiciones.push('p.registrado_por = ?'); params.push(Number(f.registrado_por)); }
   if (f.texto) {
     condiciones.push('(c.nombre LIKE ? OR c.documento LIKE ? OR p.comprobante LIKE ? OR p.concepto LIKE ?)');
@@ -89,6 +90,9 @@ function filtrosPagos(f) {
   }
   return { where: condiciones.length ? 'WHERE ' + condiciones.join(' AND ') : '', params };
 }
+
+// Pago en partes: los totales por método/medio cuentan cada parte en su método (utils/pagoPartes.js)
+const { PAGOS_POR_METODO, detalleMetodo } = require('../utils/pagoPartes');
 
 const TIPO_PAGO = `CASE
     WHEN EXISTS (SELECT 1 FROM ventas v WHERE v.pago_id = p.id) THEN 'Venta'
@@ -99,7 +103,7 @@ const TIPO_PAGO = `CASE
 async function listarPagos(f) {
   const { where, params } = filtrosPagos(f);
   const [filas] = await pool.query(
-    `SELECT p.id, p.fecha_pago, p.comprobante, p.concepto, ${TIPO_PAGO} AS tipo, p.monto, p.metodo_pago, p.canal,
+    `SELECT p.id, p.fecha_pago, p.comprobante, p.concepto, ${TIPO_PAGO} AS tipo, p.monto, p.metodo_pago, ${detalleMetodo()} AS metodo_detalle, p.canal,
             IF(p.estado = 'Cancelado', 'Anulado', p.estado) AS estado,
             c.id AS cliente_id, c.nombre AS cliente, c.documento,
             COALESCE(ur.nombre, IF(p.canal = 'En línea', 'Página web', NULL)) AS registrado_por, ua.nombre AS anulado_por, p.anulado_en, p.anulado_motivo
@@ -115,9 +119,10 @@ async function listarPagos(f) {
     `SELECT IF(p.estado = 'Cancelado', 'Anulado', p.estado) AS estado, COUNT(*) cantidad, COALESCE(SUM(p.monto), 0) total
      FROM pagos p JOIN clientes c ON c.id = p.cliente_id ${where} GROUP BY p.estado`, params);
   const [porMetodo] = await pool.query(
-    `SELECT p.metodo_pago AS metodo, COUNT(*) cantidad, COALESCE(SUM(p.monto), 0) total
-     FROM pagos p JOIN clientes c ON c.id = p.cliente_id ${where} ${where ? 'AND' : 'WHERE'} p.estado = 'Pagado'
-     GROUP BY p.metodo_pago ORDER BY total DESC`, params);
+    `SELECT pm.metodo_pago AS metodo, COUNT(*) cantidad, COALESCE(SUM(pm.monto), 0) total
+     FROM pagos p JOIN clientes c ON c.id = p.cliente_id JOIN ${PAGOS_POR_METODO} pm ON pm.id = p.id
+     ${where} ${where ? 'AND' : 'WHERE'} p.estado = 'Pagado'
+     GROUP BY pm.metodo_pago ORDER BY total DESC`, [...params]);
   const [porUsuario] = await pool.query(
     `SELECT COALESCE(ur.nombre, IF(p.canal = 'En línea', 'Página web', 'Sin registro (pagos antiguos)')) AS usuario, COUNT(*) cantidad, COALESCE(SUM(p.monto), 0) total
      FROM pagos p JOIN clientes c ON c.id = p.cliente_id LEFT JOIN usuarios ur ON ur.id = p.registrado_por
@@ -159,7 +164,7 @@ async function monitorCaja(f = {}) {
   const where = (c, extra) => { const t = [...c, ...extra]; return t.length ? 'WHERE ' + t.join(' AND ') : ''; };
 
   const [medios] = await pool.query(
-    `SELECT ${MEDIO_SQL} AS medio, COUNT(*) cantidad, COALESCE(SUM(p.monto), 0) total FROM pagos p ${where(condP, ["p.estado = 'Pagado'"])} GROUP BY medio`, parP);
+    `SELECT ${MEDIO_SQL} AS medio, COUNT(*) cantidad, COALESCE(SUM(p.monto), 0) total FROM ${PAGOS_POR_METODO} p ${where(condP, ["p.estado = 'Pagado'"])} GROUP BY medio`, parP);
   const [[anul]] = await pool.query(
     `SELECT COUNT(*) cantidad, COALESCE(SUM(p.monto), 0) total FROM pagos p ${where(condP, ["p.estado = 'Cancelado'"])}`, parP);
   const [egresosCat] = await pool.query(
@@ -170,7 +175,7 @@ async function monitorCaja(f = {}) {
   // Movimientos: cobros (ingreso o anulado) y salidas de efectivo (egreso o egreso anulado), del más reciente al más antiguo
   const [pagos] = await pool.query(
     `SELECT p.id, p.fecha_pago AS fecha, IF(p.estado = 'Cancelado', 'Anulado', 'Ingreso') AS tipo, ${MEDIO_SQL} AS medio,
-            p.metodo_pago, p.monto, p.concepto AS detalle, p.comprobante, c.nombre AS persona,
+            COALESCE(${detalleMetodo()}, p.metodo_pago) AS metodo_pago, p.monto, p.concepto AS detalle, p.comprobante, c.nombre AS persona,
             COALESCE(ur.nombre, IF(p.canal = 'En línea', 'Página web', NULL)) AS usuario,
             ua.nombre AS anulado_por, p.anulado_motivo
        FROM pagos p JOIN clientes c ON c.id = p.cliente_id

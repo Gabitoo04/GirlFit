@@ -21,6 +21,7 @@ import { registrarHuella, mensajeErrorHuella } from '../nucleo/huella';
 import { SOLO } from '../nucleo/validar';
 import { edadDesde, unirNombre } from '../nucleo/util';
 import { rangoFecha } from '../nucleo/fechas';
+import { PartesPago, partesIniciales, errorPartes, partesParaEnviar } from '../componentes/PagoEnPartes.jsx';
 
 const MAYORIA_EDAD = 18;
 const correoValido = (c) => /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(c);
@@ -37,7 +38,7 @@ const VACIO = {
   tipo: 'adulto', documento: '', nombres: '', apellidos: '', telefono: '', correo: '', direccion: '', fecha_nacimiento: '',
   reniecNombre: false, reniecFecha: false, marcaReniec: '',
   ap_nombres: '', ap_apellidos: '', apoderado_documento: '', apoderado_parentesco: '', apoderado_correo: '', apoderado_telefono: '', aviso_ingreso_apoderado: false,
-  membresia_tipo: '', monto_pago: '', metodo_pago: '',
+  membresia_tipo: '', monto_pago: '', metodo_pago: '', partes: partesIniciales(),
   consentimiento: false, medio: 'codigo', correo_terminos: '', codigo_terminos: '', acepta_terminos: false
 };
 
@@ -387,6 +388,7 @@ export default function Inscripcion({ sesion, ir }) {
       membresia_tipo: f.membresia_tipo,
       monto_pago: f.monto_pago,
       metodo_pago: f.metodo_pago,
+      ...(f.metodo_pago === 'Mixto' ? { partes: partesParaEnviar(f.partes) } : {}),
       patrones_faciales: descriptores.current, // array de vectores
       fecha_nacimiento: f.fecha_nacimiento,
       acepta: f.consentimiento,
@@ -404,6 +406,10 @@ export default function Inscripcion({ sesion, ir }) {
     if (!datosRegistro.documento || !datosRegistro.nombre || !datosRegistro.membresia_tipo || !datosRegistro.metodo_pago) {
       Swal.fire('Datos incompletos', 'Llena DNI, Nombre, Tipo de Membresía y Método de Pago', 'warning');
       return;
+    }
+    if (f.metodo_pago === 'Mixto') {
+      const problemaPartes = errorPartes(f.monto_pago, f.partes);
+      if (problemaPartes) { Swal.fire('Revisa el pago en partes', problemaPartes, 'warning'); return; }
     }
 
     const problemaContrato = validarContratoLocal();
@@ -545,8 +551,9 @@ export default function Inscripcion({ sesion, ir }) {
                     <small className="text-muted d-block mt-1">Se llena solo al elegir la membresía</small>
                   </div>
                   <Selector etiqueta="Método de Pago" valor={f.metodo_pago} alCambiar={poner('metodo_pago')} required id="metodo_pago" clase="col-md-6 mb-3"
-                    opciones={[{ valor: '', texto: 'Seleccione...' }, { valor: 'Efectivo', texto: 'Efectivo' }, { valor: 'Yape', texto: 'Yape' }, { valor: 'Plin', texto: 'Plin' }, { valor: 'Tarjeta', texto: 'Tarjeta (POS)' }]} />
+                    opciones={[{ valor: '', texto: 'Seleccione...' }, { valor: 'Efectivo', texto: 'Efectivo' }, { valor: 'Yape', texto: 'Yape' }, { valor: 'Plin', texto: 'Plin' }, { valor: 'Tarjeta', texto: 'Tarjeta (POS)' }, { valor: 'Mixto', texto: 'En partes (2 o más métodos)' }]} />
                 </div>
+                {f.metodo_pago === 'Mixto' ? <PartesPago idBase="insc_parte" total={Number(f.monto_pago || 0)} partes={f.partes} alCambiar={poner('partes')} /> : null}
 
                 {/* Biometría Opcional */}
                 <div className="mt-4">

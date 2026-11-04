@@ -19,6 +19,7 @@ import './Productos.css';
 import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 import { rangoFecha } from '../nucleo/fechas';
+import { PartesPago, partesIniciales, errorPartes, partesParaEnviar } from '../componentes/PagoEnPartes.jsx';
 
 // Estilos de la tienda (los tenía la página antigua dentro del propio HTML)
 const ESTILOS = `
@@ -89,6 +90,7 @@ export default function Productos({ sesion, ir }) {
   const [carritoAbierto, setCarritoAbierto] = useState(false);
   const [clienteId, setClienteId] = useState('');
   const [metodo, setMetodo] = useState('Yape');
+  const [partes, setPartes] = useState(partesIniciales);
   const [pagando, setPagando] = useState(false);
   const archivoFotos = useRef(null);
 
@@ -206,10 +208,13 @@ export default function Productos({ sesion, ir }) {
 
   async function pagar() {
     if (!clienteId) return toast('Selecciona el cliente de la venta', 'warning');
+    const enPartes = metodo === 'Mixto';
+    if (enPartes) { const error = errorPartes(total, partes); if (error) return toast(error, 'warning'); }
     setPagando(true);
     try {
-      await api('/api/ventas', { metodo: 'POST', cuerpo: { cliente_id: clienteId, carrito: carrito.map(x => ({ id: x.id, cantidad: x.cantidad })), metodo_pago: metodo } });
+      await api('/api/ventas', { metodo: 'POST', cuerpo: { cliente_id: clienteId, carrito: carrito.map(x => ({ id: x.id, cantidad: x.cantidad })), metodo_pago: metodo, ...(enPartes ? { partes: partesParaEnviar(partes) } : {}) } });
       setCarrito([]);
+      setPartes(partesIniciales());
       setCarritoAbierto(false);
       toast('¡Compra realizada con éxito!');
       cargar(); // stock al día
@@ -455,7 +460,8 @@ export default function Productos({ sesion, ir }) {
           </div>
           <BuscadorCliente id="carrito_cliente" etiqueta="Cliente" valor={clienteId} alCambiar={(v) => setClienteId(v)} />
           <Selector etiqueta={<b>Método de Pago</b>} id="carrito_metodo" valor={metodo} alCambiar={setMetodo} clase="mb-3"
-            opciones={[{ valor: 'Yape', texto: 'Yape' }, { valor: 'Plin', texto: 'Plin' }, { valor: 'Tarjeta', texto: 'POS (Tarjeta)' }, { valor: 'Efectivo', texto: 'Efectivo en Recepción' }]} />
+            opciones={[{ valor: 'Yape', texto: 'Yape' }, { valor: 'Plin', texto: 'Plin' }, { valor: 'Tarjeta', texto: 'POS (Tarjeta)' }, { valor: 'Efectivo', texto: 'Efectivo en Recepción' }, { valor: 'Mixto', texto: 'En partes (2 o más métodos)' }]} />
+          {metodo === 'Mixto' ? <PartesPago idBase="carrito_parte" total={total} partes={partes} alCambiar={setPartes} /> : null}
         </Modal.Body>
         <Modal.Footer>
           <button type="button" className="btn btn-secondary" onClick={() => setCarritoAbierto(false)}>Seguir Viendo</button>

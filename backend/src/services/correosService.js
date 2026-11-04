@@ -12,7 +12,7 @@ const enSegundoPlano = (nombre, fn) => setImmediate(() => fn().catch(e => consol
 function renovacion(pagoId) {
   enSegundoPlano('renovación', async () => {
     const [[p]] = await pool.query(
-      `SELECT p.comprobante, p.monto, p.metodo_pago, p.canal, c.nombre, c.correo, cm.tipo,
+      `SELECT p.comprobante, p.monto, COALESCE((SELECT GROUP_CONCAT(CONCAT(pp.metodo_pago, ' S/ ', FORMAT(pp.monto, 2)) ORDER BY pp.id SEPARATOR ' + ') FROM pagos_partes pp WHERE pp.pago_id = p.id), p.metodo_pago) AS metodo_pago, p.canal, c.nombre, c.correo, cm.tipo,
               DATE_FORMAT(cm.fecha_inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(cm.fecha_vencimiento, '%Y-%m-%d') AS vence,
               (SELECT referencia FROM transacciones_pasarela t WHERE t.pago_id = p.id ORDER BY t.id DESC LIMIT 1) AS referencia
        FROM pagos p JOIN clientes c ON c.id = p.cliente_id LEFT JOIN clientes_membresias cm ON cm.id = p.membresia_id WHERE p.id = ?`, [pagoId]);

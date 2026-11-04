@@ -7,6 +7,7 @@ const { validarPatrones } = require('./facial/patrones');
 
 const { METODOS_PAGO, fechaLocal, sumarDias, precioVigente } = require('../utils/constantes');
 const { AppError } = require('../utils/errores');
+const pagoPartes = require('../utils/pagoPartes');
 const consentimiento = require('./consentimientoService');
 const { datosClienta } = require('../utils/validar');
 const legal = require('./legalService');
@@ -29,7 +30,8 @@ class InscripcionService {
       if (oficial.fecha_nacimiento) data.fecha_nacimiento = oficial.fecha_nacimiento;
     }
     const nombreVerificado = !!oficial;
-    if (!METODOS_PAGO.includes(data.metodo_pago)) throw new AppError('Selecciona un método de pago válido.');
+    if (!METODOS_PAGO.includes(data.metodo_pago) && data.metodo_pago !== 'Mixto') throw new AppError('Selecciona un método de pago válido.');
+    if (data.metodo_pago === 'Mixto' && canal !== 'Presencial') throw new AppError('El pago en partes es solo para cobros en recepción.');
 
     // Patrones faciales: validar ANTES de abrir la transacción (incluye "rostro ya registrado a otra clienta")
     let modeloFacial = null;
@@ -122,6 +124,8 @@ class InscripcionService {
       if (!plan) throw new AppError('La membresía seleccionada no existe o está inactivo.');
       const dias = plan.duracion_dias;
       data.monto_pago = precioVigente(plan); // con la oferta vigente, si la hay
+      // Pago en partes: las partes deben sumar justo el precio
+      const cobro = pagoPartes.metodoYPartes(data.metodo_pago, data.partes, data.monto_pago, { canal });
 
       // Misma regla que la renovación (renovacionService): vencimiento = inicio + duración.
       // Clienta reinscrita (estaba eliminada) con una membresía aún vigente: la nueva empieza cuando
@@ -157,6 +161,7 @@ class InscripcionService {
       }, { transaction: t });
       
       await nuevoPago.update({ comprobante: 'NV-' + String(nuevoPago.id).padStart(6, '0') }, { transaction: t });
+      await pagoPartes.guardarPartes((sql, params) => sequelize.query(sql, { replacements: params, transaction: t }), nuevoPago.id, cobro.partes);
 
       
       if (consentido) {

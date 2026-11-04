@@ -10,6 +10,8 @@ const MEDIO = {
   Online: { clase: 'online', icono: 'fa-globe', ayuda: 'Pagado en la página web' }
 };
 export const MEDIOS = Object.keys(MEDIO);
+// Un pago en partes ("Yape S/ 50 + Efectivo S/ 50"): en los totales cada parte va en su medio; en la lista sale así
+MEDIO['En partes'] = { clase: 'otro', icono: 'fa-layer-group', ayuda: 'Pagado con dos o más métodos en recepción' };
 
 export function EtiquetaMedio({ medio }) {
   const m = MEDIO[medio] || { clase: 'otro', icono: 'fa-wallet', ayuda: '' };

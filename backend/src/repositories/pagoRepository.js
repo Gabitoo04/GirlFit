@@ -1,5 +1,8 @@
 const { Op } = require("sequelize");
-const { Pago, Cliente } = require("../models");
+const { sequelize, Pago, Cliente } = require("../models");
+const { detalleMetodo } = require('../utils/pagoPartes');
+// Pago en partes: "Yape S/ 50.00 + Efectivo S/ 50.00" (null si es de un solo método)
+const CON_DETALLE = { include: [[sequelize.literal(detalleMetodo('`Pago`')), 'metodo_detalle']] };
 
 class PagoRepository {
   aPlano(p) {
@@ -12,6 +15,7 @@ class PagoRepository {
 
   async findAll() {
     const pagos = await Pago.findAll({
+      attributes: CON_DETALLE,
       include: [{ model: Cliente, attributes: ['id', 'nombre', 'correo', 'documento'] }],
       order: [['fecha_pago', 'DESC']]
     });
@@ -26,7 +30,7 @@ class PagoRepository {
       { metodo_pago: { [Op.like]: like } }, { estado: { [Op.like]: like } }
     ] } : {};
     const { rows, count } = await Pago.findAndCountAll({
-      where, include: [{ model: Cliente, attributes: ['id', 'nombre', 'correo', 'documento'] }],
+      attributes: CON_DETALLE, where, include: [{ model: Cliente, attributes: ['id', 'nombre', 'correo', 'documento'] }],
       order: [['fecha_pago', 'DESC'], ['id', 'DESC']], limit: porPagina, offset, subQuery: false, distinct: true
     });
     return { filas: rows.map(p => this.aPlano(p)), total: count };

@@ -17,8 +17,8 @@ class VentaController {
 
   async procesar(req, res, next) {
     try {
-      const { cliente_id, carrito, metodo_pago, comprobante } = req.body;
-      const r = await ventaService.procesarVenta(cliente_id, carrito, metodo_pago, comprobante, req.session.userId);
+      const { cliente_id, carrito, metodo_pago, comprobante, partes } = req.body;
+      const r = await ventaService.procesarVenta(cliente_id, carrito, metodo_pago, comprobante, req.session.userId, { partes });
       await bitacoraService.desdeReq(req, 'VENTA_TIENDA',
         `Venta #${r.ventaId} a la clienta #${cliente_id}: S/ ${r.montoTotal.toFixed(2)} en ${metodo_pago} (${r.items.length} producto(s))`,
         { modulo: 'productos', entidad: 'ventas', entidad_id: r.ventaId, detalle: { pago_id: r.pagoId, items: r.items, total: r.montoTotal } });

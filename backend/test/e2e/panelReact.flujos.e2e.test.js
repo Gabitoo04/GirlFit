@@ -502,6 +502,40 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     } finally { await page.cerrar(); }
   });
 
+  it('Pagos: cobro en partes (Yape + efectivo) sin redondear: avisa si no cuadra y la lista muestra las partes', async () => {
+    const page = await nav.pagina(e);
+    const clienta = await e.ctx.crearClienta();
+    const concepto = `Partes flujo ${sufijo()}`;
+    try {
+      await entrar(page);
+      await ir(page, 'pagos', '#tabla-pagos');
+      await clicTexto(page, '.panel-modulo button', 'Registrar Pago');
+      await page.waitForSelector('#pago_usuario');
+      await page.type('#pago_usuario_buscar', clienta.dni);
+      await page.waitForFunction((v) => document.querySelector('#pago_usuario').value === v, { timeout: 10000 }, String(clienta.id));
+      await page.type('#pago_concepto', concepto);
+      await escribir(page, '#pago_monto', '490.70');
+      await page.select('#pago_metodo', 'Mixto');
+      await page.waitForSelector('#pago_parte_monto_0');
+      await escribir(page, '#pago_parte_monto_0', '250');
+      await escribir(page, '#pago_parte_monto_1', '200');
+      assert.match(await page.$eval('#pago_partes_estado', x => x.textContent), /Faltan S\/ 40\.70/);
+      await page.click('#formPago button[type=submit]');
+      await nav.esperar(400);
+      assert.ok(await page.$('#modalPago'), 'no se guarda si las partes no suman el total');
+      await escribir(page, '#pago_parte_monto_1', '240.70');
+      assert.match(await page.$eval('#pago_partes_estado', x => x.textContent), /Completo/);
+      await page.click('#formPago button[type=submit]');
+      await page.waitForSelector('#modalPago', { hidden: true });
+      await page.type('#buscador-pagos', concepto);
+      await hayTexto(page, '#tabla-pagos tr', concepto);
+      const fila = await page.evaluate((c) => [...document.querySelectorAll('#tabla-pagos tr')].find(t => t.textContent.includes(c)).innerText.replace(/\s+/g, ' '), concepto);
+      assert.match(fila, /S\/\. 490\.70/, 'el monto tal cual, sin redondear');
+      assert.match(fila, /Yape S\/ 250\.00 \+ Efectivo S\/ 240\.70/);
+      assert.deepEqual(page.erroresJS, []);
+    } finally { await page.cerrar(); }
+  });
+
   it('Membresías: editar el precio, congelar y terminar el congelamiento', async () => {
     const page = await nav.pagina(e);
     const clienta = await e.ctx.crearClienta({ conMembresia: true, dias: 30 });

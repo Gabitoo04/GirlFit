@@ -18,11 +18,8 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './Pagos.css';
 import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
+import { METODOS_CON_PARTES, PartesPago, partesIniciales, errorPartes, partesParaEnviar } from '../componentes/PagoEnPartes.jsx';
 
-const METODOS = [
-  { valor: 'Efectivo', texto: 'Efectivo' }, { valor: 'Yape', texto: 'Yape' }, { valor: 'Plin', texto: 'Plin' },
-  { valor: 'Tarjeta', texto: 'Tarjeta (POS)' }, { valor: 'Transferencia', texto: 'Transferencia' }
-];
 // Atajos de concepto: llenan el campo, que se puede seguir escribiendo
 const ATAJOS_CONCEPTO = [
   { texto: 'Membresía', valor: 'Membresía' }, { texto: 'Producto', valor: 'Producto' },
@@ -99,7 +96,7 @@ function imprimirComprobante(p) {
     fila('Fecha y Hora:', new Date(p.fecha_pago).toLocaleString('es-PE')),
     fila('Cliente:', nombreDe(p)),
     fila('Concepto:', p.concepto),
-    fila('Método:', p.metodo_pago),
+    fila('Método:', p.metodo_detalle || p.metodo_pago),
     fila('Estado:', estado),
     total, pie
   );
@@ -134,18 +131,20 @@ export default function Pagos({ sesion, ir, ruta }) {
   const abrirCrear = () => setPago({ ...PAGO_VACIO });
   const abrirEditar = (p) => setPago({
     id: p.id, cliente_id: String(p.cliente_id ?? ''), concepto: p.concepto || '', monto: String(p.monto ?? ''),
-    metodo: p.metodo_pago, estado: p.estado, comprobante: p.comprobante || '', bloqueado: p.estado === 'Pagado',
+    metodo: p.metodo_pago, metodo_detalle: p.metodo_detalle, estado: p.estado, comprobante: p.comprobante || '', bloqueado: p.estado === 'Pagado',
     inicial: { id: p.cliente_id, nombre: nombreDe(p), documento: (p.Cliente && p.Cliente.documento) || p.cliente_documento || '' }
   });
   // Atajo de concepto: llena el campo (se puede seguir escribiendo)
   const ponerAtajo = (valor) => setPago(p => ({ ...p, concepto: valor }));
-  const ponerP = (campo) => (valor) => setPago(p => ({ ...p, [campo]: valor }));
+  const ponerP = (campo) => (valor) => setPago(p => ({ ...p, [campo]: valor, ...(campo === 'metodo' && valor === 'Mixto' && !p.partes ? { partes: partesIniciales() } : {}) }));
 
   async function guardarPago(ev) {
     ev.preventDefault();
     const { id, cliente_id, concepto, monto, metodo, estado, comprobante } = pago;
+    const enPartes = !id && metodo === 'Mixto';
+    if (enPartes) { const error = errorPartes(monto, pago.partes); if (error) return toast(error, 'warning'); }
     try {
-      await api(id ? `/api/pagos/${id}` : '/api/pagos', { metodo: id ? 'PUT' : 'POST', cuerpo: { cliente_id, concepto, monto, metodo_pago: metodo, estado, comprobante } });
+      await api(id ? `/api/pagos/${id}` : '/api/pagos', { metodo: id ? 'PUT' : 'POST', cuerpo: { cliente_id, concepto, monto, metodo_pago: metodo, estado, comprobante, ...(enPartes ? { partes: partesParaEnviar(pago.partes) } : {}) } });
       setPago(null);
       lista.recargar();
       toast(id ? 'Pago actualizado correctamente' : 'Pago registrado correctamente', 'success');
@@ -208,7 +207,12 @@ export default function Pagos({ sesion, ir, ruta }) {
     ev.preventDefault();
     setProcesando(true);
     try {
-      const d = await api('/api/membresias/renovar', { metodo: 'POST', cuerpo: { cliente_id: clienteSel, plan_id: planSel, metodo_pago: renovar.metodo } });
+      const enPartes = renovar.metodo === 'Mixto';
+      if (enPartes) {
+        const error = errorPartes(resumen && resumen.d ? resumen.d.plan.precio : 0, renovar.partes);
+        if (error) { setProcesando(false); return toast(error, 'warning'); }
+      }
+      const d = await api('/api/membresias/renovar', { metodo: 'POST', cuerpo: { cliente_id: clienteSel, plan_id: planSel, metodo_pago: renovar.metodo, ...(enPartes ? { partes: partesParaEnviar(renovar.partes) } : {}) } });
       setRenovar(null);
       const nueva = await lista.recargar(); // el pago nuevo ya está en la lista para poder imprimirlo
       const r = await Swal.fire({
@@ -295,7 +299,7 @@ export default function Pagos({ sesion, ir, ruta }) {
                         </td>
                         <td className="monto" style={anulado ? { textDecoration: 'line-through' } : undefined}>S/. {Number(p.monto).toFixed(2)}</td>
                         <td className="d-none d-md-table-cell text-muted">
-                          {p.metodo_pago}{p.canal === 'En línea' ? <span title="Cobrado por la pasarela"> · En línea</span> : null}
+                          {p.metodo_detalle || p.metodo_pago}{p.canal === 'En línea' ? <span title="Cobrado por la pasarela"> · En línea</span> : null}
                         </td>
                         <td>
                           <Estado tipo={tipoEstado}>{anulado ? 'Anulado' : p.estado}</Estado>
@@ -339,7 +343,9 @@ export default function Pagos({ sesion, ir, ruta }) {
                 </select>
               </div>
               <div className="mb-3">
-                <Selector id="renovar_metodo" etiqueta="Método de pago" valor={renovar.metodo} alCambiar={ponerR('metodo')} opciones={METODOS} required clase="" />
+                <Selector id="renovar_metodo" etiqueta="Método de pago" valor={renovar.metodo} alCambiar={(v) => setRenovar(r => ({ ...r, metodo: v, partes: v === 'Mixto' ? (r.partes || partesIniciales()) : r.partes }))} opciones={METODOS_CON_PARTES} required clase="" />
+                {renovar.metodo === 'Mixto' && resumen && resumen.d
+                  ? <div className="mt-2"><PartesPago idBase="renovar_parte" total={Number(resumen.d.plan.precio)} partes={renovar.partes || partesIniciales()} alCambiar={(v) => ponerR('partes')(v)} /></div> : null}
                 <small className="text-muted">Cobro presencial en recepción: el pago queda registrado como pagado.</small>
               </div>
               <div id="renovar_resumen" className={`alert alert-light border mb-0${resumen ? '' : ' d-none'}`}>
@@ -386,8 +392,11 @@ export default function Pagos({ sesion, ir, ruta }) {
               </div>
               <div className="row">
                 <div className="col-md-6"><CampoNumero id="pago_monto" etiqueta="Monto (S/.) *" valor={pago.monto} alCambiar={ponerP('monto')} decimales={2} min={0} obligatorio disabled={pago.bloqueado} clase="mb-3" /></div>
-                <div className="col-md-6"><Selector id="pago_metodo" etiqueta="Método de pago *" valor={pago.metodo} alCambiar={ponerP('metodo')} opciones={METODOS} required disabled={pago.bloqueado} clase="mb-3" /></div>
+                <div className="col-md-6"><Selector id="pago_metodo" etiqueta="Método de pago *" valor={pago.metodo} alCambiar={ponerP('metodo')} opciones={METODOS_CON_PARTES} required disabled={pago.bloqueado} clase="mb-3" /></div>
               </div>
+              {pago.metodo === 'Mixto' && !pago.id
+                ? <PartesPago idBase="pago_parte" total={Number(pago.monto || 0)} partes={pago.partes || partesIniciales()} alCambiar={ponerP('partes')} /> : null}
+              {pago.metodo === 'Mixto' && pago.id && pago.metodo_detalle ? <p className="small text-muted">Pagado en partes: {pago.metodo_detalle}</p> : null}
               <details className="mb-2">
                 <summary className="small fw-semibold text-muted mb-2">Más opciones</summary>
                 <Selector id="pago_estado" etiqueta="Estado del pago (por defecto: Pagado)" valor={pago.estado} alCambiar={ponerP('estado')} opciones={['Pagado', 'Pendiente']} required disabled={pago.bloqueado} clase="mb-2" />

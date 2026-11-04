@@ -10,11 +10,13 @@ class VentaService {
   }
 
   // canal 'En línea' = ya cobrado por la pasarela (pagoOnlineService)
-  async procesarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null, { canal = 'Presencial', entrega = 'Inmediata' } = {}) {
+  // partes: pago en partes en recepción (metodo_pago = 'Mixto'), ver utils/pagoPartes.js
+  async procesarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null, { canal = 'Presencial', entrega = 'Inmediata', partes = null } = {}) {
     this.validarCarrito(cliente_id, carrito);
-    if (!METODOS_PAGO.includes(metodo_pago)) throw new AppError('Método de pago inválido.');
+    if (!METODOS_PAGO.includes(metodo_pago) && metodo_pago !== 'Mixto') throw new AppError('Método de pago inválido.');
+    if (metodo_pago === 'Mixto' && canal !== 'Presencial') throw new AppError('El pago en partes es solo para cobros en recepción.');
 
-    return await ventaRepository.ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId, canal, entrega);
+    return await ventaRepository.ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId, canal, entrega, partes);
   }
 
   pedidosWeb() { return ventaRepository.pedidosWeb(); }

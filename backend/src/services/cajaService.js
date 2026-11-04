@@ -9,12 +9,14 @@
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
 const { fechaLocal, FECHA } = require('../utils/constantes');
+// Pago en partes: cada parte cuenta en su método (solo la parte en efectivo entra al efectivo esperado)
+const { PAGOS_POR_METODO, detalleMetodo } = require('../utils/pagoPartes');
 
 const redondear = (n) => Math.round(Number(n || 0) * 100) / 100;
 
 // Medio de un pago (para la caja y Auditoría)
 const MEDIOS = ['Efectivo', 'POS', 'Yape/Plin', 'Online'];
-const MEDIO_SQL = `CASE WHEN p.canal = 'En línea' THEN 'Online' WHEN p.metodo_pago = 'Efectivo' THEN 'Efectivo'
+const MEDIO_SQL = `CASE WHEN p.canal = 'En línea' THEN 'Online' WHEN p.metodo_pago = 'Mixto' THEN 'En partes' WHEN p.metodo_pago = 'Efectivo' THEN 'Efectivo'
   WHEN p.metodo_pago = 'Tarjeta' THEN 'POS' ELSE 'Yape/Plin' END`;
 const CATEGORIAS_EGRESO = ['Compra', 'Pago a proveedor', 'Retiro del dueño', 'Devolución a clienta', 'Otro'];
 
@@ -29,21 +31,23 @@ async function calcular(fecha) {
   fecha = validarFecha(fecha);
   const rangoDia = "p.fecha_pago >= ? AND p.fecha_pago < (? + INTERVAL 1 DAY)";
   const [porMetodo] = await pool.query(
-    `SELECT p.metodo_pago AS metodo, COUNT(*) cantidad, SUM(p.monto) total FROM pagos p
+    `SELECT p.metodo_pago AS metodo, COUNT(*) cantidad, SUM(p.monto) total FROM ${PAGOS_POR_METODO} p
       WHERE ${rangoDia} AND p.estado = 'Pagado' GROUP BY p.metodo_pago ORDER BY p.metodo_pago`, [fecha, fecha]);
+  const [[{ cantidadPagos }]] = await pool.query(
+    `SELECT COUNT(*) cantidadPagos FROM pagos p WHERE ${rangoDia} AND p.estado = 'Pagado'`, [fecha, fecha]);
   const [porUsuario] = await pool.query(
-    `SELECT COALESCE(u.nombre, 'Sin registro') AS usuario, COUNT(*) cantidad, SUM(p.monto) total,
+    `SELECT COALESCE(u.nombre, 'Sin registro') AS usuario, COUNT(DISTINCT p.id) cantidad, SUM(p.monto) total,
             SUM(IF(p.metodo_pago = 'Efectivo', p.monto, 0)) efectivo
-       FROM pagos p LEFT JOIN usuarios u ON u.id = p.registrado_por
+       FROM ${PAGOS_POR_METODO} p LEFT JOIN usuarios u ON u.id = p.registrado_por
       WHERE ${rangoDia} AND p.estado = 'Pagado' GROUP BY u.id, u.nombre ORDER BY total DESC`, [fecha, fecha]);
   const [anulados] = await pool.query(
-    `SELECT p.id, p.comprobante, p.monto, p.metodo_pago, p.anulado_motivo, u.nombre AS anulado_por
+    `SELECT p.id, p.comprobante, p.monto, p.metodo_pago, ${detalleMetodo()} AS metodo_detalle, p.anulado_motivo, u.nombre AS anulado_por
        FROM pagos p LEFT JOIN usuarios u ON u.id = p.anulado_por
       WHERE ${rangoDia} AND p.estado = 'Cancelado' ORDER BY p.id`, [fecha, fecha]);
   const [pendientes] = await pool.query(
     `SELECT COUNT(*) cantidad, COALESCE(SUM(p.monto), 0) total FROM pagos p WHERE ${rangoDia} AND p.estado = 'Pendiente'`, [fecha, fecha]);
   const [medios] = await pool.query(
-    `SELECT ${MEDIO_SQL} AS medio, COUNT(*) cantidad, SUM(p.monto) total FROM pagos p
+    `SELECT ${MEDIO_SQL} AS medio, COUNT(*) cantidad, SUM(p.monto) total FROM ${PAGOS_POR_METODO} p
       WHERE ${rangoDia} AND p.estado = 'Pagado' GROUP BY medio`, [fecha, fecha]);
   const [egresos] = await pool.query(
     `SELECT e.id, e.monto, e.categoria, e.motivo, e.estado, e.creado_en, e.anulado_en, e.anulado_motivo,
@@ -64,7 +68,7 @@ async function calcular(fecha) {
     egresos: egresos.map(e => ({ ...e, monto: redondear(e.monto) })),
     porMedio,
     totalCobrado,
-    cantidadPagos: porMetodo.reduce((s, m) => s + Number(m.cantidad), 0),
+    cantidadPagos: Number(cantidadPagos), // un pago en partes cuenta una vez (en porMetodo, una vez por método)
     porMetodo: porMetodo.map(m => ({ metodo: m.metodo, cantidad: Number(m.cantidad), total: redondear(m.total) })),
     porUsuario: porUsuario.map(u => ({ usuario: u.usuario, cantidad: Number(u.cantidad), total: redondear(u.total), efectivo: redondear(u.efectivo) })),
     anulados,

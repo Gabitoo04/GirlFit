@@ -37,11 +37,14 @@ class RenovacionService {
   }
 
   // canal 'En línea' = ya cobrado por la pasarela (pagoOnlineService)
-  async renovar({ cliente_id, plan_id, metodo_pago }, usuarioId, { canal = 'Presencial' } = {}) {
-    if (!METODOS_PAGO.includes(metodo_pago)) throw new AppError('Selecciona un método de pago válido.');
+  async renovar({ cliente_id, plan_id, metodo_pago, partes }, usuarioId, { canal = 'Presencial' } = {}) {
+    if (!METODOS_PAGO.includes(metodo_pago) && metodo_pago !== 'Mixto') throw new AppError('Selecciona un método de pago válido.');
+    const pagoPartes = require('../utils/pagoPartes');
 
     return await sequelize.transaction(async (t) => {
       const { cliente, plan, inicio, vencimiento, membresiaActual, precio } = await this.calcular(cliente_id, plan_id, t);
+      // Pago en partes (solo en recepción): las partes deben sumar justo el precio
+      const cobro = pagoPartes.metodoYPartes(metodo_pago, partes, precio, { canal });
 
       const membresia = await ClienteMembresia.create({
         cliente_id: cliente.id,
@@ -65,6 +68,7 @@ class RenovacionService {
         registrado_por: usuarioId
       }, { transaction: t });
       await pago.update({ comprobante: 'NV-' + String(pago.id).padStart(6, '0') }, { transaction: t });
+      await pagoPartes.guardarPartes((sql, params) => sequelize.query(sql, { replacements: params, transaction: t }), pago.id, cobro.partes);
 
       return { cliente, plan, membresia, pago, inicio, vencimiento, usuarioId, precio };
     });

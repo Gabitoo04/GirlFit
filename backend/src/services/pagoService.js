@@ -25,16 +25,26 @@ class PagoService {
 
   async create(data, usuarioId = null) {
     const datos = soloCampos(data, ['cliente_id', 'concepto', 'monto', 'metodo_pago', 'estado', 'comprobante']);
+    const enPartes = datos.metodo_pago === 'Mixto';
     if (!datos.cliente_id) throw new AppError('Selecciona la clienta del pago.');
     datos.cliente_id = validar.entero(datos.cliente_id, { campo: 'La clienta', min: 1 });
     datos.concepto = validar.textoLibre(datos.concepto, { campo: 'El concepto', obligatorio: true, max: 200 });
-    if (!METODOS_PAGO.includes(datos.metodo_pago)) throw new AppError('Método de pago inválido.');
+    if (!METODOS_PAGO.includes(datos.metodo_pago) && !enPartes) throw new AppError('Método de pago inválido.');
     datos.estado = datos.estado || 'Pagado';
     if (!ESTADOS_EDITABLES.includes(datos.estado)) throw new AppError('Estado inválido para un pago nuevo.');
     datos.monto = validarMonto(datos.monto);
     datos.concepto = String(datos.concepto).trim();
     datos.registrado_por = usuarioId;
-    return await PagoRepository.create(datos);
+    if (!enPartes) return await PagoRepository.create(datos);
+    // Pago en partes (recepción): el pago y sus partes se guardan juntos
+    const pagoPartes = require('../utils/pagoPartes');
+    const partes = pagoPartes.validarPartes(data.partes, datos.monto);
+    return await sequelize.transaction(async (t) => {
+      const pago = await Pago.create(datos, { transaction: t });
+      if (!pago.comprobante) await pago.update({ comprobante: 'NV-' + String(pago.id).padStart(6, '0') }, { transaction: t });
+      await pagoPartes.guardarPartes((sql, params) => sequelize.query(sql, { replacements: params, transaction: t }), pago.id, partes);
+      return pago;
+    });
   }
 
   // Devuelve { antes, pago } para que el controlador registre qué cambió
@@ -63,7 +73,12 @@ class PagoService {
 
     // Pendiente: editable, y puede pasar a Pagado
     const datos = soloCampos(data, ['concepto', 'monto', 'metodo_pago', 'estado', 'comprobante']);
+    if (datos.metodo_pago === pago.metodo_pago) delete datos.metodo_pago; // sin cambio
     if (datos.monto !== undefined) datos.monto = validarMonto(datos.monto);
+    // Uno en partes ya tiene sus montos por método: para cambiarlos se anula y se registra otro
+    if (pago.metodo_pago === 'Mixto' && ((datos.monto !== undefined && Number(datos.monto) !== Number(pago.monto)) || datos.metodo_pago !== undefined)) {
+      throw new AppError('Este pago es en partes: para cambiar el monto o el método, anúlalo y registra uno nuevo.');
+    }
     if (datos.metodo_pago !== undefined && !METODOS_PAGO.includes(datos.metodo_pago)) throw new AppError('Método de pago inválido.');
     if (datos.estado !== undefined && !ESTADOS_EDITABLES.includes(datos.estado)) throw new AppError('Para cancelar un pago usa "Anular".');
     await pago.update(datos);

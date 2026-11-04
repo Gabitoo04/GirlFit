@@ -7,7 +7,7 @@ const Pago = sequelize.define('Pago', {
   membresia_id: { type: DataTypes.INTEGER },
   concepto: { type: DataTypes.STRING(200), allowNull: false },
   monto: { type: DataTypes.DECIMAL(10, 2), defaultValue: 0.00 },
-  metodo_pago: { type: DataTypes.ENUM('Efectivo', 'Yape', 'Plin', 'Transferencia', 'Tarjeta'), defaultValue: 'Efectivo' },
+  metodo_pago: { type: DataTypes.ENUM('Efectivo', 'Yape', 'Plin', 'Transferencia', 'Tarjeta', 'Mixto'), defaultValue: 'Efectivo' }, // Mixto: en partes (pagos_partes)
   canal: { type: DataTypes.ENUM('Presencial', 'En línea'), defaultValue: 'Presencial' }, // En línea = cobrado por la pasarela
   estado: { type: DataTypes.ENUM('Pagado', 'Pendiente', 'Cancelado'), defaultValue: 'Pagado' },
   comprobante: { type: DataTypes.STRING(100) },
