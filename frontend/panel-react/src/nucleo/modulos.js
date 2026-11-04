@@ -1,5 +1,5 @@
-// Menú del panel (el mismo orden y los mismos íconos que tenía frontend/panel/js/menu.js) y registro de los
-// módulos ya pasados a React. Un módulo que no está en REACT se muestra con su página antigua dentro de un marco.
+// Menú del panel (grupos, íconos y textos) y registro de los módulos en React (cada uno se carga solo al abrirlo).
+// Si se agrega un módulo, también va en backend/src/config/pantallasPanel.js (una prueba lo revisa).
 import { lazy } from 'react';
 
 export const GRUPOS = [
@@ -24,7 +24,7 @@ export const GRUPOS = [
 export const MODULOS = Object.fromEntries(GRUPOS.flatMap(([grupo, , todos]) =>
   todos.map(([ruta, icono, texto]) => [ruta, { icono, texto, grupo }])));
 
-// Módulos ya pasados a React (se cargan solo al abrirlos). Ejemplo: clientes: lazy(() => import('../modulos/Clientes.jsx'))
+// Módulos del panel (se cargan solo al abrirlos)
 export const REACT = {
   sedes: lazy(() => import('../modulos/Sedes.jsx')),
   asistencia_live: lazy(() => import('../modulos/AsistenciaFacial.jsx')),
@@ -51,8 +51,6 @@ export const REACT = {
   inscripcion: lazy(() => import('../modulos/Inscripcion.jsx'))
 };
 
-// Módulos antiguos que no se dejan abiertos en segundo plano al salir de ellos (la cámara se apaga)
-export const SIN_MEMORIA = new Set(['asistencia_live']);
 
 // "/clientes", "clientes.html", "/views/clientes?x=1" o una URL completa -> "clientes" (o null si no es un módulo)
 export function pantallaDe(ruta) {

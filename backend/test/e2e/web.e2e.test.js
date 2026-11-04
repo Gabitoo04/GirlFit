@@ -129,13 +129,15 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
 
     const staff = await nav.pagina(e);
     await nav.login(staff, e.base);
-    await staff.goto(e.base + '/historial_ventas', { waitUntil: 'networkidle2' }); await nav.esperar(800);
+    await staff.goto(e.base + '/historial_ventas', { waitUntil: 'domcontentloaded' });
+    await staff.waitForFunction((nv) => [...document.querySelectorAll('#tabla-pedidos-web tr')].some(r => r.innerText.includes(nv)), { timeout: 15000 }, nv);
     const fila = await staff.$$eval('#tabla-pedidos-web tr', (t, nv) => (t.find(r => r.innerText.includes(nv)) || {}).innerText || '', nv);
     assert.match(fila, /Por recoger/);
-    // Clic real en "Entregar" (botón con data-on-click, sin onclick: lo permite la política CSP)
-    const hizoClic = await staff.$$eval('#tabla-pedidos-web tr', (t, nv) => { const r = t.find(x => x.innerText.includes(nv)); const b = r && r.querySelector('button[data-on-click="entregarPedido"]'); if (b) b.click(); return !!b; }, nv);
+    // Clic real en "Entregar" de la fila del pedido (panel React)
+    const hizoClic = await staff.$$eval('#tabla-pedidos-web tr', (t, nv) => { const r = t.find(x => x.innerText.includes(nv)); const b = r && [...r.querySelectorAll('button')].find(x => x.textContent.includes('Entregar')); if (b) b.click(); return !!b; }, nv);
     assert.ok(hizoClic, 'botón Entregar en la fila del pedido');
-    await staff.waitForSelector('.swal2-confirm'); await staff.click('.swal2-confirm'); await nav.esperar(1200);
+    await staff.waitForSelector('.swal2-confirm'); await staff.click('.swal2-confirm');
+    await staff.waitForFunction((nv) => [...document.querySelectorAll('#tabla-pedidos-web tr')].some(r => r.innerText.includes(nv) && /Entregado/.test(r.innerText)), { timeout: 10000 }, nv);
     const despues = await staff.$$eval('#tabla-pedidos-web tr', (t, nv) => (t.find(r => r.innerText.includes(nv)) || {}).innerText || '', nv);
     assert.match(despues, /Entregado/);
     assert.deepEqual(staff.erroresJS, []);

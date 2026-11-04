@@ -51,7 +51,7 @@ export function useNavegacion(sesion) {
     return true;
   }, [permitida]);
 
-  // Los enlaces de los módulos antiguos (dentro del marco) llaman aquí (frontend/panel/js/common.js)
+  // Ir a otro módulo desde fuera de React (las pruebas del navegador lo usan)
   useEffect(() => {
     window.GF_marcoIr = ir;
     return () => { delete window.GF_marcoIr; };

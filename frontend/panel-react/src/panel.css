@@ -1,14 +1,10 @@
-/* Armazón del panel React: el menú usa los estilos de siempre (style-dashboard.css); aquí solo la zona del módulo */
+/* Armazón del panel React: el menú usa los estilos de siempre (estilos/dashboard.css); aquí solo la zona del módulo */
 body.panel-react { height: 100vh; height: 100dvh; overflow: hidden; }
 /* React dibuja dentro de #raiz: que el menú y el módulo queden en fila como en el panel de siempre */
 #raiz { display: contents; }
 .panel-area { position: relative; flex: 1 1 auto; min-width: 0; height: 100vh; height: 100dvh; }
 
-/* Módulo antiguo dentro de un marco: invisible hasta que está dibujado (Contenido.jsx) */
-.panel-marco { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; visibility: hidden; }
-.panel-marco.visible { visibility: visible; }
-
-/* Módulo ya pasado a React */
+/* El módulo abierto */
 .panel-modulo { position: absolute; inset: 0; overflow-y: auto; }
 
 /* Línea rosada arriba mientras carga el módulo nuevo */

@@ -1,5 +1,4 @@
-// Reglas de los campos: las MISMAS que el panel antiguo (frontend/panel/js/common.js -> Validar) y que el
-// servidor (backend/src/utils/validar.js). El servidor vuelve a validar siempre.
+// Reglas de los campos: las MISMAS que el servidor (backend/src/utils/validar.js), que vuelve a validar siempre.
 export const REGLAS = {
   dni: { filtro: /\D/g, max: 8, ok: (v) => /^\d{8}$/.test(v) && !/^(\d)\1{7}$/.test(v), msg: 'El DNI debe tener 8 dígitos y ser real.' },
   celular: { filtro: /\D/g, max: 9, ok: (v) => /^9\d{8}$/.test(v), msg: 'El celular debe tener 9 dígitos y empezar con 9.' },

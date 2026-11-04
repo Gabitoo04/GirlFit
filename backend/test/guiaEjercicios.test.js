@@ -16,7 +16,10 @@ after(() => ctx.cerrar());
 // Nombres de ejercicios que usan las plantillas del armador
 function ejerciciosDePlantillas() {
   const global = {};
-  new Function('window', fs.readFileSync(path.join(FRONT, 'js/data/plantillas.js'), 'utf8') + '\nwindow.P = PLANTILLAS;')(global);
+  // Es un módulo del panel React (termina en "export default"): se lee como script sin esa línea
+  const fuente = fs.readFileSync(path.join(__dirname, '../../frontend/panel-react/src/datos/plantillas.js'), 'utf8')
+    .replace(/export default PLANTILLAS;\s*$/, '');
+  new Function('window', fuente + '\nwindow.P = PLANTILLAS;')(global);
   return [...new Set(global.P.flatMap(p => p.dias.flatMap(d => d.musculos.flatMap(m => m.ejercicios))))];
 }
 

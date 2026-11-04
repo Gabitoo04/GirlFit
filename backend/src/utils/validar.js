@@ -3,7 +3,7 @@
 // =============================================
 // Cada función limpia el valor (espacios de más) y lo devuelve listo para guardar, o lanza AppError
 // con un mensaje claro. Vacío opcional -> null (no choca con los índices UNIQUE).
-// Las mismas reglas están en el navegador (frontend/panel/js/common.js, Validar) para avisar al escribir.
+// Las mismas reglas están en el navegador (frontend/panel-react/src/nucleo/validar.js) para avisar al escribir.
 const { AppError } = require('./errores');
 
 const texto = (v) => (v === undefined || v === null ? '' : String(v)).trim().replace(/\s+/g, ' ');

@@ -103,19 +103,22 @@ require('./middlewares/equiposAutorizados').instalar(app);
 app.set('sessionMiddleware', sessionMiddleware); // El WebSocket de asistencia facial usa la misma sesión
 
 // URL fija (pedido del docente): la barra del navegador muestra siempre /dashboard en el sistema y /web en la
-// página web. Si una pantalla se abre directamente en la pestaña (Sec-Fetch-Dest: document) se envía
-// frontend/compartido/marco.html, que la carga dentro de un marco a pantalla completa y deja la URL fija. Dentro del marco
-// (Sec-Fetch-Dest: iframe) se envía la pantalla de siempre. Login y recuperación quedan fuera (no tienen menú).
-// Navegadores que no envían esa cabecera ven la URL normal. URL_FIJA=false la desactiva (pruebas).
+// página web. El panel del personal es una sola página en React (frontend/panel-react, compilado con
+// "npm run build:panel"): cualquier pantalla del sistema (/clientes, /pagos...) entrega esa página, que abre el
+// módulo pedido y deja la URL en /dashboard. La página web, si se abre directamente en la pestaña
+// (Sec-Fetch-Dest: document), va dentro de frontend/compartido/marco.html para dejar su URL fija en /web.
+// URL_FIJA=false desactiva el marco de la web (pruebas).
 const fs = require('fs');
-const VISTAS = path.join(__dirname, '../../frontend/panel/views');
 const MARCO = path.join(__dirname, '../../frontend/compartido/marco.html');
-const SIN_MARCO = new Set(['login', 'recuperar']);
-// Panel en React (frontend/panel-react, compilado con "npm run build:panel"): menú fijo y módulos sin recargar.
-// Si no está compilado (o PANEL_REACT=false), se usa el marco de siempre.
 const PANEL_REACT = path.join(__dirname, '../../frontend/panel-react/dist');
-const panelReact = () => process.env.PANEL_REACT !== 'false' && fs.existsSync(path.join(PANEL_REACT, 'index.html'));
-const pantallas = new Set(fs.readdirSync(VISTAS).filter(f => f.endsWith('.html')).map(f => f.slice(0, -5)).filter(n => !SIN_MARCO.has(n)));
+const pantallas = new Set(require('./config/pantallasPanel'));
+// Sin compilar, el panel no se puede mostrar: se explica cómo hacerlo en vez de una página en blanco
+function enviarPanel(res, archivo) {
+  const ruta = path.join(PANEL_REACT, archivo);
+  if (!fs.existsSync(ruta)) return res.status(503).type('text').send('El panel no está compilado. En la carpeta del proyecto ejecuta: npm run build:panel');
+  res.set('Cache-Control', 'no-store');
+  return res.sendFile(ruta);
+}
 const { destinoPantalla } = require('./middlewares/authMiddleware');
 app.use(async (req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
@@ -126,17 +129,17 @@ app.use(async (req, res, next) => {
   const esPantalla = pantallas.has(pantalla);
   const esWeb = req.path === '/web' || /^\/paginaweb\/pages\/[\w-]+\.html$/.test(req.path);
   if (!esPantalla && !esWeb) return next();
-  res.vary('Sec-Fetch-Dest'); // misma dirección, distinto contenido: que la caché del navegador no los mezcle
   try {
-    // Validación real (la URL fija es solo lo que se ve): sin sesión o sin permiso, la pantalla no se entrega
     if (esPantalla) {
+      // Validación real (la URL fija es solo lo que se ve): sin sesión o sin permiso, la pantalla no se entrega
       const destino = await destinoPantalla(req, pantalla);
       if (destino) return res.redirect(destino);
-      res.set('Cache-Control', 'no-store'); // una pantalla protegida no se guarda en la caché del navegador
+      return enviarPanel(res, 'index.html'); // una pantalla protegida no se guarda en la caché del navegador
     }
+    res.vary('Sec-Fetch-Dest'); // misma dirección, distinto contenido: que la caché del navegador no los mezcle
     if (process.env.URL_FIJA === 'false' || req.get('sec-fetch-dest') !== 'document') return next();
     res.set('Cache-Control', 'no-store');
-    res.sendFile(esPantalla && panelReact() ? path.join(PANEL_REACT, 'index.html') : MARCO);
+    res.sendFile(MARCO);
   } catch (e) { next(e); }
 });
 app.get('/web', (req, res) => res.redirect('/paginaweb/pages/index.html')); // sin marco (navegadores antiguos)
@@ -144,7 +147,7 @@ app.get('/web', (req, res) => res.redirect('/paginaweb/pages/index.html')); // s
 app.use('/panel-app', express.static(PANEL_REACT, { index: false, immutable: true, maxAge: '365d' }));
 
 // App instalable (PWA): nombre, ícono y colores; el service worker va en la raíz para cubrir todo el sitio
-const APP = path.join(__dirname, '../../frontend/panel/pwa');
+const APP = path.join(__dirname, '../../frontend/panel-react/pwa');
 app.get('/manifest.webmanifest', (req, res) => res.type('application/manifest+json').sendFile(path.join(APP, 'manifest.webmanifest')));
 app.get('/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('application/javascript').sendFile(path.join(APP, 'sw.js')); });
 
@@ -202,17 +205,9 @@ app.get(['/img/logo.png', '/img/logo-web.png'], (req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.sendFile(require('./services/configWebService').archivoLogo(path.basename(req.path)));
 });
-// Ingreso y recuperar contraseña en React (dist/acceso.html); sin compilar o con PANEL_REACT=false, las páginas antiguas
-app.get(['/login', '/login.html', '/recuperar', '/recuperar.html'], (req, res, next) => {
-  const acceso = path.join(PANEL_REACT, 'acceso.html');
-  if (!panelReact() || !fs.existsSync(acceso)) return next();
-  res.set('Cache-Control', 'no-store');
-  res.sendFile(acceso);
-});
-app.use(express.static(VISTAS, { extensions: ['html'] }));
-app.use('/css', express.static(path.join(__dirname, '../../frontend/panel/css')));
-app.use('/js', express.static(path.join(__dirname, '../../frontend/panel/js')));
-app.use('/js', express.static(path.join(__dirname, '../../frontend/compartido/js'))); // los usan el panel y la web
+// Ingreso y recuperar contraseña del personal (panel React: dist/acceso.html)
+app.get(['/login', '/login.html', '/recuperar', '/recuperar.html'], (req, res) => enviarPanel(res, 'acceso.html'));
+app.use('/js', express.static(path.join(__dirname, '../../frontend/compartido/js'))); // scripts de la página web
 app.use('/img', express.static(path.join(__dirname, '../../frontend/compartido/img')));
 app.get('/paginaweb/pages/planes.html', (req, res) => res.redirect(301, '/paginaweb/pages/membresias.html')); // enlace antiguo
 app.use('/paginaweb', express.static(path.join(__dirname, '../../frontend/web'))); // la dirección sigue siendo /paginaweb
