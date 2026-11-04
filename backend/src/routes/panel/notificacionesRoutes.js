@@ -1,6 +1,6 @@
 // Centro de notificaciones (cualquier trabajador con sesión; cada uno ve los avisos de sus módulos)
 const express = require('express');
-const router = express.Router();
+const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const notif = require('../../services/notificacionesService');
 const { json } = require('../../utils/controlador');
 

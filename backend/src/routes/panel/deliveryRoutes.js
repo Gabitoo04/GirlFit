@@ -4,7 +4,7 @@
 //   Postulaciones: las del formulario de la web; aceptar crea el repartidor
 //   Configuración: costo del envío y desde cuánto es gratis. QR del portal del repartidor.
 const express = require('express');
-const router = express.Router();
+const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const repartidores = require('../../services/repartidorService');
 const delivery = require('../../services/deliveryService');
 const bitacora = require('../../services/bitacoraService');

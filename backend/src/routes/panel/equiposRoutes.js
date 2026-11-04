@@ -1,6 +1,6 @@
 // Equipos autorizados para el panel (solo el Administrador): listar, autorizar uno nuevo y revocar
 const express = require('express');
-const router = express.Router();
+const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const equipos = require('../../services/equiposService');
 const bitacora = require('../../services/bitacoraService');
 const { json } = require('../../utils/controlador');

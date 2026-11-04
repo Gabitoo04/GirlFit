@@ -1,6 +1,6 @@
 // Logos y configuración de la web. Lectura pública (la usa la página web); escritura: Configuración o Gestión de Tienda
 const express = require('express');
-const router = express.Router();
+const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const { requireOpcion } = require('../../middlewares/authMiddleware');
 const configWeb = require('../../controllers/panel/configWebController');
 

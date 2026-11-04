@@ -1,6 +1,6 @@
 // Sedes, Entrenadoras, Espacios y Carrusel del inicio (permisos: opciones del mismo nombre en Perfiles)
 const express = require('express');
-const router = express.Router();
+const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const { requireOpcion } = require('../../middlewares/authMiddleware');
 const sitio = require('../../controllers/panel/sitioController');
 

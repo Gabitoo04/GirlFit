@@ -2,7 +2,7 @@
 // ve SOLO sus pedidos (En espera / Listo / En camino / Entregados hoy), marca "Lo recogí" y "Entregado".
 // Su ubicación en vivo va por WebSocket (sockets/delivery.js), no por aquí.
 const express = require('express');
-const router = express.Router();
+const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const repartidores = require('../../services/repartidorService');
 const { manejar, json } = require('../../utils/controlador');
 const { limitarIntentos } = require('../../middlewares/limitarIntentos');

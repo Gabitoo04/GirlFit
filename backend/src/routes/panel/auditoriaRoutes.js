@@ -1,6 +1,6 @@
 // Módulo de Auditoría (permiso: opción "auditoria", se valida al montar el router en app.js)
 const express = require('express');
-const router = express.Router();
+const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const auditoria = require('../../controllers/panel/auditoriaController');
 
 router.get('/actividad', auditoria.actividad);

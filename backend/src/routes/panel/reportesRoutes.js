@@ -1,6 +1,6 @@
 // Reportes (permiso: opción "reportes", se valida al montar el router en app.js)
 const express = require('express');
-const router = express.Router();
+const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const reportes = require('../../controllers/panel/reportesController');
 
 router.get('/ingresos', reportes.ingresos);

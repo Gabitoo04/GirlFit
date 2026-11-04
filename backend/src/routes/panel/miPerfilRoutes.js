@@ -1,6 +1,6 @@
 // Mi perfil (cualquier trabajador con sesión): foto, datos de contacto, contraseña, horas trabajadas y su turno
 const express = require('express');
-const router = express.Router();
+const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const perfil = require('../../services/miPerfilService');
 const bitacora = require('../../services/bitacoraService');
 const { json, manejar } = require('../../utils/controlador');

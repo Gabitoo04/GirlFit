@@ -1,5 +1,5 @@
 const express = require("express");
-const router = express.Router();
+const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const MembresiaController = require("../../controllers/panel/membresiaController");
 
 router.get("/catalogo", MembresiaController.getCatalogo.bind(MembresiaController));

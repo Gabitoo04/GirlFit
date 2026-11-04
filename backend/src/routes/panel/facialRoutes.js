@@ -1,6 +1,6 @@
 // Reconocimiento facial para el registro (la asistencia en vivo usa WebSocket)
 const express = require('express');
-const router = express.Router();
+const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const { requireOpcion } = require('../../middlewares/authMiddleware');
 const facial = require('../../controllers/panel/facialController');
 

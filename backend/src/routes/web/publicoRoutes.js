@@ -4,7 +4,7 @@
 // Solo expone lo necesario: planes, productos, sedes y entrenadoras activos, y los cobros en línea.
 // Límites por IP: pocas identificaciones fallidas (evita adivinar DNIs) y pocos pagos seguidos.
 const express = require('express');
-const router = express.Router();
+const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const web = require('../../controllers/web/webController');
 const { limitarIntentos, limitarSolicitudes } = require('../../middlewares/limitarIntentos');
 

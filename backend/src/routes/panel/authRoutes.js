@@ -1,5 +1,5 @@
 const express = require('express');
-const router = express.Router();
+const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const authController = require('../../controllers/panel/authController');
 const { limitarIntentos } = require('../../middlewares/limitarIntentos');
 

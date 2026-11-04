@@ -61,7 +61,8 @@ class VentaController {
   async misCompras(req, res) {
     try {
       // Por ahora el cliente_id vendra en query o body, ya que el admin revisa
-      const cliente_id = req.query.cliente_id || req.body.cliente_id;
+      const cliente_id = Number(req.query.cliente_id || (req.body && req.body.cliente_id));
+      if (!Number.isInteger(cliente_id) || cliente_id < 1) return res.status(400).json({ error: 'Indica la clienta.' });
       const historial = await ventaService.historial(cliente_id);
       res.json(historial);
     } catch (error) {

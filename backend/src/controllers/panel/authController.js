@@ -21,7 +21,12 @@ function iniciarSesion(req, usuario) {
 class AuthController {
   async login(req, res, next) {
     try {
-      const usuario = await authService.login(req.body.correo || req.body.email, req.body.password, req.ip);
+      const correo = req.body && (req.body.correo || req.body.email), password = req.body && req.body.password;
+      // Un objeto o una lista en vez de texto ({"$gt": ""}) no llega a la base de datos
+      if (typeof correo !== 'string' || typeof password !== 'string' || !correo.trim() || !password) {
+        return res.status(400).json({ error: 'Escribe tu correo y tu contraseña.' });
+      }
+      const usuario = await authService.login(correo.trim(), password, req.ip);
       // Sesión directa: la verificación en dos pasos en el login se descartó
       await iniciarSesion(req, usuario);
       await bitacoraService.registrar(usuario.id, 'LOGIN', 'Inicio de sesión exitoso', { modulo: 'auth', entidad: 'usuarios', entidad_id: usuario.id, ip: req.ip });

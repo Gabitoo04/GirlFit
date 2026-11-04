@@ -1,6 +1,6 @@
 // Cierre de caja (permiso: opción "caja", se valida al montar el router en app.js)
 const express = require('express');
-const router = express.Router();
+const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const caja = require('../../controllers/panel/cajaController');
 
 router.get('/', caja.obtener);

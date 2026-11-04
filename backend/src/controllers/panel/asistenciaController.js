@@ -4,7 +4,11 @@ class AsistenciaController {
     try {
       const { cliente_id, metodo } = req.body;
       if (!cliente_id) return res.status(400).json({ error: 'Falta el cliente', success: false });
-      const resultado = await asistenciaService.registrarIngreso(cliente_id, metodo || 'Manual');
+      const id = Number(cliente_id);
+      if (!Number.isInteger(id) || id < 1 || id > 2147483647) return res.status(400).json({ error: 'Clienta inválida.', success: false });
+      const [[existe]] = await require('../../config/db').pool.query("SELECT id FROM clientes WHERE id = ? AND estado <> 'Eliminado'", [id]);
+      if (!existe) return res.status(404).json({ error: 'No encontramos a esa clienta.', success: false });
+      const resultado = await asistenciaService.registrarIngreso(id, typeof metodo === 'string' ? metodo : 'Manual');
       if (resultado.estado === 'Duplicado') {
         return res.status(409).json({ error: resultado.notas, success: false, yaRegistrado: true });
       }

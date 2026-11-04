@@ -83,7 +83,10 @@ async function consultarSocia(datos) {
 }
 
 async function planActivo(planId) {
-  const plan = await Membresia.findOne({ where: { id: planId, estado: 'Activo' } });
+  const id = Number(planId);
+  // Sin plan, o con un objeto o una lista en su lugar, no se consulta la base (antes se caía con un error 500)
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) throw new AppError('Elige una membresía.');
+  const plan = await Membresia.findOne({ where: { id, estado: 'Activo' } });
   if (!plan) throw new AppError('La membresía elegida ya no está disponible. Recarga la página.');
   return plan;
 }

@@ -53,7 +53,8 @@ async function comprobar(tabla, cred, { respuesta, challenge, origin, rpID }) {
 async function verificarLogin(datos) {
   const { respuesta, challenge } = datos;
   if (!challenge) throw new AppError('Challenge no encontrado');
-  const id = respuesta && respuesta.id;
+  const id = respuesta && typeof respuesta.id === 'string' ? respuesta.id : '';
+  if (!id) throw new AppError('El lector no devolvió una huella válida.', 400);
 
   const [[deClienta]] = await pool.execute('SELECT * FROM credenciales_huella_clientes WHERE credential_id = ? AND cliente_id IS NOT NULL', [id]);
   if (deClienta) {

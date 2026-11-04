@@ -1,6 +1,6 @@
 // Clases grupales (permiso: opción "clases"): horario semanal, clases de un solo día y reservas de cada sesión
 const express = require('express');
-const router = express.Router();
+const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const clases = require('../../services/clasesService');
 const bitacora = require('../../services/bitacoraService');
 const { json } = require('../../utils/controlador');
