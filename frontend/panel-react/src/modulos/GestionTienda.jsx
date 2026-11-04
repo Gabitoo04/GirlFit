@@ -7,7 +7,7 @@
 //     (lo que se está escribiendo sin guardar no se pisa).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
-import { Campo, CampoNumero } from '../componentes/Campos.jsx';
+import { Campo } from '../componentes/Campos.jsx';
 import { AccionesFila } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, escaparHTML, Swal, toast } from '../nucleo/avisos';
@@ -28,25 +28,7 @@ export default function GestionTienda({ sesion, ir }) {
   // ----- Enlaces y contacto -----
   const [config, setConfig] = useState(CONFIG_VACIA);
   const configSucia = useRef(false);
-  // ----- Delivery (costo del envío y desde cuánto es gratis) -----
-  const [delivery, setDelivery] = useState({ activo: true, costo: '', gratis_desde: '' });
-  const cargarDelivery = useCallback(async () => {
-    try {
-      const d = await api('/api/ventas/delivery/config');
-      setDelivery({ activo: !!d.activo, costo: String(d.costo ?? ''), gratis_desde: d.gratis_desde === null ? '' : String(d.gratis_desde) });
-    } catch (e) { console.error(e); }
-  }, []);
-  const ponerDelivery = (campo) => (valor) => setDelivery(d => ({ ...d, [campo]: valor }));
-  async function guardarDelivery() {
-    try {
-      await api('/api/ventas/delivery/config', { metodo: 'PUT', cuerpo: delivery });
-      toast('Delivery guardado: la tienda web se actualiza sola');
-      cargarDelivery();
-    } catch (e) {
-      if (e.estado) advertencia('Revisa los datos', e.message);
-      else toast('Error de conexión', 'error');
-    }
-  }
+  // El delivery (costo y desde cuánto es gratis) se configura en su propio módulo: Delivery → Configuración
 
   // ----- Aforo -----
   const [aforo, setAforo] = useState({ activo: false, maximo: '', minutos: '' });
@@ -84,7 +66,7 @@ export default function GestionTienda({ sesion, ir }) {
     } catch (e) { setAforoAhora('No se pudo cargar el aforo.'); }
   }, []);
 
-  useEffect(() => { cargarConfig(); cargarLogos(); cargarVideos(); cargarAforo(); cargarDelivery(); }, [cargarConfig, cargarLogos, cargarVideos, cargarAforo, cargarDelivery]);
+  useEffect(() => { cargarConfig(); cargarLogos(); cargarVideos(); cargarAforo(); }, [cargarConfig, cargarLogos, cargarVideos, cargarAforo]);
   useTiempoReal(['logo', 'contacto', 'portada', 'aforo'], (areas) => {
     if (areas.includes('logo')) cargarLogos();
     if (areas.includes('contacto')) cargarConfig();
@@ -218,7 +200,7 @@ export default function GestionTienda({ sesion, ir }) {
     xhr.send(archivo);
   }
 
-  const PESTANAS = [['logo', 'fa-images', 'Logo'], ['contacto', 'fa-share-alt', 'Contacto y redes'], ['aforo', 'fa-users', 'Aforo'], ['delivery', 'fa-truck', 'Delivery'], ['video', 'fa-film', 'Video']];
+  const PESTANAS = [['logo', 'fa-images', 'Logo'], ['contacto', 'fa-share-alt', 'Contacto y redes'], ['aforo', 'fa-users', 'Aforo'], ['video', 'fa-film', 'Video']];
 
   return (
     <Pagina titulo="Gestión de Tienda (Página Web)" icono="fa-store text-gf-pink" sesion={sesion} ir={ir}
@@ -310,22 +292,6 @@ export default function GestionTienda({ sesion, ir }) {
       </div>
 
       {/* ---------- Video del inicio ---------- */}
-      {/* ---------- Delivery ---------- */}
-      <div hidden={pestana !== 'delivery'}>
-        <div className="table-container border-0 mb-4 p-3" style={MARCO}>
-          <div className="card-body">
-            <h5 className="fw-bold mb-1 text-gf-pink"><i className="fas fa-truck me-2"></i> Delivery de la tienda web</h5>
-            <p className="text-secondary mb-3">La clienta elige recoger en el gimnasio (gratis) o delivery a domicilio. Paga en línea o al recibir (efectivo, Yape o Plin). Sigue su pedido en Mi cuenta; tú lo manejas en Historial de Ventas.</p>
-            <div className="row g-3 align-items-end">
-              <div className="col-md-3"><div className="form-check form-switch"><input className="form-check-input" type="checkbox" id="deliveryActivo" checked={delivery.activo} onChange={e => ponerDelivery('activo')(e.target.checked)} /><label className="form-check-label fw-bold" htmlFor="deliveryActivo">Ofrecer delivery</label></div></div>
-              <div className="col-md-3"><CampoNumero etiqueta={<span className="small fw-bold">Costo del envío (S/)</span>} id="deliveryCosto" valor={delivery.costo} alCambiar={ponerDelivery('costo')} decimales={2} min={0} max={500} obligatorio clase="" placeholder="Ej.: 10.00" /></div>
-              <div className="col-md-3"><CampoNumero etiqueta={<span className="small fw-bold">Gratis desde (S/)</span>} id="deliveryGratis" valor={delivery.gratis_desde} alCambiar={ponerDelivery('gratis_desde')} decimales={2} min={0} clase="" placeholder="Vacío = nunca gratis" /></div>
-              <div className="col-md-3"><button className="btn btn-gym fw-bold w-100" type="button" id="btnGuardarDelivery" onClick={guardarDelivery}><i className="fas fa-save me-2"></i>Guardar delivery</button></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <div hidden={pestana !== 'video'}>
         <div className="table-container border-0 mb-4 p-3" style={MARCO}>
           <div className="card-body">

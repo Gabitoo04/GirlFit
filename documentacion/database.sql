@@ -602,6 +602,38 @@ CREATE TABLE `perfiles` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `postulaciones_repartidor`
+--
+
+DROP TABLE IF EXISTS `postulaciones_repartidor`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `postulaciones_repartidor` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nombres` varchar(80) NOT NULL,
+  `apellidos` varchar(80) NOT NULL,
+  `dni` varchar(8) NOT NULL,
+  `celular` varchar(9) NOT NULL,
+  `vehiculo` enum('Moto','Bicicleta','Auto','A pie') NOT NULL,
+  `placa` varchar(10) DEFAULT NULL,
+  `licencia` varchar(15) DEFAULT NULL,
+  `soat_vigente` tinyint(1) NOT NULL DEFAULT 0,
+  `distritos` varchar(300) NOT NULL,
+  `foto` mediumblob DEFAULT NULL,
+  `estado` enum('Pendiente','Aceptada','Rechazada','Eliminada') NOT NULL DEFAULT 'Pendiente',
+  `motivo` varchar(200) DEFAULT NULL,
+  `revisado_por` int(11) DEFAULT NULL,
+  `revisado_en` datetime DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_postulaciones_estado` (`estado`,`creado_en`),
+  KEY `idx_postulaciones_dni` (`dni`),
+  KEY `fk_postulaciones_revisado_por` (`revisado_por`),
+  CONSTRAINT `fk_postulaciones_revisado_por` FOREIGN KEY (`revisado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `productos`
 --
 
@@ -697,6 +729,48 @@ CREATE TABLE `clases` (
   KEY `fk_clases_sede` (`sede_id`),
   CONSTRAINT `fk_clases_entrenadora` FOREIGN KEY (`entrenadora_id`) REFERENCES `entrenadoras` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_clases_sede` FOREIGN KEY (`sede_id`) REFERENCES `sedes` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `repartidores`
+--
+
+DROP TABLE IF EXISTS `repartidores`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `repartidores` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nombres` varchar(80) NOT NULL,
+  `apellidos` varchar(80) NOT NULL,
+  `dni` varchar(8) NOT NULL,
+  `celular` varchar(9) NOT NULL,
+  `vehiculo` enum('Moto','Bicicleta','Auto','A pie') NOT NULL,
+  `placa` varchar(10) DEFAULT NULL,
+  `licencia` varchar(15) DEFAULT NULL,
+  `soat_vigente` tinyint(1) NOT NULL DEFAULT 0,
+  `distritos` varchar(300) NOT NULL,
+  `foto` mediumblob DEFAULT NULL,
+  `foto_version` int(11) NOT NULL DEFAULT 0,
+  `pin_hash` varchar(255) NOT NULL,
+  `pin_cambiado` tinyint(1) NOT NULL DEFAULT 0,
+  `pin_cambiado_en` datetime DEFAULT NULL,
+  `intentos_fallidos` int(11) NOT NULL DEFAULT 0,
+  `bloqueado_hasta` datetime DEFAULT NULL,
+  `ubicacion_lat` decimal(9,6) DEFAULT NULL,
+  `ubicacion_lng` decimal(9,6) DEFAULT NULL,
+  `ubicacion_en` datetime DEFAULT NULL,
+  `estado` enum('Activo','Inactivo','Eliminado') NOT NULL DEFAULT 'Activo',
+  `postulacion_id` int(11) DEFAULT NULL,
+  `creado_por` int(11) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_repartidores_dni` (`dni`),
+  UNIQUE KEY `uq_repartidores_celular` (`celular`),
+  KEY `fk_repartidores_postulacion` (`postulacion_id`),
+  KEY `fk_repartidores_creado_por` (`creado_por`),
+  CONSTRAINT `fk_repartidores_creado_por` FOREIGN KEY (`creado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_repartidores_postulacion` FOREIGN KEY (`postulacion_id`) REFERENCES `postulaciones_repartidor` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -1038,9 +1112,14 @@ CREATE TABLE `ventas` (
   `distrito_envio` varchar(80) DEFAULT NULL,
   `referencia_envio` varchar(200) DEFAULT NULL,
   `celular_envio` varchar(15) DEFAULT NULL,
+  `destino_lat` decimal(9,6) DEFAULT NULL,
+  `destino_lng` decimal(9,6) DEFAULT NULL,
   `costo_envio` decimal(10,2) NOT NULL DEFAULT 0.00,
   `contraentrega` tinyint(1) NOT NULL DEFAULT 0,
   `repartidor` varchar(100) DEFAULT NULL,
+  `repartidor_id` int(11) DEFAULT NULL,
+  `listo_en` datetime DEFAULT NULL,
+  `listo_por` int(11) DEFAULT NULL,
   `enviado_en` datetime DEFAULT NULL,
   `enviado_por` int(11) DEFAULT NULL,
   `entregado_en` datetime DEFAULT NULL,
@@ -1053,9 +1132,13 @@ CREATE TABLE `ventas` (
   KEY `fk_ventas_entregado_por` (`entregado_por`),
   KEY `idx_ventas_entrega_fecha` (`entrega`,`fecha_venta`),
   KEY `fk_ventas_enviado_por` (`enviado_por`),
+  KEY `idx_ventas_repartidor` (`repartidor_id`,`entrega`),
+  KEY `fk_ventas_listo_por` (`listo_por`),
   CONSTRAINT `fk_ventas_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`),
   CONSTRAINT `fk_ventas_entregado_por` FOREIGN KEY (`entregado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_ventas_enviado_por` FOREIGN KEY (`enviado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_ventas_listo_por` FOREIGN KEY (`listo_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_ventas_repartidor` FOREIGN KEY (`repartidor_id`) REFERENCES `repartidores` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ventas_ibfk_2` FOREIGN KEY (`pago_id`) REFERENCES `pagos` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -1207,6 +1290,7 @@ INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (20,'E
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (21,'Carrusel del inicio','carrusel','fas fa-photo-film','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (22,'Libro de Reclamaciones','reclamaciones','fas fa-book','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (23,'Clases','clases','fas fa-calendar-alt','Activo');
+INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (24,'Delivery','delivery','fas fa-truck','Activo');
 /*!40000 ALTER TABLE `opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -1252,6 +1336,8 @@ INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,18);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,19);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,20);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,21);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,24);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,24);
 /*!40000 ALTER TABLE `perfil_opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 

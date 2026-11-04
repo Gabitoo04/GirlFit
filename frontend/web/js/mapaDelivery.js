@@ -1,0 +1,121 @@
+/* mapaDelivery.js -> mapas del delivery en la página web (OpenStreetMap con Leaflet, gratis y sin cuenta).
+   window.GFMapa.elegirPunto(contenedor, alCambiar)  -> la clienta marca el punto exacto de entrega (toca el mapa,
+                                                        arrastra el pin o usa "Mi ubicación"). Devuelve { punto() }.
+   window.GFMapa.seguir(contenedor, ventaId, alEstado) -> Mi cuenta: el punto de entrega y, mientras el pedido va
+                                                        "En camino", el repartidor moviéndose en vivo (WebSocket "/delivery").
+   Leaflet y socket.io se cargan solo la primera vez que se usa un mapa. */
+(function () {
+  const LIMA = [-12.0464, -77.0428];
+  const LEAFLET_CSS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+  const LEAFLET_JS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+
+  function cargarScript(src) {
+    return new Promise(function (ok, mal) {
+      const s = document.createElement('script');
+      s.src = src; s.onload = ok; s.onerror = function () { mal(new Error('No se pudo cargar el mapa')); };
+      document.head.appendChild(s);
+    });
+  }
+  let cargando = null;
+  function leaflet() {
+    if (window.L) return Promise.resolve(window.L);
+    if (!cargando) {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet'; css.href = LEAFLET_CSS;
+      document.head.appendChild(css);
+      cargando = cargarScript(LEAFLET_JS).then(function () { return window.L; });
+    }
+    return cargando;
+  }
+  function socketIo() {
+    return window.io ? Promise.resolve(window.io) : cargarScript('/socket.io/socket.io.js').then(function () { return window.io; });
+  }
+
+  function icono(L, tipo) {
+    const i = tipo === 'repartidor' ? 'bi-scooter' : 'bi-house-heart-fill';
+    return L.divIcon({ className: '', html: '<div class="gf-pin ' + tipo + '"><i class="bi ' + i + '"></i></div>', iconSize: [36, 36], iconAnchor: [18, 36] });
+  }
+  function nuevoMapa(L, contenedor, centro, zoom) {
+    const m = L.map(contenedor).setView(centro || LIMA, zoom || 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+    // Dentro de una ventana (SweetAlert) el tamaño se conoce recién al mostrarse
+    setTimeout(function () { m.invalidateSize(); }, 250);
+    return m;
+  }
+
+  // ---------- Elegir el punto de entrega ----------
+  function elegirPunto(contenedor, alCambiar) {
+    let punto = null, mapa = null, pin = null;
+    const poner = function (L, latlng, centrar) {
+      punto = { lat: +latlng.lat.toFixed(6), lng: +latlng.lng.toFixed(6) };
+      if (!pin) {
+        pin = L.marker(latlng, { icon: icono(L, 'destino'), draggable: true }).addTo(mapa);
+        pin.on('dragend', function () { poner(L, pin.getLatLng(), false); });
+      } else pin.setLatLng(latlng);
+      if (centrar) mapa.setView(latlng, 17);
+      if (alCambiar) alCambiar(punto);
+    };
+    const listo = leaflet().then(function (L) {
+      mapa = nuevoMapa(L, contenedor);
+      mapa.on('click', function (e) { poner(L, e.latlng, false); });
+      return L;
+    });
+    return {
+      punto: function () { return punto; },
+      // Usa el GPS del celular (pide permiso). Devuelve un mensaje si no se pudo.
+      miUbicacion: function () {
+        return new Promise(function (ok) {
+          if (!navigator.geolocation) return ok('Tu navegador no permite usar tu ubicación: toca el mapa en tu casa.');
+          navigator.geolocation.getCurrentPosition(function (pos) {
+            listo.then(function (L) { poner(L, L.latLng(pos.coords.latitude, pos.coords.longitude), true); ok(''); });
+          }, function () { ok('No pudimos leer tu ubicación: toca el mapa en el punto de entrega.'); }, { enableHighAccuracy: true, timeout: 15000 });
+        });
+      },
+      listo: listo
+    };
+  }
+
+  // ---------- Seguir un pedido (Mi cuenta) ----------
+  function seguir(contenedor, ventaId, alEstado) {
+    let mapa = null, destino = null, repartidor = null, socket = null, cerrado = false;
+    Promise.all([leaflet(), socketIo()]).then(function (r) {
+      if (cerrado) return;
+      const L = r[0];
+      mapa = nuevoMapa(L, contenedor);
+      const moverRepartidor = function (u) {
+        if (!u) return;
+        const ll = [u.lat, u.lng];
+        if (!repartidor) repartidor = L.marker(ll, { icon: icono(L, 'repartidor') }).addTo(mapa);
+        else repartidor.setLatLng(ll);
+        const pts = [ll].concat(destino ? [destino.getLatLng()] : []);
+        if (pts.length > 1) mapa.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 17 }); else mapa.setView(ll, 16);
+      };
+      // Conexión propia (forceNew): la del canal /web se abrió antes de iniciar sesión y no lleva la sesión de Mi cuenta
+      socket = r[1]('/delivery', { transports: ['websocket', 'polling'], forceNew: true });
+      const pedirSeguir = function () { socket.emit('seguir', { venta_id: ventaId }); };
+      socket.on('connect', pedirSeguir); // también al reconectar
+      socket.on('seguimiento', function (s) {
+        if (!s || String(s.venta_id || s.id) !== String(ventaId)) return;
+        if (s.error) { if (alEstado) alEstado({ error: s.error }); return; }
+        if (s.destino && !destino) {
+          destino = L.marker([s.destino.lat, s.destino.lng], { icon: icono(L, 'destino') }).addTo(mapa);
+          mapa.setView([s.destino.lat, s.destino.lng], 15);
+        }
+        moverRepartidor(s.ubicacion);
+        if (alEstado) alEstado(s);
+      });
+      socket.on('ubicacion', function (u) {
+        if (String(u.venta_id) !== String(ventaId)) return;
+        moverRepartidor(u);
+        if (alEstado) alEstado({ en_vivo: u.en });
+      });
+    }).catch(function () { contenedor.innerHTML = '<p class="small text-muted p-3 mb-0">No se pudo cargar el mapa.</p>'; });
+    return {
+      // Vuelve a pedir el estado (por ejemplo, cuando el pedido sale "En camino")
+      refrescar: function () { if (socket) socket.emit('seguir', { venta_id: ventaId }); },
+      cerrar: function () { cerrado = true; if (socket) { socket.emit('dejar', { venta_id: ventaId }); socket.close(); } if (mapa) mapa.remove(); }
+    };
+  }
+
+  window.GFMapa = { elegirPunto: elegirPunto, seguir: seguir };
+})();

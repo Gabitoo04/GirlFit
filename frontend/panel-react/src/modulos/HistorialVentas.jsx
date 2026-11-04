@@ -106,7 +106,7 @@ export default function HistorialVentas({ sesion, ir }) {
     return r;
   }, [ordenadas]);
 
-  // Recojo: se entrega en recepción. Delivery: llegó a la clienta (contraentrega: se cobra ahora y entra a la caja de hoy)
+  // Recojo: se entrega en recepción (el delivery tiene su propio módulo, aunque esto también sirve para un delivery en camino)
   async function entregar(p) {
     const id = Number(p.id);
     let cuerpo = {};
@@ -132,23 +132,6 @@ export default function HistorialVentas({ sesion, ir }) {
     } catch (e) { error('Error', e.message || 'No se pudo marcar como entregado'); }
   }
 
-  // Delivery: sale del gimnasio con quien lo lleva (todavía no hay repartidor fijo)
-  async function enviar(p) {
-    const r = await Swal.fire({
-      title: 'Enviar pedido', icon: 'info',
-      html: `<p class="mb-1">${escaparHTML(p.direccion_envio || '')}, ${escaparHTML(p.distrito_envio || '')}</p>${p.referencia_envio ? `<p class="small text-muted mb-2">Ref.: ${escaparHTML(p.referencia_envio)}</p>` : ''}`,
-      input: 'text', inputLabel: '¿Quién lo lleva?', inputPlaceholder: 'Ej.: Carlos (moto), Rappi, taxi...', inputAttributes: { maxlength: 100 },
-      inputValidator: (v) => (v && v.trim().length >= 2 ? undefined : 'Escribe quién lleva el pedido'),
-      showCancelButton: true, confirmButtonText: 'Salió del gimnasio', cancelButtonText: 'Cancelar'
-    });
-    if (!r.isConfirmed) return;
-    try {
-      await api(`/api/ventas/${p.id}/enviar`, { metodo: 'POST', cuerpo: { repartidor: r.value.trim() } });
-      toast('Pedido en camino');
-      cargarPedidos();
-    } catch (e) { error('Error', e.message || 'No se pudo marcar como enviado'); }
-  }
-
   const pendientes = pedidos ? pedidos.filter(p => p.entrega === 'Por recoger').length : 0;
   const porEnviar = pedidos ? pedidos.filter(p => p.entrega === 'Por enviar').length : 0;
   const enCamino = pedidos ? pedidos.filter(p => p.entrega === 'En camino').length : 0;
@@ -158,7 +141,7 @@ export default function HistorialVentas({ sesion, ir }) {
 
   return (
     <Pagina titulo="Historial de Ventas y Transacciones" icono="fa-file-invoice-dollar" sesion={sesion} ir={ir}
-      ayuda="Todos los pagos por mes y los pedidos de la web: los que se recogen en recepción y los de delivery."
+      ayuda="Todos los pagos por mes y los pedidos de la web que se recogen en recepción. Los de delivery se manejan en el módulo Delivery."
       acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => ir('/pagos')}><i className="fas fa-plus me-2"></i>Registrar un pago</button>}>
       {/* Pedidos de la página web para recoger en recepción */}
       <div className={`table-container mb-4${mostrarBloque ? '' : ' d-none'}`} id="bloque-pedidos-web">
@@ -186,15 +169,14 @@ export default function HistorialVentas({ sesion, ir }) {
                         : p.entrega === 'En camino' ? <><Estado tipo="neutro">En camino</Estado><div className="small text-muted">con {p.repartidor}</div></>
                           : <><Estado tipo="ok">Entregado</Estado><div className="small text-muted">{p.entregado_por || ''}{p.tipo_entrega === 'Delivery' && p.repartidor ? ` · llevó ${p.repartidor}` : ''}</div></>}</td>
                     <td className="text-end">{p.entrega === 'Por recoger' ? <AccionesFila acciones={[{ texto: 'Entregar', icono: 'fa-hand-holding', clase: 'btn-gym fw-bold', onClick: () => entregar(p) }]} />
-                      : p.entrega === 'Por enviar' ? <AccionesFila acciones={[{ texto: 'Enviar', icono: 'fa-truck', clase: 'btn-gym fw-bold', onClick: () => enviar(p) }]} />
-                        : p.entrega === 'En camino' ? <AccionesFila acciones={[{ texto: 'Entregado', icono: 'fa-check', clase: 'btn-gym fw-bold', onClick: () => entregar(p) }]} /> : null}</td>
+                      : p.tipo_entrega === 'Delivery' && p.entrega !== 'Entregado' ? <AccionesFila acciones={[{ texto: 'Ver en Delivery', icono: 'fa-truck', clase: 'btn-outline-primary', onClick: () => ir('/delivery') }]} /> : null}</td>
                   </tr>
                 ))}
             </tbody>
           </table>
         </div>
           <ControlesPagina lista={pagPedidos} />
-        <small className="text-muted d-block mt-2">Recojo: verifica el DNI de la clienta al entregar. Delivery: Enviar (anota quién lo lleva) y luego Entregado; la clienta ve cada paso en Mi cuenta.</small>
+        <small className="text-muted d-block mt-2">Recojo: verifica el DNI de la clienta al entregar. Los pedidos de delivery (repartidor, listo, en camino) se manejan en el módulo Delivery.</small>
       </div>
 
       <div className="table-container">

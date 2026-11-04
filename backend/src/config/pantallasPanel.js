@@ -4,7 +4,7 @@
 module.exports = Object.freeze([
   'dashboard',
   'inscripcion', 'clientes', 'membresias', 'asistencia_live', 'asistencias', 'rutinas', 'clases',
-  'pagos', 'productos', 'historial_ventas', 'caja',
+  'pagos', 'productos', 'historial_ventas', 'delivery', 'caja',
   'carrusel', 'gestion_tienda', 'sedes', 'entrenadoras', 'espacios',
   'reportes', 'auditoria', 'reclamaciones',
   'usuarios', 'perfiles', 'configuracion'

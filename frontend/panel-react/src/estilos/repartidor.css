@@ -1,0 +1,36 @@
+/* Portal del repartidor (celular) */
+:root { --rp-rosa: #AD5577; --rp-rosa-claro: #f192b9; --rp-fondo: #FDF0F5; --rp-texto: #2E2E2E; }
+body.rp-body { margin: 0; min-height: 100vh; background: var(--rp-fondo); color: var(--rp-texto); font-family: 'Segoe UI', system-ui, sans-serif; }
+.rp-centro { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.rp-tarjeta { width: 100%; max-width: 380px; background: #fff; border-radius: 18px; padding: 22px; box-shadow: 0 6px 24px rgba(173, 85, 119, .15); }
+.rp-logo { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.rp-logo img { height: 40px; }
+.rp-logo span { font-weight: 700; color: var(--rp-rosa); }
+.rp-pin { letter-spacing: .6em; text-align: center; font-size: 1.6rem; }
+.rp-boton { background: var(--rp-rosa); color: #fff; font-weight: 700; padding: 12px; border-radius: 12px; border: 0; }
+.rp-boton:hover, .rp-boton:focus { background: #8A2F57; color: #fff; }
+.rp-boton:disabled { background: #d7a8bb; color: #fff; }
+
+.rp-portal { max-width: 640px; margin: 0 auto; min-height: 100vh; padding-bottom: 24px; }
+.rp-cabecera { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+  padding-top: max(12px, env(safe-area-inset-top)); background: var(--rp-rosa); color: #fff; }
+.rp-foto { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid #fff; }
+.rp-foto.vacia { display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,.25); }
+.rp-gps { margin: 10px 16px 0; padding: 8px 12px; border-radius: 10px; font-size: .9rem; font-weight: 600; }
+.rp-gps.ok { background: #e7f6ec; color: #1e7a46; }
+.rp-gps.mal { background: #fff4d6; color: #8a6200; }
+.rp-filtros { display: flex; gap: 6px; overflow-x: auto; padding: 12px 16px 4px; }
+.rp-filtro { flex: 0 0 auto; border: 1px solid #e3c4d1; background: #fff; color: var(--rp-texto); border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: .9rem; }
+.rp-filtro.activo { background: var(--rp-rosa); border-color: var(--rp-rosa); color: #fff; }
+.rp-n { display: inline-block; margin-left: 6px; min-width: 1.4rem; padding: 0 .35rem; border-radius: 999px; background: rgba(0,0,0,.1); font-size: .8rem; }
+.rp-lista { padding: 8px 16px; display: flex; flex-direction: column; gap: 12px; }
+.rp-pedido { background: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.06); border-left: 5px solid #adb5bd; }
+.rp-pedido header { cursor: pointer; }
+.rp-pedido.etapa-listo { border-left-color: #198754; }
+.rp-pedido.etapa-en-espera { border-left-color: #ffc107; }
+.rp-pedido.etapa-en-camino { border-left-color: var(--rp-rosa); }
+.rp-etapa { flex-shrink: 0; font-size: .75rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #eef0f3; }
+.rp-etapa.listo { background: #e7f6ec; color: #1e7a46; }
+.rp-etapa.en-espera { background: #fff4d6; color: #8a6200; }
+.rp-etapa.en-camino { background: #fdf0f5; color: #8A2F57; }
+.rp-cobrar { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: #fff4d6; color: #6b4d00; font-size: .9rem; }

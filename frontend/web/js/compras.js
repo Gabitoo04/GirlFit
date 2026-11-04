@@ -385,7 +385,9 @@
     return `envío ${soles(d.costo)}${d.gratis_desde !== null ? ` · gratis desde ${soles(d.gratis_desde)}` : ''}`;
   };
 
+  let mapaEntrega = null; // mapa del punto de entrega (mapaDelivery.js)
   async function pagarCarrito() {
+    mapaEntrega = null;
     const total = totalCarrito();
     const delivery = await configDelivery();
     const f = await Swal.fire({
@@ -407,6 +409,12 @@
             <div class="row g-2"><div class="col-6">${campo('w_distrito', 'Distrito', 'maxlength="80"')}</div>
               <div class="col-6">${campo('w_cel_envio', 'Celular para la entrega', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}</div></div>
             ${campo('w_ref', 'Referencia (opcional)', 'maxlength="200" placeholder="Ej.: frente al parque"')}
+            <div class="d-flex justify-content-between align-items-center mt-2 mb-1">
+              <span class="fw-bold small">Marca el punto exacto de entrega</span>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="w_mi_ubicacion"><i class="bi bi-crosshair me-1"></i>Mi ubicación</button>
+            </div>
+            <div id="w_mapa" class="gf-mapa-web" role="region" aria-label="Mapa del punto de entrega"></div>
+            <div class="small text-muted mt-1" id="w_mapa_ayuda">Toca el mapa en tu casa o arrastra el pin. Así el repartidor llega sin perderse.</div>
             <div class="fw-bold small mt-3 mb-1">¿Cómo pagas?</div>
             <div class="form-check"><input class="form-check-input" type="radio" name="w_pago" id="w_pago_linea" value="linea" checked>
               <label class="form-check-label small" for="w_pago_linea">Ahora, con tarjeta</label></div>
@@ -422,7 +430,17 @@
           document.getElementById('w_zona_delivery').classList.toggle('d-none', !esDelivery);
           const cel = document.getElementById('w_cel_envio');
           if (esDelivery && cel && !cel.value) cel.value = val('w_cel');
+          // El mapa se crea recién al elegir delivery (necesita ver su tamaño)
+          if (esDelivery && !mapaEntrega && window.GFMapa) {
+            mapaEntrega = window.GFMapa.elegirPunto(document.getElementById('w_mapa'), () => { document.getElementById('w_mapa_ayuda').textContent = '¡Listo! Puedes arrastrar el pin si no quedó exacto.'; });
+          }
         }));
+        const boton = document.getElementById('w_mi_ubicacion');
+        if (boton) boton.addEventListener('click', async () => {
+          if (!mapaEntrega) return;
+          const aviso = await mapaEntrega.miUbicacion();
+          if (aviso) document.getElementById('w_mapa_ayuda').textContent = aviso;
+        });
       },
       preConfirm: () => {
         const d = { documento: val('w_dni'), nombres: val('w_nombres'), apellidos: val('w_apellidos'), telefono: val('w_cel'), correo: val('w_correo') };
@@ -436,6 +454,9 @@
           if (d.envio.direccion.length < 8) return Swal.showValidationMessage('Escribe la dirección completa (calle, número y, si tiene, departamento).');
           if (!d.envio.distrito) return Swal.showValidationMessage('Escribe el distrito.');
           if (!REGLAS.celular[0].test(d.envio.celular)) return Swal.showValidationMessage('El celular para la entrega debe tener 9 dígitos y empezar con 9.');
+          const punto = mapaEntrega && mapaEntrega.punto();
+          if (!punto) return Swal.showValidationMessage('Marca en el mapa el punto exacto de entrega (toca el mapa o usa "Mi ubicación").');
+          d.envio.lat = punto.lat; d.envio.lng = punto.lng;
           d.contraentrega = document.getElementById('w_pago_recibir').checked;
         }
         return d;

@@ -1,7 +1,7 @@
 // =============================================
 // GIRL FIT - El panel solo en la laptop del gimnasio o en equipos autorizados (services/equiposService.js)
 // =============================================
-// Libre para todos: página web, app de las clientas, Mi cuenta (/api/publico), archivos estáticos y /equipo
+// Libre para todos: página web, app de las clientas, Mi cuenta (/api/publico), portal del repartidor, archivos estáticos y /equipo
 // (donde se canjea el código). Todo lo demás (login, pantallas del panel y API interna) exige el equipo.
 // Desde fuera, la dirección principal lleva a la página web. EQUIPOS_AUTORIZADOS=false lo desactiva.
 const equipos = require('../services/equiposService');
@@ -9,6 +9,7 @@ const { limitarSolicitudes } = require('./limitarIntentos');
 
 const LIBRE = [
   /^\/paginaweb\//, /^\/web\/?$/, /^\/app(\/|$)/, /^\/api\/publico(\/|$)/, /^\/\.well-known\//,
+  /^\/repartidor\/?$/, /^\/api\/repartidor(\/|$)/, /^\/panel-app\/assets\//,
   /^\/(img|css|js)\//, /^\/socket\.io\//, /^\/sw\.js$/, /^\/manifest\.webmanifest$/, /^\/favicon\.ico$/, /^\/equipo\/?$/
 ];
 const esLibre = (req) => LIBRE.some(re => re.test(req.path)) || (req.method === 'GET' && req.path === '/api/config_web'); // contacto del pie de la web

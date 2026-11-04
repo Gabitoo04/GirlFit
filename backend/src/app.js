@@ -28,7 +28,7 @@ const cspSistema = helmet.contentSecurityPolicy({
     scriptSrcAttr: ["'none'"],
     styleSrc: ["'self'", "'unsafe-inline'", ...CDN, 'https://fonts.googleapis.com'],
     fontSrc: ["'self'", 'data:', ...CDN, 'https://fonts.gstatic.com'],
-    imgSrc: ["'self'", 'data:', 'blob:'],
+    imgSrc: ["'self'", 'data:', 'blob:', 'https://*.tile.openstreetmap.org'], // mapas del delivery (OpenStreetMap)
     connectSrc: ["'self'"], // incluye el WebSocket de asistencia facial (mismo servidor)
     mediaSrc: ["'self'", 'blob:'],
     objectSrc: ["'none'"],
@@ -207,6 +207,8 @@ app.get(['/img/logo.png', '/img/logo-web.png'], (req, res) => {
 });
 // Ingreso y recuperar contraseña del personal (panel React: dist/acceso.html)
 app.get(['/login', '/login.html', '/recuperar', '/recuperar.html'], (req, res) => enviarPanel(res, 'acceso.html'));
+// Portal del repartidor (se abre con el QR del módulo Delivery en cualquier celular, sin ser equipo autorizado)
+app.get(['/repartidor', '/repartidor/'], (req, res) => enviarPanel(res, 'repartidor.html'));
 app.use('/js', express.static(path.join(__dirname, '../../frontend/compartido/js'))); // scripts de la página web
 app.use('/img', express.static(path.join(__dirname, '../../frontend/compartido/img')));
 app.get('/paginaweb/pages/planes.html', (req, res) => res.redirect(301, '/paginaweb/pages/membresias.html')); // enlace antiguo
@@ -248,6 +250,7 @@ app.use(require('./sockets/web').avisarCambiosWeb);
 
 // Públicas: login, recuperación de contraseña y config de la web (las protegidas se validan dentro)
 app.use('/api/publico', require('./routes/web/publicoRoutes')); // página web: sin login
+app.use('/api/repartidor', require('./routes/web/repartidorRoutes')); // portal del repartidor: su celular y su PIN
 app.use('/api', authRoutes);
 app.use('/api', configWebRoutes);
 
@@ -277,6 +280,7 @@ app.use('/api/productos', requireOpcion('productos', 'gestion_tienda'), producto
 app.use('/api/ventas', requireOpcion('productos', 'historial_ventas'), ventaRoutes);
 app.use('/api/rutinas', requireOpcion('rutinas'), rutinasRoutes);
 app.use('/api/clases', requireOpcion('clases'), require('./routes/panel/clasesRoutes'));
+app.use('/api/delivery', requireOpcion('delivery'), require('./routes/panel/deliveryRoutes'));
 app.use('/api/asistencias', asistenciaRoutes);
 app.use('/api/dashboard', requireOpcion('dashboard'), dashboardRoutes);
 app.use('/api/facial', require('./routes/panel/facialRoutes'));

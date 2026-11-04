@@ -10,8 +10,9 @@ const pagina = (f) => fileURLToPath(new URL(f, import.meta.url));
 export default defineConfig({
   plugins: [react()],
   base: '/panel-app/',
-  // Dos páginas: el panel (index.html) y el ingreso / recuperar contraseña (acceso.html, sin menú ni sesión)
-  build: { outDir: 'dist', emptyOutDir: true, rollupOptions: { input: { index: pagina('index.html'), acceso: pagina('acceso.html') } } },
+  // Tres páginas: el panel (index.html), el ingreso / recuperar contraseña (acceso.html, sin menú ni sesión) y el
+  // portal del repartidor (repartidor.html, en su celular)
+  build: { outDir: 'dist', emptyOutDir: true, rollupOptions: { input: { index: pagina('index.html'), acceso: pagina('acceso.html'), repartidor: pagina('repartidor.html') } } },
   server: {
     port: 5173,
     proxy: { '^/(?!panel-app).*': { target: 'http://localhost:3000', ws: true } }

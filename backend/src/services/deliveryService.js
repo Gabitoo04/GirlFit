@@ -54,8 +54,18 @@ function validarEnvio(d = {}, { contraentrega = false } = {}) {
     distrito: validar.textoLibre(d.distrito, { campo: 'El distrito', obligatorio: true, max: 80 }),
     referencia: validar.textoLibre(d.referencia, { campo: 'La referencia', max: 200 }),
     celular: validar.celular(d.celular, { campo: 'El celular para la entrega', obligatorio: true }),
+    ...puntoMapa(d.lat, d.lng),
     contraentrega: !!contraentrega
   };
+}
+
+// Punto exacto que la clienta marcó en el mapa (opcional: si no lo marca, el repartidor usa la dirección escrita)
+function puntoMapa(lat, lng) {
+  if ((lat === undefined || lat === null || lat === '') && (lng === undefined || lng === null || lng === '')) return { lat: null, lng: null };
+  const la = Number(lat), ln = Number(lng);
+  // Perú, con margen
+  if (!isFinite(la) || !isFinite(ln) || la < -19 || la > 0.5 || ln < -82 || ln > -68) throw new AppError('El punto del mapa está fuera de la zona de entrega. Vuelve a marcarlo.');
+  return { lat: +la.toFixed(6), lng: +ln.toFixed(6) };
 }
 
 // ---------- Recepción ----------
@@ -109,16 +119,17 @@ const PASOS = { Recojo: ['Por recoger', 'Entregado'], Delivery: ['Por enviar', '
 async function pedidosDeClienta(clienteId) {
   const [filas] = await pool.query(
     `SELECT v.id, DATE_FORMAT(v.fecha_venta, '%Y-%m-%d %H:%i') AS fecha, v.total, v.entrega, v.tipo_entrega, v.direccion_envio, v.distrito_envio,
-            v.costo_envio, v.contraentrega, v.repartidor, DATE_FORMAT(v.enviado_en, '%Y-%m-%d %H:%i') AS enviado_en,
+            v.costo_envio, v.contraentrega, v.repartidor, v.repartidor_id, v.listo_en IS NOT NULL AS listo, v.destino_lat IS NOT NULL AS con_mapa,
+            DATE_FORMAT(v.enviado_en, '%Y-%m-%d %H:%i') AS enviado_en,
             DATE_FORMAT(v.entregado_en, '%Y-%m-%d %H:%i') AS entregado_en, p.comprobante, p.estado AS estado_pago,
             (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' × ', pr.nombre) ORDER BY d.id SEPARATOR ', ') FROM ventas_detalle d JOIN productos pr ON pr.id = d.producto_id WHERE d.venta_id = v.id) AS productos
        FROM ventas v JOIN pagos p ON p.id = v.pago_id
       WHERE v.cliente_id = ? AND v.entrega <> 'Inmediata' AND p.estado <> 'Cancelado'
       ORDER BY v.fecha_venta DESC LIMIT 20`, [clienteId]);
   return filas.map(f => ({
-    ...f, total: Number(f.total), costo_envio: Number(f.costo_envio), contraentrega: !!f.contraentrega,
+    ...f, total: Number(f.total), costo_envio: Number(f.costo_envio), contraentrega: !!f.contraentrega, listo: !!f.listo, con_mapa: !!f.con_mapa,
     pasos: PASOS[f.tipo_entrega] || PASOS.Recojo
   }));
 }
 
-module.exports = { config, guardarConfig, costoEnvio, validarEnvio, enviar, entregar, pedidosDeClienta, METODOS_CONTRAENTREGA };
+module.exports = { config, guardarConfig, costoEnvio, validarEnvio, puntoMapa, enviar, entregar, pedidosDeClienta, METODOS_CONTRAENTREGA };

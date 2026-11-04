@@ -1,0 +1,74 @@
+/* repartidores.js -> "Trabaja con nosotros": postular como repartidor del delivery (con foto).
+   El servidor revisa los nombres con RENIEC, que no se repita y que con moto o auto tenga placa, licencia y SOAT. */
+(function () {
+  const form = document.getElementById('formRepartidor');
+  if (!form) return;
+  const $ = (id) => document.getElementById(id);
+  const val = (id) => ($(id).value || '').trim();
+  const MOTOR = ['Moto', 'Auto'];
+  let foto = null; // data URL ya reducida
+
+  $('p_vehiculo').addEventListener('change', () => {
+    const conMotor = MOTOR.includes($('p_vehiculo').value);
+    document.querySelectorAll('.p-motor').forEach(el => el.classList.toggle('d-none', !conMotor));
+  });
+
+  // La foto se achica en el celular antes de enviarla (menos datos móviles)
+  $('p_foto').addEventListener('change', () => {
+    const archivo = $('p_foto').files[0];
+    foto = null;
+    if (!archivo) return $('p_vista').classList.add('d-none');
+    if (!/^image\/(jpeg|png|webp)$/.test(archivo.type)) { Swal.fire('Foto', 'Elige una imagen JPG, PNG o WEBP.', 'warning'); $('p_foto').value = ''; return; }
+    const img = new Image();
+    img.onload = () => {
+      const lado = 640, escala = Math.min(1, lado / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * escala); c.height = Math.round(img.height * escala);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      foto = c.toDataURL('image/jpeg', 0.85);
+      $('p_vista').src = foto; $('p_vista').classList.remove('d-none');
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = () => Swal.fire('Foto', 'No pudimos leer esa imagen. Prueba con otra.', 'warning');
+    img.src = URL.createObjectURL(archivo);
+  });
+
+  function revisar(d) {
+    if (d.nombres.length < 3 || d.apellidos.length < 3) return 'Escribe tus nombres y apellidos como figuran en tu DNI.';
+    if (!/^\d{8}$/.test(d.dni)) return 'El DNI debe tener 8 dígitos.';
+    if (!/^9\d{8}$/.test(d.celular)) return 'El celular debe tener 9 dígitos y empezar con 9.';
+    if (!d.vehiculo) return 'Elige en qué repartes.';
+    if (MOTOR.includes(d.vehiculo)) {
+      if (!d.placa) return 'Escribe la placa del vehículo.';
+      if (!d.licencia) return 'Escribe el número de tu licencia de conducir.';
+      if (!d.soat_vigente) return 'Para repartir en moto o auto necesitas el SOAT vigente.';
+    }
+    if (!d.distritos.length) return 'Marca al menos un distrito donde puedes repartir.';
+    if (!d.foto) return 'Sube una foto tuya.';
+    if (!$('p_acepto').checked) return 'Acepta el uso de tus datos para revisar tu postulación.';
+    return '';
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const d = {
+      nombres: val('p_nombres'), apellidos: val('p_apellidos'), dni: val('p_dni'), celular: val('p_celular'),
+      vehiculo: $('p_vehiculo').value, placa: val('p_placa'), licencia: val('p_licencia'), soat_vigente: $('p_soat').checked,
+      distritos: [...document.querySelectorAll('#p_distritos input:checked')].map(x => x.value), foto
+    };
+    const error = revisar(d);
+    if (error) return Swal.fire('Revisa tus datos', error, 'warning');
+    const boton = $('p_enviar');
+    boton.disabled = true;
+    try {
+      const r = await fetch('/api/publico/repartidores/postular', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+      const datos = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(datos.error || 'No se pudo enviar tu postulación.');
+      await Swal.fire('¡Gracias!', datos.mensaje || 'Recibimos tu postulación.', 'success');
+      form.reset(); foto = null; $('p_vista').classList.add('d-none');
+      document.querySelectorAll('.p-motor').forEach(el => el.classList.add('d-none'));
+    } catch (err) {
+      Swal.fire('No se pudo enviar', err.message, 'error');
+    } finally { boton.disabled = false; }
+  });
+})();

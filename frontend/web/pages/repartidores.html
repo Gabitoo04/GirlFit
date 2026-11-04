@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Girl Fit | Trabaja con nosotros</title>
+<link rel="icon" type="image/png" href="/img/logo.png">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../style/styles.css?v=20261104">
+<link rel="stylesheet" href="../style/legal.css?v=20261012">
+<link rel="stylesheet" href="../style/repartidores.css?v=20261104">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-gf fixed-top">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center" href="index.html">
+     <img src="/img/logo-web.png" alt="GirlFit" class="brand-logo">
+      </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navGf">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navGf">
+      <ul class="navbar-nav mx-auto nav-gf">
+        <li class="nav-item"><a class="nav-link" href="index.html"><i class="bi bi-house-heart"></i><span>Inicio</span></a></li>
+        <li class="nav-item"><a class="nav-link" href="espacios.html"><i class="bi bi-building"></i><span>Espacios</span></a></li>
+        <li class="nav-item"><a class="nav-link" href="entrenadoras.html"><i class="bi bi-person-hearts"></i><span>Entrenadoras</span></a></li>
+        <li class="nav-item"><a class="nav-link" href="membresias.html"><i class="bi bi-gem"></i><span>Membresías</span></a></li>
+        <li class="nav-item"><a class="nav-link" href="locales.html"><i class="bi bi-geo-alt"></i><span>Locales</span></a></li>
+        <li class="nav-item"><a class="nav-link" href="tienda.html"><i class="bi bi-bag-heart"></i><span>Tienda</span></a></li>
+        <li class="nav-item"><a class="nav-link" href="mi-cuenta.html"><i class="bi bi-person-circle"></i><span>Mi cuenta</span></a></li>
+      </ul>
+      <div class="d-flex align-items-center gap-3 mt-3 mt-lg-0">
+        <a href="membresias.html" class="btn-inscribete" aria-label="Inscríbete"><i class="bi bi-lightning-charge-fill"></i><span>Inscríbete</span></a>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<div class="page-header-gf">
+  <div class="container">
+    <span class="section-tag">Trabaja con nosotros</span>
+    <h1>Reparte con GIRL FIT</h1>
+    <p>Lleva los pedidos de nuestra tienda a las socias. Postula aquí y te llamamos.</p>
+  </div>
+</div>
+
+<section class="section-gf pt-4">
+  <div class="container legal-doc">
+    <form id="formRepartidor" class="reclamo-form" novalidate>
+      <h2>1. Tus datos</h2>
+      <p class="small text-muted">Escribe tus nombres tal como figuran en tu DNI: los revisamos con RENIEC.</p>
+      <div class="row g-3">
+        <div class="col-md-4"><label class="form-label" for="p_nombres">Nombres</label><input class="form-control" id="p_nombres" required maxlength="75" autocomplete="given-name"></div>
+        <div class="col-md-4"><label class="form-label" for="p_apellidos">Apellidos</label><input class="form-control" id="p_apellidos" required maxlength="75" autocomplete="family-name"></div>
+        <div class="col-6 col-md-2"><label class="form-label" for="p_dni">DNI</label><input class="form-control" id="p_dni" required maxlength="8" inputmode="numeric" data-solo="digitos"></div>
+        <div class="col-6 col-md-2"><label class="form-label" for="p_celular">Celular</label><input class="form-control" id="p_celular" required maxlength="9" inputmode="numeric" data-solo="digitos" placeholder="9XXXXXXXX"></div>
+      </div>
+
+      <h2>2. Tu vehículo</h2>
+      <div class="row g-3">
+        <div class="col-md-4"><label class="form-label" for="p_vehiculo">¿En qué repartes?</label>
+          <select class="form-select" id="p_vehiculo"><option value="">Elige…</option><option>Moto</option><option>Bicicleta</option><option>Auto</option><option>A pie</option></select></div>
+        <div class="col-md-4 p-motor d-none"><label class="form-label" for="p_placa">Placa</label><input class="form-control" id="p_placa" maxlength="8" placeholder="Ej.: 1234-AB"></div>
+        <div class="col-md-4 p-motor d-none"><label class="form-label" for="p_licencia">N.º de licencia de conducir</label><input class="form-control" id="p_licencia" maxlength="12" placeholder="Ej.: Q12345678"></div>
+        <div class="col-12 p-motor d-none"><div class="form-check"><input class="form-check-input" type="checkbox" id="p_soat"><label class="form-check-label" for="p_soat">Tengo el SOAT vigente</label></div></div>
+      </div>
+
+      <h2>3. ¿Dónde puedes repartir?</h2>
+      <p class="small text-muted">Marca los distritos donde puedes llevar pedidos.</p>
+      <div class="rp-distritos" id="p_distritos">
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d0" value="Ancón"><label class="form-check-label" for="p_d0">Ancón</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d1" value="Ate"><label class="form-check-label" for="p_d1">Ate</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d2" value="Barranco"><label class="form-check-label" for="p_d2">Barranco</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d3" value="Breña"><label class="form-check-label" for="p_d3">Breña</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d4" value="Carabayllo"><label class="form-check-label" for="p_d4">Carabayllo</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d5" value="Chaclacayo"><label class="form-check-label" for="p_d5">Chaclacayo</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d6" value="Chorrillos"><label class="form-check-label" for="p_d6">Chorrillos</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d7" value="Cieneguilla"><label class="form-check-label" for="p_d7">Cieneguilla</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d8" value="Comas"><label class="form-check-label" for="p_d8">Comas</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d9" value="El Agustino"><label class="form-check-label" for="p_d9">El Agustino</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d10" value="Independencia"><label class="form-check-label" for="p_d10">Independencia</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d11" value="Jesús María"><label class="form-check-label" for="p_d11">Jesús María</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d12" value="La Molina"><label class="form-check-label" for="p_d12">La Molina</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d13" value="La Victoria"><label class="form-check-label" for="p_d13">La Victoria</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d14" value="Lima (Cercado)"><label class="form-check-label" for="p_d14">Lima (Cercado)</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d15" value="Lince"><label class="form-check-label" for="p_d15">Lince</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d16" value="Los Olivos"><label class="form-check-label" for="p_d16">Los Olivos</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d17" value="Lurigancho"><label class="form-check-label" for="p_d17">Lurigancho</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d18" value="Lurín"><label class="form-check-label" for="p_d18">Lurín</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d19" value="Magdalena del Mar"><label class="form-check-label" for="p_d19">Magdalena del Mar</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d20" value="Miraflores"><label class="form-check-label" for="p_d20">Miraflores</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d21" value="Pachacámac"><label class="form-check-label" for="p_d21">Pachacámac</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d22" value="Pucusana"><label class="form-check-label" for="p_d22">Pucusana</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d23" value="Pueblo Libre"><label class="form-check-label" for="p_d23">Pueblo Libre</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d24" value="Puente Piedra"><label class="form-check-label" for="p_d24">Puente Piedra</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d25" value="Punta Hermosa"><label class="form-check-label" for="p_d25">Punta Hermosa</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d26" value="Punta Negra"><label class="form-check-label" for="p_d26">Punta Negra</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d27" value="Rímac"><label class="form-check-label" for="p_d27">Rímac</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d28" value="San Bartolo"><label class="form-check-label" for="p_d28">San Bartolo</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d29" value="San Borja"><label class="form-check-label" for="p_d29">San Borja</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d30" value="San Isidro"><label class="form-check-label" for="p_d30">San Isidro</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d31" value="San Juan de Lurigancho"><label class="form-check-label" for="p_d31">San Juan de Lurigancho</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d32" value="San Juan de Miraflores"><label class="form-check-label" for="p_d32">San Juan de Miraflores</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d33" value="San Luis"><label class="form-check-label" for="p_d33">San Luis</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d34" value="San Martín de Porres"><label class="form-check-label" for="p_d34">San Martín de Porres</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d35" value="San Miguel"><label class="form-check-label" for="p_d35">San Miguel</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d36" value="Santa Anita"><label class="form-check-label" for="p_d36">Santa Anita</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d37" value="Santa María del Mar"><label class="form-check-label" for="p_d37">Santa María del Mar</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d38" value="Santa Rosa"><label class="form-check-label" for="p_d38">Santa Rosa</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d39" value="Santiago de Surco"><label class="form-check-label" for="p_d39">Santiago de Surco</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d40" value="Surquillo"><label class="form-check-label" for="p_d40">Surquillo</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d41" value="Villa El Salvador"><label class="form-check-label" for="p_d41">Villa El Salvador</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d42" value="Villa María del Triunfo"><label class="form-check-label" for="p_d42">Villa María del Triunfo</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d43" value="Callao"><label class="form-check-label" for="p_d43">Callao</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d44" value="Bellavista"><label class="form-check-label" for="p_d44">Bellavista</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d45" value="Carmen de la Legua"><label class="form-check-label" for="p_d45">Carmen de la Legua</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d46" value="La Perla"><label class="form-check-label" for="p_d46">La Perla</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d47" value="La Punta"><label class="form-check-label" for="p_d47">La Punta</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d48" value="Mi Perú"><label class="form-check-label" for="p_d48">Mi Perú</label></div>
+          <div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d49" value="Ventanilla"><label class="form-check-label" for="p_d49">Ventanilla</label></div>
+      </div>
+
+      <h2>4. Tu foto</h2>
+      <p class="small text-muted">Una foto de tu cara, con buena luz: la socia la ve para saber quién le lleva su pedido.</p>
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        <img id="p_vista" class="rp-vista d-none" alt="Tu foto">
+        <input type="file" class="form-control" id="p_foto" accept="image/jpeg,image/png,image/webp" style="max-width:360px">
+      </div>
+
+      <div class="form-check mt-4"><input class="form-check-input" type="checkbox" id="p_acepto"><label class="form-check-label small" for="p_acepto">Acepto que GIRL FIT use estos datos para revisar mi postulación y, si me aceptan, para el delivery (ver la <a href="privacidad.html" target="_blank">política de privacidad</a>).</label></div>
+      <button type="submit" class="btn-inscribete mt-3 border-0" id="p_enviar"><i class="bi bi-send-fill"></i><span>Enviar postulación</span></button>
+      <p class="small text-muted mt-3 mb-0">¿Ya eres repartidor? Entra a tu portal con el QR del gimnasio o en <a href="/repartidor">/repartidor</a>.</p>
+    </form>
+  </div>
+</section>
+
+<footer class="footer-gf">
+  <div class="container">
+    <div class="row gy-4">
+      <div class="col-lg-4">
+        <div class="mb-3">
+          <img src="/img/logo-web.png" alt="GirlFit" class="footer-logo">
+        </div>
+        <p class="footer-text">El gimnasio pensado exclusivamente para mujeres. Entrena segura, entrena fuerte.</p>
+      </div>
+      <div class="col-lg-2 col-6">
+        <h6>Sitio</h6>
+        <a href="espacios.html">Espacios</a>
+        <a href="entrenadoras.html">Entrenadoras</a>
+        <a href="membresias.html">Membresías</a>
+        <a href="locales.html">Locales</a>
+        <a href="tienda.html">Tienda</a>
+        <a href="mi-cuenta.html">Mi cuenta</a>
+      </div>
+      <div class="col-lg-3 col-6">
+        <h6>Contacto</h6>
+        <a href="#" id="web-wa"><i class="bi bi-whatsapp me-2"></i>Contacto WhatsApp</a>
+        <a href="#"><i class="bi bi-envelope me-2"></i>hola@girlfit.com</a>
+      </div>
+      <div class="col-lg-3">
+        <h6>Síguenos</h6>
+        <div class="d-flex gap-3 social-row">
+          <a href="#" id="web-ig"><i class="bi bi-instagram"></i></a>
+          <a href="#" id="web-tk"><i class="bi bi-tiktok"></i></a>
+          <a href="#" id="web-fb"><i class="bi bi-facebook"></i></a>
+        </div>
+      </div>
+    </div>
+    <hr class="footer-divider">
+    <p class="footer-legal">
+      <a href="terminos.html">Términos y condiciones</a>
+      <a href="privacidad.html">Política de privacidad</a>
+      <a href="reclamaciones.html" class="footer-libro"><i class="bi bi-book me-1"></i>Libro de Reclamaciones</a>
+    </p>
+    <p class="footer-staff"><a href="repartidores.html"><i class="bi bi-scooter me-1"></i>Trabaja con nosotros como repartidor</a> · <a href="/login"><i class="bi bi-lock-fill me-1"></i>Acceso personal</a></p>
+    <p class="footer-copy">© 2026 Girl Fit. Todos los derechos reservados.</p>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="../js/script.js?v=20261027"></script>
+<script src="../js/repartidores.js?v=20261104"></script>
+</body>
+</html>

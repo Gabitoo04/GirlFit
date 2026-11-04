@@ -1,0 +1,8 @@
+/* Mapa del delivery (componentes/Mapa.jsx) */
+.gf-mapa { width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid #e9ecef; z-index: 0; }
+.gf-pin { width: 34px; height: 34px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 6px rgba(0,0,0,.35); border: 2px solid #fff; }
+.gf-pin i { transform: rotate(45deg); color: #fff; font-size: 15px; }
+.gf-pin.destino { background: #AD5577; }
+.gf-pin.repartidor { background: #198754; }
+.dark-theme .gf-mapa { border-color: #3a3a3a; }

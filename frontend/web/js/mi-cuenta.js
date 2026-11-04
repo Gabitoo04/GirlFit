@@ -192,16 +192,40 @@
 
   // ---------- Pedidos de la tienda con su seguimiento (recojo o delivery) ----------
   // Delivery: Por enviar -> En camino -> Entregado. Recojo: Por recoger -> Entregado. En tiempo real (área "cuentas").
+  // Mientras va "En camino" se ve el mapa con el repartidor moviéndose en vivo (mapaDelivery.js, WebSocket "/delivery").
   const TEXTO_PASO = { 'Por recoger': 'Listo para recoger', 'Por enviar': 'Preparando', 'En camino': 'En camino', Entregado: 'Entregado' };
+  const seguidores = new Map(); // venta_id -> mapa en vivo abierto
+  function cerrarSeguidores() { seguidores.forEach(s => s.cerrar()); seguidores.clear(); }
+  function abrirMapas(pedidos) {
+    cerrarSeguidores();
+    if (!window.GFMapa) return;
+    pedidos.filter(p => p.tipo_entrega === 'Delivery' && p.entrega === 'En camino').forEach(p => {
+      const caja = $(`mcMapa${Number(p.id)}`);
+      if (!caja) return;
+      seguidores.set(p.id, window.GFMapa.seguir(caja, p.id, (s) => {
+        const quien = $(`mcRep${Number(p.id)}`);
+        if (!quien) return;
+        if (s.repartidor) {
+          const r = s.repartidor;
+          quien.innerHTML = `${r.tiene_foto ? `<img class="mc-rep-foto" src="/api/publico/mi-cuenta/repartidor/${Number(r.id)}/foto?v=${Number(r.foto_version) || 0}" alt="">` : '<i class="bi bi-person-circle mc-rep-foto"></i>'}
+            <span><strong>${esc(r.nombre)}</strong> te lo lleva · ${esc(r.vehiculo)}${r.placa ? ' ' + esc(r.placa) : ''}<br><small class="mc-sub" data-vivo>${s.ubicacion ? 'En vivo' : 'Esperando su ubicación…'}</small></span>`;
+        }
+        if (s.en_vivo) { const v = quien.querySelector('[data-vivo]'); if (v) v.textContent = 'En vivo · ' + new Date(s.en_vivo).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }); }
+      }));
+    });
+  }
   async function cargarPedidos() {
     const tarjeta = $('mcPedidosTarjeta');
     try {
       const pedidos = await api(`/api/publico/mi-cuenta/pedidos?cliente=${encodeURIComponent(actual)}`);
       tarjeta.classList.toggle('d-none', !pedidos.length);
-      if (!pedidos.length) return;
+      if (!pedidos.length) { cerrarSeguidores(); return; }
       $('mcPedidos').innerHTML = pedidos.map(p => {
         const actualPaso = p.pasos.indexOf(p.entrega);
-        const pasos = p.pasos.map((paso, i) => `<li class="mc-paso${i < actualPaso ? ' hecho' : ''}${i === actualPaso ? ' actual' : ''}"><span class="mc-paso-punto">${i <= actualPaso ? '<i class="bi bi-check-lg"></i>' : i + 1}</span>${esc(TEXTO_PASO[paso] || paso)}</li>`).join('');
+        const texto = (paso) => (paso === 'Por enviar' && p.listo ? 'Listo, sale pronto' : TEXTO_PASO[paso] || paso);
+        const pasos = p.pasos.map((paso, i) => `<li class="mc-paso${i < actualPaso ? ' hecho' : ''}${i === actualPaso ? ' actual' : ''}"><span class="mc-paso-punto">${i <= actualPaso ? '<i class="bi bi-check-lg"></i>' : i + 1}</span>${esc(texto(paso))}</li>`).join('');
+        const enVivo = p.tipo_entrega === 'Delivery' && p.entrega === 'En camino'
+          ? `<div class="mc-rep" id="mcRep${Number(p.id)}"></div><div class="gf-mapa-web alto mt-2" id="mcMapa${Number(p.id)}" role="region" aria-label="Mapa de tu pedido"></div>` : '';
         const detalle = p.tipo_entrega === 'Delivery'
           ? `<i class="bi bi-geo-alt"></i> ${esc(p.direccion_envio || '')}, ${esc(p.distrito_envio || '')}${p.entrega === 'En camino' && p.repartidor ? ` · lo lleva ${esc(p.repartidor)}` : ''}`
           : '<i class="bi bi-shop"></i> Recógelo en recepción con tu DNI';
@@ -211,8 +235,10 @@
           <p class="mc-sub mb-1">${esc(p.productos || '')}</p>
           <ol class="mc-pasos">${pasos}</ol>
           <p class="mc-sub mb-0">${detalle} ${pago}</p>
+          ${enVivo}
         </div>`;
       }).join('');
+      abrirMapas(pedidos);
     } catch (err) { tarjeta.classList.add('d-none'); }
   }
 

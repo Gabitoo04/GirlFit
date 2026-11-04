@@ -1,0 +1,271 @@
+// =============================================
+// GIRL FIT - Portal del repartidor (/repartidor, en su celular)
+// =============================================
+// Se abre con el QR del módulo Delivery. Entra con su celular y su PIN de 4 números (el primero es 1234 y lo cambia).
+// Ve SOLO sus pedidos: En espera (asignado, aún no listo), Listos (puede recogerlos), En camino y Entregados hoy.
+//   - "Lo recogí": el pedido pasa a En camino y desde ahí su ubicación se ve en el mapa de la clienta.
+//   - "Entregado": si es contraentrega, anota cómo le pagaron (efectivo, Yape o Plin).
+// Tiempo real (WebSocket): los cambios de recepción llegan por "/web" (área 'delivery'); su ubicación sale por
+// "/delivery" cada pocos segundos mientras lleva pedidos (el celular pide permiso; necesita https o localhost).
+import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { io } from 'socket.io-client';
+import Mapa, { enlaceGoogle, enlaceWaze } from './componentes/Mapa.jsx';
+import './estilos/repartidor.css';
+
+const soles = (n) => 'S/ ' + Number(n || 0).toFixed(2);
+
+async function pedir(url, cuerpo) {
+  let r;
+  try {
+    r = await fetch(url, {
+      method: cuerpo === undefined ? 'GET' : 'POST', credentials: 'same-origin',
+      headers: cuerpo === undefined ? {} : { 'Content-Type': 'application/json' }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo)
+    });
+  } catch (e) { return { ok: false, status: 0, datos: { error: 'Sin conexión. Revisa tus datos o el wifi.' } }; }
+  return { ok: r.ok, status: r.status, datos: await r.json().catch(() => ({})) };
+}
+
+function Logo() {
+  return <div className="rp-logo"><img src="/img/logo.png" alt="GIRL FIT" /><span>Repartidores</span></div>;
+}
+
+// Campo de PIN: 4 números, teclado numérico del celular
+function CampoPin({ id, etiqueta, valor, alCambiar, autoFocus }) {
+  return (
+    <div className="mb-3">
+      <label className="form-label fw-semibold" htmlFor={id}>{etiqueta}</label>
+      <input id={id} className="form-control form-control-lg rp-pin" type="password" inputMode="numeric" autoComplete="one-time-code" maxLength={4}
+        pattern="\d{4}" value={valor} autoFocus={autoFocus} onChange={e => alCambiar(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+    </div>
+  );
+}
+
+function Ingreso({ alEntrar }) {
+  const [celular, setCelular] = useState('');
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState('');
+  const [cargando, setCargando] = useState(false);
+  async function entrar(ev) {
+    ev.preventDefault();
+    setCargando(true); setError('');
+    const r = await pedir('/api/repartidor/ingresar', { celular, pin });
+    setCargando(false);
+    if (r.ok) alEntrar(); else { setError(r.datos.error || 'No se pudo entrar'); setPin(''); }
+  }
+  return (
+    <form className="rp-tarjeta" onSubmit={entrar}>
+      <Logo />
+      <h1 className="h5 fw-bold mb-3">Entra a tu portal</h1>
+      <div className="mb-3">
+        <label className="form-label fw-semibold" htmlFor="rp-celular">Tu celular</label>
+        <input id="rp-celular" className="form-control form-control-lg" type="tel" inputMode="numeric" autoComplete="tel" placeholder="9XXXXXXXX" maxLength={9}
+          value={celular} onChange={e => setCelular(e.target.value.replace(/\D/g, '').slice(0, 9))} />
+      </div>
+      <CampoPin id="rp-pin" etiqueta="Tu PIN (4 números)" valor={pin} alCambiar={setPin} />
+      {error ? <div className="alert alert-danger py-2" role="alert">{error}</div> : null}
+      <button className="btn rp-boton w-100" type="submit" disabled={cargando || celular.length !== 9 || pin.length !== 4}>{cargando ? 'Entrando…' : 'Entrar'}</button>
+      <p className="small text-muted mt-3 mb-0">¿Primera vez? Tu PIN es <b>1234</b>. ¿Lo olvidaste? Pide al gimnasio que lo reinicie.</p>
+      <p className="small mt-2 mb-0"><a href="/paginaweb/pages/repartidores.html">¿Quieres repartir con nosotros? Postula aquí</a></p>
+    </form>
+  );
+}
+
+function CambiarPin({ alCambiar, primera }) {
+  const [actual, setActual] = useState(primera ? '1234' : '');
+  const [nuevo, setNuevo] = useState('');
+  const [repetido, setRepetido] = useState('');
+  const [error, setError] = useState('');
+  async function guardar(ev) {
+    ev.preventDefault();
+    if (nuevo !== repetido) return setError('Los dos PIN nuevos no coinciden.');
+    const r = await pedir('/api/repartidor/pin', { actual, nuevo });
+    if (r.ok) alCambiar(); else setError(r.datos.error || 'No se pudo cambiar');
+  }
+  return (
+    <form className="rp-tarjeta" onSubmit={guardar}>
+      <Logo />
+      <h1 className="h5 fw-bold mb-1">Crea tu PIN</h1>
+      <p className="small text-muted mb-3">{primera ? 'Cambia el PIN 1234 por uno que solo tú sepas.' : 'Cambia tu PIN.'}</p>
+      {!primera ? <CampoPin id="rp-actual" etiqueta="PIN actual" valor={actual} alCambiar={setActual} /> : null}
+      <CampoPin id="rp-nuevo" etiqueta="PIN nuevo" valor={nuevo} alCambiar={setNuevo} autoFocus />
+      <CampoPin id="rp-repetido" etiqueta="Repite el PIN nuevo" valor={repetido} alCambiar={setRepetido} />
+      {error ? <div className="alert alert-danger py-2" role="alert">{error}</div> : null}
+      <button className="btn rp-boton w-100" type="submit" disabled={nuevo.length !== 4 || repetido.length !== 4}>Guardar PIN</button>
+    </form>
+  );
+}
+
+const FILTROS = [['Listo', 'Listos'], ['En espera', 'En espera'], ['En camino', 'En camino'], ['Entregado', 'Entregados hoy']];
+
+function Pedido({ p, yo, alActuar }) {
+  const [abierto, setAbierto] = useState(p.etapa === 'En camino');
+  const [ocupado, setOcupado] = useState(false);
+  const [metodo, setMetodo] = useState('');
+  const [error, setError] = useState('');
+  // siguiente: a qué filtro pasa el pedido (así no desaparece de la vista)
+  async function hacer(url, cuerpo = {}, siguiente) {
+    setOcupado(true); setError('');
+    const r = await pedir(url, cuerpo);
+    setOcupado(false);
+    if (r.ok) alActuar(siguiente); else setError(r.datos.error || 'No se pudo');
+  }
+  const hayPunto = p.destino_lat !== null;
+  return (
+    <article className={`rp-pedido etapa-${p.etapa.replace(' ', '-').toLowerCase()}`} data-pedido={p.id}>
+      <header className="d-flex justify-content-between align-items-start gap-2" onClick={() => setAbierto(a => !a)}>
+        <div>
+          <div className="fw-bold">Pedido #{p.id} · {p.distrito_envio}</div>
+          <div className="small">{p.direccion_envio}</div>
+          <div className="small text-muted">{p.productos}</div>
+        </div>
+        <span className={`rp-etapa ${p.etapa.replace(' ', '-').toLowerCase()}`}>{p.etapa}</span>
+      </header>
+      {p.por_cobrar > 0 ? <div className="rp-cobrar"><i className="fas fa-hand-holding-usd me-1"></i>Cobra al entregar: <b>{soles(p.por_cobrar)}</b></div>
+        : <div className="small text-success mt-1"><i className="fas fa-check-circle me-1"></i>Ya está pagado</div>}
+      {abierto ? (
+        <div className="mt-2">
+          {p.referencia_envio ? <div className="small"><b>Referencia:</b> {p.referencia_envio}</div> : null}
+          <div className="small mb-2"><a href={`tel:${p.celular_envio}`}><i className="fas fa-phone me-1"></i>Llamar a la clienta ({p.celular_envio})</a></div>
+          {hayPunto ? (
+            <>
+              <Mapa alto={220} puntos={[{ id: 'd', lat: p.destino_lat, lng: p.destino_lng, tipo: 'destino', texto: p.direccion_envio },
+                ...(yo ? [{ id: 'yo', lat: yo.lat, lng: yo.lng, tipo: 'repartidor', texto: 'Tú' }] : [])]} ajustar={false} />
+              <div className="d-flex gap-2 mt-2">
+                <a className="btn btn-outline-secondary btn-sm flex-fill" href={enlaceGoogle(p.destino_lat, p.destino_lng)} target="_blank" rel="noopener noreferrer"><i className="fas fa-route me-1"></i>Google Maps</a>
+                <a className="btn btn-outline-secondary btn-sm flex-fill" href={enlaceWaze(p.destino_lat, p.destino_lng)} target="_blank" rel="noopener noreferrer"><i className="fab fa-waze me-1"></i>Waze</a>
+              </div>
+            </>
+          ) : <div className="small text-muted">La clienta no marcó el punto en el mapa: guíate por la dirección y llámala.</div>}
+        </div>
+      ) : null}
+      {error ? <div className="alert alert-danger py-2 small mt-2 mb-0">{error}</div> : null}
+      <div className="mt-2">
+        {p.etapa === 'En espera' ? <div className="small text-muted"><i className="fas fa-hourglass-half me-1"></i>El gimnasio aún lo está preparando. Te avisamos aquí cuando esté listo.</div> : null}
+        {p.etapa === 'Listo' ? <button className="btn rp-boton w-100" disabled={ocupado} onClick={() => hacer(`/api/repartidor/pedidos/${p.id}/recoger`, {}, 'En camino')}><i className="fas fa-box me-2"></i>Lo recogí, voy en camino</button> : null}
+        {p.etapa === 'En camino' ? (
+          <>
+            {p.por_cobrar > 0 ? (
+              <select className="form-select mb-2" aria-label="Cómo te pagó" value={metodo} onChange={e => setMetodo(e.target.value)}>
+                <option value="">¿Cómo te pagó?</option><option>Efectivo</option><option>Yape</option><option>Plin</option>
+              </select>
+            ) : null}
+            <button className="btn btn-success w-100 fw-bold" disabled={ocupado || (p.por_cobrar > 0 && !metodo)}
+              onClick={() => hacer(`/api/repartidor/pedidos/${p.id}/entregar`, p.por_cobrar > 0 ? { metodo_pago: metodo } : {}, 'Entregado')}>
+              <i className="fas fa-check me-2"></i>Entregado
+            </button>
+          </>
+        ) : null}
+        {p.etapa === 'Entregado' ? <div className="small text-success"><i className="fas fa-check-double me-1"></i>Entregado {p.entregado_en ? `a las ${p.entregado_en.slice(11)}` : ''}</div> : null}
+      </div>
+    </article>
+  );
+}
+
+// Comparte la ubicación mientras tenga pedidos en camino (o listos para recoger)
+function useUbicacion(activa) {
+  const [yo, setYo] = useState(null);
+  const [aviso, setAviso] = useState('');
+  const socket = useRef(null);
+  useEffect(() => {
+    if (!activa) return undefined;
+    if (!window.isSecureContext || !navigator.geolocation) {
+      setAviso('Tu ubicación no se puede compartir con esta dirección: abre el portal con el QR del gimnasio (https).');
+      return undefined;
+    }
+    // Conexión propia: así siempre lleva la sesión con la que entró (no la de antes de ingresar)
+    socket.current = io('/delivery', { transports: ['websocket', 'polling'], forceNew: true });
+    const id = navigator.geolocation.watchPosition(
+      (pos) => {
+        const punto = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setYo(punto); setAviso('');
+        socket.current.emit('ubicacion', punto);
+      },
+      (e) => setAviso(e.code === 1 ? 'Permite la ubicación para que la clienta vea por dónde vas.' : 'No se pudo leer tu ubicación.'),
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
+    );
+    return () => { navigator.geolocation.clearWatch(id); socket.current.close(); };
+  }, [activa]);
+  return { yo, aviso };
+}
+
+function Portal({ perfil, alSalir, alCambiarPin }) {
+  const [pedidos, setPedidos] = useState(null);
+  const [filtro, setFiltro] = useState('Listo');
+  const [error, setError] = useState('');
+  const cargar = useCallback(async () => {
+    const r = await pedir('/api/repartidor/pedidos');
+    if (r.status === 401) return alSalir();
+    if (r.ok) { setPedidos(r.datos); setError(''); } else setError(r.datos.error || 'No se pudo cargar');
+  }, [alSalir]);
+  useEffect(() => { cargar(); }, [cargar]);
+  // Recepción asigna o marca listo: llega solo, sin recargar
+  useEffect(() => {
+    const s = io('/web', { transports: ['websocket', 'polling'] });
+    s.on('actualizado', (d) => { if (d && d.areas && d.areas.includes('delivery')) cargar(); });
+    const volver = () => { if (document.visibilityState === 'visible') cargar(); };
+    document.addEventListener('visibilitychange', volver);
+    return () => { s.close(); document.removeEventListener('visibilitychange', volver); };
+  }, [cargar]);
+  // Al abrir: el primer filtro que tenga algo
+  const lista = pedidos || [];
+  const primeraVez = useRef(true);
+  useEffect(() => {
+    if (!pedidos || !primeraVez.current) return;
+    primeraVez.current = false;
+    const conAlgo = ['En camino', 'Listo', 'En espera'].find(e => pedidos.some(p => p.etapa === e));
+    if (conAlgo) setFiltro(conAlgo);
+  }, [pedidos]);
+
+  const enCamino = lista.some(p => p.etapa === 'En camino');
+  const { yo, aviso } = useUbicacion(enCamino);
+  const visibles = lista.filter(p => p.etapa === filtro);
+  async function salir() { await pedir('/api/repartidor/salir', {}); alSalir(); }
+
+  return (
+    <div className="rp-portal">
+      <header className="rp-cabecera">
+        {perfil.tiene_foto ? <img className="rp-foto" src={`/api/repartidor/foto?v=${perfil.foto_version}`} alt="" /> : <span className="rp-foto vacia"><i className="fas fa-user"></i></span>}
+        <div className="flex-grow-1">
+          <div className="fw-bold">Hola, {perfil.nombres}</div>
+          <div className="small opacity-75">{perfil.vehiculo}{perfil.placa ? ` · ${perfil.placa}` : ''}</div>
+        </div>
+        <button type="button" className="btn btn-sm btn-light" onClick={alCambiarPin} title="Cambiar PIN"><i className="fas fa-key"></i></button>
+        <button type="button" className="btn btn-sm btn-light" onClick={salir} title="Salir"><i className="fas fa-sign-out-alt"></i></button>
+      </header>
+      {enCamino ? <div className={`rp-gps ${aviso ? 'mal' : 'ok'}`}><i className={`fas ${aviso ? 'fa-location-slash' : 'fa-location-arrow'} me-2`}></i>{aviso || 'Compartiendo tu ubicación con la clienta'}</div> : null}
+      <nav className="rp-filtros" role="tablist">
+        {FILTROS.map(([id, texto]) => {
+          const n = lista.filter(p => p.etapa === id).length;
+          return <button key={id} type="button" role="tab" aria-selected={filtro === id} className={`rp-filtro${filtro === id ? ' activo' : ''}`} onClick={() => setFiltro(id)}>{texto}{n ? <span className="rp-n">{n}</span> : null}</button>;
+        })}
+      </nav>
+      <main className="rp-lista" id="rp-lista">
+        {error ? <div className="alert alert-danger">{error}</div> : null}
+        {pedidos === null ? <p className="text-muted text-center mt-4">Cargando tus pedidos…</p>
+          : !visibles.length ? <p className="text-muted text-center mt-4"><i className="fas fa-motorcycle fa-2x d-block mb-2"></i>{filtro === 'Listo' ? 'No tienes pedidos listos para recoger.' : filtro === 'En espera' ? 'No tienes pedidos en espera.' : filtro === 'En camino' ? 'No llevas pedidos ahora.' : 'Todavía no entregas pedidos hoy.'}</p>
+            : visibles.map(p => <Pedido key={p.id} p={p} yo={yo} alActuar={(siguiente) => { if (siguiente) setFiltro(siguiente); cargar(); }} />)}
+      </main>
+    </div>
+  );
+}
+
+function App() {
+  const [perfil, setPerfil] = useState(undefined); // undefined = revisando, null = sin sesión
+  const [cambiando, setCambiando] = useState(false);
+  const cargar = useCallback(async () => {
+    const r = await pedir('/api/repartidor/yo');
+    setPerfil(r.ok ? r.datos : null);
+  }, []);
+  useEffect(() => { cargar(); }, [cargar]);
+  const salir = useCallback(() => setPerfil(null), []);
+
+  if (perfil === undefined) return <p className="text-center text-muted mt-5">Cargando…</p>;
+  if (!perfil) return <div className="rp-centro"><Ingreso alEntrar={cargar} /></div>;
+  if (perfil.debe_cambiar_pin || cambiando) {
+    return <div className="rp-centro"><CambiarPin primera={perfil.debe_cambiar_pin} alCambiar={() => { setCambiando(false); cargar(); }} /></div>;
+  }
+  return <Portal perfil={perfil} alSalir={salir} alCambiarPin={() => setCambiando(true)} />;
+}
+
+createRoot(document.getElementById('raiz')).render(<StrictMode><App /></StrictMode>);

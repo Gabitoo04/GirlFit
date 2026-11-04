@@ -69,6 +69,9 @@ router.post('/mi-cuenta/entrenamientos/deshacer', miCuenta.deshacerEntrenamiento
 // Historial de pagos y váucher en PDF (con la sesión, o con un enlace firmado de 10 min que pide la app)
 router.get('/mi-cuenta/pagos', miCuenta.pagos);
 router.get('/mi-cuenta/pedidos', miCuenta.pedidos);
+// Seguimiento del delivery en el mapa (la ubicación en vivo llega por WebSocket) y la foto de quien lo lleva
+router.get('/mi-cuenta/pedidos/:id/seguimiento', miCuenta.seguimiento);
+router.get('/mi-cuenta/repartidor/:id/foto', miCuenta.fotoRepartidor);
 router.post('/mi-cuenta/pagos/:id/enlace', miCuenta.enlaceVoucher);
 router.get('/mi-cuenta/pagos/:id/voucher', miCuenta.voucher);
 
@@ -80,6 +83,9 @@ router.post('/pedido', limiteFallos, limitePagos, web.comprar);
 // Precio del carrito para quien compra (con el descuento de socia si le toca), antes de pagar
 router.post('/pedido/cotizar', limiteFallos, web.cotizarPedido);
 router.get('/delivery', web.delivery); // costo del envío y desde cuánto es gratis
+// "Trabaja con nosotros": postular como repartidor (con foto)
+const limitePostulaciones = limitarSolicitudes({ max: Number(process.env.WEB_LIMITE_POSTULACIONES) || 5, ventanaMs: 60 * 60 * 1000, mensaje: 'Ya enviaste varias postulaciones desde tu conexión. Intenta más tarde.' });
+router.post('/repartidores/postular', limiteFallos, limitePostulaciones, (req, res, next) => require('../../services/repartidorService').postular(req.body || {}).then(r => res.json(r)).catch(next));
 
 // Avisos de Mercado Pago (pagos que estaban en revisión). Solo dispara una consulta a Mercado Pago.
 const limiteAvisos = limitarSolicitudes({ max: 300, ventanaMs: 10 * 60 * 1000, mensaje: 'Demasiadas notificaciones.' });

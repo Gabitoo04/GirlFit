@@ -1,0 +1,91 @@
+// Módulo Delivery del panel (permiso: opción "delivery"; se valida al montar el router en app.js)
+//   Pedidos: asignar repartidor, marcar listo, enviar con alguien de fuera, entregar (contraentrega: cómo pagó)
+//   Repartidores: corregir datos, activar/desactivar, reiniciar PIN (vuelve a 1234), eliminar (borrado lógico)
+//   Postulaciones: las del formulario de la web; aceptar crea el repartidor
+//   Configuración: costo del envío y desde cuánto es gratis. QR del portal del repartidor.
+const express = require('express');
+const router = express.Router();
+const repartidores = require('../../services/repartidorService');
+const delivery = require('../../services/deliveryService');
+const bitacora = require('../../services/bitacoraService');
+const { json, manejar } = require('../../utils/controlador');
+
+const anotar = (req, accion, texto, entidad, id) => bitacora.desdeReq(req, accion, texto, { modulo: 'delivery', entidad, entidad_id: id });
+const enviarFoto = (buscar) => manejar(async (req, res) => {
+  const foto = await buscar(req.params.id);
+  if (!foto) return res.status(404).end();
+  res.set('Cache-Control', 'private, max-age=86400').type('jpeg').send(foto);
+});
+
+// ---------- Pedidos ----------
+router.get('/pedidos', json(() => repartidores.pedidosPanel()));
+router.post('/pedidos/:id/asignar', json(async (req, body) => {
+  const r = await repartidores.asignar(req.params.id, body.repartidor_id ? Number(body.repartidor_id) : null);
+  await anotar(req, 'MODIFICACION', r.repartidor ? `Asignó el pedido #${r.id} a ${r.repartidor}` : `Quitó el repartidor del pedido #${r.id}`, 'ventas', r.id);
+  return r;
+}));
+router.post('/pedidos/:id/listo', json(async (req, body) => {
+  const r = await repartidores.marcarListo(req.params.id, req.session.userId, body.listo !== false);
+  await anotar(req, 'MODIFICACION', r.listo ? `Marcó listo el pedido #${r.id}` : `Volvió a "en espera" el pedido #${r.id}`, 'ventas', r.id);
+  return r;
+}));
+// Con alguien que no es repartidor del gimnasio (mototaxi, aplicativo...): se escribe quién lo lleva
+router.post('/pedidos/:id/enviar', json(async (req, body) => {
+  const r = await delivery.enviar(req.params.id, body.repartidor, req.session.userId);
+  await anotar(req, 'MODIFICACION', `Envió el pedido #${r.id} con ${r.repartidor}`, 'ventas', r.id);
+  return r;
+}));
+router.post('/pedidos/:id/entregar', json(async (req, body) => {
+  const r = await delivery.entregar(req.params.id, req.session.userId, { metodo_pago: body.metodo_pago });
+  await anotar(req, 'MODIFICACION', `Entregó el pedido #${r.id}${body.metodo_pago ? ` (cobrado al recibir en ${body.metodo_pago})` : ''}`, 'ventas', r.id);
+  return r;
+}));
+
+// ---------- Repartidores ----------
+router.get('/repartidores', json(() => repartidores.listar()));
+router.get('/repartidores/:id/foto', enviarFoto(repartidores.foto));
+router.put('/repartidores/:id', json(async (req, body) => {
+  const r = await repartidores.actualizar(req.params.id, body);
+  await anotar(req, 'MODIFICACION', `Editó al repartidor ${r.nombre} (${r.estado})`, 'repartidores', r.id);
+  return r;
+}));
+router.post('/repartidores/:id/pin', json(async (req) => {
+  const r = await repartidores.reiniciarPin(req.params.id);
+  await anotar(req, 'MODIFICACION', `Reinició el PIN del repartidor ${r.nombre}`, 'repartidores', r.id);
+  return r;
+}));
+router.delete('/repartidores/:id', json(async (req) => {
+  const r = await repartidores.eliminar(req.params.id);
+  await anotar(req, 'ELIMINACION', `Eliminó al repartidor ${r.nombre}`, 'repartidores', r.id);
+  return { success: true };
+}));
+
+// ---------- Postulaciones ----------
+router.get('/postulaciones', json((req) => repartidores.postulaciones({ estado: req.query.estado })));
+router.get('/postulaciones/:id/foto', enviarFoto(repartidores.fotoPostulacion));
+router.post('/postulaciones/:id/aceptar', json(async (req) => {
+  const r = await repartidores.aceptar(req.params.id, req.session.userId);
+  await anotar(req, 'CREACION', `Aceptó la postulación de ${r.nombre}: ya es repartidor`, 'repartidores', r.id);
+  return r;
+}));
+router.post('/postulaciones/:id/rechazar', json(async (req, body) => {
+  const r = await repartidores.rechazar(req.params.id, body.motivo, req.session.userId);
+  await anotar(req, 'MODIFICACION', `Rechazó la postulación de ${r.nombre}${body.motivo ? `: ${body.motivo}` : ''}`, 'postulaciones_repartidor', r.id);
+  return r;
+}));
+
+// ---------- Configuración y QR del portal ----------
+router.get('/config', json(() => delivery.config()));
+router.put('/config', json(async (req, body) => {
+  const c = delivery.guardarConfig(body);
+  await anotar(req, 'MODIFICACION', `Cambió el delivery: ${c.activo ? 'activo' : 'apagado'}, S/ ${c.costo.toFixed(2)}${c.gratis_desde !== null ? `, gratis desde S/ ${c.gratis_desde.toFixed(2)}` : ''}`, null, null);
+  return c;
+}));
+// QR que abre el portal del repartidor en su celular (la dirección con la que se abrió el panel: laptop, IP o túnel)
+router.get('/qr', manejar(async (req, res) => {
+  const url = `${req.protocol}://${req.get('host')}/repartidor`;
+  const png = await require('qrcode').toBuffer(url, { width: 360, margin: 2, color: { dark: '#2E2E2E', light: '#FFFFFF' } });
+  res.set('Cache-Control', 'no-store').set('X-Portal-Url', url).type('png').send(png);
+}));
+
+module.exports = router;

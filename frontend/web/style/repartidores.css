@@ -1,0 +1,4 @@
+/* "Trabaja con nosotros" (pages/repartidores.html) */
+.rp-distritos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; max-height: 280px; overflow-y: auto;
+  padding: 10px 12px; border: 1px solid #ecd3de; border-radius: 12px; background: #fff; }
+.rp-vista { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 3px solid #f192b9; }

@@ -356,3 +356,12 @@ a[role="link"]:not([href]){ cursor:pointer; }
 }
 .gf-sesion-nombre{ max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .gf-sesion .dropdown-menu{ border-radius:14px; border-color:var(--border-soft); box-shadow:0 10px 30px rgba(101,12,53,.12); }
+
+/* ============ Mapas del delivery (js/mapaDelivery.js) ============ */
+.gf-mapa-web { width: 100%; height: 220px; border-radius: 12px; overflow: hidden; border: 1px solid #e3c4d1; z-index: 0; }
+.gf-mapa-web.alto { height: 300px; }
+.gf-pin { width: 36px; height: 36px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center;
+  border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.gf-pin i { transform: rotate(45deg); color: #fff; font-size: 16px; }
+.gf-pin.destino { background: #AD5577; }
+.gf-pin.repartidor { background: #198754; }

@@ -315,4 +315,4 @@ async function resumenPago(pagoId) {
   return p ? { comprobante: p.comprobante, monto: Number(p.monto), concepto: p.concepto, inicio: p.inicio, vence: p.vence } : {};
 }
 
-module.exports = { planes, productos, consultarSocia, revisarInscripcion, inscribir, renovar, comprar, cotizarPedido, REGISTRAR, CONFIRMAR, COTIZAR };
+module.exports = { planes, productos, consultarSocia, revisarInscripcion, inscribir, renovar, comprar, cotizarPedido, coincideConDni, REGISTRAR, CONFIRMAR, COTIZAR };

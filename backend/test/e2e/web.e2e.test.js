@@ -273,15 +273,23 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.cerrar();
   });
 
-  it('delivery contraentrega: la socia pide a domicilio, recepción lo envía y lo entrega cobrando, y Mi cuenta sigue cada paso sin recargar', async () => {
+  it('delivery contraentrega: la socia marca su casa en el mapa, recepción asigna el repartidor y lo marca listo, él lo recoge desde su portal y la socia lo ve moverse en vivo hasta que lo entrega cobrando', async () => {
     const s = await e.ctx.crearClienta({ conMembresia: true });
     const correo = `delivery.${s.dni}@gmail.com`;
     const celular = '9' + s.dni;
     await e.ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, celular, s.id]);
-    await admin.put('/api/ventas/delivery/config', { activo: true, costo: '7.50', gratis_desde: '' });
-    // Pide desde la tienda
+    await admin.put('/api/delivery/config', { activo: true, costo: '7.50', gratis_desde: '' });
+    // Un repartidor ya aceptado (postuló en la web) con su PIN inicial 1234
+    const celRep = '9' + String(Math.floor(10000000 + Math.random() * 89999999));
+    const jpg = await require('sharp')({ create: { width: 40, height: 40, channels: 3, background: '#198754' } }).jpeg().toBuffer();
+    const post = await e.ctx.cliente().post('/api/publico/repartidores/postular', { nombres: 'Mario Andrés', apellidos: 'Torres Salas', dni: String(72000000 + Math.floor(Math.random() * 999999)),
+      celular: celRep, vehiculo: 'Bicicleta', distritos: ['Surco'], foto: `data:image/jpeg;base64,${jpg.toString('base64')}` });
+    assert.equal(post.status, 200, JSON.stringify(post.datos));
+    const repartidor = (await admin.post(`/api/delivery/postulaciones/${post.datos.id}/aceptar`)).datos;
+
+    // Pide desde la tienda y marca su casa en el mapa
     const page = await nav.pagina(e);
-    await page.goto(e.base + '/paginaweb/pages/tienda.html', { waitUntil: 'networkidle2' });
+    await page.goto(e.base + '/paginaweb/pages/tienda.html', { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForSelector('#productosGrid .btn-agregar');
     await page.click('#productosGrid .btn-agregar'); await nav.esperar(2200);
     await page.click('.btn-carrito-flotante');
@@ -296,15 +304,22 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.type('#w_dir', 'Jr. Las Flores 456, dpto 201'); await page.type('#w_distrito', 'Surco'); await page.type('#w_ref', 'Casa verde');
     await page.click('#w_pago_recibir');
     await page.click('.swal2-confirm');
+    assert.match(await nav.textoAlerta(page), /Marca en el mapa/, 'sin el punto del mapa no deja seguir');
+    await page.waitForSelector('#w_mapa.leaflet-container', { timeout: 20000 });
+    await page.click('#w_mapa'); // toca el mapa: ahí queda el pin
+    await page.waitForSelector('#w_mapa .gf-pin');
+    await page.click('.swal2-confirm');
     await verificarCorreo(page);
     await nav.esperarTitulo(page, /Confirmar pedido/);
     assert.match(await nav.textoAlerta(page), /Envío: S\/ 7\.50/);
     await page.click('.swal2-confirm');
     await nav.esperarTitulo(page, /Pedido recibido|No se pudo/);
     assert.match(await nav.textoAlerta(page), /al recibirlo/);
+    assert.deepEqual(page.erroresJS, []);
     await page.cerrar();
-    const [[v]] = await e.ctx.pool.query("SELECT v.id, v.entrega, v.contraentrega, v.costo_envio, p.estado, p.comprobante FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.cliente_id = ? ORDER BY v.id DESC LIMIT 1", [s.id]);
+    const [[v]] = await e.ctx.pool.query("SELECT v.id, v.entrega, v.contraentrega, v.costo_envio, v.destino_lat, p.estado, p.comprobante FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.cliente_id = ? ORDER BY v.id DESC LIMIT 1", [s.id]);
     assert.deepEqual([v.entrega, v.contraentrega, Number(v.costo_envio), v.estado], ['Por enviar', 1, 7.5, 'Pendiente']);
+    assert.ok(Math.abs(Number(v.destino_lat) + 12.05) < 1, 'guardó el punto del mapa (Lima)');
 
     // La clienta sigue su pedido en Mi cuenta
     const cuenta = await nav.pagina(e);
@@ -315,33 +330,82 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await cuenta.waitForFunction(() => window.io, { timeout: 8000 }); await nav.esperar(800);
     await cuenta.evaluate(() => { window.__sinRecargar = true; });
 
-    // Recepción lo envía y lo entrega desde Historial de Ventas
+    // Recepción, en el módulo Delivery: elige al repartidor (queda en espera) y lo marca listo
     const staff = await nav.pagina(e);
     await nav.login(staff, e.base);
-    await staff.goto(e.base + '/historial_ventas', { waitUntil: 'domcontentloaded' });
-    const boton = (texto) => staff.waitForFunction((nv, t) => {
-      const r = [...document.querySelectorAll('#tabla-pedidos-web tr')].find(x => x.innerText.includes(nv));
-      return r && [...r.querySelectorAll('button')].some(b => b.textContent.includes(t));
-    }, { timeout: 15000 }, v.comprobante, texto);
-    const clic = (texto) => staff.$$eval('#tabla-pedidos-web tr', (t, nv, tx) => [...t.find(x => x.innerText.includes(nv)).querySelectorAll('button')].find(b => b.textContent.includes(tx)).click(), v.comprobante, texto);
-    await boton('Enviar'); await clic('Enviar');
-    await staff.waitForSelector('.swal2-input');
-    await staff.type('.swal2-input', 'Carlos (moto)');
-    await staff.click('.swal2-confirm');
-    await cuenta.waitForFunction(() => /En camino/.test((document.querySelector('#mcPedidos .mc-paso.actual') || {}).innerText || ''), { timeout: 10000 });
-    assert.match(await cuenta.$eval('#mcPedidos', x => x.innerText), /lo lleva Carlos \(moto\)/);
+    await staff.goto(e.base + '/delivery', { waitUntil: 'domcontentloaded' });
+    const fila = `#dl-pedidos tr[data-pedido="${v.id}"]`;
+    await staff.waitForSelector(`${fila} select`, { timeout: 15000 });
+    await staff.select(`${fila} select`, String(repartidor.id));
+    await staff.waitForFunction((sel) => /En espera/.test(document.querySelector(sel).innerText), { timeout: 10000 }, fila);
+    await staff.$$eval(`${fila} button`, bs => bs.find(b => /Marcar listo/.test(b.textContent)).click());
+    await staff.waitForFunction((sel) => /Listo/.test(document.querySelector(sel).innerText), { timeout: 10000 }, fila);
+    await cuenta.waitForFunction(() => /Listo, sale pronto/.test(document.querySelector('#mcPedidos').innerText), { timeout: 10000 });
 
-    await boton('Entregado'); await clic('Entregado');
-    await staff.waitForSelector('.swal2-select');
-    await staff.select('.swal2-select', 'Yape');
-    await staff.click('.swal2-confirm');
+    // El repartidor entra a su portal (con su GPS) y cambia el PIN 1234
+    const portal = await nav.pagina(e);
+    await portal.browserContext().overridePermissions(e.base, ['geolocation']);
+    await portal.setGeolocation({ latitude: -12.12, longitude: -77.01 });
+    await portal.goto(e.base + '/repartidor', { waitUntil: 'domcontentloaded' });
+    await portal.waitForSelector('#rp-celular');
+    await portal.type('#rp-celular', celRep); await portal.type('#rp-pin', '1234');
+    await portal.click('button[type=submit]');
+    await portal.waitForSelector('#rp-nuevo');
+    await portal.type('#rp-nuevo', '4826'); await portal.type('#rp-repetido', '4826');
+    await portal.click('button[type=submit]');
+    const tarjeta = `#rp-lista [data-pedido="${v.id}"]`;
+    await portal.waitForSelector(tarjeta, { timeout: 10000 });
+    assert.match(await portal.$eval(tarjeta, x => x.innerText), /Cobra al entregar: S\/ /);
+    await portal.$$eval(`${tarjeta} button`, bs => bs.find(b => /Lo recogí/.test(b.textContent)).click());
+
+    // La socia ve "En camino", quién lo lleva y su ubicación en vivo en el mapa
+    await cuenta.waitForFunction(() => /En camino/.test((document.querySelector('#mcPedidos .mc-paso.actual') || {}).innerText || ''), { timeout: 10000 });
+    await cuenta.waitForFunction(() => /Mario Andrés/.test((document.querySelector('.mc-rep') || {}).innerText || ''), { timeout: 10000 });
+    await portal.waitForFunction(() => /Compartiendo tu ubicación/.test(document.body.innerText), { timeout: 10000 });
+    await cuenta.waitForFunction(() => /En vivo/.test((document.querySelector('.mc-rep') || {}).innerText || '') && document.querySelector('[id^=mcMapa] .gf-pin.repartidor'), { timeout: 15000 });
+
+    // Lo entrega y anota que le pagaron con Yape
+    await portal.waitForSelector(`${tarjeta} select`);
+    await portal.select(`${tarjeta} select`, 'Yape');
+    await portal.$$eval(`${tarjeta} button`, bs => bs.find(b => /Entregado/.test(b.textContent)).click());
     await cuenta.waitForFunction(() => /Entregado/.test((document.querySelector('#mcPedidos .mc-paso.actual') || {}).innerText || ''), { timeout: 10000 });
     assert.equal(await cuenta.evaluate(() => window.__sinRecargar), true, 'Mi cuenta no se recargó');
+    await staff.waitForFunction((sel) => !document.querySelector(sel), { timeout: 10000 }, fila); // ya no está "por entregar"
     const [[pago]] = await e.ctx.pool.query('SELECT p.estado, p.metodo_pago FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ?', [v.id]);
     assert.deepEqual([pago.estado, pago.metodo_pago], ['Pagado', 'Yape']);
     assert.deepEqual(staff.erroresJS, []);
     assert.deepEqual(cuenta.erroresJS, []);
-    await staff.cerrar(); await cuenta.cerrar();
+    assert.deepEqual(portal.erroresJS, []);
+    await staff.cerrar(); await cuenta.cerrar(); await portal.cerrar();
+  });
+
+  it('trabaja con nosotros: postular como repartidor desde la web, con foto', async () => {
+    const page = await nav.pagina(e);
+    try {
+      await page.goto(e.base + '/paginaweb/pages/repartidores.html', { waitUntil: 'networkidle2' });
+      const dni = String(71000000 + Math.floor(Math.random() * 999999));
+      await page.type('#p_nombres', 'Lucía Fernanda'); await page.type('#p_apellidos', 'Campos Vera');
+      await page.type('#p_dni', dni); await page.type('#p_celular', '9' + dni);
+      await page.select('#p_vehiculo', 'Moto');
+      await page.waitForSelector('#p_placa', { visible: true });
+      await page.type('#p_placa', '4321-ZX'); await page.type('#p_licencia', 'Q87654321'); await page.click('#p_soat');
+      await page.click('#p_distritos input[value="Miraflores"]');
+      const archivo = require('path').join(require('os').tmpdir(), `foto-${dni}.jpg`);
+      require('fs').writeFileSync(archivo, await require('sharp')({ create: { width: 300, height: 300, channels: 3, background: '#f192b9' } }).jpeg().toBuffer());
+      const input = await page.$('#p_foto');
+      await input.uploadFile(archivo);
+      await page.waitForSelector('#p_vista:not(.d-none)');
+      await page.click('#p_enviar');
+      assert.match(await (async () => { await nav.esperarTitulo(page, /Revisa/); return nav.textoAlerta(page); })(), /Acepta/, 'pide aceptar el uso de datos');
+      await page.click('.swal2-confirm'); await nav.esperar(300);
+      await page.click('#p_acepto');
+      await page.click('#p_enviar');
+      await nav.esperarTitulo(page, /Gracias|No se pudo/);
+      assert.match(await nav.textoAlerta(page), /Recibimos tu postulación/);
+      const [[p]] = await e.ctx.pool.query('SELECT vehiculo, placa, distritos, LENGTH(foto) > 1000 AS con_foto FROM postulaciones_repartidor WHERE dni = ?', [dni]);
+      assert.deepEqual([p.vehiculo, p.placa, p.distritos, p.con_foto], ['Moto', '4321-ZX', 'Miraflores', 1]);
+      assert.deepEqual(page.erroresJS, []);
+    } finally { await page.cerrar(); }
   });
 
   it('Mi cuenta en tiempo real: una rutina asignada y una asistencia aparecen sin recargar', async () => {

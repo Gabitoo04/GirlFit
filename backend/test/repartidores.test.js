@@ -1,0 +1,259 @@
+// Módulo Delivery con portal del repartidor:
+// postulación en la web -> recepción la acepta -> el repartidor entra con su celular y el PIN 1234 (lo cambia) ->
+// recepción le asigna un pedido (En espera) y lo marca listo (Listo) -> él lo recoge (En camino) y su ubicación
+// llega en vivo SOLO a la dueña del pedido -> lo entrega (contraentrega: cobra y entra a la caja del día).
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('crypto');
+const { io: conectar } = require('socket.io-client');
+const { iniciar } = require('./helpers/entorno');
+
+let ctx, admin, web, producto, foto;
+const sufijo = () => crypto.randomBytes(3).toString('hex');
+const dniNuevo = () => String(73000000 + Math.floor(Math.random() * 999999));
+const celularNuevo = () => '9' + String(10000000 + Math.floor(Math.random() * 89999999));
+const envio = { direccion: 'Av. Los Olivos 123, dpto 401', distrito: 'Los Olivos', referencia: 'Frente al parque', celular: '987654321', lat: -11.9915, lng: -77.0708 };
+
+async function verificar(correo) {
+  await web.post('/api/publico/correo/codigo', { correo });
+  return (await web.post('/api/publico/correo/verificar', { correo, codigo: '123456' })).datos.verificacion;
+}
+const postulante = (extra = {}) => ({
+  nombres: 'Carlos Alberto', apellidos: 'Ramos Quispe', dni: dniNuevo(), celular: celularNuevo(),
+  vehiculo: 'Moto', placa: '1234-AB', licencia: 'Q12345678', soat_vigente: true, distritos: ['Los Olivos', 'Comas'], foto, ...extra
+});
+
+// Postula, recepción acepta y devuelve { id, celular } y su sesión del portal (ya con el PIN cambiado)
+async function nuevoRepartidor() {
+  const datos = postulante();
+  const p = await web.post('/api/publico/repartidores/postular', datos);
+  assert.equal(p.status, 200, JSON.stringify(p.datos));
+  const a = await admin.post(`/api/delivery/postulaciones/${p.datos.id}/aceptar`);
+  assert.equal(a.status, 200, JSON.stringify(a.datos));
+  const portal = ctx.cliente();
+  assert.equal((await portal.post('/api/repartidor/ingresar', { celular: datos.celular, pin: '1234' })).status, 200);
+  assert.equal((await portal.post('/api/repartidor/pin', { actual: '1234', nuevo: '4826' })).status, 200);
+  return { id: a.datos.id, celular: datos.celular, portal };
+}
+
+// Pedido de delivery contraentrega de una clienta con Mi cuenta abierta
+async function pedidoDeClienta() {
+  const c = await ctx.crearClienta({ conMembresia: true });
+  const cuenta = ctx.cliente();
+  assert.equal((await ctx.entrarMiCuenta(cuenta, c.dni)).status, 200);
+  const correo = `rep${c.dni}@gmail.com`;
+  await ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '987111222', c.id]);
+  const r = await web.post('/api/publico/pedido', {
+    documento: c.dni, telefono: '987111222', correo, verificacion: await verificar(correo),
+    carrito: [{ id: producto.id, cantidad: 1 }], entrega: 'Delivery', envio, contraentrega: true
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.datos));
+  const [ped] = (await cuenta.get('/api/publico/mi-cuenta/pedidos')).datos;
+  return { ventaId: ped.id, cuenta, cliente: c };
+}
+
+const socketDe = (sesion) => new Promise((ok, mal) => {
+  const s = conectar(`${ctx.base}/delivery`, { extraHeaders: { cookie: sesion.cookie() }, transports: ['websocket'], forceNew: true });
+  s.on('connect', () => ok(s));
+  s.on('connect_error', mal);
+});
+const esperarEvento = (s, evento, ms = 4000) => new Promise((ok, mal) => {
+  const t = setTimeout(() => mal(new Error(`no llegó "${evento}"`)), ms);
+  s.once(evento, (d) => { clearTimeout(t); ok(d); });
+});
+const noLlega = (s, evento, ms = 700) => new Promise((ok, mal) => {
+  const f = () => mal(new Error(`llegó "${evento}" y no debía`));
+  s.once(evento, f);
+  setTimeout(() => { s.off(evento, f); ok(); }, ms);
+});
+
+before(async () => {
+  ctx = await iniciar();
+  admin = await ctx.cliente().login('admin');
+  web = ctx.cliente();
+  [[producto]] = await ctx.pool.query("SELECT id, precio FROM productos WHERE nombre = 'Proteína de prueba'");
+  await ctx.pool.query('UPDATE productos SET stock = 200 WHERE id = ?', [producto.id]);
+  await admin.put('/api/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000' });
+  const jpg = await require('sharp')({ create: { width: 60, height: 60, channels: 3, background: '#f192b9' } }).jpeg().toBuffer();
+  foto = `data:image/jpeg;base64,${jpg.toString('base64')}`;
+});
+after(() => ctx.cerrar());
+
+describe('Postulaciones de repartidores', () => {
+  it('valida los datos: con moto pide placa, licencia y SOAT; siempre pide foto y distritos', async () => {
+    const casos = [
+      [{ placa: '' }, /placa/], [{ licencia: '' }, /licencia/], [{ soat_vigente: false }, /SOAT/],
+      [{ foto: null }, /foto/], [{ distritos: [] }, /distrito/], [{ vehiculo: 'Avión' }, /moto, bicicleta/], [{ foto: 'data:text/html;base64,PGI+' }, /imagen/]
+    ];
+    for (const [extra, error] of casos) {
+      const r = await web.post('/api/publico/repartidores/postular', postulante(extra));
+      assert.equal(r.status, 400, JSON.stringify(extra));
+      assert.match(r.datos.error, error);
+    }
+    const bici = await web.post('/api/publico/repartidores/postular', postulante({ vehiculo: 'Bicicleta', placa: '', licencia: '', soat_vigente: false }));
+    assert.equal(bici.status, 200, 'en bicicleta no hace falta placa, licencia ni SOAT');
+  });
+
+  it('no se duplica: la misma persona no postula dos veces mientras esté pendiente', async () => {
+    const d = postulante();
+    assert.equal((await web.post('/api/publico/repartidores/postular', d)).status, 200);
+    const otra = await web.post('/api/publico/repartidores/postular', d);
+    assert.equal(otra.status, 409);
+    assert.match(otra.datos.error, /Ya recibimos/);
+  });
+
+  it('recepción la ve con su foto, la rechaza o la acepta (el repartidor nace con el PIN 1234)', async () => {
+    const d = postulante();
+    const { datos: { id } } = await web.post('/api/publico/repartidores/postular', d);
+    const lista = (await admin.get('/api/delivery/postulaciones')).datos;
+    const suya = lista.find(p => p.id === id);
+    assert.deepEqual([suya.vehiculo, suya.placa, suya.distritos, suya.tiene_foto], ['Moto', '1234-AB', 'Los Olivos, Comas', true]);
+    assert.equal((await admin.crudo(`/api/delivery/postulaciones/${id}/foto`)).headers.get('content-type'), 'image/jpeg');
+
+    const acepta = await admin.post(`/api/delivery/postulaciones/${id}/aceptar`);
+    assert.equal(acepta.datos.pin, '1234');
+    assert.equal((await admin.post(`/api/delivery/postulaciones/${id}/aceptar`)).status, 409, 'no se acepta dos veces');
+    const rep = (await admin.get('/api/delivery/repartidores')).datos.find(r => r.id === acepta.datos.id);
+    assert.deepEqual([rep.nombre, rep.pin_cambiado, rep.estado], ['Carlos Alberto Ramos Quispe', false, 'Activo']);
+    const yaEs = await web.post('/api/publico/repartidores/postular', d);
+    assert.equal(yaEs.status, 409);
+    assert.match(yaEs.datos.error, /Ya eres repartidor/);
+
+    const otra = await web.post('/api/publico/repartidores/postular', postulante());
+    assert.equal((await admin.post(`/api/delivery/postulaciones/${otra.datos.id}/rechazar`, { motivo: 'No reparte en nuestra zona' })).status, 200);
+    assert.ok((await admin.get('/api/delivery/postulaciones?estado=Rechazada')).datos.some(p => p.id === otra.datos.id));
+  });
+
+  it('el módulo necesita el permiso "delivery"', async () => {
+    // En la base de pruebas la recepcionista no tiene el módulo (en la real se le dio con la migración)
+    const recepcion = await ctx.cliente().login('recepcion');
+    assert.equal((await recepcion.get('/api/delivery/pedidos')).status, 403);
+    assert.equal((await ctx.cliente().get('/api/delivery/pedidos')).status, 401, 'sin sesión no');
+    assert.equal((await admin.get('/api/delivery/pedidos')).status, 200);
+  });
+});
+
+describe('Portal del repartidor', () => {
+  it('entra con celular y PIN; con el 1234 debe cambiarlo antes de ver pedidos; 5 errores lo bloquean', async () => {
+    const d = postulante();
+    const { datos: { id } } = await web.post('/api/publico/repartidores/postular', d);
+    await admin.post(`/api/delivery/postulaciones/${id}/aceptar`);
+    const portal = ctx.cliente();
+    assert.equal((await portal.post('/api/repartidor/ingresar', { celular: d.celular, pin: '0000' })).status, 401);
+    const ok = await portal.post('/api/repartidor/ingresar', { celular: d.celular, pin: '1234' });
+    assert.deepEqual([ok.status, ok.datos.debe_cambiar_pin], [200, true]);
+    assert.equal((await portal.get('/api/repartidor/pedidos')).status, 403, 'primero cambia el PIN');
+    assert.equal((await portal.post('/api/repartidor/pin', { actual: '1234', nuevo: '1234' })).status, 400);
+    assert.equal((await portal.post('/api/repartidor/pin', { actual: '1234', nuevo: '5555' })).status, 400, 'muy fácil');
+    assert.equal((await portal.post('/api/repartidor/pin', { actual: '1234', nuevo: '7391' })).status, 200);
+    assert.equal((await portal.get('/api/repartidor/pedidos')).status, 200);
+    assert.equal((await portal.get('/api/repartidor/yo')).datos.debe_cambiar_pin, false);
+
+    const otro = ctx.cliente();
+    for (let i = 0; i < 5; i++) await otro.post('/api/repartidor/ingresar', { celular: d.celular, pin: '0001' });
+    const bloqueado = await otro.post('/api/repartidor/ingresar', { celular: d.celular, pin: '7391' });
+    assert.equal(bloqueado.status, 429, 'bloqueado aunque ahora ponga el PIN correcto');
+
+    // Recepción reinicia el PIN: lo desbloquea y la sesión abierta se cierra
+    const [[rep]] = await ctx.pool.query('SELECT id FROM repartidores WHERE celular = ?', [d.celular]);
+    assert.equal((await admin.post(`/api/delivery/repartidores/${rep.id}/pin`)).status, 200);
+    assert.equal((await portal.get('/api/repartidor/pedidos')).status, 401, 'con el PIN reiniciado debe volver a entrar');
+    assert.equal((await otro.post('/api/repartidor/ingresar', { celular: d.celular, pin: '1234' })).status, 200);
+  });
+
+  it('el pedido pasa de En espera a Listo, él lo recoge y lo entrega cobrando la contraentrega', async () => {
+    const yo = await nuevoRepartidor();
+    const otro = await nuevoRepartidor();
+    const { ventaId } = await pedidoDeClienta();
+
+    assert.equal((await admin.post(`/api/delivery/pedidos/${ventaId}/asignar`, { repartidor_id: yo.id })).status, 200);
+    let [p] = (await yo.portal.get('/api/repartidor/pedidos')).datos.filter(x => x.id === ventaId);
+    assert.deepEqual([p.etapa, p.por_cobrar > 0, p.destino_lat, p.direccion_envio], ['En espera', true, -11.9915, envio.direccion]);
+    assert.equal(p.cliente_id, undefined, 'el repartidor no ve el id de la clienta');
+    assert.equal((await otro.portal.get('/api/repartidor/pedidos')).datos.some(x => x.id === ventaId), false, 'el otro repartidor no lo ve');
+    assert.equal((await yo.portal.post(`/api/repartidor/pedidos/${ventaId}/recoger`)).status, 409, 'todavía no está listo');
+
+    assert.equal((await admin.post(`/api/delivery/pedidos/${ventaId}/listo`)).status, 200);
+    [p] = (await yo.portal.get('/api/repartidor/pedidos')).datos.filter(x => x.id === ventaId);
+    assert.equal(p.etapa, 'Listo');
+    assert.equal((await otro.portal.post(`/api/repartidor/pedidos/${ventaId}/recoger`)).status, 403, 'no es suyo');
+    assert.equal((await yo.portal.post(`/api/repartidor/pedidos/${ventaId}/recoger`)).status, 200);
+    assert.equal((await admin.post(`/api/delivery/pedidos/${ventaId}/asignar`, { repartidor_id: otro.id })).status, 409, 'ya salió: no se reasigna');
+
+    const sinMetodo = await yo.portal.post(`/api/repartidor/pedidos/${ventaId}/entregar`, {});
+    assert.equal(sinMetodo.status, 400);
+    assert.equal((await yo.portal.post(`/api/repartidor/pedidos/${ventaId}/entregar`, { metodo_pago: 'Yape' })).status, 200);
+    const [[v]] = await ctx.pool.query('SELECT v.entrega, v.repartidor_id, p.estado, p.metodo_pago FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ?', [ventaId]);
+    assert.deepEqual([v.entrega, v.repartidor_id, v.estado, v.metodo_pago], ['Entregado', yo.id, 'Pagado', 'Yape']);
+  });
+
+  it('con el pago en línea sin aprobar, recepción no puede marcarlo listo (sigue en espera)', async () => {
+    const { ventaId } = await pedidoDeClienta();
+    await ctx.pool.query("UPDATE ventas v JOIN pagos p ON p.id = v.pago_id SET v.contraentrega = 0, p.estado = 'Pendiente' WHERE v.id = ?", [ventaId]);
+    const r = await admin.post(`/api/delivery/pedidos/${ventaId}/listo`);
+    assert.equal(r.status, 409);
+    assert.match(r.datos.error, /queda en espera/);
+  });
+});
+
+describe('Ubicación en vivo (WebSocket)', () => {
+  it('llega solo a la dueña del pedido y solo mientras va En camino', async () => {
+    const yo = await nuevoRepartidor();
+    const { ventaId, cuenta } = await pedidoDeClienta();
+    const ajena = await pedidoDeClienta(); // otra clienta
+    await admin.post(`/api/delivery/pedidos/${ventaId}/asignar`, { repartidor_id: yo.id });
+    await admin.post(`/api/delivery/pedidos/${ventaId}/listo`);
+
+    const sClienta = await socketDe(cuenta);
+    const sAjena = await socketDe(ajena.cuenta);
+    const sRepartidor = await socketDe(yo.portal);
+    try {
+      sClienta.emit('seguir', { venta_id: ventaId });
+      const seg = await esperarEvento(sClienta, 'seguimiento');
+      assert.deepEqual([seg.entrega, seg.ubicacion, seg.destino], ['Por enviar', null, { lat: -11.9915, lng: -77.0708 }]);
+      assert.equal(seg.repartidor.nombre, 'Carlos Alberto');
+      sAjena.emit('seguir', { venta_id: ventaId });
+      assert.match((await esperarEvento(sAjena, 'seguimiento')).error, /No encontramos/, 'otra clienta no puede seguirlo');
+
+      // Antes de recogerlo: su ubicación no llega a la clienta
+      sRepartidor.emit('ubicacion', { lat: -11.99, lng: -77.06 });
+      await noLlega(sClienta, 'ubicacion');
+
+      await yo.portal.post(`/api/repartidor/pedidos/${ventaId}/recoger`);
+      await new Promise(r => setTimeout(r, 3100)); // una ubicación cada 3 segundos como mucho
+      const llega = esperarEvento(sClienta, 'ubicacion');
+      const ajenaNo = noLlega(sAjena, 'ubicacion', 1000);
+      sRepartidor.emit('ubicacion', { lat: -11.995, lng: -77.065 });
+      assert.deepEqual(await llega, { venta_id: ventaId, lat: -11.995, lng: -77.065, en: (await llega).en });
+      await ajenaNo;
+      const http = (await cuenta.get(`/api/publico/mi-cuenta/pedidos/${ventaId}/seguimiento`)).datos;
+      assert.deepEqual([http.ubicacion.lat, http.ubicacion.lng], [-11.995, -77.065], 'al abrir Mi cuenta ve la última ubicación');
+      assert.equal((await ajena.cuenta.get(`/api/publico/mi-cuenta/pedidos/${ventaId}/seguimiento`)).status, 404);
+      assert.equal((await cuenta.crudo(`/api/publico/mi-cuenta/repartidor/${yo.id}/foto`)).status, 200, 've la foto de quien lo lleva');
+      assert.equal((await ajena.cuenta.crudo(`/api/publico/mi-cuenta/repartidor/${yo.id}/foto`)).status, 404);
+    } finally { sClienta.close(); sAjena.close(); sRepartidor.close(); }
+  });
+});
+
+describe('Repartidores en el panel', () => {
+  it('no se desactiva ni elimina con pedidos sin entregar; eliminarlo borra su foto', async () => {
+    const yo = await nuevoRepartidor();
+    const { ventaId } = await pedidoDeClienta();
+    await admin.post(`/api/delivery/pedidos/${ventaId}/asignar`, { repartidor_id: yo.id });
+    assert.equal((await admin.del(`/api/delivery/repartidores/${yo.id}`)).status, 409);
+    assert.equal((await admin.put(`/api/delivery/repartidores/${yo.id}`, { estado: 'Inactivo' })).status, 409);
+    await admin.post(`/api/delivery/pedidos/${ventaId}/asignar`, { repartidor_id: null });
+    assert.equal((await admin.put(`/api/delivery/repartidores/${yo.id}`, { estado: 'Inactivo' })).status, 200);
+    assert.equal((await yo.portal.get('/api/repartidor/pedidos')).status, 401, 'desactivado: su sesión se cierra');
+    assert.equal((await admin.post(`/api/delivery/pedidos/${ventaId}/asignar`, { repartidor_id: yo.id })).status, 404, 'no se asigna a un inactivo');
+    assert.equal((await admin.del(`/api/delivery/repartidores/${yo.id}`)).status, 200);
+    const [[r]] = await ctx.pool.query('SELECT estado, foto FROM repartidores WHERE id = ?', [yo.id]);
+    assert.deepEqual([r.estado, r.foto], ['Eliminado', null]);
+  });
+
+  it('el QR abre el portal del repartidor', async () => {
+    const r = await admin.crudo('/api/delivery/qr');
+    assert.equal(r.headers.get('content-type'), 'image/png');
+    assert.match(r.headers.get('x-portal-url'), /\/repartidor$/);
+  });
+});

@@ -11,7 +11,7 @@ export const GRUPOS = [
     ['clases', 'fa-calendar-alt', 'Clases']]],
   ['Ventas y Caja', 'fa-cash-register', [
     ['pagos', 'fa-money-bill-wave', 'Pagos'], ['productos', 'fa-box', 'Productos'],
-    ['historial_ventas', 'fa-receipt', 'Historial Ventas'], ['caja', 'fa-cash-register', 'Cierre de Caja']]],
+    ['historial_ventas', 'fa-receipt', 'Historial Ventas'], ['delivery', 'fa-truck', 'Delivery'], ['caja', 'fa-cash-register', 'Cierre de Caja']]],
   ['Página Web', 'fa-globe', [
     ['carrusel', 'fa-photo-film', 'Carrusel del inicio'],
     ['gestion_tienda', 'fa-store', 'Gestión de Tienda'], ['sedes', 'fa-map-marker-alt', 'Sedes'],
@@ -40,6 +40,7 @@ export const REACT = {
   carrusel: lazy(() => import('../modulos/Carrusel.jsx')),
   auditoria: lazy(() => import('../modulos/Auditoria.jsx')),
   historial_ventas: lazy(() => import('../modulos/HistorialVentas.jsx')),
+  delivery: lazy(() => import('../modulos/Delivery.jsx')),
   reportes: lazy(() => import('../modulos/Reportes.jsx')),
   gestion_tienda: lazy(() => import('../modulos/GestionTienda.jsx')),
   productos: lazy(() => import('../modulos/Productos.jsx')),

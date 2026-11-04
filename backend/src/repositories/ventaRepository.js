@@ -108,10 +108,11 @@ class VentaRepository {
 
       // 3. Insertar en ventas
       const [ventaId] = await sequelize.query(
-        `INSERT INTO ventas (cliente_id, pago_id, total, entrega, tipo_entrega, direccion_envio, distrito_envio, referencia_envio, celular_envio, costo_envio, contraentrega)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO ventas (cliente_id, pago_id, total, entrega, tipo_entrega, direccion_envio, distrito_envio, referencia_envio, celular_envio, destino_lat, destino_lng, costo_envio, contraentrega)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         { replacements: [cliente_id, pagoId, montoTotal, envio ? 'Por enviar' : entrega, envio ? 'Delivery' : 'Recojo',
           envio ? envio.direccion : null, envio ? envio.distrito : null, envio ? envio.referencia : null, envio ? envio.celular : null,
+          envio && envio.lat !== undefined ? envio.lat : null, envio && envio.lng !== undefined ? envio.lng : null,
           costoEnvio, envio && envio.contraentrega ? 1 : 0], type: QueryTypes.INSERT, transaction: t }
       );
 

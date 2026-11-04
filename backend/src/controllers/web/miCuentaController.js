@@ -106,6 +106,16 @@ module.exports = {
     if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
     res.json(await require('../../services/deliveryService').pedidosDeClienta(id));
   }),
+  seguimiento: manejar(async (req, res) => {
+    const s = await require('../../services/repartidorService').seguimiento(req.params.id, req.session.cuentas || []);
+    if (!s) return res.status(404).json({ error: 'No encontramos ese pedido en tu cuenta.' });
+    res.json(s);
+  }),
+  fotoRepartidor: manejar(async (req, res) => {
+    const foto = await require('../../services/repartidorService').fotoParaClienta(req.params.id, req.session.cuentas || []);
+    if (!foto) return res.status(404).end();
+    res.set('Cache-Control', 'private, max-age=3600').type('jpeg').send(foto);
+  }),
   pagos: manejar(async (req, res) => {
     const id = permitida(req, req.query.cliente);
     if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });

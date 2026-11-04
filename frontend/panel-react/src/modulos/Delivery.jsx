@@ -1,0 +1,410 @@
+// =============================================
+// GIRL FIT - Módulo Delivery
+// =============================================
+//   - Pedidos: los de delivery de la tienda web. Se asigna un repartidor (queda "En espera") y, cuando el pedido
+//     está preparado y el pago aprobado (o es contraentrega), se marca "Listo": el repartidor lo ve en su portal y
+//     lo recoge. Mapa con dónde va cada repartidor en vivo (WebSocket "/delivery").
+//   - Repartidores: los que entran a su portal con su celular y PIN (QR del portal para que lo escaneen).
+//   - Postulaciones: el formulario "Trabaja con nosotros" de la web. Aceptar crea el repartidor con el PIN 1234.
+//   - Configuración: costo del envío y desde cuánto es gratis.
+// Tiempo real: área 'delivery' del canal "/web" (pedidos, repartidores y postulaciones nuevas).
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Modal from 'react-bootstrap/Modal';
+import { io } from 'socket.io-client';
+import Pagina from '../componentes/Pagina.jsx';
+import { CampoNumero, Selector, Campo } from '../componentes/Campos.jsx';
+import { AccionesFila, BotonesGuardar, Estado, FilaVacia, FiltrosRapidos, NombrePersona } from '../componentes/Ui.jsx';
+import Mapa from '../componentes/Mapa.jsx';
+import { api, soles } from '../nucleo/api';
+import { confirmar, escaparHTML, pedirMotivo, Swal, toast } from '../nucleo/avisos';
+import { useTiempoReal } from '../nucleo/tiempoReal';
+import './Delivery.css';
+
+const PESTANAS = [['pedidos', 'fa-box', 'Pedidos'], ['repartidores', 'fa-motorcycle', 'Repartidores'], ['postulaciones', 'fa-user-plus', 'Postulaciones'], ['config', 'fa-sliders-h', 'Configuración']];
+const ETAPAS = {
+  'Sin repartidor': { tipo: 'error', icono: 'fa-user-slash' },
+  'En espera': { tipo: 'aviso', icono: 'fa-hourglass-half' },
+  Listo: { tipo: 'ok', icono: 'fa-box' },
+  'En camino': { tipo: 'neutro', icono: 'fa-motorcycle' },
+  Entregado: { tipo: 'ok', icono: 'fa-check' }
+};
+const VEHICULOS = ['Moto', 'Bicicleta', 'Auto', 'A pie'];
+const mensaje = (e) => (e.estado ? e.message : 'Error de conexión');
+const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }) : '');
+
+function Etapa({ etapa }) {
+  const e = ETAPAS[etapa] || ETAPAS['Sin repartidor'];
+  return <Estado tipo={e.tipo} icono={e.icono}>{etapa}</Estado>;
+}
+
+export default function Delivery({ sesion, ir }) {
+  const [pestana, setPestana] = useState('pedidos');
+
+  // ---------- Pedidos ----------
+  const [pedidos, setPedidos] = useState(null);
+  const [falla, setFalla] = useState('');
+  const [filtro, setFiltro] = useState('pendientes');
+  const [enVivo, setEnVivo] = useState({}); // repartidor_id -> { nombre, lat, lng, en }
+  const [mapaPedido, setMapaPedido] = useState(null);
+  const cargarPedidos = useCallback(async () => {
+    try { setPedidos(await api('/api/delivery/pedidos')); setFalla(''); } catch (e) { setFalla(mensaje(e)); }
+  }, []);
+
+  // ---------- Repartidores y postulaciones ----------
+  const [repartidores, setRepartidores] = useState(null);
+  const [postulaciones, setPostulaciones] = useState(null);
+  const [estadoPost, setEstadoPost] = useState('Pendiente');
+  const [editando, setEditando] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+  const [qr, setQr] = useState(null); // { src, url }
+  const cargarRepartidores = useCallback(async () => {
+    try { setRepartidores(await api('/api/delivery/repartidores')); } catch (e) { setRepartidores(l => l || []); }
+  }, []);
+  const cargarPostulaciones = useCallback(async () => {
+    try { setPostulaciones(await api(`/api/delivery/postulaciones?estado=${encodeURIComponent(estadoPost)}`)); } catch (e) { setPostulaciones(l => l || []); }
+  }, [estadoPost]);
+
+  // ---------- Configuración ----------
+  const [config, setConfig] = useState({ activo: true, costo: '', gratis_desde: '' });
+  const cargarConfig = useCallback(async () => {
+    try {
+      const d = await api('/api/delivery/config');
+      setConfig({ activo: !!d.activo, costo: String(d.costo ?? ''), gratis_desde: d.gratis_desde === null ? '' : String(d.gratis_desde) });
+    } catch (e) { /* sin datos */ }
+  }, []);
+
+  useEffect(() => { cargarPedidos(); cargarRepartidores(); cargarConfig(); }, [cargarPedidos, cargarRepartidores, cargarConfig]);
+  useEffect(() => { cargarPostulaciones(); }, [cargarPostulaciones]);
+  useTiempoReal(['delivery', 'pedidos'], () => { cargarPedidos(); cargarRepartidores(); cargarPostulaciones(); });
+
+  // Dónde va cada repartidor (lo manda su celular por WebSocket)
+  useEffect(() => {
+    const s = io('/delivery', { transports: ['websocket', 'polling'] });
+    s.on('repartidor', (d) => setEnVivo(m => ({ ...m, [d.id]: d })));
+    return () => { s.close(); };
+  }, []);
+
+  // ---------- Acciones de pedidos ----------
+  async function accion(url, cuerpo, ok) {
+    try { await api(url, { metodo: 'POST', cuerpo }); if (ok) toast(ok); cargarPedidos(); cargarRepartidores(); }
+    catch (e) { Swal.fire('Atención', mensaje(e), 'warning'); }
+  }
+  const asignar = (p, repartidorId) => accion(`/api/delivery/pedidos/${p.id}/asignar`, { repartidor_id: repartidorId ? Number(repartidorId) : null }, repartidorId ? 'Repartidor asignado' : 'Repartidor quitado');
+  const listo = (p, si = true) => accion(`/api/delivery/pedidos/${p.id}/listo`, { listo: si }, si ? 'Pedido listo: el repartidor ya lo ve' : 'Pedido en espera');
+
+  async function enviarConOtro(p) {
+    const r = await Swal.fire({
+      title: `Enviar el pedido #${p.id}`, text: 'Con alguien que no es repartidor de GIRL FIT (mototaxi, aplicativo...). ¿Quién lo lleva?',
+      input: 'text', inputPlaceholder: 'Ej.: Mototaxi de Carlos', showCancelButton: true, confirmButtonText: 'Enviar', cancelButtonText: 'Cancelar',
+      inputValidator: (v) => (String(v || '').trim().length < 2 ? 'Escribe quién lo lleva' : undefined)
+    });
+    if (r.isConfirmed) accion(`/api/delivery/pedidos/${p.id}/enviar`, { repartidor: r.value.trim() }, 'Pedido en camino');
+  }
+
+  async function entregar(p) {
+    let metodo;
+    if (p.por_cobrar > 0) {
+      const r = await Swal.fire({
+        title: '¿El pedido ya llegó a la clienta?', html: `Cobro al recibir: <b>${escaparHTML(soles(p.por_cobrar))}</b>. ¿Cómo pagó?`,
+        input: 'select', inputOptions: { Efectivo: 'Efectivo', Yape: 'Yape', Plin: 'Plin' }, inputPlaceholder: 'Elige cómo pagó',
+        showCancelButton: true, confirmButtonText: 'Entregado y cobrado', cancelButtonText: 'Cancelar',
+        inputValidator: (v) => (v ? undefined : 'Elige cómo pagó')
+      });
+      if (!r.isConfirmed) return;
+      metodo = r.value;
+    } else if (!(await confirmar({ titulo: '¿El pedido ya llegó a la clienta?', boton: 'Sí, entregado', icono: 'question' }))) return;
+    accion(`/api/delivery/pedidos/${p.id}/entregar`, metodo ? { metodo_pago: metodo } : {}, 'Pedido entregado');
+  }
+
+  // ---------- Acciones de repartidores ----------
+  async function verQr() {
+    try {
+      const r = await fetch('/api/delivery/qr', { credentials: 'same-origin' });
+      if (!r.ok) throw new Error('No se pudo crear el QR');
+      setQr({ src: URL.createObjectURL(await r.blob()), url: r.headers.get('X-Portal-Url') });
+    } catch (e) { Swal.fire('Atención', e.message, 'warning'); }
+  }
+  const cerrarQr = () => { if (qr) URL.revokeObjectURL(qr.src); setQr(null); };
+
+  async function reiniciarPin(r) {
+    if (!(await confirmar({ titulo: '¿Reiniciar su PIN?', html: `<b>${escaparHTML(r.nombre)}</b> entrará con el PIN <b>1234</b> y deberá cambiarlo. Su sesión abierta se cierra.`, boton: 'Reiniciar PIN' }))) return;
+    try { await api(`/api/delivery/repartidores/${r.id}/pin`, { metodo: 'POST' }); Swal.fire('PIN reiniciado', `Dile a ${r.nombres} que entre con su celular y el PIN 1234.`, 'success'); cargarRepartidores(); }
+    catch (e) { Swal.fire('Atención', mensaje(e), 'warning'); }
+  }
+  async function eliminar(r) {
+    if (!(await confirmar({ titulo: '¿Eliminar a este repartidor?', html: `<b>${escaparHTML(r.nombre)}</b> ya no podrá entrar a su portal.`, boton: 'Eliminar', peligro: true }))) return;
+    try { await api(`/api/delivery/repartidores/${r.id}`, { metodo: 'DELETE' }); toast('Repartidor eliminado'); cargarRepartidores(); }
+    catch (e) { Swal.fire('Atención', mensaje(e), 'warning'); }
+  }
+  const abrirEditar = (r) => setEditando({ id: r.id, nombre: r.nombre, celular: r.celular, vehiculo: r.vehiculo, placa: r.placa || '', licencia: r.licencia || '', soat_vigente: !!r.soat_vigente, distritos: r.distritos, estado: r.estado });
+  const poner = (campo) => (v) => setEditando(e => ({ ...e, [campo]: v }));
+  async function guardarRepartidor(ev) {
+    ev.preventDefault();
+    setGuardando(true);
+    try {
+      const { id, nombre, ...datos } = editando;
+      await api(`/api/delivery/repartidores/${id}`, { metodo: 'PUT', cuerpo: datos });
+      setEditando(null); toast('Repartidor guardado'); cargarRepartidores();
+    } catch (e) { Swal.fire('Atención', mensaje(e), 'warning'); }
+    setGuardando(false);
+  }
+
+  // ---------- Acciones de postulaciones ----------
+  async function aceptar(p) {
+    if (!(await confirmar({ titulo: '¿Aceptar como repartidor?', html: `<b>${escaparHTML(`${p.nombres} ${p.apellidos}`)}</b> podrá entrar a su portal con su celular y el PIN 1234.`, boton: 'Aceptar', icono: 'question' }))) return;
+    try {
+      const r = await api(`/api/delivery/postulaciones/${p.id}/aceptar`, { metodo: 'POST' });
+      Swal.fire('¡Nuevo repartidor!', `Avísale a ${p.nombres}: entra al portal (QR) con su celular ${r.celular} y el PIN ${r.pin}. Lo cambiará al entrar.`, 'success');
+      cargarPostulaciones(); cargarRepartidores();
+    } catch (e) { Swal.fire('Atención', mensaje(e), 'warning'); }
+  }
+  async function rechazar(p) {
+    const motivo = await pedirMotivo({ titulo: 'Rechazar la postulación', texto: `${p.nombres} ${p.apellidos}`, boton: 'Rechazar', minimo: 3 });
+    if (!motivo) return;
+    try { await api(`/api/delivery/postulaciones/${p.id}/rechazar`, { metodo: 'POST', cuerpo: { motivo } }); toast('Postulación rechazada'); cargarPostulaciones(); }
+    catch (e) { Swal.fire('Atención', mensaje(e), 'warning'); }
+  }
+
+  async function guardarConfig() {
+    try { await api('/api/delivery/config', { metodo: 'PUT', cuerpo: config }); toast('Delivery guardado: la tienda web se actualiza sola'); cargarConfig(); }
+    catch (e) { Swal.fire('Atención', mensaje(e), 'warning'); }
+  }
+
+  // ---------- Vista ----------
+  const lista = pedidos || [];
+  const cuenta = (f) => lista.filter(f).length;
+  const FILTROS = [
+    { id: 'pendientes', texto: 'Por entregar', n: cuenta(p => p.etapa !== 'Entregado') },
+    { id: 'Sin repartidor', texto: 'Sin repartidor', n: cuenta(p => p.etapa === 'Sin repartidor'), tipo: 'error' },
+    { id: 'En espera', texto: 'En espera', n: cuenta(p => p.etapa === 'En espera'), tipo: 'aviso' },
+    { id: 'Listo', texto: 'Listos', n: cuenta(p => p.etapa === 'Listo') },
+    { id: 'En camino', texto: 'En camino', n: cuenta(p => p.etapa === 'En camino') },
+    { id: 'Entregado', texto: 'Entregados (7 días)', n: cuenta(p => p.etapa === 'Entregado') }
+  ];
+  const visibles = filtro === 'pendientes' ? lista.filter(p => p.etapa !== 'Entregado') : lista.filter(p => p.etapa === filtro);
+  const activos = (repartidores || []).filter(r => r.estado === 'Activo');
+  const pendientesPost = (postulaciones || []).length;
+
+  // Mapa general: destinos de los pedidos en camino y dónde va cada repartidor
+  const puntosVivo = useMemo(() => [
+    ...lista.filter(p => p.etapa === 'En camino' && p.destino_lat !== null).map(p => ({ id: `d${p.id}`, lat: p.destino_lat, lng: p.destino_lng, tipo: 'destino', texto: `#${p.id} · ${p.cliente}` })),
+    ...Object.values(enVivo).map(r => ({ id: `r${r.id}`, lat: r.lat, lng: r.lng, tipo: 'repartidor', texto: `${r.nombre} · ${hora(r.en)}` }))
+  ], [lista, enVivo]);
+
+  return (
+    <Pagina titulo="Delivery" icono="fa-truck" sesion={sesion} ir={ir}
+      ayuda="Asigna cada pedido a un repartidor y márcalo listo cuando esté preparado. El repartidor lo ve en su portal y la clienta lo sigue en el mapa."
+      acciones={<button type="button" className="btn btn-gym fw-bold" id="dl-qr" onClick={verQr}><i className="fas fa-qrcode me-2"></i>QR del portal</button>}>
+      <ul className="nav nav-pills mb-3" role="tablist">
+        {PESTANAS.map(([id, icono, texto]) => (
+          <li key={id} className="nav-item" role="presentation">
+            <button type="button" role="tab" aria-selected={pestana === id} className={`nav-link${pestana === id ? ' active' : ''}`} id={`dl-tab-${id}`} onClick={() => setPestana(id)}>
+              <i className={`fas ${icono} me-2`}></i>{texto}
+              {id === 'postulaciones' && estadoPost === 'Pendiente' && pendientesPost ? <span className="badge text-bg-warning ms-2">{pendientesPost}</span> : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {/* ---------- Pedidos ---------- */}
+      <div hidden={pestana !== 'pedidos'}>
+        <div className="mb-3"><FiltrosRapidos opciones={FILTROS} valor={filtro} alCambiar={setFiltro} /></div>
+        {puntosVivo.length ? (
+          <div className="table-container mb-3">
+            <h6 className="fw-bold mb-2"><i className="fas fa-map-marked-alt me-2 text-gf-pink"></i>En camino ahora</h6>
+            <Mapa puntos={puntosVivo} alto={280} ajustar={false} />
+          </div>
+        ) : null}
+        <div className="table-container">
+          <div className="table-responsive">
+            <table className="table table-hover align-middle mb-0">
+              <thead className="table-active"><tr><th>Pedido</th><th>Entrega</th><th>Pago</th><th>Estado</th><th>Repartidor</th><th className="text-end">Acciones</th></tr></thead>
+              <tbody id="dl-pedidos">
+                {falla ? <tr><td colSpan={6} className="text-center text-danger">{falla}</td></tr>
+                  : pedidos === null ? <tr><td colSpan={6} className="text-center text-muted">Cargando…</td></tr>
+                    : !visibles.length ? <FilaVacia columnas={6} icono="fa-truck" texto={filtro === 'pendientes' ? 'No hay pedidos de delivery por entregar' : 'Nada en este filtro'} detalle="Cuando una clienta pida delivery en la tienda web, aparecerá aquí." />
+                      : visibles.map(p => (
+                        <tr key={p.id} data-pedido={p.id}>
+                          <td>
+                            <div className="fw-bold">#{p.id} · <NombrePersona nombre={p.cliente} /></div>
+                            <div className="small text-muted">{p.productos}</div>
+                            <div className="small text-muted">{p.fecha}</div>
+                          </td>
+                          <td className="small">
+                            <div>{p.direccion_envio}, {p.distrito_envio}</div>
+                            {p.referencia_envio ? <div className="text-muted">{p.referencia_envio}</div> : null}
+                            <div className="text-muted"><i className="fas fa-phone me-1"></i>{p.celular_envio}</div>
+                            {p.destino_lat !== null ? <button type="button" className="btn btn-link btn-sm p-0" onClick={() => setMapaPedido(p)}><i className="fas fa-map-marker-alt me-1"></i>Ver en el mapa</button> : <span className="text-muted">Sin punto en el mapa</span>}
+                          </td>
+                          <td className="small">
+                            <span className="monto">{soles(p.total)}</span>
+                            <div>{p.por_cobrar > 0 ? <Estado tipo="aviso" icono="fa-hand-holding-usd">Cobrar al recibir</Estado>
+                              : p.estado_pago === 'Pagado' ? <Estado tipo="ok" icono="fa-check">Pagado</Estado> : <Estado tipo="error" icono="fa-clock">Pago sin aprobar</Estado>}</div>
+                          </td>
+                          <td><Etapa etapa={p.etapa} />{p.listo_en && p.etapa === 'Listo' ? <div className="small text-muted">desde las {p.listo_en}</div> : null}{p.enviado_en && p.etapa === 'En camino' ? <div className="small text-muted">salió {p.enviado_en}</div> : null}</td>
+                          <td style={{ minWidth: 190 }}>
+                            {p.entrega === 'Por enviar' ? (
+                              <select className="form-select form-select-sm" aria-label="Repartidor" value={p.repartidor_id || ''} onChange={e => asignar(p, e.target.value)}>
+                                <option value="">— Elegir repartidor —</option>
+                                {activos.map(r => <option key={r.id} value={r.id}>{r.nombre} ({r.vehiculo})</option>)}
+                              </select>
+                            ) : <span className="small">{p.repartidor || '—'}</span>}
+                          </td>
+                          <td className="text-end">
+                            <AccionesFila
+                              acciones={p.etapa === 'En espera' ? [{ texto: 'Marcar listo', icono: 'fa-box', clase: 'btn-gym fw-bold', onClick: () => listo(p) }]
+                                : p.etapa === 'En camino' ? [{ texto: 'Entregado', icono: 'fa-check', clase: 'btn-outline-success', onClick: () => entregar(p) }] : []}
+                              menu={p.entrega === 'Por enviar' ? [
+                                p.etapa === 'Listo' ? { texto: 'Volver a "en espera"', icono: 'fa-hourglass-half', onClick: () => listo(p, false) } : null,
+                                { texto: 'Enviar con otra persona', icono: 'fa-people-carry', onClick: () => enviarConOtro(p) }
+                              ].filter(Boolean) : []} />
+                          </td>
+                        </tr>
+                      ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <small className="text-muted d-block mt-2">En espera: tiene repartidor pero aún no está listo (por ejemplo, el pago en línea no está aprobado). Listo: el repartidor ya puede recogerlo; él marca "Lo recogí" y "Entregado" en su portal.</small>
+      </div>
+
+      {/* ---------- Repartidores ---------- */}
+      <div hidden={pestana !== 'repartidores'}>
+        <div className="table-container">
+          <div className="table-responsive">
+            <table className="table table-hover align-middle mb-0">
+              <thead className="table-active"><tr><th>Repartidor</th><th>Vehículo</th><th className="d-none d-md-table-cell">Distritos</th><th>Pedidos</th><th>Estado</th><th className="text-end">Acciones</th></tr></thead>
+              <tbody id="dl-repartidores">
+                {repartidores === null ? <tr><td colSpan={6} className="text-center text-muted">Cargando…</td></tr>
+                  : !repartidores.length ? <FilaVacia columnas={6} icono="fa-motorcycle" texto="Aún no hay repartidores" detalle="Acepta una postulación para crear el primero." accion={{ texto: 'Ver postulaciones', icono: 'fa-user-plus', onClick: () => setPestana('postulaciones') }} />
+                    : repartidores.map(r => (
+                      <tr key={r.id}>
+                        <td>
+                          <div className="d-flex align-items-center gap-2">
+                            {r.tiene_foto ? <img className="dl-foto" src={`/api/delivery/repartidores/${r.id}/foto?v=${r.foto_version}`} alt="" /> : <span className="dl-foto vacia"><i className="fas fa-user"></i></span>}
+                            <div><NombrePersona nombre={r.nombre} /><div className="small text-muted">{r.celular} · DNI {r.dni}</div></div>
+                          </div>
+                        </td>
+                        <td className="small">{r.vehiculo}{r.placa ? <div className="text-muted">{r.placa}{r.soat_vigente ? ' · SOAT' : ''}</div> : null}</td>
+                        <td className="small d-none d-md-table-cell">{r.distritos}</td>
+                        <td className="small">{r.pendientes} por entregar<div className="text-muted">{r.entregados} entregados</div></td>
+                        <td>
+                          <Estado tipo={r.estado === 'Activo' ? 'ok' : 'neutro'}>{r.estado}</Estado>
+                          {r.bloqueado ? <div><Estado tipo="error" icono="fa-lock">Bloqueado</Estado></div> : !r.pin_cambiado ? <div className="small text-muted">PIN 1234 sin cambiar</div> : null}
+                        </td>
+                        <td className="text-end">
+                          <AccionesFila acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrirEditar(r) }]}
+                            menu={[{ texto: 'Reiniciar PIN', icono: 'fa-key', onClick: () => reiniciarPin(r) }, { texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminar(r) }]} />
+                        </td>
+                      </tr>
+                    ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* ---------- Postulaciones ---------- */}
+      <div hidden={pestana !== 'postulaciones'}>
+        <div className="mb-3">
+          <FiltrosRapidos valor={estadoPost} alCambiar={setEstadoPost} opciones={[{ id: 'Pendiente', texto: 'Por revisar' }, { id: 'Aceptada', texto: 'Aceptadas' }, { id: 'Rechazada', texto: 'Rechazadas' }]} />
+        </div>
+        <div className="row g-3" id="dl-postulaciones">
+          {postulaciones === null ? <div className="text-muted">Cargando…</div>
+            : !postulaciones.length ? <div className="col-12"><div className="table-container text-center text-muted py-4"><i className="fas fa-user-plus fa-2x mb-2 d-block"></i>{estadoPost === 'Pendiente' ? 'No hay postulaciones por revisar. Llegan desde "Trabaja con nosotros" en la página web.' : 'Nada en este filtro.'}</div></div>
+              : postulaciones.map(p => (
+                <div key={p.id} className="col-md-6 col-xl-4">
+                  <div className="table-container h-100 d-flex gap-3">
+                    {p.tiene_foto ? <img className="dl-foto grande" src={`/api/delivery/postulaciones/${p.id}/foto`} alt="" /> : <span className="dl-foto grande vacia"><i className="fas fa-user"></i></span>}
+                    <div className="small flex-grow-1">
+                      <div className="fw-bold fs-6">{p.nombres} {p.apellidos}</div>
+                      <div>DNI {p.dni} · <i className="fas fa-phone"></i> {p.celular}</div>
+                      <div>{p.vehiculo}{p.placa ? ` · ${p.placa}` : ''}{p.licencia ? ` · Lic. ${p.licencia}` : ''}{p.soat_vigente ? ' · SOAT vigente' : ''}</div>
+                      <div className="text-muted">Distritos: {p.distritos}</div>
+                      <div className="text-muted">Postuló el {p.creado_en}</div>
+                      {p.motivo ? <div className="text-muted">Motivo: {p.motivo}</div> : null}
+                      {p.estado === 'Pendiente' ? (
+                        <div className="d-flex gap-2 mt-2">
+                          <button type="button" className="btn btn-gym btn-sm fw-bold" onClick={() => aceptar(p)}><i className="fas fa-check me-1"></i>Aceptar</button>
+                          <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => rechazar(p)}>Rechazar</button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ))}
+        </div>
+      </div>
+
+      {/* ---------- Configuración ---------- */}
+      <div hidden={pestana !== 'config'}>
+        <div className="table-container">
+          <h5 className="fw-bold mb-1 text-gf-pink"><i className="fas fa-truck me-2"></i>Envío de la tienda web</h5>
+          <p className="text-secondary mb-3">La clienta elige recoger en el gimnasio (gratis) o delivery. Paga en línea o al recibir (efectivo, Yape o Plin).</p>
+          <div className="row g-3 align-items-end">
+            <div className="col-md-3"><div className="form-check form-switch"><input className="form-check-input" type="checkbox" id="deliveryActivo" checked={config.activo} onChange={e => setConfig(c => ({ ...c, activo: e.target.checked }))} /><label className="form-check-label fw-bold" htmlFor="deliveryActivo">Ofrecer delivery</label></div></div>
+            <div className="col-md-3"><CampoNumero etiqueta={<span className="small fw-bold">Costo del envío (S/)</span>} id="deliveryCosto" valor={config.costo} alCambiar={v => setConfig(c => ({ ...c, costo: v }))} decimales={2} min={0} max={500} obligatorio clase="" placeholder="Ej.: 10.00" /></div>
+            <div className="col-md-3"><CampoNumero etiqueta={<span className="small fw-bold">Gratis desde (S/)</span>} id="deliveryGratis" valor={config.gratis_desde} alCambiar={v => setConfig(c => ({ ...c, gratis_desde: v }))} decimales={2} min={0} clase="" placeholder="Vacío = nunca gratis" /></div>
+            <div className="col-md-3"><button className="btn btn-gym fw-bold w-100" type="button" id="btnGuardarDelivery" onClick={guardarConfig}><i className="fas fa-save me-2"></i>Guardar</button></div>
+          </div>
+        </div>
+      </div>
+
+      {/* Ventana: punto de entrega de un pedido */}
+      <Modal show={!!mapaPedido} onHide={() => setMapaPedido(null)} size="lg" centered>
+        {mapaPedido ? (
+          <>
+            <Modal.Header closeButton><Modal.Title className="fw-bold fs-5">Pedido #{mapaPedido.id} · {mapaPedido.distrito_envio}</Modal.Title></Modal.Header>
+            <Modal.Body>
+              <p className="small mb-2">{mapaPedido.direccion_envio}{mapaPedido.referencia_envio ? ` · ${mapaPedido.referencia_envio}` : ''}</p>
+              <Mapa alto={380} puntos={[
+                { id: 'd', lat: mapaPedido.destino_lat, lng: mapaPedido.destino_lng, tipo: 'destino', texto: mapaPedido.direccion_envio },
+                ...(mapaPedido.repartidor_id && enVivo[mapaPedido.repartidor_id] && mapaPedido.etapa === 'En camino'
+                  ? [{ id: 'r', lat: enVivo[mapaPedido.repartidor_id].lat, lng: enVivo[mapaPedido.repartidor_id].lng, tipo: 'repartidor', texto: mapaPedido.repartidor }] : [])
+              ]} />
+            </Modal.Body>
+          </>
+        ) : null}
+      </Modal>
+
+      {/* Ventana: QR del portal del repartidor */}
+      <Modal show={!!qr} onHide={cerrarQr} centered>
+        {qr ? (
+          <>
+            <Modal.Header closeButton><Modal.Title className="fw-bold fs-5">Portal del repartidor</Modal.Title></Modal.Header>
+            <Modal.Body className="text-center">
+              <img src={qr.src} alt="Código QR del portal del repartidor" className="dl-qr" />
+              <p className="mt-2 mb-1 small">Que lo escaneen con la cámara del celular y entren con su número y su PIN.</p>
+              <p className="small text-muted mb-0 text-break">{qr.url}</p>
+              {/^http:\/\/(?!localhost)/.test(qr.url || '') ? <div className="alert alert-warning small mt-2 mb-0">Para enviar su ubicación en vivo, el celular necesita abrir el portal con una dirección segura (https), por ejemplo con el túnel.</div> : null}
+            </Modal.Body>
+            <Modal.Footer><button type="button" className="btn btn-outline-secondary" onClick={() => window.print()}><i className="fas fa-print me-1"></i>Imprimir</button></Modal.Footer>
+          </>
+        ) : null}
+      </Modal>
+
+      {/* Ventana: editar repartidor */}
+      <Modal show={!!editando} onHide={() => setEditando(null)}>
+        {editando ? (
+          <form onSubmit={guardarRepartidor}>
+            <Modal.Header closeButton><Modal.Title className="fw-bold fs-5">{editando.nombre}</Modal.Title></Modal.Header>
+            <Modal.Body>
+              <Campo etiqueta="Celular (con este entra a su portal)" tipo="tel" valor={editando.celular} alCambiar={poner('celular')} validar="celular" obligatorio clase="mb-3" />
+              <Selector etiqueta="Vehículo" valor={editando.vehiculo} alCambiar={poner('vehiculo')} opciones={VEHICULOS} clase="mb-3" />
+              {['Moto', 'Auto'].includes(editando.vehiculo) ? (
+                <div className="row">
+                  <div className="col-6 mb-3"><Campo etiqueta="Placa" valor={editando.placa} alCambiar={poner('placa')} clase="" /></div>
+                  <div className="col-6 mb-3"><Campo etiqueta="Licencia" valor={editando.licencia} alCambiar={poner('licencia')} clase="" /></div>
+                  <div className="col-12 mb-3 form-check ms-2"><input className="form-check-input" type="checkbox" id="dl-soat" checked={editando.soat_vigente} onChange={e => poner('soat_vigente')(e.target.checked)} /><label className="form-check-label" htmlFor="dl-soat">SOAT vigente</label></div>
+                </div>
+              ) : null}
+              <Campo etiqueta="Distritos donde reparte (separados por coma)" valor={editando.distritos} alCambiar={poner('distritos')} clase="mb-3" />
+              <Selector etiqueta="Estado" valor={editando.estado} alCambiar={poner('estado')} opciones={['Activo', 'Inactivo']} clase="mb-2" />
+            </Modal.Body>
+            <Modal.Footer><BotonesGuardar alCancelar={() => setEditando(null)} guardando={guardando} /></Modal.Footer>
+          </form>
+        ) : null}
+      </Modal>
+    </Pagina>
+  );
+}

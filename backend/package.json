@@ -42,7 +42,8 @@
   },
   "devDependencies": {
     "autocannon": "^8.0.0",
-    "puppeteer-core": "^25.16.0"
+    "puppeteer-core": "^25.16.0",
+    "socket.io-client": "^4.8.1"
   },
   "overrides": {
     "express-mysql-session": {

@@ -3,6 +3,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const { iniciarSocketAsistencia } = require('./sockets/asistenciaFacial');
 const { iniciarSocketWeb } = require('./sockets/web');
+const { iniciarSocketDelivery } = require('./sockets/delivery');
 
 // tareas = false en las pruebas automáticas (no corren las tareas programadas)
 function iniciarServidorHttp(app, puerto, alIniciar, { tareas = true } = {}) {
@@ -12,6 +13,7 @@ function iniciarServidorHttp(app, puerto, alIniciar, { tareas = true } = {}) {
   });
   iniciarSocketAsistencia(io, app.get('sessionMiddleware'));
   iniciarSocketWeb(io); // avisos en tiempo real a la página web pública
+  iniciarSocketDelivery(io, app.get('sessionMiddleware')); // ubicación en vivo del repartidor
   servidor.listen(puerto, () => {
     if (tareas) require('./services/tareasProgramadas').iniciarTareas();
     if (alIniciar) alIniciar();

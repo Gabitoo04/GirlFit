@@ -1,0 +1,6 @@
+/* Módulo Delivery */
+.dl-foto { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.dl-foto.grande { width: 84px; height: 84px; border-radius: 12px; }
+.dl-foto.vacia { display: inline-flex; align-items: center; justify-content: center; background: #eef0f3; color: #adb5bd; }
+.dl-qr { width: 260px; max-width: 100%; image-rendering: pixelated; }
+.dark-theme .dl-foto.vacia { background: #2a2a2a; color: #6c757d; }
