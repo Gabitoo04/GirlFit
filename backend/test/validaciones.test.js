@@ -19,7 +19,8 @@ describe('Números (montos y enteros)', () => {
     assert.equal(v.monto('49.90'), 49.9);
     assert.equal(v.monto(49.9), 49.9);
     assert.equal(v.monto(0.1 + 0.2), 0.3, 'un número calculado con 2 decimales reales se acepta');
-    for (const malo of ['1e3', '10.999', '12,50', '+5', 'abc', ' . ', 10.999]) assert.throws(() => v.monto(malo), /decimales/, String(malo));
+    // "12,50" sí vale (coma decimal); "12,505" no (3 decimales)
+    for (const malo of ['1e3', '10.999', '12,505', '+5', 'abc', ' . ', 10.999]) assert.throws(() => v.monto(malo), /decimales/, String(malo));
     assert.throws(() => v.monto(-5), /mayor a 0/);
     assert.throws(() => v.monto('-5'), /mayor a 0/);
     assert.throws(() => v.monto(0), /mayor a 0/);
@@ -138,5 +139,29 @@ describe('Inscripción y Usuarios', () => {
     assert.equal((await admin.post('/api/usuarios', { ...base, dni: '123' })).status, 400);
     const ok = await admin.post('/api/usuarios', base);
     assert.equal(ok.status, 201, JSON.stringify(ok.datos));
+  });
+});
+
+// Lo que escribe una clienta de verdad (celular, copiar y pegar, teclado de iPhone)
+describe('Campos como los escribe una persona', () => {
+  const v = require('../src/utils/validar');
+  it('apellidos cortos reales (Li, Wu) se aceptan', () => {
+    assert.deepEqual(v.nombresApellidos({ nombres: 'Ana', apellidos: 'Li' }), { nombres: 'Ana', apellidos: 'Li', nombre: 'Ana Li' });
+  });
+  it('tildes escritas aparte (iPhone/Mac), espacios invisibles y de más: se limpian', () => {
+    const r = v.nombresApellidos({ nombres: '  José   Ana​Maria ', apellidos: 'Pérez­' });
+    assert.deepEqual([r.nombres, r.apellidos], ['José Ana Maria', 'Pérez']);
+  });
+  it('números de ancho completo y espacios en DNI y celular', () => {
+    assert.equal(v.dni('１２３４５６７８'), '12345678');
+    assert.equal(v.celular('987 654 321'), '987654321');
+  });
+  it('montos con coma decimal ("10,50") valen 10.50', () => {
+    assert.equal(v.monto('10,50'), 10.5);
+    assert.throws(() => v.monto('1,234,50'));
+  });
+  it('correos imposibles se rechazan (dos puntos seguidos, punto junto a la @)', () => {
+    for (const c of ['ana..b@gmail.com', '.ana@gmail.com', 'ana.@gmail.com', 'ana@.gmail.com']) assert.throws(() => v.correo(c), c);
+    assert.equal(v.correo(' Ana.B@Gmail.COM '), 'ana.b@gmail.com');
   });
 });

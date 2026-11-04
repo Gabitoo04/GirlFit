@@ -6,7 +6,11 @@
 // Las mismas reglas están en el navegador (frontend/panel-react/src/nucleo/validar.js) para avisar al escribir.
 const { AppError } = require('./errores');
 
-const texto = (v) => (v === undefined || v === null ? '' : String(v)).trim().replace(/\s+/g, ' ');
+// NFKC: la tilde que un iPhone o una Mac escribe aparte ("e" + "´") se une a su letra, y los números de ancho completo
+// ("１２３") pasan a normales. Se quitan los caracteres invisibles que trae un texto copiado de WhatsApp o de un PDF.
+// El espacio invisible (\u200B) separa palabras: pasa a ser un espacio normal.
+const INVISIBLES = /[\u200C\u200D\u2060\uFEFF\u00AD]/g;
+const texto = (v) => (v === undefined || v === null ? '' : String(v)).normalize('NFKC').replace(/\u200B/g, ' ').replace(INVISIBLES, '').trim().replace(/\s+/g, ' ');
 
 const NOMBRE = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]*$/;
 const CORREO = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/; // solo letras, números y . _ % + - antes de la @
@@ -42,7 +46,8 @@ function celular(v, { campo = 'El celular', obligatorio = false } = {}) {
 function correo(v, { campo = 'El correo', obligatorio = false } = {}) {
   const c = texto(v).toLowerCase();
   if (!c) { if (obligatorio) throw new AppError(`${campo} es obligatorio.`); return null; }
-  if (c.length > 150 || !CORREO.test(c)) throw new AppError(`${campo} no es válido (ejemplo: nombre@gmail.com).`);
+  // Dos puntos seguidos o un punto al inicio o junto a la @: ese correo no existe y el código nunca le llegaría
+  if (c.length > 150 || !CORREO.test(c) || /\.\.|^\.|\.@|@\./.test(c)) throw new AppError(`${campo} no es válido (ejemplo: nombre@gmail.com).`);
   return c;
 }
 
@@ -63,7 +68,8 @@ function monto(v, { campo = 'El monto', obligatorio = true, min = 0, permiteMin 
     if (!isFinite(v) || Math.abs(v * 100 - Math.round(v * 100)) > 1e-6) throw new AppError(`${campo} debe tener como máximo 2 decimales (ej. 49.90).`);
     n = Math.round(v * 100) / 100;
   } else {
-    const t = String(v).trim();
+    // En Perú muchos escriben los decimales con coma ("10,50"): se acepta igual que con punto
+    const t = String(v).trim().replace(/^(\d+),(\d{1,2})$/, '$1.$2');
     if (/^-\d/.test(t)) throw new AppError(`${campo} debe ser mayor ${permiteMin ? 'o igual ' : ''}a ${min}.`);
     if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new AppError(`${campo} debe ser un número con hasta 2 decimales (ej. 49.90).`);
     n = Number(t);
@@ -130,7 +136,8 @@ function nombresApellidos(data) {
 function parteNombre(v, campo) {
   const n = texto(v);
   if (!n) throw new AppError(`${campo} son obligatorios.`);
-  if (n.length < 3 || n.length > 75) throw new AppError(`${campo} deben tener entre 3 y 75 letras.`);
+  // Desde 2 letras: hay apellidos reales cortos (Li, Wu, Ho)
+  if (n.length < 2 || n.length > 75) throw new AppError(`${campo} deben tener entre 2 y 75 letras.`);
   if (!NOMBRE.test(n)) throw new AppError(`${campo} solo pueden tener letras, espacios, apóstrofo o guion.`);
   if (!pareceNombre(n)) throw new AppError(`${campo} no parecen reales: escríbelos como figuran en el DNI.`);
   return n;

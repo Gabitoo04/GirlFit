@@ -154,7 +154,8 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     };
     assert.equal(await escribir('#r_documento', 'a1-2e3.45678+9'), '12345678', 'DNI: solo 8 dígitos');
     assert.equal(await escribir('#r_telefono', '9a8-7e6 5432+1'), '987654321', 'celular: solo 9 dígitos');
-    assert.equal(await escribir('#r_monto', '-1e2,5.678'), '125.67', 'monto: sin signos ni e, 2 decimales');
+    // La coma cuenta como punto decimal (antes se borraba y 12,5 se volvía 125)
+    assert.equal(await escribir('#r_monto', '-1e2,5.678'), '12.56', 'monto: sin signos ni e, coma decimal, 2 decimales');
     await page.select('#r_doc_tipo', 'CE');
     assert.equal(await escribir('#r_documento', 'ce-00 12x'), 'CE0012X', 'carné de extranjería: letras y números');
     assert.deepEqual(page.erroresJS, []);

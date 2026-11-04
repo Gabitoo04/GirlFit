@@ -34,7 +34,7 @@
   });
 
   function revisar(d) {
-    if (d.nombres.length < 3 || d.apellidos.length < 3) return 'Escribe tus nombres y apellidos como figuran en tu DNI.';
+    if (d.nombres.length < 2 || d.apellidos.length < 2) return 'Escribe tus nombres y apellidos como figuran en tu DNI.';
     if (!/^\d{8}$/.test(d.dni)) return 'El DNI debe tener 8 dígitos.';
     if (!/^9\d{8}$/.test(d.celular)) return 'El celular debe tener 9 dígitos y empezar con 9.';
     if (!d.vehiculo) return 'Elige en qué repartes.';

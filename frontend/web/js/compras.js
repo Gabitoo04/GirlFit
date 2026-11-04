@@ -21,10 +21,10 @@
   const REGLAS = {
     dni: [/^(?!(\d)\1{7}$)\d{8}$/, 'El DNI debe tener 8 dígitos y ser real.'],
     nombre: [/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{2,149}$/, 'Escribe tu nombre completo (solo letras).'],
-    nombres: [/^(?=.*[aeiouáéíóúü])(?!.*(\p{L})\1\1)[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{2,74}$/iu, 'Escribe tus nombres como figuran en tu DNI (mínimo 3 letras).'],
-    apellidos: [/^(?=.*[aeiouáéíóúü])(?!.*(\p{L})\1\1)[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{2,74}$/iu, 'Escribe tus apellidos como figuran en tu DNI (mínimo 3 letras).'],
+    nombres: [/^(?=.*[aeiouáéíóúü])(?!.*(\p{L})\1\1)[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{1,74}$/iu, 'Escribe tus nombres como figuran en tu DNI (mínimo 2 letras).'],
+    apellidos: [/^(?=.*[aeiouáéíóúü])(?!.*(\p{L})\1\1)[A-Za-zÁÉÍÓÚÜÑáéíóúüñ][A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]{1,74}$/iu, 'Escribe tus apellidos como figuran en tu DNI (mínimo 2 letras).'],
     celular: [/^9\d{8}$/, 'El celular debe tener 9 dígitos y empezar con 9.'],
-    correo: [/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/, 'Correo no válido (ejemplo: nombre@gmail.com).']
+    correo: [/^(?!\.)(?!.*\.\.)(?!.*\.@)(?!.*@\.)[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/, 'Correo no válido (ejemplo: nombre@gmail.com).']
   };
   function revisar(valores) {
     for (const [campo, valor] of Object.entries(valores)) {
@@ -38,7 +38,9 @@
   const campo = (id, etiqueta, extra = '') => `<label class="form-label small mb-1 mt-2" for="${id}">${etiqueta}</label><input id="${id}" class="form-control" autocomplete="off" ${extra}>`;
   // Nombres y apellidos en dos campos, lado a lado
   const camposNombre = () => `<div class="row g-2"><div class="col-6">${campo('w_nombres', 'Nombres', 'maxlength="75"')}</div><div class="col-6">${campo('w_apellidos', 'Apellidos', 'maxlength="75"')}</div></div>`;
-  const val = (id) => (document.getElementById(id) || {}).value ? document.getElementById(id).value.trim() : '';
+  // Igual que el servidor: une las tildes escritas aparte (iPhone/Mac) y quita los caracteres invisibles de un texto copiado
+  const val = (id) => (document.getElementById(id) || {}).value
+    ? document.getElementById(id).value.normalize('NFKC').replace(/\u200B/g, ' ').replace(/[\u200C\u200D\u2060\uFEFF\u00AD]/g, '').trim().replace(/\s+/g, ' ') : '';
   const soloDigitos = (ids) => ids.forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => { el.value = el.value.replace(/\D/g, ''); }); });
 
   // ====================== VERIFICACIÓN DEL CORREO ======================
@@ -279,7 +281,12 @@
   let _productos = [];
   let carrito = [];
   try { carrito = JSON.parse(localStorage.getItem(CLAVE_CARRITO) || '[]'); } catch (e) { carrito = []; }
-  const guardarCarrito = () => { try { localStorage.setItem(CLAVE_CARRITO, JSON.stringify(carrito)); } catch (e) { /* sin almacenamiento */ } pintarBotonCarrito(); };
+  // Clave del pedido por pagar al recibir: la misma mientras el carrito no cambie. Si el internet falla a mitad del envío
+  // y la clienta vuelve a intentar, el servidor reconoce la clave y devuelve el mismo pedido (no se duplica).
+  // crypto.randomUUID solo existe con https o localhost: sin él se arma una clave igual de única.
+  let clavePedido = null;
+  const nuevaClave = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
+  const guardarCarrito = () => { clavePedido = null; try { localStorage.setItem(CLAVE_CARRITO, JSON.stringify(carrito)); } catch (e) { /* sin almacenamiento */ } pintarBotonCarrito(); };
 
   async function cargarTienda() {
     const grid = document.getElementById('productosGrid');
@@ -481,8 +488,10 @@
         showCancelButton: true, confirmButtonText: 'Hacer el pedido', cancelButtonText: 'Cancelar'
       });
       if (!ok.isConfirmed) return;
+      clavePedido = clavePedido || nuevaClave();
+      Swal.fire({ title: 'Registrando tu pedido…', text: 'No cierres esta página.', allowOutsideClick: false, allowEscapeKey: false, didOpen: () => Swal.showLoading() });
       try {
-        const r = await api('/api/publico/pedido', { ...cuerpo, clave: crypto.randomUUID() });
+        const r = await api('/api/publico/pedido', { ...cuerpo, clave: clavePedido });
         carrito = []; guardarCarrito();
         Swal.fire({ icon: 'success', title: '¡Pedido recibido!', html: `Pedido <b>${escaparHTML(r.comprobante || '')}</b>. Pagas <b>${soles(r.monto)}</b> al recibirlo.<br><br>Síguelo en <b>Mi cuenta</b>: te avisamos cuando salga y cuando llegue.` });
       } catch (e) { Swal.fire('No se pudo completar', escaparHTML(e.message), 'error'); }

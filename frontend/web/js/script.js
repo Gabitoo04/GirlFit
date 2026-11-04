@@ -292,7 +292,8 @@ document.addEventListener('DOMContentLoaded', function () {
     digitos: (v) => v.replace(/\D/g, ''),
     documento: (v) => v.replace(/[^A-Za-z0-9]/g, '').toUpperCase(),
     telefono: (v) => v.replace(/[^\d+\s-]/g, ''),
-    decimal: (v) => { const [e, ...d] = v.replace(/[^\d.]/g, '').split('.'); return d.length ? `${e}.${d.join('').slice(0, 2)}` : e; }
+    // La coma cuenta como punto decimal ("10,50"): antes se borraba y quedaba 1050
+    decimal: (v) => { const [e, ...d] = v.replace(/,/g, '.').replace(/[^\d.]/g, '').split('.'); return d.length ? `${e}.${d.join('').slice(0, 2)}` : e; }
   };
   document.addEventListener('input', (e) => {
     const el = e.target, regla = el && el.dataset && limpiar[el.dataset.solo];

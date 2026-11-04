@@ -219,15 +219,30 @@
 
   const PROVEEDORES = { simulador, mercadopago };
 
+  // Si se cortó la conexión justo al pagar, no se sabe si el cobro se hizo. La clave de ese intento se guarda en el
+  // navegador (por compra: misma dirección y mismos datos) y se reutiliza aunque cierre la ventana o recargue: el
+  // servidor reconoce la clave y devuelve el pago ya hecho en vez de cobrar otra vez. Se borra al terminar.
+  const llaveIntento = (url, cuerpo) => {
+    // Solo los datos de la compra: el permiso del correo y los datos de la tarjeta cambian si vuelve a empezar
+    const { verificacion, token, pago, clave: _c, ...estable } = cuerpo || {};
+    const t = url + JSON.stringify(estable);
+    let h = 5381;
+    for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+    return 'gf_intento_' + h.toString(36);
+  };
+  const leerIntento = (llave) => { try { return sessionStorage.getItem(llave); } catch (e) { return null; } };
+  const guardarIntento = (llave, v) => { try { if (v) sessionStorage.setItem(llave, v); else sessionStorage.removeItem(llave); } catch (e) { /* sin almacenamiento */ } };
+
   // Pide los datos, cobra y llama al endpoint. Si se rechaza, permite reintentar con otro medio.
   async function pagar({ url, cuerpo, monto, concepto, email }) {
+    const llave = llaveIntento(url, cuerpo);
     let cfg;
     try { cfg = await config(); } catch (e) { await Swal.fire('Pasarela no disponible', e.message, 'error'); return null; }
     const prov = PROVEEDORES[cfg.proveedor];
     if (!prov) { await Swal.fire('Pasarela no disponible', `El proveedor "${cfg.proveedor}" no tiene formulario.`, 'error'); return null; }
 
     for (;;) {
-      const intento = clave();
+      const intento = leerIntento(llave) || clave();
       const r = await Swal.fire({
         title: 'Pago en línea',
         html: `${banner(cfg)}
@@ -255,6 +270,7 @@
             const datos = await res.json().catch(() => ({}));
             return { ok: res.ok, status: res.status, datos };
           } catch (e) {
+            guardarIntento(llave, intento); // si recarga o vuelve a empezar, se usa esta misma clave
             Swal.showValidationMessage('Sin conexión con el servidor. Revisa la red y vuelve a pulsar Pagar (no se cobrará dos veces).');
             return false;
           }
@@ -262,6 +278,8 @@
       });
       if (!r.isConfirmed) return null;
       const { ok, status, datos } = r.value;
+      // El servidor respondió: ya se sabe cómo terminó este intento (aprobado, en revisión o rechazado)
+      guardarIntento(llave, null);
       // 202: Mercado Pago dejó el pago en revisión. No es un error ni un pago confirmado todavía.
       if (status === 202 && datos.pendiente) {
         await Swal.fire({ icon: 'info', title: 'Pago en revisión', text: datos.mensaje || datos.error, confirmButtonText: 'Entendido' });

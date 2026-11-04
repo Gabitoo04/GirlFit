@@ -272,6 +272,12 @@ async function limiteContraentrega(dni, correo, celular) {
   }
 }
 
+const pedidosEnCurso = new Set();
+async function pedidoConClave(clave) {
+  const [[v]] = await pool.query('SELECT pago_id, costo_envio FROM ventas WHERE clave_pedido = ?', [clave]);
+  return v ? { ...(await resumenPago(v.pago_id)), contraentrega: true, envio: Number(v.costo_envio), repetido: true } : null;
+}
+
 async function comprar(data) {
   const previo = await yaPagado(data.clave);
   if (previo) return previo;
@@ -291,11 +297,25 @@ async function comprar(data) {
 
   const compra = { cliente_id: existente ? existente.id : null, datos_nueva: datosNueva, carrito, correo: correoVerificado, envio };
   if (envio && envio.contraentrega) {
-    await limiteContraentrega(validar.dni(data.documento), correoVerificado, envio.celular);
-    // Sin pasarela: el pedido se registra con el pago Pendiente; recepción lo cobra al entregarlo
-    const reg = await REGISTRAR.pedido(compra, 'Efectivo');
-    CONFIRMAR.pedido(reg.pago.id, compra);
-    return { ...(await resumenPago(reg.pago.id)), contraentrega: true, envio: envio.costo };
+    // Doble clic o reenvío: la misma clave nunca crea dos pedidos (la que llega al mismo tiempo espera la respuesta)
+    const clave = require('./pagoOnlineService').validarClave(data.clave);
+    const repetido = await pedidoConClave(clave);
+    if (repetido) return repetido;
+    if (pedidosEnCurso.has(clave)) throw new AppError('Tu pedido ya se está registrando, espera un momento.', 409);
+    pedidosEnCurso.add(clave);
+    try {
+      await limiteContraentrega(validar.dni(data.documento), correoVerificado, envio.celular);
+      envio.clave = clave;
+      // Sin pasarela: el pedido se registra con el pago Pendiente; recepción lo cobra al entregarlo
+      let reg;
+      try { reg = await REGISTRAR.pedido(compra, 'Efectivo'); } catch (e) {
+        const ya = await pedidoConClave(clave); // otro servidor o proceso lo registró primero
+        if (ya) return ya;
+        throw e;
+      }
+      CONFIRMAR.pedido(reg.pago.id, compra);
+      return { ...(await resumenPago(reg.pago.id)), contraentrega: true, envio: envio.costo };
+    } finally { pedidosEnCurso.delete(clave); }
   }
   const r = await cobrarYRegistrar(
     { clave: data.clave, token: data.token, pago: data.pago, email: correo, monto: total, concepto: `Pedido web (${unidades} unid.) · ${nombre}`, cliente_id: compra.cliente_id,

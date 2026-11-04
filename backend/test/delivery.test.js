@@ -118,7 +118,7 @@ describe('Delivery', () => {
     await ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '987111222', c.id]);
     const r = await web.post('/api/publico/pedido', {
       documento: c.dni, telefono: '987111222', correo, verificacion: await verificar(correo),
-      carrito: [{ id: producto.id, cantidad: 1 }], entrega: 'Delivery', envio, contraentrega: true
+      carrito: [{ id: producto.id, cantidad: 1 }], entrega: 'Delivery', envio, contraentrega: true, clave: crypto.randomUUID()
     });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
     const [ped] = (await cuenta.get('/api/publico/mi-cuenta/pedidos')).datos;
@@ -156,5 +156,25 @@ describe('Delivery: abuso de la contraentrega', () => {
       const conTarjeta = await web.post('/api/publico/pedido', await datos({ contraentrega: false, token: await tokenTarjeta() }));
       assert.equal(conTarjeta.status, 200, JSON.stringify(conTarjeta.datos));
     } finally { process.env.WEB_MAX_CONTRAENTREGA = antes; }
+  });
+});
+
+describe('Delivery: doble clic en "Confirmar pedido"', () => {
+  it('el mismo pedido por pagar al recibir enviado dos veces (a la vez o seguido) se registra una sola vez', async () => {
+    const correo = correoNuevo();
+    const dni = String(78600000 + Math.floor(Math.random() * 99999));
+    const permiso = await verificar(correo);
+    const cuerpo = {
+      documento: dni, nombres: 'Compradora', apellidos: 'Doble Clic', nombre: 'Compradora Doble Clic', telefono: '923456789', correo,
+      verificacion: permiso, carrito: [{ id: producto.id, cantidad: 1 }], clave: crypto.randomUUID(),
+      entrega: 'Delivery', envio: { ...envio, celular: '9' + dni.slice(0, 8) }, contraentrega: true
+    };
+    const [a, b] = await Promise.all([web.post('/api/publico/pedido', cuerpo), web.post('/api/publico/pedido', cuerpo)]);
+    const c = await web.post('/api/publico/pedido', cuerpo);
+    for (const r of [a, b, c]) assert.ok([200, 409].includes(r.status), JSON.stringify(r.datos));
+    const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) AS n FROM ventas v JOIN clientes cl ON cl.id = v.cliente_id WHERE cl.documento = ?', [dni]);
+    assert.equal(n, 1, 'un solo pedido');
+    const ok = [a, b, c].filter(r => r.status === 200);
+    assert.ok(ok.length >= 1 && ok.every(r => r.datos.comprobante === ok[0].datos.comprobante), 'los reenvíos devuelven el mismo pedido');
   });
 });

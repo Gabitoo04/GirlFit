@@ -45,7 +45,7 @@ async function pedidoDeClienta() {
   await ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '987111222', c.id]);
   const r = await web.post('/api/publico/pedido', {
     documento: c.dni, telefono: '987111222', correo, verificacion: await verificar(correo),
-    carrito: [{ id: producto.id, cantidad: 1 }], entrega: 'Delivery', envio, contraentrega: true
+    carrito: [{ id: producto.id, cantidad: 1 }], entrega: 'Delivery', envio, contraentrega: true, clave: crypto.randomUUID()
   });
   assert.equal(r.status, 200, JSON.stringify(r.datos));
   const [ped] = (await cuenta.get('/api/publico/mi-cuenta/pedidos')).datos;

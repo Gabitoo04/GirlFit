@@ -182,4 +182,4 @@ async function intentoPendiente(clave) {
   if (tx) throw errorPendiente(tx.referencia);
 }
 
-module.exports = { cobrarYRegistrar, registrarOReembolsar, correoGenerico, intentoAprobado, intentoPendiente, reembolsarPago, verificarPago };
+module.exports = { cobrarYRegistrar, registrarOReembolsar, correoGenerico, intentoAprobado, intentoPendiente, reembolsarPago, verificarPago, validarClave };
