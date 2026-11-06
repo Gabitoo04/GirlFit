@@ -59,11 +59,32 @@ describe('Historial de la clienta que vuelve', () => {
     assert.ok(h);
     assert.equal(h.volvio, true);
     assert.equal(h.sinMembresia, false);
-    assert.match(h.resumen, /Fue socia 1 año · no venía hace 3 años/);
+    assert.match(h.resumen, /Fue socia 365 días \(1 año\) · no venía hace 3 años/);
+    assert.equal(h.dias_socia, 365, 'solo cuenta lo que fue socia antes de irse');
+    assert.equal(h.dias_ausencia, 1100);
+    assert.equal(h.dias_sin_membresia, 1095, 'del día siguiente a la última visita hasta ayer, sin membresía');
     assert.equal(h.total_asistencias, 4);
     assert.equal(h.membresias.length, 3);
     assert.equal(h.membresias[0].tipo, 'Mensual 3'); // la más reciente primero
+    assert.deepEqual(h.membresias.map(m => m.periodo), ['ahora', 'antes', 'antes']);
     assert.equal(h.membresias[2].asistencias, 2);
+  });
+
+  it('tiempo exacto: años, meses y días según el calendario', () => {
+    const { duracionExacta } = historial();
+    assert.equal(duracionExacta('2023-10-30', '2026-11-06'), '3 años y 7 días');
+    assert.equal(duracionExacta('2023-09-30', '2026-11-06'), '3 años, 1 mes y 7 días');
+    assert.equal(duracionExacta('2026-01-31', '2026-03-01'), '1 mes y 1 día');
+    assert.equal(duracionExacta('2026-11-05', '2026-11-06'), '1 día');
+  });
+
+  it('las membresías repetidas (borrado lógico) no salen ni suman', async () => {
+    const id = await clienta({ membresias: [[-1460, -1431], [-1460, -1431], [0, 29]], asistencias: [-1450] });
+    const [[a, b]] = [(await ctx.pool.query('SELECT id FROM clientes_membresias WHERE cliente_id = ? ORDER BY id LIMIT 2', [id]))[0]];
+    await ctx.pool.query("UPDATE clientes_membresias SET duplicada_de = ?, estado = 'Cancelada' WHERE id = ?", [a.id, b.id]);
+    const h = await historial().obtener(id);
+    assert.equal(h.membresias.length, 2, JSON.stringify(h.membresias));
+    assert.equal(h.dias_socia, 30);
   });
 
   it('se le venció y renovó un día tarde: también se avisa', async () => {

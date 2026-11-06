@@ -81,6 +81,14 @@ describe('Cambio de membresía', () => {
     assert.equal(cambio.estado, 'Anulado');
   });
 
+  it('no deja crear a mano otra membresía encima de una activa', async () => {
+    const { c } = await conMembresia();
+    const r = await admin.post('/api/membresias', { cliente_id: c.id, tipo: largo.nombre, precio: 1, fecha_inicio: hoy(), fecha_vencimiento: sumarDias(hoy(), 30) });
+    assert.equal(r.status, 400, JSON.stringify(r.datos));
+    assert.match(r.datos.error, /Cambiar membresía/);
+    assert.equal((await filas(c.id)).length, 1);
+  });
+
   it('no deja cambiar a la misma, ni una vencida, ni una congelada', async () => {
     const { membresiaId } = await conMembresia();
     let r = await admin.post(`/api/membresias/${membresiaId}/cambiar`, { plan_id: corto.id, metodo_pago: 'Efectivo' });

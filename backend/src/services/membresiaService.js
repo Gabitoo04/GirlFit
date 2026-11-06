@@ -1,7 +1,7 @@
 const MembresiaRepository = require("../repositories/membresiaRepository");
 const { AppError, soloCampos } = require("../utils/errores");
 const { leerPaginacion, respuesta } = require("../utils/paginacion");
-const { Membresia } = require("../models");
+const { Membresia, ClienteMembresia } = require("../models");
 
 // Membresías vendidas (clientes_membresias). Para renovar con cobro usar renovacionService.
 const CAMPOS = ['cliente_id', 'tipo', 'precio', 'fecha_inicio', 'fecha_vencimiento', 'estado', 'observaciones'];
@@ -55,6 +55,15 @@ class MembresiaService {
     }
     validar(datos);
     await vincularCatalogo(datos);
+    // Una sola membresía por periodo: si se cruza con una activa, se cambia o se renueva (no se crea otra)
+    if ((datos.estado || 'Activa') === 'Activa') {
+      const { Op } = require('sequelize');
+      const cruce = await ClienteMembresia.findOne({ where: {
+        cliente_id: datos.cliente_id, estado: 'Activa', duplicada_de: null,
+        fecha_inicio: { [Op.lte]: datos.fecha_vencimiento }, fecha_vencimiento: { [Op.gte]: datos.fecha_inicio }
+      } });
+      if (cruce) throw new AppError(`Ya tiene "${cruce.tipo}" vigente en esas fechas (hasta el ${String(cruce.fecha_vencimiento).slice(0, 10).split('-').reverse().join('/')}). Usa "Cambiar membresía" o "Renovar".`);
+    }
     return await MembresiaRepository.create(datos);
   }
   // Devuelve { antes, membresia }

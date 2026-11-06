@@ -11,6 +11,7 @@ const ClienteMembresia = sequelize.define('ClienteMembresia', {
   fecha_vencimiento: { type: DataTypes.DATEONLY, allowNull: false },
   estado: { type: DataTypes.ENUM('Activa', 'Vencida', 'Cancelada'), allowNull: false, defaultValue: 'Activa' },
   observaciones: { type: DataTypes.TEXT },
+  duplicada_de: { type: DataTypes.INTEGER, allowNull: true }, // repetida de otra membresía: se oculta (borrado lógico)
   fecha_registro: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
 }, { tableName: 'clientes_membresias', timestamps: false });
 

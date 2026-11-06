@@ -2,17 +2,19 @@ const { Op } = require("sequelize");
 const { ClienteMembresia, Cliente } = require("../models");
 
 class MembresiaRepository {
+  // Las repetidas (duplicada_de) no se listan: son un borrado lógico
   async findAll() {
     return await ClienteMembresia.findAll({
+      where: { duplicada_de: null },
       include: [{ model: Cliente }]
     });
   }
   // Una página de membresías (búsqueda por clienta, DNI, tipo o estado) y el total
   async buscarPagina({ like, q, porPagina, offset }) {
-    const where = q ? { [Op.or]: [
+    const where = { duplicada_de: null, ...(q ? { [Op.or]: [
       { '$Cliente.nombre$': { [Op.like]: like } }, { '$Cliente.documento$': { [Op.like]: like } },
       { tipo: { [Op.like]: like } }, { estado: { [Op.like]: like } }
-    ] } : {};
+    ] } : {}) };
     const { rows, count } = await ClienteMembresia.findAndCountAll({
       where, include: [{ model: Cliente }], order: [['id', 'DESC']], limit: porPagina, offset, subQuery: false, distinct: true
     });

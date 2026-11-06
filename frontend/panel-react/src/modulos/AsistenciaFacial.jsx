@@ -24,9 +24,49 @@ const esperar = (ms) => new Promise(r => setTimeout(r, ms));
 const fecha = (f) => (f ? f.split('-').reverse().join('/') : '—');
 const COLOR_ESTADO = { Activa: 'success', Vencida: 'secondary', Cancelada: 'danger' };
 
-// Ventana "Ver más": el historial de una clienta que vuelve (membresías, asistencias y congelamientos)
+// Una tabla de membresías del historial (con sus cambios y congelamientos)
+function TablaMembresias({ titulo, lista }) {
+  if (!lista.length) return null;
+  return (
+    <>
+      <h6 className="fw-bold mb-2 mt-3">{titulo}</h6>
+      <div className="table-responsive">
+        <table className="table table-sm align-middle mb-0">
+          <thead><tr><th>Membresía</th><th>Desde</th><th>Hasta</th><th>Estado</th><th className="text-end">Asistencias</th></tr></thead>
+          <tbody>
+            {lista.map((m, i) => (
+              <tr key={i}>
+                <td>
+                  {m.tipo}
+                  {(m.cambios || []).map((c, j) => (
+                    <div key={`c${j}`} className="small text-primary"><i className="fas fa-right-left me-1"></i>Cambió el {fecha(c.fecha)}: {c.de} → {c.a}{c.dias_restantes ? ` (le quedaban ${c.dias_restantes} días)` : ''}</div>
+                  ))}
+                  {m.congelamientos.map((g, j) => (
+                    <div key={j} className="small text-info"><i className="fas fa-snowflake me-1"></i>Congeló su membresía {g.dias} días ({fecha(g.desde)} al {fecha(g.hasta)}){g.estado === 'Activo' ? ' · en curso' : ''}{g.motivo ? ` · ${g.motivo}` : ''}</div>
+                  ))}
+                  {m.cupo_congelamiento && m.cupo_congelamiento.usados > 0 ? (
+                    <div className="small text-muted">Usó {m.cupo_congelamiento.usados} de {m.cupo_congelamiento.maximo} días de congelamiento</div>
+                  ) : null}
+                </td>
+                <td>{fecha(m.inicio)}</td>
+                <td>{fecha(m.vence)}</td>
+                <td><span className={`badge bg-${COLOR_ESTADO[m.estado] || 'secondary'}`}>{m.estado}</span></td>
+                <td className="text-end fw-bold">{m.asistencias}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+// Ventana "Ver más": el historial de una clienta que vuelve. Arriba, cuánto fue socia antes de irse y cuánto
+// tiempo estuvo sin venir; abajo, las membresías con las que vuelve y las que tuvo antes.
 function VentanaHistorial({ registro, alCerrar }) {
   const h = registro?.historial;
+  const ahora = h ? h.membresias.filter(m => m.periodo === 'ahora') : [];
+  const antes = h ? h.membresias.filter(m => m.periodo !== 'ahora') : [];
   return (
     <Modal show={!!h} onHide={alCerrar} centered size="lg" aria-labelledby="historialTitulo">
       {h ? (
@@ -35,40 +75,17 @@ function VentanaHistorial({ registro, alCerrar }) {
             <Modal.Title as="h5" className="fw-bold" id="historialTitulo"><i className="fas fa-clock-rotate-left text-warning me-2"></i>Historial de {registro.nombre}</Modal.Title>
           </Modal.Header>
           <Modal.Body>
-            <div className="row g-3 mb-3 text-center">
+            <div className="row g-3 text-center">
               <div className="col-6 col-md-3"><div className="historial-dato"><small>Socia desde</small><strong>{fecha(h.socia_desde)}</strong></div></div>
-              <div className="col-6 col-md-3"><div className="historial-dato"><small>Tiempo como socia</small><strong>{h.tiempo_socia}</strong></div></div>
-              <div className="col-6 col-md-3"><div className="historial-dato"><small>Última visita antes de hoy</small><strong>{h.ultima_visita ? fecha(h.ultima_visita) : 'Nunca vino'}</strong>{h.ausencia ? <span>hace {h.ausencia}</span> : null}</div></div>
+              <div className="col-6 col-md-3"><div className="historial-dato"><small>Fue socia</small><strong>{h.dias_socia ?? '—'} días</strong>{h.dias_socia >= 60 ? <span>unos {h.tiempo_socia}</span> : null}</div></div>
+              <div className="col-6 col-md-3"><div className="historial-dato"><small>Sin venir</small><strong>{h.ausencia || 'Nunca vino'}</strong>{h.ultima_visita ? <span>última visita {fecha(h.ultima_visita)}</span> : null}</div></div>
               <div className="col-6 col-md-3"><div className="historial-dato"><small>Asistencias en total</small><strong>{h.total_asistencias}</strong></div></div>
             </div>
-            <h6 className="fw-bold mb-2">Membresías que tuvo</h6>
-            <div className="table-responsive">
-              <table className="table table-sm align-middle mb-0">
-                <thead><tr><th>Membresía</th><th>Desde</th><th>Hasta</th><th>Estado</th><th className="text-end">Asistencias</th></tr></thead>
-                <tbody>
-                  {h.membresias.map((m, i) => (
-                    <tr key={i}>
-                      <td>
-                        {m.tipo}
-                        {(m.cambios || []).map((c, j) => (
-                          <div key={`c${j}`} className="small text-primary"><i className="fas fa-right-left me-1"></i>Cambió el {fecha(c.fecha)}: {c.de} → {c.a}{c.dias_restantes ? ` (le quedaban ${c.dias_restantes} días)` : ''}</div>
-                        ))}
-                        {m.congelamientos.map((g, j) => (
-                          <div key={j} className="small text-info"><i className="fas fa-snowflake me-1"></i>Congeló su membresía {g.dias} días ({fecha(g.desde)} al {fecha(g.hasta)}){g.estado === 'Activo' ? ' · en curso' : ''}{g.motivo ? ` · ${g.motivo}` : ''}</div>
-                        ))}
-                        {m.cupo_congelamiento && m.cupo_congelamiento.usados > 0 ? (
-                          <div className="small text-muted">Usó {m.cupo_congelamiento.usados} de {m.cupo_congelamiento.maximo} días de congelamiento</div>
-                        ) : null}
-                      </td>
-                      <td>{fecha(m.inicio)}</td>
-                      <td>{fecha(m.vence)}</td>
-                      <td><span className={`badge bg-${COLOR_ESTADO[m.estado] || 'secondary'}`}>{m.estado}</span></td>
-                      <td className="text-end fw-bold">{m.asistencias}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {h.dias_sin_membresia ? (
+              <p className="small text-muted mt-2 mb-0">De ese tiempo, estuvo <b>{h.dias_sin_membresia} días sin ninguna membresía</b>.</p>
+            ) : null}
+            <TablaMembresias titulo="Membresía con la que vuelve" lista={ahora} />
+            <TablaMembresias titulo={ahora.length ? 'Membresías que tuvo antes de irse' : 'Membresías que tuvo'} lista={antes} />
           </Modal.Body>
           <Modal.Footer><button type="button" className="btn btn-gym text-white fw-bold" onClick={alCerrar}>Entendido</button></Modal.Footer>
         </>

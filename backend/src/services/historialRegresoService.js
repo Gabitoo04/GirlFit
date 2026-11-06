@@ -22,6 +22,26 @@ function textoDuracion(dias) {
   return resto ? `${a} y ${resto} ${resto === 1 ? 'mes' : 'meses'}` : a;
 }
 
+// Tiempo exacto entre dos fechas 'AAAA-MM-DD' contando el calendario: "3 años, 1 mes y 5 días"
+function duracionExacta(desde, hasta) {
+  const [a1, m1, d1] = desde.split('-').map(Number);
+  const [a2, m2, d2] = hasta.split('-').map(Number);
+  // "desde" + n meses (el 31/01 + 1 mes es el 28/02, no el 03/03)
+  const masMeses = (n) => { const ult = new Date(Date.UTC(a1, m1 - 1 + n + 1, 0)).getUTCDate(); return Date.UTC(a1, m1 - 1 + n, Math.min(d1, ult)); };
+  const fin = Date.UTC(a2, m2 - 1, d2);
+  let total = (a2 - a1) * 12 + (m2 - m1);
+  if (masMeses(total) > fin) total--;
+  const dias = Math.round((fin - masMeses(total)) / DIA);
+  const anios = Math.floor(total / 12), meses = total % 12;
+  const partes = [];
+  if (anios > 0) partes.push(`${anios} ${anios === 1 ? 'año' : 'años'}`);
+  if (meses > 0) partes.push(`${meses} ${meses === 1 ? 'mes' : 'meses'}`);
+  if (dias > 0) partes.push(`${dias} ${dias === 1 ? 'día' : 'días'}`);
+  if (!partes.length) return '0 días';
+  return partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`;
+}
+const conDias = (n) => `${n} ${n === 1 ? 'día' : 'días'}`;
+
 // Une rangos [desde, hasta] de días (incluidos) que se tocan o se pisan
 function unir(rangos) {
   const orden = [...rangos].sort((a, b) => a[0] - b[0]);
@@ -45,7 +65,7 @@ async function obtener(clienteId) {
             DATE_FORMAT(cm.fecha_inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(cm.fecha_vencimiento, '%Y-%m-%d') AS vence,
             (SELECT COUNT(*) FROM asistencias a WHERE a.cliente_id = cm.cliente_id AND a.estado = 'Ingreso Exitoso'
                AND a.fecha_hora >= cm.fecha_inicio AND a.fecha_hora < cm.fecha_vencimiento + INTERVAL 1 DAY) AS asistencias
-       FROM clientes_membresias cm WHERE cm.cliente_id = ? AND cm.fecha_inicio <= CURDATE()
+       FROM clientes_membresias cm WHERE cm.cliente_id = ? AND cm.fecha_inicio <= CURDATE() AND cm.duplicada_de IS NULL
       ORDER BY cm.fecha_inicio, cm.id`, [clienteId]);
   if (!membresias.length) return null;
 
@@ -64,9 +84,14 @@ async function obtener(clienteId) {
   const ultima = base.ultima ? aDia(base.ultima) : null;
   // Días con membresía vigente (las canceladas ya no cubren: la clienta dejó de ser socia)
   const cubiertos = unir(usadas.filter(m => m.estado !== 'Cancelada').map(m => [aDia(m.inicio), aDia(m.vence)]));
-  // Tiempo como socia: todas las membresías usadas, hasta hoy
-  const tiempo = unir(usadas.map(m => [aDia(m.inicio), Math.min(aDia(m.vence), hoy)]))
+  // Ahora: las membresías del periodo sin cortes que llega hasta hoy (con las que vuelve). Antes: todas las demás.
+  const bloqueHoy = cubiertos.find(([d, h]) => d <= hoy && hoy <= h);
+  const esAntes = (m) => !(bloqueHoy && m.estado !== 'Cancelada' && aDia(m.inicio) >= bloqueHoy[0] && aDia(m.inicio) <= bloqueHoy[1]);
+  const antes = usadas.filter(esAntes);
+  // Tiempo que fue socia antes de irse (días con membresía, sin contar dos veces los que se cruzan)
+  const contar = (lista) => unir(lista.map(m => [aDia(m.inicio), Math.min(aDia(m.vence), hoy)]))
     .reduce((s, [d, h]) => s + Math.max(0, h - d + 1), 0);
+  const tiempo = contar(antes.length ? antes : usadas);
 
   // Desde el día siguiente a su última visita (o desde su primera membresía) hasta hoy: ¿hubo días sin membresía?
   const desde = ultima !== null ? ultima + 1 : aDia(usadas[0].inicio);
@@ -97,8 +122,8 @@ async function obtener(clienteId) {
   // Línea corta debajo del nombre
   const partes = [];
   if (diasSinMembresia) {
-    partes.push(`Fue socia ${textoDuracion(tiempo)}`);
-    if (ultima !== null) partes.push(`no venía hace ${textoDuracion(hoy - ultima)}`);
+    partes.push(`Fue socia ${conDias(tiempo)}${tiempo >= 60 ? ` (${textoDuracion(tiempo)})` : ''}`);
+    if (ultima !== null) partes.push(`no venía hace ${duracionExacta(base.ultima, base.hoy)}`);
     if (!tieneVigente) partes.push('sin membresía vigente');
   }
   if (congelo.length) {
@@ -123,10 +148,14 @@ async function obtener(clienteId) {
     sinMembresia: !tieneVigente,
     socia_desde: usadas[0].inicio,
     tiempo_socia: textoDuracion(tiempo),
+    dias_socia: tiempo, // días con membresía antes de irse
     ultima_visita: base.ultima,
-    ausencia: ultima !== null ? textoDuracion(hoy - ultima) : null,
+    ausencia: ultima !== null ? duracionExacta(base.ultima, base.hoy) : null, // "3 años, 1 mes y 5 días"
+    dias_ausencia: ultima !== null ? hoy - ultima : null,
+    dias_sin_membresia: diasSinMembresia, // de esos días, cuántos estuvo sin ninguna membresía
     total_asistencias: Number(base.total), // cada asistencia una vez (las membresías pueden superponerse)
     membresias: usadas.map(m => ({
+      periodo: esAntes(m) ? 'antes' : 'ahora',
       tipo: m.tipo,
       inicio: m.inicio,
       vence: m.vence,
@@ -141,4 +170,4 @@ async function obtener(clienteId) {
   };
 }
 
-module.exports = { obtener, textoDuracion };
+module.exports = { obtener, textoDuracion, duracionExacta };
