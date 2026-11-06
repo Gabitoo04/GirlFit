@@ -99,7 +99,9 @@ class PagoService {
       await pago.update({ estado: 'Cancelado', anulado_motivo: motivo.slice(0, 255), anulado_por: usuarioId, anulado_en: new Date() }, { transaction: t });
 
       let membresiaCancelada = null;
-      if (pago.membresia_id) {
+      // Si era el cobro de un cambio de membresía, la membresía vuelve a la anterior en vez de cancelarse
+      const cambioDeshecho = await require('./renovacionService').deshacerCambio(pago, t);
+      if (pago.membresia_id && !cambioDeshecho) {
         const m = await ClienteMembresia.findByPk(pago.membresia_id, { transaction: t });
         if (m && m.estado !== 'Cancelada') {
           await m.update({ estado: 'Cancelada', observaciones: `${m.observaciones ? m.observaciones + ' | ' : ''}Cancelada por anulación del pago ${pago.comprobante || '#' + pago.id}: ${motivo}` }, { transaction: t });
@@ -121,7 +123,7 @@ class PagoService {
       // Con boleta electrónica: se agrega su nota de crédito (la boleta nunca se borra)
       const notasCredito = await require('./facturacion').alAnular(pago, motivo, t);
 
-      return { pago, membresiaCancelada, stockDevuelto: detalles, reembolso, notasCredito };
+      return { pago, membresiaCancelada, cambioDeshecho, stockDevuelto: detalles, reembolso, notasCredito };
     });
   }
 }

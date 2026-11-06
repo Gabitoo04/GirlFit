@@ -166,21 +166,24 @@ export default function Pagos({ sesion, ir, ruta }) {
     if (!r.isConfirmed) return;
     try {
       const d = await api(`/api/pagos/${p.id}/anular`, { metodo: 'POST', cuerpo: { motivo: r.value.trim() } });
-      const extra = [d.membresiaCancelada ? `Membresía "${d.membresiaCancelada.tipo}" cancelada` : '', d.stockDevuelto ? 'Stock devuelto' : '', d.reembolsado ? 'Reembolsado en la pasarela' : '', ...(d.notasCredito || []).map(n => `Nota de crédito ${n.serie}-${n.numero} para la boleta ${n.boleta}`)].filter(Boolean).join(' · ');
+      const extra = [d.membresiaCancelada ? `Membresía "${d.membresiaCancelada.tipo}" cancelada` : '', d.cambioDeshecho ? `La membresía volvió a "${d.cambioDeshecho.vuelveA}"` : '', d.stockDevuelto ? 'Stock devuelto' : '', d.reembolsado ? 'Reembolsado en la pasarela' : '', ...(d.notasCredito || []).map(n => `Nota de crédito ${n.serie}-${n.numero} para la boleta ${n.boleta}`)].filter(Boolean).join(' · ');
       toast('Pago anulado' + (extra ? ` · ${extra}` : ''), 'success');
       lista.recargar();
     } catch (e) { Swal.fire('Error', e.message, 'error'); }
   }
 
   // ---------- Renovar membresía ----------
-  async function abrirRenovacion(clienteIdPreseleccionado) {
+  // cambioDe = id de una membresía vigente: modo "Cambiar membresía" (la misma pasa a otra y se cobra la nueva)
+  async function abrirRenovacion(clienteIdPreseleccionado, cambioDe = null) {
     setResumen(null);
     setResumenListo(false);
     try {
       const p = await api('/api/catalogo');
+      const actual = cambioDe ? await api(`/api/membresias/${encodeURIComponent(cambioDe)}`) : null;
       setRenovar({
-        planes: p.filter(x => x.estado === 'Activo'),
-        clienteId: clienteIdPreseleccionado ? String(clienteIdPreseleccionado) : '', planId: '', metodo: 'Efectivo'
+        planes: p.filter(x => x.estado === 'Activo' && (!actual || x.nombre !== actual.tipo)),
+        clienteId: actual ? String(actual.cliente_id) : (clienteIdPreseleccionado ? String(clienteIdPreseleccionado) : ''), planId: '', metodo: 'Efectivo',
+        cambio: actual ? { id: actual.id, tipo: actual.tipo, nombre: actual.Cliente ? actual.Cliente.nombre : '' } : null
       });
     } catch (e) { Swal.fire('Error', 'No se pudieron cargar clientas o membresías', 'error'); }
   }
@@ -188,6 +191,7 @@ export default function Pagos({ sesion, ir, ruta }) {
 
   const clienteSel = renovar ? renovar.clienteId : '';
   const planSel = renovar ? renovar.planId : '';
+  const cambioId = renovar && renovar.cambio ? renovar.cambio.id : null;
 
   // Sin selección en la lista, la clienta queda sin marcar
 
@@ -197,11 +201,13 @@ export default function Pagos({ sesion, ir, ruta }) {
     setResumenListo(false);
     if (!abierta || !clienteSel || !planSel) { setResumen(null); return undefined; }
     let vigente = true;
-    api(`/api/membresias/renovar/previsualizar?cliente_id=${encodeURIComponent(clienteSel)}&plan_id=${encodeURIComponent(planSel)}`)
+    api(cambioId
+      ? `/api/membresias/${cambioId}/cambiar/previsualizar?plan_id=${encodeURIComponent(planSel)}`
+      : `/api/membresias/renovar/previsualizar?cliente_id=${encodeURIComponent(clienteSel)}&plan_id=${encodeURIComponent(planSel)}`)
       .then(d => { if (vigente) { setResumen({ d }); setResumenListo(true); } })
-      .catch(e => { if (vigente) setResumen({ error: e.message || 'No se pudo calcular la renovación' }); });
+      .catch(e => { if (vigente) setResumen({ error: e.message || 'No se pudo calcular' }); });
     return () => { vigente = false; };
-  }, [abierta, clienteSel, planSel]);
+  }, [abierta, clienteSel, planSel, cambioId]);
 
   async function confirmarRenovacion(ev) {
     ev.preventDefault();
@@ -212,12 +218,17 @@ export default function Pagos({ sesion, ir, ruta }) {
         const error = errorPartes(resumen && resumen.d ? resumen.d.plan.precio : 0, renovar.partes);
         if (error) { setProcesando(false); return toast(error, 'warning'); }
       }
-      const d = await api('/api/membresias/renovar', { metodo: 'POST', cuerpo: { cliente_id: clienteSel, plan_id: planSel, metodo_pago: renovar.metodo, ...(enPartes ? { partes: partesParaEnviar(renovar.partes) } : {}) } });
+      const cobro = { plan_id: planSel, metodo_pago: renovar.metodo, ...(enPartes ? { partes: partesParaEnviar(renovar.partes) } : {}) };
+      const d = cambioId
+        ? await api(`/api/membresias/${cambioId}/cambiar`, { metodo: 'POST', cuerpo: cobro })
+        : await api('/api/membresias/renovar', { metodo: 'POST', cuerpo: { cliente_id: clienteSel, ...cobro } });
       setRenovar(null);
       const nueva = await lista.recargar(); // el pago nuevo ya está en la lista para poder imprimirlo
       const r = await Swal.fire({
-        icon: 'success', title: 'Membresía renovada',
-        html: `Vigente del <b>${fmt(d.inicio)}</b> al <b>${fmt(d.vencimiento)}</b><br>Comprobante: <b>${escaparHTML(d.comprobante)}</b>`,
+        icon: 'success', title: cambioId ? 'Membresía cambiada' : 'Membresía renovada',
+        html: cambioId
+          ? `${escaparHTML(d.anterior)} → <b>${escaparHTML(d.nuevo)}</b><br>Vence el <b>${fmt(d.vencimiento)}</b><br>Comprobante: <b>${escaparHTML(d.comprobante)}</b>`
+          : `Vigente del <b>${fmt(d.inicio)}</b> al <b>${fmt(d.vencimiento)}</b><br>Comprobante: <b>${escaparHTML(d.comprobante)}</b>`,
         showCancelButton: true, confirmButtonText: 'Imprimir comprobante', cancelButtonText: 'Cerrar'
       });
       const p = nueva && nueva.filas.find(x => x.id === d.pago_id);
@@ -229,11 +240,13 @@ export default function Pagos({ sesion, ir, ruta }) {
   // pagos?renovar=ID abre la ventana con la clienta elegida (enlace desde Membresías)
   const atendida = useRef('');
   useEffect(() => {
-    const id = new URLSearchParams(String(ruta || '').split('?')[1] || '').get('renovar');
-    if (!id) { atendida.current = ''; return; }
+    const params = new URLSearchParams(String(ruta || '').split('?')[1] || '');
+    const id = params.get('renovar');
+    const cambiar = params.get('cambiar'); // pagos?cambiar=ID_MEMBRESIA: cambiar esa membresía por otra
+    if (!id && !cambiar) { atendida.current = ''; return; }
     if (atendida.current === ruta) return;
     atendida.current = ruta;
-    abrirRenovacion(id);
+    abrirRenovacion(id, cambiar);
   }, [ruta]);
 
   // ---------- Pantalla ----------
@@ -329,12 +342,17 @@ export default function Pagos({ sesion, ir, ruta }) {
         {renovar ? (
           <form id="formRenovar" onSubmit={confirmarRenovacion}>
             <Modal.Header closeButton>
-              <Modal.Title className="fw-bold fs-5"><i className="fas fa-sync-alt me-2" style={{ color: 'var(--gf-pink)' }}></i>Renovar Membresía</Modal.Title>
+              <Modal.Title className="fw-bold fs-5"><i className={`fas ${renovar.cambio ? 'fa-right-left' : 'fa-sync-alt'} me-2`} style={{ color: 'var(--gf-pink)' }}></i>{renovar.cambio ? 'Cambiar Membresía' : 'Renovar Membresía'}</Modal.Title>
             </Modal.Header>
             <Modal.Body>
-              <BuscadorCliente id="renovar_cliente" idBuscar="renovar_buscar" etiqueta="Clienta" valor={renovar.clienteId} alCambiar={(v) => ponerR('clienteId')(v)} />
+              {renovar.cambio ? (
+                <div className="mb-3">
+                  <div className="fw-bold">{renovar.cambio.nombre}</div>
+                  <div className="small text-muted">Tiene: {renovar.cambio.tipo}. Se cambia por la que elijas, vence contando desde hoy y la nueva se cobra aparte.</div>
+                </div>
+              ) : <BuscadorCliente id="renovar_cliente" idBuscar="renovar_buscar" etiqueta="Clienta" valor={renovar.clienteId} alCambiar={(v) => ponerR('clienteId')(v)} />}
               <div className="mb-3">
-                <label className="form-label fw-bold" htmlFor="renovar_plan">Membresía</label>
+                <label className="form-label fw-bold" htmlFor="renovar_plan">{renovar.cambio ? 'Nueva membresía' : 'Membresía'}</label>
                 <select className="form-select" id="renovar_plan" required value={renovar.planId} onChange={(e) => ponerR('planId')(e.target.value)}>
                   <option value="">Selecciona una membresía...</option>
                   {renovar.planes.map(p => (
@@ -352,10 +370,12 @@ export default function Pagos({ sesion, ir, ruta }) {
                 {resumen && resumen.error ? <span className="text-danger">{resumen.error}</span> : null}
                 {resumen && resumen.d ? (
                   <>
-                    {resumen.d.membresiaActual
-                      ? <div className="small text-muted mb-1">Membresía vigente: {resumen.d.membresiaActual.tipo} hasta {fmt(resumen.d.membresiaActual.vence)} (la nueva empieza después, no pierde días)</div>
-                      : <div className="small text-muted mb-1">Sin membresía vigente: empieza hoy</div>}
-                    <div><b>Inicia:</b> {fmt(resumen.d.inicio)} &nbsp;·&nbsp; <b>Vence:</b> {fmt(resumen.d.vencimiento)}</div>
+                    {resumen.d.anterior
+                      ? <div className="small text-muted mb-1">{resumen.d.anterior.tipo} (vencía el {fmt(resumen.d.anterior.vence)}, le quedaban {resumen.d.anterior.diasRestantes} días) → <b>{resumen.d.plan.nombre}</b></div>
+                      : resumen.d.membresiaActual
+                        ? <div className="small text-muted mb-1">Membresía vigente: {resumen.d.membresiaActual.tipo} hasta {fmt(resumen.d.membresiaActual.vence)} (la nueva empieza después, no pierde días)</div>
+                        : <div className="small text-muted mb-1">Sin membresía vigente: empieza hoy</div>}
+                    <div><b>{resumen.d.anterior ? 'Desde' : 'Inicia'}:</b> {fmt(resumen.d.inicio)} &nbsp;·&nbsp; <b>Vence:</b> {fmt(resumen.d.vencimiento)}</div>
                     <div className="fs-5 fw-bold mt-1" style={{ color: 'var(--gf-pink)' }}>Total: S/ {parseFloat(resumen.d.plan.precio).toFixed(2)}</div>
                   </>
                 ) : null}
@@ -364,7 +384,7 @@ export default function Pagos({ sesion, ir, ruta }) {
             <Modal.Footer>
               <button type="button" className="btn btn-secondary" onClick={() => setRenovar(null)}>Cancelar</button>
               <button type="submit" className="btn btn-gym text-white fw-bold" id="btn-renovar" disabled={procesando || !resumenListo || !!(resumen && resumen.error)}>
-                {procesando ? 'Procesando...' : 'Renovar y cobrar'}
+                {procesando ? 'Procesando...' : (renovar.cambio ? 'Cambiar y cobrar' : 'Renovar y cobrar')}
               </button>
             </Modal.Footer>
           </form>

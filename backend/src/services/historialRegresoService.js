@@ -89,6 +89,10 @@ async function obtener(clienteId) {
 
   // Cupo de congelamiento de cada membresía (lo fija su membresía del catálogo: 0, 7, 15 o 30 días)
   const cupos = await require('./congelamientoService').cupoCongelamiento(usadas.map(m => m.id));
+  // Cambios de membresía (ej. "Membresía por 2 meses → Membresía por 6 meses"); los deshechos no se muestran
+  const [cambios] = await pool.query(
+    `SELECT membresia_id, tipo_anterior, tipo_nuevo, dias_restantes, DATE_FORMAT(creado_en, '%Y-%m-%d') AS fecha
+       FROM cambios_membresia WHERE membresia_id IN (?) AND estado = 'Activo' ORDER BY id`, [usadas.map(m => m.id)]);
 
   // Línea corta debajo del nombre
   const partes = [];
@@ -129,6 +133,8 @@ async function obtener(clienteId) {
       estado: m.estado === 'Activa' && aDia(m.vence) < hoy ? 'Vencida' : m.estado,
       asistencias: Number(m.asistencias),
       cupo_congelamiento: cupos.get(m.id) || null,
+      cambios: cambios.filter(c => c.membresia_id === m.id)
+        .map(c => ({ fecha: c.fecha, de: c.tipo_anterior, a: c.tipo_nuevo, dias_restantes: c.dias_restantes })),
       congelamientos: congelamientos.filter(g => g.membresia_id === m.id)
         .map(g => ({ desde: g.desde, hasta: g.hasta, dias: g.dias, motivo: g.motivo, estado: g.estado }))
     })).reverse() // la más reciente primero

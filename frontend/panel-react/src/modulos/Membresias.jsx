@@ -317,6 +317,7 @@ export default function Membresias({ sesion, ir }) {
                 { texto: 'WhatsApp', icono: 'fa-comment-dots', clase: 'btn-success', titulo: 'Escribir por WhatsApp', oculto: !wa, onClick: () => window.open(wa, '_blank', 'noopener,noreferrer') }
               ]}
               menu={[
+                { texto: 'Cambiar membresía', icono: 'fa-right-left', oculto: m.estado !== 'Activa' || dias < 0 || !!g, onClick: () => ir(`/pagos?cambiar=${m.id}`) },
                 { texto: 'Congelar (pausar)', icono: 'fa-snowflake', oculto: !puedeCongelar, onClick: () => congelar(m) },
                 { texto: 'Terminar congelamiento', icono: 'fa-play', oculto: !g, onClick: () => terminarCongelamiento(m) },
                 { texto: 'Editar', icono: 'fa-edit', onClick: () => abrirEditar(m) },

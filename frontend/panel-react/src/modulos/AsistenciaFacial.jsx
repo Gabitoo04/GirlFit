@@ -50,6 +50,9 @@ function VentanaHistorial({ registro, alCerrar }) {
                     <tr key={i}>
                       <td>
                         {m.tipo}
+                        {(m.cambios || []).map((c, j) => (
+                          <div key={`c${j}`} className="small text-primary"><i className="fas fa-right-left me-1"></i>Cambió el {fecha(c.fecha)}: {c.de} → {c.a}{c.dias_restantes ? ` (le quedaban ${c.dias_restantes} días)` : ''}</div>
+                        ))}
                         {m.congelamientos.map((g, j) => (
                           <div key={j} className="small text-info"><i className="fas fa-snowflake me-1"></i>Congeló su membresía {g.dias} días ({fecha(g.desde)} al {fecha(g.hasta)}){g.estado === 'Activo' ? ' · en curso' : ''}{g.motivo ? ` · ${g.motivo}` : ''}</div>
                         ))}

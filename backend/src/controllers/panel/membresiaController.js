@@ -90,6 +90,29 @@ class MembresiaController {
     }
   }
 
+  // GET /api/membresias/:id/cambiar/previsualizar?plan_id=
+  async previsualizarCambio(req, res, next) {
+    try {
+      const c = await renovacionService.calcularCambio(req.params.id, req.query.plan_id);
+      res.json({ plan: { id: c.plan.id, nombre: c.plan.nombre, precio: c.precio, duracion_dias: c.plan.duracion_dias }, inicio: c.hoy, vencimiento: c.vencimiento, anterior: c.anterior, cliente_id: c.cliente.id });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  // POST /api/membresias/:id/cambiar { plan_id, metodo_pago, partes? }
+  async cambiar(req, res, next) {
+    try {
+      const r = await renovacionService.cambiar({ ...(req.body || {}), membresia_id: req.params.id }, req.session.userId);
+      await bitacoraService.desdeReq(req, 'MODIFICACION',
+        `Cambió la membresía de ${r.cliente.nombre}: "${r.anterior.tipo}" → "${r.plan.nombre}" (vence ${r.vencimiento}; le quedaban ${r.anterior.diasRestantes} días), S/ ${r.precio} en ${r.pago.metodo_pago}, ${r.pago.comprobante}`,
+        { modulo: 'membresias', entidad: 'clientes_membresias', entidad_id: r.membresia.id, detalle: { pago_id: r.pago.id, anterior: r.anterior, nuevo: r.plan.nombre, vencimiento: r.vencimiento } });
+      res.status(201).json({ success: true, membresia_id: r.membresia.id, pago_id: r.pago.id, comprobante: r.pago.comprobante, vencimiento: r.vencimiento, anterior: r.anterior.tipo, nuevo: r.plan.nombre });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   // POST /api/membresias/:id/congelar { dias, desde?, motivo }
   async congelar(req, res, next) {
     try {
