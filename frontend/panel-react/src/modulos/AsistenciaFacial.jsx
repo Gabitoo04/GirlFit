@@ -185,7 +185,15 @@ export default function AsistenciaFacial({ sesion, ir }) {
     s.on('connect_error', () => { setListo(false); setAviso({ tipo: 'error', texto: 'Se perdió la conexión con el servidor', detalle: 'Reintentando solo... no cierres esta pantalla' }); });
     s.on('disconnect', () => { setListo(false); if (activa.current) setEstadisticas('Reconectando...'); });
     s.on('asistencia', (ev) => {
-      setRegistros(lista => [{ ...ev, clave: ++contador.current }, ...lista].slice(0, 15));
+      setRegistros(lista => {
+        // "Ya se registró hoy": un solo cuadro por persona. Si la cámara la vuelve a ver, solo se ponen al día
+        // la hora y el porcentaje, y el cuadro sube arriba.
+        if (ev.resultado === 'ya_registrada') {
+          const previo = lista.find(l => l.resultado === 'ya_registrada' && l.cliente_id === ev.cliente_id);
+          if (previo) return [{ ...previo, ...ev }, ...lista.filter(l => l !== previo)];
+        }
+        return [{ ...ev, clave: ++contador.current }, ...lista].slice(0, 15);
+      });
       sonar(ev.resultado);
     });
     return () => {
