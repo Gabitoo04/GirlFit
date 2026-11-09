@@ -77,4 +77,24 @@ describe('Descuento para socias', () => {
     assert.equal(q.status, 200, JSON.stringify(q.datos));
     assert.deepEqual([q.datos.socia, q.datos.total], [true, 441.63]);
   });
+
+  it('delivery: el descuento de socia no le quita el envío gratis (se mide con el precio normal)', async () => {
+    const antes = (await admin.get('/api/delivery/config')).datos;
+    await admin.put('/api/delivery/config', { activo: true, costo: '10', gratis_desde: '470' }); // normal 490.70 · socia 441.63
+    try {
+      const c = await ctx.crearClienta({ conMembresia: true });
+      const correo = `sociaenvio${c.dni}@gmail.com`;
+      await ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '987654321', c.id]);
+      const web = ctx.cliente();
+      await web.post('/api/publico/correo/codigo', { correo });
+      const verificacion = (await web.post('/api/publico/correo/verificar', { correo, codigo: '123456' })).datos.verificacion;
+      const cuerpo = { documento: c.dni, correo, telefono: '987654321', verificacion, carrito: [{ id: producto.id, cantidad: 1 }], entrega: 'Delivery',
+        envio: { direccion: 'Av. Los Olivos 123', distrito: 'Los Olivos', celular: '987654321', lat: -12.0, lng: -77.07 }, contraentrega: true };
+      const q = await web.post('/api/publico/pedido/cotizar', cuerpo);
+      assert.deepEqual([q.datos.socia, q.datos.envio, q.datos.total], [true, 0, 441.63]);
+      const r = await web.post('/api/publico/pedido', { ...cuerpo, clave: require('crypto').randomUUID() });
+      assert.equal(r.status, 200, JSON.stringify(r.datos));
+      assert.deepEqual([r.datos.envio, Number(r.datos.monto)], [0, 441.63]);
+    } finally { await admin.put('/api/delivery/config', { activo: antes.activo, costo: String(antes.costo), gratis_desde: antes.gratis_desde === null ? '' : String(antes.gratis_desde) }); }
+  });
 });

@@ -340,7 +340,7 @@ export default function Delivery({ sesion, ir }) {
       <div hidden={pestana !== 'config'}>
         <div className="table-container">
           <h5 className="fw-bold mb-1 text-gf-pink"><i className="fas fa-truck me-2"></i>Envío de la tienda web</h5>
-          <p className="text-secondary mb-3">La clienta elige recoger en el gimnasio (gratis) o delivery. Paga en línea o al recibir (efectivo, Yape o Plin).</p>
+          <p className="text-secondary mb-3">La clienta elige recoger en el gimnasio (gratis) o delivery. Paga en línea o al recibir (efectivo, Yape o Plin). El envío gratis se cuenta con el precio normal: el descuento de socia no se lo quita.</p>
           <div className="row g-3 align-items-end">
             <div className="col-md-3"><div className="form-check form-switch"><input className="form-check-input" type="checkbox" id="deliveryActivo" checked={config.activo} onChange={e => setConfig(c => ({ ...c, activo: e.target.checked }))} /><label className="form-check-label fw-bold" htmlFor="deliveryActivo">Ofrecer delivery</label></div></div>
             <div className="col-md-3"><CampoNumero etiqueta={<span className="small fw-bold">Costo del envío (S/)</span>} id="deliveryCosto" valor={config.costo} alCambiar={v => setConfig(c => ({ ...c, costo: v }))} decimales={2} min={0} max={500} obligatorio clase="" placeholder="Ej.: 10.00" /></div>

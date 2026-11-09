@@ -286,9 +286,10 @@ async function comprar(data) {
   // Primero el correo verificado y recién después se busca el DNI: así la tienda no revela quién es socia
   const correoVerificado = await verificacion.exigirToken(data.correo, data.verificacion);
   const existente = await clienteParaCompra(data);
-  const subtotal = await require('../repositories/ventaRepository').calcularTotal(carrito, existente ? existente.id : null); // socia: con su descuento
+  const cot = await require('../repositories/ventaRepository').cotizar(carrito, existente ? existente.id : null);
+  const subtotal = cot.total; // socia: con su descuento
   // Delivery: dirección y costo del envío (gratis desde el monto configurado); contraentrega = paga al recibir
-  const envio = armarEnvio(data, subtotal);
+  const envio = armarEnvio(data, precioNormal(cot));
   const total = (Math.round(subtotal * 100) + Math.round((envio ? envio.costo : 0) * 100)) / 100;
   const datosNueva = existente ? null : validar.datosClienta(data);
   const nombre = existente ? existente.nombre : datosNueva.nombre;
@@ -329,6 +330,10 @@ async function comprar(data) {
 // Precio del carrito antes de pagar. Con el correo ya verificado y el DNI de una socia (con el mismo celular o
 // correo registrado en el gimnasio) le sale su descuento; si no es socia, el precio normal. Mismos pasos que
 // comprar(): sin correo verificado no responde, así la tienda no revela quién es socia.
+// El envío gratis se mide con el precio normal: el descuento de socia nunca le quita el envío gratis (la tienda
+// muestra "envío gratis" con el precio normal antes de saber si es socia)
+const precioNormal = (c) => (Math.round(c.total * 100) + Math.round((c.descuento || 0) * 100)) / 100;
+
 function armarEnvio(data, subtotal) {
   if (data.entrega !== 'Delivery') return null;
   const delivery = require('./deliveryService');
@@ -342,7 +347,7 @@ async function cotizarPedido(data) {
   await verificacion.exigirToken(data.correo, data.verificacion);
   const existente = await clienteParaCompra(data);
   const c = await require('../repositories/ventaRepository').cotizar(carrito, existente ? existente.id : null);
-  const envio = data.entrega === 'Delivery' ? require('./deliveryService').costoEnvio(c.total) : 0;
+  const envio = data.entrega === 'Delivery' ? require('./deliveryService').costoEnvio(precioNormal(c)) : 0;
   return { subtotal: c.total, envio, total: (Math.round(c.total * 100) + Math.round(envio * 100)) / 100, descuento: c.descuento, socia: c.socia && c.descuento > 0 };
 }
 
