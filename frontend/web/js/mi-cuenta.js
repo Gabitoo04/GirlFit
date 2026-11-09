@@ -234,13 +234,22 @@
       }));
     });
   }
+  // WhatsApp o teléfono del gimnasio (Gestión de Tienda) para dudas de un pedido que todavía no llega
+  let contactoP = null;
+  const contactoGimnasio = () => (contactoP = contactoP || api('/api/config_web').then(c => {
+    const tel = String(c.telefono || '').replace(/[^\d+ ]/g, '').trim();
+    if (/^https:\/\/(wa\.me|api\.whatsapp\.com|whatsapp\.com)\//.test(c.whatsapp || '')) return { href: c.whatsapp, texto: 'Escríbenos por WhatsApp', icono: 'bi-whatsapp', nueva: true };
+    if (tel.replace(/\D/g, '').length >= 6) return { href: 'tel:' + tel.replace(/[^\d+]/g, ''), texto: `Llámanos al ${tel}`, icono: 'bi-telephone' };
+    return null;
+  }).catch(() => null));
   async function cargarPedidos() {
     const tarjeta = $('mcPedidosTarjeta');
     try {
       const pedidos = await api(`/api/publico/mi-cuenta/pedidos?cliente=${encodeURIComponent(actual)}`);
       tarjeta.classList.toggle('d-none', !pedidos.length);
       if (!pedidos.length) { cerrarSeguidores(); $('mcPedidos').innerHTML = ''; return; }
-      const firma = JSON.stringify(pedidos);
+      const contacto = await contactoGimnasio();
+      const firma = JSON.stringify([pedidos, contacto]);
       if (firma === firmaPedidos) return;
       firmaPedidos = firma;
       // Guarda los mapas abiertos antes de redibujar, para volver a ponerlos en su lugar
@@ -261,6 +270,7 @@
           <p class="mc-sub mb-1">${esc(p.productos || '')}</p>
           <ol class="mc-pasos">${pasos}</ol>
           <p class="mc-sub mb-0">${detalle} ${pago}</p>
+          ${contacto && p.entrega !== 'Entregado' ? `<p class="mc-sub mb-0 mt-1">¿Dudas con tu pedido? <a href="${esc(contacto.href)}"${contacto.nueva ? ' target="_blank" rel="noopener"' : ''}><i class="bi ${contacto.icono}"></i> ${esc(contacto.texto)}</a></p>` : ''}
           ${p.cancelable ? `<div class="mc-cancelar-pedido mt-2" data-cancelar-pedido="${Number(p.id)}"><button type="button" class="btn btn-sm btn-outline-secondary" data-paso="preguntar">Cancelar pedido</button></div>` : ''}
           ${enVivo}
         </div>`;
@@ -487,6 +497,7 @@
   document.addEventListener('gf:actualizado', (e) => {
     const areas = (e.detail && e.detail.areas) || [];
     if ($('mcPanel').classList.contains('d-none')) return;
+    if (areas.includes('contacto')) { contactoP = null; cargarPedidos(); } // cambiaron el WhatsApp o el teléfono
     if (areas.includes('cuentas')) cargar(actual).catch(() => {});
     else if (areas.includes('clases')) cargarClases(); // otra clienta reservó o canceló: cambian los cupos
   });

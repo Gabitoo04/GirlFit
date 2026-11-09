@@ -483,10 +483,18 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     assert.equal((await admin.post(`/api/delivery/pedidos/${v.id}/enviar`, { repartidor: 'Mototaxi de Don José' })).status, 200);
 
     const page = await nav.pagina(e);
+    // La configuración del gimnasio con su WhatsApp (sin tocar la configuración guardada)
+    await page.setRequestInterception(true);
+    page.on('request', (req) => req.url().endsWith('/api/config_web')
+      ? req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ whatsapp: 'https://wa.me/51987654321', telefono: '+51 987 654 321' }) })
+      : req.continue());
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
     await entrarWeb(page, s);
     await page.waitForFunction(() => /No tenemos su ubicación en vivo/.test((document.querySelector('.mc-rep') || {}).innerText || ''), { timeout: 15000 });
     assert.match(await page.$eval('.mc-rep', x => x.innerText), /Mototaxi de Don José/);
+    // Con el WhatsApp del gimnasio configurado, el pedido muestra cómo escribirle
+    assert.match(await page.$eval(`[data-pedido="${v.id}"]`, x => x.innerText), /Dudas con tu pedido\?\s+Escríbenos por WhatsApp/);
+    assert.equal(await page.$eval(`[data-pedido="${v.id}"] a[href^="https://wa.me/"]`, a => a.target), '_blank');
     assert.deepEqual(page.erroresJS, []);
     await page.cerrar();
   });
