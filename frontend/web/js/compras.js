@@ -469,6 +469,27 @@
     }
   }
 
+  // La dirección del último delivery (solo en este navegador, sin DNI ni correo): el próximo pedido ya la trae puesta.
+  // Se marca como llenada sola, así si toca otro punto del mapa se reemplaza.
+  const CLAVE_ENTREGA = 'gf_ultima_entrega';
+  function recordarEntrega(envio) {
+    try { localStorage.setItem(CLAVE_ENTREGA, JSON.stringify({ direccion: envio.direccion, distrito: envio.distrito, referencia: envio.referencia, lat: envio.lat, lng: envio.lng })); } catch (e) { /* sin almacenamiento */ }
+  }
+  function usarUltimaEntrega() {
+    let u = null;
+    try { u = JSON.parse(localStorage.getItem(CLAVE_ENTREGA) || 'null'); } catch (e) { u = null; }
+    if (!u || !u.direccion || !mapaEntrega) return;
+    const poner = (id, v) => { const el = document.getElementById(id); if (el && v && !el.value) { el.value = v; el.dataset.auto = v; } };
+    poner('w_dir', u.direccion); poner('w_distrito', u.distrito); poner('w_ref', u.referencia);
+    if (isFinite(u.lat) && isFinite(u.lng) && u.lat !== null) {
+      mapaEntrega.ponerEn(u.lat, u.lng).then(() => {
+        pinDeLaClienta = true;
+        const ayuda = document.getElementById('w_mapa_ayuda');
+        if (ayuda) ayuda.textContent = 'Pusimos la dirección de tu último pedido. Si esta vez es otra, cámbiala o toca el mapa en el nuevo lugar.';
+      });
+    }
+  }
+
   async function pagarCarrito() {
     mapaEntrega = null; pinDeLaClienta = false;
     const total = totalCarrito();
@@ -516,6 +537,7 @@
           // El mapa se crea recién al elegir delivery (necesita ver su tamaño)
           if (esDelivery && !mapaEntrega && window.GFMapa) {
             mapaEntrega = window.GFMapa.elegirPunto(document.getElementById('w_mapa'), llenarDireccion);
+            if (!(borrador && borrador.delivery)) usarUltimaEntrega();
           }
         }));
         ['w_dir', 'w_distrito'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', ubicarDireccion); });
@@ -571,7 +593,7 @@
       Swal.fire({ title: 'Registrando tu pedido…', text: 'No cierres esta página.', allowOutsideClick: false, allowEscapeKey: false, didOpen: () => Swal.showLoading() });
       try {
         const r = await api('/api/publico/pedido', { ...cuerpo, clave: clavePedido });
-        carrito = []; guardarCarrito(); borrador = null;
+        carrito = []; guardarCarrito(); borrador = null; recordarEntrega(f.value.envio);
         Swal.fire({ icon: 'success', title: '¡Pedido recibido!', html: `Pedido <b>${escaparHTML(r.comprobante || '')}</b>. Pagas <b>${soles(r.monto)}</b> al recibirlo.<br><br>Síguelo en <b>Mi cuenta</b>: te avisamos cuando salga y cuando llegue.` });
       } catch (e) { await Swal.fire('No se pudo completar', escaparHTML(e.message), 'error'); cargarTienda(); return pagarCarrito(); }
       cargarTienda();
@@ -588,6 +610,7 @@
     if (!r) return;
     if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', r.datos.error || 'Intenta nuevamente.', 'error'); cargarTienda(); return; }
     carrito = []; guardarCarrito(); borrador = null;
+    if (f.value.envio) recordarEntrega(f.value.envio);
     const final = f.value.entrega === 'Delivery'
       ? 'Te lo llevamos a tu dirección. Síguelo en <b>Mi cuenta</b>: te avisamos cuando salga y cuando llegue.'
       : 'Recógelo en recepción presentando tu DNI. Te enviamos el detalle a tu correo.';

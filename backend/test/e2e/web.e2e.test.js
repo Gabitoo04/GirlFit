@@ -349,6 +349,23 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.click('.swal2-confirm');
     await nav.esperarTitulo(page, /Pedido recibido|No se pudo/);
     assert.match(await nav.textoAlerta(page), /al recibirlo/);
+    // La dirección queda guardada en su navegador (sin DNI ni correo) para el próximo pedido
+    const guardada = await page.evaluate(() => JSON.parse(localStorage.getItem('gf_ultima_entrega')));
+    assert.equal(guardada.direccion, 'Jr. Las Flores 456, dpto 201');
+    assert.ok(guardada.lat && guardada.lng && !guardada.dni && !guardada.correo);
+    // Siguiente pedido: al elegir delivery ya trae su dirección y su punto
+    await page.click('.swal2-confirm'); await nav.esperar(800);
+    await page.waitForSelector('#productosGrid .btn-agregar');
+    await page.click('#productosGrid .btn-agregar');
+    await page.waitForFunction(() => !document.getElementById('carritoContador').classList.contains('d-none'));
+    await nav.esperar(2200);
+    await page.click('.btn-carrito-flotante');
+    await nav.esperarTitulo(page, /carrito/); await page.click('.swal2-confirm');
+    await page.waitForSelector('#w_delivery'); await page.click('#w_delivery');
+    await page.waitForSelector('#w_mapa .gf-pin', { timeout: 20000 });
+    assert.deepEqual(await page.evaluate(() => [document.getElementById('w_dir').value, document.getElementById('w_distrito').value]), ['Jr. Las Flores 456, dpto 201', 'Santiago de Surco']);
+    await page.waitForFunction(() => /último pedido/.test(document.getElementById('w_mapa_ayuda').textContent));
+    await page.click('.swal2-cancel');
     assert.deepEqual(page.erroresJS, []);
     await page.cerrar();
     const [[v]] = await e.ctx.pool.query("SELECT v.id, v.entrega, v.contraentrega, v.costo_envio, v.destino_lat, p.estado, p.comprobante FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.cliente_id = ? ORDER BY v.id DESC LIMIT 1", [s.id]);
