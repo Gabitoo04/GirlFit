@@ -106,6 +106,10 @@ module.exports = {
     if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
     res.json(await require('../../services/deliveryService').pedidosDeClienta(id));
   }),
+  // Cancelar un pedido por pagar al recibir mientras se prepara
+  cancelarPedido: manejar(async (req, res) => {
+    res.json(await require('../../services/deliveryService').cancelarPorClienta(req.params.id, req.session.cuentas || []));
+  }),
   seguimiento: manejar(async (req, res) => {
     const s = await require('../../services/repartidorService').seguimiento(req.params.id, req.session.cuentas || []);
     if (!s) return res.status(404).json({ error: 'No encontramos ese pedido en tu cuenta.' });

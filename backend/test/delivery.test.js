@@ -128,6 +128,45 @@ describe('Delivery', () => {
     const [luego] = (await cuenta.get('/api/publico/mi-cuenta/pedidos')).datos;
     assert.deepEqual([luego.entrega, luego.repartidor], ['En camino', 'Luis']);
   });
+
+  it('Mi cuenta: cancela su pedido por pagar al recibir mientras se prepara (vuelve el stock); listo, pagado o ajeno no', async () => {
+    const c = await ctx.crearClienta({ conMembresia: true });
+    const cuenta = ctx.cliente();
+    assert.equal((await ctx.entrarMiCuenta(cuenta, c.dni)).status, 200);
+    const correo = `cancela${c.dni}@gmail.com`;
+    await ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '987333444', c.id]);
+    const verificacion = await verificar(correo);
+    const pedirComo = async (extra = {}) => {
+      const r = await web.post('/api/publico/pedido', { documento: c.dni, telefono: '987333444', correo, verificacion,
+        carrito: [{ id: producto.id, cantidad: 2 }], entrega: 'Delivery', envio, contraentrega: true, clave: crypto.randomUUID(), ...extra });
+      assert.equal(r.status, 200, JSON.stringify(r.datos));
+      return (await ventaDe(r.datos.comprobante)).id;
+    };
+    const stock = async () => (await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [producto.id]))[0][0].stock;
+
+    const id = await pedirComo();
+    const antes = await stock();
+    assert.equal((await cuenta.get('/api/publico/mi-cuenta/pedidos')).datos.find(p => p.id === id).cancelable, true);
+    // Otra clienta no puede cancelarlo
+    const otra = ctx.cliente();
+    await ctx.entrarMiCuenta(otra, (await ctx.crearClienta({ conMembresia: true })).dni);
+    assert.equal((await otra.post(`/api/publico/mi-cuenta/pedidos/${id}/cancelar`)).status, 404);
+    const r = await cuenta.post(`/api/publico/mi-cuenta/pedidos/${id}/cancelar`);
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.equal(await stock(), antes + 2, 'el stock volvió a la tienda');
+    const [[pago]] = await ctx.pool.query('SELECT p.estado, p.anulado_motivo FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ?', [id]);
+    assert.deepEqual([pago.estado, pago.anulado_motivo], ['Cancelado', 'Cancelado por la clienta desde Mi cuenta']);
+    assert.ok(!(await cuenta.get('/api/publico/mi-cuenta/pedidos')).datos.some(p => p.id === id), 'ya no aparece en sus pedidos');
+    assert.equal((await cuenta.post(`/api/publico/mi-cuenta/pedidos/${id}/cancelar`)).status, 409);
+
+    // Ya listo (o en camino): no se cancela desde Mi cuenta
+    const listo = await pedirComo();
+    await ctx.pool.query('UPDATE ventas SET listo_en = NOW() WHERE id = ?', [listo]);
+    assert.equal((await cuenta.get('/api/publico/mi-cuenta/pedidos')).datos.find(p => p.id === listo).cancelable, false);
+    const no = await cuenta.post(`/api/publico/mi-cuenta/pedidos/${listo}/cancelar`);
+    assert.equal(no.status, 409);
+    assert.match(no.datos.error, /comunícate con el gimnasio/);
+  });
 });
 
 describe('Delivery: abuso de la contraentrega', () => {

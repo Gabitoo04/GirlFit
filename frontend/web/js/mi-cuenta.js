@@ -239,7 +239,7 @@
     try {
       const pedidos = await api(`/api/publico/mi-cuenta/pedidos?cliente=${encodeURIComponent(actual)}`);
       tarjeta.classList.toggle('d-none', !pedidos.length);
-      if (!pedidos.length) { cerrarSeguidores(); return; }
+      if (!pedidos.length) { cerrarSeguidores(); $('mcPedidos').innerHTML = ''; return; }
       const firma = JSON.stringify(pedidos);
       if (firma === firmaPedidos) return;
       firmaPedidos = firma;
@@ -261,6 +261,7 @@
           <p class="mc-sub mb-1">${esc(p.productos || '')}</p>
           <ol class="mc-pasos">${pasos}</ol>
           <p class="mc-sub mb-0">${detalle} ${pago}</p>
+          ${p.cancelable ? `<div class="mc-cancelar-pedido mt-2" data-cancelar-pedido="${Number(p.id)}"><button type="button" class="btn btn-sm btn-outline-secondary" data-paso="preguntar">Cancelar pedido</button></div>` : ''}
           ${enVivo}
         </div>`;
       }).join('');
@@ -272,6 +273,27 @@
       abrirMapas(pedidos);
     } catch (err) { tarjeta.classList.add('d-none'); }
   }
+
+  // Cancelar un pedido por pagar al recibir mientras se prepara: primero pregunta, luego cancela
+  $('mcPedidos').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-cancelar-pedido] button');
+    if (!b) return;
+    const caja = b.closest('[data-cancelar-pedido]');
+    if (b.dataset.paso === 'preguntar') {
+      caja.innerHTML = `<span class="mc-sub me-2">¿Cancelar este pedido?</span><button type="button" class="btn btn-sm btn-danger me-1" data-paso="si">Sí, cancelar</button><button type="button" class="btn btn-sm btn-outline-secondary" data-paso="no">No</button>`;
+      return;
+    }
+    if (b.dataset.paso === 'no') { caja.innerHTML = '<button type="button" class="btn btn-sm btn-outline-secondary" data-paso="preguntar">Cancelar pedido</button>'; return; }
+    caja.querySelectorAll('button').forEach(x => { x.disabled = true; });
+    try {
+      await api(`/api/publico/mi-cuenta/pedidos/${Number(caja.dataset.cancelarPedido)}/cancelar`, {});
+      caja.innerHTML = '<span class="mc-etiqueta ok">Pedido cancelado</span>';
+      setTimeout(cargarPedidos, 1500);
+    } catch (err) {
+      caja.innerHTML = `<span class="mc-sub text-danger">${esc(err.message)}</span>`;
+      setTimeout(cargarPedidos, 4000);
+    }
+  });
 
   // ---------- Guía de cada ejercicio: fotos, pasos y músculos que trabaja ----------
   const modal = () => bootstrap.Modal.getOrCreateInstance($('mcGuia'));

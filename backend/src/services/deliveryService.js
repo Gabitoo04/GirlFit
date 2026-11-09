@@ -122,14 +122,36 @@ async function pedidosDeClienta(clienteId) {
             v.costo_envio, v.contraentrega, v.repartidor, v.repartidor_id, v.listo_en IS NOT NULL AS listo, v.destino_lat IS NOT NULL AS con_mapa,
             DATE_FORMAT(v.enviado_en, '%Y-%m-%d %H:%i') AS enviado_en,
             DATE_FORMAT(v.entregado_en, '%Y-%m-%d %H:%i') AS entregado_en, p.comprobante, p.estado AS estado_pago,
+            (v.tipo_entrega = 'Delivery' AND v.contraentrega = 1 AND p.estado = 'Pendiente' AND v.entrega = 'Por enviar' AND v.listo_en IS NULL) AS cancelable,
             (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' × ', pr.nombre) ORDER BY d.id SEPARATOR ', ') FROM ventas_detalle d JOIN productos pr ON pr.id = d.producto_id WHERE d.venta_id = v.id) AS productos
        FROM ventas v JOIN pagos p ON p.id = v.pago_id
       WHERE v.cliente_id = ? AND v.entrega <> 'Inmediata' AND p.estado <> 'Cancelado'
       ORDER BY v.fecha_venta DESC LIMIT 20`, [clienteId]);
   return filas.map(f => ({
-    ...f, total: Number(f.total), costo_envio: Number(f.costo_envio), contraentrega: !!f.contraentrega, listo: !!f.listo, con_mapa: !!f.con_mapa,
+    ...f, total: Number(f.total), costo_envio: Number(f.costo_envio), contraentrega: !!f.contraentrega, listo: !!f.listo, con_mapa: !!f.con_mapa, cancelable: !!f.cancelable,
     pasos: PASOS[f.tipo_entrega] || PASOS.Recojo
   }));
 }
 
-module.exports = { config, guardarConfig, costoEnvio, validarEnvio, puntoMapa, enviar, entregar, pedidosDeClienta, METODOS_CONTRAENTREGA };
+// La clienta cancela desde Mi cuenta un pedido que paga al recibir, mientras se prepara (todavía no está listo ni
+// salió). El pago queda Anulado (no se borra) y el stock vuelve a la tienda. Pagado en línea: lo anula recepción.
+async function cancelarPorClienta(ventaId, clienteIds) {
+  const [[v]] = await pool.query(
+    `SELECT v.id, v.cliente_id, v.tipo_entrega, v.entrega, v.contraentrega, v.listo_en, v.pago_id, p.estado AS estado_pago, p.comprobante
+       FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ?`, [Number(ventaId) || 0]);
+  if (!v || !clienteIds.includes(v.cliente_id)) throw new AppError('No encontramos ese pedido en tu cuenta.', 404);
+  if (v.estado_pago === 'Cancelado') throw new AppError('Ese pedido ya está cancelado.', 409);
+  if (v.tipo_entrega !== 'Delivery' || !v.contraentrega || v.estado_pago !== 'Pendiente') {
+    throw new AppError('Este pedido ya está pagado: para cancelarlo comunícate con el gimnasio.', 409);
+  }
+  if (v.entrega !== 'Por enviar' || v.listo_en) {
+    throw new AppError(v.entrega === 'Entregado' ? 'Ese pedido ya se entregó.' : 'Tu pedido ya está listo o en camino: para cancelarlo comunícate con el gimnasio.', 409);
+  }
+  await require('./pagoService').anular(v.pago_id, 'Cancelado por la clienta desde Mi cuenta', null);
+  await require('./notificacionesService').crear({ tipo: 'pedido', titulo: `Pedido ${v.comprobante || '#' + v.id} cancelado por la clienta`,
+    detalle: 'Lo canceló desde Mi cuenta antes de que saliera · el stock volvió a la tienda', opcion: 'delivery', enlace: '/delivery', clave: `cancelado:${v.pago_id}` });
+  require('../sockets/web').avisarWeb(['cuentas', 'pedidos', 'delivery', 'productos']);
+  return { id: v.id, cancelado: true };
+}
+
+module.exports = { cancelarPorClienta, config, guardarConfig, costoEnvio, validarEnvio, puntoMapa, enviar, entregar, pedidosDeClienta, METODOS_CONTRAENTREGA };

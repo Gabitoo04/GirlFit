@@ -441,20 +441,45 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await staff.cerrar(); await cuenta.cerrar(); await portal.cerrar();
   });
 
-  it('delivery con mototaxi (Enviar con otra persona): Mi cuenta dice quién lo lleva y que no hay ubicación en vivo', async () => {
+  // Una socia con un pedido delivery por pagar al recibir hecho desde la web (sin pasar por la pantalla)
+  async function sociaConPedido() {
     const s = await e.ctx.crearClienta({ conMembresia: true });
-    const correo = `mototaxi.${s.dni}@gmail.com`;
+    const correo = `pedido.${s.dni}@gmail.com`;
     await e.ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '9' + s.dni, s.id]);
     await admin.put('/api/delivery/config', { activo: true, costo: '7.50', gratis_desde: '' });
     const [[producto]] = await e.ctx.pool.query("SELECT id FROM productos WHERE estado = 'Activo' AND stock > 0 LIMIT 1");
     const web = e.ctx.cliente();
     await web.post('/api/publico/correo/codigo', { correo });
     const verificacion = (await web.post('/api/publico/correo/verificar', { correo, codigo: '123456' })).datos.verificacion;
-    const r = await web.post('/api/publico/pedido', { documento: s.dni, nombres: 'Clienta', apellidos: 'Mototaxi Paz', telefono: '9' + s.dni, correo, verificacion,
+    const r = await web.post('/api/publico/pedido', { documento: s.dni, nombres: 'Clienta', apellidos: 'Pedido Paz', telefono: '9' + s.dni, correo, verificacion,
       carrito: [{ id: producto.id, cantidad: 1 }], entrega: 'Delivery', contraentrega: true, clave: require('crypto').randomUUID(),
       envio: { direccion: 'Av. Los Olivos 123', distrito: 'Los Olivos', celular: '9' + s.dni, lat: -11.99, lng: -77.07 } });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
     const [[v]] = await e.ctx.pool.query('SELECT v.id FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE p.comprobante = ?', [r.datos.comprobante]);
+    return { s, v };
+  }
+
+  it('Mi cuenta: la socia cancela su pedido por pagar al recibir mientras se prepara', async () => {
+    const { s, v } = await sociaConPedido();
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
+    await entrarWeb(page, s);
+    const caja = `[data-cancelar-pedido="${v.id}"]`;
+    await page.waitForSelector(`${caja} button`, { timeout: 15000 });
+    await page.click(`${caja} button`); // Cancelar pedido
+    await page.waitForSelector(`${caja} [data-paso="no"]`);
+    await page.click(`${caja} [data-paso="no"]`); // se arrepiente
+    await page.click(`${caja} [data-paso="preguntar"]`);
+    await page.click(`${caja} [data-paso="si"]`);
+    await page.waitForFunction((id) => !document.querySelector(`[data-pedido="${id}"]`), { timeout: 10000 }, v.id);
+    const [[pago]] = await e.ctx.pool.query('SELECT p.estado FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ?', [v.id]);
+    assert.equal(pago.estado, 'Cancelado');
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
+
+  it('delivery con mototaxi (Enviar con otra persona): Mi cuenta dice quién lo lleva y que no hay ubicación en vivo', async () => {
+    const { s, v } = await sociaConPedido();
     assert.equal((await admin.post(`/api/delivery/pedidos/${v.id}/enviar`, { repartidor: 'Mototaxi de Don José' })).status, 200);
 
     const page = await nav.pagina(e);
