@@ -1,6 +1,7 @@
 /* mapaDelivery.js -> mapas del delivery en la página web (OpenStreetMap con Leaflet, gratis y sin cuenta).
    window.GFMapa.elegirPunto(contenedor, alCambiar)  -> la clienta marca el punto exacto de entrega (toca el mapa,
-                                                        arrastra el pin o usa "Mi ubicación"). Devuelve { punto() }.
+                                                        arrastra el pin o usa "Mi ubicación"). Devuelve
+                                                        { punto(), ponerEn(lat, lng), miUbicacion() }.
    window.GFMapa.seguir(contenedor, ventaId, alEstado) -> Mi cuenta: el punto de entrega y, mientras el pedido va
                                                         "En camino", el repartidor moviéndose en vivo (WebSocket "/delivery").
    Leaflet y socket.io se cargan solo la primera vez que se usa un mapa. */
@@ -62,6 +63,13 @@
     });
     return {
       punto: function () { return punto; },
+      // Pone el pin en un punto encontrado por la dirección escrita (sin avisar a alCambiar: los campos ya están)
+      ponerEn: function (lat, lng) {
+        return listo.then(function (L) {
+          const cb = alCambiar; alCambiar = null;
+          try { poner(L, L.latLng(lat, lng), true); } finally { alCambiar = cb; }
+        });
+      },
       // Usa el GPS del celular (pide permiso). Devuelve un mensaje si no se pudo.
       miUbicacion: function () {
         return new Promise(function (ok) {

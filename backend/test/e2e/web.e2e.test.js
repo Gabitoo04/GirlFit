@@ -308,13 +308,23 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     assert.match(await nav.textoAlerta(page), /Marca en el mapa/, 'sin el punto del mapa no deja seguir');
     await page.waitForSelector('#w_mapa.leaflet-container', { timeout: 20000 });
     // Nominatim falso: el punto marcado está en "Jr. Las Flores", Santiago de Surco
-    const falso = require('http').createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ address: { road: 'Jr. Las Flores', city: 'Santiago de Surco', neighbourhood: 'Urb. Los Álamos' } })); });
+    const falso = require('http').createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (req.url.startsWith('/search')) return res.end(JSON.stringify(new URL(req.url, 'http://x').searchParams.get('q') === 'Jirón Las Flores, Santiago de Surco' ? [{ lat: '-12.14', lon: '-76.99' }] : []));
+      res.end(JSON.stringify({ address: { road: 'Jr. Las Flores', city: 'Santiago de Surco', neighbourhood: 'Urb. Los Álamos' } }));
+    });
     await new Promise(ok => falso.listen(0, '127.0.0.1', ok));
     const nominatimAntes = process.env.NOMINATIM_URL;
     process.env.NOMINATIM_URL = `http://127.0.0.1:${falso.address().port}`;
     try {
-      await page.click('#w_mapa'); // toca el mapa: ahí queda el pin
+      // Escribe la dirección: el pin va solo a su calle
+      await page.$eval('#w_distrito', x => { x.value = ''; });
+      await page.type('#w_distrito', 'Surco'); await page.click('#w_ref');
       await page.waitForSelector('#w_mapa .gf-pin');
+      assert.match(await page.$eval('#w_mapa_ayuda', x => x.textContent), /Ubicamos tu calle/);
+      // Toca el mapa en su casa (fuera del pin, que quedó al centro): ahí queda el pin
+      const casa = await page.$eval('#w_mapa', x => { const r = x.getBoundingClientRect(); return { x: r.left + r.width * 0.7, y: r.top + r.height * 0.7 }; });
+      await page.mouse.click(casa.x, casa.y);
       await page.waitForFunction(() => /Listo/.test(document.getElementById('w_mapa_ayuda').textContent));
       assert.equal(await page.$eval('#w_dir', x => x.value), 'Jr. Las Flores 456, dpto 201', 'lo que escribió a mano no se pisa');
       assert.equal(await page.$eval('#w_ref', x => x.value), 'Casa verde');

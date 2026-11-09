@@ -396,7 +396,9 @@
   // Al marcar el punto en el mapa se llenan solos la dirección, el distrito y la referencia (OpenStreetMap).
   // Solo se pisa lo que se llenó solo antes: lo que la clienta escribió a mano se respeta.
   let busquedaDireccion = 0;
+  let pinDeLaClienta = false; // ella tocó el mapa, arrastró el pin o usó "Mi ubicación": la búsqueda ya no lo mueve
   async function llenarDireccion(punto) {
+    pinDeLaClienta = true;
     const ayuda = document.getElementById('w_mapa_ayuda');
     const n = ++busquedaDireccion;
     if (ayuda) ayuda.textContent = 'Buscando la dirección de ese punto…';
@@ -417,8 +419,26 @@
     else if (conCalle && !/\d/.test(d.direccion)) ayuda.textContent = '¡Listo! Revisa la dirección y agrega el número de tu casa o dpto.';
     else ayuda.textContent = '¡Listo! Revisa que la dirección esté bien. Puedes arrastrar el pin si no quedó exacto.';
   }
+  // Al revés: escribió la dirección y el distrito -> se busca el punto y el pin se mueve solo (ella lo confirma)
+  async function ubicarDireccion() {
+    if (!mapaEntrega || pinDeLaClienta) return;
+    const dir = val('w_dir'), dist = val('w_distrito');
+    if (dir.length < 4 || !dist) return;
+    const ayuda = document.getElementById('w_mapa_ayuda');
+    const n = ++busquedaDireccion;
+    if (ayuda) ayuda.textContent = 'Buscando tu dirección en el mapa…';
+    let r = null;
+    try { r = await api(`/api/publico/direccion/buscar?direccion=${encodeURIComponent(dir)}&distrito=${encodeURIComponent(dist)}`); } catch (e) { r = null; }
+    if (n !== busquedaDireccion || pinDeLaClienta) return;
+    if (r && r.punto) {
+      await mapaEntrega.ponerEn(r.punto.lat, r.punto.lng);
+      if (ayuda) ayuda.textContent = r.exacto
+        ? 'Ubicamos tu dirección. Revisa que el pin esté en tu casa; si no, arrástralo.'
+        : 'Ubicamos tu calle, no el número exacto: arrastra el pin hasta tu casa.';
+    } else if (ayuda) ayuda.textContent = 'No encontramos esa dirección en el mapa: toca el mapa en tu casa.';
+  }
   async function pagarCarrito() {
-    mapaEntrega = null;
+    mapaEntrega = null; pinDeLaClienta = false;
     const total = totalCarrito();
     const delivery = await configDelivery();
     const f = await Swal.fire({
@@ -445,7 +465,7 @@
               <button type="button" class="btn btn-sm btn-outline-secondary" id="w_mi_ubicacion"><i class="bi bi-crosshair me-1"></i>Mi ubicación</button>
             </div>
             <div id="w_mapa" class="gf-mapa-web" role="region" aria-label="Mapa del punto de entrega"></div>
-            <div class="small text-muted mt-1" id="w_mapa_ayuda">Toca el mapa en tu casa o arrastra el pin. Así el repartidor llega sin perderse.</div>
+            <div class="small text-muted mt-1" id="w_mapa_ayuda">Escribe tu dirección y la ubicamos, o toca el mapa en tu casa. Así el repartidor llega sin perderse.</div>
             <div class="fw-bold small mt-3 mb-1">¿Cómo pagas?</div>
             <div class="form-check"><input class="form-check-input" type="radio" name="w_pago" id="w_pago_linea" value="linea" checked>
               <label class="form-check-label small" for="w_pago_linea">Ahora, con tarjeta</label></div>
@@ -466,6 +486,7 @@
             mapaEntrega = window.GFMapa.elegirPunto(document.getElementById('w_mapa'), llenarDireccion);
           }
         }));
+        ['w_dir', 'w_distrito'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', ubicarDireccion); });
         const boton = document.getElementById('w_mi_ubicacion');
         if (boton) boton.addEventListener('click', async () => {
           if (!mapaEntrega) return;
