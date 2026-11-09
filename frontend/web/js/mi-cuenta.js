@@ -195,11 +195,17 @@
   // Mientras va "En camino" se ve el mapa con el repartidor moviéndose en vivo (mapaDelivery.js, WebSocket "/delivery").
   const TEXTO_PASO = { 'Por recoger': 'Listo para recoger', 'Por enviar': 'Preparando', 'En camino': 'En camino', Entregado: 'Entregado' };
   const seguidores = new Map(); // venta_id -> mapa en vivo abierto
-  function cerrarSeguidores() { seguidores.forEach(s => s.cerrar()); seguidores.clear(); }
+  let firmaPedidos = ''; // los avisos en tiempo real llegan por cualquier cambio: si sus pedidos no cambiaron, no se toca nada
+  function cerrarSeguidores() { seguidores.forEach(s => s.cerrar()); seguidores.clear(); firmaPedidos = ''; }
+  const enCamino = (p) => p.tipo_entrega === 'Delivery' && p.entrega === 'En camino';
+  // Los mapas de pedidos que siguen "En camino" se conservan tal cual (zoom, conexión en vivo); solo se cierran los
+  // que ya llegaron y se abren los que recién salieron
   function abrirMapas(pedidos) {
-    cerrarSeguidores();
+    const siguen = new Set(pedidos.filter(enCamino).map(p => p.id));
+    seguidores.forEach((s, id) => { if (!siguen.has(id)) { s.cerrar(); seguidores.delete(id); } });
     if (!window.GFMapa) return;
-    pedidos.filter(p => p.tipo_entrega === 'Delivery' && p.entrega === 'En camino').forEach(p => {
+    pedidos.filter(enCamino).forEach(p => {
+      if (seguidores.has(p.id)) { const s = seguidores.get(p.id); s.ajustar(); s.refrescar(); return; }
       const caja = $(`mcMapa${Number(p.id)}`);
       if (!caja) return;
       seguidores.set(p.id, window.GFMapa.seguir(caja, p.id, (s) => {
@@ -220,6 +226,12 @@
       const pedidos = await api(`/api/publico/mi-cuenta/pedidos?cliente=${encodeURIComponent(actual)}`);
       tarjeta.classList.toggle('d-none', !pedidos.length);
       if (!pedidos.length) { cerrarSeguidores(); return; }
+      const firma = JSON.stringify(pedidos);
+      if (firma === firmaPedidos) return;
+      firmaPedidos = firma;
+      // Guarda los mapas abiertos antes de redibujar, para volver a ponerlos en su lugar
+      const abiertos = new Map();
+      seguidores.forEach((s, id) => abiertos.set(id, [$(`mcRep${id}`), $(`mcMapa${id}`)]));
       $('mcPedidos').innerHTML = pedidos.map(p => {
         const actualPaso = p.pasos.indexOf(p.entrega);
         const texto = (paso) => (paso === 'Por enviar' && p.listo ? 'Listo, sale pronto' : TEXTO_PASO[paso] || paso);
@@ -238,6 +250,11 @@
           ${enVivo}
         </div>`;
       }).join('');
+      abiertos.forEach(([rep, mapa], id) => {
+        const nuevoRep = $(`mcRep${id}`), nuevoMapa = $(`mcMapa${id}`);
+        if (rep && nuevoRep) nuevoRep.replaceWith(rep);
+        if (mapa && nuevoMapa) nuevoMapa.replaceWith(mapa);
+      });
       abrirMapas(pedidos);
     } catch (err) { tarjeta.classList.add('d-none'); }
   }

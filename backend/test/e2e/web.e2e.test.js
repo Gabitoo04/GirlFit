@@ -419,6 +419,12 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await cuenta.waitForFunction(() => /Mario Andrés/.test((document.querySelector('.mc-rep') || {}).innerText || ''), { timeout: 10000 });
     await portal.waitForFunction(() => /Compartiendo tu ubicación/.test(document.body.innerText), { timeout: 10000 });
     await cuenta.waitForFunction(() => /En vivo/.test((document.querySelector('.mc-rep') || {}).innerText || '') && document.querySelector('[id^=mcMapa] .gf-pin.repartidor'), { timeout: 15000 });
+    // Un aviso en tiempo real que no cambia su pedido (otra clienta, otra venta) no reinicia su mapa
+    await cuenta.evaluate(() => { document.querySelector('[id^=mcMapa]').dataset.marca = 'mismo'; });
+    require('../../src/sockets/web').avisarWeb(['cuentas']);
+    await nav.esperar(1500);
+    assert.equal(await cuenta.evaluate(() => (document.querySelector('[id^=mcMapa]') || {}).dataset?.marca), 'mismo', 'el mapa no se volvió a crear');
+    assert.ok(await cuenta.$('[id^=mcMapa] .gf-pin.repartidor'), 'el repartidor sigue en el mapa');
 
     // Lo entrega y anota que le pagaron con Yape
     await portal.waitForSelector(`${tarjeta} select`);

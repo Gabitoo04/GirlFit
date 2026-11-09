@@ -133,6 +133,8 @@
     return {
       // Vuelve a pedir el estado (por ejemplo, cuando el pedido sale "En camino")
       refrescar: function () { if (socket) socket.emit('seguir', { venta_id: ventaId }); },
+      // Después de mover el mapa en la página (la tarjeta se redibujó)
+      ajustar: function () { if (mapa) mapa.invalidateSize(); },
       cerrar: function () { cerrado = true; if (socket) { socket.emit('dejar', { venta_id: ventaId }); socket.close(); } if (mapa) mapa.remove(); }
     };
   }
