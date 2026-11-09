@@ -97,7 +97,10 @@
 
   // ---------- Seguir un pedido (Mi cuenta) ----------
   function seguir(contenedor, ventaId, alEstado) {
-    let mapa = null, destino = null, repartidor = null, socket = null, cerrado = false;
+    let mapa = null, destino = null, repartidor = null, socket = null, cerrado = false, ultimaEn = null;
+    // Cada 20 s se vuelve a avisar la hora de la última ubicación: si el repartidor dejó de mandarla (sin señal,
+    // cerró la app), la página deja de decir "En vivo" y muestra hace cuánto fue
+    const reloj = setInterval(function () { if (ultimaEn && alEstado) alEstado({ en_vivo: ultimaEn }); }, 20000);
     Promise.all([leaflet(), socketIo()]).then(function (r) {
       if (cerrado) return;
       const L = r[0];
@@ -122,11 +125,13 @@
           mapa.setView([s.destino.lat, s.destino.lng], 15);
         }
         moverRepartidor(s.ubicacion);
+        if (s.ubicacion && s.ubicacion.en) ultimaEn = s.ubicacion.en;
         if (alEstado) alEstado(s);
       });
       socket.on('ubicacion', function (u) {
         if (String(u.venta_id) !== String(ventaId)) return;
         moverRepartidor(u);
+        ultimaEn = u.en;
         if (alEstado) alEstado({ en_vivo: u.en });
       });
     }).catch(function () { contenedor.innerHTML = '<p class="small text-muted p-3 mb-0">No se pudo cargar el mapa.</p>'; });
@@ -135,7 +140,7 @@
       refrescar: function () { if (socket) socket.emit('seguir', { venta_id: ventaId }); },
       // Después de mover el mapa en la página (la tarjeta se redibujó)
       ajustar: function () { if (mapa) mapa.invalidateSize(); },
-      cerrar: function () { cerrado = true; if (socket) { socket.emit('dejar', { venta_id: ventaId }); socket.close(); } if (mapa) mapa.remove(); }
+      cerrar: function () { cerrado = true; clearInterval(reloj); if (socket) { socket.emit('dejar', { venta_id: ventaId }); socket.close(); } if (mapa) mapa.remove(); }
     };
   }
 

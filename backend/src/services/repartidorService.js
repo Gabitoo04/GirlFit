@@ -354,7 +354,7 @@ async function guardarUbicacion(repartidorId, lat, lng) {
 async function seguimiento(ventaId, clienteIds) {
   const [[v]] = await pool.query(
     `SELECT v.id, v.cliente_id, v.entrega, v.destino_lat, v.destino_lng, r.id AS repartidor_id, r.nombres, r.vehiculo, r.placa, r.foto IS NOT NULL AS tiene_foto,
-            r.foto_version, r.ubicacion_lat, r.ubicacion_lng, DATE_FORMAT(r.ubicacion_en, '%Y-%m-%dT%H:%i:%s') AS ubicacion_en
+            r.foto_version, r.ubicacion_lat, r.ubicacion_lng, UNIX_TIMESTAMP(r.ubicacion_en) AS ubicacion_ts
        FROM ventas v LEFT JOIN repartidores r ON r.id = v.repartidor_id WHERE v.id = ? AND v.tipo_entrega = 'Delivery'`, [Number(ventaId) || 0]);
   if (!v || !clienteIds.includes(v.cliente_id)) return null;
   const enCamino = v.entrega === 'En camino';
@@ -362,7 +362,7 @@ async function seguimiento(ventaId, clienteIds) {
     id: v.id, entrega: v.entrega,
     destino: v.destino_lat === null ? null : { lat: Number(v.destino_lat), lng: Number(v.destino_lng) },
     repartidor: v.repartidor_id ? { id: v.repartidor_id, nombre: v.nombres, vehiculo: v.vehiculo, placa: v.placa, tiene_foto: !!v.tiene_foto, foto_version: v.foto_version } : null,
-    ubicacion: enCamino && v.ubicacion_lat !== null ? { lat: Number(v.ubicacion_lat), lng: Number(v.ubicacion_lng), en: v.ubicacion_en } : null
+    ubicacion: enCamino && v.ubicacion_lat !== null ? { lat: Number(v.ubicacion_lat), lng: Number(v.ubicacion_lng), en: new Date(Number(v.ubicacion_ts) * 1000).toISOString() } : null // con zona: la página calcula hace cuánto
   };
 }
 

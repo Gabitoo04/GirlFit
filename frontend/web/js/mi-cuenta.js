@@ -197,6 +197,16 @@
   const seguidores = new Map(); // venta_id -> mapa en vivo abierto
   let firmaPedidos = ''; // los avisos en tiempo real llegan por cualquier cambio: si sus pedidos no cambiaron, no se toca nada
   function cerrarSeguidores() { seguidores.forEach(s => s.cerrar()); seguidores.clear(); firmaPedidos = ''; }
+  // "En vivo" solo si la última ubicación es de hace menos de 90 s; si no, hace cuánto fue
+  const hora = (d) => d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+  function textoVivo(en) {
+    const d = new Date(en);
+    if (isNaN(d)) return 'Esperando su ubicación…';
+    const seg = (Date.now() - d.getTime()) / 1000;
+    if (seg < 90) return `En vivo · ${hora(d)}`;
+    const min = Math.round(seg / 60);
+    return `Última ubicación hace ${min < 60 ? `${min} min` : `más de ${Math.floor(min / 60)} h`} (${hora(d)}). Puede estar sin señal.`;
+  }
   const enCamino = (p) => p.tipo_entrega === 'Delivery' && p.entrega === 'En camino';
   // Los mapas de pedidos que siguen "En camino" se conservan tal cual (zoom, conexión en vivo); solo se cierran los
   // que ya llegaron y se abren los que recién salieron
@@ -214,9 +224,9 @@
         if (s.repartidor) {
           const r = s.repartidor;
           quien.innerHTML = `${r.tiene_foto ? `<img class="mc-rep-foto" src="/api/publico/mi-cuenta/repartidor/${Number(r.id)}/foto?v=${Number(r.foto_version) || 0}" alt="">` : '<i class="bi bi-person-circle mc-rep-foto"></i>'}
-            <span><strong>${esc(r.nombre)}</strong> te lo lleva · ${esc(r.vehiculo)}${r.placa ? ' ' + esc(r.placa) : ''}<br><small class="mc-sub" data-vivo>${s.ubicacion ? 'En vivo' : 'Esperando su ubicación…'}</small></span>`;
+            <span><strong>${esc(r.nombre)}</strong> te lo lleva · ${esc(r.vehiculo)}${r.placa ? ' ' + esc(r.placa) : ''}<br><small class="mc-sub" data-vivo>${s.ubicacion ? esc(textoVivo(s.ubicacion.en)) : 'Esperando su ubicación…'}</small></span>`;
         }
-        if (s.en_vivo) { const v = quien.querySelector('[data-vivo]'); if (v) v.textContent = 'En vivo · ' + new Date(s.en_vivo).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }); }
+        if (s.en_vivo) { const v = quien.querySelector('[data-vivo]'); if (v) v.textContent = textoVivo(s.en_vivo); }
       }));
     });
   }

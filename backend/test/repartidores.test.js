@@ -228,6 +228,9 @@ describe('Ubicación en vivo (WebSocket)', () => {
       await ajenaNo;
       const http = (await cuenta.get(`/api/publico/mi-cuenta/pedidos/${ventaId}/seguimiento`)).datos;
       assert.deepEqual([http.ubicacion.lat, http.ubicacion.lng], [-11.995, -77.065], 'al abrir Mi cuenta ve la última ubicación');
+      // La hora va con zona (ISO): la página calcula bien hace cuánto fue y no dice "En vivo" si es vieja
+      assert.match(http.ubicacion.en, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+      assert.ok(Math.abs(Date.now() - new Date(http.ubicacion.en).getTime()) < 60000, 'la hora es la de ahora');
       assert.equal((await ajena.cuenta.get(`/api/publico/mi-cuenta/pedidos/${ventaId}/seguimiento`)).status, 404);
       assert.equal((await cuenta.crudo(`/api/publico/mi-cuenta/repartidor/${yo.id}/foto`)).status, 200, 've la foto de quien lo lleva');
       assert.equal((await ajena.cuenta.crudo(`/api/publico/mi-cuenta/repartidor/${yo.id}/foto`)).status, 404);
