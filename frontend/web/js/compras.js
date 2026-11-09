@@ -437,6 +437,38 @@
         : 'Ubicamos tu calle, no el número exacto: arrastra el pin hasta tu casa.';
     } else if (ayuda) ayuda.textContent = 'No encontramos esa dirección en el mapa: toca el mapa en tu casa.';
   }
+  // Lo que la clienta llenó: si vuelve atrás, cancela un paso o algo falla, al abrir otra vez el formulario sigue ahí
+  // (solo en esta página; se borra al terminar el pedido)
+  const CAMPOS_PEDIDO = ['w_dni', 'w_nombres', 'w_apellidos', 'w_cel', 'w_correo', 'w_dir', 'w_distrito', 'w_cel_envio', 'w_ref'];
+  let borrador = null;
+  function guardarBorrador() {
+    const valores = {}, auto = {};
+    CAMPOS_PEDIDO.forEach(id => { const el = document.getElementById(id); if (el) { valores[id] = el.value; if (el.dataset.auto) auto[id] = el.dataset.auto; } });
+    const marcado = (id) => !!(document.getElementById(id) || {}).checked;
+    borrador = { valores, auto, delivery: marcado('w_delivery'), recibir: marcado('w_pago_recibir'),
+      punto: mapaEntrega && mapaEntrega.punto(), pinDeLaClienta };
+  }
+  function restaurarBorrador() {
+    const b = borrador;
+    if (!b) return;
+    Object.entries(b.valores).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
+    Object.entries(b.auto).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.dataset.auto = v; });
+    const radio = document.getElementById(b.recibir ? 'w_pago_recibir' : 'w_pago_linea');
+    if (radio) radio.checked = true;
+    const delivery = document.getElementById('w_delivery');
+    if (b.delivery && delivery) {
+      delivery.checked = true;
+      delivery.dispatchEvent(new Event('change')); // muestra la zona del delivery y crea el mapa
+      if (b.punto && mapaEntrega) {
+        mapaEntrega.ponerEn(b.punto.lat, b.punto.lng).then(() => {
+          pinDeLaClienta = b.pinDeLaClienta;
+          const ayuda = document.getElementById('w_mapa_ayuda');
+          if (ayuda) ayuda.textContent = 'Este es el punto que marcaste. Puedes arrastrar el pin si no quedó exacto.';
+        });
+      }
+    }
+  }
+
   async function pagarCarrito() {
     mapaEntrega = null; pinDeLaClienta = false;
     const total = totalCarrito();
@@ -493,7 +525,9 @@
           const aviso = await mapaEntrega.miUbicacion();
           if (aviso) document.getElementById('w_mapa_ayuda').textContent = aviso;
         });
+        restaurarBorrador();
       },
+      willClose: guardarBorrador,
       preConfirm: () => {
         const d = { documento: val('w_dni'), nombres: val('w_nombres'), apellidos: val('w_apellidos'), telefono: val('w_cel'), correo: val('w_correo') };
         d.nombre = `${d.nombres} ${d.apellidos}`.trim();
@@ -516,12 +550,12 @@
     });
     if (!f.isConfirmed) return verCarrito();
     const verificacion = await verificarCorreo(f.value.correo);
-    if (!verificacion) return;
+    if (!verificacion) return pagarCarrito(); // canceló (o se equivocó de correo): vuelve a sus datos
     const lineas = carrito.map(i => ({ id: i.id, cantidad: i.cantidad }));
     const cuerpo = { ...f.value, verificacion, carrito: lineas };
     // Con el correo verificado, el servidor revisa el DNI (precio de socia si tiene membresía vigente) y el envío
     let q;
-    try { q = await api('/api/publico/pedido/cotizar', cuerpo); } catch (e) { Swal.fire('No se pudo continuar', escaparHTML(e.message), 'error'); return; }
+    try { q = await api('/api/publico/pedido/cotizar', cuerpo); } catch (e) { await Swal.fire('No se pudo continuar', escaparHTML(e.message), 'error'); return pagarCarrito(); }
     const detalle = [
       q.socia ? `Precio de socia: ahorras <b>${soles(q.descuento)}</b>` : '',
       f.value.entrega === 'Delivery' ? `Envío: <b>${q.envio > 0 ? soles(q.envio) : 'gratis'}</b>` : 'Recojo en el gimnasio: <b>gratis</b>'
@@ -530,22 +564,22 @@
       const ok = await Swal.fire({
         icon: 'question', title: 'Confirmar pedido',
         html: `${detalle}<br>Total a pagar al recibir: <b>${soles(q.total)}</b><br><small class="text-muted">Efectivo, Yape o Plin al repartidor.</small>`,
-        showCancelButton: true, confirmButtonText: 'Hacer el pedido', cancelButtonText: 'Cancelar'
+        showCancelButton: true, confirmButtonText: 'Hacer el pedido', cancelButtonText: 'Corregir mis datos'
       });
-      if (!ok.isConfirmed) return;
+      if (!ok.isConfirmed) return pagarCarrito();
       clavePedido = clavePedido || nuevaClave();
       Swal.fire({ title: 'Registrando tu pedido…', text: 'No cierres esta página.', allowOutsideClick: false, allowEscapeKey: false, didOpen: () => Swal.showLoading() });
       try {
         const r = await api('/api/publico/pedido', { ...cuerpo, clave: clavePedido });
-        carrito = []; guardarCarrito();
+        carrito = []; guardarCarrito(); borrador = null;
         Swal.fire({ icon: 'success', title: '¡Pedido recibido!', html: `Pedido <b>${escaparHTML(r.comprobante || '')}</b>. Pagas <b>${soles(r.monto)}</b> al recibirlo.<br><br>Síguelo en <b>Mi cuenta</b>: te avisamos cuando salga y cuando llegue.` });
-      } catch (e) { Swal.fire('No se pudo completar', escaparHTML(e.message), 'error'); }
+      } catch (e) { await Swal.fire('No se pudo completar', escaparHTML(e.message), 'error'); cargarTienda(); return pagarCarrito(); }
       cargarTienda();
       return;
     }
     if (q.socia || f.value.entrega === 'Delivery') {
-      const ok = await Swal.fire({ icon: 'info', title: 'Resumen', html: `${detalle}<br>Total: <b>${soles(q.total)}</b>`, showCancelButton: true, confirmButtonText: 'Continuar al pago', cancelButtonText: 'Cancelar' });
-      if (!ok.isConfirmed) return;
+      const ok = await Swal.fire({ icon: 'info', title: 'Resumen', html: `${detalle}<br>Total: <b>${soles(q.total)}</b>`, showCancelButton: true, confirmButtonText: 'Continuar al pago', cancelButtonText: 'Corregir mis datos' });
+      if (!ok.isConfirmed) return pagarCarrito();
     }
     const r = await PagoOnline.pagar({
       url: '/api/publico/pedido', cuerpo,
@@ -553,7 +587,7 @@
     });
     if (!r) return;
     if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', r.datos.error || 'Intenta nuevamente.', 'error'); cargarTienda(); return; }
-    carrito = []; guardarCarrito();
+    carrito = []; guardarCarrito(); borrador = null;
     const final = f.value.entrega === 'Delivery'
       ? 'Te lo llevamos a tu dirección. Síguelo en <b>Mi cuenta</b>: te avisamos cuando salga y cuando llegue.'
       : 'Recógelo en recepción presentando tu DNI. Te enviamos el detalle a tu correo.';

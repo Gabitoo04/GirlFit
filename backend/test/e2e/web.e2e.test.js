@@ -338,6 +338,14 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await verificarCorreo(page);
     await nav.esperarTitulo(page, /Confirmar pedido/);
     assert.match(await nav.textoAlerta(page), /Envío: S\/ 7\.50/);
+    // "Corregir mis datos": vuelve al formulario con todo lo que llenó y el pin donde lo dejó
+    await page.click('.swal2-cancel');
+    await nav.esperarTitulo(page, /Tus datos/);
+    await page.waitForSelector('#w_mapa .gf-pin', { timeout: 20000 });
+    assert.deepEqual(await page.evaluate(() => ['w_dni', 'w_dir', 'w_distrito', 'w_ref'].map(id => document.getElementById(id).value).concat(document.getElementById('w_pago_recibir').checked)),
+      [s.dni, 'Jr. Las Flores 456, dpto 201', 'Santiago de Surco', 'Casa verde', true]);
+    await page.click('.swal2-confirm');
+    await nav.esperarTitulo(page, /Confirmar pedido/); // el correo ya verificado no pide otro código
     await page.click('.swal2-confirm');
     await nav.esperarTitulo(page, /Pedido recibido|No se pudo/);
     assert.match(await nav.textoAlerta(page), /al recibirlo/);
