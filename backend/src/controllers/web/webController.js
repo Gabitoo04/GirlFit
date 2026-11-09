@@ -30,6 +30,8 @@ module.exports = {
   comprar: responder((req, body) => web.comprar(body)),
   cotizarPedido: responder((req, body) => web.cotizarPedido(body)),
   delivery: responder(() => require('../../services/deliveryService').config()),
+  // Calle y distrito del punto que la clienta marcó en el mapa (se llenan solos en el formulario)
+  direccion: responder((req) => require('../../services/direccionService').deUnPunto(req.query.lat, req.query.lng)),
 
   // Aviso de Mercado Pago: si algo falla responde 500 y Mercado Pago lo reintenta más tarde
   webhookMercadoPago: responder((req, body) => pendientes.notificacionMercadoPago({ query: req.query, body, headers: req.headers }))

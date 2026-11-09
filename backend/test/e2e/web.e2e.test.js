@@ -307,8 +307,23 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.click('.swal2-confirm');
     assert.match(await nav.textoAlerta(page), /Marca en el mapa/, 'sin el punto del mapa no deja seguir');
     await page.waitForSelector('#w_mapa.leaflet-container', { timeout: 20000 });
-    await page.click('#w_mapa'); // toca el mapa: ahí queda el pin
-    await page.waitForSelector('#w_mapa .gf-pin');
+    // Nominatim falso: el punto marcado está en "Jr. Las Flores", Santiago de Surco
+    const falso = require('http').createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ address: { road: 'Jr. Las Flores', city: 'Santiago de Surco', neighbourhood: 'Urb. Los Álamos' } })); });
+    await new Promise(ok => falso.listen(0, '127.0.0.1', ok));
+    const nominatimAntes = process.env.NOMINATIM_URL;
+    process.env.NOMINATIM_URL = `http://127.0.0.1:${falso.address().port}`;
+    try {
+      await page.click('#w_mapa'); // toca el mapa: ahí queda el pin
+      await page.waitForSelector('#w_mapa .gf-pin');
+      await page.waitForFunction(() => /Listo/.test(document.getElementById('w_mapa_ayuda').textContent));
+      assert.equal(await page.$eval('#w_dir', x => x.value), 'Jr. Las Flores 456, dpto 201', 'lo que escribió a mano no se pisa');
+      assert.equal(await page.$eval('#w_ref', x => x.value), 'Casa verde');
+      // Con el distrito vacío, al mover el pin se llena solo
+      await page.$eval('#w_distrito', x => { x.value = ''; });
+      const caja = await page.$eval('#w_mapa', x => { const r = x.getBoundingClientRect(); return { x: r.left + r.width / 3, y: r.top + r.height / 3 }; });
+      await page.mouse.click(caja.x, caja.y);
+      await page.waitForFunction(() => document.getElementById('w_distrito').value === 'Santiago de Surco');
+    } finally { process.env.NOMINATIM_URL = nominatimAntes; falso.close(); }
     await page.click('.swal2-confirm');
     await verificarCorreo(page);
     await nav.esperarTitulo(page, /Confirmar pedido/);

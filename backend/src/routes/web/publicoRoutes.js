@@ -83,6 +83,8 @@ router.post('/pedido', limiteFallos, limitePagos, web.comprar);
 // Precio del carrito para quien compra (con el descuento de socia si le toca), antes de pagar
 router.post('/pedido/cotizar', limiteFallos, web.cotizarPedido);
 router.get('/delivery', web.delivery); // costo del envío y desde cuánto es gratis
+const limiteDirecciones = limitarSolicitudes({ max: Number(process.env.WEB_LIMITE_DIRECCIONES) || 60, ventanaMs: 10 * 60 * 1000, mensaje: 'Demasiadas búsquedas de dirección. Escríbela a mano o espera unos minutos.' });
+router.get('/direccion', limiteDirecciones, web.direccion); // calle y distrito de un punto del mapa
 // "Trabaja con nosotros": postular como repartidor (con foto)
 const limitePostulaciones = limitarSolicitudes({ max: Number(process.env.WEB_LIMITE_POSTULACIONES) || 5, ventanaMs: 60 * 60 * 1000, mensaje: 'Ya enviaste varias postulaciones desde tu conexión. Intenta más tarde.' });
 router.post('/repartidores/postular', limiteFallos, limitePostulaciones, (req, res, next) => require('../../services/repartidorService').postular(req.body || {}).then(r => res.json(r)).catch(next));

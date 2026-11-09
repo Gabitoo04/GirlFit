@@ -393,6 +393,30 @@
   };
 
   let mapaEntrega = null; // mapa del punto de entrega (mapaDelivery.js)
+  // Al marcar el punto en el mapa se llenan solos la dirección, el distrito y la referencia (OpenStreetMap).
+  // Solo se pisa lo que se llenó solo antes: lo que la clienta escribió a mano se respeta.
+  let busquedaDireccion = 0;
+  async function llenarDireccion(punto) {
+    const ayuda = document.getElementById('w_mapa_ayuda');
+    const n = ++busquedaDireccion;
+    if (ayuda) ayuda.textContent = 'Buscando la dirección de ese punto…';
+    let d = null;
+    try { d = await api(`/api/publico/direccion?lat=${punto.lat}&lng=${punto.lng}`); } catch (e) { d = null; }
+    if (n !== busquedaDireccion) return; // la clienta ya movió el pin otra vez
+    const poner = (id, valor) => {
+      const el = document.getElementById(id);
+      if (!el || !valor || (el.value.trim() && el.dataset.auto !== el.value)) return false;
+      el.value = valor.slice(0, Number(el.maxLength) > 0 ? el.maxLength : 200);
+      el.dataset.auto = el.value;
+      return true;
+    };
+    const conCalle = d && d.direccion;
+    if (d) { poner('w_dir', d.direccion); poner('w_distrito', d.distrito); poner('w_ref', d.zona); }
+    if (!ayuda) return;
+    if (!d || (!d.direccion && !d.distrito)) ayuda.textContent = 'Punto marcado. No encontramos la dirección: escríbela arriba.';
+    else if (conCalle && !/\d/.test(d.direccion)) ayuda.textContent = '¡Listo! Revisa la dirección y agrega el número de tu casa o dpto.';
+    else ayuda.textContent = '¡Listo! Revisa que la dirección esté bien. Puedes arrastrar el pin si no quedó exacto.';
+  }
   async function pagarCarrito() {
     mapaEntrega = null;
     const total = totalCarrito();
@@ -439,7 +463,7 @@
           if (esDelivery && cel && !cel.value) cel.value = val('w_cel');
           // El mapa se crea recién al elegir delivery (necesita ver su tamaño)
           if (esDelivery && !mapaEntrega && window.GFMapa) {
-            mapaEntrega = window.GFMapa.elegirPunto(document.getElementById('w_mapa'), () => { document.getElementById('w_mapa_ayuda').textContent = '¡Listo! Puedes arrastrar el pin si no quedó exacto.'; });
+            mapaEntrega = window.GFMapa.elegirPunto(document.getElementById('w_mapa'), llenarDireccion);
           }
         }));
         const boton = document.getElementById('w_mi_ubicacion');
