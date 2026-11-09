@@ -226,6 +226,10 @@
           quien.innerHTML = `${r.tiene_foto ? `<img class="mc-rep-foto" src="/api/publico/mi-cuenta/repartidor/${Number(r.id)}/foto?v=${Number(r.foto_version) || 0}" alt="">` : '<i class="bi bi-person-circle mc-rep-foto"></i>'}
             <span><strong>${esc(r.nombre)}</strong> te lo lleva · ${esc(r.vehiculo)}${r.placa ? ' ' + esc(r.placa) : ''}<br><small class="mc-sub" data-vivo>${s.ubicacion ? esc(textoVivo(s.ubicacion.en)) : 'Esperando su ubicación…'}</small></span>`;
         }
+        else if (s.entrega && !s.error) {
+          // "Enviar con otra persona" (mototaxi, aplicativo): no hay repartidor del gimnasio que comparta su ubicación
+          quien.innerHTML = `<i class="bi bi-truck mc-rep-foto"></i><span><strong>${esc(p.repartidor || 'Otra persona')}</strong> te lo lleva<br><small class="mc-sub">No tenemos su ubicación en vivo: en el mapa ves tu punto de entrega.</small></span>`;
+        }
         if (s.en_vivo) { const v = quien.querySelector('[data-vivo]'); if (v) v.textContent = textoVivo(s.en_vivo); }
       }));
     });

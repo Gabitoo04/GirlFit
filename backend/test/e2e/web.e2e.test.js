@@ -441,6 +441,31 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await staff.cerrar(); await cuenta.cerrar(); await portal.cerrar();
   });
 
+  it('delivery con mototaxi (Enviar con otra persona): Mi cuenta dice quién lo lleva y que no hay ubicación en vivo', async () => {
+    const s = await e.ctx.crearClienta({ conMembresia: true });
+    const correo = `mototaxi.${s.dni}@gmail.com`;
+    await e.ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, '9' + s.dni, s.id]);
+    await admin.put('/api/delivery/config', { activo: true, costo: '7.50', gratis_desde: '' });
+    const [[producto]] = await e.ctx.pool.query("SELECT id FROM productos WHERE estado = 'Activo' AND stock > 0 LIMIT 1");
+    const web = e.ctx.cliente();
+    await web.post('/api/publico/correo/codigo', { correo });
+    const verificacion = (await web.post('/api/publico/correo/verificar', { correo, codigo: '123456' })).datos.verificacion;
+    const r = await web.post('/api/publico/pedido', { documento: s.dni, nombres: 'Clienta', apellidos: 'Mototaxi Paz', telefono: '9' + s.dni, correo, verificacion,
+      carrito: [{ id: producto.id, cantidad: 1 }], entrega: 'Delivery', contraentrega: true, clave: require('crypto').randomUUID(),
+      envio: { direccion: 'Av. Los Olivos 123', distrito: 'Los Olivos', celular: '9' + s.dni, lat: -11.99, lng: -77.07 } });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    const [[v]] = await e.ctx.pool.query('SELECT v.id FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE p.comprobante = ?', [r.datos.comprobante]);
+    assert.equal((await admin.post(`/api/delivery/pedidos/${v.id}/enviar`, { repartidor: 'Mototaxi de Don José' })).status, 200);
+
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
+    await entrarWeb(page, s);
+    await page.waitForFunction(() => /No tenemos su ubicación en vivo/.test((document.querySelector('.mc-rep') || {}).innerText || ''), { timeout: 15000 });
+    assert.match(await page.$eval('.mc-rep', x => x.innerText), /Mototaxi de Don José/);
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
+
   it('trabaja con nosotros: postular como repartidor desde la web, con foto', async () => {
     const page = await nav.pagina(e);
     try {
