@@ -7,6 +7,7 @@
    Leaflet y socket.io se cargan solo la primera vez que se usa un mapa. */
 (function () {
   const LIMA = [-12.0464, -77.0428];
+  const PRECISION_BUENA = 100; // metros: con más, "Mi ubicación" avisa que es aproximada
   const LEAFLET_CSS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
   const LEAFLET_JS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
 
@@ -46,19 +47,21 @@
 
   // ---------- Elegir el punto de entrega ----------
   function elegirPunto(contenedor, alCambiar) {
-    let punto = null, mapa = null, pin = null;
-    const poner = function (L, latlng, centrar) {
+    let punto = null, mapa = null, pin = null, circulo = null;
+    const quitarCirculo = function () { if (circulo) { mapa.removeLayer(circulo); circulo = null; } };
+    // info (opcional) llega a alCambiar: por ejemplo { precision } en metros cuando viene del GPS
+    const poner = function (L, latlng, centrar, info) {
       punto = { lat: +latlng.lat.toFixed(6), lng: +latlng.lng.toFixed(6) };
       if (!pin) {
         pin = L.marker(latlng, { icon: icono(L, 'destino'), draggable: true }).addTo(mapa);
-        pin.on('dragend', function () { poner(L, pin.getLatLng(), false); });
+        pin.on('dragend', function () { quitarCirculo(); poner(L, pin.getLatLng(), false); });
       } else pin.setLatLng(latlng);
       if (centrar) mapa.setView(latlng, 17);
-      if (alCambiar) alCambiar(punto);
+      if (alCambiar) alCambiar(punto, info || {});
     };
     const listo = leaflet().then(function (L) {
       mapa = nuevoMapa(L, contenedor);
-      mapa.on('click', function (e) { poner(L, e.latlng, false); });
+      mapa.on('click', function (e) { quitarCirculo(); poner(L, e.latlng, false); });
       return L;
     });
     return {
@@ -75,7 +78,16 @@
         return new Promise(function (ok) {
           if (!navigator.geolocation) return ok('Tu navegador no permite usar tu ubicación: toca el mapa en tu casa.');
           navigator.geolocation.getCurrentPosition(function (pos) {
-            listo.then(function (L) { poner(L, L.latLng(pos.coords.latitude, pos.coords.longitude), true); ok(''); });
+            const precision = Math.round(pos.coords.accuracy || 0);
+            listo.then(function (L) {
+              const ll = L.latLng(pos.coords.latitude, pos.coords.longitude);
+              // Poco precisa (computadora, wifi): se muestra el círculo de dónde podría estar y se aleja el zoom
+              quitarCirculo();
+              if (precision > PRECISION_BUENA) circulo = L.circle(ll, { radius: precision, color: '#AD5577', weight: 1, fillOpacity: 0.08, interactive: false }).addTo(mapa);
+              poner(L, ll, true, { precision: precision });
+              if (circulo) mapa.fitBounds(circulo.getBounds(), { maxZoom: 17 });
+              ok('');
+            });
           }, function () { ok('No pudimos leer tu ubicación: toca el mapa en el punto de entrega.'); }, { enableHighAccuracy: true, timeout: 15000 });
         });
       },

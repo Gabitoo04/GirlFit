@@ -333,6 +333,11 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
       const caja = await page.$eval('#w_mapa', x => { const r = x.getBoundingClientRect(); return { x: r.left + r.width / 3, y: r.top + r.height / 3 }; });
       await page.mouse.click(caja.x, caja.y);
       await page.waitForFunction(() => document.getElementById('w_distrito').value === 'Santiago de Surco');
+      // "Mi ubicación" desde una computadora (precisión de 2 km): avisa que es aproximada
+      await page.browserContext().overridePermissions(e.base, ['geolocation']);
+      await page.setGeolocation({ latitude: -12.13, longitude: -76.99, accuracy: 2000 });
+      await page.click('#w_mi_ubicacion');
+      await page.waitForFunction(() => /aproximada \(unos 2 km\)/.test(document.getElementById('w_mapa_ayuda').textContent));
     } finally { process.env.NOMINATIM_URL = nominatimAntes; falso.close(); }
     await page.click('.swal2-confirm');
     await verificarCorreo(page);

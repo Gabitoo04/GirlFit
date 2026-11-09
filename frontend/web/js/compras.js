@@ -397,7 +397,7 @@
   // Solo se pisa lo que se llenó solo antes: lo que la clienta escribió a mano se respeta.
   let busquedaDireccion = 0;
   let pinDeLaClienta = false; // ella tocó el mapa, arrastró el pin o usó "Mi ubicación": la búsqueda ya no lo mueve
-  async function llenarDireccion(punto) {
+  async function llenarDireccion(punto, info = {}) {
     pinDeLaClienta = true;
     const ayuda = document.getElementById('w_mapa_ayuda');
     const n = ++busquedaDireccion;
@@ -415,7 +415,8 @@
     const conCalle = d && d.direccion;
     if (d) { poner('w_dir', d.direccion); poner('w_distrito', d.distrito); poner('w_ref', d.zona); }
     if (!ayuda) return;
-    if (!d || (!d.direccion && !d.distrito)) ayuda.textContent = 'Punto marcado. No encontramos la dirección: escríbela arriba.';
+    if (info.precision > 100) ayuda.textContent = `Tu ubicación es aproximada (unos ${info.precision >= 1000 ? `${Math.round(info.precision / 100) / 10} km` : `${info.precision} m`}). Arrastra el pin hasta tu casa o toca el mapa en el lugar exacto.`;
+    else if (!d || (!d.direccion && !d.distrito)) ayuda.textContent = 'Punto marcado. No encontramos la dirección: escríbela arriba.';
     else if (conCalle && !/\d/.test(d.direccion)) ayuda.textContent = '¡Listo! Revisa la dirección y agrega el número de tu casa o dpto.';
     else ayuda.textContent = '¡Listo! Revisa que la dirección esté bien. Puedes arrastrar el pin si no quedó exacto.';
   }
