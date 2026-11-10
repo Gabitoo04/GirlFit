@@ -290,6 +290,9 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.click('.gf-usuario-btn');
       await page.waitForSelector('.gf-usuario-menu');
       assert.match(await page.$eval('.gf-usuario-menu', m => m.innerText), new RegExp(CREDENCIALES.recepcion.nombre));
+      // El botón del turno aparece cuando llega el estado del turno (a veces un instante después de abrir el menú)
+      await page.waitForFunction(() => /Iniciar mi turno|Terminar mi turno/.test((document.querySelector('.gf-usuario-menu') || {}).innerText || ''), { timeout: 10000 })
+        .catch(() => {});
       assert.match(await page.$eval('.gf-usuario-menu', m => m.innerText), /Iniciar mi turno/, 'todo el personal marca su turno a mano');
       await clicTexto(page, '.gf-usuario-menu button', 'Mi perfil');
       await page.waitForSelector('.modal.show .mp-ventana #mp-archivo');
