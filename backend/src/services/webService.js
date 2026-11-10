@@ -246,11 +246,19 @@ async function renovar(data) {
 }
 
 // ---------- Tienda web ----------
-// Socia: se identifica con DNI + celular/correo. Visitante nueva: se registra como clienta (sin membresía).
+// Socia: se identifica con su DNI y el correo que dio en el gimnasio (el correo ya se verificó con el código; el
+// celular no se puede verificar, así que no basta: con el DNI y el celular de una socia cualquiera compraba a su
+// nombre, con su precio de socia y gastando su cupo de contraentrega). Visitante nueva: se registra como clienta.
+const OTRO_CORREO = 'Ese DNI ya está registrado en el gimnasio con otro correo. Usa el correo que diste en el gimnasio o pide en recepción que lo actualicen.';
 async function clienteParaCompra(data) {
   const dni = validar.dni(data.documento);
   const existente = await Cliente.findOne({ where: { documento: dni } });
-  if (existente && existente.estado !== 'Eliminado') return identificarSocia({ documento: dni, telefono: data.telefono, correo: data.correo });
+  if (existente && existente.estado !== 'Eliminado') {
+    if (existente.estado !== 'Activo') throw new AppError(NO_COINCIDE, 404);
+    const correo = validar.correo(data.correo);
+    if (!existente.correo || existente.correo.toLowerCase() !== correo) throw new AppError(OTRO_CORREO, 409);
+    return existente;
+  }
   const datos = validar.datosClienta(data);
   if (!datos.telefono) throw new AppError('El celular es obligatorio (te avisamos cuando tu pedido esté listo).');
   await coincideConDni(datos);

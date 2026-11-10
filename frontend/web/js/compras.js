@@ -498,7 +498,7 @@
     const f = await Swal.fire({
       title: 'Tus datos',
       html: `<div class="text-start">
-          <div class="small text-muted mb-1">Si ya eres socia, usa el mismo celular o correo que diste en el gimnasio: con tu membresía vigente te sale el precio de socia.</div>
+          <div class="small text-muted mb-1">Si ya eres socia, usa el correo que diste en el gimnasio: con tu membresía vigente te sale el precio de socia.</div>
           ${campo('w_dni', 'DNI', 'inputmode="numeric" maxlength="8"')}
           ${camposNombre()}
           ${campo('w_cel', 'Celular (te avisamos cuando esté listo)', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}

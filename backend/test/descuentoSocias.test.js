@@ -78,6 +78,24 @@ describe('Descuento para socias', () => {
     assert.deepEqual([q.datos.socia, q.datos.total], [true, 441.63]);
   });
 
+  it('nadie compra a nombre de una socia con su DNI y su celular: hace falta el correo que dio en el gimnasio', async () => {
+    const c = await ctx.crearClienta({ conMembresia: true });
+    await ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [`dueña${c.dni}@gmail.com`, '987222333', c.id]);
+    const web = ctx.cliente();
+    const correo = `impostora${c.dni}@gmail.com`; // su propio correo, verificado
+    await web.post('/api/publico/correo/codigo', { correo });
+    const verificacion = (await web.post('/api/publico/correo/verificar', { correo, codigo: '123456' })).datos.verificacion;
+    const cuerpo = { documento: c.dni, telefono: '987222333', correo, verificacion, carrito: [{ id: producto.id, cantidad: 1 }] };
+    const q = await web.post('/api/publico/pedido/cotizar', cuerpo);
+    assert.equal(q.status, 409);
+    assert.match(q.datos.error, /registrado en el gimnasio con otro correo/);
+    const r = await web.post('/api/publico/pedido', { ...cuerpo, entrega: 'Delivery', contraentrega: true, clave: require('crypto').randomUUID(),
+      envio: { direccion: 'Av. Los Olivos 123', distrito: 'Los Olivos', celular: '987222333', lat: -12.0, lng: -77.07 } });
+    assert.equal(r.status, 409);
+    const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) AS n FROM ventas WHERE cliente_id = ?', [c.id]);
+    assert.equal(n, 0, 'no quedó ningún pedido a su nombre');
+  });
+
   it('delivery: el descuento de socia no le quita el envío gratis (se mide con el precio normal)', async () => {
     const antes = (await admin.get('/api/delivery/config')).datos;
     await admin.put('/api/delivery/config', { activo: true, costo: '10', gratis_desde: '470' }); // normal 490.70 · socia 441.63

@@ -241,11 +241,12 @@ describe('Tienda web', () => {
     assert.equal((await admin.post(`/api/ventas/${pedido.id}/entregar`)).status, 409, 'no se entrega dos veces');
   });
 
-  it('socia existente: debe coincidir su celular o correo', async () => {
+  it('socia existente: debe usar el correo que dio en el gimnasio (su celular no basta)', async () => {
     const s = await socia();
     const carrito = [{ id: producto.id, cantidad: 1 }];
-    const mal = await web.post('/api/publico/pedido', { documento: s.dni, nombre: 'Otra Persona', telefono: '934567890', correo: 'otra@gmail.com', verificacion: await verificar('otra@gmail.com'), carrito, token: await token(), clave: clave() });
-    assert.equal(mal.status, 404);
+    const otra = `otra${Date.now()}@gmail.com`;
+    const mal = await web.post('/api/publico/pedido', { documento: s.dni, nombre: 'Otra Persona', telefono: s.celular, correo: otra, verificacion: await verificar(otra), carrito, token: await token(), clave: clave() });
+    assert.equal(mal.status, 409, 'con su celular pero otro correo no compra a su nombre');
     const ok = await web.post('/api/publico/pedido', { documento: s.dni, nombre: 'Clienta Prueba', telefono: s.celular, correo: s.correo, verificacion: await verificar(s.correo), carrito, token: await token(), clave: clave() });
     assert.equal(ok.status, 200, JSON.stringify(ok.datos));
   });
