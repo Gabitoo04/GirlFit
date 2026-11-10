@@ -33,8 +33,8 @@ async function nuevoRepartidor() {
   const a = await admin.post(`/api/delivery/postulaciones/${p.datos.id}/aceptar`);
   assert.equal(a.status, 200, JSON.stringify(a.datos));
   const portal = ctx.cliente();
-  assert.equal((await portal.post('/api/repartidor/ingresar', { celular: datos.celular, pin: '1234' })).status, 200);
-  assert.equal((await portal.post('/api/repartidor/pin', { actual: '1234', nuevo: '4826' })).status, 200);
+  assert.equal((await portal.post('/api/repartidor/ingresar', { celular: datos.celular, pin: a.datos.pin })).status, 200);
+  assert.equal((await portal.post('/api/repartidor/pin', { actual: a.datos.pin, nuevo: '4826' })).status, 200);
   return { id: a.datos.id, celular: datos.celular, portal };
 }
 
@@ -104,7 +104,7 @@ describe('Postulaciones de repartidores', () => {
     assert.match(otra.datos.error, /Ya recibimos/);
   });
 
-  it('recepción la ve con su foto, la rechaza o la acepta (el repartidor nace con el PIN 1234)', async () => {
+  it('recepción la ve con su foto, la rechaza o la acepta (el repartidor nace con un PIN temporal al azar, nunca 1234)', async () => {
     const d = postulante();
     const { datos: { id } } = await web.post('/api/publico/repartidores/postular', d);
     const lista = (await admin.get('/api/delivery/postulaciones')).datos;
@@ -113,7 +113,8 @@ describe('Postulaciones de repartidores', () => {
     assert.equal((await admin.crudo(`/api/delivery/postulaciones/${id}/foto`)).headers.get('content-type'), 'image/jpeg');
 
     const acepta = await admin.post(`/api/delivery/postulaciones/${id}/aceptar`);
-    assert.equal(acepta.datos.pin, '1234');
+    assert.match(acepta.datos.pin, /^\d{4}$/);
+    assert.notEqual(acepta.datos.pin, '1234');
     assert.equal((await admin.post(`/api/delivery/postulaciones/${id}/aceptar`)).status, 409, 'no se acepta dos veces');
     const rep = (await admin.get('/api/delivery/repartidores')).datos.find(r => r.id === acepta.datos.id);
     assert.deepEqual([rep.nombre, rep.pin_cambiado, rep.estado], ['Carlos Alberto Ramos Quispe', false, 'Activo']);
@@ -136,18 +137,19 @@ describe('Postulaciones de repartidores', () => {
 });
 
 describe('Portal del repartidor', () => {
-  it('entra con celular y PIN; con el 1234 debe cambiarlo antes de ver pedidos; 5 errores lo bloquean', async () => {
+  it('entra con celular y su PIN temporal (el 1234 no sirve); debe cambiarlo antes de ver pedidos; 5 errores lo bloquean', async () => {
     const d = postulante();
     const { datos: { id } } = await web.post('/api/publico/repartidores/postular', d);
-    await admin.post(`/api/delivery/postulaciones/${id}/aceptar`);
+    const { datos: { pin } } = await admin.post(`/api/delivery/postulaciones/${id}/aceptar`);
     const portal = ctx.cliente();
     assert.equal((await portal.post('/api/repartidor/ingresar', { celular: d.celular, pin: '0000' })).status, 401);
-    const ok = await portal.post('/api/repartidor/ingresar', { celular: d.celular, pin: '1234' });
+    assert.equal((await portal.post('/api/repartidor/ingresar', { celular: d.celular, pin: '1234' })).status, 401, 'quien sabe su celular no entra con 1234');
+    const ok = await portal.post('/api/repartidor/ingresar', { celular: d.celular, pin });
     assert.deepEqual([ok.status, ok.datos.debe_cambiar_pin], [200, true]);
     assert.equal((await portal.get('/api/repartidor/pedidos')).status, 403, 'primero cambia el PIN');
-    assert.equal((await portal.post('/api/repartidor/pin', { actual: '1234', nuevo: '1234' })).status, 400);
-    assert.equal((await portal.post('/api/repartidor/pin', { actual: '1234', nuevo: '5555' })).status, 400, 'muy fácil');
-    assert.equal((await portal.post('/api/repartidor/pin', { actual: '1234', nuevo: '7391' })).status, 200);
+    assert.equal((await portal.post('/api/repartidor/pin', { actual: pin, nuevo: '1234' })).status, 400);
+    assert.equal((await portal.post('/api/repartidor/pin', { actual: pin, nuevo: '5555' })).status, 400, 'muy fácil');
+    assert.equal((await portal.post('/api/repartidor/pin', { actual: pin, nuevo: '7391' })).status, 200);
     assert.equal((await portal.get('/api/repartidor/pedidos')).status, 200);
     assert.equal((await portal.get('/api/repartidor/yo')).datos.debe_cambiar_pin, false);
 
@@ -158,9 +160,11 @@ describe('Portal del repartidor', () => {
 
     // Recepción reinicia el PIN: lo desbloquea y la sesión abierta se cierra
     const [[rep]] = await ctx.pool.query('SELECT id FROM repartidores WHERE celular = ?', [d.celular]);
-    assert.equal((await admin.post(`/api/delivery/repartidores/${rep.id}/pin`)).status, 200);
+    const reinicio = await admin.post(`/api/delivery/repartidores/${rep.id}/pin`);
+    assert.equal(reinicio.status, 200);
+    assert.notEqual(reinicio.datos.pin, '1234');
     assert.equal((await portal.get('/api/repartidor/pedidos')).status, 401, 'con el PIN reiniciado debe volver a entrar');
-    assert.equal((await otro.post('/api/repartidor/ingresar', { celular: d.celular, pin: '1234' })).status, 200);
+    assert.equal((await otro.post('/api/repartidor/ingresar', { celular: d.celular, pin: reinicio.datos.pin })).status, 200);
   });
 
   it('el pedido pasa de En espera a Listo, él lo recoge y lo entrega cobrando la contraentrega', async () => {

@@ -435,6 +435,10 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.waitForSelector('.modal.show form');
       const campos = await page.$$('.modal.show input');
       await campos[0].type(nombre);
+      // El día de mañana: con el lunes por defecto, un lunes después de las 19:00 la clase quedaba fuera de "Próximos 7 días"
+      const diaManana = ((new Date(Date.now() + 864e5).getDay() + 6) % 7) + 1;
+      const selects = await page.$$('.modal.show select');
+      await selects[1].select(String(diaManana));
       await page.click('.modal.show button[type=submit]');
       await hayTexto(page, '#tabla-clases tr', nombre);
       await hayTexto(page, '#sesiones-clases .fw-bold', nombre); // sale también en los próximos 7 días

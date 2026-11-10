@@ -1,7 +1,7 @@
 // =============================================
 // GIRL FIT - Portal del repartidor (/repartidor, en su celular)
 // =============================================
-// Se abre con el QR del módulo Delivery. Entra con su celular y su PIN de 4 números (el primero es 1234 y lo cambia).
+// Se abre con el QR del módulo Delivery. Entra con su celular y su PIN de 4 números (el primero es temporal: se lo da recepción y lo cambia).
 // Ve SOLO sus pedidos: En espera (asignado, aún no listo), Listos (puede recogerlos), En camino y Entregados hoy.
 //   - "Lo recogí": el pedido pasa a En camino y desde ahí su ubicación se ve en el mapa de la clienta.
 //   - "Entregado": si es contraentrega, anota cómo le pagaron (efectivo, Yape o Plin).
@@ -51,7 +51,7 @@ function Ingreso({ alEntrar }) {
     setCargando(true); setError('');
     const r = await pedir('/api/repartidor/ingresar', { celular, pin });
     setCargando(false);
-    if (r.ok) alEntrar(); else { setError(r.datos.error || 'No se pudo entrar'); setPin(''); }
+    if (r.ok) alEntrar(pin); else { setError(r.datos.error || 'No se pudo entrar'); setPin(''); }
   }
   return (
     <form className="rp-tarjeta" onSubmit={entrar}>
@@ -65,14 +65,16 @@ function Ingreso({ alEntrar }) {
       <CampoPin id="rp-pin" etiqueta="Tu PIN (4 números)" valor={pin} alCambiar={setPin} />
       {error ? <div className="alert alert-danger py-2" role="alert">{error}</div> : null}
       <button className="btn rp-boton w-100" type="submit" disabled={cargando || celular.length !== 9 || pin.length !== 4}>{cargando ? 'Entrando…' : 'Entrar'}</button>
-      <p className="small text-muted mt-3 mb-0">¿Primera vez? Tu PIN es <b>1234</b>. ¿Lo olvidaste? Pide al gimnasio que lo reinicie.</p>
+      <p className="small text-muted mt-3 mb-0">¿Primera vez? Usa el PIN temporal que te dio el gimnasio. ¿Lo olvidaste? Pide que lo reinicien.</p>
       <p className="small mt-2 mb-0"><a href="/paginaweb/pages/repartidores.html">¿Quieres repartir con nosotros? Postula aquí</a></p>
     </form>
   );
 }
 
-function CambiarPin({ alCambiar, primera }) {
-  const [actual, setActual] = useState(primera ? '1234' : '');
+// primera: debe cambiar el PIN temporal. pinIngreso: el que escribió al entrar (si recargó la página, se lo pide)
+function CambiarPin({ alCambiar, primera, pinIngreso }) {
+  const [actual, setActual] = useState(primera && pinIngreso ? pinIngreso : '');
+  const pedirActual = !primera || !pinIngreso;
   const [nuevo, setNuevo] = useState('');
   const [repetido, setRepetido] = useState('');
   const [error, setError] = useState('');
@@ -86,12 +88,12 @@ function CambiarPin({ alCambiar, primera }) {
     <form className="rp-tarjeta" onSubmit={guardar}>
       <Logo />
       <h1 className="h5 fw-bold mb-1">Crea tu PIN</h1>
-      <p className="small text-muted mb-3">{primera ? 'Cambia el PIN 1234 por uno que solo tú sepas.' : 'Cambia tu PIN.'}</p>
-      {!primera ? <CampoPin id="rp-actual" etiqueta="PIN actual" valor={actual} alCambiar={setActual} /> : null}
+      <p className="small text-muted mb-3">{primera ? 'Cambia el PIN temporal que te dio el gimnasio por uno que solo tú sepas.' : 'Cambia tu PIN.'}</p>
+      {pedirActual ? <CampoPin id="rp-actual" etiqueta={primera ? 'PIN temporal que te dio el gimnasio' : 'PIN actual'} valor={actual} alCambiar={setActual} /> : null}
       <CampoPin id="rp-nuevo" etiqueta="PIN nuevo" valor={nuevo} alCambiar={setNuevo} autoFocus />
       <CampoPin id="rp-repetido" etiqueta="Repite el PIN nuevo" valor={repetido} alCambiar={setRepetido} />
       {error ? <div className="alert alert-danger py-2" role="alert">{error}</div> : null}
-      <button className="btn rp-boton w-100" type="submit" disabled={nuevo.length !== 4 || repetido.length !== 4}>Guardar PIN</button>
+      <button className="btn rp-boton w-100" type="submit" disabled={actual.length !== 4 || nuevo.length !== 4 || repetido.length !== 4}>Guardar PIN</button>
     </form>
   );
 }
@@ -260,6 +262,7 @@ function Portal({ perfil, alSalir, alCambiarPin }) {
 function App() {
   const [perfil, setPerfil] = useState(undefined); // undefined = revisando, null = sin sesión
   const [cambiando, setCambiando] = useState(false);
+  const [pinIngreso, setPinIngreso] = useState('');
   const cargar = useCallback(async () => {
     const r = await pedir('/api/repartidor/yo');
     setPerfil(r.ok ? r.datos : null);
@@ -268,9 +271,9 @@ function App() {
   const salir = useCallback(() => setPerfil(null), []);
 
   if (perfil === undefined) return <p className="text-center text-muted mt-5">Cargando…</p>;
-  if (!perfil) return <div className="rp-centro"><Ingreso alEntrar={cargar} /></div>;
+  if (!perfil) return <div className="rp-centro"><Ingreso alEntrar={(pin) => { setPinIngreso(pin); cargar(); }} /></div>;
   if (perfil.debe_cambiar_pin || cambiando) {
-    return <div className="rp-centro"><CambiarPin primera={perfil.debe_cambiar_pin} alCambiar={() => { setCambiando(false); cargar(); }} /></div>;
+    return <div className="rp-centro"><CambiarPin primera={perfil.debe_cambiar_pin} pinIngreso={pinIngreso} alCambiar={() => { setCambiando(false); setPinIngreso(''); cargar(); }} /></div>;
   }
   return <Portal perfil={perfil} alSalir={salir} alCambiarPin={() => setCambiando(true)} />;
 }

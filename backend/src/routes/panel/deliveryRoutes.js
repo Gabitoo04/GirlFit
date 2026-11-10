@@ -1,6 +1,6 @@
 // Módulo Delivery del panel (permiso: opción "delivery"; se valida al montar el router en app.js)
 //   Pedidos: asignar repartidor, marcar listo, enviar con alguien de fuera, entregar (contraentrega: cómo pagó)
-//   Repartidores: corregir datos, activar/desactivar, reiniciar PIN (vuelve a 1234), eliminar (borrado lógico)
+//   Repartidores: corregir datos, activar/desactivar, reiniciar PIN (otro PIN temporal al azar), eliminar (borrado lógico)
 //   Postulaciones: las del formulario de la web; aceptar crea el repartidor
 //   Configuración: costo del envío y desde cuánto es gratis. QR del portal del repartidor.
 const express = require('express');

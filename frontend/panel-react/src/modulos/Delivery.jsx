@@ -5,7 +5,7 @@
 //     está preparado y el pago aprobado (o es contraentrega), se marca "Listo": el repartidor lo ve en su portal y
 //     lo recoge. Mapa con dónde va cada repartidor en vivo (WebSocket "/delivery").
 //   - Repartidores: los que entran a su portal con su celular y PIN (QR del portal para que lo escaneen).
-//   - Postulaciones: el formulario "Trabaja con nosotros" de la web. Aceptar crea el repartidor con el PIN 1234.
+//   - Postulaciones: el formulario "Trabaja con nosotros" de la web. Aceptar crea el repartidor con un PIN temporal al azar (se le entrega en persona).
 //   - Configuración: costo del envío y desde cuánto es gratis.
 // Tiempo real: área 'delivery' del canal "/web" (pedidos, repartidores y postulaciones nuevas).
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -122,8 +122,12 @@ export default function Delivery({ sesion, ir }) {
   const cerrarQr = () => { if (qr) URL.revokeObjectURL(qr.src); setQr(null); };
 
   async function reiniciarPin(r) {
-    if (!(await confirmar({ titulo: '¿Reiniciar su PIN?', html: `<b>${escaparHTML(r.nombre)}</b> entrará con el PIN <b>1234</b> y deberá cambiarlo. Su sesión abierta se cierra.`, boton: 'Reiniciar PIN' }))) return;
-    try { await api(`/api/delivery/repartidores/${r.id}/pin`, { metodo: 'POST' }); Swal.fire('PIN reiniciado', `Dile a ${r.nombres} que entre con su celular y el PIN 1234.`, 'success'); cargarRepartidores(); }
+    if (!(await confirmar({ titulo: '¿Reiniciar su PIN?', html: `<b>${escaparHTML(r.nombre)}</b> recibirá un PIN temporal nuevo y deberá cambiarlo al entrar. Su sesión abierta se cierra.`, boton: 'Reiniciar PIN' }))) return;
+    try {
+      const n = await api(`/api/delivery/repartidores/${r.id}/pin`, { metodo: 'POST' });
+      Swal.fire({ icon: 'success', title: 'PIN reiniciado', html: `Entrégale a ${escaparHTML(r.nombres)} <b>en persona</b> su PIN temporal:<div class="display-6 fw-bold my-2" id="pin-temporal">${escaparHTML(n.pin)}</div>Lo cambiará al entrar. No lo mandes por un chat de grupo.` });
+      cargarRepartidores();
+    }
     catch (e) { Swal.fire('Atención', mensaje(e), 'warning'); }
   }
   async function eliminar(r) {
@@ -146,10 +150,10 @@ export default function Delivery({ sesion, ir }) {
 
   // ---------- Acciones de postulaciones ----------
   async function aceptar(p) {
-    if (!(await confirmar({ titulo: '¿Aceptar como repartidor?', html: `<b>${escaparHTML(`${p.nombres} ${p.apellidos}`)}</b> podrá entrar a su portal con su celular y el PIN 1234.`, boton: 'Aceptar', icono: 'question' }))) return;
+    if (!(await confirmar({ titulo: '¿Aceptar como repartidor?', html: `<b>${escaparHTML(`${p.nombres} ${p.apellidos}`)}</b> podrá entrar a su portal con su celular y un PIN temporal que verás al aceptar.`, boton: 'Aceptar', icono: 'question' }))) return;
     try {
       const r = await api(`/api/delivery/postulaciones/${p.id}/aceptar`, { metodo: 'POST' });
-      Swal.fire('¡Nuevo repartidor!', `Avísale a ${p.nombres}: entra al portal (QR) con su celular ${r.celular} y el PIN ${r.pin}. Lo cambiará al entrar.`, 'success');
+      Swal.fire({ icon: 'success', title: '¡Nuevo repartidor!', html: `Entrégale a ${escaparHTML(p.nombres)} <b>en persona</b> su PIN temporal:<div class="display-6 fw-bold my-2" id="pin-temporal">${escaparHTML(r.pin)}</div>Entra al portal (QR) con su celular ${escaparHTML(r.celular)} y lo cambiará al entrar.` });
       cargarPostulaciones(); cargarRepartidores();
     } catch (e) { Swal.fire('Atención', mensaje(e), 'warning'); }
   }
@@ -285,7 +289,7 @@ export default function Delivery({ sesion, ir }) {
                         <td className="small">{r.pendientes} por entregar<div className="text-muted">{r.entregados} entregados</div></td>
                         <td>
                           <Estado tipo={r.estado === 'Activo' ? 'ok' : 'neutro'}>{r.estado}</Estado>
-                          {r.bloqueado ? <div><Estado tipo="error" icono="fa-lock">Bloqueado</Estado></div> : !r.pin_cambiado ? <div className="small text-muted">PIN 1234 sin cambiar</div> : null}
+                          {r.bloqueado ? <div><Estado tipo="error" icono="fa-lock">Bloqueado</Estado></div> : !r.pin_cambiado ? <div className="small text-muted">PIN temporal sin cambiar</div> : null}
                         </td>
                         <td className="text-end">
                           <AccionesFila acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrirEditar(r) }]}

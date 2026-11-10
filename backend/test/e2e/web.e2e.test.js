@@ -283,7 +283,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     const celular = '9' + s.dni;
     await e.ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [correo, celular, s.id]);
     await admin.put('/api/delivery/config', { activo: true, costo: '7.50', gratis_desde: '' });
-    // Un repartidor ya aceptado (postuló en la web) con su PIN inicial 1234
+    // Un repartidor ya aceptado (postuló en la web) con su PIN temporal
     const celRep = '9' + String(Math.floor(10000000 + Math.random() * 89999999));
     const jpg = await require('sharp')({ create: { width: 40, height: 40, channels: 3, background: '#198754' } }).jpeg().toBuffer();
     const post = await e.ctx.cliente().post('/api/publico/repartidores/postular', { nombres: 'Mario Andrés', apellidos: 'Torres Salas', dni: String(72000000 + Math.floor(Math.random() * 999999)),
@@ -401,13 +401,13 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await staff.waitForFunction((sel) => /Listo/.test(document.querySelector(sel).innerText), { timeout: 10000 }, fila);
     await cuenta.waitForFunction(() => /Listo, sale pronto/.test(document.querySelector('#mcPedidos').innerText), { timeout: 10000 });
 
-    // El repartidor entra a su portal (con su GPS) y cambia el PIN 1234
+    // El repartidor entra a su portal (con su GPS) y cambia su PIN temporal
     const portal = await nav.pagina(e);
     await portal.browserContext().overridePermissions(e.base, ['geolocation']);
     await portal.setGeolocation({ latitude: -12.12, longitude: -77.01 });
     await portal.goto(e.base + '/repartidor', { waitUntil: 'domcontentloaded' });
     await portal.waitForSelector('#rp-celular');
-    await portal.type('#rp-celular', celRep); await portal.type('#rp-pin', '1234');
+    await portal.type('#rp-celular', celRep); await portal.type('#rp-pin', repartidor.pin);
     await portal.click('button[type=submit]');
     await portal.waitForSelector('#rp-nuevo');
     await portal.type('#rp-nuevo', '4826'); await portal.type('#rp-repetido', '4826');

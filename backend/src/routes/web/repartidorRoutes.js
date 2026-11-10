@@ -25,7 +25,7 @@ const conSesion = (fn) => manejar(async (req, res) => {
     delete req.session.repartidorId; delete req.session.repartidorSello;
     return res.status(401).json({ error: 'Ingresa con tu celular y tu PIN.' });
   }
-  // Hasta que cambie el PIN 1234 solo puede ver su perfil y cambiarlo
+  // Hasta que cambie su PIN temporal solo puede ver su perfil y cambiarlo
   if (!r.pin_cambiado && !fn.permiteSinCambiar) return res.status(403).json({ error: 'Primero cambia tu PIN.', debe_cambiar_pin: true });
   res.json(await fn(req, r, req.body || {}));
 });

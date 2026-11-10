@@ -3,8 +3,10 @@
 // =============================================
 // 1) Postulación: la persona llena "Trabaja con nosotros" en la web (nombres como en su DNI, vehículo, placa,
 //    licencia, SOAT, distritos y foto). Recepción la acepta o la rechaza en el módulo Delivery.
-// 2) Al aceptarla se crea el repartidor con el PIN 1234: entra a su portal (/repartidor) con su celular y ese PIN,
-//    y lo cambia la primera vez. 5 PIN errados seguidos lo bloquean 15 minutos. Recepción puede reiniciarlo a 1234.
+// 2) Al aceptarla se crea el repartidor con un PIN temporal al azar que recepción le entrega en persona: entra a su
+//    portal (/repartidor) con su celular y ese PIN, y lo cambia la primera vez. Antes era 1234 para todos: quien
+//    conociera el celular de un repartidor recién aceptado podía entrar antes que él y quedarse con su cuenta.
+//    5 PIN errados seguidos lo bloquean 15 minutos. Recepción puede reiniciarlo (otro PIN temporal al azar).
 // 3) Pedidos: recepción asigna el repartidor y marca "listo" (pago aprobado o contraentrega). En su portal el
 //    repartidor ve "En espera" (asignado, aún no listo) y "Listo"; marca "Lo recogí" (En camino) y "Entregado"
 //    (si es contraentrega, anota cómo le pagaron: entra a la caja del día).
@@ -14,7 +16,14 @@ const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
 const validar = require('../utils/validar');
 
-const PIN_INICIAL = '1234';
+const PIN_INICIAL = '1234'; // ya no se entrega: solo se prohíbe como PIN elegido
+// PIN temporal: 4 números al azar que no sean fáciles (ni 1234, ni 1111, ni seguidos)
+const pinFacil = (p) => p === PIN_INICIAL || /^(\d)\1{3}$/.test(p) || '0123456789'.includes(p) || '9876543210'.includes(p);
+function pinTemporal() {
+  let p;
+  do { p = String(require('crypto').randomInt(0, 10000)).padStart(4, '0'); } while (pinFacil(p));
+  return p;
+}
 const MAX_INTENTOS = 5;
 const BLOQUEO_MIN = 15;
 const VEHICULOS = ['Moto', 'Bicicleta', 'Auto', 'A pie'];
@@ -110,7 +119,8 @@ async function aceptar(id, usuarioId) {
     await conn.beginTransaction();
     // Un repartidor eliminado que vuelve a postular: se reutiliza su registro (DNI y celular son únicos)
     const [[antiguo]] = await conn.query("SELECT id FROM repartidores WHERE (dni = ? OR celular = ?) AND estado = 'Eliminado' LIMIT 1", [p.dni, p.celular]);
-    const pin = await bcrypt.hash(PIN_INICIAL, 10);
+    const temporal = pinTemporal();
+    const pin = await bcrypt.hash(temporal, 10);
     const valores = [p.nombres, p.apellidos, p.dni, p.celular, p.vehiculo, p.placa, p.licencia, p.soat_vigente, p.distritos, p.foto, pin, p.id, usuarioId];
     let repartidorId;
     if (antiguo) {
@@ -128,7 +138,7 @@ async function aceptar(id, usuarioId) {
     await conn.query("UPDATE postulaciones_repartidor SET estado = 'Aceptada', revisado_por = ?, revisado_en = NOW() WHERE id = ?", [usuarioId, p.id]);
     await conn.commit();
     avisar();
-    return { id: repartidorId, nombre: `${p.nombres} ${p.apellidos}`, celular: p.celular, pin: PIN_INICIAL };
+    return { id: repartidorId, nombre: `${p.nombres} ${p.apellidos}`, celular: p.celular, pin: temporal };
   } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
 }
 
@@ -186,9 +196,10 @@ async function exigirSinPedidos(id, accion) {
 
 async function reiniciarPin(id) {
   const r = await repartidor(id);
+  const temporal = pinTemporal();
   await pool.query('UPDATE repartidores SET pin_hash = ?, pin_cambiado = 0, pin_cambiado_en = NOW(), intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = ?',
-    [await bcrypt.hash(PIN_INICIAL, 10), r.id]);
-  return { id: r.id, nombre: `${r.nombres} ${r.apellidos}`, pin: PIN_INICIAL };
+    [await bcrypt.hash(temporal, 10), r.id]);
+  return { id: r.id, nombre: `${r.nombres} ${r.apellidos}`, pin: temporal };
 }
 
 async function eliminar(id) {
@@ -240,7 +251,7 @@ async function cambiarPin(r, actual, nuevo) {
   if (!(await bcrypt.compare(String(actual || ''), r.pin_hash))) throw new AppError('Tu PIN actual no es correcto.', 400);
   const p = String(nuevo || '');
   if (!/^\d{4}$/.test(p)) throw new AppError('El PIN nuevo deben ser 4 números.');
-  if (p === PIN_INICIAL || /^(\d)\1{3}$/.test(p) || '0123456789'.includes(p) || '9876543210'.includes(p)) {
+  if (pinFacil(p)) {
     throw new AppError('Elige un PIN difícil de adivinar (no 1234, 1111 ni números seguidos).');
   }
   const hash = await bcrypt.hash(p, 10);
