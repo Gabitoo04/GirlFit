@@ -109,6 +109,9 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
   });
 
   it('tienda: compra con verificación de correo y recepción entrega el pedido', async () => {
+    // Pedidos web que dejaron corridas anteriores en la base de pruebas: la tabla del panel va por páginas (del más
+    // antiguo al más nuevo) y el pedido nuevo quedaba en la página 2
+    await e.ctx.pool.query("UPDATE ventas SET entrega = 'Entregado', entregado_en = NOW() - INTERVAL 30 DAY WHERE entrega IN ('Por recoger', 'Por enviar', 'En camino')");
     const page = await nav.pagina(e);
     await page.goto(e.base + '/paginaweb/pages/tienda.html', { waitUntil: 'networkidle2' });
     await page.waitForSelector('#productosGrid .btn-agregar');
