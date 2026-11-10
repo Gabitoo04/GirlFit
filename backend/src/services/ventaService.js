@@ -12,12 +12,12 @@ class VentaService {
   // canal 'En línea' = ya cobrado por la pasarela (pagoOnlineService)
   // partes: pago en partes en recepción (metodo_pago = 'Mixto'), ver utils/pagoPartes.js
   // envio: delivery de la web (deliveryService.validarEnvio + costo); con contraentrega el pago queda Pendiente
-  async procesarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null, { canal = 'Presencial', entrega = 'Inmediata', partes = null, envio = null } = {}) {
+  async procesarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null, { canal = 'Presencial', entrega = 'Inmediata', partes = null, envio = null, operacion = null } = {}) {
     this.validarCarrito(cliente_id, carrito);
     if (!METODOS_PAGO.includes(metodo_pago) && metodo_pago !== 'Mixto') throw new AppError('Método de pago inválido.');
     if (metodo_pago === 'Mixto' && canal !== 'Presencial') throw new AppError('El pago en partes es solo para cobros en recepción.');
 
-    return await ventaRepository.ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId, canal, entrega, partes, envio);
+    return await ventaRepository.ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId, canal, entrega, partes, envio, operacion);
   }
 
   pedidosWeb() { return ventaRepository.pedidosWeb(); }

@@ -59,7 +59,7 @@ router.get('/pedidos', conSesion(async (req, r) => repartidores.pedidosDe(r.id))
 router.post('/pedidos/:id/recoger', conSesion(async (req, r) => repartidores.recoger(r, req.params.id)));
 router.post('/pedidos/:id/entregar', conSesion(async (req, r, body) => {
   if (body.metodo_pago !== undefined && typeof body.metodo_pago !== 'string') throw new AppError('Método de pago inválido.');
-  return repartidores.entregar(r, req.params.id, { metodo_pago: body.metodo_pago });
+  return repartidores.entregar(r, req.params.id, { metodo_pago: body.metodo_pago, operacion: typeof body.operacion === 'string' ? body.operacion : undefined });
 }));
 
 module.exports = router;

@@ -10,7 +10,7 @@ class VentaController {
   async entregar(req, res, next) {
     try {
       const metodo = req.body && req.body.metodo_pago;
-      await ventaService.entregar(req.params.id, req.session.userId, { metodo_pago: metodo });
+      await ventaService.entregar(req.params.id, req.session.userId, { metodo_pago: metodo, operacion: req.body && req.body.operacion });
       await bitacoraService.desdeReq(req, 'MODIFICACION', `Entregó el pedido web #${req.params.id}${metodo ? ` (cobrado al recibir en ${metodo})` : ''}`, { modulo: 'productos', entidad: 'ventas', entidad_id: Number(req.params.id) });
       res.json({ success: true });
     } catch (e) { next(e); }
@@ -47,8 +47,8 @@ class VentaController {
 
   async procesar(req, res, next) {
     try {
-      const { cliente_id, carrito, metodo_pago, comprobante, partes } = req.body;
-      const r = await ventaService.procesarVenta(cliente_id, carrito, metodo_pago, comprobante, req.session.userId, { partes });
+      const { cliente_id, carrito, metodo_pago, comprobante, partes, operacion } = req.body;
+      const r = await ventaService.procesarVenta(cliente_id, carrito, metodo_pago, comprobante, req.session.userId, { partes, operacion });
       await bitacoraService.desdeReq(req, 'VENTA_TIENDA',
         `Venta #${r.ventaId} a la clienta #${cliente_id}: S/ ${r.montoTotal.toFixed(2)} en ${metodo_pago} (${r.items.length} producto(s))`,
         { modulo: 'productos', entidad: 'ventas', entidad_id: r.ventaId, detalle: { pago_id: r.pagoId, items: r.items, total: r.montoTotal } });

@@ -21,7 +21,7 @@ import { registrarHuella, mensajeErrorHuella } from '../nucleo/huella';
 import { SOLO } from '../nucleo/validar';
 import { edadDesde, unirNombre } from '../nucleo/util';
 import { rangoFecha } from '../nucleo/fechas';
-import { PartesPago, partesIniciales, errorPartes, partesParaEnviar } from '../componentes/PagoEnPartes.jsx';
+import { PartesPago, partesIniciales, errorPartes, partesParaEnviar, CampoOperacion, errorOperacion, necesitaOperacion } from '../componentes/PagoEnPartes.jsx';
 
 const MAYORIA_EDAD = 18;
 const correoValido = (c) => /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(c);
@@ -38,7 +38,7 @@ const VACIO = {
   tipo: 'adulto', documento: '', nombres: '', apellidos: '', telefono: '', correo: '', direccion: '', fecha_nacimiento: '',
   reniecNombre: false, reniecFecha: false, marcaReniec: '',
   ap_nombres: '', ap_apellidos: '', apoderado_documento: '', apoderado_parentesco: '', apoderado_correo: '', apoderado_telefono: '', aviso_ingreso_apoderado: false,
-  membresia_tipo: '', monto_pago: '', metodo_pago: '', partes: partesIniciales(),
+  membresia_tipo: '', monto_pago: '', metodo_pago: '', operacion: '', partes: partesIniciales(),
   consentimiento: false, medio: 'codigo', correo_terminos: '', codigo_terminos: '', acepta_terminos: false
 };
 
@@ -389,6 +389,7 @@ export default function Inscripcion({ sesion, ir }) {
       monto_pago: f.monto_pago,
       metodo_pago: f.metodo_pago,
       ...(f.metodo_pago === 'Mixto' ? { partes: partesParaEnviar(f.partes) } : {}),
+      ...(necesitaOperacion(f.metodo_pago) ? { operacion: f.operacion } : {}),
       patrones_faciales: descriptores.current, // array de vectores
       fecha_nacimiento: f.fecha_nacimiento,
       acepta: f.consentimiento,
@@ -407,6 +408,8 @@ export default function Inscripcion({ sesion, ir }) {
       Swal.fire('Datos incompletos', 'Llena DNI, Nombre, Tipo de Membresía y Método de Pago', 'warning');
       return;
     }
+    const problemaOperacion = errorOperacion(f.metodo_pago, f.operacion);
+    if (problemaOperacion) { Swal.fire('Falta el número de operación', problemaOperacion, 'warning'); return; }
     if (f.metodo_pago === 'Mixto') {
       const problemaPartes = errorPartes(f.monto_pago, f.partes);
       if (problemaPartes) { Swal.fire('Revisa el pago en partes', problemaPartes, 'warning'); return; }
@@ -554,6 +557,7 @@ export default function Inscripcion({ sesion, ir }) {
                     opciones={[{ valor: '', texto: 'Seleccione...' }, { valor: 'Efectivo', texto: 'Efectivo' }, { valor: 'Yape', texto: 'Yape' }, { valor: 'Plin', texto: 'Plin' }, { valor: 'Tarjeta', texto: 'Tarjeta (POS)' }, { valor: 'Mixto', texto: 'En partes (2 o más métodos)' }]} />
                 </div>
                 {f.metodo_pago === 'Mixto' ? <PartesPago idBase="insc_parte" total={Number(f.monto_pago || 0)} partes={f.partes} alCambiar={poner('partes')} /> : null}
+                <CampoOperacion id="insc_operacion" metodo={f.metodo_pago} valor={f.operacion} alCambiar={poner('operacion')} clase="col-md-6 mb-3" />
 
                 {/* Biometría Opcional */}
                 <div className="mt-4">

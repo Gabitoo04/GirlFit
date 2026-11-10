@@ -524,6 +524,10 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await nav.esperar(400);
       assert.ok(await page.$('#modalPago'), 'no se guarda si las partes no suman el total');
       await escribir(page, '#pago_parte_monto_1', '240.70');
+      // El Yape necesita su número de operación (sale en el comprobante de la clienta)
+      assert.match(await page.$eval('#pago_partes_estado', x => x.textContent), /número de operación del Yape/);
+      const operacion = String(Math.floor(1e7 + Math.random() * 9e7));
+      await page.type('#pago_parte_operacion_0', operacion);
       assert.match(await page.$eval('#pago_partes_estado', x => x.textContent), /Completo/);
       await page.click('#formPago button[type=submit]');
       await page.waitForSelector('#modalPago', { hidden: true });
@@ -531,7 +535,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await hayTexto(page, '#tabla-pagos tr', concepto);
       const fila = await page.evaluate((c) => [...document.querySelectorAll('#tabla-pagos tr')].find(t => t.textContent.includes(c)).innerText.replace(/\s+/g, ' '), concepto);
       assert.match(fila, /S\/\. 490\.70/, 'el monto tal cual, sin redondear');
-      assert.match(fila, /Yape S\/ 250\.00 \+ Efectivo S\/ 240\.70/);
+      assert.match(fila, new RegExp(`Yape S/ 250\\.00 \\(op\\. ${operacion}\\) \\+ Efectivo S/ 240\\.70`));
       assert.deepEqual(page.erroresJS, []);
     } finally { await page.cerrar(); }
   });
@@ -558,6 +562,11 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.waitForFunction((v) => document.querySelector('#carrito_cliente').value === v, { timeout: 10000 }, String(socia.id));
       await page.waitForFunction(() => /ahorra/.test((document.getElementById('carrito-socia') || {}).textContent || ''), { timeout: 10000 });
       assert.match(await page.$eval('#carrito-total', x => x.textContent), /441\.63/);
+      // Cobra con Yape (lo que viene elegido): sin el número de operación no cobra
+      await page.click('#btn-pagar-carrito');
+      await nav.esperar(500);
+      assert.ok(await page.$('#btn-pagar-carrito'), 'sin el número de operación no se cobra');
+      await page.type('#carrito_operacion', String(Math.floor(1e7 + Math.random() * 9e7)));
       await page.click('#btn-pagar-carrito');
       await page.waitForSelector('#btn-pagar-carrito', { hidden: true, timeout: 10000 });
       const [[v]] = await e.ctx.pool.query('SELECT total FROM ventas WHERE cliente_id = ?', [socia.id]);

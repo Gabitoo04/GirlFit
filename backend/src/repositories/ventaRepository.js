@@ -63,7 +63,7 @@ class VentaRepository {
 
   // envio (delivery): { direccion, distrito, referencia, celular, costo, contraentrega } — ver services/deliveryService.js.
   // Contraentrega: el pago queda Pendiente y se cobra al entregar (entra a la caja de ese día).
-  async ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null, canal = 'Presencial', entrega = 'Inmediata', partes = null, envio = null) {
+  async ejecutarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null, canal = 'Presencial', entrega = 'Inmediata', partes = null, envio = null, operacion = null) {
     const t = await sequelize.transaction();
     try {
       // 1. Validar productos, precios y stock desde la BD (no confiar en el navegador)
@@ -90,12 +90,13 @@ class VentaRepository {
 
       // Pago en partes: las partes deben sumar justo el total calculado aquí (no el del navegador)
       const pagoPartes = require('../utils/pagoPartes');
-      const cobro = pagoPartes.metodoYPartes(metodo_pago, partes, montoTotal, { canal });
+      // Contraentrega: todavía no se cobra (el número de operación se anota al entregar)
+      const cobro = await pagoPartes.metodoYPartes(metodo_pago, partes, montoTotal, { canal: estadoPago === 'Pagado' ? canal : 'Pendiente', operacion });
 
       // 2. Insertar en pagos
       const [pagoId] = await sequelize.query(
-        "INSERT INTO pagos (cliente_id, concepto, monto, metodo_pago, canal, estado, comprobante, fecha_pago, registrado_por) VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), ?)",
-        { replacements: [cliente_id, envio ? 'Compra Tienda (delivery)' : 'Compra Tienda', montoTotal, metodo_pago, canal, estadoPago, comprobante || null, usuarioId], type: QueryTypes.INSERT, transaction: t }
+        "INSERT INTO pagos (cliente_id, concepto, monto, metodo_pago, canal, estado, comprobante, operacion, fecha_pago, registrado_por) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)",
+        { replacements: [cliente_id, envio ? 'Compra Tienda (delivery)' : 'Compra Tienda', montoTotal, metodo_pago, canal, estadoPago, comprobante || null, cobro.operacion, usuarioId], type: QueryTypes.INSERT, transaction: t }
       );
 
       // Misma numeración de Nota de Venta que inscripciones y renovaciones

@@ -1,6 +1,8 @@
 // Fase 7: congelamiento, avisos de vencimiento, reportes y cierre de caja.
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+// Número de operación del comprobante de Yape/Plin (obligatorio en recepción y distinto en cada pago)
+const op = () => String(Math.floor(1e7 + Math.random() * 9e7));
 const { iniciar, CREDENCIALES } = require('./helpers/entorno');
 
 let ctx, admin, plan;
@@ -40,7 +42,7 @@ describe('Congelamiento', () => {
   it('también corre las renovaciones ya pagadas que vienen después', async () => {
     const c = await ctx.crearClienta({ conMembresia: true, dias: 5 });
     const m = await congelable(c.id);
-    const ren = await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: plan.id, metodo_pago: 'Yape' });
+    const ren = await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: plan.id, metodo_pago: 'Yape', operacion: op() });
     const [[antes]] = await ctx.pool.query("SELECT DATE_FORMAT(fecha_inicio, '%Y-%m-%d') i FROM clientes_membresias WHERE id = ?", [ren.datos.membresia_id]);
     await admin.post(`/api/membresias/${m.id}/congelar`, { dias: 7, motivo: 'Lesión' });
     const [[despues]] = await ctx.pool.query("SELECT DATE_FORMAT(fecha_inicio, '%Y-%m-%d') i FROM clientes_membresias WHERE id = ?", [ren.datos.membresia_id]);
@@ -166,7 +168,7 @@ describe('Cierre de caja', () => {
 
   it('señala cambios hechos después del cierre', async () => {
     const c = await ctx.crearClienta();
-    const p = await admin.post('/api/pagos', { cliente_id: c.id, concepto: 'Pago tardío', monto: 10, metodo_pago: 'Yape' });
+    const p = await admin.post('/api/pagos', { cliente_id: c.id, concepto: 'Pago tardío', monto: 10, metodo_pago: 'Yape', operacion: op() });
     assert.equal(p.status, 201);
     const r = await admin.get('/api/caja');
     assert.equal(r.datos.cerrado, true);

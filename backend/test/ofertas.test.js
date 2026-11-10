@@ -1,6 +1,8 @@
 // Precios de oferta en planes y productos: se cobran mientras estén vigentes, en el sistema y en la web.
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+// Número de operación del comprobante de Yape/Plin (obligatorio en recepción y distinto en cada pago)
+const op = () => String(Math.floor(1e7 + Math.random() * 9e7));
 const { iniciar } = require('./helpers/entorno');
 
 let ctx, admin, plan, producto;
@@ -39,7 +41,7 @@ describe('Planes en oferta', () => {
     assert.equal(Number(pago.monto), oferta);
 
     const dni = String(77100000 + Math.floor(Math.random() * 99999));
-    const ins = await admin.post('/api/inscripcion', { acepta_terminos: true, fecha_nacimiento: '1995-05-05',  documento: dni, nombre: 'Socia Oferta', membresia_tipo: plan.nombre, metodo_pago: 'Yape' });
+    const ins = await admin.post('/api/inscripcion', { acepta_terminos: true, fecha_nacimiento: '1995-05-05',  documento: dni, nombre: 'Socia Oferta', membresia_tipo: plan.nombre, metodo_pago: 'Yape', operacion: op() });
     const [[p2]] = await ctx.pool.query('SELECT monto FROM pagos WHERE cliente_id = ?', [ins.datos.cliente_id]);
     assert.equal(Number(p2.monto), oferta);
 

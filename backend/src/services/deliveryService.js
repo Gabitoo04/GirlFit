@@ -92,19 +92,27 @@ async function enviar(ventaId, repartidor, usuarioId) {
 }
 
 // Llegó a la clienta. Contraentrega: se cobra ahora (efectivo o Yape) y entra a la caja de hoy.
-async function entregar(ventaId, usuarioId, { metodo_pago } = {}) {
+async function entregar(ventaId, usuarioId, { metodo_pago, operacion } = {}) {
   const v = await venta(ventaId);
   if (v.tipo_entrega !== 'Delivery') throw new AppError('Ese pedido es para recoger en el gimnasio.');
   if (v.entrega === 'Entregado') throw new AppError('Ese pedido ya se entregó.', 409);
   if (v.entrega !== 'En camino') throw new AppError('Primero márcalo como "En camino" (anota quién lo lleva).', 409);
+  // Yape o Plin al recibir: el número de operación del comprobante que muestra la clienta (y que no se haya usado antes)
+  const cobra = v.contraentrega && v.estado_pago === 'Pendiente';
+  let op = null;
+  if (cobra) {
+    if (!METODOS_CONTRAENTREGA.includes(metodo_pago)) throw new AppError('Indica cómo pagó al recibir: efectivo, Yape o Plin.');
+    const numeros = require('../utils/operacion');
+    op = numeros.limpiar(metodo_pago, operacion);
+    await numeros.noRepetidas([{ metodo: metodo_pago, operacion: op }]);
+  }
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    if (v.contraentrega && v.estado_pago === 'Pendiente') {
-      if (!METODOS_CONTRAENTREGA.includes(metodo_pago)) throw new AppError('Indica cómo pagó al recibir: efectivo, Yape o Plin.');
+    if (cobra) {
       await conn.query(
-        "UPDATE pagos SET estado = 'Pagado', metodo_pago = ?, canal = 'Presencial', fecha_pago = NOW(), registrado_por = ? WHERE id = ? AND estado = 'Pendiente'",
-        [metodo_pago, usuarioId, v.pago_id]);
+        "UPDATE pagos SET estado = 'Pagado', metodo_pago = ?, operacion = ?, canal = 'Presencial', fecha_pago = NOW(), registrado_por = ? WHERE id = ? AND estado = 'Pendiente'",
+        [metodo_pago, op, usuarioId, v.pago_id]);
     }
     await conn.query("UPDATE ventas SET entrega = 'Entregado', entregado_en = NOW(), entregado_por = ? WHERE id = ?", [usuarioId, v.id]);
     await conn.commit();

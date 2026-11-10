@@ -4,6 +4,8 @@
 // llega en vivo SOLO a la dueña del pedido -> lo entrega (contraentrega: cobra y entra a la caja del día).
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+// Número de operación del comprobante de Yape/Plin (obligatorio en recepción y distinto en cada pago)
+const op = () => String(Math.floor(1e7 + Math.random() * 9e7));
 const crypto = require('crypto');
 const { io: conectar } = require('socket.io-client');
 const { iniciar } = require('./helpers/entorno');
@@ -182,7 +184,7 @@ describe('Portal del repartidor', () => {
 
     const sinMetodo = await yo.portal.post(`/api/repartidor/pedidos/${ventaId}/entregar`, {});
     assert.equal(sinMetodo.status, 400);
-    assert.equal((await yo.portal.post(`/api/repartidor/pedidos/${ventaId}/entregar`, { metodo_pago: 'Yape' })).status, 200);
+    assert.equal((await yo.portal.post(`/api/repartidor/pedidos/${ventaId}/entregar`, { metodo_pago: 'Yape', operacion: op() })).status, 200);
     const [[v]] = await ctx.pool.query('SELECT v.entrega, v.repartidor_id, p.estado, p.metodo_pago FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ?', [ventaId]);
     assert.deepEqual([v.entrega, v.repartidor_id, v.estado, v.metodo_pago], ['Entregado', yo.id, 'Pagado', 'Yape']);
   });

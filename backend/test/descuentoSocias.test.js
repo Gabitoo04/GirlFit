@@ -2,6 +2,8 @@
 // membresÃ­a vigente. Ex socia, membresÃ­a vencida o quien no es clienta: precio normal.
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+// Número de operación del comprobante de Yape/Plin (obligatorio en recepción y distinto en cada pago)
+const op = () => String(Math.floor(1e7 + Math.random() * 9e7));
 const { iniciar } = require('./helpers/entorno');
 
 let ctx, admin, producto;
@@ -53,7 +55,7 @@ describe('Descuento para socias', () => {
     await ctx.pool.query("UPDATE clientes_membresias SET fecha_inicio = CURDATE() - INTERVAL 60 DAY, fecha_vencimiento = CURDATE() - INTERVAL 1 DAY WHERE cliente_id = ?", [ex.id]);
     q = (await cotizar(ex.id)).datos;
     assert.deepEqual([q.socia, q.total], [false, 490.7]);
-    const v = await admin.post('/api/ventas', { cliente_id: ex.id, carrito: [{ id: producto.id, cantidad: 1 }], metodo_pago: 'Yape' });
+    const v = await admin.post('/api/ventas', { cliente_id: ex.id, carrito: [{ id: producto.id, cantidad: 1 }], metodo_pago: 'Yape', operacion: op() });
     assert.equal(v.datos.total, 490.7);
   });
 

@@ -11,6 +11,7 @@ const Pago = sequelize.define('Pago', {
   canal: { type: DataTypes.ENUM('Presencial', 'En línea'), defaultValue: 'Presencial' }, // En línea = cobrado por la pasarela
   estado: { type: DataTypes.ENUM('Pagado', 'Pendiente', 'Cancelado'), defaultValue: 'Pagado' },
   comprobante: { type: DataTypes.STRING(100) },
+  operacion: { type: DataTypes.STRING(40) }, // número de operación de Yape, Plin o transferencia (utils/operacion.js)
   fecha_pago: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
   registrado_por: { type: DataTypes.INTEGER }, // usuario del staff que cobró (auditoría)
   // Los pagos no se borran: se anulan (estado 'Cancelado') dejando constancia

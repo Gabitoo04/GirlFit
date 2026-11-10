@@ -126,7 +126,7 @@ class InscripcionService {
       const dias = plan.duracion_dias;
       data.monto_pago = precioVigente(plan); // con la oferta vigente, si la hay
       // Pago en partes: las partes deben sumar justo el precio
-      const cobro = pagoPartes.metodoYPartes(data.metodo_pago, data.partes, data.monto_pago, { canal });
+      const cobro = await pagoPartes.metodoYPartes(data.metodo_pago, data.partes, data.monto_pago, { canal, operacion: data.operacion });
 
       // Misma regla que la renovación (renovacionService): vencimiento = inicio + duración.
       // Clienta reinscrita (estaba eliminada) con una membresía aún vigente: la nueva empieza cuando
@@ -158,6 +158,7 @@ class InscripcionService {
         metodo_pago: data.metodo_pago,
         canal,
         estado: 'Pagado',
+        operacion: cobro.operacion,
         registrado_por: usuarioId
       }, { transaction: t });
       

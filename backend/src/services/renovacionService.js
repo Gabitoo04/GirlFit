@@ -37,14 +37,14 @@ class RenovacionService {
   }
 
   // canal 'En línea' = ya cobrado por la pasarela (pagoOnlineService)
-  async renovar({ cliente_id, plan_id, metodo_pago, partes }, usuarioId, { canal = 'Presencial' } = {}) {
+  async renovar({ cliente_id, plan_id, metodo_pago, partes, operacion }, usuarioId, { canal = 'Presencial' } = {}) {
     if (!METODOS_PAGO.includes(metodo_pago) && metodo_pago !== 'Mixto') throw new AppError('Selecciona un método de pago válido.');
     const pagoPartes = require('../utils/pagoPartes');
 
     return await sequelize.transaction(async (t) => {
       const { cliente, plan, inicio, vencimiento, membresiaActual, precio } = await this.calcular(cliente_id, plan_id, t);
       // Pago en partes (solo en recepción): las partes deben sumar justo el precio
-      const cobro = pagoPartes.metodoYPartes(metodo_pago, partes, precio, { canal });
+      const cobro = await pagoPartes.metodoYPartes(metodo_pago, partes, precio, { canal, operacion });
 
       const membresia = await ClienteMembresia.create({
         cliente_id: cliente.id,
@@ -65,6 +65,7 @@ class RenovacionService {
         metodo_pago,
         canal,
         estado: 'Pagado',
+        operacion: cobro.operacion,
         registrado_por: usuarioId
       }, { transaction: t });
       await pago.update({ comprobante: 'NV-' + String(pago.id).padStart(6, '0') }, { transaction: t });
@@ -106,19 +107,19 @@ class RenovacionService {
     };
   }
 
-  async cambiar({ membresia_id, plan_id, metodo_pago, partes }, usuarioId) {
+  async cambiar({ membresia_id, plan_id, metodo_pago, partes, operacion }, usuarioId) {
     if (!METODOS_PAGO.includes(metodo_pago) && metodo_pago !== 'Mixto') throw new AppError('Selecciona un método de pago válido.');
     const pagoPartes = require('../utils/pagoPartes');
 
     return await sequelize.transaction(async (t) => {
       const c = await this.calcularCambio(membresia_id, plan_id, t);
       const { membresia: m, plan, precio, vencimiento, anterior, cliente, hoy } = c;
-      const cobro = pagoPartes.metodoYPartes(metodo_pago, partes, precio, { canal: 'Presencial' });
+      const cobro = await pagoPartes.metodoYPartes(metodo_pago, partes, precio, { canal: 'Presencial', operacion });
 
       const pago = await Pago.create({
         cliente_id: cliente.id, membresia_id: m.id,
         concepto: `Cambio de membresía - ${anterior.tipo} → ${plan.nombre}`.slice(0, 200),
-        monto: precio, metodo_pago, canal: 'Presencial', estado: 'Pagado', registrado_por: usuarioId
+        monto: precio, metodo_pago, canal: 'Presencial', estado: 'Pagado', operacion: cobro.operacion, registrado_por: usuarioId
       }, { transaction: t });
       await pago.update({ comprobante: 'NV-' + String(pago.id).padStart(6, '0') }, { transaction: t });
       await pagoPartes.guardarPartes((sql, params) => sequelize.query(sql, { replacements: params, transaction: t }), pago.id, cobro.partes);

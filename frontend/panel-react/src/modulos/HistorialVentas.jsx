@@ -8,9 +8,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
 import { AccionesFila, Buscador, Estado, EstadoVacio, FiltrosRapidos, NombrePersona } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
-import { Swal, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
+import { confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
+import { pedirCobroAlRecibir } from '../componentes/PagoEnPartes.jsx';
 import './HistorialVentas.css';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 import { rangoFecha } from '../nucleo/fechas';
@@ -111,15 +112,8 @@ export default function HistorialVentas({ sesion, ir }) {
     const id = Number(p.id);
     let cuerpo = {};
     if (p.tipo_entrega === 'Delivery' && p.contraentrega && p.estado_pago === 'Pendiente') {
-      const r = await Swal.fire({
-        title: 'Pedido entregado', icon: 'question',
-        html: `<p class="mb-2">Cobra <b>S/ ${Number(p.total).toFixed(2)}</b> a ${escaparHTML(p.cliente)}. ¿Cómo pagó al recibir?</p>`,
-        input: 'select', inputOptions: { Efectivo: 'Efectivo', Yape: 'Yape', Plin: 'Plin' }, inputPlaceholder: 'Elige cómo pagó',
-        inputValidator: (v) => (v ? undefined : 'Elige cómo pagó'),
-        showCancelButton: true, confirmButtonText: 'Cobrado y entregado', cancelButtonText: 'Cancelar'
-      });
-      if (!r.isConfirmed) return;
-      cuerpo = { metodo_pago: r.value };
+      cuerpo = await pedirCobroAlRecibir({ texto: `Cobra <b>S/ ${Number(p.total).toFixed(2)}</b> a ${escaparHTML(p.cliente)}. ¿Cómo pagó al recibir?` });
+      if (!cuerpo) return;
     } else {
       const texto = p.tipo_entrega === 'Delivery' ? '¿El pedido ya llegó a la clienta?' : '¿Verificaste el DNI de la clienta y le entregaste los productos?';
       const si = await confirmar({ icono: 'question', titulo: 'Entregar pedido', texto, boton: 'Sí, entregado' });

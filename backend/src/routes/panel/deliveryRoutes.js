@@ -36,7 +36,7 @@ router.post('/pedidos/:id/enviar', json(async (req, body) => {
   return r;
 }));
 router.post('/pedidos/:id/entregar', json(async (req, body) => {
-  const r = await delivery.entregar(req.params.id, req.session.userId, { metodo_pago: body.metodo_pago });
+  const r = await delivery.entregar(req.params.id, req.session.userId, { metodo_pago: body.metodo_pago, operacion: body.operacion });
   await anotar(req, 'MODIFICACION', `Entregó el pedido #${r.id}${body.metodo_pago ? ` (cobrado al recibir en ${body.metodo_pago})` : ''}`, 'ventas', r.id);
   return r;
 }));

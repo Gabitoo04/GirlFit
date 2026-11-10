@@ -27,7 +27,10 @@ class PagoRepository {
     const where = q ? { [Op.or]: [
       { '$Cliente.nombre$': { [Op.like]: like } }, { '$Cliente.documento$': { [Op.like]: like } },
       { comprobante: { [Op.like]: like } }, { concepto: { [Op.like]: like } },
-      { metodo_pago: { [Op.like]: like } }, { estado: { [Op.like]: like } }
+      { metodo_pago: { [Op.like]: like } }, { estado: { [Op.like]: like } },
+      // Por número de operación (Yape, Plin, transferencia), también el de una parte: para revisar un comprobante
+      { operacion: { [Op.like]: like } },
+      sequelize.literal(`EXISTS (SELECT 1 FROM pagos_partes pp WHERE pp.pago_id = \`Pago\`.id AND pp.operacion LIKE ${sequelize.escape(like)})`)
     ] } : {};
     const { rows, count } = await Pago.findAndCountAll({
       attributes: CON_DETALLE, where, include: [{ model: Cliente, attributes: ['id', 'nombre', 'correo', 'documento'] }],

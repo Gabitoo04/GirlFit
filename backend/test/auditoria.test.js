@@ -1,6 +1,8 @@
 // Módulo de Auditoría: actividad de usuarios y verificación de pagos.
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+// Número de operación del comprobante de Yape/Plin (obligatorio en recepción y distinto en cada pago)
+const op = () => String(Math.floor(1e7 + Math.random() * 9e7));
 const { iniciar, CREDENCIALES } = require('./helpers/entorno');
 
 let ctx, admin, plan;
@@ -60,7 +62,7 @@ describe('Auditoría: actividad', () => {
 describe('Auditoría: verificación de pagos', () => {
   it('muestra quién cobró, quién anuló y por qué, con totales por estado', async () => {
     const c = await ctx.crearClienta();
-    const ren = await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: plan.id, metodo_pago: 'Plin' });
+    const ren = await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: plan.id, metodo_pago: 'Plin', operacion: op() });
     await admin.post(`/api/pagos/${ren.datos.pago_id}/anular`, { motivo: 'Prueba de auditoría' });
 
     const r = await admin.get(`/api/auditoria/pagos?texto=${c.dni}`);
@@ -76,7 +78,7 @@ describe('Auditoría: verificación de pagos', () => {
 
   it('los totales cobrados no incluyen pagos anulados', async () => {
     const c = await ctx.crearClienta();
-    const ok = await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: plan.id, metodo_pago: 'Yape' });
+    const ok = await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: plan.id, metodo_pago: 'Yape', operacion: op() });
     const r = await admin.get(`/api/auditoria/pagos?texto=${c.dni}&estado=Pagado`);
     const [[pago]] = await ctx.pool.query('SELECT monto FROM pagos WHERE id = ?', [ok.datos.pago_id]);
     const yape = r.datos.resumen.porMetodo.find(m => m.metodo === 'Yape');

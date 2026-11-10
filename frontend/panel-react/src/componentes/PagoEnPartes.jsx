@@ -4,7 +4,8 @@
 // (backend/src/utils/pagoPartes.js) y el cierre de caja cuenta cada parte en su método.
 //   <Selector opciones={METODOS_CON_PARTES} ... />
 //   {metodo === 'Mixto' ? <PartesPago total={120.5} partes={partes} alCambiar={setPartes} /> : null}
-import { CampoNumero } from './Campos.jsx';
+import { Campo, CampoNumero } from './Campos.jsx';
+import { escaparHTML, Swal } from '../nucleo/avisos';
 
 export const METODOS = [
   { valor: 'Efectivo', texto: 'Efectivo' }, { valor: 'Yape', texto: 'Yape' }, { valor: 'Plin', texto: 'Plin' },
@@ -12,6 +13,46 @@ export const METODOS = [
 ];
 export const METODOS_CON_PARTES = [...METODOS, { valor: 'Mixto', texto: 'En partes (2 o más métodos)' }];
 export const MAX_PARTES = 4;
+
+// Número de operación (Yape, Plin, transferencia): sale en el comprobante que muestra la clienta. El servidor lo exige
+// y no acepta uno que ya se usó en otro pago (la misma captura dos veces). backend/src/utils/operacion.js
+export const CON_OPERACION = ['Yape', 'Plin', 'Transferencia'];
+export const necesitaOperacion = (metodo) => CON_OPERACION.includes(metodo);
+const operacionValida = (v) => /^[A-Za-z0-9]{4,40}$/.test(String(v || '').replace(/[\s-]/g, ''));
+// Mensaje de error del número de operación de un pago de un solo método, o ''
+export const errorOperacion = (metodo, valor) => (!necesitaOperacion(metodo) ? ''
+  : !String(valor || '').trim() ? `Escribe el número de operación del ${metodo} (sale en el comprobante de la clienta).`
+    : !operacionValida(valor) ? `El número de operación del ${metodo} no es válido: solo números y letras (de 4 a 40).` : '');
+
+// Campo que aparece solo con Yape, Plin o transferencia
+export function CampoOperacion({ metodo, valor, alCambiar, id = 'operacion', clase = 'mb-3' }) {
+  if (!necesitaOperacion(metodo)) return null;
+  return <Campo id={id} etiqueta={`N.º de operación del ${metodo}`} valor={valor} alCambiar={alCambiar} clase={clase} maxLength={40}
+    placeholder="Sale en el comprobante de la clienta" autoComplete="off" obligatorio ayuda="Revísalo en su celular: el mismo número no se acepta dos veces." />;
+}
+
+// Cobro al recibir (contraentrega): cómo pagó y, si fue Yape o Plin, el número de operación. null si cancela.
+export async function pedirCobroAlRecibir({ titulo = 'Pedido entregado', texto, boton = 'Cobrado y entregado' } = {}) {
+  const r = await Swal.fire({
+    title: titulo, icon: 'question',
+    html: `<p class="mb-2">${texto}</p>
+      <select id="cobro_metodo" class="form-select mb-2" aria-label="Cómo pagó"><option value="">Elige cómo pagó</option><option>Efectivo</option><option>Yape</option><option>Plin</option></select>
+      <input id="cobro_operacion" class="form-control d-none" maxlength="40" autocomplete="off" placeholder="N.º de operación (sale en su comprobante)">`,
+    didOpen: () => {
+      const sel = document.getElementById('cobro_metodo'), op = document.getElementById('cobro_operacion');
+      sel.addEventListener('change', () => { op.classList.toggle('d-none', !necesitaOperacion(sel.value)); if (necesitaOperacion(sel.value)) op.focus(); });
+    },
+    preConfirm: () => {
+      const metodo = document.getElementById('cobro_metodo').value, operacion = document.getElementById('cobro_operacion').value.trim();
+      if (!metodo) return Swal.showValidationMessage('Elige cómo pagó');
+      const e = errorOperacion(metodo, operacion);
+      if (e) return Swal.showValidationMessage(escaparHTML(e));
+      return necesitaOperacion(metodo) ? { metodo_pago: metodo, operacion } : { metodo_pago: metodo };
+    },
+    showCancelButton: true, confirmButtonText: boton, cancelButtonText: 'Cancelar'
+  });
+  return r.isConfirmed ? r.value : null;
+}
 
 // Dos partes vacías para empezar: la primera en Yape y la segunda en efectivo (el caso más común)
 export const partesIniciales = () => [{ metodo_pago: 'Yape', monto: '' }, { metodo_pago: 'Efectivo', monto: '' }];
@@ -29,11 +70,14 @@ export function errorPartes(total, partes) {
   const falta = centimos(total) - suma;
   if (falta > 0) return `Faltan ${soles(falta)} para completar el total.`;
   if (falta < 0) return `Las partes suman ${soles(-falta)} más que el total.`;
+  const sinOp = partes.findIndex(p => necesitaOperacion(p.metodo_pago) && !operacionValida(p.operacion));
+  if (sinOp >= 0) return `Escribe el número de operación del ${partes[sinOp].metodo_pago} (parte ${sinOp + 1}).`;
   return '';
 }
 
 // Lo que se envía al servidor: [{ metodo_pago, monto }] con el monto como número
-export const partesParaEnviar = (partes) => partes.map(p => ({ metodo_pago: p.metodo_pago, monto: Number(p.monto) }));
+export const partesParaEnviar = (partes) => partes.map(p => ({ metodo_pago: p.metodo_pago, monto: Number(p.monto),
+  ...(necesitaOperacion(p.metodo_pago) ? { operacion: String(p.operacion || '').trim() } : {}) }));
 
 // Texto corto para mostrar un pago mixto: "Yape S/ 50.00 + Efectivo S/ 50.00"
 export const textoPartes = (partes) => (partes || []).map(p => `${p.metodo_pago} ${soles(centimos(p.monto))}`).join(' + ');
@@ -73,6 +117,12 @@ export function PartesPago({ total, partes, alCambiar, idBase = 'parte' }) {
           <div className="col-2 text-end">
             {partes.length > 2 ? <button type="button" className="btn btn-sm btn-outline-secondary" title="Quitar esta parte" onClick={() => quitar(i)}><i className="fas fa-times"></i></button> : null}
           </div>
+          {necesitaOperacion(p.metodo_pago) ? (
+            <div className="col-10">
+              <input id={`${idBase}_operacion_${i}`} className="form-control form-control-sm" maxLength={40} autoComplete="off"
+                aria-label={`Número de operación de la parte ${i + 1}`} placeholder={`N.º de operación del ${p.metodo_pago}`}
+                value={p.operacion || ''} onChange={(e) => cambiar(i, 'operacion')(e.target.value)} />
+            </div>) : null}
         </div>
       ))}
       <div className="d-flex justify-content-between align-items-center mt-2">

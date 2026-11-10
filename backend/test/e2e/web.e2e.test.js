@@ -432,12 +432,16 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     // Lo entrega y anota que le pagaron con Yape
     await portal.waitForSelector(`${tarjeta} select`);
     await portal.select(`${tarjeta} select`, 'Yape');
+    // Sin el número de operación del Yape no deja marcarlo entregado
+    assert.equal(await portal.$$eval(`${tarjeta} button`, bs => bs.find(b => /Entregado/.test(b.textContent)).disabled), true);
+    const operacion = String(Math.floor(1e7 + Math.random() * 9e7));
+    await portal.type(`${tarjeta} input[aria-label="Número de operación"]`, operacion);
     await portal.$$eval(`${tarjeta} button`, bs => bs.find(b => /Entregado/.test(b.textContent)).click());
     await cuenta.waitForFunction(() => /Entregado/.test((document.querySelector('#mcPedidos .mc-paso.actual') || {}).innerText || ''), { timeout: 10000 });
     assert.equal(await cuenta.evaluate(() => window.__sinRecargar), true, 'Mi cuenta no se recargó');
     await staff.waitForFunction((sel) => !document.querySelector(sel), { timeout: 10000 }, fila); // ya no está "por entregar"
-    const [[pago]] = await e.ctx.pool.query('SELECT p.estado, p.metodo_pago FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ?', [v.id]);
-    assert.deepEqual([pago.estado, pago.metodo_pago], ['Pagado', 'Yape']);
+    const [[pago]] = await e.ctx.pool.query('SELECT p.estado, p.metodo_pago, p.operacion FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ?', [v.id]);
+    assert.deepEqual([pago.estado, pago.metodo_pago, pago.operacion], ['Pagado', 'Yape', operacion]);
     assert.deepEqual(staff.erroresJS, []);
     assert.deepEqual(cuenta.erroresJS, []);
     assert.deepEqual(portal.erroresJS, []);

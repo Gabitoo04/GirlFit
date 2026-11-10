@@ -102,6 +102,9 @@ function Pedido({ p, yo, alActuar }) {
   const [abierto, setAbierto] = useState(p.etapa === 'En camino');
   const [ocupado, setOcupado] = useState(false);
   const [metodo, setMetodo] = useState('');
+  const [operacion, setOperacion] = useState(''); // Yape o Plin: el número de operación de su comprobante
+  const conOperacion = metodo === 'Yape' || metodo === 'Plin';
+  const operacionOk = !conOperacion || /^[A-Za-z0-9]{4,40}$/.test(operacion.replace(/[\s-]/g, ''));
   const [error, setError] = useState('');
   // siguiente: a qué filtro pasa el pedido (así no desaparece de la vista)
   async function hacer(url, cuerpo = {}, siguiente) {
@@ -150,8 +153,12 @@ function Pedido({ p, yo, alActuar }) {
                 <option value="">¿Cómo te pagó?</option><option>Efectivo</option><option>Yape</option><option>Plin</option>
               </select>
             ) : null}
-            <button className="btn btn-success w-100 fw-bold" disabled={ocupado || (p.por_cobrar > 0 && !metodo)}
-              onClick={() => hacer(`/api/repartidor/pedidos/${p.id}/entregar`, p.por_cobrar > 0 ? { metodo_pago: metodo } : {}, 'Entregado')}>
+            {p.por_cobrar > 0 && conOperacion ? (
+              <input className="form-control mb-2" aria-label="Número de operación" maxLength={40} autoComplete="off" inputMode="numeric"
+                placeholder={`N.º de operación del ${metodo} (en su comprobante)`} value={operacion} onChange={e => setOperacion(e.target.value)} />
+            ) : null}
+            <button className="btn btn-success w-100 fw-bold" disabled={ocupado || (p.por_cobrar > 0 && (!metodo || !operacionOk))}
+              onClick={() => hacer(`/api/repartidor/pedidos/${p.id}/entregar`, p.por_cobrar > 0 ? { metodo_pago: metodo, ...(conOperacion ? { operacion } : {}) } : {}, 'Entregado')}>
               <i className="fas fa-check me-2"></i>Entregado
             </button>
           </>

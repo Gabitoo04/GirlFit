@@ -3,6 +3,8 @@
 // Si se anula el pago del cambio, la membresía vuelve a como estaba (no se cancela).
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+// Número de operación del comprobante de Yape/Plin (obligatorio en recepción y distinto en cada pago)
+const op = () => String(Math.floor(1e7 + Math.random() * 9e7));
 const { iniciar } = require('./helpers/entorno');
 const { fechaLocal, sumarDias } = require('../src/utils/constantes');
 
@@ -41,7 +43,7 @@ describe('Cambio de membresía', () => {
     assert.equal(vista.datos.anterior.tipo, corto.nombre);
     assert.equal(vista.datos.anterior.diasRestantes, corto.duracion_dias - 10);
 
-    const r = await admin.post(`/api/membresias/${membresiaId}/cambiar`, { plan_id: largo.id, metodo_pago: 'Yape' });
+    const r = await admin.post(`/api/membresias/${membresiaId}/cambiar`, { plan_id: largo.id, metodo_pago: 'Yape', operacion: op() });
     assert.equal(r.status, 201, JSON.stringify(r.datos));
 
     const ms = await filas(c.id);

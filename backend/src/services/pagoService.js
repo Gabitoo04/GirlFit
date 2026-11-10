@@ -35,10 +35,14 @@ class PagoService {
     datos.monto = validarMonto(datos.monto);
     datos.concepto = String(datos.concepto).trim();
     datos.registrado_por = usuarioId;
+    // Número de operación (Yape, Plin, transferencia): solo si ya está pagado; uno Pendiente lo anota al cobrarlo
+    const pagoPartes = require('../utils/pagoPartes');
+    const cobro = await pagoPartes.metodoYPartes(datos.metodo_pago, data.partes, datos.monto,
+      { canal: datos.estado === 'Pagado' ? 'Presencial' : 'Pendiente', operacion: data.operacion });
+    datos.operacion = cobro.operacion;
     if (!enPartes) return await PagoRepository.create(datos);
     // Pago en partes (recepción): el pago y sus partes se guardan juntos
-    const pagoPartes = require('../utils/pagoPartes');
-    const partes = pagoPartes.validarPartes(data.partes, datos.monto);
+    const partes = cobro.partes;
     return await sequelize.transaction(async (t) => {
       const pago = await Pago.create(datos, { transaction: t });
       if (!pago.comprobante) await pago.update({ comprobante: 'NV-' + String(pago.id).padStart(6, '0') }, { transaction: t });
@@ -81,6 +85,13 @@ class PagoService {
     }
     if (datos.metodo_pago !== undefined && !METODOS_PAGO.includes(datos.metodo_pago)) throw new AppError('Método de pago inválido.');
     if (datos.estado !== undefined && !ESTADOS_EDITABLES.includes(datos.estado)) throw new AppError('Para cancelar un pago usa "Anular".');
+    // Pasa a Pagado con Yape, Plin o transferencia: el número de operación del comprobante
+    const metodoFinal = datos.metodo_pago || pago.metodo_pago;
+    if ((datos.estado || pago.estado) === 'Pagado' && metodoFinal !== 'Mixto') {
+      const numeros = require('../utils/operacion');
+      datos.operacion = numeros.limpiar(metodoFinal, data.operacion !== undefined ? data.operacion : pago.operacion);
+      if (datos.operacion && datos.operacion !== pago.operacion) await numeros.noRepetidas([{ metodo: metodoFinal, operacion: datos.operacion }]);
+    }
     await pago.update(datos);
     return { antes, pago };
   }

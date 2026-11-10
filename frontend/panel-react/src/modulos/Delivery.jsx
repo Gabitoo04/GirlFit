@@ -18,6 +18,7 @@ import Mapa from '../componentes/Mapa.jsx';
 import { api, soles } from '../nucleo/api';
 import { confirmar, escaparHTML, pedirMotivo, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
+import { pedirCobroAlRecibir } from '../componentes/PagoEnPartes.jsx';
 import './Delivery.css';
 
 const PESTANAS = [['pedidos', 'fa-box', 'Pedidos'], ['repartidores', 'fa-motorcycle', 'Repartidores'], ['postulaciones', 'fa-user-plus', 'Postulaciones'], ['config', 'fa-sliders-h', 'Configuración']];
@@ -102,18 +103,12 @@ export default function Delivery({ sesion, ir }) {
   }
 
   async function entregar(p) {
-    let metodo;
+    let cobro = {};
     if (p.por_cobrar > 0) {
-      const r = await Swal.fire({
-        title: '¿El pedido ya llegó a la clienta?', html: `Cobro al recibir: <b>${escaparHTML(soles(p.por_cobrar))}</b>. ¿Cómo pagó?`,
-        input: 'select', inputOptions: { Efectivo: 'Efectivo', Yape: 'Yape', Plin: 'Plin' }, inputPlaceholder: 'Elige cómo pagó',
-        showCancelButton: true, confirmButtonText: 'Entregado y cobrado', cancelButtonText: 'Cancelar',
-        inputValidator: (v) => (v ? undefined : 'Elige cómo pagó')
-      });
-      if (!r.isConfirmed) return;
-      metodo = r.value;
+      cobro = await pedirCobroAlRecibir({ titulo: '¿El pedido ya llegó a la clienta?', texto: `Cobro al recibir: <b>${escaparHTML(soles(p.por_cobrar))}</b>. ¿Cómo pagó?`, boton: 'Entregado y cobrado' });
+      if (!cobro) return;
     } else if (!(await confirmar({ titulo: '¿El pedido ya llegó a la clienta?', boton: 'Sí, entregado', icono: 'question' }))) return;
-    accion(`/api/delivery/pedidos/${p.id}/entregar`, metodo ? { metodo_pago: metodo } : {}, 'Pedido entregado');
+    accion(`/api/delivery/pedidos/${p.id}/entregar`, cobro, 'Pedido entregado');
   }
 
   // ---------- Acciones de repartidores ----------

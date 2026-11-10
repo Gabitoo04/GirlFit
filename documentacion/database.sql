@@ -542,6 +542,7 @@ CREATE TABLE `pagos` (
   `canal` enum('Presencial','En línea') NOT NULL DEFAULT 'Presencial',
   `estado` enum('Pagado','Pendiente','Cancelado') DEFAULT 'Pagado',
   `comprobante` varchar(100) DEFAULT NULL,
+  `operacion` varchar(40) DEFAULT NULL,
   `fecha_pago` datetime NOT NULL DEFAULT current_timestamp(),
   `registrado_por` int(11) DEFAULT NULL,
   `anulado_motivo` varchar(255) DEFAULT NULL,
@@ -554,6 +555,7 @@ CREATE TABLE `pagos` (
   KEY `fk_pagos_registrado_por` (`registrado_por`),
   KEY `idx_pagos_fecha` (`fecha_pago`),
   KEY `idx_pagos_estado_fecha` (`estado`,`fecha_pago`),
+  KEY `idx_pagos_operacion` (`operacion`),
   CONSTRAINT `fk_pagos_anulado_por` FOREIGN KEY (`anulado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_pagos_registrado_por` FOREIGN KEY (`registrado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
   CONSTRAINT `pagos_ibfk_2` FOREIGN KEY (`membresia_id`) REFERENCES `clientes_membresias` (`id`) ON DELETE SET NULL,
@@ -571,8 +573,10 @@ CREATE TABLE `pagos_partes` (
   `pago_id` int(11) NOT NULL,
   `metodo_pago` enum('Efectivo','Yape','Plin','Transferencia','Tarjeta') NOT NULL,
   `monto` decimal(10,2) NOT NULL,
+  `operacion` varchar(40) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `fk_partes_pago` (`pago_id`),
+  KEY `idx_partes_operacion` (`operacion`),
   CONSTRAINT `fk_partes_pago` FOREIGN KEY (`pago_id`) REFERENCES `pagos` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

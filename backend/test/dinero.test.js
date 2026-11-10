@@ -1,6 +1,8 @@
 // Flujos que mueven dinero: inscripción, renovación, venta y anulación de pagos.
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+// Número de operación del comprobante de Yape/Plin (obligatorio en recepción y distinto en cada pago)
+const op = () => String(Math.floor(1e7 + Math.random() * 9e7));
 const { iniciar } = require('./helpers/entorno');
 
 let ctx, admin, planMensual;
@@ -17,7 +19,7 @@ describe('Inscripción', () => {
     const dni = String(71000000 + Math.floor(Math.random() * 999999));
     const r = await admin.post('/api/inscripcion', { acepta_terminos: true, fecha_nacimiento: '1995-05-05', 
       documento: dni, nombre: 'Inscrita Prueba', correo: '', telefono: '', direccion: '',
-      membresia_tipo: planMensual.nombre, monto_pago: 1, metodo_pago: 'Yape'
+      membresia_tipo: planMensual.nombre, monto_pago: 1, metodo_pago: 'Yape', operacion: op()
     });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
     const [[pago]] = await ctx.pool.query('SELECT monto, metodo_pago, comprobante FROM pagos WHERE cliente_id = ?', [r.datos.cliente_id]);
@@ -32,7 +34,7 @@ describe('Inscripción', () => {
 
   it('rechaza DNI repetido de una clienta activa', async () => {
     const c = await ctx.crearClienta();
-    const r = await admin.post('/api/inscripcion', { acepta_terminos: true, fecha_nacimiento: '1995-05-05',  documento: c.dni, nombre: 'Otra', membresia_tipo: planMensual.nombre, metodo_pago: 'Yape' });
+    const r = await admin.post('/api/inscripcion', { acepta_terminos: true, fecha_nacimiento: '1995-05-05',  documento: c.dni, nombre: 'Otra', membresia_tipo: planMensual.nombre, metodo_pago: 'Yape', operacion: op() });
     assert.equal(r.status, 400);
   });
 
@@ -70,7 +72,7 @@ describe('Renovación', () => {
 
   it('sin membresía vigente empieza hoy', async () => {
     const c = await ctx.crearClienta();
-    const r = await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: planMensual.id, metodo_pago: 'Plin' });
+    const r = await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: planMensual.id, metodo_pago: 'Plin', operacion: op() });
     assert.equal(r.status, 201);
     const [[hoy]] = await ctx.pool.query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') d");
     assert.equal(r.datos.inicio, hoy.d);
@@ -78,7 +80,7 @@ describe('Renovación', () => {
 
   it('anular el pago de una renovación cancela la membresía', async () => {
     const c = await ctx.crearClienta();
-    const r = await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: planMensual.id, metodo_pago: 'Yape' });
+    const r = await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: planMensual.id, metodo_pago: 'Yape', operacion: op() });
     const a = await admin.post(`/api/pagos/${r.datos.pago_id}/anular`, { motivo: 'Cobro duplicado' });
     assert.equal(a.status, 200);
     const [[m]] = await ctx.pool.query('SELECT estado FROM clientes_membresias WHERE id = ?', [r.datos.membresia_id]);
@@ -106,7 +108,7 @@ describe('Ventas de tienda', () => {
   it('no vende más que el stock disponible', async () => {
     const c = await ctx.crearClienta();
     const [[p]] = await ctx.pool.query("SELECT id, stock FROM productos WHERE nombre = 'Proteína de prueba'");
-    const v = await admin.post('/api/ventas', { cliente_id: c.id, carrito: [{ id: p.id, cantidad: p.stock + 1 }], metodo_pago: 'Yape' });
+    const v = await admin.post('/api/ventas', { cliente_id: c.id, carrito: [{ id: p.id, cantidad: p.stock + 1 }], metodo_pago: 'Yape', operacion: op() });
     assert.equal(v.status, 400);
   });
 });
@@ -114,7 +116,7 @@ describe('Ventas de tienda', () => {
 describe('Pagos', () => {
   it('un pago cobrado no cambia de monto y no se puede borrar', async () => {
     const c = await ctx.crearClienta();
-    const p = await admin.post('/api/pagos', { cliente_id: c.id, concepto: 'Clase suelta', monto: 15, metodo_pago: 'Yape' });
+    const p = await admin.post('/api/pagos', { cliente_id: c.id, concepto: 'Clase suelta', monto: 15, metodo_pago: 'Yape', operacion: op() });
     assert.equal(p.status, 201);
     assert.equal((await admin.put(`/api/pagos/${p.datos.id}`, { monto: 1 })).status, 400);
     assert.equal((await admin.del(`/api/pagos/${p.datos.id}`)).status, 405);
