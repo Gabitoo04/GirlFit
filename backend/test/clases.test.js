@@ -143,6 +143,28 @@ describe('Clases de un solo día', () => {
   });
 });
 
+describe('Clases: una socia no reserva dos clases que se cruzan', () => {
+  it('a la misma hora (o que se pisan) no; justo después sí; cancelando la primera, puede tomar la otra', async () => {
+    const a = await clase(5, { hora_inicio: '18:00', duracion_min: 60 });
+    const cruzada = await clase(5, { hora_inicio: '18:30', duracion_min: 60 });
+    const misma = await clase(5, { hora_inicio: '18:00', duracion_min: 45 });
+    const despues = await clase(5, { hora_inicio: '19:00', duracion_min: 60 });
+    const s = await socia();
+    const r = await reservar(s, a);
+    assert.equal(r.status, 200);
+    for (const otra of [cruzada, misma]) {
+      const no = await reservar(s, otra);
+      assert.equal(no.status, 409);
+      assert.match(no.datos.error, /se cruza con esta clase/);
+    }
+    assert.equal((await reservar(s, despues)).status, 200, 'la que empieza justo cuando termina sí');
+    assert.equal((await s.web.post(`/api/publico/mi-cuenta/reservas/${r.datos.id}/cancelar`, {})).status, 200);
+    assert.equal((await reservar(s, misma)).status, 200, 'cancelada la primera, ya puede (18:00 a 18:45 no pisa la de las 19:00)');
+    // Otra socia no se ve afectada
+    assert.equal((await reservar(await socia(), cruzada)).status, 200);
+  });
+});
+
 describe('Clases: hora de fin y cruces de horario', () => {
   async function sede() {
     const [r] = await ctx.pool.query("INSERT INTO sedes (nombre, direccion, estado) VALUES (?, 'Av. de Prueba 123', 'Activo')", [`Sede cruce ${Date.now()}${Math.random()}`]);

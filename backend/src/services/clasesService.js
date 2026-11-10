@@ -177,7 +177,7 @@ async function reservar(clienteId, { clase_id, fecha }) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [[c]] = await conn.query("SELECT id, nombre, dia_semana, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha_unica, TIME_FORMAT(hora_inicio, '%H:%i') AS hora, cupos FROM clases WHERE id = ? AND estado = 'Activa' FOR UPDATE", [clase_id]);
+    const [[c]] = await conn.query("SELECT id, nombre, dia_semana, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha_unica, TIME_FORMAT(hora_inicio, '%H:%i') AS hora, duracion_min, cupos FROM clases WHERE id = ? AND estado = 'Activa' FOR UPDATE", [clase_id]);
     if (!c) throw new AppError('Esa clase no está disponible.', 404);
     if (c.fecha_unica ? c.fecha_unica !== fecha : diaSemana(fecha) !== c.dia_semana) throw new AppError('Esa clase no se dicta ese día.');
     if (`${fecha} ${c.hora}:00` <= ahora()) throw new AppError('Esa clase ya empezó.');
@@ -189,6 +189,13 @@ async function reservar(clienteId, { clase_id, fecha }) {
     if (!m) throw new AppError('Necesitas una membresía vigente (sin congelar) ese día para reservar. Puedes renovarla en Membresías.', 403);
     const [[ya]] = await conn.query('SELECT id, estado FROM reservas_clases WHERE clase_id = ? AND cliente_id = ? AND fecha = ?', [c.id, clienteId, fecha]);
     if (ya && ya.estado !== 'Cancelada') throw new AppError(ya.estado === 'En espera' ? 'Ya estás en la lista de espera de esa clase.' : 'Ya tienes una reserva en esa clase.');
+    // No puede estar en dos clases a la vez: reservar varias a la misma hora acaparaba cupos de otras socias
+    const [[cruce]] = await conn.query(
+      `SELECT cl.nombre, TIME_FORMAT(cl.hora_inicio, '%H:%i') AS hora FROM reservas_clases r JOIN clases cl ON cl.id = r.clase_id
+        WHERE r.cliente_id = ? AND r.fecha = ? AND r.estado IN ('Reservada', 'En espera') AND cl.id <> ?
+          AND cl.hora_inicio < ADDTIME(?, SEC_TO_TIME(? * 60)) AND ADDTIME(cl.hora_inicio, SEC_TO_TIME(cl.duracion_min * 60)) > ? LIMIT 1`,
+      [clienteId, fecha, c.id, `${c.hora}:00`, Number(c.duracion_min) || 60, `${c.hora}:00`]);
+    if (cruce) throw new AppError(`Ese día ya tienes ${cruce.nombre} a las ${cruce.hora}, que se cruza con esta clase. Cancela esa reserva si prefieres esta.`, 409);
     const [[{ ocupados }]] = await conn.query("SELECT COUNT(*) AS ocupados FROM reservas_clases WHERE clase_id = ? AND fecha = ? AND estado = 'Reservada'", [c.id, fecha]);
     const estado = Number(ocupados) < c.cupos ? 'Reservada' : 'En espera';
     let id;
