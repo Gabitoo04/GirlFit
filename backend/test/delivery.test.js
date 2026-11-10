@@ -191,6 +191,12 @@ describe('Delivery: abuso de la contraentrega', () => {
       const otroCorreo = correoNuevo();
       const mismoCelular = await web.post('/api/publico/pedido', { ...(await datos()), documento: String(78500000 + Math.floor(Math.random() * 99999)), correo: otroCorreo, verificacion: await verificar(otroCorreo) });
       assert.equal(mismoCelular.status, 409);
+      // Con un alias del mismo correo (ana+2@gmail.com o sin los puntos), otro DNI y otro celular, tampoco: llega al mismo buzón
+      for (const alias of [correo.replace('@', '+2@'), correo.replace(/\./g, '').replace('gmailcom', 'gmail.com')]) {
+        const r = await web.post('/api/publico/pedido', { ...(await datos()), documento: String(78600000 + Math.floor(Math.random() * 99999)), correo: alias, verificacion: await verificar(alias),
+          envio: { ...envio, celular: '9' + String(Math.floor(10000000 + Math.random() * 89999999)) } });
+        assert.equal(r.status, 409, `alias ${alias}`);
+      }
       // Pagando ahora con tarjeta sí puede
       const conTarjeta = await web.post('/api/publico/pedido', await datos({ contraentrega: false, token: await tokenTarjeta() }));
       assert.equal(conTarjeta.status, 200, JSON.stringify(conTarjeta.datos));

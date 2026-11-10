@@ -269,12 +269,25 @@ async function clienteParaCompra(data) {
 // Contraentrega no cobra por adelantado y el stock se aparta al pedir: sin tope, alguien podría vaciar la tienda con
 // pedidos falsos. Máximo WEB_MAX_CONTRAENTREGA (2) sin entregar por persona, reconocida por su DNI, su correo o el
 // celular de la entrega (cambiar solo uno de ellos no basta).
+// El correo se compara "de bandeja": ana+1@gmail.com, a.n.a@gmail.com y ana@gmail.com llegan al mismo buzón, así que
+// cuentan como la misma persona (si no, con alias se saltaba el tope)
+function bandeja(correo) {
+  const [usuario, dominio] = String(correo || '').toLowerCase().trim().split('@');
+  if (!usuario || !dominio) return '';
+  let u = usuario.split('+')[0];
+  const gmail = dominio === 'gmail.com' || dominio === 'googlemail.com';
+  if (gmail) u = u.replace(/\./g, '');
+  return `${u}@${gmail ? 'gmail.com' : dominio}`;
+}
+
 async function limiteContraentrega(dni, correo, celular) {
   const max = Number(process.env.WEB_MAX_CONTRAENTREGA) || 2;
-  const [[{ n }]] = await pool.query(
-    `SELECT COUNT(*) AS n FROM ventas v JOIN pagos p ON p.id = v.pago_id JOIN clientes c ON c.id = v.cliente_id
-      WHERE v.contraentrega = 1 AND p.estado = 'Pendiente' AND v.entrega IN ('Por enviar', 'En camino')
-        AND (c.documento = ? OR c.correo = ? OR v.celular_envio = ?)`, [dni, correo, celular]);
+  // Los pedidos por pagar al recibir sin entregar son pocos: se traen todos y se comparan aquí
+  const [pendientes] = await pool.query(
+    `SELECT c.documento, c.correo, v.celular_envio FROM ventas v JOIN pagos p ON p.id = v.pago_id JOIN clientes c ON c.id = v.cliente_id
+      WHERE v.contraentrega = 1 AND p.estado = 'Pendiente' AND v.entrega IN ('Por enviar', 'En camino')`);
+  const mia = bandeja(correo);
+  const n = pendientes.filter(x => x.documento === dni || x.celular_envio === celular || (mia && bandeja(x.correo) === mia)).length;
   if (n >= max) {
     throw new AppError(`Ya tienes ${n} pedido(s) por pagar al recibir. Cuando los recibas podrás pedir otro así, o paga ahora con tarjeta.`, 409);
   }
