@@ -111,6 +111,18 @@ describe('Ventas de tienda', () => {
     const v = await admin.post('/api/ventas', { cliente_id: c.id, carrito: [{ id: p.id, cantidad: p.stock + 1 }], metodo_pago: 'Yape', operacion: op() });
     assert.equal(v.status, 400);
   });
+
+  it('cantidades raras en el carrito se rechazan (antes "2abc" valía 2 y 1.5 valía 1)', async () => {
+    const c = await ctx.crearClienta();
+    const [[p]] = await ctx.pool.query("SELECT id FROM productos WHERE nombre = 'Proteína de prueba'");
+    for (const cantidad of ['2abc', 1.5, '1.5', '1e1', -1, 0, '', null, ' ', '99999']) {
+      const v = await admin.post('/api/ventas', { cliente_id: c.id, carrito: [{ id: p.id, cantidad }], metodo_pago: 'Efectivo' });
+      assert.equal(v.status, 400, `cantidad ${JSON.stringify(cantidad)}`);
+    }
+    const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) AS n FROM pagos WHERE cliente_id = ?', [c.id]);
+    assert.equal(n, 0, 'no se cobró nada');
+    assert.equal((await admin.post('/api/ventas', { cliente_id: c.id, carrito: [{ id: p.id, cantidad: '2' }], metodo_pago: 'Efectivo' })).status, 200, '"2" escrito como texto sí vale');
+  });
 });
 
 describe('Pagos', () => {

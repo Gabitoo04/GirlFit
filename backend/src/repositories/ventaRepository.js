@@ -7,8 +7,11 @@ const { QueryTypes } = require('sequelize');
 function juntarLineas(carrito) {
   const porProducto = new Map();
   for (const item of carrito) {
-    const cantidad = parseInt(item.cantidad, 10);
-    if (!cantidad || cantidad <= 0) throw new AppError('Cantidad inválida en el carrito.');
+    // Solo enteros escritos tal cual: antes "2abc" valía 2 y 1.5 valía 1 sin avisar
+    const texto = String(item && item.cantidad !== undefined && item.cantidad !== null ? item.cantidad : '').trim();
+    if (!/^\d{1,4}$/.test(texto)) throw new AppError('Cantidad inválida en el carrito: usa números enteros.');
+    const cantidad = Number(texto);
+    if (cantidad <= 0) throw new AppError('Cantidad inválida en el carrito.');
     const id = Number(item.id);
     if (!Number.isInteger(id) || id <= 0) throw new AppError('Producto inválido en el carrito.');
     porProducto.set(id, (porProducto.get(id) || 0) + cantidad);
