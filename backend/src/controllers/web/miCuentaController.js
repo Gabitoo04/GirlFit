@@ -99,6 +99,13 @@ module.exports = {
     res.json(await require('../../services/progresoService').deshacer(id));
   }),
 
+  // Asistencias por periodo (semana, mes, mes_pasado, todo), de a 5 con "Ver más"
+  asistencias: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await miCuenta.historialAsistencias(id, { periodo: req.query.periodo, desde: req.query.desde, cantidad: req.query.cantidad }));
+  }),
+
   // Historial de pagos (10 por página)
   // Pedidos de la tienda (recojo o delivery) con su seguimiento: Por enviar -> En camino -> Entregado
   pedidos: manejar(async (req, res) => {

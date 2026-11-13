@@ -244,6 +244,28 @@ describe('Ubicación en vivo (WebSocket)', () => {
   });
 });
 
+describe('Ubicación en vivo en la app del celular (token, sin cookie)', () => {
+  it('con el token de la app sigue su pedido; con un token inventado, no', async () => {
+    const { ventaId, cliente } = await pedidoDeClienta();
+    const app = await ctx.entrarMiCuenta(ctx.cliente(), cliente.dni, { app: true });
+    assert.ok(app.datos.token, 'la app recibe su token');
+    const conToken = (token) => new Promise((ok, mal) => {
+      const s = conectar(`${ctx.base}/delivery`, { auth: { token }, transports: ['websocket'], forceNew: true });
+      s.on('connect', () => ok(s));
+      s.on('connect_error', mal);
+    });
+    const buena = await conToken(app.datos.token);
+    const falsa = await conToken('x'.repeat(40));
+    try {
+      buena.emit('seguir', { venta_id: ventaId });
+      const seg = await esperarEvento(buena, 'seguimiento');
+      assert.deepEqual([seg.id, seg.entrega], [ventaId, 'Por enviar']);
+      falsa.emit('seguir', { venta_id: ventaId });
+      assert.match((await esperarEvento(falsa, 'seguimiento')).error, /No encontramos/);
+    } finally { buena.close(); falsa.close(); }
+  });
+});
+
 describe('Repartidores en el panel', () => {
   it('no se desactiva ni elimina con pedidos sin entregar; eliminarlo borra su foto', async () => {
     const yo = await nuevoRepartidor();

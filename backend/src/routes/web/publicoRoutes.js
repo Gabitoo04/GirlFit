@@ -68,6 +68,7 @@ router.post('/mi-cuenta/entrenamientos', miCuenta.marcarEntrenamiento);
 router.post('/mi-cuenta/entrenamientos/deshacer', miCuenta.deshacerEntrenamiento);
 // Historial de pagos y váucher en PDF (con la sesión, o con un enlace firmado de 10 min que pide la app)
 router.get('/mi-cuenta/pagos', miCuenta.pagos);
+router.get('/mi-cuenta/asistencias', miCuenta.asistencias);
 router.get('/mi-cuenta/pedidos', miCuenta.pedidos);
 // Seguimiento del delivery en el mapa (la ubicación en vivo llega por WebSocket) y la foto de quien lo lleva
 router.get('/mi-cuenta/pedidos/:id/seguimiento', miCuenta.seguimiento);

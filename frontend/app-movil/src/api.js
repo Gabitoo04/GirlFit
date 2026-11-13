@@ -72,6 +72,14 @@ export const miCuenta = {
   // Historial de pagos (10 por página) y enlace de 10 minutos para descargar el váucher en el navegador
   pagos: (clienteId, pagina = 1) => api(`/api/publico/mi-cuenta/pagos?cliente=${clienteId}&pagina=${pagina}`),
   enlaceVoucher: (clienteId, pagoId) => api(`/api/publico/mi-cuenta/pagos/${pagoId}/enlace`, { cliente_id: clienteId }),
+  // Asistencias por periodo (semana, mes, mes_pasado, todo): desde = cuántas ya se muestran
+  asistencias: (clienteId, periodo, desde = 0, cantidad = 5) =>
+    api(`/api/publico/mi-cuenta/asistencias?cliente=${clienteId}&periodo=${periodo}&desde=${desde}&cantidad=${cantidad}`),
+  // Pedidos de la tienda con su seguimiento (Por enviar -> En camino -> Entregado)
+  pedidos: (clienteId) => api(`/api/publico/mi-cuenta/pedidos?cliente=${clienteId}`),
+  cancelarPedido: (pedidoId) => api(`/api/publico/mi-cuenta/pedidos/${pedidoId}/cancelar`, {}),
+  seguimiento: (pedidoId) => api(`/api/publico/mi-cuenta/pedidos/${pedidoId}/seguimiento`),
+  contactoGimnasio: () => api('/api/config_web'),
   guiaEjercicio: (nombre) => api('/api/publico/ejercicios/guia?nombre=' + encodeURIComponent(nombre)),
   salir: () => api('/api/publico/mi-cuenta/salir', {})
 };

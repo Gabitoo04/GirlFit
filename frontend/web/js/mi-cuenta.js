@@ -146,9 +146,7 @@
           </details>`).join('')}</div>` : `<p class="mc-texto">${esc(r.texto || '')}</p>`}`;
 
     $('mcAsistMes').textContent = d.asistencias_mes;
-    $('mcAsistencias').innerHTML = !d.asistencias.length
-      ? '<p class="mc-vacio">Todavía no hay asistencias registradas.</p>'
-      : `<ul class="mc-lista">${d.asistencias.map(a => `<li><span>${fecha(a.fecha)} · ${esc(a.fecha.slice(11))}${a.salida ? ` – ${esc(a.salida)}` : ''}</span>${a.estado === 'Ingreso Exitoso' ? '<i class="bi bi-check-circle-fill ok"></i>' : '<span class="mc-etiqueta mal">Denegado</span>'}</li>`).join('')}</ul>`;
+    cargarAsistencias();
 
     pagina = 1;
     cargarPagos();
@@ -166,6 +164,33 @@
   // ---------- Historial de pagos con váucher en PDF (10 por página) ----------
   let pagina = 1;
   const ESTADO_PAGO = { Cancelado: '<span class="mc-etiqueta mal">Anulado</span>', Pendiente: '<span class="mc-etiqueta aviso">En revisión</span>' };
+  // ---------- Asistencias: filtro por periodo, se ven 5 y "Ver más" trae 10 más ----------
+  const PERIODOS = [['semana', 'Esta semana'], ['mes', 'Este mes'], ['mes_pasado', 'Mes pasado'], ['todo', 'Todas']];
+  const VACIO = { semana: 'Esta semana todavía no hay asistencias.', mes: 'Este mes todavía no hay asistencias.', mes_pasado: 'El mes pasado no hubo asistencias.', todo: 'Todavía no hay asistencias registradas.' };
+  let periodoAsist = 'mes';
+  let asistencias = [];
+  const filaAsistencia = (a) => `<li><span>${fecha(a.fecha)} · ${esc(a.fecha.slice(11))}${a.salida ? ` – ${esc(a.salida)}` : ''}</span>${a.estado === 'Ingreso Exitoso' ? '<i class="bi bi-check-circle-fill ok"></i>' : '<span class="mc-etiqueta mal">Denegado</span>'}</li>`;
+  async function cargarAsistencias(mas = false) {
+    const caja = $('mcAsistencias');
+    try {
+      const h = await api(`/api/publico/mi-cuenta/asistencias?cliente=${encodeURIComponent(actual)}&periodo=${periodoAsist}&desde=${mas ? asistencias.length : 0}&cantidad=${mas ? 10 : 5}`);
+      asistencias = mas ? asistencias.concat(h.asistencias) : h.asistencias;
+      const nombre = (PERIODOS.find(p => p[0] === h.periodo) || [, ''])[1].toLowerCase();
+      caja.innerHTML = `<div class="mc-filtros" role="group" aria-label="Ver asistencias de">${PERIODOS.map(([v, t]) =>
+          `<button type="button" class="mc-filtro${v === h.periodo ? ' activo' : ''}" data-periodo="${v}" aria-pressed="${v === h.periodo}">${t}</button>`).join('')}</div>
+        ${asistencias.length
+          ? `<p class="mc-sub mb-1">${h.ingresos} ingreso${h.ingresos === 1 ? '' : 's'} · ${esc(nombre)}</p><ul class="mc-lista">${asistencias.map(filaAsistencia).join('')}</ul>`
+          : `<p class="mc-vacio">${VACIO[h.periodo]}</p>`}
+        ${h.hay_mas ? '<button type="button" class="mc-clase-btn cancelar mt-2" data-ver-mas>Ver más</button>' : ''}`;
+    } catch (err) { caja.innerHTML = `<p class="mc-vacio">${esc(err.message)}</p>`; }
+  }
+  $('mcAsistencias').addEventListener('click', (e) => {
+    const f = e.target.closest('[data-periodo]');
+    if (f) { periodoAsist = f.dataset.periodo; cargarAsistencias(); return; }
+    const m = e.target.closest('[data-ver-mas]');
+    if (m) { m.disabled = true; m.textContent = 'Cargando…'; cargarAsistencias(true); }
+  });
+
   async function cargarPagos() {
     const caja = $('mcPagos');
     try {

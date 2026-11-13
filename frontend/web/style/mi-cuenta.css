@@ -164,3 +164,8 @@
 /* Delivery en camino: quién lo lleva (mapa en vivo en js/mapaDelivery.js) */
 .mc-rep { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .mc-rep-foto { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; font-size: 44px; line-height: 1; color: #c9a3b4; flex-shrink: 0; }
+
+/* Asistencias: filtro por periodo */
+.mc-filtros{ display:flex; flex-wrap:wrap; gap:.4rem; margin-bottom:.7rem; }
+.mc-filtro{ border:1px solid var(--border-soft-2); background:var(--bg-panel); color:var(--pink-dark); border-radius:30px; padding:.3rem .85rem; font-size:.82rem; font-weight:600; }
+.mc-filtro.activo{ background:var(--pink-dark); border-color:var(--pink-dark); color:#fff; }

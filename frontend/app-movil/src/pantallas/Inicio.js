@@ -16,6 +16,60 @@ const renovar = () => navegador(API_URL + '/paginaweb/pages/membresias.html').ca
 
 const TIPO_SITUACION = { Vigente: 'ok', 'Por vencer': 'aviso', Congelada: 'neutro', Vencida: 'error' };
 
+// Asistencias: se elige el periodo (esta semana, este mes, el mes pasado o todas); se ven 5 y "Ver más" trae 10 más
+const PERIODOS = [['semana', 'Esta semana'], ['mes', 'Este mes'], ['mes_pasado', 'Mes pasado'], ['todo', 'Todas']];
+const VACIO = { semana: 'Esta semana todavía no hay asistencias.', mes: 'Este mes todavía no hay asistencias.', mes_pasado: 'El mes pasado no hubo asistencias.', todo: 'Todavía no hay asistencias registradas.' };
+
+function Asistencias({ datos }) {
+  const [periodo, setPeriodo] = useState('mes');
+  const [lista, setLista] = useState(null);
+  const [info, setInfo] = useState(null); // { ingresos, hay_mas }
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState('');
+
+  async function cargar(p, mas = false) {
+    setCargando(true);
+    setError('');
+    try {
+      const h = await miCuenta.asistencias(datos.id, p, mas ? (lista || []).length : 0, mas ? 10 : 5);
+      setLista(l => (mas ? [...(l || []), ...h.asistencias] : h.asistencias));
+      setInfo(h);
+    } catch (e) { setError(e.message); }
+    setCargando(false);
+  }
+  // Al abrir, al cambiar de periodo y cada vez que llegan datos nuevos (por ejemplo, una asistencia en tiempo real)
+  useEffect(() => { cargar(periodo); }, [periodo, datos]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const nombre = (PERIODOS.find(x => x[0] === periodo) || [, ''])[1].toLowerCase();
+  return (
+    <Tarjeta titulo={`Asistencias · ${datos.asistencias_mes} este mes`}>
+      <View style={estilos.filtros}>
+        {PERIODOS.map(([v, t]) => (
+          <Pressable key={v} onPress={() => setPeriodo(v)} hitSlop={4} accessibilityRole="button" accessibilityState={{ selected: v === periodo }}
+            style={[estilos.filtro, v === periodo && estilos.filtroActivo]}>
+            <Text style={[estilos.filtroTexto, v === periodo && { color: '#fff' }]}>{t}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {lista === null && !error ? <Text style={estilos.gris}>Cargando…</Text> : null}
+      {lista && lista.length ? (
+        <View>
+          <Text style={[estilos.gris, { marginBottom: 4 }]}>{info.ingresos} ingreso{info.ingresos === 1 ? '' : 's'} · {nombre}</Text>
+          {lista.map((a, i) => (
+            <View key={i} style={estilos.fila}>
+              <Text style={estilos.texto}>{fecha(a.fecha)} · {a.fecha.slice(11)}{a.salida ? ` – ${a.salida}` : ''}</Text>
+              <Etiqueta texto={a.estado === 'Ingreso Exitoso' ? 'Ingreso' : 'Denegado'} tipo={a.estado === 'Ingreso Exitoso' ? 'ok' : 'error'} />
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {lista && !lista.length ? <Text style={estilos.gris}>{VACIO[periodo]}</Text> : null}
+      <MensajeError texto={error} />
+      {info && info.hay_mas ? <Boton texto="Ver más" secundario cargando={cargando} onPress={() => cargar(periodo, true)} /> : null}
+    </Tarjeta>
+  );
+}
+
 export default function Inicio({ datos }) {
   const m = datos.membresia;
   const [verBeneficios, setVerBeneficios] = useState(false);
@@ -81,14 +135,7 @@ export default function Inicio({ datos }) {
         {m ? <Boton texto="Renovar membresía" secundario={m.situacion === 'Vigente'} onPress={renovar} /> : null}
       </Tarjeta>
 
-      <Tarjeta titulo={`Asistencias · ${datos.asistencias_mes} este mes`}>
-        {datos.asistencias.length ? datos.asistencias.map((a, i) => (
-          <View key={i} style={estilos.fila}>
-            <Text style={estilos.texto}>{fecha(a.fecha)} · {a.fecha.slice(11)}{a.salida ? ` – ${a.salida}` : ''}</Text>
-            <Etiqueta texto={a.estado === 'Ingreso Exitoso' ? 'Ingreso' : 'Denegado'} tipo={a.estado === 'Ingreso Exitoso' ? 'ok' : 'error'} />
-          </View>
-        )) : <Text style={estilos.gris}>Todavía no hay asistencias registradas.</Text>}
-      </Tarjeta>
+      <Asistencias datos={datos} />
 
       <Tarjeta titulo="Historial de pagos">
         {pagos.length ? pagos.map((p) => (
@@ -130,5 +177,9 @@ const estilos = StyleSheet.create({
   monto: { fontSize: 15, fontWeight: '700', color: colores.texto },
   pagoFin: { alignItems: 'flex-end' },
   voucher: { marginTop: 5, borderWidth: 1, borderColor: colores.rosa, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 3 },
-  voucherTexto: { color: colores.rosa, fontWeight: '700', fontSize: 13 }
+  voucherTexto: { color: colores.rosa, fontWeight: '700', fontSize: 13 },
+  filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
+  filtro: { borderWidth: 1, borderColor: colores.borde, backgroundColor: '#fff', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 },
+  filtroActivo: { backgroundColor: colores.rosaOscuro, borderColor: colores.rosaOscuro },
+  filtroTexto: { color: colores.rosaOscuro, fontWeight: '700', fontSize: 13 }
 });

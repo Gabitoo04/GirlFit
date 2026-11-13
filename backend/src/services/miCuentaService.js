@@ -174,7 +174,7 @@ async function resumen(clienteId) {
 
   const [asistencias] = await pool.query(
     `SELECT DATE_FORMAT(fecha_hora, '%Y-%m-%d %H:%i') AS fecha, DATE_FORMAT(salida_en, '%H:%i') AS salida, estado FROM asistencias
-     WHERE cliente_id = ? ORDER BY fecha_hora DESC LIMIT 10`, [clienteId]);
+     WHERE cliente_id = ? ORDER BY fecha_hora DESC LIMIT 5`, [clienteId]); // las demás, con filtro, en historialAsistencias
   const [[{ mes }]] = await pool.query(
     "SELECT COUNT(*) AS mes FROM asistencias WHERE cliente_id = ? AND estado = 'Ingreso Exitoso' AND fecha_hora >= DATE_FORMAT(CURDATE(), '%Y-%m-01')", [clienteId]);
   const { pagos } = await historialPagos(clienteId, { pagina: 1 });
@@ -191,6 +191,28 @@ async function resumen(clienteId) {
 // Un beneficio por línea -> lista sin los textos de relleno ("Aún no hay beneficios")
 function listaBeneficios(texto) {
   return String(texto || '').split(/\r?\n/).map(b => b.trim()).filter(b => b && !/^(a[uú]n no hay|no hay|sin) /i.test(b));
+}
+
+// ---------- Historial de asistencias (Mi cuenta y app) ----------
+// Filtro por periodo y de a pocas: se ven 5 y "Ver más" trae las siguientes (desde = cuántas ya se muestran)
+const PERIODOS = {
+  semana: "fecha_hora >= CURDATE() - INTERVAL WEEKDAY(CURDATE()) DAY",                       // desde el lunes
+  mes: "fecha_hora >= DATE_FORMAT(CURDATE(), '%Y-%m-01')",
+  mes_pasado: "fecha_hora >= DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-01') AND fecha_hora < DATE_FORMAT(CURDATE(), '%Y-%m-01')",
+  todo: '1 = 1'
+};
+async function historialAsistencias(clienteId, { periodo = 'mes', desde = 0, cantidad = 5 } = {}) {
+  if (!PERIODOS[periodo]) periodo = 'mes';
+  const inicio = Math.max(0, Math.min(100000, parseInt(desde, 10) || 0));
+  const cuantas = Math.max(1, Math.min(50, parseInt(cantidad, 10) || 5));
+  const filtro = PERIODOS[periodo]; // texto fijo de la lista de arriba, nunca lo que manda la clienta
+  const [filas] = await pool.query(
+    `SELECT DATE_FORMAT(fecha_hora, '%Y-%m-%d %H:%i') AS fecha, DATE_FORMAT(salida_en, '%H:%i') AS salida, estado FROM asistencias
+     WHERE cliente_id = ? AND ${filtro} ORDER BY fecha_hora DESC, id DESC LIMIT ? OFFSET ?`, [clienteId, cuantas, inicio]);
+  const [[t]] = await pool.query(
+    `SELECT COUNT(*) AS total, COALESCE(SUM(estado = 'Ingreso Exitoso'), 0) AS ingresos FROM asistencias WHERE cliente_id = ? AND ${filtro}`, [clienteId]);
+  const total = Number(t.total);
+  return { periodo, total, ingresos: Number(t.ingresos), asistencias: filas, hay_mas: inicio + filas.length < total };
 }
 
 // ---------- Historial de pagos y váucher de cada uno ----------
@@ -273,4 +295,4 @@ async function sesionVigente(ids, desdeMs) {
   return Number(n) === ids.length;
 }
 
-module.exports = { cerrarSesiones, sesionVigente, solicitarCodigo, crearClave, ingresar, resumen, sesion, cuentas, enmascarar, cuentasDe, historialPagos, datosVoucher, enlaceVoucher, leerEnlaceVoucher, MAX_INTENTOS };
+module.exports = { cerrarSesiones, sesionVigente, solicitarCodigo, crearClave, ingresar, resumen, sesion, cuentas, enmascarar, cuentasDe, historialPagos, historialAsistencias, datosVoucher, enlaceVoucher, leerEnlaceVoucher, MAX_INTENTOS };

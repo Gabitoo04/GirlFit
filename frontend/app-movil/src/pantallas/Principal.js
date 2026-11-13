@@ -8,6 +8,7 @@ import Inicio from './Inicio';
 import Rutina from './Rutina';
 import Clases from './Clases';
 import Progreso from './Progreso';
+import Pedidos from './Pedidos';
 import { colores } from '../tema';
 import { API_URL, VERSION } from '../config';
 import { io } from 'socket.io-client';
@@ -16,7 +17,8 @@ const PESTANAS = [
   { id: 'inicio', texto: 'Inicio', icono: '⌂' },
   { id: 'rutina', texto: 'Rutina', icono: '☰' },
   { id: 'clases', texto: 'Clases', icono: '◷' },
-  { id: 'progreso', texto: 'Progreso', icono: '▲' }
+  { id: 'progreso', texto: 'Progreso', icono: '▲' },
+  { id: 'pedidos', texto: 'Pedidos', icono: '▤' }
 ];
 
 export default function Principal({ datos, cambiando, actualizar, cambiarCuenta, salir }) {
@@ -27,7 +29,7 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
 
   // Tiempo real, igual que la web: el servidor avisa por el canal "/web" qué áreas cambiaron (solo nombres,
   // nunca datos) y la app vuelve a pedir lo suyo con su token. "cuentas" = membresía, rutina, pagos, asistencias;
-  // "clases" = clases nuevas o cupos que cambiaron. Al volver a la app desde segundo plano también se actualiza.
+  // "clases" = clases nuevas o cupos que cambiaron; "pedidos" = un pedido de la tienda cambió de paso. Al volver a la app desde segundo plano también se actualiza.
   const actualizarRef = useRef(actualizar);
   actualizarRef.current = actualizar;
   useEffect(() => {
@@ -35,7 +37,7 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
     socket.on('actualizado', (d) => {
       const areas = (d && d.areas) || [];
       if (areas.includes('cuentas')) actualizarRef.current();
-      if (areas.includes('cuentas') || areas.includes('clases')) setAviso(n => n + 1);
+      if (areas.includes('cuentas') || areas.includes('clases') || areas.includes('pedidos')) setAviso(n => n + 1);
     });
     const alVolver = AppState.addEventListener('change', (estado) => {
       if (estado === 'active') { actualizarRef.current(); setAviso(n => n + 1); }
@@ -85,7 +87,7 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
         </View>
       ) : null}
 
-      {/* Las cuatro pestañas quedan cargadas y solo se muestra la elegida: cambiar de pestaña es inmediato
+      {/* Las cinco pestañas quedan cargadas y solo se muestra la elegida: cambiar de pestaña es inmediato
           y no vuelve a pedir los datos al servidor (para eso está deslizar hacia abajo). Van apiladas una sobre
           otra (la elegida encima): esconderlas con display "none" hacía que Android no volviera a medir su alto
           y la pestaña quedaba cortada. */}
@@ -104,6 +106,7 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
                 {p.id === 'rutina' ? <Rutina datos={datos} /> : null}
                 {p.id === 'clases' ? <Clases clienteId={datos.id} datos={datos} recargarAviso={aviso} /> : null}
                 {p.id === 'progreso' ? <Progreso clienteId={datos.id} recargarAviso={aviso} /> : null}
+                {p.id === 'pedidos' ? <Pedidos clienteId={datos.id} recargarAviso={aviso} /> : null}
               </ScrollView>
             </View>
           );

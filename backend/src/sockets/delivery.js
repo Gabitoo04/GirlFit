@@ -57,7 +57,12 @@ function iniciarSocketDelivery(io, sessionMiddleware) {
     socket.on('seguir', async (d) => {
       try {
         const sesion = await recargar(socket);
-        const seg = await repartidores.seguimiento(d && d.venta_id, (sesion && sesion.cuentas) || []);
+        let cuentas = (sesion && sesion.cuentas) || [];
+        // App del celular: sin cookie, con el token que recibió al ingresar
+        if (!cuentas.length && socket.handshake.auth && socket.handshake.auth.token) {
+          cuentas = await require('../services/dispositivoMiCuentaService').cuentasDeToken(socket.handshake.auth.token, require('../services/miCuentaService').cuentasDe);
+        }
+        const seg = await repartidores.seguimiento(d && d.venta_id, cuentas);
         if (!seg) return socket.emit('seguimiento', { venta_id: d && d.venta_id, error: 'No encontramos ese pedido en tu cuenta.' });
         socket.join(`venta:${seg.id}`);
         socket.emit('seguimiento', seg);

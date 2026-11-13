@@ -56,6 +56,15 @@ async function restaurar(req, res, cuentasDe) {
   ponerCookie(req, res, token);
 }
 
+// La app del celular no tiene cookie de sesión en el WebSocket: manda su token y se calculan sus cuentas
+// (solo se leen; no se renueva nada)
+async function cuentasDeToken(token, cuentasDe) {
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(String(token || ''))) return [];
+  const [[d]] = await pool.query('SELECT documento, contacto FROM mi_cuenta_dispositivos WHERE token_hash = ? AND vence_en > NOW()', [huella(token)]);
+  if (!d) return [];
+  try { return (await cuentasDe(d.documento, d.contacto)).ids || []; } catch (e) { return []; }
+}
+
 async function olvidar(req, res) {
   const token = leerCookie(req);
   if (!token) return; // este dispositivo no estaba recordado
@@ -63,4 +72,4 @@ async function olvidar(req, res) {
   borrarCookie(req, res);
 }
 
-module.exports = { recordar, restaurar, olvidar, COOKIE, DIAS };
+module.exports = { recordar, restaurar, olvidar, cuentasDeToken, COOKIE, DIAS };
