@@ -1,7 +1,7 @@
 const MembresiaRepository = require("../repositories/membresiaRepository");
 const { AppError, soloCampos } = require("../utils/errores");
 const { leerPaginacion, respuesta } = require("../utils/paginacion");
-const { Membresia, ClienteMembresia } = require("../models");
+const { Membresia, ClienteMembresia, Cliente } = require("../models");
 
 // Membresías vendidas (clientes_membresias). Para renovar con cobro usar renovacionService.
 const CAMPOS = ['cliente_id', 'tipo', 'precio', 'fecha_inicio', 'fecha_vencimiento', 'estado', 'observaciones'];
@@ -24,9 +24,21 @@ function validar(datos, actual = {}) {
 // El "tipo" elegido debe existir en el catálogo: se guarda también su id (catalogo_id)
 async function vincularCatalogo(datos) {
   if (datos.tipo === undefined) return;
-  const plan = await Membresia.findOne({ where: { nombre: datos.tipo } });
-  if (!plan) throw new AppError('Esa membresía no existe en el catálogo.');
+  const plan = await Membresia.findOne({ where: { nombre: datos.tipo, estado: 'Activo' } });
+  if (!plan) throw new AppError('Esa membresía no existe en el catálogo o ya no está a la venta.');
   datos.catalogo_id = plan.id;
+}
+
+// Una sola membresía activa por periodo: si se cruza con otra activa, se cambia o se renueva (no se crea otra)
+async function sinCruce(clienteId, inicio, fin, excluirId = null) {
+  const { Op } = require('sequelize');
+  const where = {
+    cliente_id: clienteId, estado: 'Activa', duplicada_de: null,
+    fecha_inicio: { [Op.lte]: fin }, fecha_vencimiento: { [Op.gte]: inicio }
+  };
+  if (excluirId) where.id = { [Op.ne]: excluirId };
+  const cruce = await ClienteMembresia.findOne({ where });
+  if (cruce) throw new AppError(`Ya tiene "${cruce.tipo}" vigente en esas fechas (hasta el ${String(cruce.fecha_vencimiento).slice(0, 10).split('-').reverse().join('/')}). Usa "Cambiar membresía" o "Renovar".`);
 }
 
 class MembresiaService {
@@ -54,16 +66,10 @@ class MembresiaService {
       throw new AppError('Clienta, tipo y fechas son obligatorios.');
     }
     validar(datos);
+    const clienta = await Cliente.findByPk(datos.cliente_id);
+    if (!clienta || clienta.estado !== 'Activo') throw new AppError('La clienta no existe o no está activa.');
     await vincularCatalogo(datos);
-    // Una sola membresía por periodo: si se cruza con una activa, se cambia o se renueva (no se crea otra)
-    if ((datos.estado || 'Activa') === 'Activa') {
-      const { Op } = require('sequelize');
-      const cruce = await ClienteMembresia.findOne({ where: {
-        cliente_id: datos.cliente_id, estado: 'Activa', duplicada_de: null,
-        fecha_inicio: { [Op.lte]: datos.fecha_vencimiento }, fecha_vencimiento: { [Op.gte]: datos.fecha_inicio }
-      } });
-      if (cruce) throw new AppError(`Ya tiene "${cruce.tipo}" vigente en esas fechas (hasta el ${String(cruce.fecha_vencimiento).slice(0, 10).split('-').reverse().join('/')}). Usa "Cambiar membresía" o "Renovar".`);
-    }
+    if ((datos.estado || 'Activa') === 'Activa') await sinCruce(datos.cliente_id, datos.fecha_inicio, datos.fecha_vencimiento);
     return await MembresiaRepository.create(datos);
   }
   // Devuelve { antes, membresia }
@@ -73,7 +79,17 @@ class MembresiaService {
     const antes = actual.toJSON();
     const datos = soloCampos(data, CAMPOS.filter(c => c !== 'cliente_id')); // no se reasigna a otra clienta
     validar(datos, antes);
+    // Cancelada (por baja o por anular su pago) no vuelve a Activa a mano: sería entrar sin pagar
+    if (datos.estado === 'Activa' && antes.estado === 'Cancelada') {
+      throw new AppError('Una membresía cancelada no se puede reactivar. Registra una renovación desde Pagos.');
+    }
+    if (datos.tipo === antes.tipo) delete datos.tipo; // sin cambio: no se exige que el plan siga a la venta
     await vincularCatalogo(datos);
+    // Si queda activa con otras fechas, no puede cruzarse con otra activa de la misma clienta
+    const estadoFinal = datos.estado ?? antes.estado;
+    if (estadoFinal === 'Activa' && (datos.fecha_inicio !== undefined || datos.fecha_vencimiento !== undefined || datos.estado !== undefined)) {
+      await sinCruce(antes.cliente_id, datos.fecha_inicio ?? antes.fecha_inicio, datos.fecha_vencimiento ?? antes.fecha_vencimiento, Number(id));
+    }
     const membresia = await MembresiaRepository.update(id, datos);
     return { antes, membresia };
   }

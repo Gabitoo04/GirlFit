@@ -104,9 +104,11 @@ class ClienteService {
     if (!eliminado) throw new AppError('Clienta no encontrada.', 404);
     const membresiasCanceladas = await clienteRepository.cancelarMembresiasActivas(eliminado.id, 'Cancelada al eliminar a la clienta');
     const biometria = await consentimiento.revocar(eliminado.id, 'Clienta eliminada', { usuarioId, ip, interno: true });
+    // Sus reservas de clases que aún no empiezan se cancelan: el cupo pasa a la siguiente de la lista de espera
+    const reservasCanceladas = await require('./clasesService').cancelarReservasFuturas(eliminado.id);
     await require('./miCuentaService').cerrarSesiones(eliminado.id); // su celular sale de Mi cuenta al instante
     galeria.invalidar();
-    return { cliente: eliminado, membresiasCanceladas, biometria };
+    return { cliente: eliminado, membresiasCanceladas, biometria, reservasCanceladas };
   }
 
   // Verificación del correo desde recepción: código al correo registrado

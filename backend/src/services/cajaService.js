@@ -167,4 +167,8 @@ async function anularEgreso(id, motivo, usuarioId) {
   return { id: Number(id), monto: Number(e.monto), categoria: e.categoria };
 }
 
-module.exports = { MEDIOS, MEDIO_SQL, CATEGORIAS_EGRESO, calcular, obtener, cerrar, historial, registrarEgreso, anularEgreso };
+// Salidas y cierre comparten candado: dos salidas a la vez no gastan el mismo efectivo y ninguna queda después del cierre
+const { conCandado } = require('../utils/candado');
+const enCaja = (fn) => (...a) => conCandado('caja', () => fn(...a));
+module.exports = { MEDIOS, MEDIO_SQL, CATEGORIAS_EGRESO, calcular, obtener, cerrar: enCaja(cerrar), historial,
+  registrarEgreso: enCaja(registrarEgreso), anularEgreso: enCaja(anularEgreso) };

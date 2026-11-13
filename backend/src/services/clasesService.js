@@ -99,12 +99,55 @@ async function crear(d) {
 }
 
 async function actualizar(id, d) {
+  const [[antes]] = await pool.query(
+    "SELECT nombre, dia_semana, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, TIME_FORMAT(hora_inicio, '%H:%i:00') AS hora_inicio, cupos FROM clases WHERE id = ? AND estado <> 'Eliminada'", [id]);
+  if (!antes) throw new AppError('Clase no encontrada.', 404);
   const datos = datosClase(d);
   if (datos.estado === 'Activa') await revisarCruces(datos, d, id);
-  const [r] = await pool.query("UPDATE clases SET ? WHERE id = ? AND estado <> 'Eliminada'", [datos, id]);
-  if (!r.affectedRows) throw new AppError('Clase no encontrada.', 404);
+  await pool.query("UPDATE clases SET ? WHERE id = ? AND estado <> 'Eliminada'", [datos, id]);
+  // Cambió el día o la hora, o se pausó: las reservas que tenían ya no valen (se cancelan y se les avisa)
+  const cambioHorario = datos.dia_semana !== antes.dia_semana || (datos.fecha || null) !== (antes.fecha || null) || datos.hora_inicio !== antes.hora_inicio;
+  let reservas_canceladas = 0, ascendidas = 0;
+  if (cambioHorario || datos.estado === 'Inactiva') {
+    const [futuras] = await pool.query(
+      `SELECT r.id, r.fecha, cl.nombre, cl.correo, cl.apoderado_correo FROM reservas_clases r JOIN clientes cl ON cl.id = r.cliente_id
+       WHERE r.clase_id = ? AND r.estado <> 'Cancelada' AND r.fecha >= CURDATE()`, [id]);
+    if (futuras.length) await pool.query("UPDATE reservas_clases SET estado = 'Cancelada', cancelado_en = NOW() WHERE id IN (?)", [futuras.map(x => x.id)]);
+    const motivo = datos.estado === 'Inactiva' ? 'ya no se dictará por ahora' : 'cambió de horario: vuelve a reservar en Mi cuenta';
+    for (const x of futuras) correo(x, `Cambio en la clase ${antes.nombre}`, `Tu reserva en <strong>${esc(antes.nombre)}</strong> del ${fechaTexto(String(x.fecha).slice(0, 10))} se canceló porque la clase ${motivo}. Disculpa las molestias.`);
+    reservas_canceladas = futuras.length;
+  } else if (datos.cupos > antes.cupos) {
+    ascendidas = await ascenderEspera(Number(id), datos.cupos, datos.nombre);
+  }
   avisar(['clases', 'cuentas']);
-  return { id: Number(id), ...datos };
+  return { id: Number(id), ...datos, reservas_canceladas, ascendidas };
+}
+
+// Hay más cupos: en cada fecha próxima suben las primeras de la lista de espera hasta llenar la clase
+async function ascenderEspera(claseId, cupos, nombre) {
+  const [fechas] = await pool.query(
+    "SELECT DISTINCT DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha FROM reservas_clases WHERE clase_id = ? AND estado = 'En espera' AND fecha >= CURDATE()", [claseId]);
+  let total = 0;
+  for (const { fecha } of fechas) {
+    const conn = await pool.getConnection();
+    let subidas = [];
+    try {
+      await conn.beginTransaction();
+      const [[{ n }]] = await conn.query("SELECT COUNT(*) AS n FROM reservas_clases WHERE clase_id = ? AND fecha = ? AND estado = 'Reservada' FOR UPDATE", [claseId, fecha]);
+      const libres = cupos - Number(n);
+      if (libres > 0) {
+        [subidas] = await conn.query(
+          `SELECT r.id, cl.nombre, cl.correo, cl.apoderado_correo FROM reservas_clases r JOIN clientes cl ON cl.id = r.cliente_id
+            WHERE r.clase_id = ? AND r.fecha = ? AND r.estado = 'En espera' AND cl.estado = 'Activo'
+            ORDER BY r.creado_en, r.id LIMIT ? FOR UPDATE`, [claseId, fecha, libres]);
+        if (subidas.length) await conn.query("UPDATE reservas_clases SET estado = 'Reservada' WHERE id IN (?)", [subidas.map(x => x.id)]);
+      }
+      await conn.commit();
+    } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
+    for (const x of subidas) correo(x, `¡Tienes cupo en ${nombre}!`, `Se abrieron más cupos y tu reserva en <strong>${esc(nombre)}</strong> del ${fechaTexto(fecha)} quedó <strong>confirmada</strong>.`);
+    total += subidas.length;
+  }
+  return total;
 }
 
 // Se marca como eliminada y se cancelan las reservas futuras (se avisa a esas clientas)
@@ -230,7 +273,11 @@ async function cancelar(clienteId, reservaId) {
     // Liberó un cupo: sube la primera de la lista de espera
     if (r.estado === 'Reservada') {
       const [[siguiente]] = await conn.query(
-        "SELECT id, cliente_id FROM reservas_clases WHERE clase_id = ? AND fecha = ? AND estado = 'En espera' ORDER BY creado_en, id LIMIT 1 FOR UPDATE", [r.clase_id, r.fecha]);
+        // (se salta a quien se dio de baja o ya no tiene membresía vigente ese día)
+        `SELECT r.id, r.cliente_id FROM reservas_clases r JOIN clientes cl ON cl.id = r.cliente_id
+          WHERE r.clase_id = ? AND r.fecha = ? AND r.estado = 'En espera' AND cl.estado = 'Activo'
+            AND EXISTS (SELECT 1 FROM clientes_membresias m WHERE m.cliente_id = r.cliente_id AND m.estado = 'Activa' AND ? BETWEEN m.fecha_inicio AND m.fecha_vencimiento)
+          ORDER BY r.creado_en, r.id LIMIT 1 FOR UPDATE`, [r.clase_id, r.fecha, r.fecha]);
       if (siguiente) {
         await conn.query("UPDATE reservas_clases SET estado = 'Reservada' WHERE id = ?", [siguiente.id]);
         ascendida = siguiente;
@@ -269,4 +316,17 @@ function correo(cl, asunto, texto) {
     .catch(e => console.error('[clases] correo:', e.message));
 }
 
-module.exports = { DIAS, DIAS_RESERVA, fechaTexto, horaFin, listar, crear, actualizar, eliminar, sesiones, reservar, cancelar, reservasDeSesion };
+// Clienta dada de baja: se cancelan sus reservas que todavía no empiezan (cada una libera su cupo como si la
+// cancelara ella, así sube la siguiente de la lista de espera). Devuelve cuántas se cancelaron.
+async function cancelarReservasFuturas(clienteId) {
+  const [filas] = await pool.query(
+    `SELECT r.id FROM reservas_clases r JOIN clases c ON c.id = r.clase_id
+      WHERE r.cliente_id = ? AND r.estado IN ('Reservada', 'En espera') AND CONCAT(r.fecha, ' ', c.hora_inicio) > ?`, [clienteId, ahora()]);
+  let n = 0;
+  for (const f of filas) {
+    try { await cancelar(clienteId, f.id); n++; } catch (e) { /* empezó justo ahora o ya estaba cancelada */ }
+  }
+  return n;
+}
+
+module.exports = { DIAS, DIAS_RESERVA, fechaTexto, horaFin, listar, crear, actualizar, eliminar, sesiones, reservar, cancelar, reservasDeSesion, cancelarReservasFuturas };

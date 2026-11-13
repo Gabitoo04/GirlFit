@@ -134,6 +134,10 @@ async function cerrarSalidasAutomaticas() {
 }
 
 const servicio = new AsistenciaService();
+// Un candado por clienta: dos lecturas de huella o cámara a la vez (o un doble clic) no registran dos ingresos
+const registrarSinCandado = servicio.registrarIngreso.bind(servicio);
+servicio.registrarIngreso = (clienteId, ...resto) =>
+  require('../utils/candado').conCandado('asistencia:' + (Number(clienteId) || 0), () => registrarSinCandado(clienteId, ...resto));
 servicio.cerrarSalidasAutomaticas = cerrarSalidasAutomaticas;
 servicio.HORAS_SALIDA = HORAS_SALIDA;
 module.exports = servicio;

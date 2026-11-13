@@ -34,7 +34,7 @@ class PagoController {
   }
   async update(req, res, next) {
     try {
-      const r = await PagoService.update(req.params.id, req.body);
+      const r = await PagoService.update(req.params.id, req.body, req.session.userId);
       if (!r) return res.status(404).json({ error: "Pago no encontrado" });
       const cambios = diferencias(r.antes, r.pago.toJSON(), CAMPOS_AUDITADOS);
       if (Object.keys(cambios).length > 0) {

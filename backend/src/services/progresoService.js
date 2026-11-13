@@ -24,7 +24,8 @@ async function marcar(clienteId, { minutos }) {
 
 // Solo el de hoy (por si lo marcó por error)
 async function deshacer(clienteId) {
-  await pool.query('DELETE FROM entrenamientos WHERE cliente_id = ? AND fecha = ?', [clienteId, fechaLocal()]);
+  // Borrado lógico: queda con 0 minutos (no cuenta en el progreso) y se puede volver a marcar
+  await pool.query('UPDATE entrenamientos SET minutos = 0 WHERE cliente_id = ? AND fecha = ?', [clienteId, fechaLocal()]);
   return resumen(clienteId);
 }
 
@@ -32,10 +33,10 @@ async function resumen(clienteId) {
   const hoy = fechaLocal();
   const desde = sumarDias(lunes(hoy), -7 * (SEMANAS - 1));
   const [filas] = await pool.query(
-    "SELECT DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, minutos FROM entrenamientos WHERE cliente_id = ? AND fecha >= ? ORDER BY fecha", [clienteId, desde]);
+    "SELECT DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, minutos FROM entrenamientos WHERE cliente_id = ? AND fecha >= ? AND minutos > 0 ORDER BY fecha", [clienteId, desde]);
   const [[totales]] = await pool.query(
-    'SELECT COUNT(*) AS sesiones, COALESCE(SUM(minutos), 0) AS minutos FROM entrenamientos WHERE cliente_id = ? AND fecha >= ?', [clienteId, hoy.slice(0, 8) + '01']);
-  const [[{ total }]] = await pool.query('SELECT COUNT(*) AS total FROM entrenamientos WHERE cliente_id = ?', [clienteId]);
+    'SELECT COUNT(*) AS sesiones, COALESCE(SUM(minutos), 0) AS minutos FROM entrenamientos WHERE cliente_id = ? AND fecha >= ? AND minutos > 0', [clienteId, hoy.slice(0, 8) + '01']);
+  const [[{ total }]] = await pool.query('SELECT COUNT(*) AS total FROM entrenamientos WHERE cliente_id = ? AND minutos > 0', [clienteId]);
   const semanas = [];
   for (let i = SEMANAS - 1; i >= 0; i--) {
     const inicio = sumarDias(lunes(hoy), -7 * i), fin = sumarDias(inicio, 6);

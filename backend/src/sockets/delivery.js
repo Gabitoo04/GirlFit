@@ -25,7 +25,7 @@ const recargar = (socket) => new Promise((ok) => {
 async function puedeVerPanel(s) {
   if (!s || !s.userId) return false;
   if (s.userPerfil === 'Admin') return true;
-  try { return (await obtenerRutasPerfil(s.userPerfil)).includes('delivery'); } catch (e) { return false; }
+  try { return (await obtenerRutasPerfil(s.userPerfil)).has('delivery'); } catch (e) { return false; }
 }
 
 function iniciarSocketDelivery(io, sessionMiddleware) {

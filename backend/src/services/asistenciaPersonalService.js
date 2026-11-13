@@ -122,9 +122,27 @@ function validarHoras(fecha, entrada, salida) {
   return null;
 }
 
+// Hoy no se anota una hora que todavía no llega, y un turno no se cruza con otro del mismo trabajador
+// (ni queda un segundo turno abierto): si no, las horas trabajadas se cuentan dos veces
+async function revisarTurno(usuarioId, fecha, entrada, salida, excluirId = 0) {
+  if (fecha === fechaLocal()) {
+    const ahora = new Date().toTimeString().slice(0, 5);
+    if (entrada > ahora || (salida && salida > ahora)) throw new AppError('Esa hora todavía no llega: no se puede registrar.');
+  }
+  const desde = `${fecha} ${entrada}:00`;
+  const hasta = salida ? `${fecha} ${salida}:00` : null;
+  const [[cruce]] = await pool.query(
+    `SELECT DATE_FORMAT(entrada, '%H:%i') AS de, DATE_FORMAT(salida, '%H:%i') AS a FROM asistencias_personal
+      WHERE usuario_id = ? AND tipo = 'Turno' AND eliminado_en IS NULL AND id <> ? AND DATE(entrada) = ?
+        AND (salida IS NULL OR salida > ?) AND (? IS NULL OR entrada < ?) LIMIT 1`,
+    [usuarioId, excluirId, fecha, desde, hasta, hasta]);
+  if (cruce) throw new AppError(cruce.a ? `Se cruza con su turno de ${cruce.de} a ${cruce.a}.` : `Ya tiene un turno abierto desde las ${cruce.de}.`);
+}
+
 async function crear({ usuario_id, fecha, entrada, salida }) {
   const u = await trabajador(Number(usuario_id) || 0);
   const s = validarHoras(fecha, entrada, salida);
+  await revisarTurno(u.id, fecha, entrada, s);
   // 'Agregado': lo puso el administrador (distinto de 'Manual', que es la trabajadora desde Mi perfil)
   const [r] = await pool.query("INSERT INTO asistencias_personal (usuario_id, entrada, salida, metodo) VALUES (?, ?, ?, 'Agregado')",
     [u.id, `${fecha} ${entrada}:00`, s ? `${fecha} ${s}:00` : null]);
@@ -134,9 +152,10 @@ async function crear({ usuario_id, fecha, entrada, salida }) {
 
 async function corregir(id, { entrada, salida }) {
   const [[a]] = await pool.query(
-    `SELECT a.id, u.nombre, DATE_FORMAT(a.entrada, '%Y-%m-%d') AS fecha FROM asistencias_personal a JOIN usuarios u ON u.id = a.usuario_id WHERE a.id = ? AND a.eliminado_en IS NULL AND a.tipo = 'Turno'`, [id]);
+    `SELECT a.id, a.usuario_id, u.nombre, DATE_FORMAT(a.entrada, '%Y-%m-%d') AS fecha FROM asistencias_personal a JOIN usuarios u ON u.id = a.usuario_id WHERE a.id = ? AND a.eliminado_en IS NULL AND a.tipo = 'Turno'`, [id]);
   if (!a) throw new AppError('Registro no encontrado', 404);
   const s = validarHoras(a.fecha, entrada, salida);
+  await revisarTurno(a.usuario_id, a.fecha, entrada, s, a.id);
   await pool.query("UPDATE asistencias_personal SET entrada = ?, salida = ?, metodo = IF(metodo = 'Agregado' OR metodo LIKE '%(corregido)', metodo, CONCAT(metodo, ' (corregido)')) WHERE id = ?",
     [`${a.fecha} ${entrada}:00`, s ? `${a.fecha} ${s}:00` : null, id]);
   avisar();
@@ -193,4 +212,8 @@ async function enTurno() {
   return rows.map(r => ({ ...r, tiene_foto: !!r.tiene_foto, en_turno: !!r.desde }));
 }
 
-module.exports = { marcar, miTurno, iniciarTurno, terminarTurno, entrenar, situacion, clientaEnTurno, crear, corregir, eliminar, listar, enTurno, MIN_NUEVO_TURNO };
+// Un candado por trabajador: un doble clic o dos huellas a la vez no abren dos turnos ni dos entrenamientos
+const { conCandado } = require('../utils/candado');
+const porTrabajador = (fn) => (usuarioId, ...a) => conCandado('personal:' + (Number(usuarioId) || 0), () => fn(usuarioId, ...a));
+module.exports = { marcar: porTrabajador(marcar), miTurno, iniciarTurno: porTrabajador(iniciarTurno), terminarTurno, entrenar: porTrabajador(entrenar),
+  situacion, clientaEnTurno, crear, corregir, eliminar, listar, enTurno, MIN_NUEVO_TURNO };

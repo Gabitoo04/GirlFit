@@ -17,8 +17,11 @@ router.post("/:id/congelar", MembresiaController.congelar.bind(MembresiaControll
 
 router.get("/", MembresiaController.getAll.bind(MembresiaController));
 router.get("/:id", MembresiaController.getById.bind(MembresiaController));
-router.post("/", MembresiaController.create.bind(MembresiaController));
-router.put("/:id", MembresiaController.update.bind(MembresiaController));
-router.delete("/:id", MembresiaController.delete.bind(MembresiaController));
+// Crear, editar o cancelar a mano es del módulo Membresías; con solo "Pagos" se renueva o se cambia (cobrando)
+const { requireOpcion } = require('../../middlewares/authMiddleware');
+const soloMembresias = requireOpcion('membresias');
+router.post("/", soloMembresias, MembresiaController.create.bind(MembresiaController));
+router.put("/:id", soloMembresias, MembresiaController.update.bind(MembresiaController));
+router.delete("/:id", soloMembresias, MembresiaController.delete.bind(MembresiaController));
 
 module.exports = router;

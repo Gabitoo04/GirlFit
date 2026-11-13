@@ -14,6 +14,12 @@ class VentaService {
   // envio: delivery de la web (deliveryService.validarEnvio + costo); con contraentrega el pago queda Pendiente
   async procesarVenta(cliente_id, carrito, metodo_pago, comprobante, usuarioId = null, { canal = 'Presencial', entrega = 'Inmediata', partes = null, envio = null, operacion = null } = {}) {
     this.validarCarrito(cliente_id, carrito);
+    if (carrito.length > 50) throw new AppError('El carrito tiene demasiados productos (máximo 50 líneas).');
+    // A una clienta dada de baja o inactiva no se le vende (ni con su descuento de socia)
+    const idClienta = Number(cliente_id);
+    if (!Number.isInteger(idClienta) || idClienta < 1) throw new AppError('Cliente no identificado. Debes seleccionar un cliente.');
+    const [[cl]] = await require('../config/db').pool.query('SELECT estado FROM clientes WHERE id = ?', [idClienta]);
+    if (!cl || cl.estado !== 'Activo') throw new AppError('La clienta no existe o no está activa.');
     if (!METODOS_PAGO.includes(metodo_pago) && metodo_pago !== 'Mixto') throw new AppError('Método de pago inválido.');
     if (metodo_pago === 'Mixto' && canal !== 'Presencial') throw new AppError('El pago en partes es solo para cobros en recepción.');
 

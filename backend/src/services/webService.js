@@ -326,15 +326,17 @@ async function comprar(data) {
     if (pedidosEnCurso.has(clave)) throw new AppError('Tu pedido ya se está registrando, espera un momento.', 409);
     pedidosEnCurso.add(clave);
     try {
-      await limiteContraentrega(validar.dni(data.documento), correoVerificado, envio.celular);
-      envio.clave = clave;
-      // Sin pasarela: el pedido se registra con el pago Pendiente; recepción lo cobra al entregarlo
-      let reg;
-      try { reg = await REGISTRAR.pedido(compra, 'Efectivo'); } catch (e) {
-        const ya = await pedidoConClave(clave); // otro servidor o proceso lo registró primero
-        if (ya) return ya;
-        throw e;
-      }
+      // Contar y registrar van juntos bajo un candado: varios pedidos enviados a la vez no pasan todos el tope
+      const reg = await require('../utils/candado').conCandado('contraentrega', async () => {
+        await limiteContraentrega(validar.dni(data.documento), correoVerificado, envio.celular);
+        envio.clave = clave;
+        // Sin pasarela: el pedido se registra con el pago Pendiente; recepción lo cobra al entregarlo
+        try { return await REGISTRAR.pedido(compra, 'Efectivo'); } catch (e) {
+          if (await pedidoConClave(clave)) return null; // otro servidor o proceso lo registró primero
+          throw e;
+        }
+      });
+      if (!reg) return await pedidoConClave(clave);
       CONFIRMAR.pedido(reg.pago.id, compra);
       return { ...(await resumenPago(reg.pago.id)), contraentrega: true, envio: envio.costo };
     } finally { pedidosEnCurso.delete(clave); }

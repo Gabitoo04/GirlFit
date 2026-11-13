@@ -52,7 +52,7 @@ class PagoService {
   }
 
   // Devuelve { antes, pago } para que el controlador registre qué cambió
-  async update(id, data) {
+  async update(id, data, usuarioId = null) {
     const pago = await Pago.findByPk(id);
     if (!pago) return null;
     const antes = pago.toJSON();
@@ -91,6 +91,11 @@ class PagoService {
       const numeros = require('../utils/operacion');
       datos.operacion = numeros.limpiar(metodoFinal, data.operacion !== undefined ? data.operacion : pago.operacion);
       if (datos.operacion && datos.operacion !== pago.operacion) await numeros.noRepetidas([{ metodo: metodoFinal, operacion: datos.operacion }]);
+    }
+    // Se cobra hoy: entra a la caja de hoy (no a la del día en que se anotó como pendiente) y queda quién cobró
+    if (datos.estado === 'Pagado' && pago.estado !== 'Pagado') {
+      datos.fecha_pago = new Date();
+      if (usuarioId) datos.registrado_por = usuarioId;
     }
     await pago.update(datos);
     return { antes, pago };

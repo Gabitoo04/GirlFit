@@ -84,9 +84,12 @@ async function enviar(ventaId, repartidor, usuarioId) {
   const v = await venta(ventaId);
   if (v.tipo_entrega !== 'Delivery') throw new AppError('Ese pedido es para recoger en el gimnasio.');
   if (v.entrega !== 'Por enviar') throw new AppError(v.entrega === 'En camino' ? 'Ese pedido ya está en camino.' : 'Ese pedido ya se entregó.', 409);
-  await pool.query(
-    "UPDATE ventas SET entrega = 'En camino', repartidor = ?, enviado_en = NOW(), enviado_por = ? WHERE id = ? AND entrega = 'Por enviar'",
+  // Solo si el pago no se anuló mientras tanto (la clienta pudo cancelarlo desde Mi cuenta en ese momento)
+  const [r] = await pool.query(
+    `UPDATE ventas v JOIN pagos p ON p.id = v.pago_id SET v.entrega = 'En camino', v.repartidor = ?, v.enviado_en = NOW(), v.enviado_por = ?
+      WHERE v.id = ? AND v.entrega = 'Por enviar' AND p.estado <> 'Cancelado'`,
     [quien, usuarioId, v.id]);
+  if (!r.affectedRows) throw new AppError('Ese pedido cambió mientras tanto (se canceló o ya salió). Actualiza la lista.', 409);
   avisar();
   return { id: v.id, entrega: 'En camino', repartidor: quien };
 }
@@ -109,10 +112,16 @@ async function entregar(ventaId, usuarioId, { metodo_pago, operacion } = {}) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
+    // Se vuelve a leer con bloqueo: si mientras tanto anularon el pago o ya lo entregaron, no se toca nada
+    const [[ahora]] = await conn.query(
+      'SELECT v.entrega, p.estado AS estado_pago FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ? FOR UPDATE', [v.id]);
+    if (!ahora || ahora.estado_pago === 'Cancelado') throw new AppError('Ese pedido se anuló.', 409);
+    if (ahora.entrega !== 'En camino') throw new AppError('Ese pedido ya se entregó.', 409);
     if (cobra) {
-      await conn.query(
+      const [p] = await conn.query(
         "UPDATE pagos SET estado = 'Pagado', metodo_pago = ?, operacion = ?, canal = 'Presencial', fecha_pago = NOW(), registrado_por = ? WHERE id = ? AND estado = 'Pendiente'",
         [metodo_pago, op, usuarioId, v.pago_id]);
+      if (!p.affectedRows) throw new AppError('El pago de ese pedido cambió mientras tanto. Actualiza la lista.', 409);
     }
     await conn.query("UPDATE ventas SET entrega = 'Entregado', entregado_en = NOW(), entregado_por = ? WHERE id = ?", [usuarioId, v.id]);
     await conn.commit();

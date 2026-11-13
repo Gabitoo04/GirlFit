@@ -339,7 +339,10 @@ async function recoger(r, ventaId) {
   if (v.entrega === 'En camino') return { id: v.id, entrega: 'En camino' };
   if (v.entrega !== 'Por enviar') throw new AppError('Ese pedido ya se entregó.', 409);
   if (!v.listo_en) throw new AppError('Ese pedido todavía no está listo: espera a que el gimnasio lo marque como listo.', 409);
-  await pool.query("UPDATE ventas SET entrega = 'En camino', enviado_en = NOW() WHERE id = ? AND entrega = 'Por enviar'", [v.id]);
+  const [u] = await pool.query(
+    `UPDATE ventas v JOIN pagos p ON p.id = v.pago_id SET v.entrega = 'En camino', v.enviado_en = NOW()
+      WHERE v.id = ? AND v.entrega = 'Por enviar' AND p.estado <> 'Cancelado'`, [v.id]);
+  if (!u.affectedRows) throw new AppError('Ese pedido se canceló: no lo lleves.', 409);
   avisar();
   return { id: v.id, entrega: 'En camino' };
 }
@@ -357,7 +360,8 @@ async function guardarUbicacion(repartidorId, lat, lng) {
   const la = Number(lat), ln = Number(lng);
   if (!isFinite(la) || !isFinite(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180) return null;
   await pool.query('UPDATE repartidores SET ubicacion_lat = ?, ubicacion_lng = ?, ubicacion_en = NOW() WHERE id = ?', [la.toFixed(6), ln.toFixed(6), repartidorId]);
-  const [pedidos] = await pool.query("SELECT id FROM ventas WHERE repartidor_id = ? AND entrega = 'En camino'", [repartidorId]);
+  const [pedidos] = await pool.query(
+    "SELECT v.id FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.repartidor_id = ? AND v.entrega = 'En camino' AND p.estado <> 'Cancelado'", [repartidorId]);
   return { lat: +la.toFixed(6), lng: +ln.toFixed(6), pedidos: pedidos.map(p => p.id) };
 }
 
@@ -366,7 +370,8 @@ async function seguimiento(ventaId, clienteIds) {
   const [[v]] = await pool.query(
     `SELECT v.id, v.cliente_id, v.entrega, v.destino_lat, v.destino_lng, r.id AS repartidor_id, r.nombres, r.vehiculo, r.placa, r.foto IS NOT NULL AS tiene_foto,
             r.foto_version, r.ubicacion_lat, r.ubicacion_lng, UNIX_TIMESTAMP(r.ubicacion_en) AS ubicacion_ts
-       FROM ventas v LEFT JOIN repartidores r ON r.id = v.repartidor_id WHERE v.id = ? AND v.tipo_entrega = 'Delivery'`, [Number(ventaId) || 0]);
+       FROM ventas v JOIN pagos p ON p.id = v.pago_id LEFT JOIN repartidores r ON r.id = v.repartidor_id
+      WHERE v.id = ? AND v.tipo_entrega = 'Delivery' AND p.estado <> 'Cancelado'`, [Number(ventaId) || 0]);
   if (!v || !clienteIds.includes(v.cliente_id)) return null;
   const enCamino = v.entrega === 'En camino';
   return {
