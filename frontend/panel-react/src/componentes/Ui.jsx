@@ -4,6 +4,7 @@
 //   <Buscador>       mismo buscador en todos (lupa y texto que dice por qué busca)
 //   <FiltrosRapidos> chips en un toque con su contador (como las pestañas de Reportes)
 //   <Estado>         etiqueta con color fijo: ok = verde, aviso = ámbar, error = rojo, neutro = gris
+//   <FilasCargando> / <TarjetasCargando>  esqueletos de carga (prototipo de Claude Design) en vez de "Cargando..."
 import Dropdown from 'react-bootstrap/Dropdown';
 
 // acciones: [{ texto, icono, onClick, clase }] (botones visibles) · menu: [{ texto, icono, onClick, peligro, oculto }]
@@ -57,6 +58,38 @@ export function EstadoVacio({ icono = 'fa-inbox', texto, detalle, accion }) {
     </div>
   );
 }
+// Esqueletos de carga: aparecen tras 200 ms (si la respuesta es rápida no parpadean). Llevan "Cargando…" oculto
+// para lectores de pantalla (y las pruebas que esperan a que termine de cargar).
+const ANCHOS = ['72%', '48%', '60%', '38%', '66%', '52%'];
+export function FilasCargando({ columnas = 5, filas = 5 }) {
+  return Array.from({ length: filas }, (_, i) => (
+    <tr key={i} className="gf-esqueleto-aparece" aria-busy="true">
+      <td colSpan={columnas} className="py-3">
+        {i === 0 ? <span className="visually-hidden">Cargando…</span> : null}
+        <span className="d-flex align-items-center gap-3">
+          <span className="gf-hueso" style={{ width: 34, height: 34, borderRadius: 17, flex: 'none' }}></span>
+          <span className="d-flex flex-column gap-2 flex-grow-1"><span className="gf-hueso" style={{ width: ANCHOS[i % 6], height: 12 }}></span><span className="gf-hueso" style={{ width: '28%', height: 10 }}></span></span>
+          <span className="gf-hueso" style={{ width: 70, height: 22, borderRadius: 11 }}></span>
+        </span>
+      </td>
+    </tr>
+  ));
+}
+export function TarjetasCargando({ cantidad = 4 }) {
+  return (
+    <div className="gf-esqueleto-tarjetas gf-esqueleto-aparece w-100" aria-busy="true">
+      <span className="visually-hidden">Cargando…</span>
+      {Array.from({ length: cantidad }, (_, i) => (
+        <div key={i} className="gf-esqueleto-tarjeta">
+          <span className="gf-hueso" style={{ aspectRatio: '4 / 3', borderRadius: 14 }}></span>
+          <span className="gf-hueso" style={{ width: '75%', height: 13 }}></span>
+          <span className="gf-hueso" style={{ width: '45%', height: 12 }}></span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function FilaVacia({ columnas, ...props }) {
   return <tr><td colSpan={columnas} className="p-0 border-0"><EstadoVacio {...props} /></td></tr>;
 }

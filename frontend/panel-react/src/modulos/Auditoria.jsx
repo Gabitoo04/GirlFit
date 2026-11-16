@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
-import { Buscador, Estado, FilaVacia, FiltrosRapidos, NombrePersona } from '../componentes/Ui.jsx';
+import { Buscador, Estado, FilaVacia, FiltrosRapidos, NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
 import { api, soles } from '../nucleo/api';
 import { Swal, escaparHTML } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -337,7 +337,7 @@ export default function Auditoria({ sesion, ir }) {
                 </thead>
                 <tbody id="tabla-actividad">
                   {falloAct ? <tr><td colSpan={6} className="text-center text-danger py-4">{falloAct}</td></tr>
-                    : act === null ? <tr><td colSpan={6} className="text-center py-4">Cargando...</td></tr>
+                    : act === null ? <FilasCargando columnas={6} />
                       : act.filas.length === 0 ? <FilaVacia columnas={6} icono="fa-search" texto="No hay actividad con esos filtros" detalle="Prueba con otro rango de fechas o quita algún filtro." />
                         : act.filas.map((a, i) => (
                           <tr key={a.id ?? i}>
@@ -415,7 +415,7 @@ export default function Auditoria({ sesion, ir }) {
                 <tbody id="tabla-pagos-auditoria">
                   {falloPag ? <tr><td colSpan={10} className="text-center text-danger py-4">{falloPag}</td></tr>
                     : !pagosAbierto ? <tr><td colSpan={10} className="text-center py-4">Abre esta pestaña para cargar los pagos</td></tr>
-                      : pag === null ? <tr><td colSpan={10} className="text-center py-4">Cargando...</td></tr>
+                      : pag === null ? <FilasCargando columnas={10} />
                         : pag.filas.length === 0 ? <FilaVacia columnas={10} icono="fa-search-dollar" texto="No hay pagos con esos filtros" detalle="Prueba con otro rango de fechas o quita algún filtro." />
                           : pagPagos.filas.map(p => (
                             <tr key={p.id} className={p.estado === 'Anulado' ? 'fila-anulada' : ''}>
@@ -454,7 +454,7 @@ export default function Auditoria({ sesion, ir }) {
                 </thead>
                 <tbody id="tabla-transacciones">
                   {falloTx ? <tr><td colSpan={8} className="text-center text-danger py-3">{falloTx}</td></tr>
-                    : tx === null ? <tr><td colSpan={8} className="text-center py-3">Cargando...</td></tr>
+                    : tx === null ? <FilasCargando columnas={8} />
                       : !tx.length ? <FilaVacia columnas={8} icono="fa-globe" texto="Sin cobros en línea en ese rango" />
                         : pagTx.filas.map((t, i) => (
                           <tr key={t.id ?? i}>

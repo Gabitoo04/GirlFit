@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo } from '../componentes/Campos.jsx';
-import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, NombrePersona, nombrePropio } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, NombrePersona, nombrePropio, FilasCargando } from '../componentes/Ui.jsx';
 import { CamposNombre } from '../componentes/Varios.jsx';
 import { ControlesPagina, usePaginado } from '../componentes/Paginado.jsx';
 import { api } from '../nucleo/api';
@@ -527,7 +527,7 @@ export default function Clientes({ sesion, ir, ruta }) {
           </thead>
           <tbody id="tabla-clientes">
             {lista.error && !lista.datos ? <tr><td colSpan={7} className="text-center text-danger">Error cargando los datos</td></tr>
-              : lista.cargando ? <tr><td colSpan={7} className="text-center">Cargando clientes...</td></tr>
+              : lista.cargando ? <FilasCargando columnas={7} />
                 : !lista.filas.length ? (
                   <FilaVacia columnas={7} icono="fa-users" texto="No se encontraron clientas"
                     detalle={lista.q.trim() ? 'Prueba con otro nombre, DNI o celular.' : 'Cuando inscribas a una clienta aparecerá aquí.'}

@@ -6,7 +6,7 @@
 // Mismas rutas y mensajes que el módulo antiguo (frontend/panel/js/historial_ventas.js).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
-import { AccionesFila, Buscador, Estado, EstadoVacio, FiltrosRapidos, NombrePersona } from '../componentes/Ui.jsx';
+import { AccionesFila, Buscador, Estado, EstadoVacio, FiltrosRapidos, NombrePersona, TarjetasCargando } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -191,7 +191,7 @@ export default function HistorialVentas({ sesion, ir }) {
         <div className="mb-3"><FiltrosRapidos opciones={PERIODOS} valor={periodoActivo} alCambiar={periodo} /></div>
 
         <div id="contenedor-ventas">
-          {ventas === null ? <div className="text-center py-5">Cargando historial...</div>
+          {ventas === null ? <TarjetasCargando cantidad={3} />
             : filtrados.length === 0 ? (
               <EstadoVacio icono="fa-file-invoice-dollar" texto="No hay transacciones registradas."
                 detalle={filtrando ? 'Prueba con otras fechas o con otra búsqueda.' : 'Aquí aparecerán los pagos cuando se registren.'}

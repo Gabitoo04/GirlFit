@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
-import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, FiltrosRapidos, NombrePersona } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, FiltrosRapidos, NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
 import { ControlesPagina, usePaginado } from '../componentes/Paginado.jsx';
 import { api, fecha as fechaCorta } from '../nucleo/api';
 import { Swal, confirmar, escaparHTML, toast } from '../nucleo/avisos';
@@ -359,7 +359,7 @@ export default function Membresias({ sesion, ir }) {
             </thead>
             <tbody id="tabla-membresias">
               {lista.error && !lista.datos ? <tr><td colSpan={columnas} className="text-center text-danger">{lista.error}</td></tr>
-                : lista.cargando ? <tr><td colSpan={columnas} className="text-center">Cargando membresías...</td></tr>
+                : lista.cargando ? <FilasCargando columnas={columnas} />
                   : !filasVisibles.length ? (
                     <FilaVacia columnas={columnas} icono="fa-id-card"
                       texto={sinResultados ? 'No se encontraron membresías' : 'Aún no hay membresías'}

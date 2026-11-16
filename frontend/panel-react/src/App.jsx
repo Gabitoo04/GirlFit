@@ -7,6 +7,7 @@ import { alternarMenu, cerrarMenu, recienAsomado } from './nucleo/menuLateral';
 import { useTiempoReal } from './nucleo/tiempoReal';
 import Menu from './componentes/Menu.jsx';
 import Contenido from './componentes/Contenido.jsx';
+import Paleta from './componentes/Paleta.jsx';
 import './panel.css';
 
 export default function App() {
@@ -18,6 +19,16 @@ export default function App() {
 function Panel({ sesion }) {
   const { ruta, ir } = useNavegacion(sesion);
   const zona = useRef(null);
+  const [buscando, setBuscando] = useState(false); // buscador rápido (Ctrl+K)
+
+  // Ctrl+K (o Cmd+K) abre el buscador desde cualquier módulo
+  useEffect(() => {
+    const alTeclear = (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setBuscando(true); }
+    };
+    window.addEventListener('keydown', alTeclear);
+    return () => window.removeEventListener('keydown', alTeclear);
+  }, []);
 
   // Equipo revocado por el Admin (Configuración -> equipos autorizados): sale del panel al instante
   useTiempoReal(['equipos'], () => {
@@ -66,9 +77,10 @@ function Panel({ sesion }) {
 
   return (
     <>
-      <Menu sesion={sesion} actual={pantallaDe(ruta)} ir={ir} />
+      <Menu sesion={sesion} actual={pantallaDe(ruta)} ir={ir} abrirBuscador={() => setBuscando(true)} />
       <Contenido ruta={ruta} sesion={sesion} ir={ir} />
       <div className="zona-menu" ref={zona} aria-hidden="true"></div>
+      <Paleta sesion={sesion} ir={ir} abierta={buscando} cerrar={() => setBuscando(false)} />
     </>
   );
 }

@@ -26,7 +26,7 @@ function Enlace({ ruta, activo, ir, className = '', children }) {
   );
 }
 
-export default function Menu({ sesion, actual, ir }) {
+export default function Menu({ sesion, actual, ir, abrirBuscador }) {
   const grupoActual = MODULOS[actual] && MODULOS[actual].grupo;
   const [abierto, setAbierto] = useState(() => grupoActual || leerGrupo());
   const caja = useRef(null);
@@ -58,6 +58,9 @@ export default function Menu({ sesion, actual, ir }) {
       <a href="/paginaweb/pages/index.html" target="_blank" rel="noopener" className="ver-web fw-bold mb-2">
         <i className="fas fa-arrow-up-right-from-square me-2"></i> Ver Web
       </a>
+      <button type="button" className="gf-buscar-menu" onClick={abrirBuscador} title="Buscar un módulo o una acción (Ctrl+K)">
+        <i className="fas fa-search"></i><span>Buscar</span><kbd>Ctrl K</kbd>
+      </button>
 
       {GRUPOS.map(([titulo, iconoGrupo, todos]) => {
         const modulos = todos.filter(([ruta]) => puede(sesion, ruta));

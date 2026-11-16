@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
-import { AccionesFila, Estado, FilaVacia, NombrePersona } from '../componentes/Ui.jsx';
+import { AccionesFila, Estado, FilaVacia, NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
 import { api, fecha as fechaPe } from '../nucleo/api';
 import { advertencia, confirmar, toast } from '../nucleo/avisos';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
@@ -82,7 +82,7 @@ export default function Reclamaciones({ sesion, ir }) {
             <thead className="table-active"><tr><th>Hoja</th><th className="d-none d-md-table-cell">Fecha</th><th className="d-none d-md-table-cell">Tipo</th><th>Consumidora</th><th className="d-none d-lg-table-cell">Detalle</th><th>Responder hasta</th><th>Estado</th><th></th></tr></thead>
             <tbody id="tabla-reclamos">
               {falla ? <tr><td colSpan={8} className="text-center text-danger py-4">{falla}</td></tr>
-                : reclamos === null ? <tr><td colSpan={8} className="text-center py-4">Cargando...</td></tr>
+                : reclamos === null ? <FilasCargando columnas={8} />
                   : !reclamos.length ? <FilaVacia columnas={8} icono="fa-book" texto="Aún no hay hojas de reclamación" detalle="Cuando una clienta llene el libro en la página web, aparecerá aquí." />
                     : pagReclamos.filas.map(x => (
                       <tr key={x.id}>

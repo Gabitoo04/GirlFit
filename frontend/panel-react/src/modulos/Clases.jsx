@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
-import { AccionesFila, BotonesGuardar, Estado, NombrePersona } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Estado, NombrePersona, FilasCargando, TarjetasCargando } from '../componentes/Ui.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
@@ -148,7 +148,7 @@ export default function Clases({ sesion, ir }) {
       </div>
       <div className="row g-3 mb-4" id="sesiones-clases">
         {fallaSesiones ? <div className="col-12 text-danger">{fallaSesiones}</div>
-          : sesiones === null ? <div className="col-12 text-muted">Cargando...</div>
+          : sesiones === null ? <div className="col-12"><TarjetasCargando /></div>
             : !sesiones.length ? <div className="col-12 text-muted">No hay clases en estos 7 días. Crea una con "Nueva clase" o pasa a la semana siguiente.</div>
               : sesiones.map(s => {
                 const pct = Math.min(100, Math.round((s.reservadas / s.cupos) * 100));
@@ -208,7 +208,7 @@ export default function Clases({ sesion, ir }) {
             <thead className="table-active"><tr><th>Día</th><th>Horario</th><th>Clase</th><th className="d-none d-md-table-cell">Entrenadora</th><th className="d-none d-lg-table-cell">Sede</th><th className="d-none d-md-table-cell">Duración</th><th>Cupos</th><th>Estado</th><th></th></tr></thead>
             <tbody id="tabla-clases">
               {fallaClases ? <tr><td colSpan={9} className="text-center text-danger py-4">{fallaClases}</td></tr>
-                : semanales === null ? <tr><td colSpan={9} className="text-center py-4">Cargando...</td></tr>
+                : semanales === null ? <FilasCargando columnas={9} />
                   : !semanales.length ? <tr><td colSpan={9} className="p-0 border-0">
                       <div className="estado-vacio">
                         <i className="fas fa-calendar-plus"></i>

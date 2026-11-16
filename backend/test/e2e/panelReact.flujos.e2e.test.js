@@ -210,6 +210,39 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     } finally { await page.cerrar(); }
   });
 
+  it('Ctrl+K abre el buscador: "yape" encuentra los comprobantes y Enter abre Pagos; la recepcionista no ve lo que no puede abrir', async () => {
+    const page = await nav.pagina(e);
+    try {
+      await entrar(page, 'admin');
+      await page.keyboard.down('Control'); await page.keyboard.press('KeyK'); await page.keyboard.up('Control');
+      await page.waitForSelector('.gf-paleta input');
+      await page.type('.gf-paleta input', 'comprobantes de yape');
+      await page.waitForFunction(() => document.querySelector('.gf-paleta-item.activo') && /Comprobantes de Yape/.test(document.querySelector('.gf-paleta-item.activo').textContent));
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('.panel-modulo #tabla-pagos');
+      assert.equal(await page.$('.gf-paleta'), null, 'el buscador se cierra');
+      assert.equal(await page.$eval('nav.sidebar a.active', a => a.textContent.trim()), 'Pagos');
+      // El botón "Buscar" del menú también lo abre; Esc lo cierra
+      await page.click('.gf-buscar-menu');
+      await page.waitForSelector('.gf-paleta input');
+      await page.keyboard.press('Escape');
+      await nav.esperar(200);
+      assert.equal(await page.$('.gf-paleta'), null);
+      assert.deepEqual(page.erroresJS, []);
+    } finally { await page.cerrar(); }
+    const recep = await nav.pagina(e);
+    try {
+      await entrar(recep, 'recepcion');
+      await recep.waitForSelector('nav.sidebar a');
+      await nav.esperar(500);
+      await recep.keyboard.down('Control'); await recep.keyboard.press('KeyK'); await recep.keyboard.up('Control');
+      await recep.waitForSelector('.gf-paleta input');
+      await recep.type('.gf-paleta input', 'auditoria');
+      await nav.esperar(200);
+      assert.equal(await recep.$('.gf-paleta-item'), null, 'no ofrece Auditoría a quien no tiene permiso');
+    } finally { await recep.cerrar(); }
+  });
+
   it('el menú de la recepcionista solo muestra sus módulos y oculta los grupos vacíos', async () => {
     const page = await nav.pagina(e);
     try {
@@ -220,7 +253,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       assert.ok(textos.includes('Inscripción'), textos.join(', '));
       assert.ok(!textos.includes('Pagos') && !textos.includes('Auditoría') && !textos.includes('Reportes'), textos.join(', '));
       const grupos = await page.$$eval('nav.sidebar .menu-grupo', gs => gs.map(g => g.dataset.grupo));
-      assert.ok(!grupos.includes('Ventas y Caja') && !grupos.includes('Control') && !grupos.includes('Página Web'), 'no quedan grupos vacíos: ' + grupos.join(', '));
+      assert.ok(!grupos.includes('Ventas') && !grupos.includes('Clientas') && !grupos.includes('Página Web'), 'no quedan grupos vacíos: ' + grupos.join(', '));
       // Una dirección sin permiso no abre el módulo
       await page.goto(e.base + '/auditoria', { waitUntil: 'networkidle2' });
       await nav.esperar(600);

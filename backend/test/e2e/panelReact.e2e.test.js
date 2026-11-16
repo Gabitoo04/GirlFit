@@ -14,7 +14,7 @@ const PANTALLAS = ['dashboard', 'inscripcion', 'clientes', 'membresias', 'asiste
 function modulosReact() {
   const fuente = fs.readFileSync(path.join(__dirname, '../../../frontend/panel-react/src/nucleo/modulos.js'), 'utf8');
   const bloque = fuente.slice(fuente.indexOf('export const REACT'), fuente.indexOf('};', fuente.indexOf('export const REACT')));
-  return [...bloque.matchAll(/^\s*(\w+):\s*lazy/gm)].map(m => m[1]);
+  return [...bloque.matchAll(/^\s*(\w+):\s*cargable/gm)].map(m => m[1]);
 }
 const compilado = fs.existsSync(path.join(__dirname, '../../../frontend/panel-react/dist/index.html'));
 let e;

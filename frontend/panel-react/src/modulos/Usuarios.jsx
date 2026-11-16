@@ -11,7 +11,7 @@ import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, Selector } from '../componentes/Campos.jsx';
 import { CamposNombre } from '../componentes/Varios.jsx';
-import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, NombrePersona } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { confirmar, error, escaparHTML, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -263,7 +263,7 @@ export default function Usuarios({ sesion, ir }) {
                 </tr>
               </thead>
               <tbody id="tabla-usuarios">
-                {usuarios === null ? <tr><td colSpan={columnas} className="text-center">Cargando usuarios...</td></tr>
+                {usuarios === null ? <FilasCargando columnas={columnas} />
                   : !usuarios.length ? <FilaVacia columnas={columnas} icono="fa-users" texto="Aún no hay usuarios" accion={{ texto: 'Agregar el primer usuario', icono: 'fa-plus', onClick: () => abrir(null) }} />
                     : !filtrados.length ? <FilaVacia columnas={columnas} icono="fa-search" texto="Nadie coincide con tu búsqueda" detalle="Prueba con otro nombre, correo o DNI." />
                       : pagUsuarios.filas.map(item => (
@@ -351,7 +351,7 @@ export default function Usuarios({ sesion, ir }) {
               <thead className="table-active"><tr><th>Trabajador</th><th>Fecha</th><th>Entrada</th><th>Salida</th><th>Tiempo</th><th className="d-none d-md-table-cell">Cómo</th><th className="text-end">Acciones</th></tr></thead>
               <tbody id="ap-tabla">
                 {falla ? <tr><td colSpan={7} className="text-center text-danger">{falla}</td></tr>
-                  : datos === null ? <tr><td colSpan={7} className="text-center text-muted">Cargando...</td></tr>
+                  : datos === null ? <FilasCargando columnas={7} />
                     : !datos.filas.length ? <FilaVacia columnas={7} icono="fa-clock" texto="Sin registros en este período" detalle="Cuando alguien marque su turno aparecerá aquí." accion={{ texto: 'Agregar registro', icono: 'fa-plus', onClick: abrirAgregar }} />
                       : pagTurnos.filas.map(f => (
                         <tr key={f.id}>

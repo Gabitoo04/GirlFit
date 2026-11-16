@@ -8,7 +8,7 @@ import Pagina from '../componentes/Pagina.jsx';
 import { api } from '../nucleo/api';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import './Dashboard.css';
-import { NombrePersona } from '../componentes/Ui.jsx';
+import { NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
 
 // Gráfico de barras de ingresos. Se arma aquí (y no con <Grafico>) porque necesita funciones
 // en las opciones, y <Grafico> solo recibe la configuración como texto.
@@ -142,7 +142,7 @@ export default function Dashboard({ sesion, ir }) {
                 <tr><th style={{ color: '#333' }}>Nombre</th><th style={{ color: '#333' }}>Fecha</th><th style={{ color: '#333' }}>Estado</th></tr>
               </thead>
               <tbody id="tabla-nuevos-clientes">
-                {stats === null ? <tr><td colSpan={3} className="text-center text-muted">Cargando...</td></tr>
+                {stats === null ? <FilasCargando columnas={3} />
                   : stats.nuevosClientes && stats.nuevosClientes.length > 0
                     ? stats.nuevosClientes.map((c, i) => (
                       <tr key={i}>
@@ -168,7 +168,7 @@ export default function Dashboard({ sesion, ir }) {
                 <thead><tr><th>Cuándo</th><th>Quién</th><th>Qué hizo</th><th>Detalle</th></tr></thead>
                 <tbody id="tabla-bitacora">
                   {fallaActividad ? <tr><td colSpan={4} className="text-center text-danger">Error al cargar la actividad.</td></tr>
-                    : actividades === null ? <tr><td colSpan={4} className="text-center">Cargando actividades...</td></tr>
+                    : actividades === null ? <FilasCargando columnas={4} />
                       : !actividades.length ? <tr><td colSpan={4} className="text-center">Todavía no hay actividad en las últimas 24 horas.</td></tr>
                         : actividades.map((a, i) => (
                           <tr key={i}>

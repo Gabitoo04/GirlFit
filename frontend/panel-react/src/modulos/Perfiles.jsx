@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
-import { AccionesFila, BotonesGuardar, Buscador, FilaVacia } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Buscador, FilaVacia, FilasCargando } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { confirmar, escaparHTML, Swal, toast } from '../nucleo/avisos';
 import { GRUPOS, pantallaDe } from '../nucleo/modulos'; // solo para leer las secciones del menú
@@ -128,7 +128,7 @@ export default function Perfiles({ sesion, ir }) {
               <tr><th>Perfil</th><th className={OCULTA}>Descripción</th><th>Módulos a los que entra</th><th className="text-end">Acciones</th></tr>
             </thead>
             <tbody id="tabla-perfiles">
-              {perfiles === null ? <tr><td colSpan={4} className="text-center">Cargando perfiles...</td></tr>
+              {perfiles === null ? <FilasCargando columnas={4} />
                 : !perfiles.length ? <FilaVacia columnas={4} icono="fa-id-badge" texto="Aún no hay perfiles" accion={{ texto: 'Crear el primer perfil', icono: 'fa-plus', onClick: () => setEditando({ ...VACIO }) }} />
                   : !filtrados.length ? <FilaVacia columnas={4} icono="fa-search" texto="Ningún perfil coincide con tu búsqueda" />
                     : pagPerfiles.filas.map(item => {

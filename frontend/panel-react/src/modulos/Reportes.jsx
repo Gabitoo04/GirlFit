@@ -15,7 +15,7 @@ import { error, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './Reportes.css';
-import { NombrePersona } from '../componentes/Ui.jsx';
+import { NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 import { rangoFecha } from '../nucleo/fechas';
 
@@ -87,7 +87,7 @@ const BotonExcel = ({ onClick }) => <button type="button" className="btn btn-out
 function Filas({ lista, falla, columnas, vacio, children }) {
   const pagina = usePaginaLocal(lista);
   if (falla) return <tr><td colSpan={columnas} className="text-danger">{falla}</td></tr>;
-  if (!lista) return <tr><td colSpan={columnas} className="text-center text-muted">Cargando…</td></tr>;
+  if (!lista) return <FilasCargando columnas={columnas} />;
   if (!lista.length) return <tr><td colSpan={columnas} className="text-center text-muted py-3"><i className="fas fa-check-circle text-success me-1"></i>{vacio}</td></tr>;
   return (
     <>

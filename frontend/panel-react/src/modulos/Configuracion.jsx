@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo } from '../componentes/Campos.jsx';
-import { AccionesFila, Estado, FilaVacia, NombrePersona } from '../componentes/Ui.jsx';
+import { AccionesFila, Estado, FilaVacia, NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
 import { api, soles } from '../nucleo/api';
 import { confirmar, error, escaparHTML, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -212,7 +212,7 @@ export default function Configuracion({ sesion, ir }) {
                     <thead><tr><th>Equipo</th><th>Estado</th><th className="d-none d-md-table-cell">Autorizado</th><th className="d-none d-md-table-cell">Último uso</th><th className="d-none d-lg-table-cell">Generado por</th><th className="text-end">Acciones</th></tr></thead>
                     <tbody id="eq-tabla">
                       {fallaEq ? <tr><td colSpan={6} className="text-danger text-center">{fallaEq}</td></tr>
-                        : equipos === null ? <tr><td colSpan={6} className="text-muted text-center">Cargando...</td></tr>
+                        : equipos === null ? <FilasCargando columnas={6} />
                           : !equipos.equipos.length ? <FilaVacia columnas={6} icono="fa-laptop-house" texto="Aún no hay equipos autorizados" detalle="Esta laptop siempre tiene acceso. Autoriza una tablet o un celular cuando lo necesites." accion={{ texto: 'Autorizar un equipo', icono: 'fa-plus', onClick: autorizar }} />
                             : equipos.equipos.map(e => (
                               <tr key={e.id}>

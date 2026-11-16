@@ -11,7 +11,7 @@ import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { ControlesPagina, usePaginado } from '../componentes/Paginado.jsx';
-import { AccionesFila, Buscador, Estado, FilaVacia, FiltrosRapidos, NombrePersona } from '../componentes/Ui.jsx';
+import { AccionesFila, Buscador, Estado, FilaVacia, FiltrosRapidos, NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { Swal, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -296,7 +296,7 @@ export default function Pagos({ sesion, ir, ruta }) {
           </thead>
           <tbody id="tabla-pagos">
             {lista.error && !lista.datos ? <tr><td colSpan={columnas} className="text-center text-danger">{lista.error}</td></tr>
-              : lista.cargando ? <tr><td colSpan={columnas} className="text-center">Cargando pagos...</td></tr>
+              : lista.cargando ? <FilasCargando columnas={columnas} />
                 : !visibles.length ? (
                   <FilaVacia columnas={columnas} icono="fa-receipt"
                     texto={!lista.filas.length && !lista.q.trim() ? 'Aún no hay pagos registrados' : 'No se encontraron pagos'}

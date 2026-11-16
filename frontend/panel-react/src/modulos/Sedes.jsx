@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
-import { AccionesFila, BotonesGuardar, Estado, EstadoVacio } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Estado, EstadoVacio, FilasCargando } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -78,7 +78,7 @@ export default function Sedes({ sesion, ir }) {
             <thead className="table-active"><tr><th className={OCULTA}>Orden</th><th>Sede</th><th className={OCULTA}>Dirección</th><th className={OCULTA}>Horario</th><th className={OCULTA}>Teléfono</th><th className={OCULTA}>Entrenadoras</th><th>Estado</th><th></th></tr></thead>
             <tbody id="tabla-sedes">
               {falla ? <tr><td colSpan={8} className="text-center text-danger py-4">{falla}</td></tr>
-                : sedes === null ? <tr><td colSpan={8} className="text-center py-4">Cargando...</td></tr>
+                : sedes === null ? <FilasCargando columnas={8} />
                   : pagSedes.filas.map(s => (
                     <tr key={s.id}>
                       <td className={OCULTA}>{s.orden}</td>

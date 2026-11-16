@@ -10,7 +10,7 @@ import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import Recortador from '../componentes/Recortador.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
-import { AccionesFila, BotonesGuardar, Estado, EstadoVacio } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Estado, EstadoVacio, TarjetasCargando } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -94,7 +94,7 @@ export default function Entrenadoras({ sesion, ir }) {
 
       <div className="row g-3" id="grid-entrenadoras">
         {falla ? <div className="col-12 text-center text-danger py-4">{falla}</div>
-          : lista === null ? <div className="col-12 text-center py-4">Cargando...</div>
+          : lista === null ? <div className="col-12"><TarjetasCargando /></div>
             : !lista.length ? <div className="col-12"><div className="table-container"><EstadoVacio icono="fa-user-tie" texto="Aún no hay entrenadoras" detalle="Agrégalas para que se vean en la página web." accion={{ texto: 'Agregar la primera entrenadora', icono: 'fa-plus', onClick: () => abrir(null) }} /></div></div>
               : lista.map(e => (
                 <div className="col-sm-6 col-lg-4 col-xl-3" key={e.id}>

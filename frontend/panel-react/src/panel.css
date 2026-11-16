@@ -96,3 +96,34 @@ body.panel-react { height: 100vh; height: 100dvh; overflow: hidden; }
 .rutina-dia{ border-top:1px solid #eee; padding:.55rem 0; }
 .rutina-dia-nombre{ font-weight:700; color:var(--gf-pink, #AD5577); margin-bottom:.2rem; }
 .rutina-musculo{ line-height:1.5; }
+
+/* ---------- Esqueletos de carga (prototipo de Claude Design) ----------
+   Bloques rosados con un brillo que pasa (1.4 s). Se muestran recién si la carga tarda más de 200 ms. */
+.gf-hueso { display: block; border-radius: 8px; background: linear-gradient(90deg, #F3E9EC 25%, #FBF5F7 50%, #F3E9EC 75%);
+  background-size: 200% 100%; animation: gf-brillo 1.4s ease-in-out infinite; }
+@keyframes gf-brillo { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .gf-hueso { animation: none; } }
+.gf-esqueleto-aparece { animation: gf-aparece .2s ease .2s both; }
+@keyframes gf-aparece { from { opacity: 0; } to { opacity: 1; } }
+.gf-esqueleto-modulo { padding: 28px 32px; }
+.gf-esqueleto-tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.gf-esqueleto-tarjeta { background: #fff; border: 1px solid #EEE7DF; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+
+/* ---------- Buscador Ctrl+K ---------- */
+.gf-buscar-menu { display: flex; align-items: center; gap: 8px; width: calc(100% - 24px); margin: 0 12px 10px; padding: 8px 12px;
+  border: 1px solid rgba(255,255,255,.18); border-radius: 12px; background: rgba(255,255,255,.08); color: inherit; font-size: 14px; text-align: left; }
+.gf-buscar-menu:hover, .gf-buscar-menu:focus-visible { background: rgba(255,255,255,.16); }
+.gf-buscar-menu kbd { margin-left: auto; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.18); color: inherit; }
+html.menu-iconos:not(.menu-asomado) .gf-buscar-menu span, html.menu-iconos:not(.menu-asomado) .gf-buscar-menu kbd { display: none; }
+.gf-paleta-fondo { position: fixed; inset: 0; z-index: 2000; background: rgba(20,20,20,.35); display: flex; align-items: flex-start; justify-content: center; padding: 12vh 16px 16px; }
+.gf-paleta { width: 560px; max-width: 100%; background: #fff; border-radius: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.25); overflow: hidden; animation: gf-paleta .16s ease; }
+@keyframes gf-paleta { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.gf-paleta-campo { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid #EEE7DF; }
+.gf-paleta-campo input { flex: 1; border: 0; outline: none; font-size: 16px; background: transparent; }
+.gf-paleta-lista { max-height: 52vh; overflow-y: auto; padding: 6px; margin: 0; list-style: none; }
+.gf-paleta-item { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: transparent; padding: 10px 12px; border-radius: 12px; text-align: left; color: #2E2E2E; }
+.gf-paleta-item i { width: 20px; text-align: center; color: #AD5577; }
+.gf-paleta-item.activo { background: #FDF0F5; }
+.gf-paleta-item small { color: #6B6762; margin-left: auto; font-size: 12px; }
+.gf-paleta-vacio { padding: 22px; text-align: center; color: #6B6762; }
+.gf-paleta-pie { display: flex; gap: 14px; padding: 8px 16px; border-top: 1px solid #EEE7DF; font-size: 12px; color: #6B6762; }

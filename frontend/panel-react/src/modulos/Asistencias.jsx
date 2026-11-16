@@ -7,7 +7,7 @@
 //   - Tiempo real: si cambian asistencias o el aforo, la tabla se actualiza sola.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
-import { Estado, FilaVacia, NombrePersona } from '../componentes/Ui.jsx';
+import { Estado, FilaVacia, NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
 import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
 import { api, fecha as fechaCorta } from '../nucleo/api';
 import { Swal } from '../nucleo/avisos';
@@ -231,7 +231,7 @@ export default function Asistencias({ sesion, ir }) {
             </thead>
             <tbody id="tabla-asistencias">
               {falla ? <tr><td colSpan={5} className="text-center text-danger">Error: {falla}</td></tr>
-                : asistencias === null ? <tr><td colSpan={5} className="text-center">Cargando asistencias...</td></tr>
+                : asistencias === null ? <FilasCargando columnas={5} />
                   : !asistencias.length ? <FilaVacia columnas={5} icono="fa-user-clock" texto="Todavía no ha entrado nadie hoy" detalle="Cuando marques una asistencia, aparecerá aquí." />
                     : pagHoy.filas.map(a => {
                       const metodo = METODOS[a.metodo];

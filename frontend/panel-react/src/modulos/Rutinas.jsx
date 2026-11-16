@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
-import { AccionesFila, BotonesGuardar, Buscador, Estado, EstadoVacio, NombrePersona } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Buscador, Estado, EstadoVacio, NombrePersona, TarjetasCargando } from '../componentes/Ui.jsx';
 import { Campo, Selector } from '../componentes/Campos.jsx';
 import { api, fecha } from '../nucleo/api';
 import { Swal, toast } from '../nucleo/avisos';
@@ -395,7 +395,7 @@ export default function Rutinas({ sesion, ir }) {
       <h5 className="fw-bold mb-3"><i className="fas fa-dumbbell me-2" style={{ color: 'var(--gf-pink)' }}></i> Mis Rutinas</h5>
       <div className="row" id="grid-rutinas">
         {falla ? <div className="col-12 text-center text-danger py-5"><p>{falla}</p></div>
-          : rutinas === null ? <div className="col-12 text-center text-muted py-5"><i className="fas fa-spinner fa-spin fa-2x mb-3"></i><p>Cargando rutinas...</p></div>
+          : rutinas === null ? <div className="col-12"><TarjetasCargando /></div>
             : !rutinas.length ? <div className="col-12"><EstadoVacio icono="fa-dumbbell" texto="No hay rutinas creadas aún." detalle="Crea una desde cero o parte de una plantilla lista para usar." accion={{ texto: 'Nueva Rutina', icono: 'fa-plus', onClick: nueva }} /></div>
               : !lista.length ? <div className="col-12"><EstadoVacio icono="fa-search" texto="No se encontró ninguna rutina con esa búsqueda." detalle="Prueba con otro nombre o con un músculo, por ejemplo Pierna." accion={{ texto: 'Ver todas', icono: 'fa-times', onClick: () => setQ('') }} /></div>
               : lista.map(({ r, t }) => (

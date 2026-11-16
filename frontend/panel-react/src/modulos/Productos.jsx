@@ -11,7 +11,7 @@ import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { api, fecha } from '../nucleo/api';
-import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, FiltrosRapidos } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, FiltrosRapidos, FilasCargando } from '../componentes/Ui.jsx';
 import { advertencia, confirmar, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { reducirFoto } from '../nucleo/util';
@@ -293,7 +293,7 @@ export default function Productos({ sesion, ir }) {
             </thead>
             <tbody id="tabla-productos">
               {falla ? <tr><td colSpan={8} className="text-danger text-center">Error al cargar: {falla}</td></tr>
-                : productos === null ? <tr><td colSpan={8} className="text-center">Cargando productos...</td></tr>
+                : productos === null ? <FilasCargando columnas={8} />
                   : !productos.length ? <FilaVacia columnas={8} icono="fa-box-open" texto="Aún no hay productos" detalle="Agrega el primero para empezar a venderlo." accion={{ texto: 'Nuevo producto', icono: 'fa-plus', onClick: abrirNuevo }} />
                     : !filas.length ? <FilaVacia columnas={8} icono="fa-search" texto="No se encontró ningún producto" detalle="Prueba con otro nombre o quita el filtro." />
                     : pagProductos.filas.map(p => {

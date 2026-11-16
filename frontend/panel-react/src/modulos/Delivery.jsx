@@ -13,7 +13,7 @@ import Modal from 'react-bootstrap/Modal';
 import { io } from 'socket.io-client';
 import Pagina from '../componentes/Pagina.jsx';
 import { CampoNumero, Selector, Campo } from '../componentes/Campos.jsx';
-import { AccionesFila, BotonesGuardar, Estado, FilaVacia, FiltrosRapidos, NombrePersona } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Estado, FilaVacia, FiltrosRapidos, NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
 import Mapa from '../componentes/Mapa.jsx';
 import { api, soles } from '../nucleo/api';
 import { confirmar, escaparHTML, pedirMotivo, Swal, toast } from '../nucleo/avisos';
@@ -220,7 +220,7 @@ export default function Delivery({ sesion, ir }) {
               <thead className="table-active"><tr><th>Pedido</th><th>Entrega</th><th>Pago</th><th>Estado</th><th>Repartidor</th><th className="text-end">Acciones</th></tr></thead>
               <tbody id="dl-pedidos">
                 {falla ? <tr><td colSpan={6} className="text-center text-danger">{falla}</td></tr>
-                  : pedidos === null ? <tr><td colSpan={6} className="text-center text-muted">Cargando…</td></tr>
+                  : pedidos === null ? <FilasCargando columnas={6} />
                     : !visibles.length ? <FilaVacia columnas={6} icono="fa-truck" texto={filtro === 'pendientes' ? 'No hay pedidos de delivery por entregar' : 'Nada en este filtro'} detalle="Cuando una clienta pida delivery en la tienda web, aparecerá aquí." />
                       : visibles.map(p => (
                         <tr key={p.id} data-pedido={p.id}>
@@ -274,7 +274,7 @@ export default function Delivery({ sesion, ir }) {
             <table className="table table-hover align-middle mb-0">
               <thead className="table-active"><tr><th>Repartidor</th><th>Vehículo</th><th className="d-none d-md-table-cell">Distritos</th><th>Pedidos</th><th>Estado</th><th className="text-end">Acciones</th></tr></thead>
               <tbody id="dl-repartidores">
-                {repartidores === null ? <tr><td colSpan={6} className="text-center text-muted">Cargando…</td></tr>
+                {repartidores === null ? <FilasCargando columnas={6} />
                   : !repartidores.length ? <FilaVacia columnas={6} icono="fa-motorcycle" texto="Aún no hay repartidores" detalle="Acepta una postulación para crear el primero." accion={{ texto: 'Ver postulaciones', icono: 'fa-user-plus', onClick: () => setPestana('postulaciones') }} />
                     : repartidores.map(r => (
                       <tr key={r.id}>
