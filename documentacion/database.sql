@@ -449,6 +449,29 @@ INSERT INTO `carrusel_inicio` (`titulo`, `texto`, `boton_texto`, `boton_destino`
   ('Tu única competencia eres tú','Un espacio pensado 100% para mujeres. Empieza hoy.','Ver membresías','membresias',1);
 
 --
+-- Table structure for table `fotos_progreso`
+--
+
+DROP TABLE IF EXISTS `fotos_progreso`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `fotos_progreso` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `cliente_id` int(11) NOT NULL,
+  `archivo` varchar(80) NOT NULL,
+  `bytes` int(11) NOT NULL DEFAULT 0,
+  `ancho` int(11) DEFAULT NULL,
+  `alto` int(11) DEFAULT NULL,
+  `estado` enum('Activa','Eliminada') NOT NULL DEFAULT 'Activa',
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_fotos_progreso_archivo` (`archivo`),
+  KEY `idx_fotos_progreso_cliente` (`cliente_id`,`estado`),
+  CONSTRAINT `fk_fotos_progreso_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `libro_reclamaciones`
 --
 

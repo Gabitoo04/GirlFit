@@ -15,6 +15,7 @@ import Ingreso from './src/pantallas/Ingreso';
 import Principal from './src/pantallas/Principal';
 import { Esqueleto, EsqueletoPantalla, PantallaSinConexion, ProveedorAvisos, useEsqueleto } from './src/componentes';
 import { programarMembresia } from './src/notificaciones';
+import { ProveedorSubidas } from './src/subidas';
 import { colores } from './src/tema';
 
 export default function App() {
@@ -90,6 +91,7 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <ProveedorAvisos>
+        <ProveedorSubidas>
         <View style={estilos.app}>
           {!fuentesListas && !errorFuentes ? null : (
             <>
@@ -111,6 +113,7 @@ export default function App() {
             </>
           )}
         </View>
+        </ProveedorSubidas>
       </ProveedorAvisos>
     </SafeAreaProvider>
   );

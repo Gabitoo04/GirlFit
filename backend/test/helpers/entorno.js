@@ -29,6 +29,7 @@ const temporalWeb = require('fs').mkdtempSync(path.join(require('os').tmpdir(), 
 process.env.CONFIG_WEB_FILE = path.join(temporalWeb, 'config_web.json');
 process.env.VIDEOS_INICIO_DIR = path.join(temporalWeb, 'videos');
 process.env.LOGOS_IMG_DIR = path.join(temporalWeb, 'img'); // los logos de prueba no reemplazan los reales
+process.env.FOTOS_PROGRESO_DIR = path.join(temporalWeb, 'fotos-progreso'); // fotos de progreso de prueba
 
 async function iniciar() {
   const app = require('../../src/app');

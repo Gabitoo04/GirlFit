@@ -23,3 +23,6 @@ backend/tools/carga/resultados/
 # Prototipos de Claude Design (solo local)
 documentacion/prototipo/
 documentacion/Prototipo/
+
+# Fotos de progreso de las socias (privadas, nunca a git)
+backend/datos-privados/

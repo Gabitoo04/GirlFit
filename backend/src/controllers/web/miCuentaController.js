@@ -141,6 +141,31 @@ module.exports = {
     if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
     res.json(await require('../../services/rutinasPropiasService').eliminar(id, req.params.id));
   }),
+  // Fotos de progreso: privadas, solo de la socia (la entrenadora no las ve). La foto llega como imagen sin envolver.
+  fotosProgreso: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.set('Cache-Control', 'no-store');
+    res.json(await require('../../services/fotosProgresoService').listar(id));
+  }),
+  subirFotoProgreso: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/fotosProgresoService').subir(id, req.body));
+  }),
+  verFotoProgreso: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    const ruta = await require('../../services/fotosProgresoService').archivo(id, req.params.id);
+    if (!ruta) return res.status(404).json({ error: 'No encontramos esa foto.' });
+    res.set({ 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+    res.type('image/jpeg').sendFile(ruta);
+  }),
+  eliminarFotoProgreso: manejar(async (req, res) => {
+    const id = permitida(req, (req.body || {}).cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/fotosProgresoService').eliminar(id, req.params.id));
+  }),
   // Tienda dentro de la app: la socia compra con su sesión (sin volver a escribir su DNI ni el código del correo)
   tiendaCotizar: manejar(async (req, res) => {
     const b = req.body || {};

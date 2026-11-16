@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import NetInfo from '@react-native-community/netinfo';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AvisoSinConexion, Text } from '../componentes';
+import { segundosRestantes, useSubidas } from '../subidas';
 import Inicio from './Inicio';
 import Rutina from './Rutina';
 import Clases from './Clases';
@@ -39,6 +40,7 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
   const [bolsa, setBolsa] = useState(0);          // productos en el carrito de la Tienda (contador de la cabecera)
   const [abrirBolsa, setAbrirBolsa] = useState(0); // al cambiar, la Tienda abre el carrito
   const bordes = useSafeAreaInsets();             // espacio de la barra de estado y de los botones del celular
+  const subidas = useSubidas();
 
   // Tiempo real, igual que la web: el servidor avisa por el canal "/web" qué áreas cambiaron (solo nombres,
   // nunca datos) y la app vuelve a pedir lo suyo con su token. "cuentas" = membresía, rutina, pagos, asistencias;
@@ -153,6 +155,20 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
         })}
       </View>
 
+      {/* Fotos subiéndose: píldora sobre la barra mientras está en otra pestaña; al tocarla vuelve a Progreso */}
+      {subidas.estado !== 'nada' && pestana !== 'progreso' ? (
+        <Pressable onPress={() => setPestana('progreso')} style={[estilos.pildora, { bottom: separacion + ALTO_BARRA + 12 }]} accessibilityRole="button">
+          <Ionicons name={subidas.estado === 'pausa' ? 'cloud-offline-outline' : 'cloud-upload-outline'} size={20} color={colores.amarillo} />
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={estilos.textoPildora}>{subidas.estado === 'pausa' ? 'En pausa' : 'Subiendo'} {Math.min(subidas.total, (subidas.terminadas || 0) + 1)} de {subidas.total}</Text>
+              {subidas.estado === 'subiendo' && segundosRestantes(subidas.faltanBytes, subidas.bytesPorSeg) ? <Text style={estilos.segPildora}>~{segundosRestantes(subidas.faltanBytes, subidas.bytesPorSeg)} s</Text> : null}
+            </View>
+            <View style={estilos.barraPildora}><View style={[estilos.barraPildoraLlena, { width: `${Math.round((((subidas.terminadas || 0) + subidas.progresoArchivo) / Math.max(1, subidas.total)) * 100)}%` }]} /></View>
+          </View>
+        </Pressable>
+      ) : null}
+
       <View style={[estilos.barra, { bottom: separacion }]} accessibilityRole="tablist">
         {PESTANAS.map(p => {
           const activa = pestana === p.id;
@@ -200,5 +216,10 @@ const estilos = StyleSheet.create({
   fondoIcono: { paddingHorizontal: 14, paddingVertical: 3, borderRadius: 14 },
   fondoActivo: { backgroundColor: colores.fondo },
   textoPestana: { fontSize: 11, color: colores.gris, marginTop: 2, fontWeight: '600' },
-  activo: { color: colores.rosa, fontWeight: '800' }
+  activo: { color: colores.rosa, fontWeight: '800' },
+  pildora: { position: 'absolute', left: 30, right: 30, zIndex: 6, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colores.texto, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10, elevation: 12 },
+  textoPildora: { color: '#fff', fontWeight: '800', fontSize: 13.5 },
+  segPildora: { color: colores.crema, fontWeight: '700', fontSize: 12.5 },
+  barraPildora: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.2)', overflow: 'hidden', marginTop: 6 },
+  barraPildoraLlena: { height: 4, borderRadius: 2, backgroundColor: colores.rosaLogo }
 });

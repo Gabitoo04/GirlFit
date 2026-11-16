@@ -1,11 +1,12 @@
 // Mi progreso: "¿Ya entrenaste hoy?" con la duración, cifras del mes y la racha, y el gráfico de las últimas 8 semanas
-// (la semana actual en amarillo)
+// (la semana actual en amarillo) y las fotos de progreso (privadas, ver FotosProgreso.js)
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { miCuenta } from '../api';
 import { Boton, Cargando, MensajeError, Tarjeta, Text, useAviso } from '../componentes';
 import { colores } from '../tema';
+import FotosProgreso from './FotosProgreso';
 
 const DURACIONES = [30, 45, 60, 90];
 const semanaCorta = (f) => { const [, m, d] = f.split('-').map(Number); return `${d}/${m}`; };
@@ -81,6 +82,7 @@ export default function Progreso({ clienteId, recargarAviso }) {
               })}
             </View>
           </Tarjeta>
+          <FotosProgreso clienteId={clienteId} recargarAviso={recargarAviso} />
           <MensajeError texto={error} />
         </View>
       ) : null}

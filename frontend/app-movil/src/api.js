@@ -86,6 +86,9 @@ export const miCuenta = {
   crearRutina: (clienteId, cuerpo) => api('/api/publico/mi-cuenta/rutinas-propias', { ...cuerpo, cliente_id: clienteId }),
   guardarRutina: (clienteId, id, cuerpo) => api(`/api/publico/mi-cuenta/rutinas-propias/${id}`, { ...cuerpo, cliente_id: clienteId }),
   eliminarRutina: (clienteId, id) => api(`/api/publico/mi-cuenta/rutinas-propias/${id}/eliminar`, { cliente_id: clienteId }),
+  // Fotos de progreso (privadas: solo las ve ella). Subir va por subidas.js, con progreso.
+  fotosProgreso: (clienteId) => api(`/api/publico/mi-cuenta/fotos-progreso?cliente=${clienteId}`),
+  eliminarFoto: (clienteId, id) => api(`/api/publico/mi-cuenta/fotos-progreso/${id}/eliminar`, { cliente_id: clienteId }),
   // Tienda dentro de la app: catálogo, costo del envío, precio con su descuento de socia y el pedido
   productos: () => api('/api/publico/productos'),
   delivery: () => api('/api/publico/delivery'),

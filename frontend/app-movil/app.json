@@ -43,7 +43,15 @@
       ],
       "expo-web-browser",
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "GIRL FIT usa las fotos que elijas para tus fotos de progreso y tus comprobantes de pago.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "scheme": "girlfit",
     "extra": {

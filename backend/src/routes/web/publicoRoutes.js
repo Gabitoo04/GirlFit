@@ -89,6 +89,14 @@ router.post('/mi-cuenta/rutinas-propias', miCuenta.crearRutinaPropia);
 router.post('/mi-cuenta/rutinas-propias/:id', miCuenta.guardarRutinaPropia);
 router.post('/mi-cuenta/rutinas-propias/:id/eliminar', miCuenta.eliminarRutinaPropia);
 
+// Fotos de progreso (privadas, solo de la socia): listar, subir (imagen sin envolver, hasta 12 MB), ver y eliminar
+const limiteFotos = limitarSolicitudes({ max: Number(process.env.WEB_LIMITE_FOTOS) || 120, ventanaMs: 10 * 60 * 1000, mensaje: 'Subiste muchas fotos seguidas. Espera unos minutos.' });
+const imagenCruda = express.raw({ type: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/octet-stream'], limit: '12mb' });
+router.get('/mi-cuenta/fotos-progreso', miCuenta.fotosProgreso);
+router.post('/mi-cuenta/fotos-progreso', limiteFotos, imagenCruda, miCuenta.subirFotoProgreso);
+router.get('/mi-cuenta/fotos-progreso/:id/archivo', miCuenta.verFotoProgreso);
+router.post('/mi-cuenta/fotos-progreso/:id/eliminar', miCuenta.eliminarFotoProgreso);
+
 // Tienda de la app (con la sesión de Mi cuenta): precio con su descuento de socia y el pedido (tarjeta, Yape o al recibir)
 router.post('/mi-cuenta/tienda/cotizar', miCuenta.tiendaCotizar);
 router.post('/mi-cuenta/tienda/pedido', limitePagos, miCuenta.tiendaPedido);
