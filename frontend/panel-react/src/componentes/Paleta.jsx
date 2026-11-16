@@ -50,6 +50,13 @@ export default function Paleta({ sesion, ir, abierta, cerrar }) {
     setTimeout(() => campo.current && campo.current.focus(), 0);
   }, [abierta]);
   useEffect(() => { setSel(0); }, [consulta]);
+  // Esc cierra aunque el cursor todavía no haya llegado al campo de texto
+  useEffect(() => {
+    if (!abierta) return undefined;
+    const alTeclear = (e) => { if (e.key === 'Escape') { e.preventDefault(); cerrar(); } };
+    window.addEventListener('keydown', alTeclear);
+    return () => window.removeEventListener('keydown', alTeclear);
+  }, [abierta, cerrar]);
   useEffect(() => {
     const el = lista.current && lista.current.querySelector('.gf-paleta-item.activo');
     if (el) el.scrollIntoView({ block: 'nearest' });
@@ -58,8 +65,7 @@ export default function Paleta({ sesion, ir, abierta, cerrar }) {
   if (!abierta) return null;
   const abrir = (o) => { cerrar(); ir('/' + o.ruta); };
   const teclas = (e) => {
-    if (e.key === 'Escape') { e.preventDefault(); cerrar(); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); setSel(s => Math.min(resultados.length - 1, s + 1)); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setSel(s => Math.min(resultados.length - 1, s + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel(s => Math.max(0, s - 1)); }
     else if (e.key === 'Enter' && resultados[sel]) { e.preventDefault(); abrir(resultados[sel]); }
   };
@@ -69,7 +75,7 @@ export default function Paleta({ sesion, ir, abierta, cerrar }) {
       <div className="gf-paleta" role="dialog" aria-modal="true" aria-label="Buscar en el panel">
         <div className="gf-paleta-campo">
           <i className="fas fa-search text-muted"></i>
-          <input ref={campo} value={consulta} onChange={(e) => setConsulta(e.target.value)} onKeyDown={teclas}
+          <input ref={campo} autoFocus value={consulta} onChange={(e) => setConsulta(e.target.value)} onKeyDown={teclas}
             placeholder="¿Qué buscas? Ej.: comprobantes de Yape, caja, rutinas" aria-label="Buscar módulo o acción"
             role="combobox" aria-expanded="true" aria-controls="gf-paleta-lista" aria-activedescendant={resultados[sel] ? `gf-op-${sel}` : undefined} />
           <button type="button" className="btn btn-sm btn-light" onClick={cerrar} aria-label="Cerrar">Esc</button>
