@@ -1,11 +1,12 @@
-// Inicio: membresía con días restantes y sus beneficios, asistencias e historial de pagos con
+// Inicio: membresía con días restantes y la barra del periodo, la próxima clase, asistencias e historial de pagos con
 // váucher (los datos llegan del resumen de Mi cuenta; las páginas siguientes de pagos se piden al tocar "Ver más")
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { API_URL } from '../config';
 import { miCuenta } from '../api';
-import { Boton, Etiqueta, MensajeError, Tarjeta, fecha, soles } from '../componentes';
+import { Aparecer, Boton, Esqueleto, Etiqueta, MensajeError, Tarjeta, fecha, soles, Text } from '../componentes';
 import { colores } from '../tema';
 
 // Renovar: abre la página de Membresías de la web (Mercado Pago ya funciona ahí) en una pestaña del navegador
@@ -15,6 +16,9 @@ const navegador = (url) => WebBrowser.openBrowserAsync(url, { toolbarColor: colo
 const renovar = () => navegador(API_URL + '/paginaweb/pages/membresias.html').catch(() => {});
 
 const TIPO_SITUACION = { Vigente: 'ok', 'Por vencer': 'aviso', Congelada: 'neutro', Vencida: 'error' };
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const diasEntre = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
+const fechaCorta = (f) => { const [, m, d] = String(f).slice(0, 10).split('-').map(Number); return `${d} ${MESES[m - 1]}`; };
 
 // Asistencias: se elige el periodo (esta semana, este mes, el mes pasado o todas); se ven 5 y "Ver más" trae 10 más
 const PERIODOS = [['semana', 'Esta semana'], ['mes', 'Este mes'], ['mes_pasado', 'Mes pasado'], ['todo', 'Todas']];
@@ -51,16 +55,32 @@ function Asistencias({ datos }) {
           </Pressable>
         ))}
       </View>
-      {lista === null && !error ? <Text style={estilos.gris}>Cargando…</Text> : null}
+      {lista === null && !error ? [0, 1, 2].map(i => (
+        <View key={i} style={[estilos.fila, { borderBottomWidth: 0 }]}>
+          <Esqueleto ancho={38} alto={38} redondo={19} />
+          <View style={{ flex: 1, gap: 6 }}><Esqueleto ancho="50%" alto={12} /><Esqueleto ancho="30%" alto={10} /></View>
+        </View>
+      )) : null}
       {lista && lista.length ? (
         <View>
-          <Text style={[estilos.gris, { marginBottom: 4 }]}>{info.ingresos} ingreso{info.ingresos === 1 ? '' : 's'} · {nombre}</Text>
-          {lista.map((a, i) => (
-            <View key={i} style={estilos.fila}>
-              <Text style={estilos.texto}>{fecha(a.fecha)} · {a.fecha.slice(11)}{a.salida ? ` – ${a.salida}` : ''}</Text>
-              <Etiqueta texto={a.estado === 'Ingreso Exitoso' ? 'Ingreso' : 'Denegado'} tipo={a.estado === 'Ingreso Exitoso' ? 'ok' : 'error'} />
-            </View>
-          ))}
+          <Text style={[estilos.gris, { marginBottom: 2 }]}>{info.ingresos} ingreso{info.ingresos === 1 ? '' : 's'} · {nombre}</Text>
+          {lista.map((a, i) => {
+            const [, m, d] = a.fecha.slice(0, 10).split('-').map(Number);
+            const ok = a.estado === 'Ingreso Exitoso';
+            return (
+              <View key={i} style={[estilos.fila, i === lista.length - 1 && { borderBottomWidth: 0 }]}>
+                <View style={estilos.circuloFecha}>
+                  <Text style={estilos.diaFecha}>{d}</Text>
+                  <Text style={estilos.mesFecha}>{MESES[m - 1]}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={estilos.texto}>{a.fecha.slice(11)}{a.salida ? ` – ${a.salida}` : ''}</Text>
+                  <Text style={estilos.grisChico}>{ok ? (a.salida ? 'Entrada y salida' : 'Entrada') : 'No pudo ingresar'}</Text>
+                </View>
+                <Etiqueta texto={ok ? 'Ingreso' : 'Denegado'} tipo={ok ? 'ok' : 'error'} />
+              </View>
+            );
+          })}
         </View>
       ) : null}
       {lista && !lista.length ? <Text style={estilos.gris}>{VACIO[periodo]}</Text> : null}
@@ -70,7 +90,35 @@ function Asistencias({ datos }) {
   );
 }
 
-export default function Inicio({ datos }) {
+// Tarjeta oscura con su próxima clase reservada (o la siguiente que hay); al tocarla va a Clases
+function ProximaClase({ clienteId, recargarAviso, irA }) {
+  const [clase, setClase] = useState(undefined); // undefined = cargando, null = no hay
+  useEffect(() => {
+    let vigente = true;
+    miCuenta.clases(clienteId).then((lista) => {
+      if (!vigente) return;
+      const futuras = (lista || []).filter(c => !c.en_curso);
+      const mia = futuras.find(c => c.mi_reserva && c.mi_reserva.estado === 'Reservada');
+      setClase(mia ? { ...mia, reservada: true } : futuras[0] || null);
+    }).catch(() => { if (vigente) setClase(null); });
+    return () => { vigente = false; };
+  }, [clienteId, recargarAviso]);
+  if (!clase) return null;
+  return (
+    <Aparecer>
+      <Pressable onPress={() => irA('clases')} style={({ pressed }) => [estilos.proxima, pressed && { opacity: 0.85 }]} accessibilityRole="button">
+        <View style={estilos.rayo}><Ionicons name="flash" size={20} color={colores.texto} /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={estilos.proximaTitulo}>{clase.reservada ? 'Tu próxima clase' : 'Reserva tu próxima clase'}</Text>
+          <Text style={estilos.proximaTexto} numberOfLines={1}>{clase.nombre} · {clase.dia} {clase.hora}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color="#fff" />
+      </Pressable>
+    </Aparecer>
+  );
+}
+
+export default function Inicio({ datos, recargarAviso, irA }) {
   const m = datos.membresia;
   const [verBeneficios, setVerBeneficios] = useState(false);
 
@@ -105,28 +153,41 @@ export default function Inicio({ datos }) {
     setDescargando(null);
   }
 
+  // Barra del periodo: días transcurridos / días totales de la membresía
+  const total = m ? Math.max(1, diasEntre(m.desde, m.vence)) : 1;
+  const avance = m ? Math.min(1, Math.max(0, (total - m.dias_restantes) / total)) : 0;
+  // El pago pendiente va primero
+  const ordenados = [...pagos].sort((a, b) => Number(b.estado === 'Pendiente') - Number(a.estado === 'Pendiente'));
+
   return (
     <View>
-      <Tarjeta titulo="Membresía">
+      <Tarjeta>
         {m ? (
           <View>
-            <Etiqueta texto={m.situacion} tipo={TIPO_SITUACION[m.situacion]} />
+            <View style={estilos.filaMembresia}>
+              <Etiqueta texto={m.situacion} tipo={TIPO_SITUACION[m.situacion]} />
+              <Text style={estilos.rango}>{fechaCorta(m.desde)} – {fechaCorta(m.vence)}</Text>
+            </View>
             <Text style={estilos.plan}>{m.plan}</Text>
-            <Text style={estilos.gris}>Del {fecha(m.desde)} al {fecha(m.vence)}</Text>
             {m.situacion !== 'Vencida' ? (
               <View style={estilos.dias}>
                 <Text style={estilos.numero}>{m.dias_restantes}</Text>
-                <Text style={estilos.gris}>días restantes</Text>
+                <Text style={estilos.textoDias}>{m.dias_restantes === 1 ? 'día restante' : 'días restantes'}</Text>
               </View>
             ) : <Text style={[estilos.gris, { marginTop: 10 }]}>Tu membresía venció. Renuévala aquí abajo o en recepción.</Text>}
-            {m.congelamiento ? <Text style={estilos.gris}>Congelada del {fecha(m.congelamiento.desde)} al {fecha(m.congelamiento.hasta)}</Text> : null}
+            <View style={estilos.periodo}><View style={[estilos.periodoLleno, { width: `${Math.round(avance * 100)}%` }]} /></View>
+            {m.congelamiento ? <Text style={[estilos.gris, { marginTop: 8 }]}>Congelada del {fecha(m.congelamiento.desde)} al {fecha(m.congelamiento.hasta)}</Text> : null}
             {m.beneficios && m.beneficios.length ? (
               <View style={estilos.beneficios}>
-                <Pressable onPress={() => setVerBeneficios(v => !v)} hitSlop={8}>
-                  <Text style={estilos.enlace}>{verBeneficios ? '▾' : '▸'} Tus beneficios ({m.beneficios.length})</Text>
+                <Pressable onPress={() => setVerBeneficios(v => !v)} hitSlop={8} style={estilos.enlaceFila}>
+                  <Ionicons name={verBeneficios ? 'chevron-down' : 'chevron-forward'} size={16} color={colores.rosa} />
+                  <Text style={estilos.enlace}>Tus beneficios ({m.beneficios.length})</Text>
                 </Pressable>
                 {verBeneficios ? m.beneficios.map((b, i) => (
-                  <Text key={i} style={estilos.beneficio}>✓  {b}</Text>
+                  <View key={i} style={estilos.beneficio}>
+                    <Ionicons name="checkmark-circle" size={16} color={colores.rosaLogo} />
+                    <Text style={estilos.textoBeneficio}>{b}</Text>
+                  </View>
                 )) : null}
               </View>
             ) : null}
@@ -135,28 +196,34 @@ export default function Inicio({ datos }) {
         {m ? <Boton texto="Renovar membresía" secundario={m.situacion === 'Vigente'} onPress={renovar} /> : null}
       </Tarjeta>
 
+      <ProximaClase clienteId={datos.id} recargarAviso={recargarAviso} irA={irA} />
+
       <Asistencias datos={datos} />
 
-      <Tarjeta titulo="Historial de pagos">
-        {pagos.length ? pagos.map((p) => (
-          <View key={p.id} style={estilos.fila}>
-            <View style={{ flex: 1, paddingRight: 8 }}>
-              <Text style={estilos.texto}>{p.concepto}</Text>
-              <Text style={estilos.gris}>
-                {fecha(p.fecha)} · {p.metodo_pago}{p.estado === 'Cancelado' ? ' · Anulado' : ''}{p.estado === 'Pendiente' ? ' · En revisión' : ''}
-              </Text>
+      <Tarjeta titulo="Pagos">
+        {ordenados.length ? ordenados.map((p, i) => {
+          const pendiente = p.estado === 'Pendiente';
+          return (
+            <View key={p.id} style={[estilos.fila, pendiente && estilos.pagoPendiente, i === ordenados.length - 1 && { borderBottomWidth: 0 }]}>
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={estilos.texto}>{p.concepto}</Text>
+                <Text style={[estilos.grisChico, pendiente && { color: colores.ambar, fontWeight: '700' }]}>
+                  {fecha(p.fecha)} · {p.metodo_pago}{p.estado === 'Cancelado' ? ' · Anulado' : ''}{pendiente ? ' · En revisión' : ''}
+                </Text>
+              </View>
+              <View style={estilos.pagoFin}>
+                <Text style={[estilos.monto, p.estado === 'Cancelado' && { textDecorationLine: 'line-through', color: colores.gris }]}>{soles(p.monto)}</Text>
+                {p.voucher ? (
+                  <Pressable onPress={() => voucher(p)} disabled={descargando !== null} hitSlop={6}
+                    style={({ pressed }) => [estilos.voucher, (pressed || descargando === p.id) && { opacity: 0.6 }]}>
+                    <Ionicons name="download-outline" size={14} color={colores.rosa} />
+                    <Text style={estilos.voucherTexto}>{descargando === p.id ? 'Abriendo…' : 'Váucher'}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
-            <View style={estilos.pagoFin}>
-              <Text style={[estilos.monto, p.estado === 'Cancelado' && { textDecorationLine: 'line-through', color: colores.gris }]}>{soles(p.monto)}</Text>
-              {p.voucher ? (
-                <Pressable onPress={() => voucher(p)} disabled={descargando !== null} hitSlop={6}
-                  style={({ pressed }) => [estilos.voucher, (pressed || descargando === p.id) && { opacity: 0.6 }]}>
-                  <Text style={estilos.voucherTexto}>{descargando === p.id ? 'Abriendo…' : '⬇ Váucher'}</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          </View>
-        )) : <Text style={estilos.gris}>No hay pagos registrados.</Text>}
+          );
+        }) : <Text style={estilos.gris}>No hay pagos registrados.</Text>}
         <MensajeError texto={error} />
         {hayMas ? <Boton texto="Ver más pagos" secundario cargando={cargando} onPress={verMas} /> : null}
       </Tarjeta>
@@ -165,21 +232,37 @@ export default function Inicio({ datos }) {
 }
 
 const estilos = StyleSheet.create({
-  plan: { fontSize: 22, fontWeight: '800', color: colores.texto, marginTop: 10 },
+  filaMembresia: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  rango: { fontSize: 12, color: colores.gris },
+  plan: { fontSize: 20, fontWeight: '800', color: colores.texto, marginTop: 10 },
   gris: { color: colores.gris, fontSize: 14 },
-  dias: { marginTop: 12 },
-  numero: { fontSize: 46, fontWeight: '900', color: colores.rosaOscuro, lineHeight: 50 },
-  beneficios: { marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: colores.borde },
-  enlace: { color: colores.rosa, fontWeight: '700', fontSize: 15 },
-  beneficio: { fontSize: 14, color: colores.texto, marginTop: 6 },
-  fila: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: colores.borde },
-  texto: { fontSize: 15, color: colores.texto },
-  monto: { fontSize: 15, fontWeight: '700', color: colores.texto },
+  grisChico: { color: colores.gris, fontSize: 12.5 },
+  dias: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 6 },
+  numero: { fontSize: 52, fontWeight: '900', color: colores.rosaOscuro, lineHeight: 60 },
+  textoDias: { fontSize: 14, color: colores.gris, fontWeight: '600' },
+  periodo: { height: 8, borderRadius: 4, backgroundColor: colores.rosaSuave, overflow: 'hidden', marginTop: 10 },
+  periodoLleno: { height: 8, borderRadius: 4, backgroundColor: colores.rosaLogo },
+  beneficios: { marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: colores.separador },
+  enlaceFila: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  enlace: { color: colores.rosa, fontWeight: '800', fontSize: 14.5 },
+  beneficio: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  textoBeneficio: { fontSize: 14, color: colores.texto, flex: 1 },
+  proxima: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colores.texto, borderRadius: 22, padding: 16, marginBottom: 12 },
+  rayo: { width: 40, height: 40, borderRadius: 20, backgroundColor: colores.amarillo, alignItems: 'center', justifyContent: 'center' },
+  proximaTitulo: { fontSize: 12, color: colores.crema, fontWeight: '600' },
+  proximaTexto: { fontSize: 15, fontWeight: '800', color: '#fff' },
+  fila: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colores.separador },
+  circuloFecha: { width: 38, height: 38, borderRadius: 19, backgroundColor: colores.fondo, alignItems: 'center', justifyContent: 'center' },
+  diaFecha: { fontSize: 13, fontWeight: '900', color: colores.rosaOscuro, lineHeight: 15 },
+  mesFecha: { fontSize: 9, fontWeight: '700', color: colores.rosaOscuro, textTransform: 'uppercase', lineHeight: 11 },
+  texto: { fontSize: 14.5, color: colores.texto, fontWeight: '700' },
+  monto: { fontSize: 14.5, fontWeight: '800', color: colores.texto },
   pagoFin: { alignItems: 'flex-end' },
-  voucher: { marginTop: 5, borderWidth: 1, borderColor: colores.rosa, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 3 },
-  voucherTexto: { color: colores.rosa, fontWeight: '700', fontSize: 13 },
-  filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
-  filtro: { borderWidth: 1, borderColor: colores.borde, backgroundColor: '#fff', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 },
-  filtroActivo: { backgroundColor: colores.rosaOscuro, borderColor: colores.rosaOscuro },
+  pagoPendiente: { backgroundColor: colores.ambarSuave, borderRadius: 14, paddingHorizontal: 12, borderBottomWidth: 0, marginBottom: 6 },
+  voucher: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  voucherTexto: { color: colores.rosa, fontWeight: '800', fontSize: 13 },
+  filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
+  filtro: { backgroundColor: colores.fondo, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
+  filtroActivo: { backgroundColor: colores.rosaOscuro },
   filtroTexto: { color: colores.rosaOscuro, fontWeight: '700', fontSize: 13 }
 });

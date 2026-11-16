@@ -3,23 +3,29 @@
 //   - Primera vez u olvidó su contraseña: código al correo registrado + contraseña nueva
 // "useState" guarda datos que, al cambiar, vuelven a dibujar la pantalla (lo que escribe la clienta, el paso, etc.)
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { miCuenta, guardarToken } from '../api';
-import { Boton, MensajeError, Tarjeta } from '../componentes';
+import { Boton, MensajeError, Text, TextInput } from '../componentes';
 import { colores } from '../tema';
-import { API_URL, VERSION } from '../config';
+import { VERSION } from '../config';
 
 // Los campos llevan color de texto fijo: con el celular en modo oscuro, Android pintaba lo escrito en blanco
 // sobre el fondo blanco y no se veía nada (ni los puntos de la contraseña ni el texto de ejemplo).
 const GRIS_EJEMPLO = '#9AA0A6';
+
+// Campo de texto: borde rosado del logo mientras está en foco
+function Campo({ style, ...props }) {
+  const [foco, setFoco] = useState(false);
+  return <TextInput {...props} placeholderTextColor={GRIS_EJEMPLO} onFocus={() => setFoco(true)} onBlur={() => setFoco(false)} style={[estilos.campo, foco && { borderColor: colores.rosaLogo }, style]} />;
+}
 
 // Campo de contraseña con botón Mostrar/Ocultar.
 function CampoClave({ value, onChangeText, placeholder, nueva }) {
   const [ver, setVer] = useState(false);
   return (
     <View style={estilos.campoClave}>
-      <TextInput style={[estilos.campo, estilos.campoClaveTexto]} placeholderTextColor={GRIS_EJEMPLO} value={value}
+      <Campo style={estilos.campoClaveTexto} value={value}
         onChangeText={onChangeText} secureTextEntry={!ver} autoCapitalize="none" autoCorrect={false}
         textContentType={nueva ? 'newPassword' : 'password'} placeholder={placeholder} />
       <Pressable onPress={() => setVer(v => !v)} style={estilos.botonVer} hitSlop={8}
@@ -73,7 +79,7 @@ export default function Ingreso({ alIngresar }) {
   const campoUsuario = (
     <>
       <Text style={estilos.etiqueta}>DNI o correo</Text>
-      <TextInput style={estilos.campo} placeholderTextColor={GRIS_EJEMPLO} value={usuario} onChangeText={setUsuario} autoCapitalize="none" autoCorrect={false}
+      <Campo value={usuario} onChangeText={setUsuario} autoCapitalize="none" autoCorrect={false}
         keyboardType="email-address" placeholder="12345678 o tu@correo.com" textContentType="username" />
     </>
   );
@@ -81,26 +87,27 @@ export default function Ingreso({ alIngresar }) {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={[estilos.contenedor, { paddingTop: bordes.top + 20 }]} keyboardShouldPersistTaps="handled">
-        <Image source={{ uri: API_URL + '/img/logo-web.png' }} style={estilos.logo} resizeMode="contain" />
-        <Text style={estilos.titulo}>Mi cuenta</Text>
+        <Image source={require('../../assets/logo-recortado.png')} style={estilos.logo} resizeMode="contain" accessibilityLabel="GIRL FIT" />
         <Text style={estilos.subtitulo}>Tu membresía, tu rutina, tus clases y tu progreso.</Text>
 
-        <Tarjeta>
+        <View>
           {paso === 'entrar' && (
             <View>
               <Text style={estilos.ayuda}>Escribe tu DNI o tu correo y tu contraseña. Si eres apoderado de una menor, usa tu DNI.</Text>
               {campoUsuario}
               <Text style={estilos.etiqueta}>Contraseña</Text>
               <CampoClave value={clave} onChangeText={setClave} placeholder="Tu contraseña" />
-              <Boton texto="Entrar" onPress={entrar} cargando={cargando} deshabilitado={!usuario || !clave} />
-              <Boton texto="¿Primera vez o la olvidaste? Crear contraseña" secundario onPress={() => ir('pedir')} />
+              <Boton texto="Entrar" textoCargando="Entrando…" onPress={entrar} cargando={cargando} deshabilitado={!usuario || !clave} style={estilos.botonAlto} />
+              <Pressable onPress={() => ir('pedir')} hitSlop={8} style={estilos.enlace}>
+                <Text style={estilos.textoEnlace}>¿Primera vez o la olvidaste? <Text style={estilos.textoEnlaceFuerte}>Crear contraseña</Text></Text>
+              </Pressable>
             </View>
           )}
           {paso === 'pedir' && (
             <View>
               <Text style={estilos.ayuda}>Para confirmar que eres tú, te enviaremos un código al correo que registraste en el gimnasio.</Text>
               {campoUsuario}
-              <Boton texto="Enviarme el código" onPress={pedirCodigo} cargando={cargando} deshabilitado={!usuario} />
+              <Boton texto="Enviarme el código" textoCargando="Enviando…" onPress={pedirCodigo} cargando={cargando} deshabilitado={!usuario} style={estilos.botonAlto} />
               <Boton texto="Ya tengo contraseña" secundario onPress={() => ir('entrar')} />
             </View>
           )}
@@ -108,18 +115,18 @@ export default function Ingreso({ alIngresar }) {
             <View>
               <Text style={estilos.ayuda}>Enviamos un código de 6 dígitos a <Text style={{ fontWeight: '700' }}>{correo}</Text>.</Text>
               <Text style={estilos.etiqueta}>Código</Text>
-              <TextInput style={[estilos.campo, estilos.campoCodigo]} placeholderTextColor={GRIS_EJEMPLO} value={codigo} onChangeText={(t) => setCodigo(t.replace(/\D/g, ''))}
+              <Campo style={estilos.campoCodigo} value={codigo} onChangeText={(t) => setCodigo(t.replace(/\D/g, ''))}
                 maxLength={6} keyboardType="number-pad" placeholder="000000" autoFocus />
               <Text style={estilos.etiqueta}>Nueva contraseña</Text>
               <CampoClave value={nueva} onChangeText={setNueva} nueva placeholder="Al menos 8 caracteres, con letras y números" />
               <Text style={estilos.etiqueta}>Repite la contraseña</Text>
               <CampoClave value={nueva2} onChangeText={setNueva2} nueva />
-              <Boton texto="Guardar y entrar" onPress={crear} cargando={cargando} deshabilitado={codigo.length !== 6 || !nueva || !nueva2} />
+              <Boton texto="Guardar y entrar" textoCargando="Guardando…" style={estilos.botonAlto} onPress={crear} cargando={cargando} deshabilitado={codigo.length !== 6 || !nueva || !nueva2} />
               <Boton texto="Volver" secundario onPress={() => ir('pedir')} />
             </View>
           )}
           <MensajeError texto={error} />
-        </Tarjeta>
+        </View>
         <Text style={estilos.pie}>Solo tú puedes ver tus datos. Entras una vez y la app te recuerda por 30 días.</Text>
         <Text style={estilos.pie}>Versión {VERSION}</Text>
       </ScrollView>
@@ -128,17 +135,20 @@ export default function Ingreso({ alIngresar }) {
 }
 
 const estilos = StyleSheet.create({
-  contenedor: { padding: 20 },
-  logo: { width: 170, height: 90, alignSelf: 'center' },
-  titulo: { fontSize: 30, fontWeight: '900', textAlign: 'center', color: colores.texto, marginTop: 10, textTransform: 'uppercase' },
-  subtitulo: { fontSize: 15, color: colores.gris, textAlign: 'center', marginBottom: 20, marginTop: 4 },
-  ayuda: { color: colores.gris, fontSize: 14, marginBottom: 14, lineHeight: 20 },
-  etiqueta: { fontWeight: '600', fontSize: 14, color: colores.texto, marginBottom: 6 },
-  campo: { color: colores.texto, borderWidth: 1, borderColor: '#E3CFD8', borderRadius: 12, padding: 12, fontSize: 16, marginBottom: 12, backgroundColor: '#fff' },
+  contenedor: { padding: 22, flexGrow: 1 },
+  logo: { width: 190, height: 108, alignSelf: 'center', marginTop: 30 },
+  subtitulo: { fontSize: 15, color: colores.gris, textAlign: 'center', marginBottom: 26, marginTop: 10 },
+  ayuda: { color: colores.gris, fontSize: 14, marginBottom: 16, lineHeight: 20 },
+  etiqueta: { fontWeight: '700', fontSize: 14, color: colores.texto, marginBottom: 6 },
+  campo: { color: colores.texto, borderWidth: 1.5, borderColor: colores.borde, borderRadius: 14, padding: 14, fontSize: 16, marginBottom: 14, backgroundColor: '#fff' },
   campoClave: { justifyContent: 'center' },
   campoClaveTexto: { paddingRight: 80 },
-  botonVer: { position: 'absolute', right: 12, top: 0, bottom: 12, justifyContent: 'center' },
-  textoVer: { color: colores.rosa, fontWeight: '700', fontSize: 14 },
+  botonVer: { position: 'absolute', right: 14, top: 0, bottom: 14, justifyContent: 'center' },
+  textoVer: { color: colores.rosa, fontWeight: '800', fontSize: 14 },
   campoCodigo: { fontSize: 26, letterSpacing: 10, textAlign: 'center' },
+  botonAlto: { minHeight: 54, marginTop: 6 },
+  enlace: { alignItems: 'center', paddingVertical: 16 },
+  textoEnlace: { color: colores.gris, fontSize: 14 },
+  textoEnlaceFuerte: { color: colores.rosa, fontWeight: '800' },
   pie: { textAlign: 'center', color: colores.gris, fontSize: 12, marginTop: 4 }
 });

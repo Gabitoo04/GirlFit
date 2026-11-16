@@ -4,11 +4,11 @@
 //   del gimnasio. Puede editarlas y eliminarlas cuando quiera.
 // En las dos, cada día se abre o se cierra al tocarlo y cada ejercicio abre su guía (fotos, pasos y músculos).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { miCuenta } from '../api';
-import { Boton, MensajeError, Tarjeta, fecha } from '../componentes';
+import { Boton, EsqueletoPantalla, MensajeError, Segmentado, Tarjeta, fecha, Text, TextInput, useAviso, useEsqueleto } from '../componentes';
 import { colores } from '../tema';
 import { API_URL } from '../config';
 
@@ -22,7 +22,8 @@ function DiasRutina({ dias, verGuia, inicial = 0 }) {
   return dias.map((d, i) => (
     <View key={i} style={estilos.bloqueDia}>
       <Pressable onPress={() => setAbierto(abierto === i ? -1 : i)} style={estilos.cabeceraDia}>
-        <Text style={estilos.dia}>{d.dia || nombreDia(d.diaSemana)}</Text>
+        <Text style={estilos.dia}>{cortoDia(d.diaSemana) || (d.dia || '').slice(0, 3)}</Text>
+        <Text style={estilos.enfoqueDia} numberOfLines={1}>{d.musculos.map(m => m.nombre).join(' · ')}</Text>
         <Ionicons name={abierto === i ? 'chevron-up' : 'chevron-down'} size={18} color={colores.rosa} />
       </Pressable>
       {abierto === i ? d.musculos.map((m, j) => (
@@ -30,7 +31,7 @@ function DiasRutina({ dias, verGuia, inicial = 0 }) {
           <Text style={estilos.musculo}>{m.nombre}</Text>
           {m.ejercicios.map((e, k) => (
             <Pressable key={k} onPress={() => verGuia(e)} style={({ pressed }) => [estilos.ejercicio, pressed && { opacity: 0.6 }]}>
-              <Ionicons name="play-circle-outline" size={18} color={colores.rosa} />
+              <Ionicons name="play-circle" size={20} color={colores.rosaLogo} />
               <Text style={estilos.textoEjercicio}>{e}</Text>
               <Text style={estilos.verGuia}>Ver guía</Text>
             </Pressable>
@@ -55,9 +56,11 @@ function DeMiEntrenadora({ r, verGuia, irAMisRutinas }) {
     <View>
       <Tarjeta titulo="Tu rutina">
         <Text style={estilos.nombre}>{r.nombre}</Text>
-        <Text style={estilos.gris}>Desde el {fecha(r.desde)}{r.dias_semana ? ` · ${r.dias_semana} días por semana` : ''}</Text>
-        {r.enfoque ? <Text style={[estilos.gris, { marginTop: 4 }]}>Enfoque: {r.enfoque}</Text> : null}
-        {r.vence && !r.vencida ? <Text style={[estilos.gris, { marginTop: 4 }]}>Vigente hasta el {fecha(r.vence)}</Text> : null}
+        <View style={estilos.detalle}>
+          <Text style={estilos.textoDetalle}>Desde el {fecha(r.desde)}{r.vence && !r.vencida ? ` · vigente hasta el ${fecha(r.vence)}` : ''}</Text>
+          {r.dias_semana ? <Text style={estilos.textoDetalle}>Días: {r.dias_semana}</Text> : null}
+          {r.enfoque ? <Text style={estilos.textoDetalle}>Enfoque: {r.enfoque}</Text> : null}
+        </View>
         {r.vencida ? (
           <Text style={estilos.vencida}>Tu rutina venció el {fecha(r.vence)}. Pídele a tu entrenadora una nueva para seguir avanzando.</Text>
         ) : null}
@@ -289,6 +292,8 @@ function MisRutinas({ clienteId, verGuia, recargarAviso }) {
   const [abierta, setAbierta] = useState(null);     // id de la rutina desplegada
   const [eligiendo, setEligiendo] = useState(false); // ventana "desde cero o plantilla"
   const [editando, setEditando] = useState(null);   // rutina en el editor ({} = nueva)
+  const esqueleto = useEsqueleto(!rutinas && !error);
+  const aviso = useAviso();
 
   const cargar = useCallback(async () => {
     try { setRutinas(await miCuenta.rutinasPropias(clienteId)); setError(''); } catch (e) { setError(e.message); }
@@ -299,22 +304,23 @@ function MisRutinas({ clienteId, verGuia, recargarAviso }) {
     Alert.alert('¿Eliminar esta rutina?', r.nombre, [
       { text: 'No', style: 'cancel' },
       { text: 'Sí, eliminar', style: 'destructive', onPress: async () => {
-        try { await miCuenta.eliminarRutina(clienteId, r.id); await cargar(); } catch (e) { Alert.alert('No se pudo eliminar', e.message); }
+        try { await miCuenta.eliminarRutina(clienteId, r.id); await cargar(); aviso('Rutina eliminada'); } catch (e) { Alert.alert('No se pudo eliminar', e.message); }
       } }
     ]);
   }
 
-  if (!rutinas && !error) return <ActivityIndicator color={colores.rosa} style={{ marginTop: 40 }} />;
+  if (!rutinas && !error) return esqueleto ? <EsqueletoPantalla tipo="rutina" /> : null;
   return (
     <View>
       <MensajeError texto={error} />
-      <Boton texto="+ Crear mi rutina" onPress={() => setEligiendo(true)} />
-      <View style={{ height: 14 }} />
       {rutinas && !rutinas.length ? (
-        <Tarjeta titulo="Mis rutinas">
-          <Text style={estilos.gris}>Arma tus propias rutinas: elige los días y los ejercicios, o parte de una plantilla del gimnasio. Si quieres una rutina hecha por una profesional, pídesela a tu entrenadora.</Text>
+        <Tarjeta style={{ alignItems: 'center', paddingVertical: 28 }}>
+          <View style={estilos.circuloVacio}><Ionicons name="barbell-outline" size={28} color={colores.rosa} /></View>
+          <Text style={estilos.tituloVacio}>Arma tu propia rutina</Text>
+          <Text style={[estilos.gris, { textAlign: 'center' }]}>Elige los días y los ejercicios, o parte de una plantilla del gimnasio. Si quieres una rutina hecha por una profesional, pídesela a tu entrenadora.</Text>
+          <Boton texto="Crear mi rutina" icono="add" onPress={() => setEligiendo(true)} style={{ alignSelf: 'stretch' }} />
         </Tarjeta>
-      ) : null}
+      ) : <Boton texto="Crear mi rutina" icono="add" onPress={() => setEligiendo(true)} style={{ marginTop: 0, marginBottom: 12 }} />}
       {(rutinas || []).map(r => (
         <Tarjeta key={r.id}>
           <Pressable onPress={() => setAbierta(abierta === r.id ? null : r.id)} style={estilos.cabeceraDia}>
@@ -339,7 +345,7 @@ function MisRutinas({ clienteId, verGuia, recargarAviso }) {
       ) : null}
       {editando ? (
         <EditorRutina inicial={editando} clienteId={clienteId} cerrar={() => setEditando(null)}
-          alGuardar={() => { setEditando(null); cargar(); }} />
+          alGuardar={() => { aviso(editando.id ? 'Rutina guardada' : 'Rutina creada'); setEditando(null); cargar(); }} />
       ) : null}
     </View>
   );
@@ -360,13 +366,7 @@ export default function Rutina({ datos, recargarAviso }) {
 
   return (
     <View>
-      <View style={estilos.partes} accessibilityRole="tablist">
-        {[['entrenadora', 'De mi entrenadora'], ['mias', 'Mis rutinas']].map(([id, texto]) => (
-          <Pressable key={id} onPress={() => setParte(id)} style={[estilos.parte, parte === id && estilos.parteActiva]} accessibilityRole="tab" accessibilityState={{ selected: parte === id }}>
-            <Text style={[estilos.textoParte, parte === id && { color: '#fff' }]}>{texto}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Segmentado opciones={[['entrenadora', 'De mi entrenadora'], ['mias', 'Mis rutinas']]} valor={parte} alCambiar={setParte} />
 
       {parte === 'entrenadora'
         ? <DeMiEntrenadora r={datos.rutina} verGuia={verGuia} irAMisRutinas={() => setParte('mias')} />
@@ -406,21 +406,22 @@ export default function Rutina({ datos, recargarAviso }) {
 }
 
 const estilos = StyleSheet.create({
-  nombre: { fontSize: 20, fontWeight: '800', color: colores.texto },
+  nombre: { fontSize: 20, fontWeight: '900', color: colores.texto },
   nombreRutina: { fontSize: 17, fontWeight: '800', color: colores.texto },
   subtitulo: { fontSize: 16, fontWeight: '800', color: colores.rosaOscuro, marginTop: 4 },
   gris: { color: colores.gris, fontSize: 14 },
   vencida: { marginTop: 10, backgroundColor: colores.ambarSuave, color: colores.ambar, padding: 10, borderRadius: 10, fontSize: 14, fontWeight: '600' },
   indicaciones: { marginTop: 10, backgroundColor: colores.rosaSuave, color: colores.rosaOscuro, padding: 10, borderRadius: 10, fontSize: 14 },
-  partes: { flexDirection: 'row', backgroundColor: '#fff', borderRadius: 26, padding: 4, marginBottom: 14, borderWidth: 1, borderColor: colores.borde },
-  parte: { flex: 1, paddingVertical: 9, borderRadius: 22, alignItems: 'center' },
-  parteActiva: { backgroundColor: colores.rosa },
-  textoParte: { fontWeight: '800', color: colores.rosaOscuro },
-  bloqueDia: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colores.borde },
+  detalle: { marginTop: 10, backgroundColor: colores.fondo, borderRadius: 14, padding: 12, gap: 2 },
+  textoDetalle: { color: colores.rosaOscuro, fontSize: 13.5, fontWeight: '600' },
+  circuloVacio: { width: 60, height: 60, borderRadius: 30, backgroundColor: colores.fondo, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  tituloVacio: { fontSize: 17, fontWeight: '900', color: colores.texto, marginBottom: 6 },
+  enfoqueDia: { flex: 1, color: colores.gris, fontSize: 13.5, fontWeight: '600' },
+  bloqueDia: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colores.separador },
   cabeceraDia: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
-  dia: { fontSize: 17, fontWeight: '800', color: colores.rosaOscuro },
+  dia: { fontSize: 16, fontWeight: '900', color: colores.rosaOscuro, width: 44 },
   musculo: { fontWeight: '700', fontSize: 15, color: colores.texto, marginBottom: 2 },
-  ejercicio: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, paddingHorizontal: 10, backgroundColor: colores.fondo, borderRadius: 10, marginTop: 6 },
+  ejercicio: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 12, backgroundColor: colores.fondo, borderRadius: 12, marginTop: 6 },
   textoEjercicio: { fontSize: 15, color: colores.texto, flex: 1 },
   verGuia: { color: colores.rosa, fontWeight: '700', fontSize: 13 },
   texto: { fontSize: 15, color: colores.texto },

@@ -4,12 +4,12 @@
 // Pago: al recibir (solo delivery) se registra directo; con tarjeta o Yape se abre el mismo formulario seguro de la
 // web (Mercado Pago) dentro de un WebView, en /app/pago.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { leerToken, miCuenta } from '../api';
-import { Boton, MensajeError, Tarjeta, soles } from '../componentes';
+import { Boton, Cargando, MensajeError, Segmentado, Tarjeta, soles, Text, TextInput, useAviso } from '../componentes';
 import { colores, radio } from '../tema';
 import { API_URL } from '../config';
 import Pedidos from './Pedidos';
@@ -80,23 +80,27 @@ function TarjetaProducto({ p, enCarrito, agregar, cambiar }) {
       <View style={estilos.fotoProducto}>
         {p.imagen ? <Image source={{ uri: p.imagen }} style={estilos.foto} resizeMode="cover" /> : <Ionicons name="bag-handle-outline" size={36} color={colores.rosa} />}
         {p.precio_normal ? <Text style={estilos.oferta}>OFERTA</Text> : null}
-      </View>
-      <View style={{ padding: 10, flex: 1 }}>
-        <Text style={estilos.categoria} numberOfLines={1}>{p.categoria || ''}{p.presentacion ? ' · ' + p.presentacion : ''}</Text>
         {p.descuento_socias > 0 ? <Text style={estilos.socias}>Socias -{p.descuento_socias}%</Text> : null}
-        <Text style={estilos.nombreProducto} numberOfLines={2}>{p.nombre}</Text>
-        <View style={{ flex: 1 }} />
-        {p.precio_normal ? <Text style={estilos.precioNormal}>{soles(p.precio_normal)}</Text> : null}
-        <Text style={estilos.precio}>{soles(p.precio)}</Text>
-        {enCarrito ? (
-          <Cantidad valor={enCarrito} maximo={p.stock} alMenos={() => cambiar(p.id, -1)} alMas={() => cambiar(p.id, 1)} />
-        ) : (
-          <Pressable onPress={() => agregar(p.id)} style={({ pressed }) => [estilos.agregar, pressed && { opacity: 0.7 }]}>
-            <Ionicons name="add" size={16} color="#fff" />
-            <Text style={estilos.textoAgregar}>Agregar</Text>
-          </Pressable>
-        )}
       </View>
+      <Text style={estilos.categoria} numberOfLines={1}>{p.categoria || ''}{p.presentacion ? ' · ' + p.presentacion : ''}</Text>
+      <Text style={estilos.nombreProducto} numberOfLines={2}>{p.nombre}</Text>
+      <View style={{ flex: 1 }} />
+      {enCarrito ? (
+        <View>
+          <Text style={estilos.precio}>{soles(p.precio)}</Text>
+          <Cantidad valor={enCarrito} maximo={p.stock} alMenos={() => cambiar(p.id, -1)} alMas={() => cambiar(p.id, 1)} />
+        </View>
+      ) : (
+        <View style={estilos.filaPrecio}>
+          <View style={{ flex: 1 }}>
+            {p.precio_normal ? <Text style={estilos.precioNormal}>{soles(p.precio_normal)}</Text> : null}
+            <Text style={estilos.precio}>{soles(p.precio)}</Text>
+          </View>
+          <Pressable onPress={() => agregar(p.id)} style={({ pressed }) => [estilos.agregar, pressed && { opacity: 0.7 }]} accessibilityLabel={`Agregar ${p.nombre}`}>
+            <Ionicons name="add" size={20} color="#fff" />
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
@@ -325,13 +329,14 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
   );
 }
 
-export default function Tienda({ clienteId, datos, recargarAviso }) {
+export default function Tienda({ clienteId, datos, recargarAviso, alCambiarBolsa, abrirBolsa }) {
   const [parte, setParte] = useState('productos');
   const [productos, setProductos] = useState(null);
   const [error, setError] = useState('');
   const [carrito, setCarrito] = useState([]); // [{ id, cantidad }]
   const [abierto, setAbierto] = useState(false);
   const [categoria, setCategoria] = useState('Todas');
+  const aviso = useAviso();
 
   const cargar = useCallback(async () => {
     try {
@@ -346,7 +351,7 @@ export default function Tienda({ clienteId, datos, recargarAviso }) {
   // El carrito es de cada cuenta: al cambiar de hija/cuenta se vacía
   useEffect(() => { setCarrito([]); }, [clienteId]);
 
-  const agregar = (id) => setCarrito(c => (c.some(i => i.id === id) ? c : [...c, { id, cantidad: 1 }]));
+  const agregar = (id) => { setCarrito(c => (c.some(i => i.id === id) ? c : [...c, { id, cantidad: 1 }])); aviso('Agregado a tu bolsa'); };
   const cambiar = (id, d) => setCarrito(c => c.map(i => {
     if (i.id !== id) return i;
     const p = (productos || []).find(x => x.id === id);
@@ -367,31 +372,32 @@ export default function Tienda({ clienteId, datos, recargarAviso }) {
   }
 
   const unidades = carrito.reduce((s, i) => s + i.cantidad, 0);
+  // Contador de la bolsa en la cabecera; tocar la bolsa abre el carrito
+  useEffect(() => { if (alCambiarBolsa) alCambiarBolsa(unidades); }, [unidades, alCambiarBolsa]);
+  const primeraVez = useRef(true);
+  useEffect(() => {
+    if (primeraVez.current) { primeraVez.current = false; return; }
+    if (unidades) setAbierto(true); else { setParte('productos'); aviso('Tu bolsa está vacía'); }
+  }, [abrirBolsa]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = carrito.reduce((s, i) => { const p = (productos || []).find(x => x.id === i.id); return s + (p ? p.precio * i.cantidad : 0); }, 0);
   const categorias = ['Todas', ...new Set((productos || []).map(p => p.categoria).filter(Boolean))];
   const visibles = (productos || []).filter(p => categoria === 'Todas' || p.categoria === categoria);
 
   return (
     <View>
-      <View style={estilos.partes} accessibilityRole="tablist">
-        {[['productos', 'Productos'], ['pedidos', 'Mis pedidos']].map(([id, texto]) => (
-          <Pressable key={id} onPress={() => setParte(id)} style={[estilos.parte, parte === id && estilos.parteActiva]} accessibilityRole="tab" accessibilityState={{ selected: parte === id }}>
-            <Text style={[estilos.textoParte, parte === id && { color: '#fff' }]}>{texto}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Segmentado opciones={[['productos', 'Productos'], ['pedidos', 'Mis pedidos']]} valor={parte} alCambiar={setParte} />
 
       {parte === 'pedidos' ? <Pedidos clienteId={clienteId} recargarAviso={recargarAviso} /> : (
         <View>
           {unidades ? (
             <Pressable onPress={() => setAbierto(true)} style={({ pressed }) => [estilos.barraCarrito, pressed && { opacity: 0.85 }]}>
-              <Ionicons name="cart" size={22} color="#fff" />
+              <Ionicons name="bag-handle" size={22} color={colores.amarillo} />
               <Text style={estilos.textoBarraCarrito}>{unidades} {unidades === 1 ? 'producto' : 'productos'} · {soles(total)}</Text>
               <Text style={estilos.verCarrito}>Ver carrito ›</Text>
             </Pressable>
           ) : null}
           <MensajeError texto={error} />
-          {!productos && !error ? <ActivityIndicator color={colores.rosa} style={{ marginTop: 40 }} /> : null}
+          <Cargando listo={!!productos || !!error} tipo="tienda">
           {productos && !productos.length ? <Tarjeta titulo="Productos"><Text style={estilos.gris}>Pronto tendremos productos disponibles.</Text></Tarjeta> : null}
           {categorias.length > 2 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
@@ -410,6 +416,7 @@ export default function Tienda({ clienteId, datos, recargarAviso }) {
           {productos && productos.some(p => p.descuento_socias > 0) ? (
             <Text style={[estilos.gris, { textAlign: 'center', marginTop: 4 }]}>Con tu membresía vigente, el precio de socia se aplica solo en el carrito.</Text>
           ) : null}
+          </Cargando>
         </View>
       )}
 
@@ -425,29 +432,25 @@ const estilos = StyleSheet.create({
   gris: { color: colores.gris, fontSize: 13 },
   texto: { color: colores.texto, fontSize: 14 },
   textoVerde: { color: colores.verde, fontSize: 14, fontWeight: '700' },
-  partes: { flexDirection: 'row', backgroundColor: '#fff', borderRadius: 26, padding: 4, marginBottom: 14, borderWidth: 1, borderColor: colores.borde },
-  parte: { flex: 1, paddingVertical: 9, borderRadius: 22, alignItems: 'center' },
-  parteActiva: { backgroundColor: colores.rosa },
-  textoParte: { fontWeight: '800', color: colores.rosaOscuro },
-  barraCarrito: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colores.rosaOscuro, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 14 },
+  barraCarrito: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colores.texto, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 12 },
   textoBarraCarrito: { color: '#fff', fontWeight: '800', flex: 1 },
   verCarrito: { color: '#fff', fontWeight: '700' },
-  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: colores.borde },
-  chipActivo: { backgroundColor: colores.rosa, borderColor: colores.rosa },
+  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 18, backgroundColor: '#fff' },
+  chipActivo: { backgroundColor: colores.texto },
   textoChip: { color: colores.rosaOscuro, fontWeight: '700', fontSize: 13 },
   grilla: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  producto: { width: '48.5%', backgroundColor: '#fff', borderRadius: radio, marginBottom: 12, borderWidth: 1, borderColor: colores.borde, overflow: 'hidden' },
-  fotoProducto: { height: 130, backgroundColor: colores.rosaSuave, alignItems: 'center', justifyContent: 'center' },
+  producto: { width: '48.5%', backgroundColor: '#fff', borderRadius: 20, marginBottom: 12, padding: 10 },
+  fotoProducto: { aspectRatio: 1, borderRadius: 14, backgroundColor: colores.rosaSuave, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 8 },
   foto: { width: '100%', height: '100%' },
-  oferta: { position: 'absolute', top: 8, left: 8, backgroundColor: colores.rojo, color: '#fff', fontSize: 11, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, overflow: 'hidden' },
+  oferta: { position: 'absolute', top: 8, left: 8, backgroundColor: colores.amarillo, color: colores.rosaProfundo, fontSize: 11, fontWeight: '900', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, overflow: 'hidden' },
   categoria: { fontSize: 11, color: colores.gris, textTransform: 'uppercase', fontWeight: '700' },
-  socias: { alignSelf: 'flex-start', marginTop: 4, fontSize: 11, fontWeight: '800', color: colores.verde, backgroundColor: colores.verdeSuave, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: 'hidden' },
-  nombreProducto: { fontSize: 14, fontWeight: '800', color: colores.texto, marginTop: 4, marginBottom: 6 },
+  socias: { position: 'absolute', bottom: 8, left: 8, fontSize: 11, fontWeight: '800', color: colores.verde, backgroundColor: colores.verdeSuave, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: 'hidden' },
+  nombreProducto: { fontSize: 14, fontWeight: '800', color: colores.texto, marginTop: 2, marginBottom: 6 },
   precioNormal: { fontSize: 12, color: colores.gris, textDecorationLine: 'line-through' },
-  precio: { fontSize: 16, fontWeight: '900', color: colores.rosaOscuro, marginBottom: 8 },
-  agregar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: colores.rosa, borderRadius: 20, paddingVertical: 8 },
-  textoAgregar: { color: '#fff', fontWeight: '800', fontSize: 13 },
-  cantidad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1.5, borderColor: colores.rosa, borderRadius: 20, paddingHorizontal: 6, paddingVertical: 4, minWidth: 104 },
+  precio: { fontSize: 15, fontWeight: '900', color: colores.rosaOscuro },
+  agregar: { width: 34, height: 34, borderRadius: 17, backgroundColor: colores.rosa, alignItems: 'center', justifyContent: 'center' },
+  filaPrecio: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
+  cantidad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1.5, borderColor: colores.rosa, borderRadius: 20, paddingHorizontal: 6, paddingVertical: 4, minWidth: 104, marginTop: 6 },
   botonCantidad: { padding: 3 },
   numeroCantidad: { fontWeight: '900', color: colores.rosaOscuro, fontSize: 15, minWidth: 24, textAlign: 'center' },
   cabeceraModal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colores.borde, backgroundColor: '#fff' },

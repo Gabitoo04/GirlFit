@@ -1,10 +1,13 @@
-// Pantalla principal después de ingresar: saludo, selector de cuenta (para apoderados con varios hijos),
-// contenido de la pestaña elegida y la barra de pestañas flotante abajo (una "píldora" separada del borde).
+// Pantalla principal después de ingresar: cabecera que cambia según la pestaña (con la inicial para salir y, en
+// Tienda, la bolsa), selector de cuenta (apoderados con varios hijos), aviso si no hay internet, el contenido de la
+// pestaña elegida y la barra de pestañas flotante abajo (una "píldora" separada del borde).
 // Deslizar hacia abajo vuelve a pedir los datos al servidor.
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import NetInfo from '@react-native-community/netinfo';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { AvisoSinConexion, Text } from '../componentes';
 import Inicio from './Inicio';
 import Rutina from './Rutina';
 import Clases from './Clases';
@@ -22,17 +25,25 @@ const PESTANAS = [
   { id: 'progreso', texto: 'Progreso', icono: 'trending-up' },
   { id: 'tienda', texto: 'Tienda', icono: 'bag-handle' }
 ];
-const ALTO_BARRA = 64; // alto de la píldora: el contenido deja ese espacio al final para que no quede tapado
+const ALTO_BARRA = 66; // alto de la píldora: el contenido deja ese espacio al final para que no quede tapado
+
+const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const hoyTexto = () => { const d = new Date(); return `${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`; };
 
 export default function Principal({ datos, cambiando, actualizar, cambiarCuenta, salir }) {
   const [pestana, setPestana] = useState('inicio');
   const [refrescando, setRefrescando] = useState(false);
-  const [aviso, setAviso] = useState(0); // al cambiar, Clases y Progreso vuelven a cargar sus datos
-  const bordes = useSafeAreaInsets();      // espacio de la barra de estado y de los botones del celular
+  const [aviso, setAviso] = useState(0); // al cambiar, las pestañas vuelven a cargar sus datos
+  const [sinRed, setSinRed] = useState(false);
+  const [bolsa, setBolsa] = useState(0);          // productos en el carrito de la Tienda (contador de la cabecera)
+  const [abrirBolsa, setAbrirBolsa] = useState(0); // al cambiar, la Tienda abre el carrito
+  const bordes = useSafeAreaInsets();             // espacio de la barra de estado y de los botones del celular
 
   // Tiempo real, igual que la web: el servidor avisa por el canal "/web" qué áreas cambiaron (solo nombres,
   // nunca datos) y la app vuelve a pedir lo suyo con su token. "cuentas" = membresía, rutina, pagos, asistencias;
-  // "clases" = clases nuevas o cupos que cambiaron; "pedidos" = un pedido de la tienda cambió de paso; "productos" = precios, ofertas o stock. Al volver a la app desde segundo plano también se actualiza.
+  // "clases" = clases nuevas o cupos que cambiaron; "pedidos" = un pedido de la tienda cambió de paso; "productos" =
+  // precios, ofertas o stock. Al volver a la app desde segundo plano o al volver el internet también se actualiza.
   const actualizarRef = useRef(actualizar);
   actualizarRef.current = actualizar;
   useEffect(() => {
@@ -45,7 +56,15 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
     const alVolver = AppState.addEventListener('change', (estado) => {
       if (estado === 'active') { actualizarRef.current(); setAviso(n => n + 1); }
     });
-    return () => { socket.disconnect(); alVolver.remove(); };
+    // Sin internet: aviso arriba y se sigue mostrando lo último guardado; al volver, se actualiza solo
+    let antes = false;
+    const quitarRed = NetInfo.addEventListener((e) => {
+      const sin = e.isConnected === false || e.isInternetReachable === false;
+      setSinRed(sin);
+      if (antes && !sin) { actualizarRef.current(); setAviso(n => n + 1); }
+      antes = sin;
+    });
+    return () => { socket.disconnect(); alVolver.remove(); quitarRed(); };
   }, []);
 
   async function refrescar() {
@@ -56,24 +75,39 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
   }
 
   function confirmarSalida() {
-    Alert.alert('¿Salir de tu cuenta?', 'Tendrás que volver a ingresar con tu DNI y un código.', [
+    Alert.alert(datos.nombre || 'Mi cuenta', `GIRL FIT · versión ${VERSION}\n\n¿Quieres salir de tu cuenta? Tendrás que volver a ingresar con tu DNI y tu contraseña.`, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Salir', style: 'destructive', onPress: salir }
     ]);
   }
 
-  const separacion = Math.max(bordes.bottom, 10); // la píldora flota sobre los botones del celular
+  const separacion = Math.max(bordes.bottom, 18); // la píldora flota sobre los botones del celular
   const nombre = String(datos.nombre || '').split(' ')[0];
   const primerNombre = nombre.charAt(0).toUpperCase() + nombre.slice(1).toLowerCase();
+  const cabecera = {
+    inicio: [hoyTexto(), `¡Hola, ${primerNombre}!`],
+    rutina: ['Rutina', 'Tu rutina'],
+    clases: ['Próximos 30 días', 'Clases'],
+    progreso: ['Progreso', 'Tu progreso'],
+    tienda: ['GIRL FIT', 'Tienda']
+  }[pestana];
 
   return (
     <View style={[estilos.pantalla, { paddingTop: bordes.top }]}>
       <View style={estilos.cabecera}>
         <View style={{ flex: 1 }}>
-          <Text style={estilos.saludo}>¡Hola, {primerNombre}!</Text>
-          <Text style={estilos.subtitulo}>GIRL FIT · Mi cuenta · v{VERSION}</Text>
+          <Text style={estilos.subtitulo}>{cabecera[0]}</Text>
+          <Text style={estilos.titulo} numberOfLines={1}>{cabecera[1]}</Text>
         </View>
-        <Pressable onPress={confirmarSalida} style={estilos.salir}><Text style={estilos.textoSalir}>Salir</Text></Pressable>
+        {pestana === 'tienda' ? (
+          <Pressable onPress={() => setAbrirBolsa(n => n + 1)} hitSlop={8} style={estilos.bolsa} accessibilityLabel={`Ver carrito, ${bolsa} productos`}>
+            <Ionicons name="bag-handle-outline" size={24} color={colores.rosaOscuro} />
+            {bolsa ? <Text style={estilos.contador}>{bolsa}</Text> : null}
+          </Pressable>
+        ) : null}
+        <Pressable onPress={confirmarSalida} style={({ pressed }) => [estilos.avatar, pressed && { opacity: 0.7 }]} accessibilityLabel="Mi cuenta y salir">
+          <Text style={estilos.inicial}>{(primerNombre || '?').charAt(0)}</Text>
+        </Pressable>
       </View>
 
       {datos.cuentas && datos.cuentas.length > 1 ? (
@@ -91,6 +125,8 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
         </View>
       ) : null}
 
+      {sinRed ? <AvisoSinConexion /> : null}
+
       {/* Las cinco pestañas quedan cargadas y solo se muestra la elegida: cambiar de pestaña es inmediato
           y no vuelve a pedir los datos al servidor (para eso está deslizar hacia abajo). Van apiladas una sobre
           otra (la elegida encima): esconderlas con display "none" hacía que Android no volviera a medir su alto
@@ -106,11 +142,11 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
                 contentContainerStyle={[estilos.contenido, { paddingBottom: ALTO_BARRA + separacion + 24 }]}
                 refreshControl={<RefreshControl refreshing={activa && refrescando} onRefresh={refrescar} colors={[colores.rosa]} tintColor={colores.rosa} />}
               >
-                {p.id === 'inicio' ? <Inicio datos={datos} /> : null}
+                {p.id === 'inicio' ? <Inicio datos={datos} recargarAviso={aviso} irA={setPestana} /> : null}
                 {p.id === 'rutina' ? <Rutina datos={datos} recargarAviso={aviso} /> : null}
                 {p.id === 'clases' ? <Clases clienteId={datos.id} datos={datos} recargarAviso={aviso} /> : null}
                 {p.id === 'progreso' ? <Progreso clienteId={datos.id} recargarAviso={aviso} /> : null}
-                {p.id === 'tienda' ? <Tienda clienteId={datos.id} datos={datos} recargarAviso={aviso} /> : null}
+                {p.id === 'tienda' ? <Tienda clienteId={datos.id} datos={datos} recargarAviso={aviso} alCambiarBolsa={setBolsa} abrirBolsa={abrirBolsa} /> : null}
               </ScrollView>
             </View>
           );
@@ -137,16 +173,18 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
 
 const estilos = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: colores.fondo },
-  cabecera: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 12 },
-  saludo: { fontSize: 24, fontWeight: '900', color: colores.texto },
+  cabecera: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 },
   subtitulo: { fontSize: 13, color: colores.rosa, fontWeight: '700' },
-  salir: { borderWidth: 1.5, borderColor: colores.rosa, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 6 },
-  textoSalir: { color: colores.rosa, fontWeight: '700' },
+  titulo: { fontSize: 24, fontWeight: '900', color: colores.texto, letterSpacing: -0.3 },
+  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: colores.rosaLogo, alignItems: 'center', justifyContent: 'center' },
+  inicial: { color: colores.rosaProfundo, fontWeight: '900', fontSize: 18 },
+  bolsa: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  contador: { position: 'absolute', top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colores.amarillo, color: colores.rosaProfundo, fontSize: 11, fontWeight: '900', textAlign: 'center', lineHeight: 18, overflow: 'hidden' },
   cuentas: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, marginBottom: 8 },
-  cuenta: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: '#fff', borderWidth: 1, borderColor: colores.borde },
-  cuentaActiva: { backgroundColor: colores.rosa, borderColor: colores.rosa },
+  cuenta: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: '#fff' },
+  cuentaActiva: { backgroundColor: colores.rosa },
   textoCuenta: { color: colores.rosaOscuro, fontWeight: '700' },
-  contenido: { padding: 16 },
+  contenido: { paddingHorizontal: 16, paddingTop: 4 },
   pestanas: { flex: 1 },
   capa: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   capaVisible: { opacity: 1, zIndex: 1 },
@@ -155,13 +193,12 @@ const estilos = StyleSheet.create({
   // Píldora flotante: separada de los bordes, esquinas redondas y sombra suave (elevation en Android, shadow en iOS)
   barra: {
     position: 'absolute', left: 14, right: 14, height: ALTO_BARRA, zIndex: 5,
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: ALTO_BARRA / 2,
-    borderWidth: 1, borderColor: colores.borde, paddingHorizontal: 6,
-    elevation: 10, shadowColor: colores.rosaOscuro, shadowOpacity: 0.16, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }
+    flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: ALTO_BARRA / 2, paddingHorizontal: 6,
+    elevation: 10, shadowColor: colores.rosaOscuro, shadowOpacity: 0.28, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }
   },
   boton: { flex: 1, alignItems: 'center', justifyContent: 'center', height: '100%' },
   fondoIcono: { paddingHorizontal: 14, paddingVertical: 3, borderRadius: 14 },
-  fondoActivo: { backgroundColor: colores.rosaSuave },
+  fondoActivo: { backgroundColor: colores.fondo },
   textoPestana: { fontSize: 11, color: colores.gris, marginTop: 2, fontWeight: '600' },
   activo: { color: colores.rosa, fontWeight: '800' }
 });

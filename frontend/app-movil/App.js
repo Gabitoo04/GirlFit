@@ -6,13 +6,14 @@
 //   - si no hay token (o el servidor dice que ya no vale), muestra la pantalla de Ingreso.
 // Usa la misma API que "Mi cuenta" de la página web (backend/src/routes/publicoRoutes.js).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFonts, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black } from '@expo-google-fonts/nunito';
 import { miCuenta, leerToken, borrarToken } from './src/api';
 import Ingreso from './src/pantallas/Ingreso';
 import Principal from './src/pantallas/Principal';
-import { Boton } from './src/componentes';
+import { Esqueleto, EsqueletoPantalla, PantallaSinConexion, ProveedorAvisos, useEsqueleto } from './src/componentes';
 import { programarMembresia } from './src/notificaciones';
 import { colores } from './src/tema';
 
@@ -80,41 +81,57 @@ export default function App() {
     setEstado('ingreso');
   }
 
+  // Letra Nunito (pesos 400 a 900). Mientras se carga (un instante) la app espera con el fondo rosado.
+  const [fuentesListas, errorFuentes] = useFonts({ Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black });
+  const [reintentando, setReintentando] = useState(false);
+  async function reintentar() { setReintentando(true); await cargarCuenta(); setReintentando(false); }
+
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <View style={estilos.app}>
-        {estado === 'cargando' ? (
-          <View style={estilos.centro}>
-            <Image source={require('./assets/icon.png')} style={estilos.logo} />
-            <ActivityIndicator color={colores.rosa} size="large" />
-          </View>
-        ) : null}
+      <ProveedorAvisos>
+        <View style={estilos.app}>
+          {!fuentesListas && !errorFuentes ? null : (
+            <>
+              {estado === 'cargando' ? <CargaInicial /> : null}
 
-        {estado === 'ingreso' ? (
-          <Ingreso alIngresar={(d) => { cache.current[d.id] = d; programarMembresia(d); setDatos(d); setEstado('cuenta'); }} />
-        ) : null}
+              {estado === 'ingreso' ? (
+                <Ingreso alIngresar={(d) => { cache.current[d.id] = d; programarMembresia(d); setDatos(d); setEstado('cuenta'); }} />
+              ) : null}
 
-        {estado === 'cuenta' && datos ? (
-          <Principal datos={datos} cambiando={cambiando} actualizar={() => cargarCuenta(datos.id)} cambiarCuenta={cargarCuenta} salir={salir} />
-        ) : null}
+              {estado === 'cuenta' && datos ? (
+                <Principal datos={datos} cambiando={cambiando} actualizar={() => cargarCuenta(datos.id)} cambiarCuenta={cargarCuenta} salir={salir} />
+              ) : null}
 
-        {estado === 'sin-conexion' ? (
-          <View style={[estilos.centro, { padding: 30 }]}>
-            <Text style={estilos.titulo}>{mensaje.titulo}</Text>
-            <Text style={estilos.texto}>{mensaje.texto}</Text>
-            <Boton texto="Reintentar" onPress={() => { setEstado('cargando'); cargarCuenta(); }} />
-          </View>
-        ) : null}
-      </View>
+              {estado === 'sin-conexion' ? (
+                <PantallaSinConexion titulo={mensaje.titulo || 'Sin conexión'}
+                  texto={mensaje.titulo === 'Volvemos en un momento' ? `${mensaje.texto} Reintentamos sola cada 15 segundos.` : 'No pudimos traer tus datos. Reintentamos sola cada 15 segundos.'}
+                  alReintentar={reintentar} reintentando={reintentando} />
+              ) : null}
+            </>
+          )}
+        </View>
+      </ProveedorAvisos>
     </SafeAreaProvider>
   );
 }
 
+// Al abrir con la sesión guardada: la cabecera y el inicio en esqueleto (si tarda más de 200 ms)
+function CargaInicial() {
+  const bordes = useSafeAreaInsets();
+  const mostrar = useEsqueleto(true);
+  if (!mostrar) return null;
+  return (
+    <View style={{ paddingTop: bordes.top + 12, paddingHorizontal: 16 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+        <View style={{ flex: 1, gap: 8 }}><Esqueleto ancho={140} alto={12} /><Esqueleto ancho={200} alto={24} /></View>
+        <Esqueleto ancho={42} alto={42} redondo={21} />
+      </View>
+      <EsqueletoPantalla tipo="inicio" />
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
-  app: { flex: 1, backgroundColor: colores.fondo },
-  centro: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  logo: { width: 140, height: 140, borderRadius: 32, marginBottom: 24 },
-  titulo: { fontSize: 24, fontWeight: '900', color: colores.rosaOscuro, marginBottom: 8 },
-  texto: { fontSize: 15, color: colores.gris, textAlign: 'center' }
+  app: { flex: 1, backgroundColor: colores.fondo }
 });

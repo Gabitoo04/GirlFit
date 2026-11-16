@@ -2,12 +2,12 @@
 // (Preparando -> En camino -> Entregado), cancelar si paga al recibir y todavía no está listo, y mientras va
 // "En camino" el mapa con el repartidor moviéndose en vivo (OpenStreetMap, sin cuenta ni clave de Google).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { io } from 'socket.io-client';
 import { API_URL } from '../config';
 import { leerToken, miCuenta } from '../api';
-import { Boton, Etiqueta, MensajeError, Tarjeta, fecha, soles } from '../componentes';
+import { Boton, Etiqueta, MensajeError, Tarjeta, fecha, soles, Text } from '../componentes';
 import { colores } from '../tema';
 
 const TEXTO_PASO = { 'Por recoger': 'Listo para recoger', 'Por enviar': 'Preparando', 'En camino': 'En camino', Entregado: 'Entregado' };

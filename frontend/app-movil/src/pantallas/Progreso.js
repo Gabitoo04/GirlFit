@@ -1,8 +1,10 @@
-// Mi progreso: botón "Hice mi entrenamiento", cifras del mes, racha de semanas y gráfico de las últimas 8 semanas
+// Mi progreso: "¿Ya entrenaste hoy?" con la duración, cifras del mes y la racha, y el gráfico de las últimas 8 semanas
+// (la semana actual en amarillo)
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { miCuenta } from '../api';
-import { Boton, Etiqueta, MensajeError, Tarjeta } from '../componentes';
+import { Boton, Cargando, MensajeError, Tarjeta, Text, useAviso } from '../componentes';
 import { colores } from '../tema';
 
 const DURACIONES = [30, 45, 60, 90];
@@ -13,62 +15,76 @@ export default function Progreso({ clienteId, recargarAviso }) {
   const [minutos, setMinutos] = useState(60);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
+  const aviso = useAviso();
 
   const cargar = useCallback(async () => {
     try { setP(await miCuenta.progreso(clienteId)); setError(''); } catch (e) { setError(e.message); }
   }, [clienteId]);
   useEffect(() => { cargar(); }, [cargar, recargarAviso]);
 
-  async function accion(fn) {
+  async function accion(fn, textoAviso) {
     setCargando(true);
-    try { await fn(); await cargar(); } catch (e) { setError(e.message); }
+    try { await fn(); await cargar(); if (textoAviso) aviso(textoAviso); } catch (e) { setError(e.message); }
     setCargando(false);
   }
 
-  if (!p) return error ? <MensajeError texto={error} /> : <ActivityIndicator color={colores.rosa} style={{ marginTop: 40 }} />;
-  const max = Math.max(3, ...p.semanas.map(s => s.sesiones));
+  if (!p && error) return <MensajeError texto={error} />;
+  const max = p ? Math.max(3, ...p.semanas.map(s => s.sesiones)) : 1;
   return (
-    <View>
-      <Tarjeta titulo="Hoy">
-        {p.hoy ? (
-          <View>
-            <Etiqueta texto={`Entrenaste hoy · ${p.hoy.minutos} min`} tipo="ok" />
-            <Boton texto="Deshacer" secundario cargando={cargando} onPress={() => accion(() => miCuenta.deshacerEntrenamiento(clienteId))} />
-          </View>
-        ) : (
-          <View>
-            <Text style={estilos.pregunta}>¿Ya entrenaste hoy?</Text>
-            <View style={estilos.duraciones}>
-              {DURACIONES.map(d => (
-                <Pressable key={d} onPress={() => setMinutos(d)} style={[estilos.duracion, minutos === d && estilos.duracionActiva]}>
-                  <Text style={[estilos.textoDuracion, minutos === d && { color: '#fff' }]}>{d} min</Text>
+    <Cargando listo={!!p} tipo="progreso">
+      {p ? (
+        <View>
+          <Tarjeta>
+            {p.hoy ? (
+              <View style={estilos.hecho}>
+                <View style={estilos.check}><Ionicons name="checkmark" size={26} color="#fff" /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={estilos.pregunta}>¡Entrenaste hoy!</Text>
+                  <Text style={estilos.gris}>{p.hoy.minutos} minutos</Text>
+                </View>
+                <Pressable onPress={() => accion(() => miCuenta.deshacerEntrenamiento(clienteId))} disabled={cargando} hitSlop={8}>
+                  <Text style={estilos.deshacer}>{cargando ? 'Deshaciendo…' : 'Deshacer'}</Text>
                 </Pressable>
-              ))}
-            </View>
-            <Boton texto="Hice mi entrenamiento" cargando={cargando} onPress={() => accion(() => miCuenta.marcarEntrenamiento(clienteId, minutos))} />
+              </View>
+            ) : (
+              <View>
+                <Text style={estilos.pregunta}>¿Ya entrenaste hoy?</Text>
+                <View style={estilos.duraciones}>
+                  {DURACIONES.map(d => (
+                    <Pressable key={d} onPress={() => setMinutos(d)} style={[estilos.duracion, minutos === d && estilos.duracionActiva]} accessibilityRole="radio" accessibilityState={{ checked: minutos === d }}>
+                      <Text style={[estilos.textoDuracion, minutos === d && { color: '#fff' }]}>{d} min</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Boton texto="Hice mi entrenamiento" cargando={cargando} onPress={() => accion(() => miCuenta.marcarEntrenamiento(clienteId, minutos), '¡Bien! Sumaste un entrenamiento')} />
+              </View>
+            )}
+          </Tarjeta>
+
+          <View style={estilos.cifras}>
+            <Cifra numero={p.este_mes.sesiones} texto="entrenamientos este mes" />
+            <Cifra numero={p.este_mes.minutos} texto="minutos este mes" />
+            <Cifra numero={p.racha_semanas} texto={`semana${p.racha_semanas === 1 ? '' : 's'} seguida${p.racha_semanas === 1 ? '' : 's'}`} />
           </View>
-        )}
-      </Tarjeta>
 
-      <View style={estilos.cifras}>
-        <Cifra numero={p.este_mes.sesiones} texto="entrenamientos este mes" />
-        <Cifra numero={p.este_mes.minutos} texto="minutos este mes" />
-        <Cifra numero={p.racha_semanas} texto={`semana${p.racha_semanas === 1 ? '' : 's'} seguida${p.racha_semanas === 1 ? '' : 's'}`} />
-      </View>
-
-      <Tarjeta titulo="Últimas 8 semanas">
-        <View style={estilos.grafico}>
-          {p.semanas.map((s, i) => (
-            <View key={i} style={estilos.columna}>
-              <Text style={estilos.valor}>{s.sesiones || ''}</Text>
-              <View style={[estilos.barra, { height: `${Math.max(3, (s.sesiones / max) * 100)}%` }]} />
-              <Text style={estilos.semana}>{semanaCorta(s.inicio)}</Text>
+          <Tarjeta titulo="Últimas 8 semanas">
+            <View style={estilos.grafico}>
+              {p.semanas.map((s, i) => {
+                const actual = i === p.semanas.length - 1;
+                return (
+                  <View key={i} style={estilos.columna}>
+                    <Text style={estilos.valor}>{s.sesiones || ''}</Text>
+                    <View style={[estilos.barra, actual && { backgroundColor: colores.amarillo }, { height: `${Math.max(3, (s.sesiones / max) * 100)}%` }]} />
+                    <Text style={[estilos.semana, actual && { color: colores.texto, fontWeight: '800' }]}>{actual ? 'Esta' : semanaCorta(s.inicio)}</Text>
+                  </View>
+                );
+              })}
             </View>
-          ))}
+          </Tarjeta>
+          <MensajeError texto={error} />
         </View>
-      </Tarjeta>
-      <MensajeError texto={error} />
-    </View>
+      ) : null}
+    </Cargando>
   );
 }
 
@@ -82,18 +98,22 @@ function Cifra({ numero, texto }) {
 }
 
 const estilos = StyleSheet.create({
-  pregunta: { fontSize: 17, fontWeight: '700', color: colores.texto },
+  pregunta: { fontSize: 16, fontWeight: '900', color: colores.texto },
+  gris: { color: colores.gris, fontSize: 13.5 },
+  hecho: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  check: { width: 46, height: 46, borderRadius: 23, backgroundColor: colores.verde, alignItems: 'center', justifyContent: 'center' },
+  deshacer: { color: colores.rosa, fontWeight: '800', fontSize: 14 },
   duraciones: { flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' },
-  duracion: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1.5, borderColor: colores.rosa },
-  duracionActiva: { backgroundColor: colores.rosa },
-  textoDuracion: { color: colores.rosa, fontWeight: '700' },
-  cifras: { flexDirection: 'row', gap: 10, marginBottom: 14 },
-  cifra: { flex: 1, backgroundColor: '#fff', borderRadius: 16, padding: 12, borderWidth: 1, borderColor: colores.borde },
+  duracion: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colores.fondo },
+  duracionActiva: { backgroundColor: colores.rosaOscuro },
+  textoDuracion: { color: colores.rosaOscuro, fontWeight: '800' },
+  cifras: { flexDirection: 'row', gap: 10, marginBottom: 12 },
+  cifra: { flex: 1, backgroundColor: '#fff', borderRadius: 18, padding: 14 },
   numero: { fontSize: 26, fontWeight: '900', color: colores.rosaOscuro },
   textoCifra: { fontSize: 12, color: colores.gris },
   grafico: { flexDirection: 'row', alignItems: 'flex-end', height: 150, gap: 6 },
   columna: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' },
-  valor: { fontSize: 12, fontWeight: '700', color: colores.rosaOscuro, marginBottom: 2 },
-  barra: { width: '80%', maxWidth: 30, backgroundColor: colores.rosa, borderTopLeftRadius: 8, borderTopRightRadius: 8, minHeight: 4 },
+  valor: { fontSize: 12, fontWeight: '800', color: colores.rosaOscuro, marginBottom: 2 },
+  barra: { width: '80%', maxWidth: 30, backgroundColor: colores.rosaLogo, borderTopLeftRadius: 8, borderTopRightRadius: 8, minHeight: 4 },
   semana: { fontSize: 10, color: colores.gris, marginTop: 4 }
 });

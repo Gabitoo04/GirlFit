@@ -19,3 +19,7 @@ documentacion/historial/
 
 # Resultados de las pruebas de carga (se generan con npm run carga)
 backend/tools/carga/resultados/
+
+# Prototipos de Claude Design (solo local)
+documentacion/prototipo/
+documentacion/Prototipo/
