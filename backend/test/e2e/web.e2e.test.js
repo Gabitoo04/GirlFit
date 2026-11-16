@@ -389,16 +389,17 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await cuenta.waitForFunction(() => window.io, { timeout: 8000 }); await nav.esperar(800);
     await cuenta.evaluate(() => { window.__sinRecargar = true; });
 
-    // Recepción, en el módulo Delivery: elige al repartidor (queda en espera) y lo marca listo
+    // Recepción, en el módulo Delivery (tablero): elige al repartidor (pasa a "En espera") y lo marca listo
     const staff = await nav.pagina(e);
     await nav.login(staff, e.base);
     await staff.goto(e.base + '/delivery', { waitUntil: 'domcontentloaded' });
-    const fila = `#dl-pedidos tr[data-pedido="${v.id}"]`;
+    const fila = `#dl-tablero [data-pedido="${v.id}"]`; // tablero (vista de inicio): la tarjeta pasa de columna en columna
     await staff.waitForSelector(`${fila} select`, { timeout: 15000 });
     await staff.select(`${fila} select`, String(repartidor.id));
-    await staff.waitForFunction((sel) => /En espera/.test(document.querySelector(sel).innerText), { timeout: 10000 }, fila);
+    const columna = (sel, etapa) => { const t = document.querySelector(sel); return !!t && t.closest('.dl-columna').getAttribute('aria-label').startsWith(etapa); };
+    await staff.waitForFunction(columna, { timeout: 10000 }, fila, 'En espera');
     await staff.$$eval(`${fila} button`, bs => bs.find(b => /Marcar listo/.test(b.textContent)).click());
-    await staff.waitForFunction((sel) => /Listo/.test(document.querySelector(sel).innerText), { timeout: 10000 }, fila);
+    await staff.waitForFunction(columna, { timeout: 10000 }, fila, 'Listo');
     await cuenta.waitForFunction(() => /Listo, sale pronto/.test(document.querySelector('#mcPedidos').innerText), { timeout: 10000 });
 
     // El repartidor entra a su portal (con su GPS) y cambia su PIN temporal
@@ -439,7 +440,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await portal.$$eval(`${tarjeta} button`, bs => bs.find(b => /Entregado/.test(b.textContent)).click());
     await cuenta.waitForFunction(() => /Entregado/.test((document.querySelector('#mcPedidos .mc-paso.actual') || {}).innerText || ''), { timeout: 10000 });
     assert.equal(await cuenta.evaluate(() => window.__sinRecargar), true, 'Mi cuenta no se recargó');
-    await staff.waitForFunction((sel) => !document.querySelector(sel), { timeout: 10000 }, fila); // ya no está "por entregar"
+    await staff.waitForFunction(columna, { timeout: 10000 }, fila, 'Entregado'); // pasó a la columna de entregados
     const [[pago]] = await e.ctx.pool.query('SELECT p.estado, p.metodo_pago, p.operacion FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ?', [v.id]);
     assert.deepEqual([pago.estado, pago.metodo_pago, pago.operacion], ['Pagado', 'Yape', operacion]);
     assert.deepEqual(staff.erroresJS, []);

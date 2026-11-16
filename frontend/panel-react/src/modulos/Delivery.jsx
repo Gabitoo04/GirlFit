@@ -1,7 +1,7 @@
 // =============================================
 // GIRL FIT - Módulo Delivery
 // =============================================
-//   - Pedidos: los de delivery de la tienda web. Se asigna un repartidor (queda "En espera") y, cuando el pedido
+//   - Pedidos: los de delivery de la tienda web, en tablero (una columna por etapa) o en lista. Se asigna un repartidor (queda "En espera") y, cuando el pedido
 //     está preparado y el pago aprobado (o es contraentrega), se marca "Listo": el repartidor lo ve en su portal y
 //     lo recoge. Mapa con dónde va cada repartidor en vivo (WebSocket "/delivery").
 //   - Repartidores: los que entran a su portal con su celular y PIN (QR del portal para que lo escaneen).
@@ -30,6 +30,19 @@ const ETAPAS = {
   Entregado: { tipo: 'ok', icono: 'fa-check' }
 };
 const VEHICULOS = ['Moto', 'Bicicleta', 'Auto', 'A pie'];
+// Tablero (prototipo de Claude Design): una columna por etapa, de izquierda a derecha como avanza el pedido
+const COLUMNAS = [['Sin repartidor', 'dl-col-sin'], ['En espera', 'dl-col-espera'], ['Listo', 'dl-col-listo'], ['En camino', 'dl-col-camino'], ['Entregado', 'dl-col-entregado']];
+const leerVista = () => { try { return localStorage.getItem('girlfit_delivery_vista') || 'tablero'; } catch (e) { return 'tablero'; } };
+// "2026-11-16 18:30" -> "hace 25 min" / "hace 2 h" / "16/11 18:30"
+function haceCuanto(f) {
+  const d = new Date(String(f || '').replace(' ', 'T'));
+  if (isNaN(d)) return f || '';
+  const min = Math.round((Date.now() - d.getTime()) / 60000);
+  if (min < 1) return 'recién';
+  if (min < 60) return `hace ${min} min`;
+  if (min < 24 * 60) return `hace ${Math.floor(min / 60)} h`;
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${String(f).slice(11, 16)}`;
+}
 const mensaje = (e) => (e.estado ? e.message : 'Error de conexión');
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }) : '');
 
@@ -45,6 +58,8 @@ export default function Delivery({ sesion, ir }) {
   const [pedidos, setPedidos] = useState(null);
   const [falla, setFalla] = useState('');
   const [filtro, setFiltro] = useState('pendientes');
+  const [vista, setVista] = useState(leerVista); // tablero | lista
+  const cambiarVista = (v) => { setVista(v); try { localStorage.setItem('girlfit_delivery_vista', v); } catch (e) { /* sin almacenamiento */ } };
   const [enVivo, setEnVivo] = useState({}); // repartidor_id -> { nombre, lat, lng, en }
   const [mapaPedido, setMapaPedido] = useState(null);
   const cargarPedidos = useCallback(async () => {
@@ -207,13 +222,61 @@ export default function Delivery({ sesion, ir }) {
 
       {/* ---------- Pedidos ---------- */}
       <div hidden={pestana !== 'pedidos'}>
-        <div className="mb-3"><FiltrosRapidos opciones={FILTROS} valor={filtro} alCambiar={setFiltro} /></div>
+        <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+          <div className="btn-group" role="group" aria-label="Vista de los pedidos">
+            <button type="button" id="dl-vista-tablero" className={`btn btn-outline-secondary btn-sm${vista === 'tablero' ? ' active' : ''}`} aria-pressed={vista === 'tablero'} onClick={() => cambiarVista('tablero')}><i className="fas fa-columns me-1"></i>Tablero</button>
+            <button type="button" id="dl-vista-lista" className={`btn btn-outline-secondary btn-sm${vista === 'lista' ? ' active' : ''}`} aria-pressed={vista === 'lista'} onClick={() => cambiarVista('lista')}><i className="fas fa-list me-1"></i>Lista</button>
+          </div>
+          {vista === 'lista' ? <FiltrosRapidos opciones={FILTROS} valor={filtro} alCambiar={setFiltro} /> : (
+            <span className="small text-muted ms-1"><span className="dl-vivo"></span>{cuenta(p => p.etapa !== 'Entregado')} por entregar · se actualiza solo</span>
+          )}
+        </div>
         {puntosVivo.length ? (
           <div className="table-container mb-3">
             <h6 className="fw-bold mb-2"><i className="fas fa-map-marked-alt me-2 text-gf-pink"></i>En camino ahora</h6>
             <Mapa puntos={puntosVivo} alto={280} ajustar={false} />
           </div>
         ) : null}
+        {vista === 'tablero' ? (
+          <div className="dl-tablero" id="dl-tablero">
+            {falla ? <div className="text-danger">{falla}</div> : COLUMNAS.map(([etapa, clase]) => {
+              const enColumna = lista.filter(p => p.etapa === etapa);
+              return (
+                <section key={etapa} className={`dl-columna ${clase}`} aria-label={`${etapa}: ${enColumna.length}`}>
+                  <header className="dl-columna-titulo"><span className="dl-punto"></span><span className="flex-grow-1">{etapa === 'Entregado' ? 'Entregados (7 días)' : etapa}</span><span className="dl-contador">{pedidos === null ? '…' : enColumna.length}</span></header>
+                  {pedidos === null ? <div className="gf-hueso" style={{ height: 120, borderRadius: 16 }}></div> : null}
+                  {pedidos !== null && !enColumna.length ? <div className="dl-columna-vacia">Sin pedidos</div> : null}
+                  {enColumna.map(p => (
+                    <article key={p.id} className="dl-tarjeta" data-pedido={p.id}>
+                      <div className="d-flex align-items-baseline gap-2"><b className="flex-grow-1">#{p.id}</b><span className="small text-muted">{haceCuanto(p.fecha)}</span></div>
+                      <div className="fw-bold"><NombrePersona nombre={p.cliente} /></div>
+                      <div className="small text-muted"><i className="fas fa-map-marker-alt me-1"></i>{p.distrito_envio}{p.destino_lat !== null ? <> · <button type="button" className="btn btn-link btn-sm p-0 align-baseline" onClick={() => setMapaPedido(p)}>ver mapa</button></> : null}</div>
+                      <div className="small">{p.productos}</div>
+                      <div className="d-flex align-items-center gap-2"><span className="monto flex-grow-1">{soles(p.total)}</span>
+                        {p.por_cobrar > 0 ? <Estado tipo="aviso" icono="fa-hand-holding-usd">Cobrar al recibir</Estado>
+                          : p.estado_pago === 'Pagado' ? <Estado tipo="ok" icono="fa-check">Pagado</Estado> : <Estado tipo="error" icono="fa-clock">Pago sin aprobar</Estado>}</div>
+                      {p.entrega === 'Por enviar' ? (
+                        <select className="form-select form-select-sm" aria-label={`Repartidor del pedido ${p.id}`} value={p.repartidor_id || ''} onChange={e => asignar(p, e.target.value)}>
+                          <option value="">— Elegir repartidor —</option>
+                          {activos.map(r => <option key={r.id} value={r.id}>{r.nombre} ({r.vehiculo})</option>)}
+                        </select>
+                      ) : p.repartidor ? <div className="dl-repartidor"><i className="fas fa-motorcycle"></i>{p.repartidor}{p.enviado_en && p.etapa === 'En camino' ? <span className="text-muted fw-normal"> · salió {p.enviado_en}</span> : null}</div> : null}
+                      {p.etapa === 'En espera' ? <button type="button" className="btn btn-gym btn-sm fw-bold w-100" onClick={() => listo(p)}><i className="fas fa-box me-1"></i>Marcar listo</button> : null}
+                      {p.etapa === 'Listo' ? <div className="small text-muted">Listo{p.listo_en ? ` desde las ${p.listo_en}` : ''}: el repartidor lo recoge.</div> : null}
+                      {p.etapa === 'En camino' ? <button type="button" className="btn btn-outline-success btn-sm fw-bold w-100" onClick={() => entregar(p)}><i className="fas fa-check me-1"></i>Entregado</button> : null}
+                      {p.entrega === 'Por enviar' ? (
+                        <div className="d-flex gap-3 small">
+                          {p.etapa === 'Listo' ? <button type="button" className="btn btn-link btn-sm p-0" onClick={() => listo(p, false)}>Volver a en espera</button> : null}
+                          <button type="button" className="btn btn-link btn-sm p-0" onClick={() => enviarConOtro(p)}>Enviar con otra persona</button>
+                        </div>
+                      ) : null}
+                    </article>
+                  ))}
+                </section>
+              );
+            })}
+          </div>
+        ) : (
         <div className="table-container">
           <div className="table-responsive">
             <table className="table table-hover align-middle mb-0">
@@ -264,6 +327,7 @@ export default function Delivery({ sesion, ir }) {
             </table>
           </div>
         </div>
+        )}
         <small className="text-muted d-block mt-2">En espera: tiene repartidor pero aún no está listo (por ejemplo, el pago en línea no está aprobado). Listo: el repartidor ya puede recogerlo; él marca "Lo recogí" y "Entregado" en su portal.</small>
       </div>
 

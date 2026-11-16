@@ -16,6 +16,7 @@ import { AccionesFila, Estado } from '../componentes/Ui.jsx';
 import { EtiquetaMedio } from '../componentes/Medio.jsx';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
+import { puede } from '../nucleo/sesion';
 import './Caja.css';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 import { rangoFecha } from '../nucleo/fechas';
@@ -55,6 +56,16 @@ export default function Caja({ sesion, ir }) {
   useEffect(() => { cargarCaja(); }, [cargarCaja]);
   useEffect(() => { cargarHistorial(); }, [cargarHistorial]);
   useTiempoReal(['cuentas', 'productos', 'caja'], () => { cargarCaja(); cargarHistorial(); });
+
+  // Comprobantes de Yape que las socias subieron desde la app: no entran a la caja hasta que se aprueban en Pagos
+  const conPagos = puede(sesion, 'pagos');
+  const [yapes, setYapes] = useState([]);
+  const cargarYapes = useCallback(async () => {
+    if (!conPagos) return;
+    try { setYapes(await api('/api/pagos/comprobantes-yape')); } catch (e) { setYapes([]); }
+  }, [conPagos]);
+  useEffect(() => { cargarYapes(); }, [cargarYapes]);
+  useTiempoReal(['comprobantes', 'cuentas'], cargarYapes);
 
   const a = datos ? datos.actual : null;
   const esperado = a ? a.esperadoEfectivo : 0;
@@ -160,6 +171,13 @@ export default function Caja({ sesion, ir }) {
       </div>
 
       {/* Indicadores del día */}
+        {fecha === hoyTexto() && yapes.length ? (
+          <div className="alert alert-warning d-flex flex-wrap align-items-center gap-2 py-2" id="caja-yapes" role="status">
+            <i className="fas fa-mobile-alt"></i>
+            <span className="flex-grow-1"><b>{yapes.length} comprobante{yapes.length === 1 ? '' : 's'} de Yape por revisar</b> ({soles(yapes.reduce((t, y) => t + y.monto, 0))}). No cuentan en la caja hasta que los apruebes.</span>
+            <button type="button" className="btn btn-sm btn-dark fw-bold" onClick={() => ir('/pagos')}>Revisar en Pagos</button>
+          </div>
+        ) : null}
       <div className="row g-3 mb-3" id="caja_kpis">
         {a ? (
           <>
