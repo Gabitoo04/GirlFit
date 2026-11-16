@@ -18,6 +18,7 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
 import { rangoFecha } from '../nucleo/fechas';
+import './Membresias.css';
 
 const DURACIONES = [
   { valor: '15', texto: '15 Días (Quincena)' }, { valor: '30', texto: '1 Mes' }, { valor: '60', texto: '2 Meses' },
@@ -338,6 +339,32 @@ export default function Membresias({ sesion, ir }) {
   return (
     <Pagina titulo="Gestión de Membresías" icono="fa-id-card" sesion={sesion} ir={ir} acciones={botones}
       ayuda="Mira quién está al día, quién vence pronto y quién ya venció. Para cobrar una renovación usa el botón verde.">
+      {/* Las membresías a la vista (prototipo de Claude Design): precio de hoy, socias activas y la más elegida */}
+      {verTarjeta || !activos.length ? null : (
+        <div className="mb-3" id="tira-planes">
+          <div className="d-flex align-items-center gap-2 mb-2">
+            <h6 className="fw-bold mb-0 flex-grow-1">Membresías a la venta</h6>
+            <button type="button" className="btn btn-link btn-sm p-0" onClick={() => setGestor(true)}>Ver todas y editar</button>
+          </div>
+          <div className="mb-planes">
+            {(() => {
+              const maximo = Math.max(...activos.map(p => p.socias_activas || 0));
+              return activos.map(p => (
+                <button type="button" key={p.id} className="mb-plan" onClick={() => abrirEditarPlan(p)} title="Editar esta membresía">
+                  <span className="d-flex align-items-center gap-2 w-100">
+                    <span className="fw-bold flex-grow-1 text-start">{p.nombre}</span>
+                    {maximo > 0 && p.socias_activas === maximo ? <span className="mb-etiqueta">Más elegida</span> : null}
+                  </span>
+                  <span className="mb-precio">{p.en_oferta ? <s className="text-muted fw-normal me-1">S/ {parseFloat(p.precio).toFixed(2)}</s> : null}S/ {precioDe(p).toFixed(2)}</span>
+                  <span className="small text-muted">{p.duracion_dias} días{p.en_oferta && p.oferta_hasta ? ` · oferta hasta ${p.oferta_hasta.split('-').reverse().join('/')}` : ''}</span>
+                  <span className="small fw-bold"><i className="fas fa-user-check me-1 text-success"></i>{p.socias_activas || 0} socia{p.socias_activas === 1 ? '' : 's'} activa{p.socias_activas === 1 ? '' : 's'}</span>
+                </button>
+              ));
+            })()}
+          </div>
+        </div>
+      )}
+
       {verTarjeta ? null : (
         <div className="mb-3 d-flex flex-wrap gap-3 align-items-center">
           <Buscador id="buscador-membresias" placeholder="Buscar por nombre, DNI o tipo de membresía" valor={lista.q} alCambiar={lista.buscar} />

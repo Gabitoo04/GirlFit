@@ -24,10 +24,15 @@ async function buscar(id) {
   return plan;
 }
 
-// Planes activos e inactivos, con el precio que se cobra hoy (oferta vigente)
+// Planes activos e inactivos, con el precio que se cobra hoy (oferta vigente) y cuántas socias lo tienen vigente
+// (la membresía de cada socia guarda el nombre del plan en "tipo")
 async function listar() {
   const planes = await Membresia.findAll({ where: { estado: ['Activo', 'Inactivo'] } });
-  return planes.map(p => conPrecioVigente(p.toJSON()));
+  const { pool } = require('../config/db');
+  const [conteo] = await pool.query(
+    "SELECT tipo, COUNT(DISTINCT cliente_id) AS n FROM clientes_membresias WHERE estado = 'Activa' AND fecha_vencimiento >= CURDATE() GROUP BY tipo");
+  const porNombre = new Map(conteo.map(c => [String(c.tipo).toLowerCase(), Number(c.n)]));
+  return planes.map(p => ({ ...conPrecioVigente(p.toJSON()), socias_activas: porNombre.get(String(p.nombre).toLowerCase()) || 0 }));
 }
 
 async function crear(data) {

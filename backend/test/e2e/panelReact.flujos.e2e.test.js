@@ -220,14 +220,13 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.waitForFunction(() => document.querySelector('.gf-paleta-item.activo') && /Comprobantes de Yape/.test(document.querySelector('.gf-paleta-item.activo').textContent));
       await page.keyboard.press('Enter');
       await page.waitForSelector('.panel-modulo #tabla-pagos');
-      assert.equal(await page.$('.gf-paleta'), null, 'el buscador se cierra');
+      await page.waitForFunction(() => !document.querySelector('.gf-paleta'), { timeout: 5000 }); // el buscador se cierra
       assert.equal(await page.$eval('nav.sidebar a.active', a => a.textContent.trim()), 'Pagos');
       // El botón "Buscar" del menú también lo abre; Esc lo cierra
       await page.click('.gf-buscar-menu');
       await page.waitForSelector('.gf-paleta input');
       await page.keyboard.press('Escape');
-      await nav.esperar(200);
-      assert.equal(await page.$('.gf-paleta'), null);
+      await page.waitForFunction(() => !document.querySelector('.gf-paleta'), { timeout: 5000 }); // Esc lo cierra
       assert.deepEqual(page.erroresJS, []);
     } finally { await page.cerrar(); }
     const recep = await nav.pagina(e);
@@ -238,7 +237,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await recep.keyboard.down('Control'); await recep.keyboard.press('KeyK'); await recep.keyboard.up('Control');
       await recep.waitForSelector('.gf-paleta input');
       await recep.type('.gf-paleta input', 'auditoria');
-      await nav.esperar(200);
+      await recep.waitForSelector('.gf-paleta-vacio', { timeout: 5000 });
       assert.equal(await recep.$('.gf-paleta-item'), null, 'no ofrece Auditoría a quien no tiene permiso');
     } finally { await recep.cerrar(); }
   });
