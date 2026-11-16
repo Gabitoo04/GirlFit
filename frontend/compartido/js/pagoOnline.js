@@ -1,7 +1,8 @@
 // =============================================
 // GIRL FIT - Formulario de pago en línea (pasarela)
 // =============================================
-// Uso: const r = await PagoOnline.pagar({ url, cuerpo, monto, concepto, email });
+// Uso: const r = await PagoOnline.pagar({ url, cuerpo, monto, concepto, email, cabeceras });
+//   cabeceras: opcional, se agregan al pedido final (la app del celular manda ahí su "Authorization: Bearer …")
 //   -> null si se canceló; { ok, datos } con la respuesta del servidor.
 // Proveedores:
 //   simulador   -> formulario propio, solo tarjetas/celulares de prueba (el servidor los "tokeniza").
@@ -234,7 +235,7 @@
   const guardarIntento = (llave, v) => { try { if (v) sessionStorage.setItem(llave, v); else sessionStorage.removeItem(llave); } catch (e) { /* sin almacenamiento */ } };
 
   // Pide los datos, cobra y llama al endpoint. Si se rechaza, permite reintentar con otro medio.
-  async function pagar({ url, cuerpo, monto, concepto, email }) {
+  async function pagar({ url, cuerpo, monto, concepto, email, cabeceras }) {
     const llave = llaveIntento(url, cuerpo);
     let cfg;
     try { cfg = await config(); } catch (e) { await Swal.fire('Pasarela no disponible', e.message, 'error'); return null; }
@@ -266,7 +267,7 @@
           let datosPago;
           try { datosPago = await prov.tokenizar(popup); } catch (e) { Swal.showValidationMessage(escaparHTML(e.message)); return false; }
           try {
-            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cuerpo, ...datosPago, clave: intento }) });
+            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cabeceras || {}) }, body: JSON.stringify({ ...cuerpo, ...datosPago, clave: intento }) });
             const datos = await res.json().catch(() => ({}));
             return { ok: res.ok, status: res.status, datos };
           } catch (e) {

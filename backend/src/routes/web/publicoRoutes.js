@@ -77,6 +77,10 @@ router.get('/mi-cuenta/repartidor/:id/foto', miCuenta.fotoRepartidor);
 router.post('/mi-cuenta/pagos/:id/enlace', miCuenta.enlaceVoucher);
 router.get('/mi-cuenta/pagos/:id/voucher', miCuenta.voucher);
 
+// Tienda de la app (con la sesión de Mi cuenta): precio con su descuento de socia y el pedido (tarjeta, Yape o al recibir)
+router.post('/mi-cuenta/tienda/cotizar', miCuenta.tiendaCotizar);
+router.post('/mi-cuenta/tienda/pedido', limitePagos, miCuenta.tiendaPedido);
+
 // Cobros
 router.post('/inscripcion/revisar', limiteFallos, web.revisarInscripcion);
 router.post('/inscripcion', limiteFallos, limitePagos, web.inscribir);

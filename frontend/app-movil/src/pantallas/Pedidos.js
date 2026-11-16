@@ -180,7 +180,7 @@ export default function Pedidos({ clienteId, recargarAviso }) {
     <View>
       <MensajeError texto={error} />
       {pedidos && !pedidos.length ? (
-        <Tarjeta titulo="Pedidos"><Text style={estilos.gris}>Todavía no tienes pedidos de la tienda. Cuando compres en la web, aquí verás cómo va tu pedido.</Text></Tarjeta>
+        <Tarjeta titulo="Mis pedidos"><Text style={estilos.gris}>Todavía no tienes pedidos. Cuando compres en Productos, aquí verás cómo va tu pedido.</Text></Tarjeta>
       ) : null}
       {(pedidos || []).map((p) => (
         <Tarjeta key={p.id}>

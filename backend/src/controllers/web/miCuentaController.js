@@ -113,6 +113,19 @@ module.exports = {
     if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
     res.json(await require('../../services/deliveryService').pedidosDeClienta(id));
   }),
+  // Tienda dentro de la app: la socia compra con su sesión (sin volver a escribir su DNI ni el código del correo)
+  tiendaCotizar: manejar(async (req, res) => {
+    const b = req.body || {};
+    const id = permitida(req, b.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/webService').cotizarEnApp(id, b));
+  }),
+  tiendaPedido: manejar(async (req, res) => {
+    const b = req.body || {};
+    const id = permitida(req, b.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/webService').comprarEnApp(id, b));
+  }),
   // Cancelar un pedido por pagar al recibir mientras se prepara
   cancelarPedido: manejar(async (req, res) => {
     res.json(await require('../../services/deliveryService').cancelarPorClienta(req.params.id, req.session.cuentas || []));

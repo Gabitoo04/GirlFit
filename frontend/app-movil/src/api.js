@@ -79,6 +79,14 @@ export const miCuenta = {
   pedidos: (clienteId) => api(`/api/publico/mi-cuenta/pedidos?cliente=${clienteId}`),
   cancelarPedido: (pedidoId) => api(`/api/publico/mi-cuenta/pedidos/${pedidoId}/cancelar`, {}),
   seguimiento: (pedidoId) => api(`/api/publico/mi-cuenta/pedidos/${pedidoId}/seguimiento`),
+  // Tienda dentro de la app: catálogo, costo del envío, precio con su descuento de socia y el pedido
+  productos: () => api('/api/publico/productos'),
+  delivery: () => api('/api/publico/delivery'),
+  cotizarTienda: (clienteId, cuerpo) => api('/api/publico/mi-cuenta/tienda/cotizar', { ...cuerpo, cliente_id: clienteId }),
+  pedirTienda: (clienteId, cuerpo) => api('/api/publico/mi-cuenta/tienda/pedido', { ...cuerpo, cliente_id: clienteId }),
+  // Calle y distrito de un punto del mapa, y al revés (el punto de una dirección escrita)
+  direccionDe: (lat, lng) => api(`/api/publico/direccion?lat=${lat}&lng=${lng}`),
+  buscarDireccion: (direccion, distrito) => api(`/api/publico/direccion/buscar?direccion=${encodeURIComponent(direccion)}&distrito=${encodeURIComponent(distrito)}`),
   contactoGimnasio: () => api('/api/config_web'),
   guiaEjercicio: (nombre) => api('/api/publico/ejercicios/guia?nombre=' + encodeURIComponent(nombre)),
   salir: () => api('/api/publico/mi-cuenta/salir', {})

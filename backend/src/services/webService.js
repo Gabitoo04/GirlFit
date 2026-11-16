@@ -307,6 +307,12 @@ async function comprar(data) {
   // Primero el correo verificado y recién después se busca el DNI: así la tienda no revela quién es socia
   const correoVerificado = await verificacion.exigirToken(data.correo, data.verificacion);
   const existente = await clienteParaCompra(data);
+  return registrarCompra(data, carrito, existente, correoVerificado);
+}
+
+// Lo común a la tienda web y a la de la app: precio, envío, contraentrega con su tope, cobro y registro.
+// existente = la clienta ya identificada (null = visitante nueva, solo en la web)
+async function registrarCompra(data, carrito, existente, correoVerificado) {
   const cot = await require('../repositories/ventaRepository').cotizar(carrito, existente ? existente.id : null);
   const subtotal = cot.total; // socia: con su descuento
   // Delivery: dirección y costo del envío (gratis desde el monto configurado); contraentrega = paga al recibir
@@ -328,7 +334,7 @@ async function comprar(data) {
     try {
       // Contar y registrar van juntos bajo un candado: varios pedidos enviados a la vez no pasan todos el tope
       const reg = await require('../utils/candado').conCandado('contraentrega', async () => {
-        await limiteContraentrega(validar.dni(data.documento), correoVerificado, envio.celular);
+        await limiteContraentrega(existente ? existente.documento : validar.dni(data.documento), correoVerificado, envio.celular);
         envio.clave = clave;
         // Sin pasarela: el pedido se registra con el pago Pendiente; recepción lo cobra al entregarlo
         try { return await REGISTRAR.pedido(compra, 'Efectivo'); } catch (e) {
@@ -374,6 +380,36 @@ async function cotizarPedido(data) {
   return { subtotal: c.total, envio, total: (Math.round(c.total * 100) + Math.round(envio * 100)) / 100, descuento: c.descuento, socia: c.socia && c.descuento > 0 };
 }
 
+// ---------- Tienda de la app (socia con su sesión de Mi cuenta) ----------
+// La app ya sabe quién es (entró con su DNI y contraseña): no se le pide otra vez el DNI ni el código del correo.
+// Compra a nombre de la cuenta elegida (un apoderado puede comprar para su hija), que debe seguir activa.
+async function clientaDeLaApp(clienteId) {
+  const c = await Cliente.findByPk(clienteId);
+  if (!c || c.estado !== 'Activo') throw new AppError('Tu cuenta no está activa. Acércate a recepción.', 403);
+  return c;
+}
+const carritoDe = (data) => {
+  const carrito = Array.isArray(data.carrito) ? data.carrito.slice(0, 30) : [];
+  if (!carrito.length) throw new AppError('Tu carrito está vacío.');
+  return carrito;
+};
+
+async function cotizarEnApp(clienteId, data) {
+  const carrito = carritoDe(data);
+  const c = await require('../repositories/ventaRepository').cotizar(carrito, (await clientaDeLaApp(clienteId)).id);
+  const envio = data.entrega === 'Delivery' ? require('./deliveryService').costoEnvio(precioNormal(c)) : 0;
+  return { subtotal: c.total, envio, total: (Math.round(c.total * 100) + Math.round(envio * 100)) / 100, descuento: c.descuento, socia: c.socia && c.descuento > 0 };
+}
+
+async function comprarEnApp(clienteId, data) {
+  const previo = await yaPagado(data.clave);
+  if (previo) return previo;
+  const carrito = carritoDe(data);
+  const cliente = await clientaDeLaApp(clienteId);
+  // Correo para el comprobante: el suyo, o uno interno si no dio correo (igual que en la renovación)
+  return registrarCompra(data, carrito, cliente, cliente.correo || correoGenerico(cliente.id));
+}
+
 async function resumenPago(pagoId) {
   const [[p]] = await pool.query(
     `SELECT p.comprobante, p.monto, p.concepto, DATE_FORMAT(cm.fecha_inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(cm.fecha_vencimiento, '%Y-%m-%d') AS vence
@@ -381,4 +417,4 @@ async function resumenPago(pagoId) {
   return p ? { comprobante: p.comprobante, monto: Number(p.monto), concepto: p.concepto, inicio: p.inicio, vence: p.vence } : {};
 }
 
-module.exports = { planes, productos, consultarSocia, revisarInscripcion, inscribir, renovar, comprar, cotizarPedido, coincideConDni, REGISTRAR, CONFIRMAR, COTIZAR };
+module.exports = { planes, productos, consultarSocia, revisarInscripcion, inscribir, renovar, comprar, cotizarPedido, cotizarEnApp, comprarEnApp, coincideConDni, REGISTRAR, CONFIRMAR, COTIZAR };

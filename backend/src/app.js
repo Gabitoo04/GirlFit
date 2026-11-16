@@ -172,6 +172,8 @@ app.use(['/img/app', '/app/manifest.webmanifest'], (req, res, next) => {
   res.set({ 'Cross-Origin-Resource-Policy': 'cross-origin', 'Access-Control-Allow-Origin': '*' });
   next();
 });
+// Pago con tarjeta o Yape de la tienda de la app del celular (se abre en un WebView; CSP de la web por estar en /app)
+app.get('/app/pago', (req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(APP_CLIENTAS, 'pago.html')); });
 app.get('/app/manifest.webmanifest', (req, res) => res.type('application/manifest+json').sendFile(path.join(APP_CLIENTAS, 'manifest.webmanifest')));
 app.get('/app/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('application/javascript').sendFile(path.join(APP_CLIENTAS, 'sw.js')); });
 // Descarga del APK (Android). El archivo vive fuera del proyecto (APK_ARCHIVO en el .env): así no se sube a GitHub
