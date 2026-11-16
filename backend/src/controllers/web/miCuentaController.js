@@ -113,6 +113,34 @@ module.exports = {
     if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
     res.json(await require('../../services/deliveryService').pedidosDeClienta(id));
   }),
+  // Rutinas propias: la socia arma las suyas (desde cero o con una plantilla del gimnasio), aparte de la de su entrenadora
+  rutinasPropias: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/rutinasPropiasService').listar(id));
+  }),
+  plantillasRutina: manejar(async (req, res) => {
+    if (!permitida(req)) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/rutinasPropiasService').plantillas());
+  }),
+  crearRutinaPropia: manejar(async (req, res) => {
+    const b = req.body || {};
+    const id = permitida(req, b.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/rutinasPropiasService').crear(id, b));
+  }),
+  guardarRutinaPropia: manejar(async (req, res) => {
+    const b = req.body || {};
+    const id = permitida(req, b.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/rutinasPropiasService').guardar(id, req.params.id, b));
+  }),
+  eliminarRutinaPropia: manejar(async (req, res) => {
+    const b = req.body || {};
+    const id = permitida(req, b.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/rutinasPropiasService').eliminar(id, req.params.id));
+  }),
   // Tienda dentro de la app: la socia compra con su sesión (sin volver a escribir su DNI ni el código del correo)
   tiendaCotizar: manejar(async (req, res) => {
     const b = req.body || {};

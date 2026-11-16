@@ -107,7 +107,7 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
                 refreshControl={<RefreshControl refreshing={activa && refrescando} onRefresh={refrescar} colors={[colores.rosa]} tintColor={colores.rosa} />}
               >
                 {p.id === 'inicio' ? <Inicio datos={datos} /> : null}
-                {p.id === 'rutina' ? <Rutina datos={datos} /> : null}
+                {p.id === 'rutina' ? <Rutina datos={datos} recargarAviso={aviso} /> : null}
                 {p.id === 'clases' ? <Clases clienteId={datos.id} datos={datos} recargarAviso={aviso} /> : null}
                 {p.id === 'progreso' ? <Progreso clienteId={datos.id} recargarAviso={aviso} /> : null}
                 {p.id === 'tienda' ? <Tienda clienteId={datos.id} datos={datos} recargarAviso={aviso} /> : null}

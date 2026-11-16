@@ -716,6 +716,30 @@ CREATE TABLE `rutinas` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `rutinas_propias`
+--
+
+DROP TABLE IF EXISTS `rutinas_propias`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `rutinas_propias` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `cliente_id` int(11) NOT NULL,
+  `nombre` varchar(60) NOT NULL,
+  `ejercicios` text NOT NULL,
+  `plantilla_id` int(11) DEFAULT NULL,
+  `estado` enum('Activa','Eliminada') NOT NULL DEFAULT 'Activa',
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  `actualizado_en` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_rutinas_propias_cliente` (`cliente_id`,`estado`),
+  KEY `fk_rutinas_propias_plantilla` (`plantilla_id`),
+  CONSTRAINT `fk_rutinas_propias_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_rutinas_propias_plantilla` FOREIGN KEY (`plantilla_id`) REFERENCES `rutinas` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `sedes`
 --
 

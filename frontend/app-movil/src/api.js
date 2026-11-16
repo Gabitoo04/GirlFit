@@ -79,6 +79,13 @@ export const miCuenta = {
   pedidos: (clienteId) => api(`/api/publico/mi-cuenta/pedidos?cliente=${clienteId}`),
   cancelarPedido: (pedidoId) => api(`/api/publico/mi-cuenta/pedidos/${pedidoId}/cancelar`, {}),
   seguimiento: (pedidoId) => api(`/api/publico/mi-cuenta/pedidos/${pedidoId}/seguimiento`),
+  // Rutinas propias (aparte de la de la entrenadora), plantillas del gimnasio y catálogo de ejercicios
+  rutinasPropias: (clienteId) => api(`/api/publico/mi-cuenta/rutinas-propias?cliente=${clienteId}`),
+  plantillasRutina: () => api('/api/publico/mi-cuenta/rutinas-propias/plantillas'),
+  catalogoEjercicios: () => api('/api/publico/ejercicios/catalogo'),
+  crearRutina: (clienteId, cuerpo) => api('/api/publico/mi-cuenta/rutinas-propias', { ...cuerpo, cliente_id: clienteId }),
+  guardarRutina: (clienteId, id, cuerpo) => api(`/api/publico/mi-cuenta/rutinas-propias/${id}`, { ...cuerpo, cliente_id: clienteId }),
+  eliminarRutina: (clienteId, id) => api(`/api/publico/mi-cuenta/rutinas-propias/${id}/eliminar`, { cliente_id: clienteId }),
   // Tienda dentro de la app: catálogo, costo del envío, precio con su descuento de socia y el pedido
   productos: () => api('/api/publico/productos'),
   delivery: () => api('/api/publico/delivery'),

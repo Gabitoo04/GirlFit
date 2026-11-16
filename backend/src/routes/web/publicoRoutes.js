@@ -33,6 +33,11 @@ router.get('/ejercicios/guia', require('../../utils/controlador').manejar(async 
   res.set('Cache-Control', 'public, max-age=3600');
   res.json(require('../../services/guiaEjerciciosService').guia(req.query.nombre));
 }));
+// Catálogo de ejercicios (nombre, músculo, equipo y foto si tiene guía) para armar rutinas propias en la app
+router.get('/ejercicios/catalogo', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.json(require('../../services/rutinasPropiasService').catalogoEjercicios());
+});
 router.get('/carrusel', web.carrusel);
 
 // Términos, privacidad y Libro de Reclamaciones virtual (pocas hojas por IP: evita llenar el libro con spam)
@@ -76,6 +81,13 @@ router.post('/mi-cuenta/pedidos/:id/cancelar', miCuenta.cancelarPedido); // solo
 router.get('/mi-cuenta/repartidor/:id/foto', miCuenta.fotoRepartidor);
 router.post('/mi-cuenta/pagos/:id/enlace', miCuenta.enlaceVoucher);
 router.get('/mi-cuenta/pagos/:id/voucher', miCuenta.voucher);
+
+// Rutinas propias de la socia (aparte de la de su entrenadora): listar, plantillas del gimnasio, crear, guardar y eliminar
+router.get('/mi-cuenta/rutinas-propias', miCuenta.rutinasPropias);
+router.get('/mi-cuenta/rutinas-propias/plantillas', miCuenta.plantillasRutina);
+router.post('/mi-cuenta/rutinas-propias', miCuenta.crearRutinaPropia);
+router.post('/mi-cuenta/rutinas-propias/:id', miCuenta.guardarRutinaPropia);
+router.post('/mi-cuenta/rutinas-propias/:id/eliminar', miCuenta.eliminarRutinaPropia);
 
 // Tienda de la app (con la sesión de Mi cuenta): precio con su descuento de socia y el pedido (tarjeta, Yape o al recibir)
 router.post('/mi-cuenta/tienda/cotizar', miCuenta.tiendaCotizar);
