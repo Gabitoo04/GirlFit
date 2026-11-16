@@ -74,6 +74,12 @@ const dias = (n) => { const h = new Date(); return { desde: hoyTexto(new Date(h.
 const PERIODOS = [{ id: '1', texto: 'Hoy' }, { id: '7', texto: '7 días' }, { id: '30', texto: '30 días' }];
 const periodoActual = (f) => (PERIODOS.find(p => { const r = dias(Number(p.id)); return f.desde === r.desde && f.hasta === r.hasta; }) || {}).id || '';
 
+// Filtros de un toque por tipo de evento (prototipo de Claude Design): usan los mismos filtros de módulo y acción
+const TIPOS_RAPIDOS = [
+  { id: 'todo', texto: 'Todo', modulo: '', accion: '' }, { id: 'pagos', texto: 'Pagos', modulo: 'pagos', accion: '' },
+  { id: 'caja', texto: 'Caja', modulo: 'caja', accion: '' }, { id: 'productos', texto: 'Productos y precios', modulo: 'productos', accion: '' },
+  { id: 'accesos', texto: 'Accesos al sistema', modulo: 'auth', accion: '' }, { id: 'anulaciones', texto: 'Anulaciones', modulo: '', accion: 'ANULACION' }
+];
 const FILTROS_ACTIVIDAD_VACIOS = { usuario_id: '', modulo: '', accion: '', desde: '', hasta: '', texto: '' };
 const FILTROS_PAGOS_VACIOS = { desde: '', hasta: '', estado: '', metodo: '', texto: '' };
 
@@ -300,6 +306,11 @@ export default function Auditoria({ sesion, ir }) {
           <div className="table-container mb-3">
             <form id="formFiltrosActividad" className="row g-2 align-items-end" onSubmit={filtrarActividad}>
               <div className="col-12"><FiltrosRapidos opciones={PERIODOS} valor={periodoActual(filAct)} alCambiar={periodoAct} /></div>
+              <div className="col-12" id="act_tipos">
+                <FiltrosRapidos opciones={TIPOS_RAPIDOS.map(t => ({ id: t.id, texto: t.texto }))}
+                  valor={(TIPOS_RAPIDOS.find(t => t.modulo === filAct.modulo && t.accion === filAct.accion) || { id: '' }).id}
+                  alCambiar={(id) => { const t = TIPOS_RAPIDOS.find(x => x.id === id); setFilAct(f => ({ ...f, modulo: t.modulo, accion: t.accion })); }} />
+              </div>
               <div className="col-md-4"><label className="form-label small fw-bold" htmlFor="act_usuario">Usuario</label>
                 <select className="form-select form-select-sm" id="act_usuario" value={filAct.usuario_id} onChange={poneAct('usuario_id')}>
                   <option value="">Todos</option>

@@ -21,6 +21,7 @@ import { registrarHuella, mensajeErrorHuella } from '../nucleo/huella';
 import { SOLO } from '../nucleo/validar';
 import { edadDesde, unirNombre } from '../nucleo/util';
 import { rangoFecha } from '../nucleo/fechas';
+import './Inscripcion.css';
 import { PartesPago, partesIniciales, errorPartes, partesParaEnviar, CampoOperacion, errorOperacion, necesitaOperacion } from '../componentes/PagoEnPartes.jsx';
 
 const MAYORIA_EDAD = 18;
@@ -43,6 +44,28 @@ const VACIO = {
 };
 
 
+
+// Barra de 3 pasos (prototipo de Claude Design), fija arriba del formulario: cada paso se marca al estar completo y
+// al tocarlo baja a su sección. El formulario sigue siendo uno solo (recepción llena los campos en el orden que quiere).
+function PasosInscripcion({ f, menor }) {
+  const datos = /^\d{8}$/.test(f.documento) && f.nombres.trim() && f.apellidos.trim() && f.fecha_nacimiento
+    && (menor ? f.ap_nombres.trim() && f.apoderado_documento && correoValido(f.apoderado_correo) && f.apoderado_telefono : correoValido(f.correo) && f.telefono);
+  const pago = f.membresia_tipo && f.metodo_pago && (!necesitaOperacion(f.metodo_pago) || String(f.operacion || '').trim().length >= 4);
+  const terminos = f.medio === 'hoja' ? f.acepta_terminos : String(f.codigo_terminos || '').length === 6;
+  const pasos = [['titulo-datos', 'Datos', !!datos], ['titulo-membresia', 'Membresía y pago', !!pago], ['bloque-terminos', 'Términos y biometría', !!terminos]];
+  const actual = pasos.findIndex(p => !p[2]);
+  const ir = (id) => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  return (
+    <nav className="insc-pasos" aria-label="Pasos de la inscripción">
+      {pasos.map(([id, texto, listo], i) => (
+        <button key={id} type="button" className={`insc-paso${listo ? ' listo' : ''}${i === actual ? ' actual' : ''}`} onClick={() => ir(id)} aria-current={i === actual ? 'step' : undefined}>
+          <span className="insc-paso-num">{listo ? <i className="fas fa-check"></i> : i + 1}</span>
+          <span>{texto}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
 
 export default function Inscripcion({ sesion, ir }) {
   const [f, setF] = useState(VACIO);
@@ -473,6 +496,7 @@ export default function Inscripcion({ sesion, ir }) {
             </div>
             <div className="card-body">
               <form id="formInscripcion" onSubmit={procesarInscripcion}>
+                <PasosInscripcion f={f} menor={esInscripcionMenor} />
 
                 {/* Tipo de inscripción: un menor no necesita celular ni correo propios (los pone su apoderado) */}
                 <div className="btn-group w-100 mb-1" role="group" aria-label="Tipo de inscripción">
@@ -537,7 +561,7 @@ export default function Inscripcion({ sesion, ir }) {
                 <hr />
 
                 {/* Membresía */}
-                <h5 className="fw-bold mt-4 mb-3 text-secondary">Membresía</h5>
+                <h5 className="fw-bold mt-4 mb-3 text-secondary" id="titulo-membresia">Membresía</h5>
                 <div className="row mb-4">
                   <Selector etiqueta="Tipo de Membresía" valor={f.membresia_tipo} alCambiar={elegirPlan} required id="membresia_tipo" clase="col-md-6 mb-3"
                     opciones={[{ valor: '', texto: 'Selecciona una membresía...' }, ...planes]} />
