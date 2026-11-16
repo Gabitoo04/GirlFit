@@ -166,6 +166,12 @@ module.exports = {
     if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
     res.json(await require('../../services/fotosProgresoService').eliminar(id, req.params.id));
   }),
+  // Comprobante de Yape de un pago pendiente: la captura llega como imagen sin envolver y el número de operación en la URL
+  subirComprobanteYape: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/comprobantesYapeService').subir(id, req.params.id, req.body, req.query.operacion));
+  }),
   // Tienda dentro de la app: la socia compra con su sesión (sin volver a escribir su DNI ni el código del correo)
   tiendaCotizar: manejar(async (req, res) => {
     const b = req.body || {};

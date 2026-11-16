@@ -226,9 +226,11 @@ async function historialPagos(clienteId, { pagina = 1 } = {}) {
             COALESCE((SELECT GROUP_CONCAT(CONCAT(pp.metodo_pago, ' S/ ', FORMAT(pp.monto, 2)) ORDER BY pp.id SEPARATOR ' + ') FROM pagos_partes pp WHERE pp.pago_id = pagos.id), metodo_pago) AS metodo_pago, canal, estado, comprobante
      FROM pagos WHERE cliente_id = ? ORDER BY fecha_pago DESC, id DESC LIMIT ? OFFSET ?`, [clienteId, POR_PAGINA, (pag - 1) * POR_PAGINA]);
   const [[{ total }]] = await pool.query('SELECT COUNT(*) AS total FROM pagos WHERE cliente_id = ?', [clienteId]);
+  // Pagos pendientes que se pueden pagar con Yape desde la app: si puede subir el comprobante y cómo va el último
+  const yape = await require('./comprobantesYapeService').estadoDePagos(clienteId, filas.filter(p => p.estado === 'Pendiente').map(p => p.id));
   return {
     pagina: pag, por_pagina: POR_PAGINA, total: Number(total), paginas: Math.max(1, Math.ceil(Number(total) / POR_PAGINA)),
-    pagos: filas.map(p => ({ ...p, monto: Number(p.monto), voucher: CON_VOUCHER.includes(p.estado) }))
+    pagos: filas.map(p => ({ ...p, monto: Number(p.monto), voucher: CON_VOUCHER.includes(p.estado), ...(yape.get(p.id) ? { yape: yape.get(p.id) } : {}) }))
   };
 }
 

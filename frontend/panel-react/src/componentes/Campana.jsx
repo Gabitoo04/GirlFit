@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../nucleo/api';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 
-const ICONOS = { inscripcion: 'fa-user-plus', renovacion: 'fa-sync-alt', pedido: 'fa-shopping-bag', stock: 'fa-box-open', vencimiento: 'fa-calendar-times', reclamo: 'fa-book', permanencia: 'fa-hourglass-half' };
+const ICONOS = { inscripcion: 'fa-user-plus', renovacion: 'fa-sync-alt', pedido: 'fa-shopping-bag', stock: 'fa-box-open', vencimiento: 'fa-calendar-times', reclamo: 'fa-book', permanencia: 'fa-hourglass-half', comprobante: 'fa-mobile-alt' };
 const hace = (f) => {
   const s = Math.max(0, (Date.now() - new Date(f).getTime()) / 1000);
   if (s < 60) return 'ahora';

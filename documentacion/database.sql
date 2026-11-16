@@ -275,6 +275,36 @@ CREATE TABLE cambios_membresia (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
+-- Table structure for table `comprobantes_yape`
+--
+
+DROP TABLE IF EXISTS `comprobantes_yape`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `comprobantes_yape` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `pago_id` int(11) NOT NULL,
+  `cliente_id` int(11) NOT NULL,
+  `archivo` varchar(80) NOT NULL,
+  `operacion` varchar(40) NOT NULL,
+  `estado` enum('En revisión','Aprobado','Rechazado') NOT NULL DEFAULT 'En revisión',
+  `motivo` varchar(200) DEFAULT NULL,
+  `revisado_por` int(11) DEFAULT NULL,
+  `revisado_en` datetime DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_comprobantes_yape_archivo` (`archivo`),
+  KEY `idx_comprobantes_yape_pago` (`pago_id`,`estado`),
+  KEY `idx_comprobantes_yape_estado` (`estado`,`creado_en`),
+  KEY `fk_comprobantes_yape_cliente` (`cliente_id`),
+  KEY `fk_comprobantes_yape_usuario` (`revisado_por`),
+  CONSTRAINT `fk_comprobantes_yape_pago` FOREIGN KEY (`pago_id`) REFERENCES `pagos` (`id`),
+  CONSTRAINT `fk_comprobantes_yape_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_comprobantes_yape_usuario` FOREIGN KEY (`revisado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `congelamientos`
 --
 

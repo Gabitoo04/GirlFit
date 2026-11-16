@@ -30,6 +30,7 @@ process.env.CONFIG_WEB_FILE = path.join(temporalWeb, 'config_web.json');
 process.env.VIDEOS_INICIO_DIR = path.join(temporalWeb, 'videos');
 process.env.LOGOS_IMG_DIR = path.join(temporalWeb, 'img'); // los logos de prueba no reemplazan los reales
 process.env.FOTOS_PROGRESO_DIR = path.join(temporalWeb, 'fotos-progreso'); // fotos de progreso de prueba
+process.env.COMPROBANTES_YAPE_DIR = path.join(temporalWeb, 'comprobantes-yape'); // capturas de Yape de prueba
 
 async function iniciar() {
   const app = require('../../src/app');

@@ -17,7 +17,8 @@ fs.mkdirSync(IMG_DIR, { recursive: true });
 if (!fs.existsSync(LOGO_WEB) && fs.existsSync(LOGO_WEB_ORIGINAL)) fs.copyFileSync(LOGO_WEB_ORIGINAL, LOGO_WEB);
 // Las pruebas automáticas apuntan estas rutas a una carpeta temporal (no tocan la configuración real)
 const CONFIG_FILE = process.env.CONFIG_WEB_FILE || path.join(__dirname, '../config/config_web.json');
-const CAMPOS = ['whatsapp', 'instagram', 'tiktok', 'facebook', 'telefono', 'correo'];
+// yape_numero / yape_titular: a dónde yapean las socias un pago pendiente (la app lo muestra al subir el comprobante)
+const CAMPOS = ['whatsapp', 'instagram', 'tiktok', 'facebook', 'telefono', 'correo', 'yape_numero', 'yape_titular'];
 const MAX_LOGO = 3 * 1024 * 1024;
 
 fs.mkdirSync(LOGOS_DIR, { recursive: true });
@@ -73,6 +74,9 @@ const escribir = (config) => fs.writeFileSync(CONFIG_FILE, JSON.stringify(config
 function guardar(datos) {
   const limpio = {};
   for (const c of CAMPOS) limpio[c] = String((datos || {})[c] || '').trim().slice(0, 300);
+  limpio.yape_numero = limpio.yape_numero.replace(/[\s-]/g, '');
+  if (limpio.yape_numero && !/^9\d{8}$/.test(limpio.yape_numero)) throw new AppError('El número de Yape debe tener 9 dígitos y empezar con 9.');
+  limpio.yape_titular = limpio.yape_titular.slice(0, 80);
   escribir({ ...leer(), ...limpio });
   return limpio;
 }

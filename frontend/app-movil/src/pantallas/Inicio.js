@@ -8,6 +8,7 @@ import { API_URL } from '../config';
 import { miCuenta } from '../api';
 import { Aparecer, Boton, Esqueleto, Etiqueta, MensajeError, Tarjeta, fecha, soles, Text } from '../componentes';
 import { colores } from '../tema';
+import ComprobanteYape from './ComprobanteYape';
 
 // Renovar: abre la página de Membresías de la web (Mercado Pago ya funciona ahí) en una pestaña del navegador
 // dentro de la app. La socia elige la membresía y toca "Ya soy socia, renovar". Al cerrar la pestaña, la app se
@@ -128,6 +129,7 @@ export default function Inicio({ datos, recargarAviso, irA }) {
   const [hayMas, setHayMas] = useState(datos.pagos.length >= 10);
   const [cargando, setCargando] = useState(false);
   const [descargando, setDescargando] = useState(null);
+  const [pagando, setPagando] = useState(null); // pago pendiente que se paga con Yape (hoja abierta)
   const [error, setError] = useState('');
   useEffect(() => { setPagos(datos.pagos); setPagina(1); setHayMas(datos.pagos.length >= 10); setError(''); }, [datos]);
 
@@ -203,13 +205,18 @@ export default function Inicio({ datos, recargarAviso, irA }) {
       <Tarjeta titulo="Pagos">
         {ordenados.length ? ordenados.map((p, i) => {
           const pendiente = p.estado === 'Pendiente';
+          const y = p.yape;
+          const enRevision = y && y.comprobante && y.comprobante.estado === 'En revisión';
+          const rechazado = y && y.puede_subir && y.comprobante && y.comprobante.estado === 'Rechazado';
+          const estadoPago = !pendiente ? '' : enRevision ? ' · Yape · En revisión' : y && y.puede_subir ? (rechazado ? ' · Comprobante rechazado' : ' · Falta tu comprobante de Yape') : ' · En revisión';
           return (
-            <View key={p.id} style={[estilos.fila, pendiente && estilos.pagoPendiente, i === ordenados.length - 1 && { borderBottomWidth: 0 }]}>
+            <View key={p.id} style={[estilos.fila, pendiente && estilos.pagoPendiente, enRevision && { backgroundColor: colores.fondo }, i === ordenados.length - 1 && { borderBottomWidth: 0 }, { flexWrap: 'wrap' }]}>
               <View style={{ flex: 1, paddingRight: 8 }}>
                 <Text style={estilos.texto}>{p.concepto}</Text>
                 <Text style={[estilos.grisChico, pendiente && { color: colores.ambar, fontWeight: '700' }]}>
-                  {fecha(p.fecha)} · {p.metodo_pago}{p.estado === 'Cancelado' ? ' · Anulado' : ''}{pendiente ? ' · En revisión' : ''}
+                  {fecha(p.fecha)}{pendiente ? estadoPago : ` · ${p.metodo_pago}`}{p.estado === 'Cancelado' ? ' · Anulado' : ''}
                 </Text>
+                {rechazado && y.comprobante.motivo ? <Text style={[estilos.grisChico, { color: colores.rojo }]}>Motivo: {y.comprobante.motivo}</Text> : null}
               </View>
               <View style={estilos.pagoFin}>
                 <Text style={[estilos.monto, p.estado === 'Cancelado' && { textDecorationLine: 'line-through', color: colores.gris }]}>{soles(p.monto)}</Text>
@@ -221,12 +228,16 @@ export default function Inicio({ datos, recargarAviso, irA }) {
                   </Pressable>
                 ) : null}
               </View>
+              {y && y.puede_subir ? (
+                <Boton texto={rechazado ? 'Subir otro comprobante' : 'Subir comprobante'} icono="cloud-upload-outline" onPress={() => setPagando(p)} style={{ width: '100%', marginTop: 10, minHeight: 44 }} />
+              ) : null}
             </View>
           );
         }) : <Text style={estilos.gris}>No hay pagos registrados.</Text>}
         <MensajeError texto={error} />
         {hayMas ? <Boton texto="Ver más pagos" secundario cargando={cargando} onPress={verMas} /> : null}
       </Tarjeta>
+      {pagando ? <ComprobanteYape pago={pagando} clienteId={datos.id} cerrar={() => setPagando(null)} /> : null}
     </View>
   );
 }

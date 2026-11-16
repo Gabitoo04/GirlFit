@@ -18,6 +18,7 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './Pagos.css';
 import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
+import ComprobantesYape from './ComprobantesYape.jsx';
 import { METODOS_CON_PARTES, PartesPago, partesIniciales, errorPartes, partesParaEnviar, CampoOperacion, errorOperacion, necesitaOperacion } from '../componentes/PagoEnPartes.jsx';
 
 // Atajos de concepto: llenan el campo, que se puede seguir escribiendo
@@ -275,6 +276,8 @@ export default function Pagos({ sesion, ir, ruta }) {
         <Buscador id="buscador-pagos" placeholder="Buscar por clienta, concepto o nota de venta" valor={lista.q} alCambiar={lista.buscar} />
         <FiltrosRapidos opciones={opcionesFiltro} valor={filtro} alCambiar={setFiltro} />
       </div>
+
+      {esCliente ? null : <ComprobantesYape alCambiar={() => { lista.recargar(); cargarCajaHoy(); }} />}
 
       {cajaHoy ? (
         <div className="pagos-total mb-3" id="pagos-total">

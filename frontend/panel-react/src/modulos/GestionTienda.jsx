@@ -14,7 +14,7 @@ import { advertencia, escaparHTML, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import './GestionTienda.css';
 
-const CONFIG_VACIA = { whatsapp: '', instagram: '', tiktok: '', facebook: '', telefono: '', correo: '' };
+const CONFIG_VACIA = { whatsapp: '', instagram: '', tiktok: '', facebook: '', telefono: '', correo: '', yape_numero: '', yape_titular: '' };
 const MARCO = { borderRadius: 10 };
 // Mensaje del servidor, o "Error de conexión" si no hubo respuesta
 const mensajeDe = (e) => (e.estado ? e.message : 'Error de conexión');
@@ -48,7 +48,7 @@ export default function GestionTienda({ sesion, ir }) {
     if (configSucia.current) return;
     try {
       const d = await api('/api/config_web');
-      if (d) setConfig({ whatsapp: d.whatsapp || '', instagram: d.instagram || '', tiktok: d.tiktok || '', facebook: d.facebook || '', telefono: d.telefono || '', correo: d.correo || '' });
+      if (d) setConfig({ whatsapp: d.whatsapp || '', instagram: d.instagram || '', tiktok: d.tiktok || '', facebook: d.facebook || '', telefono: d.telefono || '', correo: d.correo || '', yape_numero: d.yape_numero || '', yape_titular: d.yape_titular || '' });
     } catch (e) { console.error(e); }
   }, []);
 
@@ -127,7 +127,8 @@ export default function GestionTienda({ sesion, ir }) {
     ev.preventDefault();
     const cuerpo = {
       whatsapp: config.whatsapp || '', instagram: config.instagram || '', tiktok: config.tiktok || '', facebook: config.facebook || '',
-      telefono: (config.telefono || '').trim().slice(0, 20), correo: (config.correo || '').trim().slice(0, 150)
+      telefono: (config.telefono || '').trim().slice(0, 20), correo: (config.correo || '').trim().slice(0, 150),
+      yape_numero: (config.yape_numero || '').replace(/\D/g, '').slice(0, 9), yape_titular: (config.yape_titular || '').trim().slice(0, 80)
     };
     try {
       const d = await api('/api/config_web', { metodo: 'POST', cuerpo });
@@ -263,6 +264,10 @@ export default function GestionTienda({ sesion, ir }) {
                   etiqueta={<span className="fw-bold"><i className="fab fa-instagram text-warning me-2"></i> Enlace Instagram</span>} />
                 <Campo clase="col-md-6 mb-3" id="linkTiktok" tipo="url" placeholder="https://tiktok.com/@girlfit" valor={config.tiktok} alCambiar={ponerConfig('tiktok')}
                   etiqueta={<span className="fw-bold"><i className="fab fa-tiktok text-info me-2"></i> Enlace TikTok</span>} />
+                <Campo clase="col-md-6 mb-3" id="yapeNumero" tipo="tel" solo="digitos" maxLength={9} placeholder="987654321" valor={config.yape_numero} alCambiar={ponerConfig('yape_numero')}
+                  etiqueta={<span className="fw-bold"><i className="fas fa-mobile-alt text-gf-pink me-2"></i> Yape del gimnasio (número)</span>} />
+                <Campo clase="col-md-6 mb-3" id="yapeTitular" maxLength={80} placeholder="Nombre que sale en Yape" valor={config.yape_titular} alCambiar={ponerConfig('yape_titular')}
+                  etiqueta={<span className="fw-bold"><i className="fas fa-user text-gf-pink me-2"></i> Titular del Yape</span>} />
                 <Campo clase="col-md-6 mb-3" id="linkFacebook" tipo="url" placeholder="https://facebook.com/girlfit" valor={config.facebook} alCambiar={ponerConfig('facebook')}
                   etiqueta={<span className="fw-bold"><i className="fab fa-facebook text-primary me-2"></i> Enlace Facebook</span>} />
               </div>

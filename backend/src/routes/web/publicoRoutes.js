@@ -96,6 +96,8 @@ router.get('/mi-cuenta/fotos-progreso', miCuenta.fotosProgreso);
 router.post('/mi-cuenta/fotos-progreso', limiteFotos, imagenCruda, miCuenta.subirFotoProgreso);
 router.get('/mi-cuenta/fotos-progreso/:id/archivo', miCuenta.verFotoProgreso);
 router.post('/mi-cuenta/fotos-progreso/:id/eliminar', miCuenta.eliminarFotoProgreso);
+// Comprobante de Yape de un pago pendiente (la captura, hasta 12 MB; ?operacion=...)
+router.post('/mi-cuenta/pagos/:id/comprobante-yape', limiteFotos, imagenCruda, miCuenta.subirComprobanteYape);
 
 // Tienda de la app (con la sesión de Mi cuenta): precio con su descuento de socia y el pedido (tarjeta, Yape o al recibir)
 router.post('/mi-cuenta/tienda/cotizar', miCuenta.tiendaCotizar);
