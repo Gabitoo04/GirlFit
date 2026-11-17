@@ -665,9 +665,10 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await ir(page, 'rutinas', '#grid-rutinas');
       await clicTexto(page, '.panel-modulo button', 'Nueva Rutina');
       await page.waitForSelector('#formRutina');
+      await page.waitForSelector('.rt-panel.show:not(.showing)'); // terminó de entrar el panel lateral
       await page.type('#formRutina input[type=text]', nombre);
       await page.type('#ejerciciosRutina', '1. Sentadillas (4x10)');
-      await page.click('#formRutina button[type=submit]');
+      await page.$eval('#formRutina', f => f.requestSubmit());
       await hayTexto(page, '#grid-rutinas h5, #grid-rutinas h6, #grid-rutinas .fw-bold', nombre);
       // Asignar
       await page.evaluate((n) => {

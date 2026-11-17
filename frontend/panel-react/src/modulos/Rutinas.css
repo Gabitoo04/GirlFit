@@ -2,3 +2,25 @@
 .rt-clientas { font-weight: 600; color: #495057; text-decoration: none; }
 .rt-clientas::after { content: attr(data-unidad); }
 .rt-clientas:hover { text-decoration: underline; color: #212529; }
+
+/* Diseño del prototipo: tarjetas de rutina, días como píldoras y editor en panel lateral */
+.rt-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.rt-grilla > .gf-esqueleto-tarjetas, .rt-grilla > .estado-vacio { grid-column: 1 / -1; }
+.rt-tarjeta { background: #fff; border: 1px solid #EEE7DF; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rt-tarjeta.inactiva { opacity: .65; }
+.rt-nombre { font-size: 17px; font-weight: 900 !important; margin: 0; overflow-wrap: anywhere; }
+.rt-meta { font-size: 13px; color: #6B6762; margin-top: -6px; }
+.rt-dias { display: flex; gap: 4px; }
+.rt-dias span { flex: 1; text-align: center; font-size: 11.5px; font-weight: 800; padding: 5px 0; border-radius: 8px; background: #F3EEE8; color: #B0A9A1; }
+.rt-dias span.activo { background: #AD5577; color: #fff; }
+.rt-musculos { display: flex; flex-wrap: wrap; gap: 6px; }
+.rt-musculos span { font-size: 12px; font-weight: 800; background: #FDF0F5; color: #8A2F57; border-radius: 10px; padding: 3px 9px; }
+.rt-texto { font-size: 13px; color: #2E2E2E; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rt-pie { display: flex; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid #EEE7DF; margin-top: auto; flex-wrap: wrap; }
+.rt-pie > i { color: #8C8780; font-size: 13px; }
+.rt-chip label { display: inline-block; border: 1.5px solid #EEE7DF; border-radius: 12px; padding: 7px 12px; font-size: 13.5px; font-weight: 800; color: #2E2E2E; background: #fff; cursor: pointer; margin: 0; }
+.rt-chip .btn-check:checked + label { border-color: #AD5577; background: #FDF0F5; color: #AD5577; }
+.rt-chip .btn-check:focus-visible + label { outline: 2px solid #FF9EC4; }
+.rt-panel { width: 520px !important; max-width: 100vw; }
+.rt-panel-cabecera { border-bottom: 1px solid #EEE7DF; }
+.rt-panel-pie { padding: 14px 20px; border-top: 1px solid #EEE7DF; display: flex; justify-content: flex-end; gap: 8px; }

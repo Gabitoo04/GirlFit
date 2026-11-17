@@ -8,6 +8,7 @@
 //   - Tiempo real: 'cuentas' (el servidor lo emite al cambiar rutinas y sus asignaciones).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
+import Offcanvas from 'react-bootstrap/Offcanvas';
 import Pagina from '../componentes/Pagina.jsx';
 import { AccionesFila, BotonesGuardar, Buscador, Estado, EstadoVacio, NombrePersona, TarjetasCargando } from '../componentes/Ui.jsx';
 import { Campo, Selector } from '../componentes/Campos.jsx';
@@ -177,10 +178,10 @@ function GrupoCasillas({ icono, titulo, opciones, elegidos, alAlternar }) {
       <label className="form-label fw-bold"><i className={`${icono} me-1`}></i> {titulo}</label>
       <div className="d-flex flex-wrap gap-2">
         {opciones.map(([id, nombre]) => (
-          <div className="form-check" key={id}>
-            <input className="form-check-input" type="checkbox" id={id} checked={elegidos.includes(nombre)} onChange={() => alAlternar(nombre)} />
-            <label className="form-check-label" htmlFor={id}>{nombre}</label>
-          </div>
+          <span className="rt-chip" key={id}>
+            <input type="checkbox" className="btn-check" id={id} checked={elegidos.includes(nombre)} onChange={() => alAlternar(nombre)} />
+            <label htmlFor={id}>{nombre}</label>
+          </span>
         ))}
       </div>
     </>
@@ -392,76 +393,65 @@ export default function Rutinas({ sesion, ir }) {
         <Buscador id="buscador-rutinas" placeholder="Buscar rutina por nombre o músculo" valor={q} alCambiar={setQ} />
       </div>
 
-      <h5 className="fw-bold mb-3"><i className="fas fa-dumbbell me-2" style={{ color: 'var(--gf-pink)' }}></i> Mis Rutinas</h5>
-      <div className="row" id="grid-rutinas">
-        {falla ? <div className="col-12 text-center text-danger py-5"><p>{falla}</p></div>
-          : rutinas === null ? <div className="col-12"><TarjetasCargando /></div>
-            : !rutinas.length ? <div className="col-12"><EstadoVacio icono="fa-dumbbell" texto="No hay rutinas creadas aún." detalle="Crea una desde cero o parte de una plantilla lista para usar." accion={{ texto: 'Nueva Rutina', icono: 'fa-plus', onClick: nueva }} /></div>
-              : !lista.length ? <div className="col-12"><EstadoVacio icono="fa-search" texto="No se encontró ninguna rutina con esa búsqueda." detalle="Prueba con otro nombre o con un músculo, por ejemplo Pierna." accion={{ texto: 'Ver todas', icono: 'fa-times', onClick: () => setQ('') }} /></div>
+      <div className="rt-grilla" id="grid-rutinas">
+        {falla ? <div className="text-center text-danger py-5"><p>{falla}</p></div>
+          : rutinas === null ? <TarjetasCargando />
+            : !rutinas.length ? <EstadoVacio icono="fa-dumbbell" texto="No hay rutinas creadas aún." detalle="Crea una desde cero o parte de una plantilla lista para usar." accion={{ texto: 'Nueva Rutina', icono: 'fa-plus', onClick: nueva }} />
+              : !lista.length ? <EstadoVacio icono="fa-search" texto="No se encontró ninguna rutina con esa búsqueda." detalle="Prueba con otro nombre o con un músculo, por ejemplo Pierna." accion={{ texto: 'Ver todas', icono: 'fa-times', onClick: () => setQ('') }} />
               : lista.map(({ r, t }) => (
-                <div className="col-md-6 mb-4" key={r.id}>
-                  <div className="card h-100 shadow-sm bg-white text-dark border" style={{ borderRadius: 12, overflow: 'hidden' }}>
-                    <div className="card-header bg-white text-dark border-bottom d-flex justify-content-between align-items-center pt-3 pb-2">
-                      <h5 className="card-title fw-bold mb-0 text-truncate" title={r.nombre}>{r.nombre}</h5>
-                      <Estado tipo={r.estado === 'Activa' ? 'ok' : 'neutro'}>{r.estado === 'Activa' ? 'Activa' : 'Inactiva'}</Estado>
-                    </div>
-                    <div className="card-body">
-                      <div className="mb-3">
-                        <small className="text-muted text-uppercase fw-bold d-block mb-1" style={{ fontSize: '0.7rem' }}>Días de Entrenamiento</small>
-                        <div>{t.dias.length ? t.dias.map((d, i) => <span key={i} className="badge bg-light text-dark border me-1 mb-1">{d}</span>) : '-'}</div>
-                      </div>
-                      <div className="mb-3">
-                        <small className="text-muted text-uppercase fw-bold d-block mb-1" style={{ fontSize: '0.7rem' }}>Enfoque Muscular</small>
-                        <div>{t.musculos.length ? t.musculos.map((m, i) => <span key={i} className="badge text-dark me-1 mb-1" style={{ backgroundColor: 'var(--gf-pink)' }}>{m}</span>) : '-'}</div>
-                      </div>
-                      <div>
-                        <small className="text-muted text-uppercase fw-bold d-block mb-1" style={{ fontSize: '0.7rem' }}>Ejercicios Principales</small>
-                        <TiraFotos nombres={t.nombres} fotos={fotos} max={7} />
-                        <p className="small mb-0 text-dark" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{t.texto}</p>
-                      </div>
-                    </div>
-                    <div className="card-footer bg-white border-top pt-2 pb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                      {/* El número va dentro del botón; la palabra "clienta(s)" la pone el estilo (Rutinas.css) */}
-                      <button type="button" className="btn btn-link btn-sm p-0 rt-clientas" data-unidad={(r.clientas || 0) === 1 ? ' clienta' : ' clientas'} onClick={() => abrirClientas(r)} title="Clientas con esta rutina">{r.clientas || 0}</button>
-                      <AccionesFila
-                        acciones={[
-                          { texto: 'Asignar a clientas', icono: 'fa-user-plus', clase: 'btn-gym fw-bold', onClick: () => abrirAsignar(r), oculto: r.estado !== 'Activa' },
-                          { texto: 'Editar', icono: 'fa-edit', onClick: () => editar(r) }
-                        ]}
-                        menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminar(r.id) }]} />
-                    </div>
+                <article className={`rt-tarjeta${r.estado === 'Activa' ? '' : ' inactiva'}`} key={r.id}>
+                  <div className="d-flex justify-content-between align-items-start gap-2">
+                    <h5 className="rt-nombre" title={r.nombre}>{r.nombre}</h5>
+                    <Estado tipo={r.estado === 'Activa' ? 'ok' : 'neutro'}>{r.estado === 'Activa' ? 'Activa' : 'Inactiva'}</Estado>
                   </div>
-                </div>
+                  <span className="rt-meta">{t.dias.length ? `${t.dias.length} día${t.dias.length === 1 ? '' : 's'} por semana` : 'Sin días marcados'}{t.nombres.length ? ` · ${new Set(t.nombres).size} ejercicios` : ''}</span>
+                  <div className="rt-dias">{['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map(d => (
+                    <span key={d} className={t.dias.includes(d.substring(0, 3)) ? 'activo' : ''} title={d}>{d.slice(0, 2)}</span>
+                  ))}</div>
+                  {t.musculos.length ? <div className="rt-musculos">{t.musculos.map((m, i) => <span key={i}>{m}</span>)}</div> : null}
+                  <TiraFotos nombres={t.nombres} fotos={fotos} max={7} />
+                  {t.texto ? <p className="rt-texto">{t.texto}</p> : null}
+                  <div className="rt-pie">
+                    {/* El número va dentro del botón; la palabra "clienta(s)" la pone el estilo (Rutinas.css) */}
+                    <i className="fas fa-users"></i>
+                    <button type="button" className="btn btn-link btn-sm p-0 rt-clientas" data-unidad={(r.clientas || 0) === 1 ? ' clienta' : ' clientas'} onClick={() => abrirClientas(r)} title="Clientas con esta rutina">{r.clientas || 0}</button>
+                    <span className="flex-grow-1"></span>
+                    <AccionesFila
+                      acciones={[
+                        { texto: 'Asignar', icono: 'fa-user-plus', clase: 'btn-gym fw-bold', titulo: 'Asignar a clientas', onClick: () => abrirAsignar(r), oculto: r.estado !== 'Activa' },
+                        { texto: 'Editar', icono: 'fa-edit', clase: 'btn-outline-dark', onClick: () => editar(r) }
+                      ]}
+                      menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminar(r.id) }]} />
+                  </div>
+                </article>
               ))}
       </div>
 
       {/* Crear / editar rutina */}
-      <Modal show={!!editando} onHide={() => setEditando(null)} size="lg">
+      <Offcanvas show={!!editando} onHide={() => setEditando(null)} placement="end" className="rt-panel">
         {editando ? (
-          <form id="formRutina" onSubmit={guardar}>
-            <Modal.Header closeButton><Modal.Title className="fw-bold fs-5">{editando.id ? 'Editar Rutina' : 'Nueva Rutina'}</Modal.Title></Modal.Header>
-            <Modal.Body>
+          <form id="formRutina" onSubmit={guardar} className="d-flex flex-column h-100">
+            <Offcanvas.Header closeButton className="rt-panel-cabecera"><Offcanvas.Title as="h5" className="fw-bold">{editando.id ? 'Editar rutina' : 'Nueva rutina'}</Offcanvas.Title></Offcanvas.Header>
+            <Offcanvas.Body className="flex-grow-1">
               <Campo etiqueta={<span className="fw-bold">Nombre de la Rutina</span>} valor={editando.nombre} alCambiar={poner('nombre')} obligatorio placeholder="Ej: Full Body Principiantes" clase="mb-3" />
-              <div className="row mb-3">
-                <div className="col-md-6">
-                  <GrupoCasillas icono="far fa-calendar-alt" titulo="Días de la Semana" opciones={DIAS} elegidos={editando.dias} alAlternar={(n) => alternar('dias', n)} />
-                </div>
-                <div className="col-md-6">
-                  <GrupoCasillas icono="fas fa-dumbbell" titulo="Grupos Musculares" opciones={MUSCULOS} elegidos={editando.musculos} alAlternar={(n) => alternar('musculos', n)} />
-                </div>
+              <div className="mb-3">
+                <GrupoCasillas icono="far fa-calendar-alt" titulo="Días de la semana" opciones={DIAS} elegidos={editando.dias} alAlternar={(n) => alternar('dias', n)} />
+              </div>
+              <div className="mb-3">
+                <GrupoCasillas icono="fas fa-dumbbell" titulo="Grupos musculares" opciones={MUSCULOS} elegidos={editando.musculos} alAlternar={(n) => alternar('musculos', n)} />
               </div>
               <div className="mb-3">
                 <label className="form-label fw-bold" htmlFor="ejerciciosRutina">Lista de Ejercicios</label>
                 <textarea className="form-control" id="ejerciciosRutina" rows={4} value={editando.ejercicios} onChange={(e) => poner('ejercicios')(e.target.value)} placeholder={'1. Press de Banca (4x12)\n2. Sentadillas (4x10)...'}></textarea>
               </div>
               <Selector etiqueta={<span className="fw-bold">Estado</span>} valor={editando.estado} alCambiar={poner('estado')} opciones={['Activa', 'Inactiva']} clase="mb-3" required />
-            </Modal.Body>
-            <Modal.Footer>
+            </Offcanvas.Body>
+            <div className="rt-panel-pie">
               <BotonesGuardar alCancelar={() => setEditando(null)} guardando={guardando} texto="Guardar Rutina" />
-            </Modal.Footer>
+            </div>
           </form>
         ) : null}
-      </Modal>
+      </Offcanvas>
 
       {/* Plantillas científicas */}
       <Modal show={!!plantillas} onHide={() => setPlantillas(null)} size="lg" centered scrollable>
