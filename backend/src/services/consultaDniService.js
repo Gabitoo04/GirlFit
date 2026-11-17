@@ -66,12 +66,29 @@ async function enMemoria(dni) {
   return f || null;
 }
 
+// DNI que un proveedor dijo que no existen: hasta que acabe el día no se vuelven a consultar (un número mal escrito
+// que se intenta varias veces no gasta la cuota). Vive en la memoria del servidor: al reiniciar se olvida.
+const noExisten = new Map(); // dni -> 'AAAA-MM-DD'
+const hoy = () => require('../utils/constantes').fechaLocal(new Date());
+const NO_EXISTE = 'El DNI no existe en RENIEC o no tiene datos. Revisa el número o escribe el nombre a mano.';
+
+// Si el DNI ya es de una clienta del sistema, se avisa sin gastar consulta (no se puede inscribir dos veces)
+async function clientaConDni(dni) {
+  const [[c]] = await pool.query("SELECT id, nombre FROM clientes WHERE documento = ? AND estado <> 'Eliminado' LIMIT 1", [dni]);
+  return c || null;
+}
+
 async function consultar(numero) {
   const dni = String(numero || '').trim();
   if (!/^\d{8}$/.test(dni)) throw new AppError('DNI inválido');
 
+  const clienta = await clientaConDni(dni);
+  if (clienta) throw new AppError('Esta clienta ya está inscrita.', 409, { ya_inscrita: true, cliente_id: clienta.id, nombre: clienta.nombre });
+
   const guardado = await enMemoria(dni);
   if (guardado) return resultado(guardado, true);
+
+  if (noExisten.get(dni) === hoy()) throw new AppError(NO_EXISTE, 404, { desde_memoria: true });
 
   const proveedores = orden();
   if (!proveedores.length) throw new AppError('Consulta de DNI no configurada (pon el token de Decolecta, Apisperu o Factiliza en el .env)', 503);
@@ -89,7 +106,9 @@ async function consultar(numero) {
     }
     const datos = await res.json().catch(() => null);
     if (res.status === 404 || (res.ok && datos && !p.leer(datos))) {
-      throw new AppError('El DNI no existe en RENIEC o no tiene datos. Revisa el número o escribe el nombre a mano.', 404);
+      if (noExisten.size > 5000) noExisten.clear(); // por si acaso: no crece sin límite
+      noExisten.set(dni, hoy());
+      throw new AppError(NO_EXISTE, 404);
     }
     if (!res.ok) { // cuota agotada (402/429), token vencido (401/403) o caída del proveedor: se prueba el siguiente
       fallos.push(`${nombre}: ${res.status}`);

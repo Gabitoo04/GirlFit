@@ -79,6 +79,29 @@ describe('Consulta de DNI', () => {
     assert.deepEqual(llamadas, ['factiliza']);
   });
 
+  it('un DNI que no existe no se vuelve a consultar el mismo día', async () => {
+    respuestas.factiliza = { status: 404, body: { success: false } };
+    const dni = dniNuevo();
+    assert.equal((await admin.get(`/api/consultas/dni/${dni}`)).status, 404);
+    llamadas = [];
+    const otra = await admin.get(`/api/consultas/dni/${dni}`);
+    assert.equal(otra.status, 404);
+    assert.match(otra.datos.error, /no existe/);
+    assert.deepEqual(llamadas, [], 'no gasta otra consulta');
+  });
+
+  it('si el DNI ya es de una clienta, avisa sin gastar consulta', async () => {
+    const c = await ctx.crearClienta();
+    const [[fila]] = await ctx.pool.query('SELECT documento, nombre FROM clientes WHERE id = ?', [c.id]);
+    respuestas.factiliza = factiliza('1990-01-01');
+    const r = await admin.get(`/api/consultas/dni/${fila.documento}`);
+    assert.equal(r.status, 409);
+    assert.equal(r.datos.ya_inscrita, true);
+    assert.equal(r.datos.cliente_id, c.id);
+    assert.equal(r.datos.nombre, fila.nombre);
+    assert.deepEqual(llamadas, []);
+  });
+
   it('solo usa los proveedores con token y respeta el orden elegido; sin ninguno avisa', async () => {
     delete process.env.FACTILIZA_TOKEN;
     process.env.DNI_PROVEEDORES = 'decolecta,apisperu';

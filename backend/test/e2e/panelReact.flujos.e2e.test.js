@@ -762,7 +762,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await ir(page, 'inscripcion', '#fecha_nacimiento');
       const dni = String(76600000 + Math.floor(Math.random() * 99999));
       await page.type('#documento', dni); await nav.esperar(1500);
-      if (await page.$('.swal2-confirm')) { await page.click('.swal2-confirm'); await nav.esperar(300); }
+      { const b = await page.$('.swal2-popup:not(.swal2-toast) .swal2-confirm'); if (b && await b.isVisible()) { await b.click(); await nav.esperar(300); } }
       await page.type('#nombres', 'Cámara Prueba'); await page.type('#apellidos', 'Vista Quispe');
       await poner('#fecha_nacimiento', '1995-05-05');
       await page.type('#telefono', '987654321'); await page.type('#correo', `camara.${dni}@gmail.com`); await page.type('#direccion', 'Av. Prueba 2');

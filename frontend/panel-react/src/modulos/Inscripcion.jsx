@@ -4,7 +4,8 @@
 // Pasado a React desde frontend/panel/js/inscripcion.js. Mismas rutas de la API, mismos cuerpos y mensajes.
 //   - Adulto / Menor de edad: el menor lo inscribe su padre, madre o tutor (sus datos van obligatorios).
 //     Si la fecha de nacimiento es de un menor, el formulario cambia solo a "Menor de edad".
-//   - Consulta del DNI: el nombre (y la fecha, si llega) quedan bloqueados; cambiar el DNI los libera.
+//   - Consulta del DNI con el botón "Consultar RENIEC" (no sola, para no gastar la cuota): el nombre (y la fecha, si
+//     llega) quedan bloqueados; cambiar el DNI los libera. Si el DNI ya es de una clienta, avisa y ofrece su ficha.
 //   - Biometría voluntaria (Ley 29733): sin la autorización no se captura rostro ni huella.
 //   - Términos: código de 6 dígitos enviado al correo (se dicta en recepción) u hoja impresa firmada.
 //   - 4 pasos como el prototipo (datos, membresía y pago, términos, biometría) con un resumen al costado.
@@ -164,6 +165,14 @@ export default function Inscripcion({ sesion, ir }) {
     } catch (e) {
       if (documentoActual.current.trim() !== dni) return;
       setF(liberar);
+      if (e.estado === 409 && e.datos && e.datos.ya_inscrita) {
+        const r = await Swal.fire({
+          icon: 'info', title: 'Esta clienta ya está inscrita', text: `El DNI ${dni} es de ${e.datos.nombre}. Para darle otra membresía, renuévala desde Pagos o Clientes.`,
+          showCancelButton: true, confirmButtonText: 'Ver su ficha', cancelButtonText: 'Cerrar'
+        });
+        if (r.isConfirmed) ir(`/clientes?buscar=${dni}`);
+        return;
+      }
       if (e.estado) Swal.fire('Atención', (e.datos && e.datos.error) || 'No se pudo consultar el DNI. Ingresa el nombre manualmente.', 'info');
       else Swal.fire('Error de red', 'No se pudo conectar para validar el DNI. Ingresa el nombre manualmente.', 'error');
     } finally {
@@ -174,9 +183,9 @@ export default function Inscripcion({ sesion, ir }) {
   function cambiarDocumento(v) {
     documentoActual.current = v;
     setF(x => liberar({ ...x, documento: v })); // datos de otro DNI
-    const val = v.trim();
-    if (val.length === 8 && /^\d+$/.test(val)) buscarDni(val);
   }
+  const dniListo = /^\d{8}$/.test(f.documento.trim());
+  const consultarReniec = () => { if (dniListo && !buscandoDni) buscarDni(f.documento.trim()); };
 
   // ====== CONSENTIMIENTO BIOMÉTRICO (Ley 29733) ======
   function cambiarConsentimiento(acepta) {
@@ -580,18 +589,27 @@ export default function Inscripcion({ sesion, ir }) {
                   : <>Para mayores de 18 años. Si la fecha de nacimiento es de un menor, cambia solo a &quot;Menor de edad&quot;.</>}
               </p>
               <div className="row">
-                <Campo etiqueta="DNI" valor={f.documento} alCambiar={cambiarDocumento} validar="dni" obligatorio id="documento" placeholder="8 dígitos" clase="col-md-4 mb-3" autoFocus />
+                <div className="col-md-7 mb-3">
+                  <div className="d-flex align-items-start gap-2">
+                    <Campo etiqueta="DNI" valor={f.documento} alCambiar={cambiarDocumento} validar="dni" obligatorio id="documento" placeholder="8 dígitos" clase="flex-grow-1" autoFocus
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); consultarReniec(); } }} />
+                    <button type="button" className="btn btn-outline-secondary ins-reniec" id="btn-reniec" onClick={consultarReniec}
+                      disabled={!dniListo || buscandoDni || f.reniecNombre} title="Trae el nombre oficial del DNI (gasta una consulta del mes si es un DNI nuevo)">
+                      {buscandoDni ? <><span className="spinner-border spinner-border-sm me-1"></span>Buscando</> : f.reniecNombre ? <><i className="fas fa-check me-1"></i>Validado</> : <><i className="fas fa-search me-1"></i>Consultar RENIEC</>}
+                    </button>
+                  </div>
+                </div>
+                <Campo etiqueta="Fecha de nacimiento" tipo="date" {...rangoFecha('nacimiento')} valor={f.fecha_nacimiento} alCambiar={poner('fecha_nacimiento')} obligatorio readOnly={f.reniecFecha} id="fecha_nacimiento"
+                  ayuda={edadTexto} clase="col-md-5 mb-3" />
                 <Campo etiqueta="Nombres" valor={f.nombres} alCambiar={poner('nombres')} validar="parteNombre" obligatorio readOnly={f.reniecNombre} id="nombres"
-                  placeholder={buscandoDni ? 'Buscando en RENIEC...' : ''} autoComplete="off" clase="col-md-4 mb-3" />
+                  placeholder={buscandoDni ? 'Buscando en RENIEC...' : ''} autoComplete="off" clase="col-md-6 mb-3" />
                 <Campo etiqueta="Apellidos" valor={f.apellidos} alCambiar={poner('apellidos')} validar="parteNombre" obligatorio readOnly={f.reniecNombre} id="apellidos"
-                  autoComplete="off" clase="col-md-4 mb-3" />
+                  autoComplete="off" clase="col-md-6 mb-3" />
                 <div className="col-12 mb-2 mt-n2">
                   <small className="text-success fw-bold" id="nombre_reniec">{f.marcaReniec ? <><i className="fas fa-lock me-1"></i>{f.marcaReniec}</> : null}</small>
                 </div>
-                <Campo etiqueta="Fecha de nacimiento" tipo="date" {...rangoFecha('nacimiento')} valor={f.fecha_nacimiento} alCambiar={poner('fecha_nacimiento')} obligatorio readOnly={f.reniecFecha} id="fecha_nacimiento"
-                  ayuda={edadTexto} clase="col-md-4 mb-3" />
-                <Campo etiqueta={<>Celular{opcional}</>} tipo="tel" valor={f.telefono} alCambiar={poner('telefono')} validar="celular" obligatorio={!esInscripcionMenor} placeholder="9XXXXXXXX" id="telefono" clase="col-md-4 mb-3" />
-                <Campo etiqueta={<>Correo{opcional}</>} tipo="email" valor={f.correo} alCambiar={poner('correo')} validar="correo" obligatorio={!esInscripcionMenor} placeholder="nombre@correo.com" id="correo" clase="col-md-4 mb-3" />
+                <Campo etiqueta={<>Celular{opcional}</>} tipo="tel" valor={f.telefono} alCambiar={poner('telefono')} validar="celular" obligatorio={!esInscripcionMenor} placeholder="9XXXXXXXX" id="telefono" clase="col-md-6 mb-3" />
+                <Campo etiqueta={<>Correo{opcional}</>} tipo="email" valor={f.correo} alCambiar={poner('correo')} validar="correo" obligatorio={!esInscripcionMenor} placeholder="nombre@correo.com" id="correo" clase="col-md-6 mb-3" />
                 <Campo etiqueta={<>Dirección{opcional}</>} valor={f.direccion} alCambiar={poner('direccion')} obligatorio={!esInscripcionMenor} id="direccion" clase="col-12 mb-3" />
               </div>
 

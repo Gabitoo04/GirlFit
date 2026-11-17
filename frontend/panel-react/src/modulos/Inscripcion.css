@@ -87,3 +87,4 @@
 
 @media (max-width: 575px) { .insc-tarjeta { padding: 20px 16px; } .insc-resumen { position: static; max-width: none; } }
 @media (prefers-reduced-motion: reduce) { .insc-paso-cuerpo, .insc-lista { animation: none; } }
+.ins-reniec { margin-top: 31px; white-space: nowrap; font-weight: 800; border-radius: 12px; }

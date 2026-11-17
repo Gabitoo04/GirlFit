@@ -15,7 +15,8 @@ const ponerValor = (page, selector, valor) => page.$eval(selector, (x, v) => {
   x.dispatchEvent(new Event('input', { bubbles: true }));
   x.dispatchEvent(new Event('change', { bubbles: true }));
 }, valor);
-const cerrarAviso = async (page) => { if (await page.$('.swal2-confirm')) { await page.click('.swal2-confirm'); await nav.esperar(300); } };
+// Cierra el aviso solo si hay uno a la vista (el DNI ya no se consulta solo: ya no sale el aviso de RENIEC al escribirlo)
+const cerrarAviso = async (page) => { const b = await page.$('.swal2-popup:not(.swal2-toast) .swal2-confirm'); if (b && await b.isVisible()) { await b.click(); await nav.esperar(300); } };
 
 describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No se encontró Edge ni Chrome (variable NAVEGADOR)' }, () => {
   it('política CSP: el código inyectado no se ejecuta, ni en el panel ni en la web', async () => {

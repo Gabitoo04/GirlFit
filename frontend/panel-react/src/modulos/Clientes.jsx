@@ -120,6 +120,19 @@ export default function Clientes({ sesion, ir, ruta }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ruta, lista.datos]);
 
+  // Viene de Inscripción con ?buscar=DNI (esa clienta ya estaba inscrita): la busca en la lista y abre su ficha
+  const buscada = useRef(null);
+  useEffect(() => {
+    const dni = new URLSearchParams(String(ruta || '').split('?')[1] || '').get('buscar');
+    if (!dni || buscada.current === ruta) return;
+    buscada.current = ruta;
+    lista.buscar(dni);
+    api(`/api/clientes?resumen=1&pagina=1&por_pagina=5&q=${encodeURIComponent(dni)}`)
+      .then(d => { const c = (d.filas || []).find(x => String(x.documento) === dni); if (c) abrirFicha(c); })
+      .catch(() => { /* queda la búsqueda en la lista */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ruta]);
+
   // ---------- Editar ----------
   function editarCliente(c) {
     // Nombres y apellidos (los antiguos, guardados en un solo campo, se separan solos)
