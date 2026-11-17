@@ -1,13 +1,10 @@
 // Menú lateral: siempre visible y nunca se vuelve a dibujar al cambiar de módulo. Mismo HTML y clases que el
 // menú antiguo (frontend/panel/js/menu.js), así se ve igual con los estilos de style-dashboard.css.
-// Grupos en acordeón: se abre el de la pantalla actual (o el último que abrió la usuaria).
-import { useEffect, useRef, useState } from 'react';
+// Grupos siempre abiertos, como el prototipo: un título en rosa y debajo sus módulos (sin acordeón).
+import { useEffect, useRef } from 'react';
 import { GRUPOS, MODULOS } from '../nucleo/modulos';
 import { puede } from '../nucleo/sesion';
 import { cambiarModoMenu } from '../nucleo/menuLateral';
-
-const leerGrupo = () => { try { return localStorage.getItem('girlfit_menu_grupo'); } catch (e) { return null; } };
-const guardarGrupo = (g) => { try { localStorage.setItem('girlfit_menu_grupo', g || ''); } catch (e) { /* sin almacenamiento */ } };
 
 // Enlace sin dirección visible (la barra de estado no muestra la ruta). Ctrl+clic o clic central: nueva pestaña.
 function Enlace({ ruta, activo, ir, className = '', children }) {
@@ -28,11 +25,7 @@ function Enlace({ ruta, activo, ir, className = '', children }) {
 
 export default function Menu({ sesion, actual, ir, abrirBuscador }) {
   const grupoActual = MODULOS[actual] && MODULOS[actual].grupo;
-  const [abierto, setAbierto] = useState(() => grupoActual || leerGrupo());
   const caja = useRef(null);
-
-  // Al ir a un módulo de otro grupo, se abre ese grupo
-  useEffect(() => { if (grupoActual) setAbierto(grupoActual); }, [grupoActual]);
 
   // Mantener la posición del menú (también al volver a abrir el panel)
   useEffect(() => {
@@ -43,12 +36,6 @@ export default function Menu({ sesion, actual, ir, abrirBuscador }) {
     el.addEventListener('scroll', alMover, { passive: true });
     return () => el.removeEventListener('scroll', alMover);
   }, []);
-
-  const alternar = (titulo) => {
-    const nuevo = abierto === titulo ? null : titulo;
-    setAbierto(nuevo);
-    guardarGrupo(nuevo);
-  };
 
   return (
     <nav className="sidebar" ref={caja} aria-label="Menú principal">
@@ -71,14 +58,10 @@ export default function Menu({ sesion, actual, ir, abrirBuscador }) {
           </Enlace>
         ));
         if (!titulo) return enlaces;
-        const abrir = titulo === abierto;
         const enEste = titulo === grupoActual;
         return (
-          <div key={titulo} className={`menu-grupo${abrir ? ' abierto' : ''}${enEste ? ' actual' : ''}`} data-grupo={titulo}
-            title={enEste ? 'Estás en esta sección' : undefined}>
-            <button type="button" className="menu-grupo-titulo text-uppercase" aria-expanded={abrir} onClick={() => alternar(titulo)}>
-              <i className={`fas ${iconoGrupo}`}></i><span>{titulo}</span><i className="fas fa-chevron-down menu-grupo-flecha"></i>
-            </button>
+          <div key={titulo} className={`menu-grupo abierto fijo${enEste ? ' actual' : ''}`} data-grupo={titulo} role="group" aria-label={titulo}>
+            <div className="menu-grupo-titulo text-uppercase"><i className={`fas ${iconoGrupo}`}></i><span>{titulo}</span></div>
             <div className="menu-grupo-items"><div>{enlaces}</div></div>
           </div>
         );

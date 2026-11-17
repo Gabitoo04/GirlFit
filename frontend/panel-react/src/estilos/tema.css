@@ -131,3 +131,8 @@ html .panel-modulo .btn-gym, html .modal .btn-gym, html .swal2-popup .btn-gym { 
 html .table > thead.table-active > tr > *, html .table > .table-active > * { --bs-table-bg-state: transparent; box-shadow: none; background: transparent !important; }
 /* Tarjetas de indicadores del Dashboard: conservan su color, solo cambian las esquinas */
 html .card-box { border-radius: 20px !important; box-shadow: none !important; }
+
+/* Menú sin acordeón (como el prototipo): los grupos son solo un título, no se tocan */
+html .menu-grupo.fijo .menu-grupo-titulo { cursor: default; background: transparent !important; box-shadow: none !important; color: var(--gf-rosa-logo) !important; padding: 0 12px 4px !important; }
+html .menu-grupo.fijo .menu-grupo-titulo span::after { display: none !important; }
+html .menu-grupo.fijo { margin-top: 14px; }
