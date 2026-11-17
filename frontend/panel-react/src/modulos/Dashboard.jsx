@@ -29,20 +29,60 @@ function Comparacion({ hoy, ayer, dinero = false }) {
   );
 }
 
-// Gráfico de líneas propio (SVG): ingresos acumulados por hora, hoy (rosa) frente a ayer (gris punteado)
+// Curva suave que pasa por todos los puntos sin "pasarse" (interpolación monótona de Fritsch-Carlson): como los
+// ingresos son acumulados, la curva nunca baja donde los datos no bajan. Devuelve el atributo "d" de un <path>.
+function curvaSuave(pts) {
+  if (pts.length < 2) return pts.length ? `M${pts[0][0]},${pts[0][1]}` : '';
+  const n = pts.length;
+  const dx = [], m = [], t = new Array(n);
+  for (let i = 0; i < n - 1; i++) { dx[i] = pts[i + 1][0] - pts[i][0]; m[i] = (pts[i + 1][1] - pts[i][1]) / dx[i]; }
+  t[0] = m[0]; t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+    const a = t[i] / m[i], b = t[i + 1] / m[i], h = a * a + b * b;
+    if (h > 9) { const k = 3 / Math.sqrt(h); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+  }
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < n - 1; i++) {
+    const c = dx[i] / 3;
+    d += ` C${pts[i][0] + c},${pts[i][1] + c * t[i]} ${pts[i + 1][0] - c},${pts[i + 1][1] - c * t[i + 1]} ${pts[i + 1][0]},${pts[i + 1][1]}`;
+  }
+  return d;
+}
+
+// Gráfico propio (SVG): ingresos acumulados por hora, hoy (rosa, con degradado) frente a ayer (gris punteado).
+// Al pasar el mouse (o el dedo) se ve lo cobrado hasta esa hora, hoy y ayer.
 function GraficoHoras({ porHora }) {
-  const ancho = 640, alto = 230, izq = 52, der = 12, arr = 12, abj = 28;
+  const [sobre, setSobre] = useState(null); // índice de la hora señalada
+  const ancho = 640, alto = 230, izq = 52, der = 12, arr = 16, abj = 28;
   const { horas, hoy, ayer } = porHora;
   const maximo = Math.max(1, ...hoy.filter(v => v !== null), ...ayer);
   const paso = Math.pow(10, Math.floor(Math.log10(maximo)));
   const tope = Math.ceil(maximo / paso) * paso;
   const x = (i) => izq + (i / (horas.length - 1)) * (ancho - izq - der);
   const y = (v) => arr + (1 - v / tope) * (alto - arr - abj);
-  const linea = (vals) => vals.map((v, i) => (v === null ? null : `${x(i)},${y(v)}`)).filter(Boolean).join(' ');
+  const puntos = (vals) => vals.map((v, i) => (v === null ? null : [x(i), y(v)])).filter(Boolean);
   const ultimo = hoy.reduce((u, v, i) => (v === null ? u : i), -1);
   const lineasY = [0, 0.25, 0.5, 0.75, 1].map(f => tope * f);
+  const ptsHoy = puntos(hoy);
+  const curvaHoy = curvaSuave(ptsHoy);
+  const senalar = (e) => {
+    const caja = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - caja.left) / caja.width) * ancho;
+    const i = Math.round(((px - izq) / (ancho - izq - der)) * (horas.length - 1));
+    setSobre(i < 0 || i >= horas.length ? null : i);
+  };
+  const etiquetaX = sobre === null ? 0 : Math.min(Math.max(x(sobre), izq + 70), ancho - der - 70);
   return (
-    <svg className="dash-grafico" viewBox={`0 0 ${ancho} ${alto}`} role="img" aria-label="Ingresos acumulados por hora, hoy frente a ayer">
+    <svg className="dash-grafico" viewBox={`0 0 ${ancho} ${alto}`} role="img" aria-label="Ingresos acumulados por hora, hoy frente a ayer"
+      onPointerMove={senalar} onPointerLeave={() => setSobre(null)}>
+      <defs>
+        <linearGradient id="dash-degradado" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#FF9EC4" stopOpacity=".45" />
+          <stop offset="100%" stopColor="#FF9EC4" stopOpacity="0" />
+        </linearGradient>
+      </defs>
       {lineasY.map(v => (
         <g key={v}>
           <line x1={izq} x2={ancho - der} y1={y(v)} y2={y(v)} className="dash-grafico-guia" />
@@ -50,10 +90,23 @@ function GraficoHoras({ porHora }) {
         </g>
       ))}
       {horas.map((h, i) => (i % 2 === 0 ? <text key={h} x={x(i)} y={alto - 8} textAnchor="middle" className="dash-grafico-eje">{h}h</text> : null))}
-      <polyline points={linea(ayer)} className="dash-linea-ayer" />
-      {ultimo >= 0 && <polygon points={`${x(0)},${y(0)} ${linea(hoy)} ${x(ultimo)},${y(0)}`} className="dash-area-hoy" />}
-      <polyline points={linea(hoy)} className="dash-linea-hoy" />
-      {ultimo >= 0 && <circle cx={x(ultimo)} cy={y(hoy[ultimo])} r="5" className="dash-punto-hoy"><title>{soles(hoy[ultimo])}</title></circle>}
+      <path d={curvaSuave(puntos(ayer))} className="dash-linea-ayer" />
+      {ptsHoy.length > 1 && <path d={`${curvaHoy} L${ptsHoy[ptsHoy.length - 1][0]},${y(0)} L${ptsHoy[0][0]},${y(0)} Z`} fill="url(#dash-degradado)" className="dash-area-hoy" />}
+      <path d={curvaHoy} className="dash-linea-hoy" />
+      {ultimo >= 0 && sobre === null && <circle cx={x(ultimo)} cy={y(hoy[ultimo])} r="5" className="dash-punto-hoy"><title>{soles(hoy[ultimo])}</title></circle>}
+      {sobre !== null ? (
+        <g className="dash-sobre" pointerEvents="none">
+          <line x1={x(sobre)} x2={x(sobre)} y1={arr} y2={y(0)} className="dash-sobre-guia" />
+          <circle cx={x(sobre)} cy={y(ayer[sobre] || 0)} r="4" className="dash-punto-ayer" />
+          {hoy[sobre] !== null ? <circle cx={x(sobre)} cy={y(hoy[sobre])} r="5" className="dash-punto-hoy" /> : null}
+          <g transform={`translate(${etiquetaX - 66}, ${arr})`}>
+            <rect width="132" height="50" rx="10" className="dash-sobre-caja" />
+            <text x="10" y="17" className="dash-sobre-hora">Hasta las {horas[sobre]}:00</text>
+            <text x="10" y="32" className="dash-sobre-hoy">Hoy: {hoy[sobre] === null ? '—' : soles(hoy[sobre])}</text>
+            <text x="10" y="45" className="dash-sobre-ayer">Ayer: {soles(ayer[sobre] || 0)}</text>
+          </g>
+        </g>
+      ) : null}
     </svg>
   );
 }

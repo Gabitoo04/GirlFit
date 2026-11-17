@@ -24,8 +24,8 @@
 .dash-grafico-vacio { aspect-ratio: 640 / 230; }
 .dash-grafico-guia { stroke: #EEE7DF; stroke-width: 1; }
 .dash-grafico-eje { font-size: 11px; fill: #8C8780; font-weight: 700; font-family: inherit; }
-.dash-linea-hoy { fill: none; stroke: #AD5577; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
-.dash-area-hoy { fill: rgba(255, 158, 196, .18); }
+.dash-linea-hoy { fill: none; stroke: #AD5577; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 4px 6px rgba(173, 85, 119, .25)); }
+.dash-area-hoy { stroke: none; }
 .dash-linea-ayer { fill: none; stroke: #B9B3AB; stroke-width: 2; stroke-dasharray: 5 5; stroke-linejoin: round; }
 .dash-punto-hoy { fill: #fff; stroke: #AD5577; stroke-width: 3; }
 .dash-leyenda { font-size: 12.5px; font-weight: 700; color: var(--gf-gris, #6B6762); display: flex; align-items: center; gap: 6px; }
@@ -45,3 +45,12 @@
 .dash-venta-icono.delivery { background: #E3F4EC; color: #2E7D5B; }
 
 .dash-actividad { max-height: 320px; overflow-y: auto; }
+
+/* Señalar una hora del gráfico */
+.dash-grafico { cursor: crosshair; touch-action: pan-y; }
+.dash-sobre-guia { stroke: #AD5577; stroke-width: 1; stroke-dasharray: 3 3; opacity: .5; }
+.dash-punto-ayer { fill: #fff; stroke: #B9B3AB; stroke-width: 2; }
+.dash-sobre-caja { fill: #2E2E2E; }
+.dash-sobre-hora { font-size: 10.5px; fill: #E8E2D3; font-weight: 700; font-family: inherit; }
+.dash-sobre-hoy { font-size: 11.5px; fill: #FF9EC4; font-weight: 900; font-family: inherit; }
+.dash-sobre-ayer { font-size: 10.5px; fill: #CFC8BE; font-weight: 700; font-family: inherit; }
