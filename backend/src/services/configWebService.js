@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { AppError } = require('../utils/errores');
+const { esImagenReal } = require('../utils/imagen');
 
 // Carpeta de imágenes del sistema (las pruebas usan una temporal con LOGOS_IMG_DIR: no tocan los logos reales)
 const IMG_DIR = process.env.LOGOS_IMG_DIR || path.join(__dirname, '../../../frontend/compartido/img');
@@ -39,7 +40,7 @@ function listarLogos() {
 
 function subirLogo(base64) {
   const m = String(base64 || '').match(/^data:image\/(png|jpe?g|webp|gif);base64,(.+)$/);
-  if (!m) throw new AppError('El logo debe ser una imagen (PNG, JPG, WEBP o GIF).');
+  if (!m || !esImagenReal(base64)) throw new AppError('El logo debe ser una imagen (PNG, JPG, WEBP o GIF).');
   const datos = Buffer.from(m[2], 'base64');
   if (datos.length > MAX_LOGO) throw new AppError('El logo es muy pesado (máximo 3 MB).');
   const nombre = `logo_${Date.now()}.png`;

@@ -13,6 +13,13 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 
 const soles = (n) => `S/ ${Number(n || 0).toFixed(2)}`;
 const imagen = (id) => `/api/pagos/comprobantes-yape/${id}/imagen`;
+// Si la captura ya no está en el servidor (por ejemplo, un respaldo restaurado sin la carpeta datos-privados), se
+// avisa en vez de mostrar una imagen rota: hay que pedirle a la clienta que la vuelva a subir.
+function CapturaYape({ id, alt, style }) {
+  const [falla, setFalla] = useState(false);
+  if (falla) return <span className="d-inline-flex align-items-center justify-content-center text-center small text-muted rounded-3" style={{ ...(style || { width: '100%', minHeight: 120 }), background: '#EFE9E1', padding: 4, fontSize: 11 }}>Imagen no disponible</span>;
+  return <img src={imagen(id)} alt={alt} style={style} onError={() => setFalla(true)} />;
+}
 
 // abrirId: id del comprobante a abrir (botón "Revisar" de la lista de Pagos); alAbrir() avisa que ya se abrió
 export default function ComprobantesYape({ alCambiar, abrirId, alAbrir }) {
@@ -78,7 +85,7 @@ export default function ComprobantesYape({ alCambiar, abrirId, alAbrir }) {
         {lista.map(c => (
           <div key={c.id} className="d-flex flex-wrap align-items-center gap-3 border rounded-3 p-2">
             <button type="button" className="btn p-0 border-0" onClick={() => setViendo(c)} title="Ver la captura">
-              <img src={imagen(c.id)} alt={`Captura del Yape de ${c.cliente}`} style={{ width: 54, height: 72, objectFit: 'cover', borderRadius: 8 }} />
+              <CapturaYape id={c.id} alt={`Captura del Yape de ${c.cliente}`} style={{ width: 54, height: 72, objectFit: 'cover', borderRadius: 8 }} />
             </button>
             <div className="flex-grow-1" style={{ minWidth: 180 }}>
               <div className="fw-bold">{c.cliente}</div>
@@ -101,7 +108,7 @@ export default function ComprobantesYape({ alCambiar, abrirId, alAbrir }) {
         {viendo ? (
           <Offcanvas.Body className="d-flex flex-column gap-3">
             <a href={imagen(viendo.id)} target="_blank" rel="noopener noreferrer" className="yape-captura" title="Abrir la captura en grande">
-              <img src={imagen(viendo.id)} alt={`Captura del Yape de ${viendo.cliente}`} />
+              <CapturaYape key={viendo.id} id={viendo.id} alt={`Captura del Yape de ${viendo.cliente}`} />
             </a>
             <dl className="yape-datos">
               <div><dt>Clienta</dt><dd>{viendo.cliente}</dd></div>

@@ -4,6 +4,7 @@
 // Reglas y validaciones; el acceso a datos está en repositories/sitioRepository.js
 const repo = require('../repositories/sitioRepository');
 const { AppError } = require('../utils/errores');
+const { esImagenReal } = require('../utils/imagen');
 const validar = require('../utils/validar');
 
 const ESTADOS = ['Activo', 'Inactivo'];
@@ -56,7 +57,7 @@ async function eliminarSede(id) {
 
 // Foto en base64 (PNG/JPG/WEBP) o ruta propia /img/...; nunca otra URL (evita contenido externo en la web)
 function validarFoto(foto) {
-  if (!/^data:image\/(png|jpe?g|webp);base64,/.test(foto) && !/^\/img\//.test(foto)) throw new AppError('La foto debe ser una imagen PNG, JPG o WEBP.');
+  if (!/^\/img\//.test(foto) && (!/^data:image\/(png|jpe?g|webp);base64,/.test(foto) || !esImagenReal(foto))) throw new AppError('La foto debe ser una imagen PNG, JPG o WEBP.');
   if (foto.length > MAX_FOTO) throw new AppError('La foto es muy pesada (máximo 1.5 MB).');
 }
 

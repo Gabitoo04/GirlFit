@@ -108,3 +108,19 @@ describe('Historial de Ventas solo ve los pagos', () => {
     }
   });
 });
+
+describe('Contacto, Yape, logo, videos y aforo de la web: solo Gestión de Tienda', () => {
+  it('con solo Configuración no se cambian (antes sí: podía poner otro número de Yape)', async () => {
+    const t = await trabajadorCon(['configuracion']);
+    assert.equal((await t.sesion.post('/api/config_web', { yape_numero: '911111111' })).status, 403);
+    assert.equal((await t.sesion.put('/api/aforo', { activo: true, maximo: 1, minutos: 15 })).status, 403);
+    assert.equal((await t.sesion.post('/api/logos/set_active', { filename: 'x.png' })).status, 403);
+    assert.equal((await t.sesion.put('/api/videos_inicio/activos', { archivos: [] })).status, 403);
+    assert.equal((await t.sesion.get('/api/empresa')).status, 200, 'los datos de la empresa siguen en Configuración');
+  });
+  it('con Gestión de Tienda sí', async () => {
+    const t = await trabajadorCon(['gestion_tienda']);
+    assert.equal((await t.sesion.get('/api/aforo')).status, 200);
+    assert.equal((await t.sesion.get('/api/videos_inicio')).status, 200);
+  });
+});

@@ -79,8 +79,6 @@ export function errorPartes(total, partes) {
 export const partesParaEnviar = (partes) => partes.map(p => ({ metodo_pago: p.metodo_pago, monto: Number(p.monto),
   ...(necesitaOperacion(p.metodo_pago) ? { operacion: String(p.operacion || '').trim() } : {}) }));
 
-// Texto corto para mostrar un pago mixto: "Yape S/ 50.00 + Efectivo S/ 50.00"
-export const textoPartes = (partes) => (partes || []).map(p => `${p.metodo_pago} ${soles(centimos(p.monto))}`).join(' + ');
 
 export function PartesPago({ total, partes, alCambiar, idBase = 'parte' }) {
   const cambiar = (i, campo) => (v) => alCambiar(partes.map((p, j) => (j === i ? { ...p, [campo]: v } : p)));

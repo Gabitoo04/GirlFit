@@ -31,10 +31,16 @@ describe('Sedes', () => {
   });
 });
 
+// Fotos de prueba con la firma real del formato (el servidor revisa los primeros bytes, no solo "data:image/...")
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+
 describe('Entrenadoras', () => {
   it('con sede y foto; la web no publica datos internos', async () => {
     const s = await admin.post('/api/sedes', { nombre: 'Sede Entrenadoras', direccion: 'Av. 3' });
-    const foto = 'data:image/png;base64,' + Buffer.from('imagen').toString('base64');
+    const foto = 'data:image/png;base64,' + Buffer.concat([PNG, Buffer.from('imagen')]).toString('base64');
+    const disfrazada = 'data:image/png;base64,' + Buffer.from('esto es texto, no una imagen').toString('base64');
+    assert.equal((await admin.post('/api/entrenadoras', { nombre: 'Foto Falsa', especialidad: 'Crossfit', foto: disfrazada })).status, 400, 'un texto con nombre de imagen no pasa');
     const e = await admin.post('/api/entrenadoras', { nombre: 'Lucía Fuerte', especialidad: 'Crossfit', descripcion: 'Coach', sede_id: s.datos.id, foto });
     assert.equal(e.status, 201, JSON.stringify(e.datos));
     const pub = (await web.get('/api/publico/entrenadoras')).datos.find(x => x.id === e.datos.id);
@@ -48,7 +54,7 @@ describe('Entrenadoras', () => {
   });
 
   it('Espacios: varias fotos, la web solo publica los activos y se valida cada foto', async () => {
-    const foto = (t) => 'data:image/jpeg;base64,' + Buffer.from(t).toString('base64');
+    const foto = (t) => 'data:image/jpeg;base64,' + Buffer.concat([JPG, Buffer.from(t)]).toString('base64');
     const e = await admin.post('/api/espacios', { nombre: 'Zona Prueba', descripcion: 'Con fotos', icono: 'bi-heart-pulse', fotos: [foto('a'), foto('b')] });
     assert.equal(e.status, 201, JSON.stringify(e.datos));
     const oculto = await admin.post('/api/espacios', { nombre: 'Espacio Oculto', estado: 'Inactivo' });
@@ -121,7 +127,7 @@ describe('Entrenadoras', () => {
     assert.equal(lista.find(d => d.id === enc.datos.id).encuadre, '50% 20%');
     assert.equal(lista.find(d => d.id === malo.datos.id).encuadre, '50% 50%');
     // Banner: imagen sin título (ya trae su texto) y mostrada completa; sin título ni imagen no se acepta
-    const img = 'data:image/jpeg;base64,' + Buffer.from('banner').toString('base64');
+    const img = 'data:image/jpeg;base64,' + Buffer.concat([JPG, Buffer.from('banner')]).toString('base64');
     assert.equal((await admin.post('/api/carrusel', { titulo: '', texto: 'solo texto' })).status, 400, 'sin título ni imagen');
     const banner = await admin.post('/api/carrusel', { titulo: '', foto: img, ajuste: 'Completa' });
     assert.equal(banner.status, 201, JSON.stringify(banner.datos));

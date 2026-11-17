@@ -6,6 +6,7 @@
 const repo = require('../repositories/sitioRepository');
 const configWeb = require('./configWebService');
 const { AppError } = require('../utils/errores');
+const { esImagenReal } = require('../utils/imagen');
 const validar = require('../utils/validar');
 const { fechaLocal } = require('../utils/constantes');
 
@@ -44,7 +45,7 @@ function datos(d) {
   if (d.foto !== undefined) { // sin cambio si no se envía
     const foto = d.foto || null;
     if (foto) {
-      if (!/^data:image\/(png|jpe?g|webp);base64,/.test(foto)) throw new AppError('La foto debe ser una imagen PNG, JPG o WEBP.');
+      if (!/^data:image\/(png|jpe?g|webp);base64,/.test(foto) || !esImagenReal(foto)) throw new AppError('La foto debe ser una imagen PNG, JPG o WEBP.');
       if (foto.length > MAX_FOTO) throw new AppError('La foto es muy pesada (máximo 2 MB).');
     }
     r.foto = foto;

@@ -1,5 +1,4 @@
 // Piezas pequeñas que repiten varios módulos.
-import { useEffect, useRef } from 'react';
 import { Campo } from './Campos.jsx';
 
 // Tarjeta de indicador (Caja, Reportes): <div className="row g-3"><Kpi titulo=... /></div>
@@ -30,18 +29,3 @@ export function CamposNombre({ nombres, apellidos, alCambiarNombres, alCambiarAp
   );
 }
 
-// Gráfico de Chart.js: <Grafico config={{ type: 'bar', data, options }} alto={260} />
-// Chart.js se carga solo en los módulos que tienen gráficos.
-export function Grafico({ config, alto = 260 }) {
-  const lienzo = useRef(null);
-  const texto = JSON.stringify(config);
-  useEffect(() => {
-    let grafico = null;
-    let vivo = true;
-    import('chart.js/auto').then(({ default: Chart }) => {
-      if (vivo) grafico = new Chart(lienzo.current, JSON.parse(texto));
-    });
-    return () => { vivo = false; if (grafico) grafico.destroy(); };
-  }, [texto]);
-  return <div style={{ position: 'relative', height: alto }}><canvas ref={lienzo}></canvas></div>;
-}

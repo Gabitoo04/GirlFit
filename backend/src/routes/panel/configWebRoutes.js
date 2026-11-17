@@ -1,10 +1,12 @@
-// Logos y configuración de la web. Lectura pública (la usa la página web); escritura: Configuración o Gestión de Tienda
+// Logos y configuración de la web. Lectura pública (la usa la página web); escritura: solo Gestión de Tienda
+// (Página web → Inicio y contacto). Antes también "Configuración", pero ahí ya no se editan: con ese permiso alguien
+// podía cambiar el número de Yape del gimnasio o el contacto de la web sin tener acceso a esa pantalla.
 const express = require('express');
 const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
 const { requireOpcion } = require('../../middlewares/authMiddleware');
 const configWeb = require('../../controllers/panel/configWebController');
 
-const puedeEditar = requireOpcion('configuracion', 'gestion_tienda');
+const puedeEditar = requireOpcion('gestion_tienda');
 
 router.get('/logos', configWeb.logos);
 router.post('/logos/upload', puedeEditar, configWeb.subirLogo);
