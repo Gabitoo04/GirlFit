@@ -27,10 +27,15 @@ function publicarPrecio(item) {
   const { precio_oferta, oferta_hasta, precio_vigente, en_oferta, ...resto } = c;
   return { ...resto, precio: precio_vigente, ...(en_oferta ? { precio_normal: Number(item.precio), oferta_hasta: hasta || null } : {}) };
 }
+// La web marca "la más elegida" (la que más socias tienen vigente) sin publicar cuántas son
 async function planes() {
   const [filas] = await pool.query(
     "SELECT id, nombre, precio, precio_oferta, oferta_hasta, duracion_dias, beneficios FROM membresias WHERE estado = 'Activo' ORDER BY duracion_dias, precio");
-  return filas.map(publicarPrecio);
+  const [conteo] = await pool.query(
+    "SELECT tipo, COUNT(DISTINCT cliente_id) AS n FROM clientes_membresias WHERE estado = 'Activa' AND fecha_vencimiento >= CURDATE() GROUP BY tipo");
+  const porNombre = new Map(conteo.map(c => [String(c.tipo).toLowerCase(), Number(c.n)]));
+  const maximo = Math.max(0, ...filas.map(f => porNombre.get(String(f.nombre).toLowerCase()) || 0));
+  return filas.map(f => ({ ...publicarPrecio(f), ...(maximo > 0 && (porNombre.get(String(f.nombre).toLowerCase()) || 0) === maximo ? { mas_elegida: true } : {}) }));
 }
 
 async function productos() {

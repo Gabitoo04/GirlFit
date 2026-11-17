@@ -44,7 +44,8 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     assert.ok(page.url().endsWith('/membresias.html'), 'el enlace antiguo redirige');
     await page.waitForSelector('#planesGrid .plan-card');
     const [catalogo] = await e.ctx.pool.query("SELECT nombre FROM membresias WHERE estado = 'Activo'");
-    const enWeb = await page.$$eval('#planesGrid .plan-name', es => es.map(x => x.innerText));
+    // El título es corto ("3 meses"); el nombre completo del catálogo va en la tarjeta (y debajo del título)
+    const enWeb = await page.$$eval('#planesGrid .plan-card', es => es.map(x => x.dataset.nombre));
     assert.deepEqual(enWeb.sort(), catalogo.map(c => c.nombre).sort());
     assert.deepEqual(page.erroresJS, []);
     await page.cerrar();

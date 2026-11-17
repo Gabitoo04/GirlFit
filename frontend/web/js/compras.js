@@ -100,24 +100,43 @@
         const dif = Number(base.precio) * meses - Number(p.precio);
         return dif >= 0.01 ? { mes: Number(p.precio) / meses, dif } : null;
       };
+      // Recomendada: la que más socias eligen (la marca el servidor sin dar números); si no hay datos, la de mejor precio
+      const recomendada = _planes.find(p => p.mas_elegida) || mejor;
+      // Nombre corto y grande ("Membresía por 3 meses" -> "3 meses"); el nombre completo va debajo
+      const corto = (n) => { const t = String(n || '').replace(/^membres[ií]a\s+(por\s+|de\s+)?/i, '').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : n; };
+      const perfil = (d, nombre) => (/interdiar/i.test(nombre) ? ['bi-calendar2-week', '3 días por semana, a tu ritmo']
+        : d <= 1 ? ['bi-lightning-charge', 'Para probar o venir un día']
+          : d <= 15 ? ['bi-calendar-week', 'Para una temporada corta']
+            : d <= 31 ? ['bi-calendar-heart', 'Para empezar a entrenar']
+              : d <= 70 ? ['bi-arrow-repeat', 'Dos meses para crear el hábito']
+                : d <= 120 ? ['bi-graph-up-arrow', 'Constancia y ahorro']
+                  : d <= 200 ? ['bi-stars', 'Medio año de resultados'] : ['bi-trophy', 'Todo el año, el mejor precio']);
       grid.innerHTML = _planes.map(p => {
-        const destacado = p.id === mejor.id;
+        const esRecomendada = p.id === recomendada.id;
+        const esMejor = p.id === mejor.id && !esRecomendada;
+        const [icono, frase] = perfil(Number(p.duracion_dias), p.nombre);
         const beneficios = String(p.beneficios || '').split(/\r?\n|;/).map(b => b.trim()).filter(b => b && !/^(aun|aún|no hay|sin) /i.test(b));
         const periodo = p.duracion_dias === 30 ? '/ mes' : `/ ${p.duracion_dias} días`;
+        const porDia = Number(p.duracion_dias) > 1 ? `${soles(Number(p.precio) / Number(p.duracion_dias))} al día` : '';
+        const cinta = esRecomendada ? `<span class="plan-cinta"><i class="bi bi-star-fill"></i> RECOMENDADA · ${p.mas_elegida ? 'La más elegida' : 'Mejor precio'}</span>` : '';
+        const insignia = p.precio_normal ? '<span class="plan-badge">EN OFERTA</span>' : (esMejor ? '<span class="plan-badge">MEJOR PRECIO</span>' : '');
         return `
           <div class="col-md-6 col-lg-4 d-flex justify-content-center">
-            <div class="plan-card ${destacado ? 'plan-featured' : ''}">
-              ${p.precio_normal ? '<span class="plan-badge">EN OFERTA</span>' : (destacado ? '<span class="plan-badge">MEJOR PRECIO</span>' : '')}
-              <div class="plan-name">${escaparHTML(p.nombre)}</div>
-              <div class="plan-desc">${p.duracion_dias} días de acceso</div>
+            <div class="plan-card ${esRecomendada ? 'plan-recomendada' : ''}" data-nombre="${escaparHTML(p.nombre)}">
+              ${cinta}${insignia}
+              <div class="plan-icono"><i class="bi ${icono}"></i></div>
+              <div class="plan-name">${escaparHTML(corto(p.nombre))}</div>
+              <div class="plan-frase">${escaparHTML(frase)}</div>
+              <div class="plan-desc">${escaparHTML(p.nombre)} · ${p.duracion_dias} ${Number(p.duracion_dias) === 1 ? 'día' : 'días'} de acceso</div>
               ${p.precio_normal ? `<div class="oferta-tag">OFERTA${p.oferta_hasta ? ' hasta el ' + fecha(p.oferta_hasta) : ''} · <s>${soles(p.precio_normal)}</s></div>` : ''}
               <div class="plan-price">${soles(p.precio)} <span>${periodo}</span></div>
+              ${porDia ? `<div class="plan-dia">${porDia}</div>` : ''}
               ${ahorro(p) ? `<div class="plan-ahorro"><i class="bi bi-piggy-bank"></i> Ahorras ${soles(ahorro(p).dif)} · ${soles(ahorro(p).mes)} al mes</div>` : ''}
               <ul class="plan-features">
                 ${(beneficios.length ? beneficios : ['Zona de pesas y cardio', 'Acceso con reconocimiento facial']).map(b => `<li><i class="bi bi-check-circle-fill"></i>${escaparHTML(b)}</li>`).join('')}
               </ul>
-              <button class="btn-plan ${destacado ? 'border-0' : 'btn-plan-outline'} w-100" data-web="inscribir" data-id="${Number(p.id)}">Inscribirme</button>
-              <button class="btn btn-link w-100 mt-2 text-decoration-none" style="color: var(--pink);" data-web="renovar" data-id="${Number(p.id)}">Ya soy socia, renovar</button>
+              <button class="btn-plan ${esRecomendada ? 'btn-plan-claro' : 'btn-plan-outline'} w-100" data-web="inscribir" data-id="${Number(p.id)}">${esRecomendada ? 'Quiero esta membresía' : 'Inscribirme'}</button>
+              <button class="btn btn-link w-100 mt-2 text-decoration-none plan-renovar" data-web="renovar" data-id="${Number(p.id)}">Ya soy socia, renovar</button>
             </div>
           </div>`;
       }).join('');
