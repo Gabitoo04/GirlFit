@@ -4,21 +4,27 @@
 // El navegador solo captura cuadros y dibuja. El servidor detecta, sigue y reconoce los rostros y registra la
 // asistencia (backend/src/sockets/asistenciaFacial.js). El siguiente cuadro se envía cuando llega la respuesta
 // del anterior (nunca hay cuadros en cola). Al salir del módulo se apagan la cámara y la conexión.
+// Diseño del prototipo: selector Cámara | Manual, el último resultado debajo de la cámara y los ingresos de hoy a la derecha.
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
+import ModoAsistencia from '../componentes/ModoAsistencia.jsx';
+import { nombrePropio } from '../componentes/Ui.jsx';
+import { api } from '../nucleo/api';
+import { useTiempoReal } from '../nucleo/tiempoReal';
 import { cargarEscaneo } from '../nucleo/escaneoFacial';
 import './AsistenciaFacial.css';
+import './Asistencias.css';
 
 const COLORES = { reconocido: 'rgba(40, 167, 69, 0.95)', analizando: 'rgba(255, 193, 7, 0.95)', desconocido: 'rgba(220, 53, 69, 0.95)' };
 const ESTILOS = {
-  exito: { clase: 'text-success', icono: 'fa-check-circle', texto: () => 'INGRESO REGISTRADO' },
-  ya_registrada: { clase: 'text-info', icono: 'fa-check-double', texto: () => 'YA SE REGISTRÓ HOY' },
-  fuera_horario: { clase: 'text-warning', icono: 'fa-hourglass-end', texto: () => 'FUERA DE HORARIO' },
-  personal: { clase: 'text-info', icono: 'fa-id-badge', texto: () => 'EN SU TURNO (PERSONAL)' },
-  denegado: { clase: 'text-danger', icono: 'fa-times-circle', texto: () => 'DENEGADO' },
-  error: { clase: 'text-danger', icono: 'fa-exclamation-triangle', texto: () => 'ERROR' }
+  exito: { tipo: 'ok', clase: 'text-success', icono: 'fa-check-circle', texto: () => 'Ingreso registrado' },
+  ya_registrada: { tipo: 'info', clase: 'text-info', icono: 'fa-check-double', texto: () => 'Ya se registró hoy' },
+  fuera_horario: { tipo: 'aviso', clase: 'text-warning', icono: 'fa-hourglass-end', texto: () => 'Fuera de horario' },
+  personal: { tipo: 'info', clase: 'text-info', icono: 'fa-id-badge', texto: () => 'En su turno (personal)' },
+  denegado: { tipo: 'error', clase: 'text-danger', icono: 'fa-times-circle', texto: () => 'Denegado' },
+  error: { tipo: 'error', clase: 'text-danger', icono: 'fa-exclamation-triangle', texto: () => 'Error' }
 };
 const esperar = (ms) => new Promise(r => setTimeout(r, ms));
 const fecha = (f) => (f ? f.split('-').reverse().join('/') : '—');
@@ -185,6 +191,10 @@ export default function AsistenciaFacial({ sesion, ir }) {
   const [registros, setRegistros] = useState([]);
   const [registradas, setRegistradas] = useState(null);
   const [verHistorial, setVerHistorial] = useState(null);
+  const [ingresosHoy, setIngresosHoy] = useState(null); // cuántas entraron hoy (todas las formas de registro)
+  const contarHoy = () => api('/api/asistencias/hoy').then(l => setIngresosHoy(Array.isArray(l) ? l.filter(a => a.estado === 'Ingreso Exitoso').length : null)).catch(() => {});
+  useEffect(() => { contarHoy(); }, []);
+  useTiempoReal(['cuentas', 'aforo'], contarHoy);
 
   // Conexión con el servidor (con la sesión del personal) y librería de la cámara
   useEffect(() => {
@@ -294,89 +304,85 @@ export default function AsistenciaFacial({ sesion, ir }) {
     return undefined;
   }
 
-  const boton = camara === 'encendida'
-    ? { clase: 'btn btn-danger text-white fw-bold shadow-sm', icono: 'fa-stop-circle', texto: 'Apagar cámara' }
-    : camara === 'iniciando'
-      ? { clase: 'btn btn-dark text-white fw-bold shadow-sm', icono: 'fa-spinner fa-spin', texto: 'Iniciando...' }
-      : { clase: `btn ${listo ? 'btn-dark' : 'btn-gym'} text-white fw-bold shadow-sm`, icono: 'fa-power-off', texto: 'Activar cámara' };
+  const ultimo = registros[0];
+  const horaDe = (l) => (l.hora ? new Date(l.hora) : new Date()).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
 
   return (
     <Pagina titulo="Escáner de Asistencia Facial" icono="fa-camera" sesion={sesion} ir={ir}
-      ayuda="La cámara reconoce el rostro de cada clienta y registra su ingreso sola. Si no la reconoce, márcala a mano en Asistencias.">
-      <div className="row">
-        {/* Cámara */}
-        <div className="col-md-8 mb-4">
-          <div className="card shadow-sm border-0">
-            <div className="card-header bg-white border-0 pt-4 d-flex justify-content-between align-items-center">
-              <h5 className="fw-bold m-0"><i className="fas fa-video text-danger me-2"></i>Cámara en Vivo <small id="live-stats" className="text-muted fw-normal ms-2" style={{ fontSize: '0.75rem' }}>{estadisticas}</small></h5>
-              <button type="button" id="btn-toggle-camera" className={boton.clase} disabled={!listo || camara === 'iniciando'} onClick={alternar}>
-                <i className={`fas ${boton.icono} me-2`}></i>{boton.texto}
-              </button>
-            </div>
-            <div className="card-body">
-              <div className="live-camera-container">
-                {aviso ? (
-                  <div id="loading-overlay">
-                    {aviso.tipo === 'cargando' ? <div className="spinner-border text-light mb-3" role="status"></div> : null}
-                    <h5 className={`aviso-titulo${aviso.tipo === 'error' ? ' error' : ''}`}>{aviso.texto}</h5>
-                    {aviso.detalle ? <p className="aviso-detalle">{aviso.detalle}</p> : null}
-                    {aviso.tipo !== 'cargando' && camara === 'apagada' ? (
-                      <button type="button" id="btn-activar-centro" className="btn btn-gym btn-lg fw-bold mt-2 px-5 py-3" disabled={!listo} onClick={alternar}>
-                        <i className="fas fa-power-off me-2"></i>Activar cámara
-                      </button>
-                    ) : null}
-                    {registradas !== null && aviso.tipo === 'info' ? <small className="aviso-pequeno">{registradas} persona(s) con rostro registrado</small> : null}
-                  </div>
-                ) : null}
-                <video id="video-live" ref={video} autoPlay muted playsInline></video>
-                <canvas id="canvas-live" ref={lienzo}></canvas>
-              </div>
-            </div>
+      ayuda="La cámara reconoce el rostro de cada clienta y registra su ingreso sola. Si no la reconoce, usa Manual.">
+      <div className="asis-zona">
+        <div className="asis-principal">
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <div className="flex-grow-1"><ModoAsistencia actual="asistencia_live" sesion={sesion} ir={ir} nota={camara === 'encendida' ? 'Reconociendo rostros' : 'Reconocimiento facial'} /></div>
+            <button type="button" id="btn-toggle-camera" className={`btn fw-bold ${camara === 'encendida' ? 'btn-outline-dark' : 'btn-gym'}`} disabled={!listo || camara === 'iniciando'} onClick={alternar}>
+              <i className={`fas ${camara === 'encendida' ? 'fa-stop-circle' : camara === 'iniciando' ? 'fa-spinner fa-spin' : 'fa-power-off'} me-2`}></i>
+              {camara === 'encendida' ? 'Apagar cámara' : camara === 'iniciando' ? 'Iniciando...' : 'Activar cámara'}
+            </button>
           </div>
+          <div className="live-camera-container">
+            {aviso ? (
+              <div id="loading-overlay">
+                {aviso.tipo === 'cargando' ? <div className="spinner-border text-light mb-3" role="status"></div>
+                  : aviso.tipo === 'error' ? <i className="fas fa-triangle-exclamation aviso-icono error"></i> : <i className="fas fa-video-slash aviso-icono"></i>}
+                <h5 className={`aviso-titulo${aviso.tipo === 'error' ? ' error' : ''}`}>{aviso.texto}</h5>
+                {aviso.detalle ? <p className="aviso-detalle">{aviso.detalle}</p> : null}
+                {registradas !== null && aviso.tipo === 'info' ? <small className="aviso-pequeno">{registradas} {registradas === 1 ? 'persona' : 'personas'} con rostro registrado</small> : null}
+                {aviso.tipo !== 'cargando' && camara === 'apagada' ? (
+                  <button type="button" id="btn-activar-centro" className="btn btn-gym fw-bold mt-3 px-4 py-2" disabled={!listo} onClick={alternar}>
+                    <i className="fas fa-power-off me-2"></i>Activar cámara
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            {camara === 'encendida' ? <span className="asis-en-vivo"><span></span>En vivo{estadisticas ? <small id="live-stats">{estadisticas}</small> : null}</span> : null}
+            <video id="video-live" ref={video} autoPlay muted playsInline></video>
+            <canvas id="canvas-live" ref={lienzo}></canvas>
+          </div>
+          {ultimo ? (() => {
+            const e = ESTILOS[ultimo.resultado] || ESTILOS.error;
+            return (
+              <div className={`asis-ultimo ${e.tipo}`} id="asis-ultimo" role="status">
+                <i className={`fas ${e.icono}`}></i>
+                <div className="flex-grow-1"><b>{e.texto(ultimo)}</b><span>{nombrePropio(ultimo.nombre)}</span>
+                  {ultimo.resultado !== 'exito' && ultimo.resultado !== 'ya_registrada' && ultimo.mensaje ? <small>{ultimo.mensaje}</small> : null}</div>
+                <span className="asis-ultimo-hora">{horaDe(ultimo)}</span>
+              </div>
+            );
+          })() : null}
         </div>
 
-        {/* Asistencias recientes */}
-        <div className="col-md-4 mb-4">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-header bg-white border-0 pt-4">
-              <h5 className="fw-bold m-0"><i className="fas fa-list-check text-success me-2"></i>Asistencias Recientes</h5>
-            </div>
-            <div className="card-body" style={{ backgroundColor: '#f8f9fa', overflowY: 'auto', maxHeight: '60vh' }}>
-              {!registros.length ? (
-                <div id="empty-logs" className="text-center text-muted mt-5">
-                  <i className="fas fa-user-clock fa-3x mb-3 opacity-50"></i>
-                  <p>Aquí aparecerán las clientas que vayan entrando</p>
-                </div>
-              ) : null}
-              <div id="logs-container">
-                {registros.map(l => {
-                  const e = ESTILOS[l.resultado] || ESTILOS.error;
-                  const detalle = l.resultado === 'exito' || l.resultado === 'ya_registrada' ? '' : ` - ${l.mensaje}`;
-                  const hora = (l.hora ? new Date(l.hora) : new Date()).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: true });
-                  return (
-                    <div key={l.clave} className="log-item" style={{ padding: 15, borderBottom: '1px solid #eee' }}>
-                      <div className="log-details">
-                        <p className="log-name d-flex justify-content-between fw-bold mb-1" style={{ color: 'var(--gf-dark)' }}>
-                          <span>{l.nombre}</span>
-                          <span className="text-muted" style={{ fontSize: '0.8rem' }}>{Math.round(l.similitud * 100)}% seguro</span>
-                        </p>
-                        <p className={`log-meta ${e.clase} fw-bold mb-1`}><i className={`fas ${e.icono} me-1`}></i> {e.texto(l)}{detalle}</p>
-                        {l.historial ? (
-                          <div className="log-historial">
-                            <i className={`fas ${l.historial.volvio ? 'fa-clock-rotate-left' : 'fa-snowflake'} me-1`}></i>
-                            <span>{l.historial.resumen}</span>
-                            <button type="button" className="btn btn-link btn-sm p-0 ms-1 fw-bold" onClick={() => setVerHistorial(l)}>Ver más</button>
-                          </div>
-                        ) : null}
-                        <p className="log-meta"><i className="far fa-clock"></i> {hora}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+        <aside className="asis-ingresos">
+          <div className="asis-ingresos-cabecera">
+            <span>Ingresos de hoy</span>
+            <b>{ingresosHoy === null ? '' : `${ingresosHoy} ${ingresosHoy === 1 ? 'ingreso' : 'ingresos'}`}</b>
           </div>
-        </div>
+          <ul className="asis-linea" id="logs-container">
+            {!registros.length ? <li className="asis-vacio" id="empty-logs"><i className="far fa-clock me-2"></i>Aquí aparecerán las clientas que la cámara vaya reconociendo</li> : null}
+            {registros.map(l => {
+              const e = ESTILOS[l.resultado] || ESTILOS.error;
+              return (
+                <li key={l.clave} className="log-item">
+                  <span className={`asis-punto ${e.tipo}`}></span>
+                  <div className="flex-grow-1 min-w-0">
+                    <span className="fw-bold d-block text-truncate">{nombrePropio(l.nombre)}</span>
+                    <span className={`small ${e.clase}`}>{e.texto(l)}{l.resultado === 'exito' || l.resultado === 'ya_registrada' || !l.mensaje ? '' : ` · ${l.mensaje}`}</span>
+                    {l.historial ? (
+                      <div className="log-historial mt-1">
+                        <i className={`fas ${l.historial.volvio ? 'fa-clock-rotate-left' : 'fa-snowflake'} me-1`}></i>
+                        <span>{l.historial.resumen}</span>
+                        <button type="button" className="btn btn-link btn-sm p-0 ms-1 fw-bold" onClick={() => setVerHistorial(l)}>Ver más</button>
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="text-end">
+                    <span className="d-block fw-bold">{horaDe(l)}</span>
+                    <span className="small text-muted">{l.similitud ? `${Math.round(l.similitud * 100)}% seguro` : '—'}</span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </aside>
       </div>
       <VentanaHistorial registro={verHistorial} alCerrar={() => setVerHistorial(null)} />
     </Pagina>

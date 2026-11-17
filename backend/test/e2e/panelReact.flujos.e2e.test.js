@@ -780,17 +780,18 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     try {
       await entrar(page);
       await ir(page, 'asistencias', '#tabla-asistencias');
-      await page.waitForFunction((n) => [...document.querySelectorAll('#asistencia_cliente option')].some(o => o.textContent.includes(n)), { timeout: 10000 }, nombre);
-      const valor = await page.evaluate((n) => [...document.querySelectorAll('#asistencia_cliente option')].find(o => o.textContent.includes(n)).value, nombre);
-      // Buscar por DNI: con una sola coincidencia queda elegida sola
+      // Buscar por DNI: aparece solo ella, con su membresía y el botón para registrar el ingreso
       await page.type('#asistencia_buscar', clienta.dni);
-      await page.waitForFunction((v) => document.querySelector('#asistencia_cliente').value === v, { timeout: 5000 }, valor);
-      assert.equal(await page.$$eval('#asistencia_cliente option:not([disabled])', l => l.length), 1, 'solo se lista la que coincide');
-      await page.click('#formAsistencia button[type=submit]');
-      await nav.esperarTitulo(page, /Éxito/);
-      await page.click('.swal2-confirm');
-      await hayTexto(page, '#tabla-asistencias tr', nombre);
-      assert.match(await page.evaluate((n) => [...document.querySelectorAll('#tabla-asistencias tr')].find(t => t.textContent.includes(n)).innerText, nombre), /Manual/);
+      await page.waitForFunction((id) => document.querySelectorAll('#asistencia_resultados li[data-cliente]').length === 1 && document.querySelector(`#asistencia_resultados li[data-cliente="${id}"]`), { timeout: 10000 }, clienta.id);
+      const fila = `#asistencia_resultados li[data-cliente="${clienta.id}"]`;
+      assert.match(await page.$eval(fila, x => x.innerText), /Activa/);
+      await page.click(`${fila} .asis-boton`);
+      await page.waitForFunction(() => /Ingreso registrado/.test((document.getElementById('asis-ultimo') || {}).textContent || ''), { timeout: 8000 });
+      await hayTexto(page, '#tabla-asistencias li', nombre);
+      assert.match(await page.evaluate((n) => [...document.querySelectorAll('#tabla-asistencias li')].find(t => t.textContent.includes(n)).innerText, nombre), /Manual/);
+      // Ya entró hoy: el botón cambia y no deja registrar otra vez
+      await page.waitForFunction((f) => /Ya entró/.test(document.querySelector(`${f} .asis-boton`).textContent), { timeout: 8000 }, fila);
+      assert.equal(await page.$eval(`${fila} .asis-boton`, b => b.disabled), true);
       assert.deepEqual(page.erroresJS, []);
     } finally { await page.cerrar(); }
   });

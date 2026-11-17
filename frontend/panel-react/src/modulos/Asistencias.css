@@ -1,14 +1,55 @@
-/* Asistencias (Asistencias.jsx): aviso grande con color de la membresía de la clienta elegida */
-.asis-membresia { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; border-radius: 14px; padding: 1rem 1.2rem; }
-.asis-membresia > i { font-size: 2.2rem; flex-shrink: 0; }
-.asis-membresia-titulo { font-weight: 800; font-size: 1.3rem; line-height: 1.2; }
-.asis-membresia-detalle { font-size: .95rem; opacity: .85; }
-.asis-membresia.ok { background: #e7f6ec; color: #1e7a46; border-left: 6px solid #198754; }
-.asis-membresia.aviso { background: #fff4d6; color: #8a6200; border-left: 6px solid #ffc107; }
-.asis-membresia.error { background: #fdecec; color: #a12a2a; border-left: 6px solid #dc3545; }
-.asis-membresia.neutro { background: #eef0f3; color: #495057; border-left: 6px solid #adb5bd; }
-.dark-theme .asis-membresia.ok { background: #12301f; color: #7fdca2; }
-.dark-theme .asis-membresia.aviso { background: #3a2f0e; color: #ffd36b; }
-.dark-theme .asis-membresia.error { background: #3a1616; color: #ff8a8a; }
-.dark-theme .asis-membresia.neutro { background: #2a2a2a; color: #ccc; }
-@media (max-width: 575.98px) { .asis-membresia .btn { width: 100%; min-height: 44px; } }
+/* Asistencias: Cámara (AsistenciaFacial.jsx) y Manual (Asistencias.jsx) con el diseño del prototipo:
+   selector de modo arriba, la zona principal a la izquierda y los ingresos de hoy a la derecha */
+.asis-zona { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.asis-principal { flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+
+.asis-modo-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.asis-modo { display: inline-flex; background: #EFE9E1; border-radius: 14px; padding: 4px; }
+.asis-modo button { border: 0; background: transparent; color: #6B6762; border-radius: 11px; padding: 9px 18px; font-size: 14.5px; font-weight: 800; }
+.asis-modo button.activo { background: #fff; color: #2E2E2E; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.asis-modo-nota { font-size: 13px; color: #6B6762; }
+
+.asis-tarjeta { background: #fff; border: 1px solid #EEE7DF; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.asis-buscar { display: flex; align-items: center; gap: 10px; border: 1.5px solid #EEE7DF; border-radius: 14px; padding: 0 14px; background: #fff; }
+.asis-buscar:focus-within { border-color: #FF9EC4; }
+.asis-buscar i { color: #8C8780; }
+.asis-buscar input { flex: 1; border: 0; outline: none; padding: 13px 0; font-size: 16px; background: transparent; min-width: 0; }
+.asis-resultados { list-style: none; margin: 0; padding: 0; }
+.asis-resultados li { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid #F3EEE8; flex-wrap: wrap; }
+.asis-resultados li:last-child { border-bottom: 0; }
+.asis-avatar { width: 38px; height: 38px; border-radius: 19px; flex: none; background: #FDF0F5; color: #AD5577; font-weight: 900; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
+.asis-clienta { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.asis-boton { border: 0; border-radius: 22px; padding: 9px 16px; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.asis-boton.registrar { background: #AD5577; color: #fff; }
+.asis-boton.registrar:hover:not(:disabled) { background: #8A2F57; }
+.asis-boton.ya { background: #E3F0FB; color: #1F5F99; }
+.asis-boton.bloqueo { background: #FDECEC; color: #A12A2A; }
+.asis-boton:disabled { cursor: default; }
+.asis-vacio { justify-content: center; color: #6B6762; padding: 28px 8px !important; font-weight: 700; text-align: center; border-bottom: 0 !important; }
+.estado-chip.info { background: #E3F0FB; color: #1F5F99; }
+
+/* Resultado del último registro */
+.asis-ultimo { display: flex; align-items: center; gap: 14px; border-radius: 18px; padding: 14px 18px; animation: asis-entra .25s ease; }
+.asis-ultimo > i { font-size: 30px; }
+.asis-ultimo b { display: block; font-size: 16px; }
+.asis-ultimo span, .asis-ultimo small { display: block; }
+.asis-ultimo small { opacity: .85; }
+.asis-ultimo.ok { background: #E3F4EC; color: #1E7A46; }
+.asis-ultimo.error { background: #FDECEC; color: #A12A2A; }
+.asis-ultimo.aviso { background: #FFF6D6; color: #7A5A00; }
+.asis-ultimo.info { background: #E3F0FB; color: #1F5F99; }
+.asis-ultimo-hora { font-weight: 800; font-variant-numeric: tabular-nums; }
+@keyframes asis-entra { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Ingresos de hoy */
+.asis-ingresos { flex: 1 1 300px; max-width: 420px; background: #fff; border: 1px solid #EEE7DF; border-radius: 22px; overflow: hidden; position: sticky; top: 16px; }
+.asis-ingresos-cabecera { display: flex; justify-content: space-between; align-items: baseline; padding: 18px 18px 10px; }
+.asis-ingresos-cabecera span { font-size: 16px; font-weight: 900; }
+.asis-ingresos-cabecera b { font-size: 13px; color: #AD5577; }
+.asis-linea { list-style: none; margin: 0; padding: 0 8px 8px; max-height: 64vh; overflow-y: auto; }
+.asis-linea li { display: flex; align-items: center; gap: 12px; padding: 10px; border-top: 1px solid #F3EEE8; animation: asis-entra .25s ease; }
+.asis-punto { width: 10px; height: 10px; border-radius: 5px; flex: none; background: #8C8780; }
+.asis-punto.ok { background: #2EA86A; } .asis-punto.aviso { background: #E0B300; } .asis-punto.error { background: #C0392B; } .asis-punto.info { background: #3B82C4; }
+.min-w-0 { min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .asis-ultimo, .asis-linea li { animation: none; } }
+@media (max-width: 575px) { .asis-ingresos { position: static; max-width: none; } }

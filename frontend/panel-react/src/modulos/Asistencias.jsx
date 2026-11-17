@@ -2,19 +2,19 @@
 // GIRL FIT - Módulo Asistencias (control de ingresos del día)
 // =============================================
 // Mismas rutas y mensajes que el módulo antiguo (frontend/panel/js/asistencias.js).
-//   - Registro manual (buscador de clientas: el servidor devuelve solo 10 coincidencias) y por huella (lector del equipo con WebAuthn).
-//   - Tabla de asistencias de hoy. Una asistencia por día; si pasa las 3 horas y la cámara la ve, queda "Fuera de horario".
+//   - Diseño del prototipo: selector Cámara | Manual, buscador con las clientas y su estado de membresía, un botón por
+//     clienta (Registrar ingreso, Ya entró, Ir a cobrar o No puede ingresar) y a la derecha los ingresos de hoy.
+//   - Registro manual (el servidor devuelve solo 6 coincidencias) y por huella (lector del equipo con WebAuthn).
+//   - Lista de asistencias de hoy. Una asistencia por día; si pasa las 3 horas y la cámara la ve, queda "Fuera de horario".
 //   - Tiempo real: si cambian asistencias o el aforo, la tabla se actualiza sola.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
-import { Estado, FilaVacia, NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
-import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
-import { api, fecha as fechaCorta } from '../nucleo/api';
+import { Estado, nombrePropio } from '../componentes/Ui.jsx';
+import ModoAsistencia from '../componentes/ModoAsistencia.jsx';
+import { api } from '../nucleo/api';
 import { Swal } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
-import { hoyTexto } from '../nucleo/util';
 import './Asistencias.css';
-import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 
 // Cómo se muestra cada método de ingreso (el servidor guarda Manual, Facial o Biométrico)
 const METODOS = {
@@ -22,29 +22,11 @@ const METODOS = {
   Facial: { texto: 'Rostro', icono: 'fa-smile' },
   'Biométrico': { texto: 'Huella', icono: 'fa-fingerprint' }
 };
-const diasEntre = (hasta, desde) => Math.round((new Date(`${hasta}T00:00:00`) - new Date(`${desde}T00:00:00`)) / 86400000);
-
-// Situación de la membresía de una clienta según la lista de /api/membresias
-function situacion(lista, clienteId) {
-  const hoy = hoyTexto();
-  const dia = (f) => String(f).slice(0, 10);
-  const suyas = lista.filter(m => String(m.cliente_id) === String(clienteId) && m.estado !== 'Cancelada');
-  const vigentes = suyas.filter(m => m.estado === 'Activa' && dia(m.fecha_inicio) <= hoy && dia(m.fecha_vencimiento) >= hoy);
-  if (vigentes.length) {
-    const m = vigentes.reduce((a, b) => (dia(b.fecha_vencimiento) > dia(a.fecha_vencimiento) ? b : a));
-    const vence = dia(m.fecha_vencimiento);
-    const dias = diasEntre(vence, hoy);
-    if (m.congelamiento) return { clase: 'aviso', icono: 'fa-snowflake', texto: `Membresía congelada${m.congelamiento.hasta ? ` hasta el ${fechaCorta(m.congelamiento.hasta)}` : ''}`, detalle: 'No puede ingresar mientras dure la pausa.' };
-    const cuando = dias === 0 ? 'vence hoy' : dias === 1 ? 'vence mañana' : `vence en ${dias} días`;
-    return dias <= 7
-      ? { clase: 'aviso', icono: 'fa-exclamation-circle', texto: `Por vencer · ${cuando}`, detalle: `Membresía ${m.tipo} · hasta el ${fechaCorta(vence)}. Avísale que renueve.`, renovar: true }
-      : { clase: 'ok', icono: 'fa-check-circle', texto: `Membresía vigente · ${cuando}`, detalle: `Membresía ${m.tipo} · hasta el ${fechaCorta(vence)}` };
-  }
-  const futura = suyas.find(m => m.estado === 'Activa' && dia(m.fecha_inicio) > hoy);
-  if (futura) return { clase: 'aviso', icono: 'fa-hourglass-start', texto: `Su membresía empieza el ${fechaCorta(futura.fecha_inicio)}`, detalle: 'Todavía no puede ingresar.' };
-  if (suyas.length) return { clase: 'error', icono: 'fa-times-circle', texto: 'Vencida: cóbrale antes de marcar', detalle: 'No tiene una membresía vigente.', renovar: true };
-  return { clase: 'neutro', icono: 'fa-info-circle', texto: 'Sin membresía', detalle: 'Primero inscríbela o cobra una membresía.', renovar: true };
-}
+const TIPO_ESTADO = { Activa: 'ok', 'Por vencer': 'aviso', Vencida: 'error', Congelada: 'info', 'Sin membresía': 'neutro' };
+const iniciales = (n) => nombrePropio(n).split(' ').filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase() || '?';
+const horaCorta = (f) => new Date(f).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
+const venceTexto = (c) => (c.dias_restantes === null || c.dias_restantes === undefined ? '' : c.dias_restantes < 0 ? ` · venció hace ${-c.dias_restantes} d`
+  : c.dias_restantes === 0 ? ' · vence hoy' : c.dias_restantes <= 7 ? ` · vence en ${c.dias_restantes} d` : '');
 
 // base64url <-> bytes (lo pide WebAuthn)
 function base64urlABytes(base64url) {
@@ -69,19 +51,13 @@ async function enviar(url, cuerpo) {
   return { ok: r.ok, datos: await r.json().catch(() => ({})) };
 }
 
-function fechaLocal(valor) {
-  if (!valor) return valor;
-  const d = new Date(valor);
-  return Number.isNaN(d.getTime()) ? valor : d.toLocaleString('es-ES');
-}
-
-
 export default function Asistencias({ sesion, ir }) {
   const [asistencias, setAsistencias] = useState(null);
   const [falla, setFalla] = useState('');
-  const [clienteId, setClienteId] = useState('');
-  const [reinicio, setReinicio] = useState(0); // al marcar, el buscador vuelve a empezar
-  const [membresias, setMembresias] = useState(null); // null = cargando, 'sin' = no se pudo leer (sin permiso o sin conexión)
+  const [q, setQ] = useState('');
+  const [clientas, setClientas] = useState(null); // resultados del buscador (null = cargando)
+  const [ultimo, setUltimo] = useState(null); // resultado del último registro { tipo, titulo, nombre, detalle, hora }
+  const [marcando, setMarcando] = useState(null); // id de la clienta que se está registrando
 
   const cargarHoy = useCallback(async () => {
     try {
@@ -92,33 +68,46 @@ export default function Asistencias({ sesion, ir }) {
     } catch (e) { setFalla(e.estado ? 'Error al cargar asistencias' : e.message); }
   }, []);
 
-  // Para avisar si la clienta tiene la membresía al día. Si el perfil no puede verlas (403), no se muestra el aviso.
-  const cargarMembresias = useCallback(async () => {
+  // Buscador: 6 clientas activas con su estado de membresía (espera a que se deje de escribir)
+  const consulta = useRef(0);
+  const buscar = useCallback(async (texto) => {
+    const n = ++consulta.current;
     try {
-      const d = await api('/api/membresias');
-      setMembresias(Array.isArray(d) ? d : 'sin');
-    } catch (e) { setMembresias('sin'); }
+      const d = await api(`/api/clientes?${new URLSearchParams({ pagina: 1, por_pagina: 6, activos: 1, resumen: 1, q: texto.trim() })}`);
+      if (n === consulta.current) setClientas(d.filas);
+    } catch (e) { if (n === consulta.current) setClientas([]); }
   }, []);
+  useEffect(() => { const t = setTimeout(() => buscar(q), q ? 300 : 0); return () => clearTimeout(t); }, [q, buscar]);
 
-  useEffect(() => { cargarHoy(); cargarMembresias(); }, [cargarHoy, cargarMembresias]);
-  useTiempoReal(['cuentas', 'aforo'], () => { cargarHoy(); cargarMembresias(); });
-  const estadoClienta = useMemo(() => (clienteId && Array.isArray(membresias) ? situacion(membresias, clienteId) : null), [clienteId, membresias]);
+  useEffect(() => { cargarHoy(); }, [cargarHoy]);
+  useTiempoReal(['cuentas', 'aforo'], () => { cargarHoy(); buscar(q); });
 
-  async function marcar(ev) {
-    ev.preventDefault();
-    if (!clienteId) return Swal.fire('Atención', 'Por favor selecciona un cliente.', 'warning');
+  const entraron = new Set((asistencias || []).filter(a => a.estado === 'Ingreso Exitoso').map(a => a.cliente_id));
+  const puedeCobrar = sesion.opciones === null || sesion.opciones.includes('pagos');
+
+  async function marcar(c) {
+    setMarcando(c.id);
+    const nombre = nombrePropio(c.nombre);
     try {
-      await api('/api/asistencias/registrar', { metodo: 'POST', cuerpo: { cliente_id: clienteId, metodo: 'Manual' } });
-      Swal.fire('Éxito', 'Asistencia registrada correctamente', 'success');
-      setClienteId('');
-      setReinicio(r => r + 1);
+      await api('/api/asistencias/registrar', { metodo: 'POST', cuerpo: { cliente_id: c.id, metodo: 'Manual' } });
+      setUltimo({ tipo: 'ok', titulo: 'Ingreso registrado', nombre, detalle: `${c.membresia || 'Membresía'}${venceTexto(c)}`, hora: horaCorta(new Date()) });
       cargarHoy();
     } catch (e) {
-      if (e.estado) Swal.fire('Denegado', e.message || 'Error al registrar asistencia', 'error');
-      else Swal.fire('Error', 'Hubo un error de conexión al registrar la asistencia.', 'error');
+      setUltimo({ tipo: 'error', titulo: 'No pudo ingresar', nombre, detalle: e.estado ? (e.message || 'Error al registrar asistencia') : 'Error de conexión al registrar la asistencia.', hora: horaCorta(new Date()) });
     }
+    setMarcando(null);
   }
 
+  // Botón de cada clienta según su membresía y si ya entró hoy (el servidor vuelve a revisar al registrar)
+  function botonDe(c) {
+    if (entraron.has(c.id)) return { texto: 'Ya entró', icono: 'fa-check-double', clase: 'ya', deshabilitado: true };
+    if (c.estado_membresia === 'Congelada') return { texto: 'Congelada', icono: 'fa-snowflake', clase: 'bloqueo', deshabilitado: true, titulo: 'No puede ingresar mientras dure la pausa' };
+    if (c.estado_membresia === 'Vencida' || c.estado_membresia === 'Sin membresía') {
+      return puedeCobrar ? { texto: 'Ir a cobrar', icono: 'fa-cash-register', clase: 'bloqueo', onClick: () => ir(`/pagos?renovar=${c.id}`) }
+        : { texto: 'No puede ingresar', icono: 'fa-ban', clase: 'bloqueo', deshabilitado: true };
+    }
+    return { texto: 'Registrar ingreso', icono: 'fa-right-to-bracket', clase: 'registrar', onClick: () => marcar(c) };
+  }
 
   // Huella de alguien del personal: solo trabajar -> se inicia el turno de una vez; si puede elegir, dos botones
   // grandes ("Vengo a trabajar" / "Vengo a entrenar"); en turno -> confirmar que termina su turno
@@ -170,10 +159,11 @@ export default function Asistencias({ sesion, ir }) {
       if (ver.datos.success && ver.datos.opciones) await accionPersonal(ver.datos);
       else if (ver.datos.success && ver.datos.cliente_id) {
         const reg = await enviar('/api/asistencias/registrar', { cliente_id: ver.datos.cliente_id, metodo: 'Biométrico' });
+        Swal.close();
         if (reg.ok) {
-          Swal.fire('¡Éxito!', 'Asistencia biométrica registrada para ' + (ver.datos.nombre || 'el cliente'), 'success');
+          setUltimo({ tipo: 'ok', titulo: 'Ingreso registrado con huella', nombre: nombrePropio(ver.datos.nombre || 'Clienta'), detalle: '', hora: horaCorta(new Date()) });
           cargarHoy();
-        } else Swal.fire('Atención', 'Verificado, pero denegado: ' + reg.datos.error, 'warning');
+        } else setUltimo({ tipo: 'error', titulo: 'Huella verificada, pero no pudo ingresar', nombre: nombrePropio(ver.datos.nombre || 'Clienta'), detalle: reg.datos.error, hora: horaCorta(new Date()) });
       } else Swal.fire('Error', ver.datos.error || 'Huella no reconocida', 'error');
     } catch (e) {
       console.error(e);
@@ -183,74 +173,83 @@ export default function Asistencias({ sesion, ir }) {
 
 
 
-  const dentro = Array.isArray(asistencias) ? asistencias.filter(a => a.estado === 'Ingreso Exitoso' && !a.salida).length : 0;
-  const puedeCobrar = sesion.opciones === null || sesion.opciones.includes('pagos');
+  const ingresos = Array.isArray(asistencias) ? asistencias.filter(x => x.estado === 'Ingreso Exitoso') : [];
+  const dentro = ingresos.filter(x => !x.salida).length;
 
-  const pagHoy = usePaginaLocal(asistencias);
   return (
     <Pagina titulo="Control de Asistencia" icono="fa-clipboard-check" sesion={sesion} ir={ir}
-      ayuda="Elige a la clienta, mira si su membresía está al día y marca su ingreso. Es una asistencia por día."
-      acciones={<button type="button" className="btn btn-outline-dark" onClick={marcarBiometrica} title="Marcar asistencia con huella"><i className="fas fa-fingerprint me-1"></i> Marcar con huella</button>}>
-      <div className="card mb-4 border-0 shadow-sm">
-        <div className="card-body">
-          <h5 className="card-title fw-bold mb-3">Registrar Ingreso (Manual)</h5>
-          <form id="formAsistencia" className="row g-3 align-items-end" onSubmit={marcar}>
-            <div className="col-12">
-              <BuscadorCliente key={reinicio} id="asistencia_cliente" idBuscar="asistencia_buscar" valor={clienteId} alCambiar={(v) => setClienteId(v)} enFila clase="" />
+      ayuda="Busca a la clienta y toca Registrar ingreso. Es una asistencia por día; si su membresía no está al día, te lleva a cobrar."
+      acciones={<button type="button" className="btn btn-outline-dark fw-bold" onClick={marcarBiometrica} title="Marcar asistencia con huella"><i className="fas fa-fingerprint me-2"></i>Marcar con huella</button>}>
+      <div className="asis-zona">
+        <div className="asis-principal">
+          <ModoAsistencia actual="asistencias" sesion={sesion} ir={ir} nota="Para quien no tiene rostro registrado o si la cámara falla" />
+          <form id="formAsistencia" className="asis-tarjeta" onSubmit={(e) => { e.preventDefault(); const c = (clientas || [])[0]; if (c && clientas.length === 1) { const b = botonDe(c); if (b.onClick) b.onClick(); } }}>
+            <div className="asis-buscar">
+              <i className="fas fa-search"></i>
+              <input id="asistencia_buscar" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre o DNI de la clienta" autoComplete="off" autoFocus aria-label="Buscar clienta por nombre o DNI" />
             </div>
-            {estadoClienta ? (
-              <div className="col-12">
-                <div className={`asis-membresia ${estadoClienta.clase}`} id="asistencia_membresia" role="status">
-                  <i className={`fas ${estadoClienta.icono}`}></i>
-                  <div className="flex-grow-1">
-                    <div className="asis-membresia-titulo">{estadoClienta.texto}</div>
-                    {estadoClienta.detalle ? <div className="asis-membresia-detalle">{estadoClienta.detalle}</div> : null}
-                  </div>
-                  {estadoClienta.renovar && puedeCobrar ? (
-                    <button type="button" className="btn btn-gym fw-bold" onClick={() => ir(`/pagos?renovar=${clienteId}`)}><i className="fas fa-cash-register me-1"></i>Ir a cobrar</button>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
-            <div className="col-12">
-              <button type="submit" className="btn btn-gym btn-lg fw-bold w-100"><i className="fas fa-check me-2"></i> Marcar Asistencia</button>
-            </div>
+            <ul className="asis-resultados" id="asistencia_resultados">
+              {clientas === null ? <li className="asis-vacio">Buscando…</li>
+                : !clientas.length ? (
+                  <li className="asis-vacio">No hay clientas con ese nombre o DNI
+                    <button type="button" className="btn btn-link fw-bold p-0 ms-2" onClick={() => ir('/inscripcion')}>Inscribirla ahora</button></li>
+                ) : clientas.map(c => {
+                  const b = botonDe(c);
+                  return (
+                    <li key={c.id} data-cliente={c.id}>
+                      <span className="asis-avatar">{iniciales(c.nombre)}</span>
+                      <div className="asis-clienta">
+                        <span className="fw-bold">{nombrePropio(c.nombre)}</span>
+                        <span className="small text-muted">DNI {c.documento || 'S/D'}{c.membresia ? ` · ${c.membresia}` : ''}{venceTexto(c)}</span>
+                      </div>
+                      <Estado tipo={TIPO_ESTADO[c.estado_membresia] || 'neutro'}>{c.estado_membresia}</Estado>
+                      <button type="button" className={`asis-boton ${b.clase}`} disabled={b.deshabilitado || marcando === c.id} onClick={b.onClick} title={b.titulo}>
+                        <i className={`fas ${marcando === c.id ? 'fa-spinner fa-spin' : b.icono} me-2`}></i>{b.texto}
+                      </button>
+                    </li>
+                  );
+                })}
+            </ul>
           </form>
+          {ultimo ? (
+            <div className={`asis-ultimo ${ultimo.tipo}`} id="asis-ultimo" role="status">
+              <i className={`fas ${ultimo.tipo === 'ok' ? 'fa-check-circle' : 'fa-times-circle'}`}></i>
+              <div className="flex-grow-1"><b>{ultimo.titulo}</b><span>{ultimo.nombre}</span>{ultimo.detalle ? <small>{ultimo.detalle}</small> : null}</div>
+              <span className="asis-ultimo-hora">{ultimo.hora}</span>
+            </div>
+          ) : null}
         </div>
-      </div>
 
-      <div className="table-container">
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <h5 className="m-0 fw-bold text-dark">Asistencias de Hoy</h5>
-          {dentro ? <Estado tipo="ok" icono="fa-door-open">{dentro === 1 ? '1 persona dentro ahora' : `${dentro} personas dentro ahora`}</Estado> : null}
-        </div>
-        <div className="table-responsive">
-          <table className="table table-hover align-middle">
-            <thead className="table-active">
-              <tr><th>Cliente</th><th>Método</th><th>Estado</th><th>Fecha y Hora</th><th className="d-none d-md-table-cell">Notas</th></tr>
-            </thead>
-            <tbody id="tabla-asistencias">
-              {falla ? <tr><td colSpan={5} className="text-center text-danger">Error: {falla}</td></tr>
-                : asistencias === null ? <FilasCargando columnas={5} />
-                  : !asistencias.length ? <FilaVacia columnas={5} icono="fa-user-clock" texto="Todavía no ha entrado nadie hoy" detalle="Cuando marques una asistencia, aparecerá aquí." />
-                    : pagHoy.filas.map(a => {
-                      const metodo = METODOS[a.metodo];
-                      const entro = a.estado === 'Ingreso Exitoso';
-                      return (
-                        <tr key={a.id} className="align-middle">
-                          <td><NombrePersona nombre={a.Cliente ? a.Cliente.nombre : (a.nombre || a.cliente || a.nombre_cliente)} /></td>
-                          <td>{metodo ? <span className="text-nowrap"><i className={`fas ${metodo.icono} me-1 text-muted`}></i>{metodo.texto}</span> : <span className="text-muted">No indicado</span>}</td>
-                          <td>{entro && Number(a.fuera_horario) ? <Estado tipo="aviso" icono="fa-hourglass-end">Fuera de horario</Estado>
-                            : entro ? <Estado tipo="ok" icono="fa-check">Ingresó</Estado> : <Estado tipo="error" icono="fa-times">No pudo ingresar</Estado>}</td>
-                          <td>{fechaLocal(a.fecha_hora) || '-'}</td>
-                          <td className="d-none d-md-table-cell">{a.notas || a.observaciones || ''}</td>
-                        </tr>
-                      );
-                    })}
-            </tbody>
-          </table>
-        </div>
-          <ControlesPagina lista={pagHoy} />
+        <aside className="asis-ingresos">
+          <div className="asis-ingresos-cabecera">
+            <span>Ingresos de hoy</span>
+            <b>{ingresos.length} {ingresos.length === 1 ? 'ingreso' : 'ingresos'}</b>
+          </div>
+          {dentro ? <div className="px-3 pb-2"><Estado tipo="ok" icono="fa-door-open">{dentro === 1 ? '1 persona dentro ahora' : `${dentro} personas dentro ahora`}</Estado></div> : null}
+          <ul className="asis-linea" id="tabla-asistencias">
+            {falla ? <li className="asis-vacio text-danger">Error: {falla}</li>
+              : asistencias === null ? <li className="asis-vacio">Cargando…</li>
+                : !asistencias.length ? <li className="asis-vacio"><i className="far fa-clock me-2"></i>Aquí aparecerán las clientas que vayan entrando</li>
+                  : asistencias.map(x => {
+                    const entro = x.estado === 'Ingreso Exitoso';
+                    const fuera = entro && Number(x.fuera_horario);
+                    const metodo = METODOS[x.metodo];
+                    return (
+                      <li key={x.id}>
+                        <span className={`asis-punto ${fuera ? 'aviso' : entro ? 'ok' : 'error'}`}></span>
+                        <div className="flex-grow-1 min-w-0">
+                          <span className="fw-bold d-block text-truncate">{nombrePropio(x.nombre)}</span>
+                          <span className={`small ${fuera ? 'text-warning' : entro ? 'text-success' : 'text-danger'}`}>{fuera ? 'Fuera de horario' : entro ? (x.salida ? `Salió a las ${x.salida}` : 'Ingresó') : 'No pudo ingresar'}</span>
+                        </div>
+                        <div className="text-end">
+                          <span className="d-block fw-bold">{horaCorta(x.fecha_hora)}</span>
+                          <span className="small text-muted">{metodo ? metodo.texto : ''}</span>
+                        </div>
+                      </li>
+                    );
+                  })}
+          </ul>
+        </aside>
       </div>
     </Pagina>
   );
