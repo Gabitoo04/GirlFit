@@ -16,8 +16,11 @@ class PagoService {
   async getAll(query = {}) {
     const p = leerPaginacion(query);
     if (!p) return await PagoRepository.findAll();
-    const { filas, total } = await PagoRepository.buscarPagina(p);
-    return respuesta(filas, total, p);
+    const filtros = { rango: query.rango ? String(query.rango) : null, tipo: query.tipo ? String(query.tipo) : null };
+    const { filas, total } = await PagoRepository.buscarPagina({ ...p, ...filtros });
+    const r = respuesta(filas, total, p);
+    if (query.resumen === '1') r.resumen = await PagoRepository.resumenLista({ ...p, rango: filtros.rango });
+    return r;
   }
   async getById(id) {
     return await PagoRepository.findById(id);

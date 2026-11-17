@@ -6,7 +6,7 @@
 // conserva su nota de venta) o rechaza con el motivo (la socia lo ve en la app y puede subir otro).
 // Solo se muestra si hay comprobantes esperando. En tiempo real: llega uno nuevo y aparece solo.
 import { useCallback, useEffect, useState } from 'react';
-import Modal from 'react-bootstrap/Modal';
+import Offcanvas from 'react-bootstrap/Offcanvas';
 import { api } from '../nucleo/api';
 import { Swal, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -14,7 +14,8 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 const soles = (n) => `S/ ${Number(n || 0).toFixed(2)}`;
 const imagen = (id) => `/api/pagos/comprobantes-yape/${id}/imagen`;
 
-export default function ComprobantesYape({ alCambiar }) {
+// abrirId: id del comprobante a abrir (botón "Revisar" de la lista de Pagos); alAbrir() avisa que ya se abrió
+export default function ComprobantesYape({ alCambiar, abrirId, alAbrir }) {
   const [lista, setLista] = useState([]);
   const [viendo, setViendo] = useState(null);
   const [ocupado, setOcupado] = useState(null);
@@ -23,6 +24,11 @@ export default function ComprobantesYape({ alCambiar }) {
     try { setLista(await api('/api/pagos/comprobantes-yape')); } catch { setLista([]); }
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
+  useEffect(() => {
+    if (!abrirId) return;
+    const c = lista.find(x => x.id === abrirId);
+    if (c) { setViendo(c); if (alAbrir) alAbrir(); }
+  }, [abrirId, lista, alAbrir]);
   useTiempoReal(['comprobantes', 'cuentas'], cargar);
 
   async function aprobar(c) {
@@ -89,16 +95,29 @@ export default function ComprobantesYape({ alCambiar }) {
         ))}
       </div>
 
-      <Modal show={!!viendo} onHide={() => setViendo(null)} centered>
-        <Modal.Header closeButton><Modal.Title className="fs-6 fw-bold">{viendo ? `${viendo.cliente} · ${soles(viendo.monto)} · Op. ${viendo.operacion}` : ''}</Modal.Title></Modal.Header>
-        <Modal.Body className="text-center">{viendo ? <img src={imagen(viendo.id)} alt="Captura del Yape" style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: 8 }} /> : null}</Modal.Body>
-        <Modal.Footer>
-          {viendo ? <>
-            <button type="button" className="btn btn-outline-danger" disabled={ocupado === viendo.id} onClick={() => rechazar(viendo)}>Rechazar</button>
-            <button type="button" className="btn btn-success fw-bold" disabled={ocupado === viendo.id} onClick={() => aprobar(viendo)}>Aprobar</button>
-          </> : null}
-        </Modal.Footer>
-      </Modal>
+      {/* Revisar comprobante (prototipo): la captura, los datos del pago y Aprobar / Rechazar */}
+      <Offcanvas show={!!viendo} onHide={() => setViendo(null)} placement="end" className="yape-revisar">
+        <Offcanvas.Header closeButton><Offcanvas.Title as="h5" className="fw-bold">Revisar comprobante</Offcanvas.Title></Offcanvas.Header>
+        {viendo ? (
+          <Offcanvas.Body className="d-flex flex-column gap-3">
+            <a href={imagen(viendo.id)} target="_blank" rel="noopener noreferrer" className="yape-captura" title="Abrir la captura en grande">
+              <img src={imagen(viendo.id)} alt={`Captura del Yape de ${viendo.cliente}`} />
+            </a>
+            <dl className="yape-datos">
+              <div><dt>Clienta</dt><dd>{viendo.cliente}</dd></div>
+              <div><dt>Monto</dt><dd>{soles(viendo.monto)}</dd></div>
+              <div><dt>Concepto</dt><dd>{viendo.concepto}</dd></div>
+              <div><dt>N.º de operación</dt><dd>{viendo.operacion}</dd></div>
+              <div><dt>Enviado</dt><dd>{viendo.fecha.slice(8, 10)}/{viendo.fecha.slice(5, 7)} {viendo.fecha.slice(11)}</dd></div>
+            </dl>
+            <div className="yape-aviso"><i className="fas fa-circle-info me-2"></i>Compara el monto y el N.º de operación con el Yape del gimnasio antes de aprobar.</div>
+            <div className="d-flex gap-2 mt-auto">
+              <button type="button" className="btn btn-outline-danger fw-bold flex-fill" disabled={ocupado === viendo.id} onClick={() => rechazar(viendo)}>Rechazar</button>
+              <button type="button" className="btn btn-gym fw-bold flex-fill" disabled={ocupado === viendo.id} onClick={() => aprobar(viendo)}>Aprobar pago</button>
+            </div>
+          </Offcanvas.Body>
+        ) : null}
+      </Offcanvas>
     </div>
   );
 }

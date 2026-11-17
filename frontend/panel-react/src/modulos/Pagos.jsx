@@ -2,6 +2,8 @@
 // GIRL FIT - Módulo Pagos (registro de pagos, anulación y renovación de membresía)
 // =============================================
 // Pasado a React desde frontend/panel/js/pagos.js. Mismas rutas de la API, mismos cálculos y mensajes.
+//   - Diseño del prototipo (Ventas): totales del rango, Hoy / Ayer / 7 días / Este mes, filtros por tipo con su cantidad
+//     (membresías, tienda, delivery, por validar, anulados) y "Revisar" en los comprobantes de Yape subidos desde la app.
 //   - Lista paginada con búsqueda en el servidor (usePaginado).
 //   - Registrar / editar pago en ventana; los pagos no se borran: se anulan con motivo.
 //   - Renovar membresía: cobra y extiende en una sola operación (el servidor calcula las fechas).
@@ -15,7 +17,6 @@ import { AccionesFila, Buscador, Estado, FilaVacia, FiltrosRapidos, NombrePerson
 import { api } from '../nucleo/api';
 import { Swal, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
-import { hoyTexto } from '../nucleo/util';
 import './Pagos.css';
 import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
 import ComprobantesYape from './ComprobantesYape.jsx';
@@ -27,7 +28,16 @@ const ATAJOS_CONCEPTO = [
   { texto: 'Clase suelta', valor: 'Clase suelta' }, { texto: 'Otro', valor: '' }
 ];
 const soles = (n) => `S/ ${Number(n || 0).toFixed(2)}`;
-const esHoy = (f) => hoyTexto(new Date(f)) === hoyTexto();
+const RANGOS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', '7 días'], ['mes', 'Este mes'], ['todo', 'Todo']];
+const COBRADO = { hoy: 'Cobrado hoy', ayer: 'Cobrado ayer', semana: 'Cobrado en 7 días', mes: 'Cobrado este mes', todo: 'Cobrado en total' };
+const TIPOS = [['todos', 'Todos'], ['membresia', 'Membresías'], ['tienda', 'Tienda'], ['delivery', 'Delivery'], ['otro', 'Otros'], ['Pendiente', 'Por validar'], ['Cancelado', 'Anulados']];
+const ICONO_TIPO = { membresia: 'fa-id-card', tienda: 'fa-box', delivery: 'fa-truck', otro: 'fa-receipt' };
+// Hora si es de hoy; si no, el día y la hora
+function cuando(f) {
+  const d = new Date(f);
+  const hora = d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return d.toDateString() === new Date().toDateString() ? hora : `${d.toLocaleDateString('es-PE', { day: '2-digit', month: 'short' })} · ${hora}`;
+}
 const PAGO_VACIO = { id: '', cliente_id: '', concepto: '', monto: '', metodo: 'Efectivo', estado: 'Pagado', comprobante: '', bloqueado: false };
 const fmt = (s) => s.split('-').reverse().join('/');
 const nombreDe = (p) => (p.Cliente ? p.Cliente.nombre : (p.cliente_nombre || 'Desconocido'));
@@ -112,22 +122,19 @@ export default function Pagos({ sesion, ir, ruta }) {
   const perfil = String(sesion.perfil || '').toLowerCase();
   const esCliente = perfil === 'usuario' || perfil === 'cliente';
 
-  const lista = usePaginado('/api/pagos');
+  const [rango, setRango] = useState('hoy');
+  const [tipo, setTipo] = useState('todos');
+  const [revisarYape, setRevisarYape] = useState(null); // id del comprobante de Yape a abrir
+  const lista = usePaginado('/api/pagos', { extra: { resumen: '1', ...(rango === 'todo' ? {} : { rango }), ...(tipo === 'todos' ? {} : { tipo }) } });
+  const res = lista.datos && lista.datos.resumen;
   const [pago, setPago] = useState(null); // pago del formulario abierto (null = cerrado)
   const [renovar, setRenovar] = useState(null); // datos de la ventana de renovación (null = cerrada)
   const [resumen, setResumen] = useState(null); // { d } o { error } de la previsualización
   const [resumenListo, setResumenListo] = useState(false);
   const [procesando, setProcesando] = useState(false);
-  const [filtro, setFiltro] = useState('todos'); // todos | hoy (sobre los pagos de la página)
-  const [cajaHoy, setCajaHoy] = useState(null); // { total, cantidad } del día, de /api/caja (null = no disponible)
-
-  // Total cobrado hoy: lo calcula el servidor (/api/caja). Si la usuaria no tiene acceso a Caja, se suma lo que hay en pantalla
-  const cargarCajaHoy = useCallback(async () => {
-    try { const d = await api(`/api/caja?fecha=${hoyTexto()}`); setCajaHoy({ total: d.actual.totalCobrado, cantidad: d.actual.cantidadPagos }); } catch { setCajaHoy(null); }
-  }, []);
-  useEffect(() => { cargarCajaHoy(); }, [cargarCajaHoy]);
   useEffect(() => { if (lista.error) toast(lista.error, 'error'); }, [lista.error]);
-  useTiempoReal(['cuentas'], () => { lista.recargar(); cargarCajaHoy(); });
+  useTiempoReal(['cuentas', 'comprobantes'], () => { lista.recargar(); });
+  const yaAbierto = useCallback(() => setRevisarYape(null), []);
 
   // ---------- Registrar / editar pago ----------
   const abrirCrear = () => setPago({ ...PAGO_VACIO });
@@ -258,10 +265,10 @@ export default function Pagos({ sesion, ir, ruta }) {
   }, [ruta]);
 
   // ---------- Pantalla ----------
-  // "Hoy" filtra los pagos cargados en pantalla (la API de la lista no filtra por fecha). El total de arriba es
-  // siempre el exacto del día (de Cierre de Caja), así nunca muestra una suma parcial.
-  const visibles = lista.filas.filter(p => filtro === 'todos' || esHoy(p.fecha_pago));
-  const opcionesFiltro = [{ id: 'todos', texto: 'Todos' }, { id: 'hoy', texto: 'Solo hoy' }];
+  const conteo = res ? res.conteo : null;
+  const opcionesTipo = TIPOS.filter(([id]) => id !== 'otro' || !conteo || conteo.otro > 0 || tipo === id)
+    .map(([id, texto]) => ({ id, texto, n: conteo ? conteo[id] : undefined, tipo: id === 'Pendiente' && conteo && conteo.Pendiente ? 'aviso' : '' }));
+  const filtrando = tipo !== 'todos' || rango !== 'todo';
 
   const acciones = esCliente ? null : (
     <>
@@ -269,71 +276,82 @@ export default function Pagos({ sesion, ir, ruta }) {
       <button type="button" className="btn btn-gym fw-bold" onClick={abrirCrear}><i className="fas fa-cash-register me-2"></i> Cobrar / Registrar Pago</button>
     </>
   );
-  const columnas = esCliente ? 7 : 8;
+  const columnas = esCliente ? 5 : 6;
 
   return (
     <Pagina titulo="Registro de Pagos" icono="fa-money-bill-wave" sesion={sesion} ir={ir} acciones={acciones}
-      ayuda="Aquí cobras y ves los pagos de las clientas. Un pago equivocado se anula indicando el motivo.">
-      <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-        <Buscador id="buscador-pagos" placeholder="Buscar por clienta, concepto o nota de venta" valor={lista.q} alCambiar={lista.buscar} />
-        <FiltrosRapidos opciones={opcionesFiltro} valor={filtro} alCambiar={setFiltro} />
+      ayuda="Aquí cobras y ves los pagos. Elige el día o el tipo de cobro; un pago equivocado se anula indicando el motivo.">
+      {/* Totales del rango elegido */}
+      <div className="pagos-kpis" id="pagos-total">
+        {[['fa-coins', COBRADO[rango], res ? soles(res.cobrado) : '…', res ? `${res.pagos} ${res.pagos === 1 ? 'pago' : 'pagos'}` : '', 'ok'],
+          ['fa-clock', 'Por validar', res ? String(res.pendientes) : '…', res && res.pendientes ? soles(res.por_validar) : 'nada pendiente', 'aviso'],
+          ['fa-ban', 'Anulados', res ? String(res.anulados) : '…', 'no cuentan en la caja', 'error']].map(([icono, titulo, valor, pie, color]) => (
+          <div key={titulo} className="pagos-kpi">
+            <span className={`pagos-kpi-icono ${color}`}><i className={`fas ${icono}`}></i></span>
+            <div><span className="pagos-kpi-titulo">{titulo}</span><span className="pagos-kpi-valor">{valor}</span><span className="pagos-kpi-pie">{pie}</span></div>
+          </div>
+        ))}
       </div>
 
-      {esCliente ? null : <ComprobantesYape alCambiar={() => { lista.recargar(); cargarCajaHoy(); }} />}
-
-      {cajaHoy ? (
-        <div className="pagos-total mb-3" id="pagos-total">
-          <span className="pagos-total-monto">Cobrado hoy: {soles(cajaHoy.total)}</span>
-          <span className="text-muted"> · {cajaHoy.cantidad} {cajaHoy.cantidad === 1 ? 'pago' : 'pagos'}</span>
+      <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <div className="pagos-rangos" role="tablist" aria-label="Rango de fechas">
+          {RANGOS.map(([id, texto]) => <button key={id} type="button" role="tab" aria-selected={rango === id} className={rango === id ? 'activo' : ''} onClick={() => setRango(id)}>{texto}</button>)}
         </div>
-      ) : null}
+        <div className="pagos-buscador"><Buscador id="buscador-pagos" placeholder="Buscar por clienta, concepto, nota de venta u operación" valor={lista.q} alCambiar={lista.buscar} /></div>
+      </div>
+      <div className="mb-3"><FiltrosRapidos opciones={opcionesTipo} valor={tipo} alCambiar={setTipo} /></div>
 
-      <div className="table-container" id="admin-view">
-        <table className="table table-hover align-middle">
-          <thead className="table-active">
+      {esCliente ? null : <ComprobantesYape alCambiar={() => lista.recargar()} abrirId={revisarYape} alAbrir={yaAbierto} />}
+
+      <div className="table-container pagos-tabla" id="admin-view">
+        <table className="table table-hover align-middle mb-0">
+          <thead>
             <tr>
-              <th className="d-none d-md-table-cell">ID</th><th>Cliente</th><th className="d-none d-md-table-cell">Concepto</th><th>Monto</th><th className="d-none d-md-table-cell">Método</th><th>Estado</th><th className="d-none d-md-table-cell">Fecha</th>
-              {esCliente ? null : <th>Acciones</th>}
+              <th>Hora</th><th>Concepto</th><th className="d-none d-md-table-cell">Método</th><th className="text-end">Monto</th><th>Estado</th>
+              {esCliente ? null : <th className="text-end"><span className="visually-hidden">Acciones</span></th>}
             </tr>
           </thead>
           <tbody id="tabla-pagos">
             {lista.error && !lista.datos ? <tr><td colSpan={columnas} className="text-center text-danger">{lista.error}</td></tr>
               : lista.cargando ? <FilasCargando columnas={columnas} />
-                : !visibles.length ? (
+                : !lista.filas.length ? (
                   <FilaVacia columnas={columnas} icono="fa-receipt"
-                    texto={!lista.filas.length && !lista.q.trim() ? 'Aún no hay pagos registrados' : 'No se encontraron pagos'}
-                    detalle={filtro !== 'todos' ? 'Prueba con "Todos" para ver los pagos de otros días.' : (lista.q.trim() ? 'Revisa cómo escribiste la búsqueda.' : undefined)}
-                    accion={esCliente ? undefined : { texto: 'Cobrar / Registrar Pago', icono: 'fa-cash-register', onClick: abrirCrear }} />
+                    texto={lista.q.trim() ? 'No se encontraron pagos' : filtrando ? 'No hay cobros con este filtro' : 'Aún no hay pagos registrados'}
+                    detalle={rango !== 'todo' ? 'Prueba con "Todo" para ver los pagos de otros días.' : (lista.q.trim() ? 'Revisa cómo escribiste la búsqueda.' : undefined)}
+                    accion={esCliente ? undefined : (rango !== 'todo' ? { texto: 'Ver todo', icono: 'fa-calendar', onClick: () => setRango('todo') } : { texto: 'Cobrar / Registrar Pago', icono: 'fa-cash-register', onClick: abrirCrear })} />
                 )
-                  : visibles.map(p => {
+                  : lista.filas.map(p => {
                     const anulado = p.estado === 'Cancelado';
-                    const tipoEstado = p.estado === 'Pagado' ? 'ok' : (p.estado === 'Pendiente' ? 'aviso' : (anulado ? 'error' : 'neutro'));
+                    const pendiente = p.estado === 'Pendiente';
+                    const tipoEstado = p.estado === 'Pagado' ? 'ok' : (pendiente ? 'aviso' : (anulado ? 'error' : 'neutro'));
                     return (
-                      <tr key={p.id} className={anulado ? 'text-muted' : ''}>
-                        <td className="d-none d-md-table-cell">{p.id}</td>
+                      <tr key={p.id} className={`${anulado ? 'pagos-anulado' : ''}${pendiente ? ' pagos-pendiente' : ''}`}>
+                        <td className="text-nowrap pagos-hora">{cuando(p.fecha_pago)}</td>
                         <td>
-                          <NombrePersona nombre={nombreDe(p)} />
-                          {p.comprobante ? <div className="small text-muted">Nota de venta {p.comprobante}</div> : null}
-                          <div className="small text-muted d-md-none">{p.concepto}</div>
+                          <div className="pagos-concepto">
+                            <span className={`pagos-tipo ${p.tipo || 'otro'}`} title={p.tipo}><i className={`fas ${ICONO_TIPO[p.tipo] || 'fa-receipt'}`}></i></span>
+                            <div className="min-w-0">
+                              <div className="fw-bold pagos-concepto-texto">{p.concepto}</div>
+                              <div className="small text-muted"><NombrePersona nombre={nombreDe(p)} />{p.comprobante ? ` · ${p.comprobante}` : ''}</div>
+                              {anulado ? <div className="small text-danger">Anulado{p.anulado_en ? ' el ' + new Date(p.anulado_en).toLocaleDateString('es-PE') : ''}: {p.anulado_motivo || ''}</div> : null}
+                              <div className="small text-muted d-md-none">{p.metodo_detalle || p.metodo_pago}</div>
+                            </div>
+                          </div>
                         </td>
-                        <td className="d-none d-md-table-cell">
-                          {p.concepto}
-                          {anulado ? <div className="small text-danger">Anulado{p.anulado_en ? ' el ' + new Date(p.anulado_en).toLocaleDateString('es-PE') : ''}: {p.anulado_motivo || ''}</div> : null}
-                        </td>
-                        <td className="monto" style={anulado ? { textDecoration: 'line-through' } : undefined}>S/. {Number(p.monto).toFixed(2)}</td>
-                        <td className="d-none d-md-table-cell text-muted">
+                        <td className="d-none d-md-table-cell text-muted small">
                           {p.metodo_detalle || p.metodo_pago}{p.canal === 'En línea' ? <span title="Cobrado por la pasarela"> · En línea</span> : null}
                         </td>
-                        <td>
-                          <Estado tipo={tipoEstado}>{anulado ? 'Anulado' : p.estado}</Estado>
-                          {anulado ? <div className="small text-danger d-md-none">{p.anulado_motivo || ''}</div> : null}
-                        </td>
-                        <td className="d-none d-md-table-cell">{new Date(p.fecha_pago).toLocaleDateString('es-PE', { hour: '2-digit', minute: '2-digit' })}</td>
+                        <td className="monto text-end text-nowrap">{soles(p.monto)}</td>
+                        <td><Estado tipo={tipoEstado}>{anulado ? 'Anulado' : pendiente ? 'Por validar' : p.estado}</Estado></td>
                         {esCliente ? null : (
-                          <td className="admin-action-col text-end">
+                          <td className="admin-action-col text-end text-nowrap">
                             <AccionesFila
-                              acciones={[{ texto: 'Imprimir', icono: 'fa-print', titulo: 'Imprimir Nota de Venta', onClick: () => imprimirComprobante(p) }]}
+                              acciones={[
+                                { texto: 'Revisar', icono: 'fa-mobile-alt', clase: 'btn-gym fw-bold', titulo: 'Revisar el comprobante de Yape', oculto: !p.yape_id, onClick: () => setRevisarYape(p.yape_id) },
+                                { texto: 'Imprimir', icono: 'fa-print', clase: 'btn-outline-dark', titulo: 'Imprimir Nota de Venta', oculto: !!p.yape_id, onClick: () => imprimirComprobante(p) }
+                              ]}
                               menu={[
+                                { texto: 'Imprimir nota de venta', icono: 'fa-print', oculto: !p.yape_id, onClick: () => imprimirComprobante(p) },
                                 { texto: 'Editar', icono: 'fa-edit', onClick: () => abrirEditar(p), oculto: anulado },
                                 { texto: 'Anular', icono: 'fa-ban', peligro: true, onClick: () => anularPago(p), oculto: anulado }
                               ]} />
@@ -344,7 +362,7 @@ export default function Pagos({ sesion, ir, ruta }) {
                   })}
           </tbody>
         </table>
-        <div id="paginacion-pagos"><ControlesPagina lista={lista} /></div>
+        <div id="paginacion-pagos" className="px-3 pb-2"><ControlesPagina lista={lista} /></div>
       </div>
 
       {/* Renovar membresía (pago + membresía en una sola operación) */}

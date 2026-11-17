@@ -526,7 +526,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.type('#buscador-pagos', concepto);
       await hayTexto(page, '#tabla-pagos tr', concepto);
       const fila = await page.evaluate((c) => [...document.querySelectorAll('#tabla-pagos tr')].find(t => t.textContent.includes(c)).innerText.replace(/\s+/g, ' '), concepto);
-      assert.match(fila, /S\/\. 45\.67/);
+      assert.match(fila, /S\/ 45\.67/);
       assert.match(fila, new RegExp(`Clienta Prueba ${clienta.dni}`));
       await menuFila(page, '#tabla-pagos tr', concepto, 'Anular');
       await page.waitForSelector('.swal2-input');
@@ -573,7 +573,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.type('#buscador-pagos', concepto);
       await hayTexto(page, '#tabla-pagos tr', concepto);
       const fila = await page.evaluate((c) => [...document.querySelectorAll('#tabla-pagos tr')].find(t => t.textContent.includes(c)).innerText.replace(/\s+/g, ' '), concepto);
-      assert.match(fila, /S\/\. 490\.70/, 'el monto tal cual, sin redondear');
+      assert.match(fila, /S\/ 490\.70/, 'el monto tal cual, sin redondear');
       assert.match(fila, new RegExp(`Yape S/ 250\\.00 \\(op\\. ${operacion}\\) \\+ Efectivo S/ 240\\.70`));
       assert.deepEqual(page.erroresJS, []);
     } finally { await page.cerrar(); }

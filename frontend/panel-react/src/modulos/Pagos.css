@@ -1,4 +1,43 @@
-.pagos-total { background: #fff; border: 1px solid #e9ecef; border-radius: 12px; padding: .7rem 1rem; }
-.pagos-total-monto { font-size: 1.5rem; font-weight: 800; color: var(--gf-dark, #2e2e2e); }
-.dark-theme .pagos-total { background: #1e1e1e; border-color: #3a3a3a; }
-.dark-theme .pagos-total-monto { color: #f1f1f1; }
+/* Pagos (Ventas del prototipo): totales, rango de fechas, filtros por tipo y lista con ícono por tipo */
+.pagos-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.pagos-kpi { display: flex; align-items: center; gap: 14px; background: #fff; border: 1px solid #EEE7DF; border-radius: 20px; padding: 16px 18px; }
+.pagos-kpi > div { display: flex; flex-direction: column; min-width: 0; }
+.pagos-kpi-icono { width: 44px; height: 44px; border-radius: 14px; flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; }
+.pagos-kpi-icono.ok { background: #E3F4EC; color: #1E7A46; }
+.pagos-kpi-icono.aviso { background: #FFF6D6; color: #9A6B00; }
+.pagos-kpi-icono.error { background: #FDECEC; color: #A12A2A; }
+.pagos-kpi-titulo { font-size: 13px; font-weight: 700; color: #6B6762; }
+.pagos-kpi-valor { font-size: 24px; font-weight: 900; line-height: 1.15; }
+.pagos-kpi-pie { font-size: 12px; color: #8C8780; }
+
+.pagos-rangos { display: inline-flex; flex-wrap: wrap; background: #EFE9E1; border-radius: 14px; padding: 4px; gap: 2px; }
+.pagos-rangos button { border: 0; background: transparent; color: #6B6762; border-radius: 10px; padding: 7px 14px; font-size: 14px; font-weight: 800; }
+.pagos-rangos button.activo { background: #fff; color: #AD5577; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.pagos-buscador { flex: 1 1 260px; max-width: 460px; margin-left: auto; }
+.pagos-buscador > * { margin-bottom: 0 !important; }
+
+.pagos-tabla { padding: 0 !important; overflow: hidden; }
+.pagos-tabla thead th { font-size: 12px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: #6B6762; padding: 13px 16px; }
+.pagos-tabla tbody td { padding: 12px 16px; }
+.pagos-hora { font-variant-numeric: tabular-nums; color: #6B6762; font-weight: 700; font-size: 14px; }
+.pagos-concepto { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pagos-concepto-texto { overflow-wrap: anywhere; }
+.pagos-tipo { width: 36px; height: 36px; border-radius: 11px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: #F3EEE8; color: #6B6762; }
+.pagos-tipo.membresia { background: #FDF0F5; color: #AD5577; }
+.pagos-tipo.tienda { background: #FFF6D6; color: #9A7400; }
+.pagos-tipo.delivery { background: #E3F4EC; color: #2E7D5B; }
+.pagos-tabla .nombre-persona { font-weight: 600; max-width: 220px; }
+.pagos-anulado > td { opacity: .6; }
+.pagos-anulado .monto { text-decoration: line-through; }
+.pagos-pendiente > td { background: rgba(255, 213, 46, .07) !important; }
+.min-w-0 { min-width: 0; }
+
+/* Revisar comprobante de Yape (ComprobantesYape.jsx) */
+.yape-revisar { width: 420px !important; max-width: 100vw; }
+.yape-captura { display: block; border-radius: 16px; overflow: hidden; background: #141414; text-align: center; }
+.yape-captura img { max-width: 100%; max-height: 46vh; object-fit: contain; }
+.yape-datos { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.yape-datos > div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.yape-datos dt { font-weight: 600; color: #6B6762; }
+.yape-datos dd { margin: 0; font-weight: 800; text-align: right; overflow-wrap: anywhere; }
+.yape-aviso { background: #FFF6D6; color: #7A5A00; border-radius: 12px; padding: 10px 12px; font-size: 13px; }
