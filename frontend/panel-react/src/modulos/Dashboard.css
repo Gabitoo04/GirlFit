@@ -1,2 +1,47 @@
-/* Panel de Control (Dashboard.jsx): las tarjetas llevan a su módulo */
-.dash-clicable { cursor: pointer; }
+/* Panel de Control (Dashboard.jsx), diseño del prototipo: las tarjetas llevan a su módulo */
+.dash-clicable { cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.dash-clicable:hover, .dash-clicable:focus-visible { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(46, 46, 46, .10); outline: none; }
+
+.dash-indicador { background: #fff; border: 1px solid var(--gf-borde, #EEE7DF); border-radius: 20px; padding: 18px 20px; height: 100%; }
+.dash-indicador.oscura { background: #2E2E2E; border-color: #2E2E2E; color: #fff; }
+.dash-indicador-titulo { display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; font-weight: 700; color: var(--gf-gris, #6B6762); }
+.dash-indicador-titulo i { width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: var(--gf-rosa-suave, #FDF0F5); color: var(--gf-rosa, #AD5577); }
+.dash-indicador.oscura .dash-indicador-titulo { color: #E8E2D3; }
+.dash-indicador.oscura .dash-indicador-titulo i { background: rgba(255, 158, 196, .18); color: #FF9EC4; }
+.dash-indicador-valor { font-size: 30px; font-weight: 900; line-height: 1.1; margin: 10px 0 6px; letter-spacing: -.5px; }
+.dash-indicador-pie { font-size: 12.5px; }
+.dash-comparacion { color: var(--gf-gris, #6B6762); font-weight: 700; }
+.dash-comparacion.sube { color: #2E7D5B; }
+.dash-comparacion.baja { color: #C0392B; }
+.dash-indicador.oscura .dash-comparacion { color: #E8E2D3; }
+.dash-indicador.oscura .dash-comparacion.sube { color: #7FE0B0; }
+.dash-indicador.oscura .dash-comparacion.baja { color: #FF9E9E; }
+
+.dash-tarjeta { background: #fff; border: 1px solid var(--gf-borde, #EEE7DF); border-radius: 20px; padding: 20px 22px; }
+.dash-tarjeta h5 { font-size: 16px; }
+
+.dash-grafico { width: 100%; height: auto; display: block; }
+.dash-grafico-vacio { aspect-ratio: 640 / 230; }
+.dash-grafico-guia { stroke: #EEE7DF; stroke-width: 1; }
+.dash-grafico-eje { font-size: 11px; fill: #8C8780; font-weight: 700; font-family: inherit; }
+.dash-linea-hoy { fill: none; stroke: #AD5577; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.dash-area-hoy { fill: rgba(255, 158, 196, .18); }
+.dash-linea-ayer { fill: none; stroke: #B9B3AB; stroke-width: 2; stroke-dasharray: 5 5; stroke-linejoin: round; }
+.dash-punto-hoy { fill: #fff; stroke: #AD5577; stroke-width: 3; }
+.dash-leyenda { font-size: 12.5px; font-weight: 700; color: var(--gf-gris, #6B6762); display: flex; align-items: center; gap: 6px; }
+.dash-leyenda span { display: inline-block; width: 18px; height: 0; border-top: 3px solid #AD5577; margin-left: 8px; }
+.dash-leyenda span.ayer { border-top: 2px dashed #B9B3AB; }
+
+.dash-metodos, .dash-ventas { list-style: none; padding: 0; margin: 0; }
+.dash-metodos li { margin-bottom: 14px; font-size: 14px; }
+.dash-barra { height: 8px; border-radius: 99px; background: #F3EEE8; margin-top: 6px; overflow: hidden; }
+.dash-barra span { display: block; height: 100%; border-radius: 99px; }
+
+.dash-ventas li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #F3EEE8; min-width: 0; }
+.dash-ventas li:last-child { border-bottom: 0; }
+.dash-venta-icono { width: 38px; height: 38px; flex: 0 0 38px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: #F3EEE8; color: #6B6762; }
+.dash-venta-icono.membresia { background: var(--gf-rosa-suave, #FDF0F5); color: var(--gf-rosa, #AD5577); }
+.dash-venta-icono.tienda { background: #FFF6D6; color: #9A7400; }
+.dash-venta-icono.delivery { background: #E3F4EC; color: #2E7D5B; }
+
+.dash-actividad { max-height: 320px; overflow-y: auto; }

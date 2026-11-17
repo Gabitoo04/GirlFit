@@ -9,5 +9,14 @@ class DashboardController {
       next(error); // manejador central: no expone detalles internos
     }
   }
+
+  // Resumen del día (hoy frente a ayer a la misma hora) para el Dashboard
+  async resumen(req, res, next) {
+    try {
+      res.json({ success: true, resumen: await DashboardService.resumen() });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 module.exports = new DashboardController();

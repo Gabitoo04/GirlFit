@@ -249,9 +249,11 @@ export default function Pagos({ sesion, ir, ruta }) {
     const params = new URLSearchParams(String(ruta || '').split('?')[1] || '');
     const id = params.get('renovar');
     const cambiar = params.get('cambiar'); // pagos?cambiar=ID_MEMBRESIA: cambiar esa membresía por otra
-    if (!id && !cambiar) { atendida.current = ''; return; }
+    const nuevo = params.get('nuevo'); // pagos?nuevo=1: abre "Cobrar / Registrar Pago" (botón del Dashboard)
+    if (!id && !cambiar && !nuevo) { atendida.current = ''; return; }
     if (atendida.current === ruta) return;
     atendida.current = ruta;
+    if (nuevo && !id && !cambiar) { if (!esCliente) abrirCrear(); return; }
     abrirRenovacion(id, cambiar);
   }, [ruta]);
 

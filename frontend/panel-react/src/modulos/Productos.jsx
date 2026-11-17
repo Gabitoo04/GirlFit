@@ -70,7 +70,7 @@ function textoFila(p) {
   return `${p.nombre} ${p.categoria} ${p.presentacion} S/. ${dinero(p.precio)}${oferta} ${p.stock}${aviso} ${p.estado}`.toLowerCase();
 }
 
-export default function Productos({ sesion, ir }) {
+export default function Productos({ sesion, ir, ruta }) {
   const [productos, setProductos] = useState(null); // null = cargando
   const [falla, setFalla] = useState('');
   const [busqueda, setBusqueda] = useState('');
@@ -99,6 +99,11 @@ export default function Productos({ sesion, ir }) {
   const perfil = String((sesion && sesion.perfil) || '').toLowerCase();
   const esCliente = perfil === 'usuario' || perfil === 'cliente';
   const verTienda = esCliente || modoVenta;
+
+  // productos?vender=1 entra directo a vender (botón "Venta rápida" del Dashboard)
+  useEffect(() => {
+    if (new URLSearchParams(String(ruta || '').split('?')[1] || '').get('vender')) setModoVenta(true);
+  }, [ruta]);
 
   const cargar = useCallback(async () => {
     try {

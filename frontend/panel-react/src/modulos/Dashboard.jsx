@@ -1,77 +1,68 @@
 // =============================================
-// GIRL FIT - Panel de Control (estadísticas, gráfico de ingresos y actividad reciente)
+// GIRL FIT - Panel de Control (diseño del prototipo de Claude Design)
 // =============================================
-// Misma API que el módulo antiguo (frontend/panel/js/dashboard.js).
-// Tiempo real: clientes, pagos y stock (áreas 'cuentas' y 'productos') actualizan las tarjetas y el gráfico.
-import { useCallback, useEffect, useRef, useState } from 'react';
+// Botones rápidos, 4 indicadores de hoy frente a ayer a la misma hora, gráfico de ingresos acumulados por hora,
+// lo cobrado hoy por método, las últimas ventas y la actividad reciente (bitácora). Datos de /api/dashboard/resumen.
+// Tiempo real: pagos, asistencias, stock y delivery (áreas 'cuentas', 'productos' y 'delivery').
+import { useCallback, useEffect, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
 import { api } from '../nucleo/api';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import './Dashboard.css';
-import { NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
+import { FilasCargando } from '../componentes/Ui.jsx';
 
-// Gráfico de barras de ingresos. Se arma aquí (y no con <Grafico>) porque necesita funciones
-// en las opciones, y <Grafico> solo recibe la configuración como texto.
-function GraficoIngresos({ ingresosSemana }) {
-  const lienzo = useRef(null);
+const soles = (n) => 'S/ ' + Number(n || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const hora = (f) => new Date(f).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
 
-  // El backend devuelve { fecha: "2026-09-25", total: 402 }: se generan los últimos 7 días y se cruzan con los datos
-  const ultimos7 = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    ultimos7.push({ isoDate: d.toISOString().split('T')[0], label: d.toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric' }) });
-  }
-  const mapa = {};
-  (ingresosSemana || []).forEach(row => { mapa[String(row.fecha).split('T')[0]] = parseFloat(row.total) || 0; });
-  const labels = ultimos7.map(d => d.label);
-  const valores = ultimos7.map(d => mapa[d.isoDate] || 0);
-  const clave = JSON.stringify([labels, valores]);
-
-  useEffect(() => {
-    let grafico = null;
-    let vivo = true;
-    const [etiquetas, datos] = JSON.parse(clave);
-    import('chart.js/auto').then(({ default: Chart }) => {
-      if (!vivo || !lienzo.current) return;
-      const ctx = lienzo.current.getContext('2d');
-      grafico = new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels: etiquetas,
-          datasets: [{
-            label: 'S/. Ingresos',
-            data: datos,
-            backgroundColor: 'rgba(241, 146, 185, 0.85)',
-            hoverBackgroundColor: '#f192b9',
-            borderRadius: 6,
-            maxBarThickness: 48
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: { callbacks: { label: (c) => 'S/. ' + c.parsed.y.toFixed(2) } }
-          },
-          scales: {
-            y: { beginAtZero: true, ticks: { font: { weight: 'bold' }, callback: (v) => 'S/.' + v }, grid: { color: 'rgba(0,0,0,0.06)' } },
-            x: { ticks: { font: { weight: 'bold', size: 11 } }, grid: { display: false } }
-          }
-        }
-      });
-    });
-    return () => { vivo = false; if (grafico) grafico.destroy(); };
-  }, [clave]);
-
-  return <div style={{ position: 'relative', height: 260, width: '100%' }}><canvas id="chartIngresos" ref={lienzo}></canvas></div>;
+// "▲ 12% frente a ayer a esta hora" (o la diferencia en número cuando ayer fue 0)
+function Comparacion({ hoy, ayer, dinero = false }) {
+  const igual = Math.round(hoy * 100) === Math.round(ayer * 100);
+  const sube = hoy > ayer;
+  let texto;
+  if (igual) texto = 'igual que ayer a esta hora';
+  else if (ayer > 0) texto = `${Math.round(Math.abs(hoy - ayer) / ayer * 100)}% frente a ayer a esta hora`;
+  else texto = `ayer a esta hora: ${dinero ? soles(0) : 0}`;
+  return (
+    <span className={`dash-comparacion ${igual ? '' : sube ? 'sube' : 'baja'}`}>
+      {!igual && (sube ? '▲ ' : '▼ ')}{texto}
+    </span>
+  );
 }
 
-// Color de la etiqueta de cada acción de la bitácora
-const colorAccion = (accion) => (accion === 'LOGIN' ? 'bg-info text-dark' : accion === 'REGISTRO' ? 'bg-success' : accion === 'RECUPERACION' ? 'bg-warning text-dark' : 'bg-secondary');
+// Gráfico de líneas propio (SVG): ingresos acumulados por hora, hoy (rosa) frente a ayer (gris punteado)
+function GraficoHoras({ porHora }) {
+  const ancho = 640, alto = 230, izq = 52, der = 12, arr = 12, abj = 28;
+  const { horas, hoy, ayer } = porHora;
+  const maximo = Math.max(1, ...hoy.filter(v => v !== null), ...ayer);
+  const paso = Math.pow(10, Math.floor(Math.log10(maximo)));
+  const tope = Math.ceil(maximo / paso) * paso;
+  const x = (i) => izq + (i / (horas.length - 1)) * (ancho - izq - der);
+  const y = (v) => arr + (1 - v / tope) * (alto - arr - abj);
+  const linea = (vals) => vals.map((v, i) => (v === null ? null : `${x(i)},${y(v)}`)).filter(Boolean).join(' ');
+  const ultimo = hoy.reduce((u, v, i) => (v === null ? u : i), -1);
+  const lineasY = [0, 0.25, 0.5, 0.75, 1].map(f => tope * f);
+  return (
+    <svg className="dash-grafico" viewBox={`0 0 ${ancho} ${alto}`} role="img" aria-label="Ingresos acumulados por hora, hoy frente a ayer">
+      {lineasY.map(v => (
+        <g key={v}>
+          <line x1={izq} x2={ancho - der} y1={y(v)} y2={y(v)} className="dash-grafico-guia" />
+          <text x={izq - 8} y={y(v) + 4} textAnchor="end" className="dash-grafico-eje">{v >= 1000 ? `${(v / 1000).toLocaleString('es-PE', { maximumFractionDigits: 1 })}k` : Math.round(v)}</text>
+        </g>
+      ))}
+      {horas.map((h, i) => (i % 2 === 0 ? <text key={h} x={x(i)} y={alto - 8} textAnchor="middle" className="dash-grafico-eje">{h}h</text> : null))}
+      <polyline points={linea(ayer)} className="dash-linea-ayer" />
+      {ultimo >= 0 && <polygon points={`${x(0)},${y(0)} ${linea(hoy)} ${x(ultimo)},${y(0)}`} className="dash-area-hoy" />}
+      <polyline points={linea(hoy)} className="dash-linea-hoy" />
+      {ultimo >= 0 && <circle cx={x(ultimo)} cy={y(hoy[ultimo])} r="5" className="dash-punto-hoy"><title>{soles(hoy[ultimo])}</title></circle>}
+    </svg>
+  );
+}
+
+const COLOR_METODO = { Efectivo: '#2E7D5B', Yape: '#7B2D8E', Plin: '#00A3B4', Tarjeta: '#2E2E2E', Transferencia: '#C98A00' };
+const ICONO_TIPO = { membresia: ['fa-id-card', 'Membresía'], tienda: ['fa-shopping-bag', 'Tienda'], delivery: ['fa-truck', 'Delivery'], otro: ['fa-receipt', 'Pago'] };
 
 // Códigos de la bitácora en palabras de recepción
+const colorAccion = (accion) => (accion === 'LOGIN' ? 'bg-info text-dark' : accion === 'REGISTRO' ? 'bg-success' : accion === 'RECUPERACION' ? 'bg-warning text-dark' : 'bg-secondary');
 const ACCIONES = {
   LOGIN: 'Inició sesión', LOGOUT: 'Cerró sesión', LOGIN_FALLIDO: 'Intento fallido', BLOQUEO: 'Cuenta bloqueada', RECUPERACION: 'Recuperó su clave',
   REGISTRO: 'Registro', CREACION: 'Nuevo registro', MODIFICACION: 'Cambio', ELIMINACION: 'Eliminó', ANULACION: 'Anuló', CIERRE_CAJA: 'Cierre de caja',
@@ -81,90 +72,143 @@ const textoAccion = (a) => ACCIONES[a] || String(a || '').toLowerCase().replace(
 const DESCRIPCIONES = { 'Inicio de sesión exitoso': 'Entró al sistema', 'Cerró sesión': 'Salió del sistema' };
 
 export default function Dashboard({ sesion, ir }) {
-  const [stats, setStats] = useState(null); // null = cargando
+  const [datos, setDatos] = useState(null); // null = cargando
+  const [falla, setFalla] = useState(false);
   const [actividades, setActividades] = useState(null);
   const [fallaActividad, setFallaActividad] = useState(false);
   const puede = (modulo) => sesion.opciones === null || sesion.opciones.includes(modulo);
 
-  const cargarStats = useCallback(async () => {
+  const cargar = useCallback(async () => {
     try {
-      const data = await api('/api/dashboard/stats');
-      if (data.success) setStats(data.stats);
-      else console.error('Error al cargar estadísticas:', data.error);
-    } catch (e) { console.error('Error al cargar el dashboard:', e); }
+      const d = await api('/api/dashboard/resumen');
+      if (d.success) { setDatos(d.resumen); setFalla(false); }
+    } catch (e) { console.error('Error al cargar el dashboard:', e); setFalla(true); }
   }, []);
   const cargarBitacora = useCallback(async () => {
     try { setActividades(await api('/api/bitacora/reciente')); setFallaActividad(false); } catch (e) { console.error(e); setFallaActividad(true); }
   }, []);
 
+  useEffect(() => { cargar(); cargarBitacora(); }, [cargar, cargarBitacora]);
+  useTiempoReal(['cuentas', 'productos', 'delivery'], () => { cargar(); cargarBitacora(); });
 
-  useEffect(() => { cargarStats(); cargarBitacora(); }, [cargarStats, cargarBitacora]);
-  useTiempoReal(['cuentas', 'productos'], () => { cargarStats(); cargarBitacora(); });
-
-  // Tarjeta clicable: lleva al módulo (si el perfil no lo tiene, no se ve como botón)
-  const tarjeta = (color, modulo, id, valor, texto, icono) => {
+  // Tarjeta de indicador: lleva a su módulo (si el perfil no lo tiene, no se ve como botón)
+  const indicador = ({ modulo, id, titulo, icono, valor, pie, oscura }) => {
     const entra = puede(modulo);
     const abrir = () => ir(`/${modulo}`);
     return (
-      <div className="col-md-3">
-        <div className={`card-box ${color} mb-3 card-enlace${entra ? ' dash-clicable' : ''}`}
-          {...(entra ? { onClick: abrir, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } }, role: 'link', tabIndex: 0, title: `Ir a ${texto}` } : {})}>
-          <h3 id={id}>{valor}</h3><p>{texto}</p><i className={`fas ${icono}`}></i>
+      <div className="col-sm-6 col-xl-3" key={id}>
+        <div className={`dash-indicador${oscura ? ' oscura' : ''}${entra ? ' dash-clicable' : ''}`}
+          {...(entra ? { onClick: abrir, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } }, role: 'link', tabIndex: 0, title: `Ir a ${titulo}` } : {})}>
+          <div className="dash-indicador-titulo"><span>{titulo}</span><i className={`fas ${icono}`}></i></div>
+          <div className="dash-indicador-valor" id={id}>{valor}</div>
+          <div className="dash-indicador-pie">{pie}</div>
         </div>
       </div>
     );
   };
 
+  const botones = (
+    <div className="d-flex flex-wrap gap-2">
+      {puede('pagos') && <button type="button" className="btn btn-outline-dark fw-bold" onClick={() => ir('/pagos?nuevo=1')}><i className="fas fa-cash-register me-2"></i>Registrar pago</button>}
+      {puede('productos') && <button type="button" className="btn btn-outline-dark fw-bold" onClick={() => ir('/productos?vender=1')}><i className="fas fa-bolt me-2"></i>Venta rápida</button>}
+      {puede('inscripcion') && <button type="button" className="btn btn-gym fw-bold" onClick={() => ir('/inscripcion')}><i className="fas fa-user-plus me-2"></i>Inscribir clienta</button>}
+    </div>
+  );
+
+  const d = datos;
+  const totalMetodos = d ? d.porMetodo.reduce((s, m) => s + m.total, 0) : 0;
+
   return (
-    <Pagina titulo="Panel de Control" icono="fa-home" sesion={sesion} ir={ir} ayuda="El resumen del día. Toca una tarjeta para ir a ese módulo.">
-      {/* Tarjetas de estadísticas */}
-      <div className="row">
-        {tarjeta('bg-color-1', 'usuarios', 'stat-usuarios', stats ? stats.usuariosActivos : '--', 'Usuarios Activos', 'fa-user-check')}
-        {tarjeta('bg-color-2', 'pagos', 'stat-ingresos', stats ? 'S/. ' + Number(stats.ingresosHoy).toFixed(2) : '--', 'Ingresos Hoy', 'fa-chart-line')}
-        {tarjeta('bg-color-3', 'clientes', 'stat-clientes', stats ? stats.clientesActivos : '--', 'Clientes Activos', 'fa-users')}
-        {tarjeta('bg-color-4', 'productos', 'stat-productos', stats ? stats.productosBajos : '--', 'Productos Bajos', 'fa-exclamation-triangle')}
-      </div>
+    <Pagina titulo="Panel de Control" icono="fa-home" sesion={sesion} ir={ir} acciones={botones}
+      ayuda="El resumen de hoy comparado con ayer a la misma hora. Toca una tarjeta para ir a ese módulo.">
+      {falla && !d && <div className="alert alert-warning">No se pudo cargar el resumen del día. Revisa la conexión y vuelve a intentarlo.</div>}
 
-      {/* Gráficos */}
-      <div className="row mt-4">
-        <div className="col-md-6">
-          <div className="chart-container">
-            <h5 className="fw-bold mb-1">Ingresos por Día</h5>
-            <p className="text-muted small mb-3">Suma de pagos por día, últimos 7 días</p>
-            {stats ? <GraficoIngresos ingresosSemana={stats.ingresosSemana} /> : <div style={{ position: 'relative', height: 260, width: '100%' }}></div>}
+      {/* Indicadores */}
+      {!d ? (
+        <div className="row g-3" aria-busy="true"><span className="visually-hidden">Cargando…</span>
+          {[1, 2, 3, 4].map(i => <div className="col-sm-6 col-xl-3" key={i}><span className="gf-hueso d-block" style={{ height: 132, borderRadius: 20 }}></span></div>)}
+        </div>
+      ) : (
+        <div className="row g-3">
+          {indicador({ modulo: 'pagos', id: 'stat-ingresos', titulo: 'Ingresos hoy', icono: 'fa-coins', oscura: true,
+            valor: soles(d.ingresos.hoy), pie: <Comparacion hoy={d.ingresos.hoy} ayer={d.ingresos.ayer} dinero /> })}
+          {indicador({ modulo: 'membresias', id: 'stat-membresias', titulo: 'Membresías activas', icono: 'fa-id-card',
+            valor: d.membresiasActivas, pie: <span className="dash-comparacion">socias con membresía vigente</span> })}
+          {indicador({ modulo: 'historial_ventas', id: 'stat-tienda', titulo: 'Ventas de tienda', icono: 'fa-shopping-bag',
+            valor: d.ventasTienda.hoy, pie: <Comparacion hoy={d.ventasTienda.hoy} ayer={d.ventasTienda.ayer} /> })}
+          {indicador({ modulo: 'asistencias', id: 'stat-asistencias', titulo: 'Asistencias hoy', icono: 'fa-door-open',
+            valor: d.asistencias.hoy, pie: <Comparacion hoy={d.asistencias.hoy} ayer={d.asistencias.ayer} /> })}
+        </div>
+      )}
+
+      <div className="row g-3 mt-1">
+        {/* Gráfico hoy frente a ayer */}
+        <div className="col-lg-8">
+          <div className="dash-tarjeta h-100">
+            <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+              <div>
+                <h5 className="mb-0">Ingresos del día</h5>
+                <p className="text-muted small mb-0">Acumulado por hora, de 6 a 22 h</p>
+              </div>
+              <div className="dash-leyenda"><span className="hoy"></span>Hoy <span className="ayer"></span>Ayer</div>
+            </div>
+            {d ? <GraficoHoras porHora={d.porHora} /> : <div className="dash-grafico-vacio"></div>}
           </div>
         </div>
-        <div className="col-md-6">
-          <div className="chart-container" style={{ height: '100%', maxHeight: 335, overflowY: 'auto' }}>
-            <h5 className="fw-bold mb-3"><i className="fas fa-user-plus me-2" style={{ color: 'var(--gf-pink)' }}></i>Nuevos Clientes</h5>
-            <table className="table table-hover align-middle mb-0">
-              <thead className="table-active">
-                <tr><th style={{ color: '#333' }}>Nombre</th><th style={{ color: '#333' }}>Fecha</th><th style={{ color: '#333' }}>Estado</th></tr>
-              </thead>
-              <tbody id="tabla-nuevos-clientes">
-                {stats === null ? <FilasCargando columnas={3} />
-                  : stats.nuevosClientes && stats.nuevosClientes.length > 0
-                    ? stats.nuevosClientes.map((c, i) => (
-                      <tr key={i}>
-                        <td><NombrePersona nombre={c.nombre} /></td>
-                        <td className="text-muted" style={{ fontSize: '0.85rem' }}>{new Date(c.fecha_registro).toLocaleDateString('es-PE')}</td>
-                        <td><span className={`badge ${c.estado === 'Activo' ? 'bg-success' : 'bg-danger'}`}>{c.estado}</span></td>
-                      </tr>
-                    ))
-                    : <tr><td colSpan={3} className="text-center text-muted">Aún no hay clientas nuevas</td></tr>}
-              </tbody>
-            </table>
+
+        {/* Hoy por método */}
+        <div className="col-lg-4">
+          <div className="dash-tarjeta h-100">
+            <h5 className="mb-0">Hoy por método</h5>
+            <p className="text-muted small mb-3">Un pago en partes suma cada parte en su método</p>
+            {!d ? null : !d.porMetodo.length ? <p className="text-muted text-center my-4">Aún no hay cobros hoy.</p> : (
+              <ul className="dash-metodos" id="lista-metodos">
+                {d.porMetodo.map(m => (
+                  <li key={m.metodo}>
+                    <div className="d-flex justify-content-between"><span className="fw-bold">{m.metodo}</span><span>{soles(m.total)}</span></div>
+                    <div className="dash-barra"><span style={{ width: `${totalMetodos ? Math.max(3, m.total / totalMetodos * 100) : 0}%`, background: COLOR_METODO[m.metodo] || '#AD5577' }}></span></div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Actividad reciente (bitácora) */}
-      <div className="row mt-4">
-        <div className="col-12">
-          <div className="table-container">
-            <h5 className="fw-bold mb-3"><i className="fas fa-list me-2"></i>Actividad Reciente</h5>
-            <div className="table-responsive">
-              <table className="table table-hover align-middle">
+      <div className="row g-3 mt-1">
+        {/* Últimas ventas */}
+        <div className="col-lg-5">
+          <div className="dash-tarjeta h-100">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <h5 className="mb-0">Últimas ventas</h5>
+              {puede('pagos') && <button type="button" className="btn btn-link btn-sm fw-bold p-0" onClick={() => ir('/pagos')}>Ver todas</button>}
+            </div>
+            {!d ? null : !d.ultimasVentas.length ? <p className="text-muted text-center my-4">Todavía no hay ventas.</p> : (
+              <ul className="dash-ventas" id="lista-ultimas-ventas">
+                {d.ultimasVentas.map(v => {
+                  const [icono, tipo] = ICONO_TIPO[v.tipo] || ICONO_TIPO.otro;
+                  return (
+                    <li key={v.id}>
+                      <span className={`dash-venta-icono ${v.tipo}`} title={tipo}><i className={`fas ${icono}`}></i></span>
+                      <div className="flex-grow-1 text-truncate">
+                        <div className="fw-bold text-truncate">{v.concepto}</div>
+                        <div className="text-muted small text-truncate">{v.clienta || 'Sin clienta'} · {v.metodo === 'Mixto' ? 'En partes' : v.metodo} · {hora(v.fecha)}</div>
+                      </div>
+                      <span className="fw-bold text-nowrap">{soles(v.monto)}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        {/* Actividad reciente (bitácora) */}
+        <div className="col-lg-7">
+          <div className="dash-tarjeta h-100">
+            <h5 className="mb-2">Actividad Reciente</h5>
+            <div className="table-responsive dash-actividad">
+              <table className="table table-hover align-middle mb-0">
                 <thead><tr><th>Cuándo</th><th>Quién</th><th>Qué hizo</th><th>Detalle</th></tr></thead>
                 <tbody id="tabla-bitacora">
                   {fallaActividad ? <tr><td colSpan={4} className="text-center text-danger">Error al cargar la actividad.</td></tr>
@@ -172,10 +216,10 @@ export default function Dashboard({ sesion, ir }) {
                       : !actividades.length ? <tr><td colSpan={4} className="text-center">Todavía no hay actividad en las últimas 24 horas.</td></tr>
                         : actividades.map((a, i) => (
                           <tr key={i}>
-                            <td className="text-nowrap">{new Date(a.fecha).toLocaleString('es-ES')}</td>
-                            <td>{a.usuario || 'Sistema'}</td>
+                            <td className="text-nowrap small">{new Date(a.fecha).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}</td>
+                            <td className="text-nowrap">{a.usuario || 'Sistema'}</td>
                             <td><span className={`badge ${colorAccion(a.accion)}`}>{textoAccion(a.accion)}</span></td>
-                            <td>{DESCRIPCIONES[a.descripcion] || a.descripcion}</td>
+                            <td className="small">{DESCRIPCIONES[a.descripcion] || a.descripcion}</td>
                           </tr>
                         ))}
                 </tbody>
