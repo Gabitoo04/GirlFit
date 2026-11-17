@@ -347,10 +347,10 @@ async function recoger(r, ventaId) {
   return { id: v.id, entrega: 'En camino' };
 }
 
-async function entregar(r, ventaId, { metodo_pago, operacion } = {}) {
+async function entregar(r, ventaId, { metodo_pago, operacion, partes } = {}) {
   const v = await pedido(ventaId);
   if (v.repartidor_id !== r.id) throw new AppError('Ese pedido no está asignado a ti.', 403);
-  return require('./deliveryService').entregar(v.id, null, { metodo_pago, operacion });
+  return require('./deliveryService').entregar(v.id, null, { metodo_pago, operacion, partes });
 }
 
 // ---------- Ubicación en vivo ----------

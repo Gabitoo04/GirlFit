@@ -107,6 +107,15 @@ function Pedido({ p, yo, alActuar }) {
   const [operacion, setOperacion] = useState(''); // Yape o Plin: el número de operación de su comprobante
   const conOperacion = metodo === 'Yape' || metodo === 'Plin';
   const operacionOk = !conOperacion || /^[A-Za-z0-9]{4,40}$/.test(operacion.replace(/[\s-]/g, ''));
+  // En partes: efectivo + Yape o Plin (las dos partes suman lo que hay que cobrar)
+  const [efectivo, setEfectivo] = useState('');
+  const [otro, setOtro] = useState('Yape');
+  const cent = (v) => Math.round((Number(String(v).replace(',', '.')) || 0) * 100);
+  const restoOtro = Math.max(0, cent(p.por_cobrar) - cent(efectivo)) / 100;
+  const partesOk = metodo === 'Mixto' && cent(efectivo) > 0 && cent(efectivo) < cent(p.por_cobrar) && /^[A-Za-z0-9]{4,40}$/.test(operacion.replace(/[\s-]/g, ''));
+  const cuerpoCobro = metodo === 'Mixto'
+    ? { metodo_pago: 'Mixto', partes: [{ metodo_pago: 'Efectivo', monto: cent(efectivo) / 100 }, { metodo_pago: otro, monto: restoOtro, operacion }] }
+    : { metodo_pago: metodo, ...(conOperacion ? { operacion } : {}) };
   const [error, setError] = useState('');
   // siguiente: a qué filtro pasa el pedido (así no desaparece de la vista)
   async function hacer(url, cuerpo = {}, siguiente) {
@@ -152,15 +161,26 @@ function Pedido({ p, yo, alActuar }) {
           <>
             {p.por_cobrar > 0 ? (
               <select className="form-select mb-2" aria-label="Cómo te pagó" value={metodo} onChange={e => setMetodo(e.target.value)}>
-                <option value="">¿Cómo te pagó?</option><option>Efectivo</option><option>Yape</option><option>Plin</option>
+                <option value="">¿Cómo te pagó?</option><option>Efectivo</option><option>Yape</option><option>Plin</option><option value="Mixto">En partes (efectivo + Yape o Plin)</option>
               </select>
+            ) : null}
+            {p.por_cobrar > 0 && metodo === 'Mixto' ? (
+              <div className="mb-2">
+                <div className="input-group mb-2"><span className="input-group-text">Efectivo S/</span>
+                  <input className="form-control" inputMode="decimal" aria-label="Monto en efectivo" placeholder="0.00" value={efectivo} onChange={e => setEfectivo(e.target.value.replace(/[^\d.,]/g, ''))} /></div>
+                <div className="input-group mb-2">
+                  <select className="form-select" style={{ maxWidth: 100 }} aria-label="Yape o Plin" value={otro} onChange={e => setOtro(e.target.value)}><option>Yape</option><option>Plin</option></select>
+                  <span className="input-group-text">S/ {restoOtro.toFixed(2)}</span></div>
+                <input className="form-control" aria-label="Número de operación" maxLength={40} autoComplete="off" inputMode="numeric"
+                  placeholder={`N.º de operación del ${otro}`} value={operacion} onChange={e => setOperacion(e.target.value)} />
+              </div>
             ) : null}
             {p.por_cobrar > 0 && conOperacion ? (
               <input className="form-control mb-2" aria-label="Número de operación" maxLength={40} autoComplete="off" inputMode="numeric"
                 placeholder={`N.º de operación del ${metodo} (en su comprobante)`} value={operacion} onChange={e => setOperacion(e.target.value)} />
             ) : null}
-            <button className="btn btn-success w-100 fw-bold" disabled={ocupado || (p.por_cobrar > 0 && (!metodo || !operacionOk))}
-              onClick={() => hacer(`/api/repartidor/pedidos/${p.id}/entregar`, p.por_cobrar > 0 ? { metodo_pago: metodo, ...(conOperacion ? { operacion } : {}) } : {}, 'Entregado')}>
+            <button className="btn btn-success w-100 fw-bold" disabled={ocupado || (p.por_cobrar > 0 && (!metodo || (metodo === 'Mixto' ? !partesOk : !operacionOk)))}
+              onClick={() => hacer(`/api/repartidor/pedidos/${p.id}/entregar`, p.por_cobrar > 0 ? cuerpoCobro : {}, 'Entregado')}>
               <i className="fas fa-check me-2"></i>Entregado
             </button>
           </>

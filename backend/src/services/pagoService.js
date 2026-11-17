@@ -11,6 +11,23 @@ const validar = require("../utils/validar");
 // Hasta 2 decimales, sin "1e3" ni negativos (utils/validar.js)
 const validarMonto = (monto) => require("../utils/validar").monto(monto, { campo: 'El monto', max: 100000 });
 
+// Un cobro libre ("Registrar pago") no puede hacerse pasar por una membresía, inscripción o producto: esos tienen su
+// precio en el catálogo y se cobran con Renovar membresía, Inscripción o Venta rápida. Así nadie cobra una membresía
+// al precio que quiera. (Pedido de la dueña, 17/11/2026.) "Clase suelta", "Saldo de membresía"... siguen permitidos.
+const sinTildes = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/\s+/g, ' ').trim();
+async function revisarConceptoLibre(concepto) {
+  const c = sinTildes(concepto);
+  if (/^(membresia|inscripcion|renovacion)/.test(c)) {
+    throw new AppError('Las membresías tienen su precio en el catálogo: cóbralas con "Renovar membresía" o en Inscripción, no con un pago libre.');
+  }
+  const { pool } = require('../config/db');
+  const [planes] = await pool.query("SELECT nombre FROM membresias WHERE estado = 'Activo'");
+  const [productos] = await pool.query("SELECT nombre FROM productos WHERE estado = 'Activo'");
+  const usa = (n) => { const x = sinTildes(n); return x.length >= 3 && (c === x || c.startsWith(x + ' ')); };
+  if (planes.some(p => usa(p.nombre))) throw new AppError('Esa membresía tiene su precio en el catálogo: cóbrala con "Renovar membresía".');
+  if (productos.some(p => usa(p.nombre))) throw new AppError('Ese producto tiene su precio en la tienda: véndelo con "Venta rápida" (Productos).');
+}
+
 class PagoService {
   // Con ?pagina=N devuelve una página { filas, total, pagina, paginas }; sin ella, todos los pagos
   async getAll(query = {}) {
@@ -37,6 +54,7 @@ class PagoService {
     if (!ESTADOS_EDITABLES.includes(datos.estado)) throw new AppError('Estado inválido para un pago nuevo.');
     datos.monto = validarMonto(datos.monto);
     datos.concepto = String(datos.concepto).trim();
+    await revisarConceptoLibre(datos.concepto);
     datos.registrado_por = usuarioId;
     // Número de operación (Yape, Plin, transferencia): solo si ya está pagado; uno Pendiente lo anota al cobrarlo
     const pagoPartes = require('../utils/pagoPartes');
@@ -74,19 +92,23 @@ class PagoService {
         throw new AppError('Un pago cobrado no puede volver a "Pendiente". Si hubo un error, anúlalo.');
       }
       const datos = soloCampos(data, ['concepto', 'comprobante']);
+      if (datos.concepto !== undefined && datos.concepto !== pago.concepto) await revisarConceptoLibre(datos.concepto);
       await pago.update(datos);
       return { antes, pago };
     }
 
     // Pendiente: editable, y puede pasar a Pagado
     const datos = soloCampos(data, ['concepto', 'monto', 'metodo_pago', 'estado', 'comprobante']);
+    if (datos.concepto !== undefined && datos.concepto !== pago.concepto) await revisarConceptoLibre(datos.concepto);
     if (datos.metodo_pago === pago.metodo_pago) delete datos.metodo_pago; // sin cambio
     if (datos.monto !== undefined) datos.monto = validarMonto(datos.monto);
     // Uno en partes ya tiene sus montos por método: para cambiarlos se anula y se registra otro
     if (pago.metodo_pago === 'Mixto' && ((datos.monto !== undefined && Number(datos.monto) !== Number(pago.monto)) || datos.metodo_pago !== undefined)) {
       throw new AppError('Este pago es en partes: para cambiar el monto o el método, anúlalo y registra uno nuevo.');
     }
-    if (datos.metodo_pago !== undefined && !METODOS_PAGO.includes(datos.metodo_pago)) throw new AppError('Método de pago inválido.');
+    // Cobrar un pendiente en partes (ej.: 50 en Yape y 50 en efectivo): solo al pasarlo a Pagado
+    const cobraEnPartes = datos.metodo_pago === 'Mixto' && (datos.estado || pago.estado) === 'Pagado';
+    if (datos.metodo_pago !== undefined && !METODOS_PAGO.includes(datos.metodo_pago) && !cobraEnPartes) throw new AppError('Método de pago inválido.');
     if (datos.estado !== undefined && !ESTADOS_EDITABLES.includes(datos.estado)) throw new AppError('Para cancelar un pago usa "Anular".');
     // Pasa a Pagado con Yape, Plin o transferencia: el número de operación del comprobante
     const metodoFinal = datos.metodo_pago || pago.metodo_pago;
@@ -99,6 +121,17 @@ class PagoService {
     if (datos.estado === 'Pagado' && pago.estado !== 'Pagado') {
       datos.fecha_pago = new Date();
       if (usuarioId) datos.registrado_por = usuarioId;
+    }
+    if (cobraEnPartes) {
+      const pagoPartes = require('../utils/pagoPartes');
+      const total = datos.monto !== undefined ? datos.monto : pago.monto;
+      const cobro = await pagoPartes.metodoYPartes('Mixto', data.partes, total, { canal: 'Presencial' });
+      datos.operacion = null;
+      await sequelize.transaction(async (t) => {
+        await pago.update(datos, { transaction: t });
+        await pagoPartes.guardarPartes((sql, params) => sequelize.query(sql, { replacements: params, transaction: t }), pago.id, cobro.partes);
+      });
+      return { antes, pago };
     }
     await pago.update(datos);
     return { antes, pago };

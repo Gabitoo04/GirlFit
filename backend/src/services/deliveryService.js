@@ -95,7 +95,7 @@ async function enviar(ventaId, repartidor, usuarioId) {
 }
 
 // Llegó a la clienta. Contraentrega: se cobra ahora (efectivo o Yape) y entra a la caja de hoy.
-async function entregar(ventaId, usuarioId, { metodo_pago, operacion } = {}) {
+async function entregar(ventaId, usuarioId, { metodo_pago, operacion, partes } = {}) {
   const v = await venta(ventaId);
   if (v.tipo_entrega !== 'Delivery') throw new AppError('Ese pedido es para recoger en el gimnasio.');
   if (v.entrega === 'Entregado') throw new AppError('Ese pedido ya se entregó.', 409);
@@ -103,8 +103,16 @@ async function entregar(ventaId, usuarioId, { metodo_pago, operacion } = {}) {
   // Yape o Plin al recibir: el número de operación del comprobante que muestra la clienta (y que no se haya usado antes)
   const cobra = v.contraentrega && v.estado_pago === 'Pendiente';
   let op = null;
-  if (cobra) {
-    if (!METODOS_CONTRAENTREGA.includes(metodo_pago)) throw new AppError('Indica cómo pagó al recibir: efectivo, Yape o Plin.');
+  let partesLimpias = null;
+  if (cobra && metodo_pago === 'Mixto') {
+    // En partes al recibir (ej.: 30 en efectivo y 20 por Yape): cada parte con efectivo, Yape o Plin
+    const [[pg]] = await pool.query('SELECT monto FROM pagos WHERE id = ?', [v.pago_id]);
+    const pagoPartes = require('../utils/pagoPartes');
+    partesLimpias = pagoPartes.validarPartes(partes, pg.monto);
+    if (partesLimpias.some(p => !METODOS_CONTRAENTREGA.includes(p.metodo_pago))) throw new AppError('Al recibir se paga con efectivo, Yape o Plin.');
+    await require('../utils/operacion').noRepetidas(partesLimpias.filter(p => p.operacion).map(p => ({ metodo: p.metodo_pago, operacion: p.operacion })));
+  } else if (cobra) {
+    if (!METODOS_CONTRAENTREGA.includes(metodo_pago)) throw new AppError('Indica cómo pagó al recibir: efectivo, Yape, Plin o en partes.');
     const numeros = require('../utils/operacion');
     op = numeros.limpiar(metodo_pago, operacion);
     await numeros.noRepetidas([{ metodo: metodo_pago, operacion: op }]);
@@ -122,6 +130,7 @@ async function entregar(ventaId, usuarioId, { metodo_pago, operacion } = {}) {
         "UPDATE pagos SET estado = 'Pagado', metodo_pago = ?, operacion = ?, canal = 'Presencial', fecha_pago = NOW(), registrado_por = ? WHERE id = ? AND estado = 'Pendiente'",
         [metodo_pago, op, usuarioId, v.pago_id]);
       if (!p.affectedRows) throw new AppError('El pago de ese pedido cambió mientras tanto. Actualiza la lista.', 409);
+      if (partesLimpias) await require('../utils/pagoPartes').guardarPartes((sql, params) => conn.query(sql, params), v.pago_id, partesLimpias);
     }
     await conn.query("UPDATE ventas SET entrega = 'Entregado', entregado_en = NOW(), entregado_por = ? WHERE id = ?", [usuarioId, v.id]);
     await conn.commit();

@@ -32,19 +32,45 @@ export function CampoOperacion({ metodo, valor, alCambiar, id = 'operacion', cla
 }
 
 // Cobro al recibir (contraentrega): cómo pagó y, si fue Yape o Plin, el número de operación. null si cancela.
-export async function pedirCobroAlRecibir({ titulo = 'Pedido entregado', texto, boton = 'Cobrado y entregado' } = {}) {
+export async function pedirCobroAlRecibir({ titulo = 'Pedido entregado', texto, boton = 'Cobrado y entregado', total = null } = {}) {
+  // total: si se conoce, se puede cobrar en partes (efectivo + Yape o Plin), como en Inscripción
   const r = await Swal.fire({
     title: titulo, icon: 'question',
     html: `<p class="mb-2">${texto}</p>
-      <select id="cobro_metodo" class="form-select mb-2" aria-label="Cómo pagó"><option value="">Elige cómo pagó</option><option>Efectivo</option><option>Yape</option><option>Plin</option></select>
-      <input id="cobro_operacion" class="form-control d-none" maxlength="40" autocomplete="off" placeholder="N.º de operación (sale en su comprobante)">`,
+      <select id="cobro_metodo" class="form-select mb-2" aria-label="Cómo pagó"><option value="">Elige cómo pagó</option><option>Efectivo</option><option>Yape</option><option>Plin</option>${total ? '<option value="Mixto">En partes (efectivo + Yape o Plin)</option>' : ''}</select>
+      <input id="cobro_operacion" class="form-control d-none" maxlength="40" autocomplete="off" placeholder="N.º de operación (sale en su comprobante)">
+      <div id="cobro_partes" class="d-none text-start">
+        <div class="input-group mb-2"><span class="input-group-text" style="min-width:96px">Efectivo</span><input id="cobro_efectivo" class="form-control" inputmode="decimal" placeholder="S/ 0.00"></div>
+        <div class="input-group mb-2"><select id="cobro_otro" class="form-select" style="max-width:96px"><option>Yape</option><option>Plin</option></select><input id="cobro_otro_monto" class="form-control" inputmode="decimal" placeholder="S/ 0.00"></div>
+        <input id="cobro_otro_op" class="form-control" maxlength="40" autocomplete="off" placeholder="N.º de operación del Yape o Plin">
+        <small class="text-muted d-block mt-1">Las dos partes deben sumar ${total ? 'S/ ' + Number(total).toFixed(2) : 'el total'}.</small>
+      </div>`,
     didOpen: () => {
-      const sel = document.getElementById('cobro_metodo'), op = document.getElementById('cobro_operacion');
-      sel.addEventListener('change', () => { op.classList.toggle('d-none', !necesitaOperacion(sel.value)); if (necesitaOperacion(sel.value)) op.focus(); });
+      const sel = document.getElementById('cobro_metodo'), op = document.getElementById('cobro_operacion'), partes = document.getElementById('cobro_partes');
+      sel.addEventListener('change', () => {
+        op.classList.toggle('d-none', !necesitaOperacion(sel.value));
+        partes.classList.toggle('d-none', sel.value !== 'Mixto');
+        if (necesitaOperacion(sel.value)) op.focus();
+      });
+      // Al escribir el efectivo, lo que falta va solo en la otra parte
+      document.getElementById('cobro_efectivo').addEventListener('input', (e) => {
+        const ef = Number(String(e.target.value).replace(',', '.')) || 0;
+        if (total && ef > 0 && ef < total) document.getElementById('cobro_otro_monto').value = (Math.round((total - ef) * 100) / 100).toFixed(2);
+      });
     },
     preConfirm: () => {
       const metodo = document.getElementById('cobro_metodo').value, operacion = document.getElementById('cobro_operacion').value.trim();
       if (!metodo) return Swal.showValidationMessage('Elige cómo pagó');
+      if (metodo === 'Mixto') {
+        const otro = document.getElementById('cobro_otro').value;
+        const partes = [
+          { metodo_pago: 'Efectivo', monto: String(document.getElementById('cobro_efectivo').value).replace(',', '.').trim() },
+          { metodo_pago: otro, monto: String(document.getElementById('cobro_otro_monto').value).replace(',', '.').trim(), operacion: document.getElementById('cobro_otro_op').value.trim() }
+        ];
+        const e = errorPartes(total, partes);
+        if (e) return Swal.showValidationMessage(escaparHTML(e));
+        return { metodo_pago: 'Mixto', partes: partesParaEnviar(partes) };
+      }
       const e = errorOperacion(metodo, operacion);
       if (e) return Swal.showValidationMessage(escaparHTML(e));
       return necesitaOperacion(metodo) ? { metodo_pago: metodo, operacion } : { metodo_pago: metodo };

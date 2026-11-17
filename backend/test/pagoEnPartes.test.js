@@ -51,6 +51,21 @@ describe('Pago en partes', () => {
     assert.equal(fila.metodo_detalle, `Yape S/ 50.00 (op. ${numero}) + Efectivo S/ 50.70`, 'con el número de operación, sin espacios');
   });
 
+  it('cobrar un pago Pendiente en partes (60 en efectivo y 40 en tarjeta)', async () => {
+    const c = await ctx.crearClienta();
+    const p = await admin.post('/api/pagos', { cliente_id: c.id, concepto: 'Saldo pendiente', monto: '100.00', metodo_pago: 'Efectivo', estado: 'Pendiente' });
+    const id = p.datos.id || (await ctx.pool.query('SELECT id FROM pagos WHERE cliente_id = ? ORDER BY id DESC LIMIT 1', [c.id]))[0][0].id;
+    const mal = await admin.put(`/api/pagos/${id}`, { estado: 'Pagado', metodo_pago: 'Mixto', partes: [{ metodo_pago: 'Efectivo', monto: 60 }, { metodo_pago: 'Tarjeta', monto: 10 }] });
+    assert.equal(mal.status, 400, 'no suma el total');
+    const r = await admin.put(`/api/pagos/${id}`, { estado: 'Pagado', metodo_pago: 'Mixto', partes: [{ metodo_pago: 'Efectivo', monto: 60 }, { metodo_pago: 'Tarjeta', monto: '40.00' }] });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    const [[pago]] = await ctx.pool.query('SELECT estado, metodo_pago FROM pagos WHERE id = ?', [id]);
+    assert.equal(pago.estado, 'Pagado');
+    assert.equal(pago.metodo_pago, 'Mixto');
+    const [partes] = await ctx.pool.query('SELECT metodo_pago, monto FROM pagos_partes WHERE pago_id = ? ORDER BY monto DESC', [id]);
+    assert.deepEqual(partes.map(x => [x.metodo_pago, Number(x.monto)]), [['Efectivo', 60], ['Tarjeta', 40]]);
+  });
+
   it('las partes tienen que sumar justo el total, con métodos distintos', async () => {
     const c = await ctx.crearClienta();
     const pedir = (partes, monto = 100) => admin.post('/api/pagos', { cliente_id: c.id, concepto: 'Clase', monto, metodo_pago: 'Mixto', partes });
@@ -149,7 +164,7 @@ describe('Número de operación de Yape, Plin y transferencia', () => {
       correo: '', telefono: '', direccion: '', membresia_tipo: plan.nombre, metodo_pago: 'Yape', operacion: numero });
     assert.equal(ins.status, 409, 'tampoco en una inscripción');
     assert.equal((await admin.post('/api/pagos', { cliente_id: c.id, concepto: 'Clase suelta', monto: 15, metodo_pago: 'Plin', operacion: numero })).status, 201, 'en otro método es otro comprobante');
-    await admin.post(`/api/pagos/${primero.datos.id}/anular`, { motivo: 'Se registró mal' });
+    await admin.post(`/api/pagos/${primero.datos.id}/anular`, { pin: require('./helpers/pin')(), motivo: 'Se registró mal' });
     assert.equal((await admin.post('/api/pagos', { cliente_id: c.id, concepto: 'Clase suelta', monto: 15, metodo_pago: 'Yape', operacion: numero })).status, 201, 'anulado, el número se puede volver a usar');
   });
 });

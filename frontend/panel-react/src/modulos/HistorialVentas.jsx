@@ -115,7 +115,7 @@ export default function HistorialVentas({ sesion, ir }) {
     const id = Number(p.id);
     let cuerpo = {};
     if (p.tipo_entrega === 'Delivery' && p.contraentrega && p.estado_pago === 'Pendiente') {
-      cuerpo = await pedirCobroAlRecibir({ texto: `Cobra <b>S/ ${Number(p.total).toFixed(2)}</b> a ${escaparHTML(p.cliente)}. ¿Cómo pagó al recibir?` });
+      cuerpo = await pedirCobroAlRecibir({ texto: `Cobra <b>S/ ${Number(p.total).toFixed(2)}</b> a ${escaparHTML(p.cliente)}. ¿Cómo pagó al recibir?`, total: Number(p.total) });
       if (!cuerpo) return;
     } else {
       const texto = p.tipo_entrega === 'Delivery' ? '¿El pedido ya llegó a la clienta?' : '¿Verificaste el DNI de la clienta y le entregaste los productos?';

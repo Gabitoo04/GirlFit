@@ -121,7 +121,7 @@ export default function Delivery({ sesion, ir }) {
   async function entregar(p) {
     let cobro = {};
     if (p.por_cobrar > 0) {
-      cobro = await pedirCobroAlRecibir({ titulo: '¿El pedido ya llegó a la clienta?', texto: `Cobro al recibir: <b>${escaparHTML(soles(p.por_cobrar))}</b>. ¿Cómo pagó?`, boton: 'Entregado y cobrado' });
+      cobro = await pedirCobroAlRecibir({ titulo: '¿El pedido ya llegó a la clienta?', texto: `Cobro al recibir: <b>${escaparHTML(soles(p.por_cobrar))}</b>. ¿Cómo pagó?`, boton: 'Entregado y cobrado', total: Number(p.por_cobrar) });
       if (!cobro) return;
     } else if (!(await confirmar({ titulo: '¿El pedido ya llegó a la clienta?', boton: 'Sí, entregado', icono: 'question' }))) return;
     accion(`/api/delivery/pedidos/${p.id}/entregar`, cobro, 'Pedido entregado');

@@ -10,8 +10,8 @@ class VentaController {
   async entregar(req, res, next) {
     try {
       const metodo = req.body && req.body.metodo_pago;
-      await ventaService.entregar(req.params.id, req.session.userId, { metodo_pago: metodo, operacion: req.body && req.body.operacion });
-      await bitacoraService.desdeReq(req, 'MODIFICACION', `Entregó el pedido web #${req.params.id}${metodo ? ` (cobrado al recibir en ${metodo})` : ''}`, { modulo: 'productos', entidad: 'ventas', entidad_id: Number(req.params.id) });
+      await ventaService.entregar(req.params.id, req.session.userId, { metodo_pago: metodo, operacion: req.body && req.body.operacion, partes: req.body && Array.isArray(req.body.partes) ? req.body.partes : undefined });
+      await bitacoraService.desdeReq(req, 'MODIFICACION', `Entregó el pedido web #${req.params.id}${metodo ? ` (cobrado al recibir en ${metodo === 'Mixto' ? 'partes' : metodo})` : ''}`, { modulo: 'productos', entidad: 'ventas', entidad_id: Number(req.params.id) });
       res.json({ success: true });
     } catch (e) { next(e); }
   }

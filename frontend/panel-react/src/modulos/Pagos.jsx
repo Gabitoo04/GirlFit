@@ -22,9 +22,10 @@ import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
 import ComprobantesYape from './ComprobantesYape.jsx';
 import { METODOS_CON_PARTES, PartesPago, partesIniciales, errorPartes, partesParaEnviar, CampoOperacion, errorOperacion, necesitaOperacion } from '../componentes/PagoEnPartes.jsx';
 
-// Atajos de concepto: llenan el campo, que se puede seguir escribiendo
+// Atajos de concepto. Membresía y Producto tienen su precio en el catálogo: no se cobran con un monto libre, abren
+// Renovar membresía o Venta rápida (el servidor también lo exige). Los demás llenan el campo, que se puede seguir escribiendo.
 const ATAJOS_CONCEPTO = [
-  { texto: 'Membresía', valor: 'Membresía' }, { texto: 'Producto', valor: 'Producto' },
+  { texto: 'Membresía', ir: 'membresia', icono: 'fa-id-card' }, { texto: 'Producto', ir: 'producto', icono: 'fa-box' },
   { texto: 'Clase suelta', valor: 'Clase suelta' }, { texto: 'Otro', valor: '' }
 ];
 const soles = (n) => `S/ ${Number(n || 0).toFixed(2)}`;
@@ -140,17 +141,22 @@ export default function Pagos({ sesion, ir, ruta }) {
   const abrirCrear = () => setPago({ ...PAGO_VACIO });
   const abrirEditar = (p) => setPago({
     id: p.id, cliente_id: String(p.cliente_id ?? ''), concepto: p.concepto || '', monto: String(p.monto ?? ''),
-    metodo: p.metodo_pago, metodo_detalle: p.metodo_detalle, estado: p.estado, comprobante: p.comprobante || '', operacion: p.operacion || '', bloqueado: p.estado === 'Pagado',
+    metodo: p.metodo_pago, metodoOriginal: p.metodo_pago, metodo_detalle: p.metodo_detalle, estado: p.estado, comprobante: p.comprobante || '', operacion: p.operacion || '', bloqueado: p.estado === 'Pagado',
     inicial: { id: p.cliente_id, nombre: nombreDe(p), documento: (p.Cliente && p.Cliente.documento) || p.cliente_documento || '' }
   });
   // Atajo de concepto: llena el campo (se puede seguir escribiendo)
-  const ponerAtajo = (valor) => setPago(p => ({ ...p, concepto: valor }));
+  const ponerAtajo = (a) => {
+    if (a.ir === 'membresia') { const cliente = pago.cliente_id; setPago(null); abrirRenovacion(cliente || undefined); return; }
+    if (a.ir === 'producto') { setPago(null); ir('/productos?vender=1'); return; }
+    setPago(p => ({ ...p, concepto: a.valor }));
+  };
   const ponerP = (campo) => (valor) => setPago(p => ({ ...p, [campo]: valor, ...(campo === 'metodo' && valor === 'Mixto' && !p.partes ? { partes: partesIniciales() } : {}) }));
 
   async function guardarPago(ev) {
     ev.preventDefault();
     const { id, cliente_id, concepto, monto, metodo, estado, comprobante, operacion } = pago;
-    const enPartes = !id && metodo === 'Mixto';
+    // En partes: al registrarlo, o al cobrar uno que estaba Pendiente (ej.: 50 en Yape y 50 en efectivo)
+    const enPartes = metodo === 'Mixto' && (!id || (!pago.bloqueado && estado === 'Pagado' && pago.metodoOriginal !== 'Mixto'));
     if (enPartes) { const error = errorPartes(monto, pago.partes); if (error) return toast(error, 'warning'); }
     const conOperacion = !pago.bloqueado && estado === 'Pagado' && necesitaOperacion(metodo);
     if (conOperacion) { const e = errorOperacion(metodo, operacion); if (e) return toast(e, 'warning'); }
@@ -164,23 +170,39 @@ export default function Pagos({ sesion, ir, ruta }) {
     }
   }
 
-  // Los pagos no se borran: se anulan con motivo (queda en el historial y en la bitácora)
+  // Los pagos no se borran: se anulan con motivo y el PIN de autorización del día (lo tiene la administración).
+  // Si el PIN está mal, la ventana sigue abierta para corregirlo.
   async function anularPago(p) {
     const r = await Swal.fire({
-      title: 'Anular pago',
+      title: 'Anular nota de venta',
       html: `<b>${escaparHTML(p.comprobante || '#' + p.id)}</b> · S/ ${Number(p.monto).toFixed(2)}<br>
-           <small class="text-muted">El pago quedará como "Anulado" en el historial. Si pertenece a una membresía, esta se cancelará; si es una venta, se devolverá el stock. Si se cobró en línea, se reembolsará en la pasarela.</small>`,
-      input: 'text', inputLabel: 'Motivo de la anulación', inputPlaceholder: 'Ej.: cobro duplicado, error de monto...',
-      inputValidator: (v) => ((!v || v.trim().length < 5) ? 'Escribe el motivo (mínimo 5 caracteres)' : undefined),
-      icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Anular pago', cancelButtonText: 'Cancelar'
+           <small class="text-muted">Quedará como "Anulado" en el historial. Si pertenece a una membresía, esta se cancelará; si es una venta, se devolverá el stock. Si se cobró en línea, se reembolsará en la pasarela.</small>
+           <label class="form-label fw-bold d-block text-start mt-3 mb-1" for="anular-motivo">Motivo de la anulación</label>
+           <input id="anular-motivo" class="form-control" maxlength="255" placeholder="Ej.: cobro duplicado, error de monto...">
+           <label class="form-label fw-bold d-block text-start mt-3 mb-1" for="anular-pin"><i class="fas fa-lock me-1"></i>PIN de autorización de hoy</label>
+           <input id="anular-pin" class="form-control text-center fw-bold" style="letter-spacing:.4em;font-size:1.3rem" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••••">
+           <small class="text-muted d-block text-start mt-1">Lo tiene la administración y cambia cada día.</small>`,
+      icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Anular', cancelButtonText: 'Cancelar',
+      focusConfirm: false,
+      didOpen: () => {
+        const pin = document.getElementById('anular-pin');
+        pin.addEventListener('input', () => { pin.value = pin.value.replace(/\D/g, '').slice(0, 6); });
+        document.getElementById('anular-motivo').focus();
+      },
+      preConfirm: async () => {
+        const motivo = document.getElementById('anular-motivo').value.trim();
+        const pin = document.getElementById('anular-pin').value.trim();
+        if (motivo.length < 5) { Swal.showValidationMessage('Escribe el motivo (mínimo 5 caracteres)'); return false; }
+        if (!/^\d{6}$/.test(pin)) { Swal.showValidationMessage('Escribe el PIN de 6 dígitos'); return false; }
+        try { return await api(`/api/pagos/${p.id}/anular`, { metodo: 'POST', cuerpo: { motivo, pin } }); }
+        catch (e) { Swal.showValidationMessage(e.message); return false; }
+      }
     });
-    if (!r.isConfirmed) return;
-    try {
-      const d = await api(`/api/pagos/${p.id}/anular`, { metodo: 'POST', cuerpo: { motivo: r.value.trim() } });
-      const extra = [d.membresiaCancelada ? `Membresía "${d.membresiaCancelada.tipo}" cancelada` : '', d.cambioDeshecho ? `La membresía volvió a "${d.cambioDeshecho.vuelveA}"` : '', d.stockDevuelto ? 'Stock devuelto' : '', d.reembolsado ? 'Reembolsado en la pasarela' : '', ...(d.notasCredito || []).map(n => `Nota de crédito ${n.serie}-${n.numero} para la boleta ${n.boleta}`)].filter(Boolean).join(' · ');
-      toast('Pago anulado' + (extra ? ` · ${extra}` : ''), 'success');
-      lista.recargar();
-    } catch (e) { Swal.fire('Error', e.message, 'error'); }
+    if (!r.isConfirmed || !r.value) return;
+    const d = r.value;
+    const extra = [d.membresiaCancelada ? `Membresía "${d.membresiaCancelada.tipo}" cancelada` : '', d.cambioDeshecho ? `La membresía volvió a "${d.cambioDeshecho.vuelveA}"` : '', d.stockDevuelto ? 'Stock devuelto' : '', d.reembolsado ? 'Reembolsado en la pasarela' : '', ...(d.notasCredito || []).map(n => `Nota de crédito ${n.serie}-${n.numero} para la boleta ${n.boleta}`)].filter(Boolean).join(' · ');
+    toast('Nota de venta anulada' + (extra ? ` · ${extra}` : ''), 'success');
+    lista.recargar();
   }
 
   // ---------- Renovar membresía ----------
@@ -433,17 +455,21 @@ export default function Pagos({ sesion, ir, ruta }) {
               ) : null}
               <p className="small text-muted mb-2">Los campos con * son obligatorios.</p>
               <BuscadorCliente id="pago_usuario" etiqueta="Cliente" valor={pago.cliente_id} alCambiar={(v) => ponerP('cliente_id')(v)} deshabilitado={pago.bloqueado} inicial={pago.inicial} />
-              <Campo id="pago_concepto" etiqueta="Concepto *" valor={pago.concepto} alCambiar={ponerP('concepto')} obligatorio placeholder="Ej: Membresía Mensual - Octubre 2026" clase="mb-1" />
-              <div className="d-flex flex-wrap gap-2 mb-3" aria-label="Atajos de concepto">
+              <Campo id="pago_concepto" etiqueta="Concepto *" valor={pago.concepto} alCambiar={ponerP('concepto')} obligatorio placeholder="Ej: Clase suelta, saldo pendiente, casillero..." clase="mb-1" />
+              <div className="d-flex flex-wrap gap-2 mb-1" aria-label="Atajos de concepto">
                 {ATAJOS_CONCEPTO.map(a => (
-                  <button key={a.texto} type="button" className="btn btn-sm btn-outline-secondary" onClick={() => ponerAtajo(a.valor)}>{a.texto}</button>
+                  <button key={a.texto} type="button" className="btn btn-sm btn-outline-secondary" onClick={() => ponerAtajo(a)}
+                    title={a.ir === 'membresia' ? 'Abre Renovar membresía: el precio sale del catálogo' : a.ir === 'producto' ? 'Abre Venta rápida: el precio sale de la tienda' : undefined}>
+                    {a.icono ? <i className={`fas ${a.icono} me-1`}></i> : null}{a.texto}{a.ir ? <i className="fas fa-arrow-right ms-1 small"></i> : null}
+                  </button>
                 ))}
               </div>
+              <p className="small text-muted mb-3"><i className="fas fa-lock me-1"></i>Las membresías y los productos se cobran con su precio del catálogo: sus botones te llevan a Renovar membresía o a Venta rápida.</p>
               <div className="row">
                 <div className="col-md-6"><CampoNumero id="pago_monto" etiqueta="Monto (S/.) *" valor={pago.monto} alCambiar={ponerP('monto')} decimales={2} min={0} obligatorio disabled={pago.bloqueado} clase="mb-3" /></div>
                 <div className="col-md-6"><Selector id="pago_metodo" etiqueta="Método de pago *" valor={pago.metodo} alCambiar={ponerP('metodo')} opciones={METODOS_CON_PARTES} required disabled={pago.bloqueado} clase="mb-3" /></div>
               </div>
-              {pago.metodo === 'Mixto' && !pago.id
+              {pago.metodo === 'Mixto' && (!pago.id || (!pago.bloqueado && pago.estado === 'Pagado' && pago.metodoOriginal !== 'Mixto'))
                 ? <PartesPago idBase="pago_parte" total={Number(pago.monto || 0)} partes={pago.partes || partesIniciales()} alCambiar={ponerP('partes')} /> : null}
               {pago.metodo === 'Mixto' && pago.id && pago.metodo_detalle ? <p className="small text-muted">Pagado en partes: {pago.metodo_detalle}</p> : null}
               {!pago.bloqueado && pago.estado === 'Pagado' ? <CampoOperacion id="pago_operacion" metodo={pago.metodo} valor={pago.operacion} alCambiar={ponerP('operacion')} /> : null}

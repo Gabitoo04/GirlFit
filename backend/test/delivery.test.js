@@ -98,6 +98,25 @@ describe('Delivery', () => {
     assert.equal(+(medio(despues, 'Efectivo') - medio(antes, 'Efectivo')).toFixed(2), Number(v.monto), 'entra al efectivo del día');
   });
 
+  it('contraentrega en partes: una parte en efectivo y otra por Yape (deben sumar el total)', async () => {
+    const r = await pedir({ entrega: 'Delivery', envio, contraentrega: true });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    let v = await ventaDe(r.datos.comprobante);
+    await admin.post(`/api/ventas/${v.id}/enviar`, { repartidor: 'Ana' });
+    const total = Number(v.monto);
+    const op = String(Math.floor(1e7 + Math.random() * 9e7));
+    const mal = await admin.post(`/api/ventas/${v.id}/entregar`, { metodo_pago: 'Mixto', partes: [{ metodo_pago: 'Efectivo', monto: 1 }, { metodo_pago: 'Yape', monto: 1, operacion: op }] });
+    assert.equal(mal.status, 400, 'no suma el total');
+    const tarjeta = await admin.post(`/api/ventas/${v.id}/entregar`, { metodo_pago: 'Mixto', partes: [{ metodo_pago: 'Efectivo', monto: 1 }, { metodo_pago: 'Tarjeta', monto: +(total - 1).toFixed(2) }] });
+    assert.equal(tarjeta.status, 400, 'al recibir no hay tarjeta');
+    const ok = await admin.post(`/api/ventas/${v.id}/entregar`, { metodo_pago: 'Mixto', partes: [{ metodo_pago: 'Efectivo', monto: 5 }, { metodo_pago: 'Yape', monto: +(total - 5).toFixed(2), operacion: op }] });
+    assert.equal(ok.status, 200, JSON.stringify(ok.datos));
+    v = await ventaDe(r.datos.comprobante);
+    assert.deepEqual([v.estado_pago, v.metodo_pago, v.entrega], ['Pagado', 'Mixto', 'Entregado']);
+    const [partes] = await ctx.pool.query('SELECT metodo_pago, monto FROM pagos_partes WHERE pago_id = ? ORDER BY metodo_pago', [v.pago_id]);
+    assert.deepEqual(partes.map(x => x.metodo_pago), ['Efectivo', 'Yape']);
+  });
+
   it('valida la dirección y el celular; con el delivery apagado no se puede pedir', async () => {
     let r = await pedir({ entrega: 'Delivery', envio: { ...envio, direccion: 'Av' }, contraentrega: true });
     assert.equal(r.status, 400);
