@@ -8,10 +8,11 @@
 // Eliminar = borrado lógico en el servidor (el producto se oculta).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
+import Offcanvas from 'react-bootstrap/Offcanvas';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { api, fecha } from '../nucleo/api';
-import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, FiltrosRapidos, FilasCargando } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Buscador, EstadoVacio, FiltrosRapidos, TarjetasCargando } from '../componentes/Ui.jsx';
 import { advertencia, confirmar, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { reducirFoto } from '../nucleo/util';
@@ -46,7 +47,6 @@ const VACIO = {
   precio: '', precio_oferta: '', oferta_hasta: '', descuento_socias: '0', stock: '', stock_minimo: '5'
 };
 const dinero = (n) => Number(n).toFixed(2);
-const MARCO_FOTO = { background: '#fff', border: '1px solid #ddd', borderRadius: 5, boxSizing: 'border-box' };
 
 // Datos que a veces llegan como texto JSON y a veces ya convertidos
 function leerJSON(valor, defecto) {
@@ -195,6 +195,19 @@ export default function Productos({ sesion, ir, ruta }) {
     } catch (e) { toast('No se pudo ocultar el producto', 'error'); }
   }
 
+  // Pausar o volver a poner a la venta (web, app y recepción): estado Activo / Inactivo
+  async function cambiarVenta(p) {
+    const nuevo = p.estado === 'Activo' ? 'Inactivo' : 'Activo';
+    setProductos(l => l.map(x => (x.id === p.id ? { ...x, estado: nuevo } : x)));
+    try {
+      await api(`/api/productos/${p.id}`, { metodo: 'PUT', cuerpo: { estado: nuevo } });
+      toast(nuevo === 'Activo' ? 'Ahora se vende en la web, la app y recepción' : 'Pausado: ya no se ve ni se vende');
+    } catch (e) {
+      setProductos(l => l.map(x => (x.id === p.id ? { ...x, estado: p.estado } : x)));
+      toast(e.message || 'No se pudo cambiar', 'error');
+    }
+  }
+
   // ---------- Galería del producto ----------
   function verGaleria(p) {
     const precios = leerJSON(p.precios_presentacion || {}, {});
@@ -252,7 +265,9 @@ export default function Productos({ sesion, ir, ruta }) {
   const bajo = (p) => p.estado === 'Activo' && p.stock > 0 && p.stock <= (p.stock_minimo ?? 5);
   const nAgotados = lista.filter(agotado).length;
   const nBajos = lista.filter(bajo).length;
-  const filas = lista.filter(p => textoFila(p).includes(q) && (filtro === 'agotados' ? agotado(p) : filtro === 'bajo' ? bajo(p) : true));
+  const nVenta = lista.filter(p => p.estado === 'Activo').length;
+  const nOcultos = lista.filter(p => p.estado === 'Inactivo').length;
+  const filas = lista.filter(p => textoFila(p).includes(q) && (filtro === 'agotados' ? agotado(p) : filtro === 'bajo' ? bajo(p) : filtro === 'venta' ? p.estado === 'Activo' : filtro === 'ocultos' ? p.estado === 'Inactivo' : true));
   const tarjetas = lista
     .filter(p => p.estado === 'Activo' && p.stock > 0 && (modoVenta || p.categoria === 'Suplementos'))
     .filter(p => p.nombre.toLowerCase().includes(q));
@@ -285,57 +300,58 @@ export default function Productos({ sesion, ir, ruta }) {
           <FiltrosRapidos valor={filtro} alCambiar={setFiltro} opciones={[
             { id: 'todos', texto: 'Todos' },
             { id: 'bajo', texto: 'Stock bajo', n: nBajos, tipo: 'aviso' },
-            { id: 'agotados', texto: 'Agotados', n: nAgotados, tipo: 'error' }
+            { id: 'agotados', texto: 'Agotados', n: nAgotados, tipo: 'error' },
+            { id: 'venta', texto: 'A la venta', n: nVenta },
+            { id: 'ocultos', texto: 'Pausados', n: nOcultos }
           ]} />
         ) : null}
       </div>
 
       {!verTienda ? (
-        <div className="table-container" id="admin-view">
-          <table className="table table-hover align-middle">
-            <thead className="table-active">
-              <tr><th>Foto</th><th>Producto</th><th className="d-none d-md-table-cell">Categoría</th><th className="d-none d-lg-table-cell">Presentación</th><th>Precio</th><th>Stock</th><th className="d-none d-md-table-cell">Estado</th><th className="admin-action-col">Acciones</th></tr>
-            </thead>
-            <tbody id="tabla-productos">
-              {falla ? <tr><td colSpan={8} className="text-danger text-center">Error al cargar: {falla}</td></tr>
-                : productos === null ? <FilasCargando columnas={8} />
-                  : !productos.length ? <FilaVacia columnas={8} icono="fa-box-open" texto="Aún no hay productos" detalle="Agrega el primero para empezar a venderlo." accion={{ texto: 'Nuevo producto', icono: 'fa-plus', onClick: abrirNuevo }} />
-                    : !filas.length ? <FilaVacia columnas={8} icono="fa-search" texto="No se encontró ningún producto" detalle="Prueba con otro nombre o quita el filtro." />
+        <div id="admin-view">
+          <div className="prod-grilla" id="tabla-productos">
+            {falla ? <div className="text-danger text-center py-4">Error al cargar: {falla}</div>
+              : productos === null ? <TarjetasCargando cantidad={8} />
+                : !productos.length ? <EstadoVacio icono="fa-box-open" texto="Aún no hay productos" detalle="Agrega el primero para empezar a venderlo." accion={{ texto: 'Nuevo producto', icono: 'fa-plus', onClick: abrirNuevo }} />
+                  : !filas.length ? <EstadoVacio icono="fa-search" texto="No se encontró ningún producto" detalle="Prueba con otro nombre o quita el filtro." />
                     : pagProductos.filas.map(p => {
                       const minimo = p.stock_minimo ?? 5;
+                      const activo = p.estado === 'Activo';
+                      const sinStock = p.stock <= 0;
+                      const pocos = !sinStock && p.stock <= minimo;
+                      const colorStock = sinStock || pocos ? 'error' : 'ok';
+                      const descuento = p.en_oferta && p.precio_oferta ? Math.round((1 - Number(p.precio_oferta) / Number(p.precio)) * 100) : 0;
                       return (
-                        <tr key={p.id}>
-                          <td>
-                            <div style={{ width: 55, height: 55, padding: 3, cursor: 'pointer', ...(p.imagen ? MARCO_FOTO : { ...MARCO_FOTO, background: '#f8f9fa', display: 'flex', alignItems: 'center', justifyContent: 'center' }) }} onClick={() => verGaleria(p)}>
-                              {p.imagen ? <img src={p.imagen} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} /> : <i className="fas fa-box text-muted"></i>}
-                            </div>
-                          </td>
-                          <td><strong>{p.nombre}</strong></td>
-                          <td className="d-none d-md-table-cell">{p.categoria}</td>
-                          <td className="d-none d-lg-table-cell">{p.presentacion}</td>
-                          <td>
-                            <span className="monto">S/. {dinero(p.precio)}</span>
-                            {p.precio_oferta ? (
-                              <><br /><small className={`${p.en_oferta ? 'text-success' : 'text-muted text-decoration-line-through'} fw-bold`} title={p.en_oferta ? 'Oferta vigente' : 'Oferta vencida'}>
-                                Oferta: S/. {dinero(p.precio_oferta)}{p.oferta_hasta ? ' hasta ' + fecha(p.oferta_hasta) : ''}
-                              </small></>
-                            ) : null}
-                            {Number(p.descuento_socias) > 0 ? <><br /><small className="text-primary fw-bold" title="Descuento para socias con membresía vigente">Socias: -{p.descuento_socias}%</small></> : null}
-                          </td>
-                          <td>
-                            {p.estado === 'Activo' && p.stock <= 0 ? <><span className="stock-agotado">{p.stock}</span> <Estado tipo="error">Agotado</Estado></>
-                              : p.estado === 'Activo' && p.stock <= minimo ? <><span className="stock-bajo">{p.stock}</span> <span title={`Llegó a su mínimo (${minimo})`}><Estado tipo="aviso">Quedan pocos</Estado></span></> : p.stock}
-                          </td>
-                          <td className="d-none d-md-table-cell"><Estado tipo={p.estado === 'Activo' ? 'ok' : 'neutro'}>{p.estado}</Estado></td>
-                          <td className="admin-action-col">
-                            <AccionesFila acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrirEditar(p) }]}
+                        <article key={p.id} className={`prod-tarjeta${activo ? '' : ' pausado'}`} data-producto={p.id}>
+                          <button type="button" className="prod-foto" onClick={() => verGaleria(p)} title="Ver fotos">
+                            {p.imagen ? <img src={p.imagen} alt="" /> : <i className="fas fa-box"></i>}
+                            {descuento > 0 ? <span className="prod-oferta">-{descuento}%</span> : null}
+                            {!activo ? <span className="prod-pausa">Pausado</span> : null}
+                          </button>
+                          <div className="prod-info">
+                            <span className="prod-nombre">{p.nombre}</span>
+                            <span className="prod-cat">{p.categoria}{p.presentacion ? ` · ${p.presentacion}` : ''}</span>
+                          </div>
+                          <div className="prod-precio-fila">
+                            <span className="prod-precio">S/ {dinero(p.en_oferta && p.precio_oferta ? p.precio_oferta : p.precio)}
+                              {p.en_oferta && p.precio_oferta ? <s>S/ {dinero(p.precio)}</s> : null}</span>
+                            <span className={`prod-stock ${colorStock}`}>{sinStock ? 'Agotado' : pocos ? `Quedan ${p.stock} · reponer` : `${p.stock} en stock`}</span>
+                          </div>
+                          <div className="prod-barra"><span className={colorStock} style={{ width: `${Math.min(100, Math.max(sinStock ? 0 : 6, p.stock / Math.max(1, minimo * 3) * 100))}%` }}></span></div>
+                          {Number(p.descuento_socias) > 0 ? <span className="prod-socias" title="Descuento para socias con membresía vigente">Socias -{p.descuento_socias}%</span> : null}
+                          <div className="prod-pie">
+                            <label className="prod-switch" title="Si lo pausas, no se ve en la web ni en la app y no se vende en recepción">
+                              <input type="checkbox" checked={activo} onChange={() => cambiarVenta(p)} aria-label={`${p.nombre} a la venta`} />
+                              <span className="prod-switch-pista"></span>
+                              <span>A la venta</span>
+                            </label>
+                            <AccionesFila acciones={[{ texto: 'Editar', icono: 'fa-edit', clase: 'btn-outline-dark', onClick: () => abrirEditar(p) }]}
                               menu={[{ texto: 'Ocultar', icono: 'fa-eye-slash', peligro: true, onClick: () => eliminar(p.id) }]} />
-                          </td>
-                        </tr>
+                          </div>
+                        </article>
                       );
                     })}
-            </tbody>
-          </table>
+          </div>
           <ControlesPagina lista={pagProductos} />
         </div>
       ) : (
@@ -377,11 +393,11 @@ export default function Productos({ sesion, ir, ruta }) {
       )}
 
       {/* Crear / editar producto */}
-      <Modal show={!!editando} onHide={() => setEditando(null)} centered>
+      <Offcanvas show={!!editando} onHide={() => setEditando(null)} placement="end" className="prod-panel">
         {editando ? (
-          <form id="formProducto" onSubmit={guardar}>
-            <Modal.Header closeButton><Modal.Title className="fw-bold fs-5">{editando.id ? 'Editar producto' : 'Nuevo producto'}</Modal.Title></Modal.Header>
-            <Modal.Body>
+          <form id="formProducto" onSubmit={guardar} className="d-flex flex-column h-100">
+            <Offcanvas.Header closeButton className="prod-panel-cabecera"><Offcanvas.Title as="h5" className="fw-bold">{editando.id ? 'Editar producto' : 'Nuevo producto'}</Offcanvas.Title></Offcanvas.Header>
+            <Offcanvas.Body className="flex-grow-1">
               <p className="prod-seccion">Básico</p>
               <Campo etiqueta="Nombre del producto *" id="prod_nombre" valor={editando.nombre} alCambiar={poner('nombre')} obligatorio placeholder="Ej.: Proteína Whey 2 kg" clase="mb-3" />
 
@@ -458,13 +474,13 @@ export default function Productos({ sesion, ir, ruta }) {
                 </div>
               </details>
               <p className="small text-muted mb-0 mt-2">* Obligatorio</p>
-            </Modal.Body>
-            <Modal.Footer>
+            </Offcanvas.Body>
+            <div className="prod-panel-pie">
               <BotonesGuardar alCancelar={() => setEditando(null)} guardando={guardando} />
-            </Modal.Footer>
+            </div>
           </form>
         ) : null}
-      </Modal>
+      </Offcanvas>
 
       {/* Carrito de compras */}
       <Modal show={carritoAbierto} onHide={() => setCarritoAbierto(false)} centered>

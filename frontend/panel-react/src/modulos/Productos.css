@@ -10,3 +10,36 @@
 @media (max-width: 575.98px) {
   .acciones-fila { flex-wrap: wrap; }
 }
+
+/* Inventario en tarjetas (prototipo de Claude Design) */
+.prod-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-bottom: 12px; }
+.prod-grilla > .gf-esqueleto-tarjetas, .prod-grilla > .estado-vacio { grid-column: 1 / -1; }
+.prod-tarjeta { background: #fff; border: 1px solid #EEE7DF; border-radius: 20px; padding: 12px; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.prod-tarjeta.pausado .prod-foto { opacity: .55; }
+.prod-foto { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; border: 0; padding: 0; overflow: hidden; background: repeating-linear-gradient(135deg, #FDF0F5 0 9px, #F6EDE6 9px 18px); display: flex; align-items: center; justify-content: center; color: #AD5577; font-size: 28px; }
+.prod-foto img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.prod-oferta { position: absolute; left: 8px; top: 8px; background: #FFD52E; color: #2E2E2E; font-size: 11.5px; font-weight: 900; padding: 3px 8px; border-radius: 10px; }
+.prod-pausa { position: absolute; right: 8px; top: 8px; background: #2E2E2E; color: #fff; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 10px; }
+.prod-info { display: flex; flex-direction: column; gap: 2px; padding: 0 4px; min-width: 0; }
+.prod-nombre { font-size: 14.5px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.prod-cat { font-size: 12.5px; color: #6B6762; overflow-wrap: anywhere; }
+.prod-precio-fila { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 4px; flex-wrap: wrap; }
+.prod-precio { font-size: 17px; font-weight: 900; color: #AD5577; }
+.prod-precio s { font-size: 12px; color: #8C8780; font-weight: 600; margin-left: 6px; }
+.prod-stock { font-size: 12.5px; font-weight: 800; }
+.prod-stock.ok { color: #1E7A46; } .prod-stock.error { color: #C0392B; }
+.prod-barra { height: 6px; border-radius: 3px; background: #F3EEE8; overflow: hidden; margin: 0 4px; }
+.prod-barra span { display: block; height: 100%; border-radius: 3px; }
+.prod-barra span.ok { background: #2EA86A; } .prod-barra span.error { background: #C0392B; }
+.prod-socias { align-self: flex-start; margin: 0 4px; font-size: 11.5px; font-weight: 800; background: #E3F0FB; color: #1F5F99; border-radius: 8px; padding: 2px 8px; }
+.prod-pie { display: flex; align-items: center; gap: 8px; padding: 8px 4px 0; border-top: 1px solid #EEE7DF; margin-top: auto; }
+.prod-switch { flex: 1; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #6B6762; cursor: pointer; margin: 0; }
+.prod-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.prod-switch-pista { width: 40px; height: 22px; border-radius: 11px; background: #DDD5CC; position: relative; flex: none; transition: background .2s; }
+.prod-switch-pista::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 8px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: left .2s; }
+.prod-switch input:checked + .prod-switch-pista { background: #AD5577; }
+.prod-switch input:checked + .prod-switch-pista::after { left: 21px; }
+.prod-switch input:focus-visible + .prod-switch-pista { outline: 2px solid #FF9EC4; outline-offset: 2px; }
+.prod-panel { width: 480px !important; max-width: 100vw; }
+.prod-panel-cabecera { border-bottom: 1px solid #EEE7DF; }
+.prod-panel-pie { padding: 14px 20px; border-top: 1px solid #EEE7DF; display: flex; justify-content: flex-end; gap: 8px; }

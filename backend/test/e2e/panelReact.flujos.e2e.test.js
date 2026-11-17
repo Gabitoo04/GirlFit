@@ -116,6 +116,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await ir(page, 'productos', '#btn-nuevo-prod');
       await page.click('#btn-nuevo-prod');
       await page.waitForSelector('#prod_precio');
+      await page.waitForSelector('.prod-panel.show:not(.showing)');
       assert.equal(await escribir(page, '#prod_precio', '1e+-5.678'), '15.67', 'precio: sin e/+/- y con 2 decimales');
       assert.equal(await escribir(page, '#prod_stock', '-1.5e3'), '153', 'stock: entero, sin signo ni punto');
       await page.click('details.prod-mas summary');
@@ -126,8 +127,8 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.keyboard.press('Backspace');
       await page.evaluate(() => document.execCommand('insertText', false, '1e5'));
       assert.equal(await page.$eval('#prod_precio', x => x.value), '15', 'pegar "1e5" deja solo los dígitos');
-      await page.click('.modal.show .btn-secondary');
-      await page.waitForSelector('.modal.show', { hidden: true });
+      await page.click('.prod-panel .btn-secondary'); // el formulario del producto es un panel lateral
+      await page.waitForSelector('.prod-panel', { hidden: true });
 
       await ir(page, 'sedes', '#tabla-sedes');
       await clicTexto(page, '.panel-modulo button', 'Nueva sede');
@@ -492,17 +493,18 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await ir(page, 'productos', '#btn-nuevo-prod');
       await page.click('#btn-nuevo-prod');
       await page.waitForSelector('#prod_nombre');
+      await page.waitForSelector('.prod-panel.show:not(.showing)'); // terminó de entrar el panel lateral
       await page.type('#prod_nombre', nombre);
       assert.equal(await escribir(page, '#prod_precio', '12.345'), '12.34');
       assert.equal(await escribir(page, '#prod_stock', '7'), '7');
-      await page.click('#formProducto button[type=submit]');
-      await hayTexto(page, '#tabla-productos tr', nombre);
-      const fila = await page.evaluate((n) => [...document.querySelectorAll('#tabla-productos tr')].find(t => t.textContent.includes(n)).innerText.replace(/\s+/g, ' '), nombre);
-      assert.match(fila, /S\/\. 12\.34/);
+      await page.$eval('#formProducto', f => f.requestSubmit()); // "Guardar" del panel lateral
+      await hayTexto(page, '#tabla-productos .prod-tarjeta', nombre);
+      const fila = await page.evaluate((n) => [...document.querySelectorAll('#tabla-productos .prod-tarjeta')].find(t => t.textContent.includes(n)).innerText.replace(/\s+/g, ' '), nombre);
+      assert.match(fila, /S\/ 12\.34/);
       assert.match(fila, /\b7\b/);
-      await menuFila(page, '#tabla-productos tr', nombre, 'Ocultar');
+      await menuFila(page, '#tabla-productos .prod-tarjeta', nombre, 'Ocultar');
       await confirmar(page);
-      await noHayTexto(page, '#tabla-productos tr', nombre);
+      await noHayTexto(page, '#tabla-productos .prod-tarjeta', nombre);
       assert.deepEqual(page.erroresJS, []);
     } finally { await page.cerrar(); }
   });
