@@ -43,6 +43,12 @@ router.post('/pedidos/:id/entregar', json(async (req, body) => {
 
 // ---------- Repartidores ----------
 router.get('/repartidores', json(() => repartidores.listar()));
+// Agregar un repartidor desde el panel (sin postulación): queda con un PIN temporal que se le entrega en persona
+router.post('/repartidores', json(async (req, body) => {
+  const r = await repartidores.crear(body, req.session.userId);
+  await anotar(req, 'CREACION', `Agregó al repartidor ${r.nombre} desde el panel`, 'repartidores', r.id);
+  return r;
+}));
 router.get('/repartidores/:id/foto', enviarFoto(repartidores.foto));
 router.put('/repartidores/:id', json(async (req, body) => {
   const r = await repartidores.actualizar(req.params.id, body);

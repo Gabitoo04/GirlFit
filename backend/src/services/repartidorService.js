@@ -142,6 +142,36 @@ async function aceptar(id, usuarioId) {
   } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
 }
 
+// ---------- Panel: agregar un repartidor directamente (sin que postule por la web) ----------
+// Mismas validaciones que la postulación. La foto es opcional aquí (se puede subir después). Queda con un PIN temporal
+// que se le entrega en persona; al entrar a su portal lo cambia.
+async function crear(d = {}, usuarioId) {
+  const r = datos(d);
+  const foto = await fotoLista(d.foto);
+  await require('./webService').coincideConDni({ documento: r.dni, nombres: r.nombres, apellidos: r.apellidos });
+  const [[ya]] = await pool.query("SELECT id FROM repartidores WHERE (dni = ? OR celular = ?) AND estado <> 'Eliminado' LIMIT 1", [r.dni, r.celular]);
+  if (ya) throw new AppError('Ya hay un repartidor con ese DNI o celular.', 409);
+  const temporal = pinTemporal();
+  const pin = await bcrypt.hash(temporal, 10);
+  const [[antiguo]] = await pool.query("SELECT id FROM repartidores WHERE (dni = ? OR celular = ?) AND estado = 'Eliminado' LIMIT 1", [r.dni, r.celular]);
+  const valores = [r.nombres, r.apellidos, r.dni, r.celular, r.vehiculo, r.placa, r.licencia, r.soat_vigente, r.distritos, foto, pin, usuarioId];
+  let id;
+  if (antiguo) {
+    await pool.query(
+      `UPDATE repartidores SET nombres = ?, apellidos = ?, dni = ?, celular = ?, vehiculo = ?, placa = ?, licencia = ?, soat_vigente = ?, distritos = ?,
+         foto = ?, foto_version = foto_version + 1, pin_hash = ?, pin_cambiado = 0, pin_cambiado_en = NULL, intentos_fallidos = 0, bloqueado_hasta = NULL,
+         postulacion_id = NULL, creado_por = ?, estado = 'Activo', creado_en = NOW() WHERE id = ?`, [...valores, antiguo.id]);
+    id = antiguo.id;
+  } else {
+    const [ins] = await pool.query(
+      `INSERT INTO repartidores (nombres, apellidos, dni, celular, vehiculo, placa, licencia, soat_vigente, distritos, foto, pin_hash, creado_por)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, valores);
+    id = ins.insertId;
+  }
+  avisar();
+  return { id, nombre: `${r.nombres} ${r.apellidos}`, celular: r.celular, pin: temporal };
+}
+
 async function rechazar(id, motivo, usuarioId) {
   const p = await postulacion(id);
   if (p.estado !== 'Pendiente') throw new AppError(`Esa postulación ya está ${p.estado.toLowerCase()}.`, 409);
@@ -392,7 +422,7 @@ async function fotoParaClienta(repartidorId, clienteIds) {
 }
 
 module.exports = {
-  PIN_INICIAL, VEHICULOS, postular, postulaciones, aceptar, rechazar, fotoPostulacion,
+  PIN_INICIAL, VEHICULOS, postular, postulaciones, aceptar, rechazar, fotoPostulacion, crear,
   listar, actualizar, reiniciarPin, eliminar, foto, ingresar, deSesion, cambiarPin, perfil,
   pedidosPanel, pedidosDe, asignar, marcarListo, recoger, entregar, guardarUbicacion, seguimiento, fotoParaClienta
 };

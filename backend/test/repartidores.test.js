@@ -127,6 +127,19 @@ describe('Postulaciones de repartidores', () => {
     assert.ok((await admin.get('/api/delivery/postulaciones?estado=Rechazada')).datos.some(p => p.id === otra.datos.id));
   });
 
+  it('el panel también puede agregar un repartidor directamente (sin postulación), con PIN temporal y las mismas validaciones', async () => {
+    const datos = postulante();
+    delete datos.foto; // aquí la foto es opcional
+    const sinPlaca = await admin.post('/api/delivery/repartidores', { ...datos, placa: '' });
+    assert.equal(sinPlaca.status, 400, 'con moto pide placa');
+    const r = await admin.post('/api/delivery/repartidores', datos);
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.match(String(r.datos.pin), /^\d{4,8}$/);
+    assert.notEqual(r.datos.pin, '1234');
+    assert.ok((await admin.get('/api/delivery/repartidores')).datos.some(x => x.id === r.datos.id));
+    assert.equal((await admin.post('/api/delivery/repartidores', datos)).status, 409, 'no se duplica');
+  });
+
   it('el módulo necesita el permiso "delivery"', async () => {
     // En la base de pruebas la recepcionista no tiene el módulo (en la real se le dio con la migración)
     const recepcion = await ctx.cliente().login('recepcion');

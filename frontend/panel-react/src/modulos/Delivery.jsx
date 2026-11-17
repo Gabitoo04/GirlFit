@@ -18,6 +18,7 @@ import Mapa from '../componentes/Mapa.jsx';
 import { api, soles } from '../nucleo/api';
 import { confirmar, escaparHTML, pedirMotivo, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
+import { reducirFoto } from '../nucleo/util';
 import { pedirCobroAlRecibir } from '../componentes/PagoEnPartes.jsx';
 import './Delivery.css';
 
@@ -153,9 +154,27 @@ export default function Delivery({ sesion, ir }) {
   }
   const abrirEditar = (r) => setEditando({ id: r.id, nombre: r.nombre, celular: r.celular, vehiculo: r.vehiculo, placa: r.placa || '', licencia: r.licencia || '', soat_vigente: !!r.soat_vigente, distritos: r.distritos, estado: r.estado });
   const poner = (campo) => (v) => setEditando(e => ({ ...e, [campo]: v }));
+  // Nuevo repartidor desde el panel (sin que postule por la web): queda con un PIN temporal para entregarle en persona
+  const abrirNuevo = () => setEditando({ nuevo: true, nombre: 'Nuevo repartidor', nombres: '', apellidos: '', dni: '', celular: '', vehiculo: 'Moto', placa: '', licencia: '', soat_vigente: false, distritos: '', foto: null, estado: 'Activo' });
+  async function elegirFotoNuevo(ev) {
+    const f = ev.target.files[0];
+    if (!f) return;
+    try { const foto = await reducirFoto(f, { lado: 800 }); setEditando(e => ({ ...e, foto })); } catch (e) { Swal.fire('Foto', e.message, 'warning'); }
+  }
   async function guardarRepartidor(ev) {
     ev.preventDefault();
     setGuardando(true);
+    if (editando.nuevo) {
+      try {
+        const e = editando;
+        const datos = { nombres: e.nombres, apellidos: e.apellidos, dni: e.dni, celular: e.celular, vehiculo: e.vehiculo, placa: e.placa, licencia: e.licencia, soat_vigente: e.soat_vigente, distritos: e.distritos, foto: e.foto };
+        const r = await api('/api/delivery/repartidores', { metodo: 'POST', cuerpo: datos });
+        setEditando(null); cargarRepartidores();
+        Swal.fire({ icon: 'success', title: '¡Nuevo repartidor!', html: `Entrégale a ${escaparHTML(r.nombre)} <b>en persona</b> su PIN temporal:<div class="display-6 fw-bold my-2" id="pin-temporal">${escaparHTML(r.pin)}</div>Entra al portal (QR) con su celular ${escaparHTML(r.celular)} y lo cambiará al entrar.` });
+      } catch (e) { Swal.fire('Atención', mensaje(e), 'warning'); }
+      setGuardando(false);
+      return;
+    }
     try {
       const { id, ...datos } = editando;
       delete datos.nombre; // el nombre no se cambia desde aquí
@@ -368,13 +387,17 @@ export default function Delivery({ sesion, ir }) {
       </div>
 
       <div hidden={pestana !== 'repartidores'}>
+        <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+          <span className="small text-muted flex-grow-1">Puedes agregarlo aquí o aceptar a quien postuló desde la página web (pestaña Postulaciones).</span>
+          <button type="button" className="btn btn-gym fw-bold" id="dl-nuevo-repartidor" onClick={abrirNuevo}><i className="fas fa-plus-circle me-2"></i>Nuevo repartidor</button>
+        </div>
         <div className="table-container">
           <div className="table-responsive">
             <table className="table table-hover align-middle mb-0">
               <thead className="table-active"><tr><th>Repartidor</th><th>Vehículo</th><th className="d-none d-md-table-cell">Distritos</th><th>Pedidos</th><th>Estado</th><th className="text-end">Acciones</th></tr></thead>
               <tbody id="dl-repartidores">
                 {repartidores === null ? <FilasCargando columnas={6} />
-                  : !repartidores.length ? <FilaVacia columnas={6} icono="fa-motorcycle" texto="Aún no hay repartidores" detalle="Acepta una postulación para crear el primero." accion={{ texto: 'Ver postulaciones', icono: 'fa-user-plus', onClick: () => setPestana('postulaciones') }} />
+                  : !repartidores.length ? <FilaVacia columnas={6} icono="fa-motorcycle" texto="Aún no hay repartidores" detalle="Agrégalo con el botón Nuevo repartidor o acepta una postulación de la web." accion={{ texto: 'Nuevo repartidor', icono: 'fa-plus', onClick: abrirNuevo }} />
                     : repartidores.map(r => (
                       <tr key={r.id}>
                         <td>
@@ -487,6 +510,23 @@ export default function Delivery({ sesion, ir }) {
           <form onSubmit={guardarRepartidor}>
             <Modal.Header closeButton><Modal.Title className="fw-bold fs-5">{editando.nombre}</Modal.Title></Modal.Header>
             <Modal.Body>
+              {editando.nuevo ? (
+                <>
+                  <div className="row g-2">
+                    <div className="col-6 mb-2"><Campo etiqueta="Nombres" valor={editando.nombres} alCambiar={poner('nombres')} validar="parteNombre" obligatorio clase="" /></div>
+                    <div className="col-6 mb-2"><Campo etiqueta="Apellidos" valor={editando.apellidos} alCambiar={poner('apellidos')} validar="parteNombre" obligatorio clase="" /></div>
+                  </div>
+                  <Campo etiqueta="DNI (los nombres deben coincidir)" valor={editando.dni} alCambiar={poner('dni')} validar="dni" obligatorio clase="mb-3" />
+                  <div className="d-flex align-items-center gap-3 mb-3">
+                    <span className="d-inline-flex align-items-center justify-content-center rounded-circle overflow-hidden" style={{ width: 56, height: 56, background: '#FDF0F5', color: '#AD5577', flex: 'none' }}>
+                      {editando.foto ? <img src={editando.foto} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <i className="fas fa-user"></i>}
+                    </span>
+                    <div><label className="form-label mb-1" htmlFor="dl-foto-nuevo">Foto (opcional)</label>
+                      <input type="file" id="dl-foto-nuevo" className="form-control form-control-sm" accept="image/png,image/jpeg,image/webp" onChange={elegirFotoNuevo} />
+                      <small className="text-muted">La clienta la ve para saber quién llega.</small></div>
+                  </div>
+                </>
+              ) : null}
               <Campo etiqueta="Celular (con este entra a su portal)" tipo="tel" valor={editando.celular} alCambiar={poner('celular')} validar="celular" obligatorio clase="mb-3" />
               <Selector etiqueta="Vehículo" valor={editando.vehiculo} alCambiar={poner('vehiculo')} opciones={VEHICULOS} clase="mb-3" />
               {['Moto', 'Auto'].includes(editando.vehiculo) ? (
@@ -497,7 +537,7 @@ export default function Delivery({ sesion, ir }) {
                 </div>
               ) : null}
               <Campo etiqueta="Distritos donde reparte (separados por coma)" valor={editando.distritos} alCambiar={poner('distritos')} clase="mb-3" />
-              <Selector etiqueta="Estado" valor={editando.estado} alCambiar={poner('estado')} opciones={['Activo', 'Inactivo']} clase="mb-2" />
+              {!editando.nuevo ? <Selector etiqueta="Estado" valor={editando.estado} alCambiar={poner('estado')} opciones={['Activo', 'Inactivo']} clase="mb-2" /> : null}
             </Modal.Body>
             <Modal.Footer><BotonesGuardar alCancelar={() => setEditando(null)} guardando={guardando} /></Modal.Footer>
           </form>
