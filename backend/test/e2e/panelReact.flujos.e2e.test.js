@@ -822,7 +822,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await hayTexto(page, '#tabla-reclamos .rec-tarjeta', codigo);
       assert.match(await page.$eval('#resumen-reclamos', r => r.innerText), /pendiente/);
       await clicTexto(page, '#tabla-reclamos .rec-tarjeta', codigo);
-      await page.waitForSelector('#reclamo_respuesta');
+      await page.waitForSelector('.rec-panel.show:not(.showing) #reclamo_respuesta'); // panel lateral ya quieto
       await page.type('#reclamo_respuesta', 'Se reparó la máquina y se extendió la membresía.');
       await page.click('#btnResponder');
       await confirmar(page);
@@ -911,7 +911,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       assert.match(await page.$eval('#tabla-actividad', x => x.innerText), /Admin de Prueba/);
       // El detalle se abre en un panel lateral
       await page.click('#tabla-actividad .aud-evento');
-      await page.waitForSelector('.aud-panel.show #detalle_cuerpo .aud-campo', { timeout: 10000 });
+      await page.waitForSelector('.aud-panel.show:not(.showing) #detalle_cuerpo .aud-campo', { timeout: 10000 });
       assert.deepEqual(page.erroresJS, []);
     } finally {
       const sede = (await admin.get('/api/sedes')).datos.find(x => x.nombre === nombre);
