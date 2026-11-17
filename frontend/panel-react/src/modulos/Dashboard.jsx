@@ -51,12 +51,17 @@ function curvaSuave(pts) {
   return d;
 }
 
-// Gráfico propio (SVG): ingresos acumulados por hora, hoy (rosa, con degradado) frente a ayer (gris punteado).
-// Al pasar el mouse (o el dedo) se ve lo cobrado hasta esa hora, hoy y ayer.
+// Lo acumulado (hasta cada hora) -> lo cobrado en cada hora. La primera incluye lo de antes de las 6.
+const porCadaHora = (acum) => acum.map((v, i) => (v === null ? null : Math.max(0, v - (i ? acum[i - 1] || 0 : 0))));
+
+// Gráfico propio (SVG) en olas: lo cobrado en cada hora, hoy (rosa) frente a ayer (dorado), con relleno degradado.
+// Al pasar el mouse (o el dedo) se ve lo cobrado en esa hora, hoy y ayer.
 function GraficoHoras({ porHora }) {
   const [sobre, setSobre] = useState(null); // índice de la hora señalada
   const ancho = 640, alto = 230, izq = 52, der = 12, arr = 16, abj = 28;
-  const { horas, hoy, ayer } = porHora;
+  const { horas } = porHora;
+  const hoy = porCadaHora(porHora.hoy);
+  const ayer = porCadaHora(porHora.ayer);
   const maximo = Math.max(1, ...hoy.filter(v => v !== null), ...ayer);
   const paso = Math.pow(10, Math.floor(Math.log10(maximo)));
   const tope = Math.ceil(maximo / paso) * paso;
@@ -82,6 +87,10 @@ function GraficoHoras({ porHora }) {
           <stop offset="0%" stopColor="#FF9EC4" stopOpacity=".45" />
           <stop offset="100%" stopColor="#FF9EC4" stopOpacity="0" />
         </linearGradient>
+        <linearGradient id="dash-degradado-ayer" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#F2C14E" stopOpacity=".35" />
+          <stop offset="100%" stopColor="#F2C14E" stopOpacity="0" />
+        </linearGradient>
       </defs>
       {lineasY.map(v => (
         <g key={v}>
@@ -90,6 +99,7 @@ function GraficoHoras({ porHora }) {
         </g>
       ))}
       {horas.map((h, i) => (i % 2 === 0 ? <text key={h} x={x(i)} y={alto - 8} textAnchor="middle" className="dash-grafico-eje">{h}h</text> : null))}
+      {(() => { const p = puntos(ayer); return p.length > 1 ? <path d={`${curvaSuave(p)} L${p[p.length - 1][0]},${y(0)} L${p[0][0]},${y(0)} Z`} fill="url(#dash-degradado-ayer)" className="dash-area-hoy" /> : null; })()}
       <path d={curvaSuave(puntos(ayer))} className="dash-linea-ayer" />
       {ptsHoy.length > 1 && <path d={`${curvaHoy} L${ptsHoy[ptsHoy.length - 1][0]},${y(0)} L${ptsHoy[0][0]},${y(0)} Z`} fill="url(#dash-degradado)" className="dash-area-hoy" />}
       <path d={curvaHoy} className="dash-linea-hoy" />
@@ -101,7 +111,7 @@ function GraficoHoras({ porHora }) {
           {hoy[sobre] !== null ? <circle cx={x(sobre)} cy={y(hoy[sobre])} r="5" className="dash-punto-hoy" /> : null}
           <g transform={`translate(${etiquetaX - 66}, ${arr})`}>
             <rect width="132" height="50" rx="10" className="dash-sobre-caja" />
-            <text x="10" y="17" className="dash-sobre-hora">Hasta las {horas[sobre]}:00</text>
+            <text x="10" y="17" className="dash-sobre-hora">{sobre === 0 ? `Hasta las ${horas[0]}:00` : `De ${horas[sobre] - 1} a ${horas[sobre]} h`}</text>
             <text x="10" y="32" className="dash-sobre-hoy">Hoy: {hoy[sobre] === null ? '—' : soles(hoy[sobre])}</text>
             <text x="10" y="45" className="dash-sobre-ayer">Ayer: {soles(ayer[sobre] || 0)}</text>
           </g>
@@ -201,7 +211,7 @@ export default function Dashboard({ sesion, ir }) {
             <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
               <div>
                 <h5 className="mb-0">Ingresos del día</h5>
-                <p className="text-muted small mb-0">Acumulado por hora, de 6 a 22 h</p>
+                <p className="text-muted small mb-0">Lo cobrado en cada hora, de 6 a 22 h</p>
               </div>
               <div className="dash-leyenda"><span className="hoy"></span>Hoy <span className="ayer"></span>Ayer</div>
             </div>
