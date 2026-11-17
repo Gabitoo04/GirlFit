@@ -151,6 +151,17 @@ export default function Inscripcion({ sesion, ir }) {
     try {
       const data = await api('/api/consultas/dni/' + dni);
       if (documentoActual.current.trim() !== dni) return; // cambiaron el DNI mientras tanto
+      if (data.ex_clienta) {
+        // Ya fue clienta (dada de baja): se completan sus datos guardados, sin gastar la consulta a RENIEC
+        setF(x => ({
+          ...x,
+          nombres: data.nombres || '', apellidos: data.apellidos || '', reniecNombre: !!data.nombre_verificado,
+          fecha_nacimiento: data.fecha_nacimiento || x.fecha_nacimiento, reniecFecha: false,
+          telefono: data.telefono || x.telefono, correo: data.correo || x.correo, direccion: data.direccion || x.direccion,
+          marcaReniec: `Ya fue clienta${data.membresia ? ` (última membresía: ${data.membresia}${data.vence ? `, venció el ${data.vence.split('-').reverse().join('/')}` : ''})` : ''}: se completaron sus datos guardados. Revísalos y continúa.`
+        }));
+        return;
+      }
       if (data.nombre_completo) {
         setF(x => ({
           ...x,
@@ -166,11 +177,20 @@ export default function Inscripcion({ sesion, ir }) {
       if (documentoActual.current.trim() !== dni) return;
       setF(liberar);
       if (e.estado === 409 && e.datos && e.datos.ya_inscrita) {
+        // Ya está inscrita: resumen de sus datos (sin gastar la consulta) y lo que se puede hacer con ella
+        const d = e.datos;
+        const fila = (k, v) => `<tr><th class="text-muted fw-normal text-start pe-3">${k}</th><td class="text-start fw-bold">${escaparHTML(v || '—')}</td></tr>`;
+        const vence = d.vence ? d.vence.split('-').reverse().join('/') : '';
         const r = await Swal.fire({
-          icon: 'info', title: 'Esta clienta ya está inscrita', text: `El DNI ${dni} es de ${e.datos.nombre}. Para darle otra membresía, renuévala desde Pagos o Clientes.`,
-          showCancelButton: true, confirmButtonText: 'Ver su ficha', cancelButtonText: 'Cerrar'
+          icon: 'info', title: 'Esta clienta ya está inscrita',
+          html: `<table class="table table-sm mb-2">${fila('Nombre', d.nombre)}${fila('DNI', d.documento)}${fila('Celular', d.telefono)}${fila('Correo', d.correo)}
+            ${fila('Membresía', d.membresia ? `${d.membresia} · ${d.estado_membresia === 'Activa' ? 'vence' : 'venció'} el ${vence}` : 'Sin membresía')}${d.estado !== 'Activo' ? fila('Estado', d.estado) : ''}</table>
+            <small class="text-muted">No hace falta llenar el formulario: renueva su membresía o abre su ficha.</small>`,
+          showCancelButton: true, showDenyButton: true, confirmButtonText: 'Renovar membresía', denyButtonText: 'Ver su ficha', cancelButtonText: 'Cerrar',
+          denyButtonColor: '#6B6762'
         });
-        if (r.isConfirmed) ir(`/clientes?buscar=${dni}`);
+        if (r.isConfirmed) ir(`/pagos?renovar=${d.cliente_id}`);
+        else if (r.isDenied) ir(`/clientes?buscar=${dni}`);
         return;
       }
       if (e.estado) Swal.fire('Atención', (e.datos && e.datos.error) || 'No se pudo consultar el DNI. Ingresa el nombre manualmente.', 'info');

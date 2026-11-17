@@ -73,17 +73,47 @@ const hoy = () => require('../utils/constantes').fechaLocal(new Date());
 const NO_EXISTE = 'El DNI no existe en RENIEC o no tiene datos. Revisa el número o escribe el nombre a mano.';
 
 // Si el DNI ya es de una clienta del sistema, se avisa sin gastar consulta (no se puede inscribir dos veces)
+// Clienta del sistema con ese DNI (de cualquier estado, también dada de baja), con su última membresía
 async function clientaConDni(dni) {
-  const [[c]] = await pool.query("SELECT id, nombre FROM clientes WHERE documento = ? AND estado <> 'Eliminado' LIMIT 1", [dni]);
+  const [[c]] = await pool.query(
+    `SELECT c.id, c.nombre, c.nombres, c.apellidos, c.documento, c.telefono, c.correo, c.direccion, c.estado, c.nombre_verificado,
+            DATE_FORMAT(c.fecha_nacimiento, '%Y-%m-%d') AS fecha_nacimiento,
+            m.tipo AS membresia, DATE_FORMAT(m.fecha_vencimiento, '%Y-%m-%d') AS vence, m.estado AS estado_membresia
+     FROM clientes c
+     LEFT JOIN clientes_membresias m ON m.id = (SELECT id FROM clientes_membresias WHERE cliente_id = c.id AND estado <> 'Cancelada' ORDER BY fecha_vencimiento DESC LIMIT 1)
+     WHERE c.documento = ? ORDER BY c.estado = 'Eliminado', c.id DESC LIMIT 1`, [dni]);
   return c || null;
 }
+// Nombres y apellidos guardados (los antiguos tienen solo "nombre": se separan dos palabras de apellido)
+function partesNombre(c) {
+  if (c.nombres || c.apellidos) return { nombres: c.nombres || '', apellidos: c.apellidos || '' };
+  const p = String(c.nombre || '').trim().split(/\s+/);
+  return p.length > 2 ? { nombres: p.slice(0, -2).join(' '), apellidos: p.slice(-2).join(' ') } : { nombres: p[0] || '', apellidos: p.slice(1).join(' ') };
+}
 
-async function consultar(numero) {
+// enPanel: la Inscripción del panel (resumen de la clienta inscrita o autollenado de la ex clienta, sin gastar consulta).
+// La web la usa para comprobar el nombre oficial: ahí siempre se consulta como antes.
+async function consultar(numero, { enPanel = false } = {}) {
   const dni = String(numero || '').trim();
   if (!/^\d{8}$/.test(dni)) throw new AppError('DNI inválido');
 
-  const clienta = await clientaConDni(dni);
-  if (clienta) throw new AppError('Esta clienta ya está inscrita.', 409, { ya_inscrita: true, cliente_id: clienta.id, nombre: clienta.nombre });
+  // Ya está en el sistema: no se gasta la consulta (pedido de la dueña, 17/11/2026)
+  const clienta = enPanel ? await clientaConDni(dni) : null;
+  if (clienta && clienta.estado !== 'Eliminado') {
+    throw new AppError('Esta clienta ya está inscrita.', 409, {
+      ya_inscrita: true, cliente_id: clienta.id, nombre: clienta.nombre, documento: clienta.documento, telefono: clienta.telefono,
+      correo: clienta.correo, estado: clienta.estado, membresia: clienta.membresia, vence: clienta.vence, estado_membresia: clienta.estado_membresia
+    });
+  }
+  if (clienta) {
+    // Fue clienta y la dieron de baja: se devuelven sus datos para no llenar todo de nuevo (al inscribirla se recicla)
+    const { nombres, apellidos } = partesNombre(clienta);
+    return {
+      numero: dni, ex_clienta: true, nombre_verificado: !!clienta.nombre_verificado, nombres, apellidos, nombre_completo: clienta.nombre,
+      fecha_nacimiento: clienta.fecha_nacimiento, telefono: clienta.telefono, correo: clienta.correo, direccion: clienta.direccion,
+      membresia: clienta.membresia, vence: clienta.vence
+    };
+  }
 
   const guardado = await enMemoria(dni);
   if (guardado) return resultado(guardado, true);

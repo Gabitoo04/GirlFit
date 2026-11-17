@@ -102,6 +102,29 @@ describe('Consulta de DNI', () => {
     assert.deepEqual(llamadas, []);
   });
 
+  it('una ex clienta (dada de baja) trae sus datos guardados para autollenar, sin gastar consulta', async () => {
+    const c = await ctx.crearClienta({ conMembresia: true });
+    const correo = `exclienta.${c.dni}@gmail.com`;
+    await ctx.pool.query("UPDATE clientes SET estado = 'Eliminado', telefono = '987111222', correo = ?, direccion = 'Av. Vuelve 1' WHERE id = ?", [correo, c.id]);
+    respuestas.factiliza = factiliza('1990-01-01');
+    const r = await admin.get(`/api/consultas/dni/${c.dni}`);
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.equal(r.datos.ex_clienta, true);
+    assert.equal(r.datos.telefono, '987111222');
+    assert.equal(r.datos.correo, correo);
+    assert.ok(r.datos.membresia, 'trae su última membresía');
+    assert.deepEqual(llamadas, [], 'no gastó consulta');
+  });
+
+  it('la clienta inscrita trae el resumen (DNI, celular, correo y membresía)', async () => {
+    const c = await ctx.crearClienta({ conMembresia: true });
+    const r = await admin.get(`/api/consultas/dni/${c.dni}`);
+    assert.equal(r.status, 409);
+    assert.equal(r.datos.documento, c.dni);
+    assert.equal(r.datos.estado_membresia, 'Activa');
+    assert.ok(r.datos.vence);
+  });
+
   it('solo usa los proveedores con token y respeta el orden elegido; sin ninguno avisa', async () => {
     delete process.env.FACTILIZA_TOKEN;
     process.env.DNI_PROVEEDORES = 'decolecta,apisperu';
