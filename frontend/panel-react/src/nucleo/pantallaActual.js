@@ -8,3 +8,4 @@ export function useGrupoActual() {
   const pantalla = useContext(PantallaActual);
   return (pantalla && MODULOS[pantalla] && MODULOS[pantalla].grupo) || 'GIRL FIT';
 }
+export const usePantallaActual = () => useContext(PantallaActual);

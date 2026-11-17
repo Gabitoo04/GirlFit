@@ -7,7 +7,26 @@
 import { alternarMenu } from '../nucleo/menuLateral';
 import Campana from './Campana.jsx';
 import MenuUsuario from './MenuUsuario.jsx';
-import { useGrupoActual } from '../nucleo/pantallaActual';
+import { useGrupoActual, usePantallaActual } from '../nucleo/pantallaActual';
+import { seccionDe } from '../nucleo/modulos';
+import { puede } from '../nucleo/sesion';
+
+// Pestañas de una sección (varios módulos juntos, nucleo/modulos.js -> SECCIONES): solo las que la usuaria puede abrir.
+// Con una sola permitida no se muestran.
+function PestanasSeccion({ sesion, ir }) {
+  const actual = usePantallaActual();
+  const sec = seccionDe(actual);
+  const pestanas = sec && sesion ? sec.pestanas.filter(([p]) => puede(sesion, p)) : [];
+  if (pestanas.length < 2) return null;
+  return (
+    <div className="gf-pestanas-seccion mb-3" role="tablist" aria-label={sec.texto}>
+      {pestanas.map(([p, texto]) => (
+        <button key={p} type="button" role="tab" data-pestana={p} aria-selected={p === actual} className={p === actual ? 'activo' : ''}
+          onClick={() => p !== actual && ir('/' + p)}>{texto}</button>
+      ))}
+    </div>
+  );
+}
 
 // Diseño del prototipo de Claude Design: cabecera fija arriba (grupo del menú en rosa + título grande) y el cuerpo
 // del módulo debajo, con márgenes amplios (estilos/tema.css).
@@ -32,6 +51,7 @@ export default function Pagina({ titulo, icono, ayuda, acciones, sesion, ir, chi
         </div>
       </div>
       <div className="gf-cuerpo">
+      <PestanasSeccion sesion={sesion} ir={ir} />
       {ayuda || acciones ? (
         <div className="pagina-acciones d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           {ayuda ? <p className="text-muted mb-0 small">{ayuda}</p> : <span></span>}

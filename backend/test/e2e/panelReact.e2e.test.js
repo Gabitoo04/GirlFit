@@ -41,9 +41,12 @@ describe('Panel React', { skip: (!nav.rutaNavegador() && 'No se encontró Edge n
       // Cambiar de módulo desde el menú: el menú es el MISMO elemento (no se volvió a dibujar) y la URL no cambia
       await page.evaluate(() => { window.__menu = document.querySelector('nav.sidebar'); });
       await page.click('nav.sidebar .menu-grupo[data-grupo="Página Web"] .menu-grupo-titulo');
-      await page.evaluate(() => [...document.querySelectorAll('nav.sidebar a')].find(a => a.textContent.trim() === 'Sedes').click());
+      // Página web junta Carrusel, Espacios, Sedes...: una entrada en el menú (abre la primera) y pestañas arriba
+      await page.evaluate(() => [...document.querySelectorAll('nav.sidebar a')].find(a => a.textContent.trim() === 'Página web').click());
+      await page.waitForSelector('.panel-modulo #grid-carrusel');
+      await page.click('.gf-pestanas-seccion [data-pestana="sedes"]');
       await page.waitForSelector('.panel-modulo #tabla-sedes');
-      assert.equal(await activo(), 'Sedes');
+      assert.equal(await activo(), 'Página web');
       assert.equal(await page.evaluate(() => window.__menu === document.querySelector('nav.sidebar')), true, 'el menú no se recarga');
       assert.equal(ruta(), '/dashboard', 'la URL no cambia');
 
@@ -51,7 +54,7 @@ describe('Panel React', { skip: (!nav.rutaNavegador() && 'No se encontró Edge n
       await page.evaluate(() => window.GF_marcoIr('/caja'));
       await page.waitForFunction(() => document.querySelector('nav.sidebar a.active').textContent.trim() === 'Cierre de Caja');
       await page.goBack();
-      await page.waitForFunction(() => document.querySelector('nav.sidebar a.active').textContent.trim() === 'Sedes', { timeout: 15000 });
+      await page.waitForFunction(() => document.querySelector('nav.sidebar a.active').textContent.trim() === 'Página web' && !!document.querySelector('#tabla-sedes'), { timeout: 15000 });
       assert.equal(ruta(), '/dashboard');
 
       // El ☰ del módulo cambia el modo del menú
@@ -125,32 +128,32 @@ describe('Panel React', { skip: (!nav.rutaNavegador() && 'No se encontró Edge n
       await page.evaluate(() => window.GF_marcoIr('/sedes'));
       await page.waitForSelector('.panel-modulo #tabla-sedes');
       assert.equal(await page.$('iframe.panel-marco.visible'), null, 'Sedes ya no usa el marco antiguo');
-      assert.equal(await page.$eval('nav.sidebar a.active', a => a.textContent.trim()), 'Sedes');
+      // Sedes va dentro de "Página web" (una entrada en el menú y pestañas arriba)
+      assert.equal(await page.$eval('nav.sidebar a.active', a => a.textContent.trim()), 'Página web');
+      assert.equal(await page.$eval('.gf-pestanas-seccion button.activo', b => b.textContent), 'Sedes');
       // Nueva sede: el celular mal escrito no deja guardar
-      await page.evaluate(() => [...document.querySelectorAll('.panel-modulo button')].find(b => b.textContent.includes('Nueva sede')).click());
-      await page.waitForSelector('.modal.show form');
-      const campos = await page.$$('.modal.show input');
+      await page.click('#tabla-sedes .gf-web-agregar');
+      await page.waitForSelector('#editor-sede');
+      const campos = await page.$$('#editor-sede input:not([type=checkbox])');
       await campos[0].type('Sede React Prueba');
       await campos[1].type('Av. Siempre Viva 123');
       await campos[3].type('8123');
-      await page.click('.modal.show button[type=submit]');
+      await page.click('#editor-sede button[type=submit]');
       await nav.esperar(300);
-      assert.ok(await page.$('.modal.show .is-invalid'), 'el celular inválido se marca en rojo');
-      assert.ok(await page.$('.modal.show'), 'no se guardó con datos inválidos');
+      assert.ok(await page.$('#editor-sede .is-invalid'), 'el celular inválido se marca en rojo');
+      assert.equal(await page.$eval('#editor-sede .gf-web-titulo', t => t.textContent), 'Nueva sede', 'no se guardó con datos inválidos');
       await campos[3].click();
       await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control');
       await page.keyboard.press('Backspace');
       await campos[3].type('912345678');
-      await page.click('.modal.show button[type=submit]');
-      await page.waitForFunction(() => [...document.querySelectorAll('#tabla-sedes td')].some(td => td.textContent.includes('Sede React Prueba')), { timeout: 10000 });
-      // Eliminar (borrado lógico): desaparece de la lista
-      const enFila = (item) => page.evaluate((i) => { const tr = [...document.querySelectorAll('#tabla-sedes tr')].find(x => x.textContent.includes('Sede React Prueba')); if (!i) tr.querySelector('.acciones-mas').click(); else [...tr.querySelectorAll('.dropdown-item')].find(x => x.textContent.includes(i)).click(); }, item);
-      await enFila();
-      await nav.esperar(250);
-      await enFila('Eliminar');
+      await page.click('#editor-sede button[type=submit]');
+      await page.waitForFunction(() => [...document.querySelectorAll('#tabla-sedes .gf-web-item-titulo')].some(td => td.textContent.includes('Sede React Prueba')), { timeout: 10000 });
+      // Eliminar (borrado lógico): queda abierta en el editor tras guardar; desaparece de la lista
+      await page.waitForFunction(() => { const t = document.querySelector('#editor-sede .gf-web-titulo'); const i = document.querySelector('#editor-sede input'); return t && t.textContent === 'Editar sede' && i && i.value === 'Sede React Prueba'; }, { timeout: 10000 });
+      await page.click('#editor-sede .gf-web-eliminar');
       await page.waitForSelector('.swal2-confirm');
       await page.click('.swal2-confirm');
-      await page.waitForFunction(() => ![...document.querySelectorAll('#tabla-sedes td')].some(td => td.textContent.includes('Sede React Prueba')), { timeout: 10000 });
+      await page.waitForFunction(() => ![...document.querySelectorAll('#tabla-sedes .gf-web-item-titulo')].some(td => td.textContent.includes('Sede React Prueba')), { timeout: 10000 });
       // La fila de título tiene campana y avatar
       assert.ok(await page.$('.panel-modulo .gf-notif-btn'), 'falta la campana');
       assert.ok(await page.$('.panel-modulo .gf-usuario-btn'), 'falta el menú del avatar');

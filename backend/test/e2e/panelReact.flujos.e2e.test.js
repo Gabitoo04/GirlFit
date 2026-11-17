@@ -63,6 +63,13 @@ const hayTexto = (page, selector, texto, timeout = 10000) =>
   page.waitForFunction((s, t) => [...document.querySelectorAll(s)].some(x => x.textContent.includes(t)), { timeout }, selector, texto);
 const noHayTexto = (page, selector, texto, timeout = 10000) =>
   page.waitForFunction((s, t) => ![...document.querySelectorAll(s)].some(x => x.textContent.includes(t)), { timeout }, selector, texto);
+// Sección Página web: abre en el editor el elemento de la lista que tiene ese texto y pulsa Eliminar
+const eliminarDeLista = async (page, lista, texto) => {
+  await clicFila(page, lista + ' .gf-web-item', texto, '.gf-web-item-abrir');
+  await page.waitForSelector('.gf-web-editor .gf-web-eliminar', { timeout: 10000 });
+  await nav.esperar(200);
+  await page.click('.gf-web-editor .gf-web-eliminar');
+};
 const confirmar = async (page) => { await page.waitForSelector('.swal2-confirm', { visible: true }); await page.click('.swal2-confirm'); };
 const sufijo = () => Date.now().toString().slice(-6);
 // Sílabas (no letras sueltas): un nombre sin vocales o con 3 letras iguales seguidas el servidor lo rechaza como "no real"
@@ -86,15 +93,15 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
 
       await entrar(page);
       await ir(page, 'entrenadoras', '#grid-entrenadoras');
-      await page.waitForFunction((t) => [...document.querySelectorAll('#grid-entrenadoras .small')].some(h => h.textContent.includes(t)), { timeout: 10000 }, xss);
-      await page.waitForFunction((t) => [...document.querySelectorAll('#grid-entrenadoras p')].some(h => h.textContent === t), { timeout: 10000 }, xss);
-      assert.equal(await page.$('#grid-entrenadoras img[src="x"]'), null, 'el texto no creó una imagen');
+      await page.waitForFunction((t) => [...document.querySelectorAll('#grid-entrenadoras .gf-web-item-detalle')].some(h => h.textContent.includes(t)), { timeout: 10000 }, xss);
+      await page.waitForFunction((t) => [...document.querySelectorAll('.ent-previa span')].some(h => h.textContent === t), { timeout: 10000 }, xss);
+      assert.equal(await page.$('.gf-web img[src="x"]'), null, 'el texto no creó una imagen');
 
       await ir(page, 'sedes', '#tabla-sedes');
-      await page.waitForFunction((t) => [...document.querySelectorAll('#tabla-sedes strong')].some(s => s.textContent === t), { timeout: 10000 }, xss);
-      assert.equal(await page.$('#tabla-sedes img[src="x"]'), null);
+      await page.waitForFunction((t) => [...document.querySelectorAll('#tabla-sedes .gf-web-item-titulo')].some(s => s.textContent === t), { timeout: 10000 }, xss);
+      assert.equal(await page.$('.gf-web img[src="x"]'), null);
       // El aviso de confirmación (con html:) también lo escapa
-      await menuFila(page, '#tabla-sedes tr', 'onerror', 'Eliminar');
+      await eliminarDeLista(page, '#tabla-sedes', 'onerror');
       await page.waitForSelector('.swal2-html-container b');
       assert.equal(await page.$eval('.swal2-html-container b', b => b.textContent), xss);
       assert.equal(await page.$('.swal2-html-container img'), null);
@@ -131,13 +138,13 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.waitForSelector('.prod-panel', { hidden: true });
 
       await ir(page, 'sedes', '#tabla-sedes');
-      await clicTexto(page, '.panel-modulo button', 'Nueva sede');
-      await page.waitForSelector('.modal.show form');
-      const campos = await page.$$('.modal.show input');
+      await page.click('#tabla-sedes .gf-web-agregar');
+      await page.waitForFunction(() => { const t = document.querySelector('#editor-sede .gf-web-titulo'); return t && t.textContent === 'Nueva sede'; });
+      const campos = await page.$$('#editor-sede input:not([type=checkbox])');
       const val = (i) => page.evaluate((el) => el.value, campos[i]);
       const poner = async (i, t) => { await campos[i].click({ clickCount: 3 }); await page.keyboard.press('Backspace'); await campos[i].type(t); return val(i); };
       assert.equal(await poner(4, '-12.12345678e'), '-12.123456', 'latitud: negativo y 6 decimales');
-      assert.equal(await poner(6, '-7.5'), '75', 'orden: entero sin signo');
+      assert.equal(await poner(5, '-77.5x1'), '-77.51', 'longitud: negativo con decimales');
       assert.equal(await poner(3, 'a8b1c2'), '812', 'teléfono: solo números');
       assert.deepEqual(page.erroresJS, []);
     } finally { await page.cerrar(); }
@@ -167,16 +174,16 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
 
       // Entrenadoras: nombre sin números ni símbolos y mínimo 3 letras
       await ir(page, 'entrenadoras', '#grid-entrenadoras');
-      await clicTexto(page, '.panel-modulo button', 'Nueva entrenadora');
-      await page.waitForSelector('.modal.show form');
-      const ce = await page.$$('.modal.show input:not([type=file])');
+      await page.click('#grid-entrenadoras .gf-web-agregar');
+      await page.waitForSelector('#editor-entrenadora');
+      const ce = await page.$$('#editor-entrenadora input:not([type=file]):not([type=checkbox])');
       await ce[0].type('An1_2$');
       assert.equal(await page.evaluate((el) => el.value, ce[0]), 'An', 'el nombre solo acepta letras');
       await ce[1].type('Funcional');
-      await page.click('.modal.show button[type=submit]');
+      await page.click('#editor-entrenadora button[type=submit]');
       await nav.esperar(400);
-      assert.ok(await page.$('.modal.show .is-invalid'), 'nombre muy corto en rojo');
-      assert.ok(await page.$('.modal.show'), 'no se guardó');
+      assert.ok(await page.$('#editor-entrenadora .is-invalid'), 'nombre muy corto en rojo');
+      assert.equal(await page.$eval('#editor-entrenadora .gf-web-titulo', t => t.textContent), 'Nueva entrenadora', 'no se guardó');
       assert.equal((await admin.get('/api/entrenadoras')).datos.filter(x => x.nombre === 'An').length, 0, 'tampoco llegó al servidor');
       assert.deepEqual(page.erroresJS, []);
     } finally { await page.cerrar(); }
@@ -447,16 +454,18 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     try {
       await entrar(page);
       await ir(page, 'entrenadoras', '#grid-entrenadoras');
-      await clicTexto(page, '.panel-modulo button', 'Nueva entrenadora');
-      await page.waitForSelector('.modal.show form');
-      const campos = await page.$$('.modal.show input:not([type=file])');
+      await page.click('#grid-entrenadoras .gf-web-agregar');
+      await page.waitForSelector('#editor-entrenadora');
+      const campos = await page.$$('#editor-entrenadora input:not([type=file]):not([type=checkbox])');
       await campos[0].type(nombre);
       await campos[1].type('Funcional');
-      await page.click('.modal.show button[type=submit]');
-      await hayTexto(page, '#grid-entrenadoras h6', nombre);
-      await menuFila(page, '#grid-entrenadoras .table-container', nombre, 'Eliminar');
+      await page.click('#editor-entrenadora button[type=submit]');
+      await hayTexto(page, '#grid-entrenadoras .gf-web-item-titulo', nombre);
+      // Tras guardar queda abierta en el editor
+      await page.waitForFunction((n) => { const t = document.querySelector('#editor-entrenadora .gf-web-titulo'); const i = document.querySelector('#editor-entrenadora input:not([type=file])'); return t && t.textContent === 'Editar entrenadora' && i && i.value === n; }, { timeout: 10000 }, nombre);
+      await eliminarDeLista(page, '#grid-entrenadoras', nombre);
       await confirmar(page);
-      await noHayTexto(page, '#grid-entrenadoras h6', nombre);
+      await noHayTexto(page, '#grid-entrenadoras .gf-web-item-titulo', nombre);
       assert.deepEqual(page.erroresJS, []);
     } finally { await page.cerrar(); }
   });

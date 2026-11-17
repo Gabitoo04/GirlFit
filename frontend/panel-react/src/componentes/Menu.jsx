@@ -2,7 +2,7 @@
 // menú antiguo (frontend/panel/js/menu.js), así se ve igual con los estilos de style-dashboard.css.
 // Grupos siempre abiertos, como el prototipo: un título en rosa y debajo sus módulos (sin acordeón).
 import { useEffect, useRef } from 'react';
-import { GRUPOS, MODULOS } from '../nucleo/modulos';
+import { GRUPOS, MODULOS, seccionDe } from '../nucleo/modulos';
 import { puede } from '../nucleo/sesion';
 import { cambiarModoMenu } from '../nucleo/menuLateral';
 
@@ -52,11 +52,26 @@ export default function Menu({ sesion, actual, ir, abrirBuscador }) {
       {GRUPOS.map(([titulo, iconoGrupo, todos]) => {
         const modulos = todos.filter(([ruta]) => puede(sesion, ruta));
         if (!modulos.length) return null;
-        const enlaces = modulos.map(([ruta, icono, texto]) => (
-          <Enlace key={ruta} ruta={ruta} ir={ir} activo={ruta === actual}>
-            <i className={`fas ${icono} me-2`}></i> {texto}
-          </Enlace>
-        ));
+        // Los módulos de una sección (SECCIONES) van en una sola entrada, que abre la primera pestaña permitida
+        const vistas = new Set();
+        const enlaces = modulos.map(([ruta, icono, texto]) => {
+          const sec = seccionDe(ruta);
+          if (sec) {
+            if (vistas.has(sec)) return null;
+            vistas.add(sec);
+            const primera = sec.pestanas.map(([p]) => p).find(p => puede(sesion, p)) || ruta;
+            return (
+              <Enlace key={ruta} ruta={primera} ir={ir} activo={!!seccionDe(actual) && seccionDe(actual) === sec}>
+                <i className={`fas ${sec.icono} me-2`}></i> {sec.texto}
+              </Enlace>
+            );
+          }
+          return (
+            <Enlace key={ruta} ruta={ruta} ir={ir} activo={ruta === actual}>
+              <i className={`fas ${icono} me-2`}></i> {texto}
+            </Enlace>
+          );
+        });
         if (!titulo) return enlaces;
         const enEste = titulo === grupoActual;
         return (

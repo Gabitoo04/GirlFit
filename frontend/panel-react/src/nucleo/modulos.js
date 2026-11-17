@@ -27,6 +27,15 @@ export const GRUPOS = [
 export const MODULOS = Object.fromEntries(GRUPOS.flatMap(([grupo, , todos]) =>
   todos.map(([ruta, icono, texto]) => [ruta, { icono, texto, grupo }])));
 
+// Módulos que se ven juntos, como en el prototipo: una sola entrada en el menú y pestañas arriba para pasar de uno a
+// otro. Por dentro siguen siendo pantallas aparte: cada pestaña conserva su permiso (perfil_opciones), su ruta y su
+// nombre (Ctrl+K los sigue encontrando). [pantalla, texto de la pestaña]
+export const SECCIONES = [
+  { texto: 'Página web', icono: 'fa-globe', pestanas: [['carrusel', 'Carrusel'], ['espacios', 'Espacios'], ['sedes', 'Sedes'],
+    ['entrenadoras', 'Entrenadoras'], ['gestion_tienda', 'Inicio y contacto']] }
+];
+export const seccionDe = (pantalla) => SECCIONES.find(s => s.pestanas.some(([p]) => p === pantalla)) || null;
+
 // Módulo que se descarga aparte. Si ya se descargó (precargarModulos), se dibuja directo: con React.lazy,
 // React 19 espera como mínimo 300 ms antes de mostrar un módulo recién cargado, y eso se notaba al cambiar.
 function cargable(importar) {

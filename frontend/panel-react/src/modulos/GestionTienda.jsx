@@ -3,24 +3,25 @@
 // =============================================
 // Migrado de frontend/panel/js/gestion_tienda.js. Mismas rutas, cuerpos y mensajes.
 //   - Logo activo y galería de logos, enlaces y contacto, aforo en vivo y videos del inicio.
+//   - Diseño del prototipo (sección Página web, pestaña "Inicio y contacto"): todo en tarjetas a la izquierda y la
+//     vista previa del inicio a la derecha.
 //   - Tiempo real: si otra persona cambia logos, contacto, videos o el aforo, se actualiza solo
 //     (lo que se está escribiendo sin guardar no se pisa).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo } from '../componentes/Campos.jsx';
 import { AccionesFila } from '../componentes/Ui.jsx';
+import { Interruptor, VistaPrevia } from '../componentes/SeccionWeb.jsx';
 import { api } from '../nucleo/api';
-import { advertencia, escaparHTML, Swal, toast } from '../nucleo/avisos';
+import { advertencia, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import './GestionTienda.css';
 
 const CONFIG_VACIA = { whatsapp: '', instagram: '', tiktok: '', facebook: '', telefono: '', correo: '', yape_numero: '', yape_titular: '' };
-const MARCO = { borderRadius: 10 };
 // Mensaje del servidor, o "Error de conexión" si no hubo respuesta
 const mensajeDe = (e) => (e.estado ? e.message : 'Error de conexión');
 
 export default function GestionTienda({ sesion, ir }) {
-  const [pestana, setPestana] = useState('logo');
   // ----- Logos -----
   const [logos, setLogos] = useState(null); // null = cargando, 'error' = falló
   const [logoNuevo, setLogoNuevo] = useState(null); // data URL del archivo elegido
@@ -201,138 +202,149 @@ export default function GestionTienda({ sesion, ir }) {
     xhr.send(archivo);
   }
 
-  const PESTANAS = [['logo', 'fa-images', 'Logo'], ['contacto', 'fa-share-alt', 'Contacto y redes'], ['aforo', 'fa-users', 'Aforo'], ['video', 'fa-film', 'Video']];
+  const [version] = useState(() => Date.now());
+  const enlacesPrevia = [['fab fa-whatsapp', config.whatsapp ? 'WhatsApp' : ''], ['fab fa-instagram', config.instagram ? 'Instagram' : ''], ['fas fa-phone', config.telefono], ['fas fa-envelope', config.correo]].filter(x => x[1]);
+  const activos = (videos || []).filter(v => v.activo);
 
   return (
-    <Pagina titulo="Gestión de Tienda (Página Web)" icono="fa-store text-gf-pink" sesion={sesion} ir={ir}
-      ayuda="Lo que cambies aquí se ve al instante en la página web, sin recargar.">
-      <ul className="nav nav-pills gt-pestanas mb-3" role="tablist">
-        {PESTANAS.map(([id, icono, texto]) => (
-          <li className="nav-item" key={id}>
-            <button type="button" role="tab" aria-selected={pestana === id} className={`nav-link${pestana === id ? ' active' : ''}`} onClick={() => setPestana(id)}>
-              <i className={`fas ${icono} me-2`}></i>{texto}
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      {/* ---------- Logo ---------- */}
-      <div hidden={pestana !== 'logo'}>
-        <div className="table-container border-0 mb-4 p-3" style={MARCO}>
-          <div className="card-body">
-            <h5 className="fw-bold mb-1 text-gf-pink"><i className="fas fa-images me-2"></i> Logo principal y galería</h5>
-            <p className="text-secondary mb-1">Sube un logo nuevo o elige uno de tu galería para usarlo en el sistema, la página web y los correos.</p>
-
-            <div className="d-flex flex-wrap align-items-center gap-2 mb-4">
-              <input type="file" className="form-control" style={{ maxWidth: 420 }} id="inputLogo" ref={archivoLogo} accept="image/*" onChange={elegirLogo} />
-              <button className="btn btn-gym text-nowrap fw-bold px-4" type="button" onClick={subirLogo}><i className="fas fa-upload me-2"></i>Subir a Galería</button>
+    <Pagina titulo="Inicio y contacto" icono="fa-store" sesion={sesion} ir={ir}>
+      <div className="gf-web">
+        <div className="gf-web-izq">
+          {/* ---------- Logo ---------- */}
+          <div className="gf-web-tarjeta gap-3">
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              <div className="flex-grow-1">
+                <span className="gf-web-titulo d-block">Logo</span>
+                <span className="gf-web-ayuda">El que elijas se usa en el sistema, la página web y los correos.</span>
+              </div>
+              <label className="gf-web-boton-suave mb-0" style={{ cursor: 'pointer' }}>
+                <i className="fas fa-cloud-upload-alt"></i>Subir otro
+                <input type="file" className="d-none" id="inputLogo" ref={archivoLogo} accept="image/*" onChange={elegirLogo} />
+              </label>
             </div>
-
-            <h6 className="text-dark mb-3">Tus logos guardados:</h6>
-            <div id="galeriaLogos" className="d-flex flex-wrap gap-3">
-              {logos === null ? <div className="text-secondary">Cargando galería...</div>
-                : logos === 'error' || !Array.isArray(logos) ? <div className="text-danger">Error cargando galería.</div>
-                  : !logos.length ? <div className="text-secondary">Aún no hay logos en la galería. Sube el primero con el botón de arriba.</div>
+            {logoNuevo ? (
+              <div className="d-flex align-items-center gap-3 p-2 rounded-4" style={{ background: '#FDF0F5' }}>
+                <img src={logoNuevo} alt="" style={{ height: 48, maxWidth: 120, objectFit: 'contain' }} />
+                <span className="small flex-grow-1">¿Agregar este logo a la galería?</span>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setLogoNuevo(null); if (archivoLogo.current) archivoLogo.current.value = ''; }}>Cancelar</button>
+                <button type="button" className="btn btn-gym btn-sm fw-bold" onClick={subirLogo}>Subir a la galería</button>
+              </div>
+            ) : null}
+            <div id="galeriaLogos" className="gt-logos">
+              {logos === null ? <div className="text-secondary small">Cargando galería...</div>
+                : logos === 'error' || !Array.isArray(logos) ? <div className="text-danger small">Error cargando galería.</div>
+                  : !logos.length ? <div className="text-secondary small">Aún no hay logos en la galería. Sube el primero con "Subir otro".</div>
                     : logos.map(f => (
-                      <div className="card border p-2 text-center" style={{ width: 200 }} key={f}>
-                        <img src={`/img/logos/${f}`} className="img-fluid rounded mb-2" alt="" style={{ maxHeight: 80, objectFit: 'contain' }} />
+                      <div className="gt-logo" key={f}>
+                        <div className="gt-logo-img"><img src={`/img/logos/${f}`} alt="" /></div>
                         <AccionesFila
-                          acciones={[{ texto: 'Usar como activo', icono: 'fa-check', onClick: () => usarLogo(String(f)) }]}
+                          acciones={[{ texto: 'Usar', icono: 'fa-check', onClick: () => usarLogo(String(f)) }]}
                           menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminarLogo(String(f)) }]} />
                       </div>
                     ))}
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* ---------- Contacto y redes ---------- */}
-      <div hidden={pestana !== 'contacto'}>
-        <div className="table-container border-0 mb-4 p-3" style={MARCO}>
-          <div className="card-body">
-            <form id="formConfigWeb" onSubmit={guardarConfig}>
-              <h5 className="fw-bold mb-1 text-gf-pink"><i className="fas fa-share-alt me-2"></i> Contacto y redes sociales</h5>
-              <p className="text-secondary mb-3">Escribe el enlace completo (con https://). Si lo dejas vacío, el botón de la web no hará nada.</p>
-              <div className="row">
-                <Campo clase="col-md-6 mb-3" id="contactoTelefono" tipo="tel" solo="telefono" maxLength={20} placeholder="+51 987 654 321" valor={config.telefono} alCambiar={ponerConfig('telefono')}
-                  etiqueta={<span className="fw-bold"><i className="fas fa-phone text-success me-2"></i> Teléfono de contacto (pie de la web)</span>} />
-                <Campo clase="col-md-6 mb-3" id="contactoCorreo" tipo="email" validar="correo" placeholder="hola@girlfit.com" valor={config.correo} alCambiar={ponerConfig('correo')}
-                  etiqueta={<span className="fw-bold"><i className="fas fa-envelope text-danger me-2"></i> Correo de contacto (pie de la web)</span>} />
-                <Campo clase="col-md-6 mb-3" id="linkWhatsApp" tipo="url" placeholder="https://wa.me/51987654321" valor={config.whatsapp} alCambiar={ponerConfig('whatsapp')}
-                  etiqueta={<span className="fw-bold"><i className="fab fa-whatsapp text-success me-2"></i> Enlace WhatsApp</span>} />
-                <Campo clase="col-md-6 mb-3" id="linkInstagram" tipo="url" placeholder="https://instagram.com/girlfit" valor={config.instagram} alCambiar={ponerConfig('instagram')}
-                  etiqueta={<span className="fw-bold"><i className="fab fa-instagram text-warning me-2"></i> Enlace Instagram</span>} />
-                <Campo clase="col-md-6 mb-3" id="linkTiktok" tipo="url" placeholder="https://tiktok.com/@girlfit" valor={config.tiktok} alCambiar={ponerConfig('tiktok')}
-                  etiqueta={<span className="fw-bold"><i className="fab fa-tiktok text-info me-2"></i> Enlace TikTok</span>} />
-                <Campo clase="col-md-6 mb-3" id="yapeNumero" tipo="tel" solo="digitos" maxLength={9} placeholder="987654321" valor={config.yape_numero} alCambiar={ponerConfig('yape_numero')}
-                  etiqueta={<span className="fw-bold"><i className="fas fa-mobile-alt text-gf-pink me-2"></i> Yape del gimnasio (número)</span>} />
-                <Campo clase="col-md-6 mb-3" id="yapeTitular" maxLength={80} placeholder="Nombre que sale en Yape" valor={config.yape_titular} alCambiar={ponerConfig('yape_titular')}
-                  etiqueta={<span className="fw-bold"><i className="fas fa-user text-gf-pink me-2"></i> Titular del Yape</span>} />
-                <Campo clase="col-md-6 mb-3" id="linkFacebook" tipo="url" placeholder="https://facebook.com/girlfit" valor={config.facebook} alCambiar={ponerConfig('facebook')}
-                  etiqueta={<span className="fw-bold"><i className="fab fa-facebook text-primary me-2"></i> Enlace Facebook</span>} />
-              </div>
-              <div className="text-end">
-                <button type="submit" className="btn btn-gym fw-bold px-4"><i className="fas fa-save me-2"></i>Guardar contacto y redes</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      </div>
-
-      {/* ---------- Aforo ---------- */}
-      <div hidden={pestana !== 'aforo'}>
-        <div className="table-container border-0 mb-4 p-3" style={MARCO}>
-          <div className="card-body">
-            <h5 className="fw-bold mb-1 text-gf-pink"><i className="fas fa-users me-2"></i> Aforo en la página web</h5>
-            <p className="text-secondary mb-1">Muestra en la web cuántas personas hay ahora en el gimnasio (solo el número, sin nombres).</p>
-            <div className="row g-3 align-items-end">
-              <div className="col-md-3"><div className="form-check form-switch"><input className="form-check-input" type="checkbox" id="aforoActivo" checked={aforo.activo} onChange={e => ponerAforo('activo')(e.target.checked)} /><label className="form-check-label fw-bold" htmlFor="aforoActivo">Mostrar en la web</label></div></div>
-              <div className="col-md-3"><label className="form-label small fw-bold mb-1" htmlFor="aforoMaximo">Capacidad máxima (personas)</label><input type="number" className="form-control" id="aforoMaximo" min="1" max="2000" placeholder="Ej.: 40" value={aforo.maximo} onChange={e => ponerAforo('maximo')(e.target.value)} /></div>
-              <div className="col-md-3"><label className="form-label small fw-bold mb-1" htmlFor="aforoMinutos">Duración de una visita (min)</label><input type="number" className="form-control" id="aforoMinutos" min="15" max="300" placeholder="Ej.: 90" value={aforo.minutos} onChange={e => ponerAforo('minutos')(e.target.value)} /></div>
-              <div className="col-md-3"><button className="btn btn-gym fw-bold w-100" type="button" id="btnGuardarAforo" onClick={guardarAforo}><i className="fas fa-save me-2"></i>Guardar aforo</button></div>
+          {/* ---------- Contacto y redes ---------- */}
+          <form id="formConfigWeb" className="gf-web-tarjeta gap-3" onSubmit={guardarConfig}>
+            <div>
+              <span className="gf-web-titulo d-block">Contacto y redes</span>
+              <span className="gf-web-ayuda">Escribe el enlace completo (con https://). Si lo dejas vacío, ese botón no aparece en la web.</span>
             </div>
-            <p className="small text-muted mt-2 mb-0" id="aforoAhora">{aforoAhora}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* ---------- Video del inicio ---------- */}
-      <div hidden={pestana !== 'video'}>
-        <div className="table-container border-0 mb-4 p-3" style={MARCO}>
-          <div className="card-body">
-            <h5 className="fw-bold mb-1 text-gf-pink"><i className="fas fa-film me-2"></i> Video del inicio</h5>
-            <p className="text-secondary mb-1">Sube videos cortos (MP4 o WEBM, máximo 40 MB) y marca los que quieres ver en el inicio de la web.</p>
-            <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
-              <input type="file" className="form-control" style={{ maxWidth: 420 }} id="inputVideo" ref={archivoVideo} accept="video/mp4,video/webm" />
-              <button className="btn btn-gym fw-bold px-4" type="button" id="btnSubirVideo" disabled={progreso !== null} onClick={subirVideo}><i className="fas fa-upload me-2"></i>Subir video</button>
+            <div className="row g-2">
+              <Campo clase="col-md-6" id="contactoTelefono" tipo="tel" solo="telefono" maxLength={20} placeholder="+51 987 654 321" valor={config.telefono} alCambiar={ponerConfig('telefono')}
+                etiqueta={<><i className="fas fa-phone gt-ico"></i>Teléfono (pie de la web)</>} />
+              <Campo clase="col-md-6" id="contactoCorreo" tipo="email" validar="correo" placeholder="hola@girlfit.com" valor={config.correo} alCambiar={ponerConfig('correo')}
+                etiqueta={<><i className="fas fa-envelope gt-ico"></i>Correo (pie de la web)</>} />
+              <Campo clase="col-md-6" id="linkWhatsApp" tipo="url" placeholder="https://wa.me/51987654321" valor={config.whatsapp} alCambiar={ponerConfig('whatsapp')}
+                etiqueta={<><i className="fab fa-whatsapp gt-ico"></i>WhatsApp</>} />
+              <Campo clase="col-md-6" id="linkInstagram" tipo="url" placeholder="https://instagram.com/girlfit" valor={config.instagram} alCambiar={ponerConfig('instagram')}
+                etiqueta={<><i className="fab fa-instagram gt-ico"></i>Instagram</>} />
+              <Campo clase="col-md-6" id="linkFacebook" tipo="url" placeholder="https://facebook.com/girlfit" valor={config.facebook} alCambiar={ponerConfig('facebook')}
+                etiqueta={<><i className="fab fa-facebook gt-ico"></i>Facebook</>} />
+              <Campo clase="col-md-6" id="linkTiktok" tipo="url" placeholder="https://tiktok.com/@girlfit" valor={config.tiktok} alCambiar={ponerConfig('tiktok')}
+                etiqueta={<><i className="fab fa-tiktok gt-ico"></i>TikTok</>} />
             </div>
-            <div className={`progress mb-3${progreso === null ? ' d-none' : ''}`} id="progresoVideo" style={{ height: 8, maxWidth: 560 }}>
+            <div className="gt-yape">
+              <span className="fw-bold small d-block mb-2"><i className="fas fa-mobile-alt gt-ico"></i>Yape del gimnasio <span className="text-muted fw-normal">(para los pagos con Yape de la web y la app)</span></span>
+              <div className="row g-2">
+                <Campo clase="col-md-5" id="yapeNumero" tipo="tel" solo="digitos" maxLength={9} placeholder="987654321" valor={config.yape_numero} alCambiar={ponerConfig('yape_numero')} etiqueta="Número" />
+                <Campo clase="col-md-7" id="yapeTitular" maxLength={80} placeholder="Nombre que sale en Yape" valor={config.yape_titular} alCambiar={ponerConfig('yape_titular')} etiqueta="Titular" />
+              </div>
+            </div>
+            <div className="text-end">
+              <button type="submit" className="btn btn-gym fw-bold px-4">Guardar contacto y redes</button>
+            </div>
+          </form>
+
+          {/* ---------- Aforo ---------- */}
+          <div className="gf-web-tarjeta gap-3">
+            <div className="d-flex align-items-center gap-2">
+              <div className="flex-grow-1">
+                <span className="gf-web-titulo d-block">Aforo en vivo</span>
+                <span className="gf-web-ayuda">Muestra en la web cuántas personas hay ahora (solo el número, sin nombres). Se actualiza solo con los ingresos.</span>
+              </div>
+              <Interruptor activo={aforo.activo} alCambiar={ponerAforo('activo')} etiqueta="Mostrar el aforo en la web" />
+            </div>
+            <div className="row g-2 align-items-end">
+              <div className="col-sm-4"><label className="form-label" htmlFor="aforoMaximo">Capacidad máxima</label><input type="number" className="form-control" id="aforoMaximo" min="1" max="2000" placeholder="Ej.: 40" value={aforo.maximo} onChange={e => ponerAforo('maximo')(e.target.value)} /></div>
+              <div className="col-sm-4"><label className="form-label" htmlFor="aforoMinutos">Duración de una visita (min)</label><input type="number" className="form-control" id="aforoMinutos" min="15" max="300" placeholder="Ej.: 90" value={aforo.minutos} onChange={e => ponerAforo('minutos')(e.target.value)} /></div>
+              <div className="col-sm-4"><button className="btn btn-gym fw-bold w-100" type="button" id="btnGuardarAforo" onClick={guardarAforo}>Guardar aforo</button></div>
+            </div>
+            <p className="small text-muted mb-0" id="aforoAhora">{aforoAhora}</p>
+          </div>
+
+          {/* ---------- Videos del inicio ---------- */}
+          <div className="gf-web-tarjeta gap-3">
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              <div className="flex-grow-1">
+                <span className="gf-web-titulo d-block">Videos del inicio</span>
+                <span className="gf-web-ayuda">MP4 o WEBM de hasta 40 MB. Se reproducen sin sonido, en orden; sin ninguno se ve la foto de portada.</span>
+              </div>
+              <label className={`gf-web-boton-suave mb-0${progreso !== null ? ' disabled' : ''}`} style={{ cursor: 'pointer' }}>
+                <i className="fas fa-video"></i>{progreso !== null ? `Subiendo… ${progreso}%` : 'Subir video'}
+                <input type="file" className="d-none" id="inputVideo" ref={archivoVideo} accept="video/mp4,video/webm" disabled={progreso !== null} onChange={subirVideo} />
+              </label>
+            </div>
+            <div className={`progress${progreso === null ? ' d-none' : ''}`} id="progresoVideo" style={{ height: 6 }}>
               <div className="progress-bar" style={{ width: `${progreso || 0}%`, background: 'var(--gf-pink)' }}></div>
             </div>
-            <div id="galeriaVideos" className="d-flex flex-wrap gap-3">
-              {falloVideos ? <div className="text-danger">{falloVideos}</div>
-                : videos === null ? <div className="text-secondary">Cargando videos...</div>
-                  : !videos.length ? <div className="text-secondary">Aún no hay videos. En el inicio se muestra la foto de portada.</div>
+            <div id="galeriaVideos" className="d-flex flex-column gap-2">
+              {falloVideos ? <div className="text-danger small">{falloVideos}</div>
+                : videos === null ? <div className="text-secondary small">Cargando videos...</div>
+                  : !videos.length ? <div className="text-secondary small">Aún no hay videos. En el inicio se muestra la foto de portada.</div>
                     : videos.map(v => (
-                      <div className="card shadow-sm" style={{ width: 220 }} key={v.archivo}>
-                        <video src={v.url} muted preload="metadata" playsInline style={{ width: '100%', height: 124, objectFit: 'cover', background: '#000', borderRadius: '6px 6px 0 0' }}
+                      <div className={`gt-video${v.activo ? '' : ' oculto'}`} key={v.archivo}>
+                        <video src={v.url} muted preload="metadata" playsInline
                           onMouseEnter={e => e.currentTarget.play().catch(() => {})}
                           onMouseLeave={e => { e.currentTarget.pause(); e.currentTarget.currentTime = 0; }}></video>
-                        <div className="card-body p-2">
-                          <div className="form-check form-switch mb-1">
-                            <input className="form-check-input" type="checkbox" id={`vid_${escaparHTML(v.archivo)}`} checked={!!v.activo} onChange={() => elegirVideos(v)} />
-                            <label className="form-check-label small fw-bold" htmlFor={`vid_${escaparHTML(v.archivo)}`}>{v.activo ? 'Se muestra en el inicio' : 'Mostrar en el inicio'}</label>
-                          </div>
-                          <div className="d-flex justify-content-between align-items-center">
-                            <small className="text-muted">{v.mb} MB</small>
-                            <AccionesFila menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminarVideo(v.archivo) }]} />
-                          </div>
+                        <div className="flex-grow-1" style={{ minWidth: 0 }}>
+                          <span className="d-block fw-bold small text-truncate">{v.activo ? 'Se muestra en el inicio' : 'No se muestra'}</span>
+                          <small className="text-muted">{v.mb} MB</small>
                         </div>
+                        <Interruptor activo={!!v.activo} alCambiar={() => elegirVideos(v)} etiqueta="Mostrar en el inicio" />
+                        <AccionesFila menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminarVideo(v.archivo) }]} />
                       </div>
                     ))}
             </div>
           </div>
         </div>
+
+        <VistaPrevia>
+          {() => (
+            <>
+              <div className="gt-previa-inicio">
+                {activos.length ? <video src={activos[0].url} muted autoPlay loop playsInline></video> : null}
+                <img src={`/img/logo.png?v=${version}`} alt="GIRL FIT" className="gt-previa-logo" />
+                {aforo.activo ? <span className="gt-previa-aforo"><span></span>{aforoAhora.startsWith('Ahora:') ? aforoAhora.replace('Ahora: ', '').replace(/ \(.*$/, '') : 'Aforo en vivo'}</span> : null}
+              </div>
+              <div className="gt-previa-pie">
+                <b>Contáctanos</b>
+                {enlacesPrevia.length ? enlacesPrevia.map(([ico, t]) => <span key={ico}><i className={ico}></i>{t}</span>) : <span className="opacity-75">Sin datos de contacto</span>}
+              </div>
+            </>
+          )}
+        </VistaPrevia>
       </div>
     </Pagina>
   );

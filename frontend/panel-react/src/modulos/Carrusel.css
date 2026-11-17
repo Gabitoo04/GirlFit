@@ -19,3 +19,9 @@
     .diapo.completa .diapo-img { display: block; position: absolute; inset: 0; background: var(--foto) center / contain no-repeat; }
     .diapo.completa.encuadrable { cursor: default; }
     .diapo.sin-texto::after, .diapo.sin-texto .diapo-texto { display: none; } /* banner: sin título encima */
+/* Vista previa de la sección Página web */
+.diapo.previa { border-radius: 0; }
+.car-puntos { display: flex; justify-content: center; gap: 5px; padding: 10px 0 2px; }
+.car-puntos span { width: 6px; height: 6px; border-radius: 3px; background: #E2D9CF; transition: width .2s; }
+.car-puntos span.activo { width: 18px; background: #FF9EC4; }
+.car-ayuda-encuadre { padding: 8px 12px 12px; font-size: 12px; color: #6B6762; text-align: center; }
