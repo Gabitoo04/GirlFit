@@ -249,6 +249,7 @@ const { requireOpcion } = require('./middlewares/authMiddleware');
 
 // Página web en tiempo real: los cambios que la web muestra se avisan por WebSocket (sockets/web.js)
 app.use(require('./sockets/web').avisarCambiosWeb);
+app.use(require('./middlewares/bitacoraGeneral')); // bitácora: todo cambio queda registrado (quién, qué y dónde)
 
 // Públicas: login, recuperación de contraseña y config de la web (las protegidas se validan dentro)
 app.use('/api/publico', require('./routes/web/publicoRoutes')); // página web: sin login
@@ -273,6 +274,7 @@ app.use('/api/personal/asistencias', requireOpcion('usuarios'), require('./route
 app.use('/api/perfiles', perfilesRoutes);
 const consultasRoutes = require('./routes/panel/consultasRoutes');
 app.use('/api/consultas', requireOpcion('inscripcion'), consultasRoutes);
+app.use('/api/seguridad', require('./routes/panel/seguridadRoutes')); // PIN de anulación del día (solo Administrador)
 app.use('/api/clientes', clienteRoutes);
 app.use('/api/membresias', requireOpcion('membresias', 'pagos'), membresiasRoutes);
 app.use('/api/catalogo', catalogoRoutes);

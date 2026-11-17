@@ -207,7 +207,7 @@ describe('Renovación web', () => {
     const pagos = await admin.get('/api/auditoria/pagos');
     assert.equal(pagos.datos.filas.find(p => p.id === tx.pago_id).registrado_por, 'Página web');
 
-    const a = await admin.post(`/api/pagos/${tx.pago_id}/anular`, { motivo: 'La socia desistió' });
+    const a = await admin.post(`/api/pagos/${tx.pago_id}/anular`, { pin: require('./helpers/pin')(), motivo: 'La socia desistió' });
     assert.equal(a.datos.reembolsado, true);
     assert.equal((await transacciones(k))[0].estado, 'Reembolsado');
     assert.equal((await admin.get(`/api/auditoria/pagos/${tx.pago_id}/verificar`)).datos.coincide, true);
@@ -269,7 +269,7 @@ describe('Tienda web', () => {
     const k = clave();
     const r = await web.post('/api/publico/pedido', { ...d, verificacion: await verificar(d.correo), carrito: [{ id: producto.id, cantidad: 1 }], token: await token(), clave: k });
     const [tx] = await transacciones(k);
-    const a = await admin.post(`/api/pagos/${tx.pago_id}/anular`, { motivo: 'Pedido no recogido' });
+    const a = await admin.post(`/api/pagos/${tx.pago_id}/anular`, { pin: require('./helpers/pin')(), motivo: 'Pedido no recogido' });
     assert.equal(a.datos.reembolsado, true);
     const [[final]] = await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [producto.id]);
     assert.equal(final.stock, antes.stock);

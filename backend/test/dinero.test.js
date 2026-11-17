@@ -81,7 +81,7 @@ describe('Renovación', () => {
   it('anular el pago de una renovación cancela la membresía', async () => {
     const c = await ctx.crearClienta();
     const r = await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: planMensual.id, metodo_pago: 'Yape', operacion: op() });
-    const a = await admin.post(`/api/pagos/${r.datos.pago_id}/anular`, { motivo: 'Cobro duplicado' });
+    const a = await admin.post(`/api/pagos/${r.datos.pago_id}/anular`, { pin: require('./helpers/pin')(), motivo: 'Cobro duplicado' });
     assert.equal(a.status, 200);
     const [[m]] = await ctx.pool.query('SELECT estado FROM clientes_membresias WHERE id = ?', [r.datos.membresia_id]);
     assert.equal(m.estado, 'Cancelada');
@@ -100,7 +100,7 @@ describe('Ventas de tienda', () => {
 
     const [[pago]] = await ctx.pool.query('SELECT id, comprobante FROM pagos WHERE cliente_id = ? ORDER BY id DESC LIMIT 1', [c.id]);
     assert.match(pago.comprobante, /^NV-/);
-    await admin.post(`/api/pagos/${pago.id}/anular`, { motivo: 'Devolución del producto' });
+    await admin.post(`/api/pagos/${pago.id}/anular`, { pin: require('./helpers/pin')(), motivo: 'Devolución del producto' });
     const [[final]] = await ctx.pool.query('SELECT stock FROM productos WHERE id = ?', [p.id]);
     assert.equal(final.stock, p.stock);
   });
@@ -132,7 +132,7 @@ describe('Pagos', () => {
     assert.equal(p.status, 201);
     assert.equal((await admin.put(`/api/pagos/${p.datos.id}`, { monto: 1 })).status, 400);
     assert.equal((await admin.del(`/api/pagos/${p.datos.id}`)).status, 405);
-    assert.equal((await admin.post(`/api/pagos/${p.datos.id}/anular`, { motivo: 'no' })).status, 400, 'exige motivo');
+    assert.equal((await admin.post(`/api/pagos/${p.datos.id}/anular`, { pin: require('./helpers/pin')(), motivo: 'no' })).status, 400, 'exige motivo');
   });
 
   it('queda registrado en la bitácora con módulo y detalle', async () => {

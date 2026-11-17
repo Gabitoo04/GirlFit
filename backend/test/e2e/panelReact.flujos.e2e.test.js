@@ -520,7 +520,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     } finally { await page.cerrar(); }
   });
 
-  it('Pagos: registrar un pago y anularlo con motivo', async () => {
+  it('Pagos: registrar un pago y anularlo con motivo y el PIN del día', async () => {
     const page = await nav.pagina(e);
     const clienta = await e.ctx.crearClienta();
     const concepto = `Pago flujo ${sufijo()}`;
@@ -542,11 +542,17 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       assert.match(fila, /S\/ 45\.67/);
       assert.match(fila, new RegExp(`Clienta Prueba ${clienta.dni}`));
       await menuFila(page, '#tabla-pagos tr', concepto, 'Anular');
-      await page.waitForSelector('.swal2-input');
-      await page.type('.swal2-input', 'ab');
+      await page.waitForSelector('#anular-motivo');
+      await page.type('#anular-motivo', 'ab');
       await page.click('.swal2-confirm');
       await page.waitForSelector('.swal2-validation-message', { visible: true }); // motivo muy corto
-      await escribir(page, '.swal2-input', 'Cobro duplicado');
+      await escribir(page, '#anular-motivo', 'Cobro duplicado');
+      // Sin el PIN de autorización del día no se anula; con uno equivocado tampoco (la ventana sigue abierta)
+      const pin = require('../helpers/pin')();
+      await escribir(page, '#anular-pin', pin === '000000' ? '111111' : '000000');
+      await page.click('.swal2-confirm');
+      await page.waitForFunction(() => /PIN incorrecto/.test((document.querySelector('.swal2-validation-message') || {}).textContent || ''), { timeout: 10000 });
+      await escribir(page, '#anular-pin', pin);
       await page.click('.swal2-confirm');
       await hayTexto(page, '#tabla-pagos tr', 'Anulado');
       await hayTexto(page, '#tabla-pagos tr', 'Cobro duplicado');

@@ -11,3 +11,5 @@
 .cfg-tarjeta { background: #fff; border: 1px solid #EEE7DF; border-radius: 22px; }
 .cfg-tarjeta h5 { font-size: 18px; font-weight: 900 !important; }
 @media (max-width: 767px) { .cfg-nav { position: static; max-width: none; flex-direction: row; flex-wrap: wrap; } }
+.cfg-pin { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 18px; border-radius: 16px; background: #FDF0F5; }
+.cfg-pin-numero { font-size: 34px; font-weight: 900; letter-spacing: .3em; color: #AD5577; font-variant-numeric: tabular-nums; min-width: 230px; }

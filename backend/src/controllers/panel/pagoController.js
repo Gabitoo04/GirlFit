@@ -49,6 +49,8 @@ class PagoController {
   // POST /api/pagos/:id/anular { motivo }
   async anular(req, res, next) {
     try {
+      // Anular una nota de venta exige el PIN de autorización del día (todos los perfiles)
+      await require('../../services/pinAnulacionService').verificar(req.body && req.body.pin, req.session.userId, req);
       const r = await PagoService.anular(req.params.id, req.body && req.body.motivo, req.session.userId);
       const extras = [];
       if (r.membresiaCancelada) extras.push(`membresía "${r.membresiaCancelada.tipo}" cancelada`);

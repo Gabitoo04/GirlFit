@@ -89,6 +89,11 @@ export default function Configuracion({ sesion, ir }) {
     setEnviando(false);
   }
 
+  // ---------- PIN de anulación (solo el Administrador lo ve) ----------
+  const [pinHoy, setPinHoy] = useState(null); // null = sin acceso o cargando
+  const [verPin, setVerPin] = useState(false);
+  useEffect(() => { api('/api/seguridad/pin-anulacion').then(setPinHoy).catch(() => setPinHoy(null)); }, []);
+
   // ---------- Equipos autorizados ----------
   const [equipos, setEquipos] = useState(null); // { equipos, este } (null = cargando)
   const [fallaEq, setFallaEq] = useState('');
@@ -158,7 +163,7 @@ export default function Configuracion({ sesion, ir }) {
   }
 
   // Secciones (prototipo): la facturación electrónica solo si está activada; los equipos solo para el Administrador
-  const SECCIONES = [['empresa', 'fa-building', 'Datos del gimnasio'], ...(sinEquipos ? [] : [['equipos', 'fa-laptop-house', 'Equipos autorizados']]),
+  const SECCIONES = [['empresa', 'fa-building', 'Datos del gimnasio'], ...(sinEquipos ? [] : [['equipos', 'fa-laptop-house', 'Equipos autorizados']]), ...(pinHoy ? [['pin', 'fa-lock', 'PIN de anulación']] : []),
     ...(fact && fact.activo ? [['facturacion', 'fa-file-invoice', 'Comprobantes electrónicos']] : []), ['apariencia', 'fa-paint-roller', 'Apariencia']];
   return (
     <Pagina titulo="Configuración" icono="fa-cog" sesion={sesion} ir={ir}>
@@ -285,6 +290,23 @@ export default function Configuracion({ sesion, ir }) {
             </div>
           </div>
         </div>
+
+        {/* PIN de anulación del día (solo Administrador) */}
+        {pinHoy ? (
+          <div className="col-12 mb-4" hidden={seccion !== 'pin'}>
+            <div className="cfg-tarjeta">
+              <div className="card-body p-4">
+                <h5 className="fw-bold mb-1"><i className="fas fa-lock" style={{ color: 'var(--gf-pink)' }}></i> PIN de anulación</h5>
+                <p className="text-muted small mb-3">Para anular una nota de venta, cualquier persona del personal (también tú) tiene que escribir este PIN. Cambia solo cada día a medianoche: díctalo solo cuando estés de acuerdo con la anulación. Si alguien lo escribe mal 5 veces, queda 15 minutos sin poder anular y te llega un aviso en la campana.</p>
+                <div className="cfg-pin">
+                  <span className="cfg-pin-numero" id="pin-anulacion">{verPin ? pinHoy.pin : '••••••'}</span>
+                  <button type="button" className="btn btn-outline-secondary fw-bold" onClick={() => setVerPin(v => !v)}><i className={`fas ${verPin ? 'fa-eye-slash' : 'fa-eye'} me-2`}></i>{verPin ? 'Ocultar' : 'Ver PIN'}</button>
+                </div>
+                <small className="text-muted d-block mt-2">Sirve {pinHoy.valido_hasta}. Mañana habrá uno nuevo. Cada anulación queda en Auditoría con quién la hizo y el motivo.</small>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         {/* Tarjeta de Apariencia */}
         <div className="col-12 mb-4" hidden={seccion !== 'apariencia'}>

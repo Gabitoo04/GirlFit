@@ -152,6 +152,10 @@ export default function Dashboard({ sesion, ir }) {
   }, []);
 
   useEffect(() => { cargar(); cargarBitacora(); }, [cargar, cargarBitacora]);
+  // PIN de anulación del día: solo lo recibe el perfil Administrador (a los demás el servidor responde 403)
+  const [pinHoy, setPinHoy] = useState(null);
+  const [verPin, setVerPin] = useState(false);
+  useEffect(() => { if (sesion.perfil === 'Admin') api('/api/seguridad/pin-anulacion').then(setPinHoy).catch(() => {}); }, [sesion.perfil]);
   useTiempoReal(['cuentas', 'productos', 'delivery'], () => { cargar(); cargarBitacora(); });
 
   // Tarjeta de indicador: lleva a su módulo (si el perfil no lo tiene, no se ve como botón)
@@ -171,7 +175,12 @@ export default function Dashboard({ sesion, ir }) {
   };
 
   const botones = (
-    <div className="d-flex flex-wrap gap-2">
+    <div className="d-flex flex-wrap align-items-center gap-2">
+      {pinHoy ? (
+        <button type="button" className="dash-pin" onClick={() => setVerPin(v => !v)} title="PIN para anular notas de venta: cambia cada día. Tócalo para verlo u ocultarlo.">
+          <i className="fas fa-lock"></i><span>PIN de hoy</span><b id="dash-pin">{verPin ? pinHoy.pin : '••••••'}</b><i className={`fas ${verPin ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+        </button>
+      ) : null}
       {puede('pagos') && <button type="button" className="btn btn-outline-dark fw-bold" onClick={() => ir('/pagos?nuevo=1')}><i className="fas fa-cash-register me-2"></i>Registrar pago</button>}
       {puede('productos') && <button type="button" className="btn btn-outline-dark fw-bold" onClick={() => ir('/productos?vender=1')}><i className="fas fa-bolt me-2"></i>Venta rápida</button>}
       {puede('inscripcion') && <button type="button" className="btn btn-gym fw-bold" onClick={() => ir('/inscripcion')}><i className="fas fa-user-plus me-2"></i>Inscribir clienta</button>}

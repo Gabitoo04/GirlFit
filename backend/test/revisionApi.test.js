@@ -74,7 +74,7 @@ describe('Peticiones al mismo tiempo', () => {
     ]);
     assert.deepEqual([a.status, b.status].sort(), [201, 400], JSON.stringify([a.datos, b.datos]));
     const ok = a.status === 201 ? a : b;
-    await admin.post(`/api/caja/egresos/${ok.datos.id}/anular`, { motivo: 'Limpieza de la prueba' });
+    await admin.post(`/api/caja/egresos/${ok.datos.id}/anular`, { pin: require('./helpers/pin')(), motivo: 'Limpieza de la prueba' });
   });
 
   it('dos registros de asistencia a la vez dejan un solo ingreso', async () => {

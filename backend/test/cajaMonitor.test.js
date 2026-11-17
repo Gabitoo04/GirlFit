@@ -37,11 +37,11 @@ describe('Caja: salidas de efectivo', () => {
     assert.equal(demasiado.status, 400, 'no se saca más de lo que hay');
 
     assert.equal((await admin.post(`/api/caja/egresos/${r.datos.id}/anular`, {})).status, 400, 'sin motivo');
-    assert.equal((await admin.post(`/api/caja/egresos/${r.datos.id}/anular`, { motivo: 'Me equivoqué de monto' })).status, 200);
+    assert.equal((await admin.post(`/api/caja/egresos/${r.datos.id}/anular`, { pin: require('./helpers/pin')(), motivo: 'Me equivoqué de monto' })).status, 200);
     assert.equal((await caja()).esperadoEfectivo, antes.esperadoEfectivo, 'al anular vuelve el efectivo');
     const [[fila]] = await ctx.pool.query('SELECT estado, anulado_motivo FROM egresos_caja WHERE id = ?', [r.datos.id]);
     assert.deepEqual([fila.estado, fila.anulado_motivo], ['Anulado', 'Me equivoqué de monto']);
-    assert.equal((await admin.post(`/api/caja/egresos/${r.datos.id}/anular`, { motivo: 'Otra vez' })).status, 400, 'ya anulada');
+    assert.equal((await admin.post(`/api/caja/egresos/${r.datos.id}/anular`, { pin: require('./helpers/pin')(), motivo: 'Otra vez' })).status, 400, 'ya anulada');
   });
 
   it('el efectivo esperado solo cuenta el efectivo cobrado en recepción (no POS, Yape ni web)', async () => {

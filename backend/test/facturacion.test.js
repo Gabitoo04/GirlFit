@@ -37,7 +37,7 @@ async function pagoCobrado(monto = 100) {
   return r.insertId;
 }
 const comprobantes = async (pagoId) => (await ctx.pool.query('SELECT * FROM comprobantes_electronicos WHERE pago_id = ? ORDER BY id', [pagoId]))[0];
-const anular = (id) => admin.post(`/api/pagos/${id}/anular`, { motivo: 'Cobro duplicado por error' });
+const anular = (id) => admin.post(`/api/pagos/${id}/anular`, { pin: require('./helpers/pin')(), motivo: 'Cobro duplicado por error' });
 
 describe('Facturación: modo seguro', () => {
   it('desactivada por defecto: no emite nada', async () => {

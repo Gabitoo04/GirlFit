@@ -73,7 +73,7 @@ describe('Cambio de membresía', () => {
     const antes = (await filas(c.id))[0];
     const r = await admin.post(`/api/membresias/${membresiaId}/cambiar`, { plan_id: largo.id, metodo_pago: 'Efectivo' });
     assert.equal(r.status, 201, JSON.stringify(r.datos));
-    const a = await admin.post(`/api/pagos/${r.datos.pago_id}/anular`, { motivo: 'Se equivocó de membresía' });
+    const a = await admin.post(`/api/pagos/${r.datos.pago_id}/anular`, { pin: require('./helpers/pin')(), motivo: 'Se equivocó de membresía' });
     assert.equal(a.status, 200, JSON.stringify(a.datos));
     assert.equal(a.datos.cambioDeshecho.vuelveA, corto.nombre);
     assert.equal(a.datos.membresiaCancelada, null, 'no se cancela');
