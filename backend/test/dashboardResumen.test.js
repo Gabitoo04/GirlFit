@@ -48,9 +48,13 @@ describe('Dashboard: resumen del día', () => {
     assert.equal(d.porHora.horas[0], 6);
     assert.equal(d.porHora.horas.at(-1), 22);
     assert.equal(d.porHora.hoy.length, 17);
-    const i = Math.min(Math.max(hora, 6), 22) - 6;
-    if (hora <= 22) assert.equal(d.porHora.hoy[i], d.ingresos.hoy, 'el acumulado de la hora actual = ingresos de hoy');
-    if (hora < 22) assert.equal(d.porHora.hoy[i + 1], null, 'las horas que faltan no tienen valor');
+    // El gráfico va de 6 a 22 h: de madrugada (antes de las 6) hoy todavía no tiene puntos
+    if (hora < 6) assert.ok(d.porHora.hoy.every(v => v === null), 'antes de las 6 no hay puntos de hoy');
+    else {
+      const i = Math.min(hora, 22) - 6;
+      assert.equal(d.porHora.hoy[i], d.ingresos.hoy, 'el acumulado de la hora actual = ingresos de hoy');
+      if (hora < 22) assert.equal(d.porHora.hoy[i + 1], null, 'las horas que faltan no tienen valor');
+    }
     assert.ok(d.porHora.ayer.every(v => typeof v === 'number'));
   });
 
