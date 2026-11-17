@@ -5,19 +5,20 @@
 //   - Plantillas: datos/plantillas.js (solo datos); se carga una sola vez, al abrirlas
 //   - Mapa del cuerpo: se reescribió aquí en React (MapaCuerpo) con los mismos dibujos y colores que
 //     /js/mapaCuerpo.js, así no hay texto SVG armado a mano ni innerHTML.
+//   - Diseño del prototipo: la lista de rutinas a la izquierda y la rutina abierta a la derecha (nombre, estado, días,
+//     grupos musculares, ejercicios de cada día elegidos de la guía y las clientas que la tienen).
+//   - Los ejercicios por día se guardan como JSON, igual que las plantillas: [{ diaSemana, musculos: [{ nombre, ejercicios }] }].
+//     Una rutina antigua escrita a mano conserva su texto hasta que se le agreguen ejercicios de la guía.
 //   - Tiempo real: 'cuentas' (el servidor lo emite al cambiar rutinas y sus asignaciones).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
-import Offcanvas from 'react-bootstrap/Offcanvas';
 import Pagina from '../componentes/Pagina.jsx';
-import { AccionesFila, BotonesGuardar, Buscador, Estado, EstadoVacio, NombrePersona, TarjetasCargando } from '../componentes/Ui.jsx';
-import { Campo, Selector } from '../componentes/Campos.jsx';
+import { AccionesFila, Buscador, Estado, EstadoVacio, NombrePersona } from '../componentes/Ui.jsx';
 import { api, fecha } from '../nucleo/api';
 import { Swal, toast } from '../nucleo/avisos';
 import { hoyTexto } from '../nucleo/util';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import './Rutinas.css';
-import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 import { rangoFecha } from '../nucleo/fechas';
 
 // "2026-11-01" + 30 -> "2026-12-01" (fecha local, sin corrimientos por zona horaria)
@@ -36,9 +37,14 @@ function EstadoVence({ vence }) {
 }
 
 const DIAS_SEMANA = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 7: 'Domingo' };
-const DIAS = [['dLun', 'Lunes'], ['dMar', 'Martes'], ['dMie', 'Miércoles'], ['dJue', 'Jueves'], ['dVie', 'Viernes'], ['dSab', 'Sábado'], ['dDom', 'Domingo']];
 const MUSCULOS = [['mPec', 'Pecho'], ['mEsp', 'Espalda'], ['mPie', 'Pierna'], ['mGlu', 'Glúteo'], ['mBic', 'Bíceps'], ['mTri', 'Tríceps'], ['mHom', 'Hombro'], ['mAbd', 'Abdomen']];
-const VACIA = { id: null, nombre: '', dias: [], musculos: [], ejercicios: '', estado: 'Activa' };
+// Rutina en edición: dias = números 1..7; plan = { 1: [{ nombre, musculo }] }; texto = ejercicios escritos a mano (formato antiguo)
+const VACIA = { id: null, nombre: '', estado: 'Activa', dias: [], musculos: [], plan: {}, texto: '' };
+// Grupo muscular (los de la rutina) -> músculos del catálogo de ejercicios
+const GRUPO_A_MUSCULOS = {
+  Pecho: ['Pecho'], Espalda: ['Espalda', 'Dorsales', 'Lumbares', 'Trapecios'], Pierna: ['Cuádriceps', 'Femorales', 'Gemelos', 'Aductores', 'Abductores'],
+  Glúteo: ['Glúteos'], Bíceps: ['Bíceps', 'Antebrazos'], Tríceps: ['Tríceps'], Hombro: ['Hombros'], Abdomen: ['Abdominales']
+};
 
 // ---------- Mapa del cuerpo (mismo dibujo que /js/mapaCuerpo.js) ----------
 const COLOR = { base: '#ece3e7', borde: '#d9c9d1', principal: '#d6578f', secundario: '#f4b6d0', piel: '#f6eff2' };
@@ -139,6 +145,35 @@ function leerArmador(texto) {
   try { return JSON.parse(texto); } catch { return null; }
 }
 
+const NUM_DIA = Object.fromEntries(Object.entries(DIAS_SEMANA).map(([n, d]) => [d.substring(0, 3).toLowerCase(), Number(n)]));
+// "Lunes, Mié, viernes" -> [1, 3, 5]
+const leerDias = (t) => [...new Set(String(t || '').split(',').map(x => x.trim()).filter(Boolean)
+  .map(x => NUM_DIA[x.substring(0, 3).toLowerCase()]).filter(Boolean))].sort((a, b) => a - b);
+
+// De una rutina guardada al borrador del editor
+function aBorrador(r) {
+  const plan = {};
+  const json = leerArmador(r.ejercicios || '');
+  if (json) json.forEach(d => { plan[d.diaSemana] = (d.musculos || []).flatMap(m => (m.ejercicios || []).map(nombre => ({ nombre, musculo: m.nombre }))); });
+  const dias = leerDias(r.dias_semana);
+  Object.keys(plan).forEach(n => { if (!dias.includes(Number(n))) dias.push(Number(n)); });
+  return { id: r.id, nombre: r.nombre || '', estado: r.estado === 'Activa' ? 'Activa' : 'Inactiva', dias: dias.sort((a, b) => a - b),
+    musculos: String(r.grupos_musculares || '').split(',').map(x => x.trim()).filter(Boolean), plan, texto: json ? '' : (r.ejercicios || '') };
+}
+// Del borrador a lo que guarda el servidor (los ejercicios de cada día agrupados por músculo, como las plantillas)
+function aGuardar(b) {
+  const conEjercicios = b.dias.filter(n => (b.plan[n] || []).length);
+  const ejercicios = conEjercicios.length
+    ? JSON.stringify(conEjercicios.map(n => {
+      const porMusculo = new Map();
+      b.plan[n].forEach(e => { const m = e.musculo || 'General'; porMusculo.set(m, [...(porMusculo.get(m) || []), e.nombre]); });
+      return { diaSemana: n, musculos: [...porMusculo].map(([nombre, lista]) => ({ nombre, ejercicios: lista })) };
+    }))
+    : b.texto;
+  return { nombre: b.nombre.trim(), estado: b.estado, ejercicios, dias_semana: b.dias.map(n => DIAS_SEMANA[n]).join(', '),
+    grupos_musculares: MUSCULOS.map(m => m[1]).filter(m => b.musculos.includes(m)).join(', ') };
+}
+
 // ---------- Piezas pequeñas ----------
 function Miniatura({ nombre, fotos, lado = 44 }) {
   const f = fotos[nombre];
@@ -171,37 +206,24 @@ function FilaEjercicio({ nombre, musculo, fotos, verGuia }) {
   );
 }
 
-// Casillas para elegir varios (días de la semana, grupos musculares)
-function GrupoCasillas({ icono, titulo, opciones, elegidos, alAlternar }) {
-  return (
-    <>
-      <label className="form-label fw-bold"><i className={`${icono} me-1`}></i> {titulo}</label>
-      <div className="d-flex flex-wrap gap-2">
-        {opciones.map(([id, nombre]) => (
-          <span className="rt-chip" key={id}>
-            <input type="checkbox" className="btn-check" id={id} checked={elegidos.includes(nombre)} onChange={() => alAlternar(nombre)} />
-            <label htmlFor={id}>{nombre}</label>
-          </span>
-        ))}
-      </div>
-    </>
-  );
-}
-
 export default function Rutinas({ sesion, ir }) {
   const [rutinas, setRutinas] = useState(null); // null = cargando
   const [falla, setFalla] = useState('');
   const [q, setQ] = useState('');
   const [fotos, setFotos] = useState({}); // { 'Sentadilla con barra': { foto, musculo } }
-  const [editando, setEditando] = useState(null); // formulario de rutina (null = cerrado)
+  const [catalogo, setCatalogo] = useState([]); // ejercicios de la guía: { nombre, musculo, equipo, foto }
+  const [sel, setSel] = useState(null); // rutina abierta en el editor (borrador)
+  const [original, setOriginal] = useState(''); // para saber si hay cambios sin guardar
+  const [diaActivo, setDiaActivo] = useState(null);
+  const [buscarEj, setBuscarEj] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [plantillas, setPlantillas] = useState(null); // null = cerrado, [] = abierto
   const [abiertas, setAbiertas] = useState({}); // plantillas con la lista de ejercicios desplegada
   const [guia, setGuia] = useState(null);
   const [asignar, setAsignar] = useState(null);
-  const [verClientas, setVerClientas] = useState(null); // { rutina, datos, error }
-  const verClientasRef = useRef(null);
-  useEffect(() => { verClientasRef.current = verClientas; }, [verClientas]);
+  const [clientas, setClientas] = useState(null); // asignaciones de la rutina abierta (null = cargando)
+  const selRef = useRef(null);
+  useEffect(() => { selRef.current = sel; }, [sel]);
   const espera = useRef(null);
 
   const cargar = useCallback(async () => {
@@ -209,25 +231,42 @@ export default function Rutinas({ sesion, ir }) {
       const datos = await api('/api/rutinas');
       setRutinas(datos.filter(r => r.estado !== 'Eliminada'));
       setFalla('');
-    } catch (e) { setFalla(e.message); }
+      return datos;
+    } catch (e) { setFalla(e.message); return null; }
   }, []);
-
   const cargarClientas = useCallback(async (rutinaId) => {
+    if (!rutinaId) { setClientas([]); return; }
     try {
       const datos = await api(`/api/rutinas/asignaciones?rutina_id=${rutinaId}`);
-      setVerClientas(v => (v && v.rutina.id === rutinaId ? { ...v, datos, error: false } : v));
-    } catch { setVerClientas(v => (v && v.rutina.id === rutinaId ? { ...v, error: true } : v)); }
+      if (selRef.current && selRef.current.id === rutinaId) setClientas(datos);
+    } catch { if (selRef.current && selRef.current.id === rutinaId) setClientas('error'); }
   }, []);
 
   useEffect(() => { cargar(); }, [cargar]);
   useEffect(() => {
     api('/api/publico/ejercicios/fotos').then(d => setFotos(d || {})).catch(() => {});
+    api('/api/publico/ejercicios/catalogo').then(d => setCatalogo(Array.isArray(d) ? d : [])).catch(() => {});
     return () => clearTimeout(espera.current);
   }, []);
   useTiempoReal(['cuentas'], () => {
     cargar();
-    if (verClientasRef.current) cargarClientas(verClientasRef.current.rutina.id);
+    if (selRef.current && selRef.current.id) cargarClientas(selRef.current.id);
   });
+
+  const hayCambios = !!sel && JSON.stringify(sel) !== original;
+  async function puedeSalir() {
+    if (!hayCambios) return true;
+    const r = await Swal.fire({ icon: 'question', title: 'Hay cambios sin guardar', text: 'Si sigues, se pierden los cambios de esta rutina.', showCancelButton: true, confirmButtonText: 'Descartar cambios', cancelButtonText: 'Seguir editando' });
+    return r.isConfirmed;
+  }
+  function abrir(b) {
+    setSel(b); setOriginal(JSON.stringify(b)); setDiaActivo(b.dias[0] || null); setBuscarEj('');
+    selRef.current = b;
+    setClientas(b.id ? null : []);
+    if (b.id) cargarClientas(b.id);
+  }
+  async function elegir(r) { if ((sel && sel.id === r.id) || !(await puedeSalir())) return; abrir(aBorrador(r)); }
+  async function nueva() { if (!(await puedeSalir())) return; abrir({ ...VACIA, plan: {} }); }
 
   // ----- Guía del ejercicio -----
   async function verGuia(nombre) {
@@ -241,65 +280,73 @@ export default function Rutinas({ sesion, ir }) {
   async function abrirPlantillas() {
     try { setPlantillas(await cargarPlantillas()); setAbiertas({}); } catch (e) { toast(e.message, 'error'); }
   }
-
   async function usarPlantilla(p) {
     const dias = p.dias.map(d => DIAS_SEMANA[d.diaSemana]);
     const musculos = new Set();
     p.dias.forEach(d => d.musculos.forEach(m => musculos.add(m.nombre)));
     try {
-      await api('/api/rutinas', { metodo: 'POST', cuerpo: { nombre: p.nombre, dias_semana: dias.join(', '), grupos_musculares: [...musculos].join(', '), ejercicios: JSON.stringify(p.dias), estado: 'Activa' } });
+      const creada = await api('/api/rutinas', { metodo: 'POST', cuerpo: { nombre: p.nombre, dias_semana: dias.join(', '), grupos_musculares: [...musculos].join(', '), ejercicios: JSON.stringify(p.dias), estado: 'Activa' } });
       setPlantillas(null);
-      cargar();
-      toast('Plantilla guardada como Nueva Rutina');
+      const lista = await cargar();
+      const id = creada && (creada.id || (creada.data && creada.data.id));
+      const r = lista && lista.find(x => x.id === id);
+      if (r) abrir(aBorrador(r));
+      toast('Plantilla guardada como Nueva Rutina: ajústala a tu gusto');
     } catch (e) { toast(e.message || 'Error al guardar', 'error'); }
   }
 
-  // ----- Crear / editar / eliminar -----
-  function nueva() { setEditando({ ...VACIA }); }
-
-  function editar(r) {
-    let texto = r.ejercicios || '';
-    const plan = leerArmador(texto);
-    if (plan) {
-      const lineas = [];
-      plan.forEach(dia => {
-        lineas.push(`--- ${DIAS_SEMANA[dia.diaSemana] || 'Día'} ---`);
-        dia.musculos.forEach(m => lineas.push(`${m.nombre}: ${m.ejercicios.join(', ')}`));
-        lineas.push('');
-      });
-      texto = lineas.join('\n').trim();
-    }
-    const lista = (t) => (t ? t.split(',').map(s => s.trim()) : []);
-    setEditando({ id: r.id, nombre: r.nombre, dias: lista(r.dias_semana), musculos: lista(r.grupos_musculares), ejercicios: texto, estado: r.estado });
+  // ----- Editar el borrador -----
+  const poner = (campo, valor) => setSel(b => ({ ...b, [campo]: valor }));
+  function alternarDia(n) {
+    const dias = sel.dias.includes(n) ? sel.dias.filter(x => x !== n) : [...sel.dias, n].sort((a, c) => a - c);
+    setSel(b => ({ ...b, dias }));
+    if (!sel.dias.includes(n)) setDiaActivo(n);
+    else if (diaActivo === n) setDiaActivo(dias[0] || null);
   }
-
-  const poner = (campo) => (valor) => setEditando(e => ({ ...e, [campo]: valor }));
-  const alternar = (campo, valor) => setEditando(e => ({ ...e, [campo]: e[campo].includes(valor) ? e[campo].filter(x => x !== valor) : [...e[campo], valor] }));
+  const alternarGrupo = (g) => setSel(b => ({ ...b, musculos: b.musculos.includes(g) ? b.musculos.filter(x => x !== g) : [...b.musculos, g] }));
+  function agregarEjercicio(e) {
+    if (!diaActivo) return;
+    setSel(b => {
+      const lista = b.plan[diaActivo] || [];
+      if (lista.some(x => x.nombre === e.nombre)) return b;
+      return { ...b, plan: { ...b.plan, [diaActivo]: [...lista, { nombre: e.nombre, musculo: e.musculo }] } };
+    });
+  }
+  const quitarEjercicio = (i) => setSel(b => ({ ...b, plan: { ...b.plan, [diaActivo]: (b.plan[diaActivo] || []).filter((_, j) => j !== i) } }));
+  function moverEjercicio(i, paso) {
+    setSel(b => {
+      const lista = [...(b.plan[diaActivo] || [])];
+      const j = i + paso;
+      if (j < 0 || j >= lista.length) return b;
+      [lista[i], lista[j]] = [lista[j], lista[i]];
+      return { ...b, plan: { ...b.plan, [diaActivo]: lista } };
+    });
+  }
 
   async function guardar(ev) {
     ev.preventDefault();
-    const { id, nombre, dias, musculos, ejercicios, estado } = editando;
+    if (sel.nombre.trim().length < 3) return Swal.fire('Falta el nombre', 'Escribe el nombre de la rutina (mínimo 3 letras).', 'info');
     setGuardando(true);
     try {
-      await api(id ? `/api/rutinas/${id}` : '/api/rutinas', {
-        metodo: id ? 'PUT' : 'POST',
-        cuerpo: { nombre, dias_semana: DIAS.map(d => d[1]).filter(d => dias.includes(d)).join(', '), grupos_musculares: MUSCULOS.map(m => m[1]).filter(m => musculos.includes(m)).join(', '), ejercicios, estado }
-      });
-      setEditando(null);
-      cargar();
-      toast(id ? 'Rutina actualizada' : 'Rutina creada');
-    } catch (e) { toast(e.estado ? 'Error al guardar' : 'Error de red', 'error'); }
+      const r = await api(sel.id ? `/api/rutinas/${sel.id}` : '/api/rutinas', { metodo: sel.id ? 'PUT' : 'POST', cuerpo: aGuardar(sel) });
+      const lista = await cargar();
+      const id = sel.id || (r && (r.id || (r.data && r.data.id)));
+      const guardada = lista && lista.find(x => x.id === id);
+      if (guardada) abrir(aBorrador(guardada)); else setOriginal(JSON.stringify(sel));
+      toast(sel.id ? 'Rutina actualizada' : 'Rutina creada');
+    } catch (e) { toast(e.estado ? (e.message || 'Error al guardar') : 'Error de red', 'error'); }
     setGuardando(false);
   }
 
   async function eliminar(id) {
     const r = await Swal.fire({
-      title: '¿Eliminar esta rutina?', text: 'Dejará de verse en la lista.', icon: 'warning', showCancelButton: true,
+      title: '¿Eliminar esta rutina?', text: 'Dejará de verse en la lista. Las clientas que la tienen la conservan en su historial.', icon: 'warning', showCancelButton: true,
       confirmButtonColor: '#d33', cancelButtonColor: '#6c757d', confirmButtonText: 'Sí, eliminar', cancelButtonText: 'Cancelar'
     });
     if (!r.isConfirmed) return;
     try {
       await api(`/api/rutinas/${id}`, { metodo: 'DELETE' });
+      if (sel && sel.id === id) setSel(null);
       cargar();
       toast('Rutina eliminada');
     } catch (e) { toast('Error al eliminar', 'error'); }
@@ -310,7 +357,6 @@ export default function Rutinas({ sesion, ir }) {
     setAsignar({ rutina: r, buscar: '', resultados: null, elegida: null, desde: hoyTexto(), dias: '30', obs: '', guardando: false });
   }
   const ponerAsig = (campo) => (valor) => setAsignar(a => ({ ...a, [campo]: valor }));
-
   function escribirClienta(texto) {
     setAsignar(a => ({ ...a, buscar: texto, elegida: null }));
     clearTimeout(espera.current);
@@ -323,11 +369,7 @@ export default function Rutinas({ sesion, ir }) {
       } catch { setAsignar(a => (a && a.buscar === texto ? { ...a, resultados: 'error' } : a)); }
     }, 250);
   }
-
-  function elegirClienta(c) {
-    setAsignar(a => ({ ...a, elegida: c, resultados: null, buscar: c.nombre }));
-  }
-
+  function elegirClienta(c) { setAsignar(a => ({ ...a, elegida: c, resultados: null, buscar: c.nombre })); }
   async function guardarAsignacion(ev) {
     ev.preventDefault();
     if (!asignar.elegida) return Swal.fire('Elige una clienta', 'Busca por nombre o DNI y selecciónala de la lista.', 'info');
@@ -337,121 +379,212 @@ export default function Rutinas({ sesion, ir }) {
       setAsignar(null);
       toast(`Rutina asignada a ${d.cliente}`);
       cargar();
+      if (selRef.current && selRef.current.id) cargarClientas(selRef.current.id);
     } catch (e) {
       Swal.fire('No se pudo asignar', e.message || 'Intenta de nuevo', 'warning');
       setAsignar(a => (a ? { ...a, guardando: false } : a));
     }
   }
-
-  // ----- Clientas que tienen la rutina -----
-  function abrirClientas(r) {
-    setVerClientas({ rutina: r, datos: null, error: false });
-    cargarClientas(r.id);
-  }
-
   async function terminarAsignacion(a) {
     const r = await Swal.fire({ icon: 'question', title: 'Terminar rutina', text: 'La clienta quedará sin esta rutina (se guarda en su historial).', showCancelButton: true, confirmButtonText: 'Terminar', cancelButtonText: 'Cancelar' });
     if (!r.isConfirmed) return;
     try {
       await api(`/api/rutinas/asignaciones/${a.id}/finalizar`, { metodo: 'PUT' });
       toast('Rutina terminada');
-      cargarClientas(verClientas.rutina.id);
+      if (selRef.current && selRef.current.id) cargarClientas(selRef.current.id);
       cargar();
     } catch (e) { Swal.fire('No se pudo', e.message || 'Intenta de nuevo', 'warning'); }
   }
 
-  // ----- Tarjetas -----
-  function datosTarjeta(r) {
-    const dias = r.dias_semana ? r.dias_semana.split(',').map(d => d.trim().substring(0, 3)) : [];
-    const musculos = r.grupos_musculares ? r.grupos_musculares.split(',').map(m => m.trim()) : [];
-    let texto = r.ejercicios || 'Sin ejercicios descritos.';
-    let nombres = [];
-    const plan = leerArmador(texto);
-    if (plan) {
-      try {
-        plan.forEach(dia => dia.musculos.forEach(m => nombres.push(...m.ejercicios)));
-        texto = [...new Set(nombres)].join(', ');
-      } catch { nombres = []; }
-    }
-    return { dias, musculos, texto, nombres };
+  // ----- Lista de la izquierda -----
+  function resumenDe(r) {
+    const dias = leerDias(r.dias_semana);
+    const json = leerArmador(r.ejercicios || '');
+    const n = json ? new Set(json.flatMap(d => (d.musculos || []).flatMap(m => m.ejercicios || []))).size : 0;
+    const musculos = String(r.grupos_musculares || '').split(',').map(x => x.trim()).filter(Boolean);
+    return { texto: `${dias.length ? `${dias.length} día${dias.length === 1 ? '' : 's'}` : 'Sin días'}${n ? ` · ${n} ejercicios` : ''}`, musculos };
   }
+  const lista = (rutinas || []).filter(r => !q.trim() || [r.nombre, r.estado, r.dias_semana, r.grupos_musculares, r.ejercicios].join(' ').toLowerCase().includes(q.trim().toLowerCase()));
 
-  const lista = (rutinas || []).map(r => ({ r, t: datosTarjeta(r) }))
-    .filter(({ r, t }) => !q.trim() || [r.nombre, r.estado, t.dias.join(' '), t.musculos.join(' '), t.texto].join(' ').toLowerCase().includes(q.trim().toLowerCase()));
+  // ----- Banco de ejercicios de la guía (filtrado por los grupos elegidos y por lo que escriba) -----
+  let banco = [];
+  if (sel) {
+    const musc = new Set(sel.musculos.flatMap(g => GRUPO_A_MUSCULOS[g] || []));
+    const t = buscarEj.trim().toLowerCase();
+    const ya = new Set((sel.plan[diaActivo] || []).map(e => e.nombre));
+    banco = catalogo.filter(e => !ya.has(e.nombre) && (t ? e.nombre.toLowerCase().includes(t) || String(e.musculo).toLowerCase().includes(t) : (!musc.size || musc.has(e.musculo))))
+      .slice(0, t ? 30 : 18);
+  }
+  const delDia = sel && diaActivo ? (sel.plan[diaActivo] || []) : [];
+  const totalEj = sel ? new Set(Object.values(sel.plan).flat().map(e => e.nombre)).size : 0;
+  const activas = Array.isArray(clientas) ? clientas.filter(a => a.estado === 'Activa') : [];
 
-  const acciones = (
-    <>
-      <button type="button" className="btn btn-outline-dark fw-bold" onClick={abrirPlantillas}><i className="fas fa-clone me-2"></i>Usar una plantilla</button>
-      <button type="button" className="btn btn-gym fw-bold" onClick={nueva}><i className="fas fa-plus me-2"></i>Nueva Rutina</button>
-    </>
-  );
-
-  const pagClientas = usePaginaLocal(verClientas && verClientas.datos);
   return (
-    <Pagina titulo="Gestión de Rutinas" icono="fa-dumbbell" ayuda="Crea rutinas de entrenamiento y asígnalas a tus clientas." acciones={acciones} sesion={sesion} ir={ir}>
-      <div className="mb-3">
-        <Buscador id="buscador-rutinas" placeholder="Buscar rutina por nombre o músculo" valor={q} alCambiar={setQ} />
-      </div>
+    <Pagina titulo="Gestión de Rutinas" icono="fa-dumbbell" ayuda="Elige una rutina para editarla, o crea una desde cero o desde una plantilla. Los ejercicios de cada día salen de la guía, con sus fotos." sesion={sesion} ir={ir}
+      acciones={<>
+        <button type="button" className="btn btn-outline-dark fw-bold" onClick={abrirPlantillas}><i className="fas fa-clone me-2"></i>Usar una plantilla</button>
+        <button type="button" className="btn btn-gym fw-bold" onClick={nueva}><i className="fas fa-plus me-2"></i>Nueva Rutina</button>
+      </>}>
+      <div className="rt-zona">
+        {/* Lista de rutinas */}
+        <aside className="rt-lista">
+          <Buscador id="buscador-rutinas" placeholder="Buscar rutina por nombre o músculo" valor={q} alCambiar={setQ} />
+          <div id="grid-rutinas" className="rt-lista-items">
+            {falla ? <div className="text-danger small p-2">{falla}</div>
+              : rutinas === null ? [1, 2, 3].map(i => <span key={i} className="gf-hueso d-block" style={{ height: 74, borderRadius: 16 }}></span>)
+                : !rutinas.length ? <div className="text-muted small p-2">Aún no hay rutinas: crea una o usa una plantilla.</div>
+                  : !lista.length ? <div className="text-muted small p-2">No hay rutinas con esa búsqueda.</div>
+                    : lista.map(r => {
+                      const x = resumenDe(r);
+                      return (
+                        <div key={r.id} className={`rt-item${sel && sel.id === r.id ? ' activo' : ''}`} role="button" tabIndex={0}
+                          onClick={() => elegir(r)} onKeyDown={(e) => { if (e.key === 'Enter') elegir(r); }}>
+                          <div className="d-flex align-items-start gap-2">
+                            <h6 className="fw-bold mb-0 flex-grow-1">{r.nombre}</h6>
+                            <Estado tipo={r.estado === 'Activa' ? 'ok' : 'neutro'}>{r.estado === 'Activa' ? 'Activa' : 'Inactiva'}</Estado>
+                          </div>
+                          <span className="rt-item-meta">{x.texto}{x.musculos.length ? ` · ${x.musculos.slice(0, 3).join(', ')}${x.musculos.length > 3 ? '…' : ''}` : ''}</span>
+                          <span className="rt-item-clientas"><i className="fas fa-users me-1"></i>
+                            <button type="button" className="btn btn-link btn-sm p-0 rt-clientas" data-unidad={(r.clientas || 0) === 1 ? ' clienta' : ' clientas'} title="Clientas con esta rutina" onClick={(e) => { e.stopPropagation(); elegir(r); }}>{r.clientas || 0}</button>
+                          </span>
+                        </div>
+                      );
+                    })}
+          </div>
+        </aside>
 
-      <div className="rt-grilla" id="grid-rutinas">
-        {falla ? <div className="text-center text-danger py-5"><p>{falla}</p></div>
-          : rutinas === null ? <TarjetasCargando />
-            : !rutinas.length ? <EstadoVacio icono="fa-dumbbell" texto="No hay rutinas creadas aún." detalle="Crea una desde cero o parte de una plantilla lista para usar." accion={{ texto: 'Nueva Rutina', icono: 'fa-plus', onClick: nueva }} />
-              : !lista.length ? <EstadoVacio icono="fa-search" texto="No se encontró ninguna rutina con esa búsqueda." detalle="Prueba con otro nombre o con un músculo, por ejemplo Pierna." accion={{ texto: 'Ver todas', icono: 'fa-times', onClick: () => setQ('') }} />
-              : lista.map(({ r, t }) => (
-                <article className={`rt-tarjeta${r.estado === 'Activa' ? '' : ' inactiva'}`} key={r.id}>
-                  <div className="d-flex justify-content-between align-items-start gap-2">
-                    <h5 className="rt-nombre" title={r.nombre}>{r.nombre}</h5>
-                    <Estado tipo={r.estado === 'Activa' ? 'ok' : 'neutro'}>{r.estado === 'Activa' ? 'Activa' : 'Inactiva'}</Estado>
+        {/* Rutina abierta */}
+        <section className="rt-editor">
+          {!sel ? (
+            <div className="rt-tarjeta"><EstadoVacio icono="fa-dumbbell" texto="Elige una rutina de la lista" detalle="O crea una desde cero o a partir de una plantilla lista para usar." accion={{ texto: 'Nueva Rutina', icono: 'fa-plus', onClick: nueva }} /></div>
+          ) : (
+            <form id="formRutina" onSubmit={guardar} className="d-flex flex-column gap-3">
+              <div className="rt-tarjeta">
+                <div className="d-flex flex-wrap align-items-end gap-2 mb-3">
+                  <div className="flex-grow-1" style={{ minWidth: 220 }}>
+                    <label className="form-label fw-bold" htmlFor="rt_nombre">Nombre de la rutina</label>
+                    <input type="text" className="form-control" id="rt_nombre" maxLength={100} placeholder="Ej: Full Body Principiantes" value={sel.nombre} onChange={(e) => poner('nombre', e.target.value)} />
                   </div>
-                  <span className="rt-meta">{t.dias.length ? `${t.dias.length} día${t.dias.length === 1 ? '' : 's'} por semana` : 'Sin días marcados'}{t.nombres.length ? ` · ${new Set(t.nombres).size} ejercicios` : ''}</span>
-                  <div className="rt-dias">{['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map(d => (
-                    <span key={d} className={t.dias.includes(d.substring(0, 3)) ? 'activo' : ''} title={d}>{d.slice(0, 2)}</span>
-                  ))}</div>
-                  {t.musculos.length ? <div className="rt-musculos">{t.musculos.map((m, i) => <span key={i}>{m}</span>)}</div> : null}
-                  <TiraFotos nombres={t.nombres} fotos={fotos} max={7} />
-                  {t.texto ? <p className="rt-texto">{t.texto}</p> : null}
-                  <div className="rt-pie">
-                    {/* El número va dentro del botón; la palabra "clienta(s)" la pone el estilo (Rutinas.css) */}
-                    <i className="fas fa-users"></i>
-                    <button type="button" className="btn btn-link btn-sm p-0 rt-clientas" data-unidad={(r.clientas || 0) === 1 ? ' clienta' : ' clientas'} onClick={() => abrirClientas(r)} title="Clientas con esta rutina">{r.clientas || 0}</button>
-                    <span className="flex-grow-1"></span>
-                    <AccionesFila
-                      acciones={[
-                        { texto: 'Asignar', icono: 'fa-user-plus', clase: 'btn-gym fw-bold', titulo: 'Asignar a clientas', onClick: () => abrirAsignar(r), oculto: r.estado !== 'Activa' },
-                        { texto: 'Editar', icono: 'fa-edit', clase: 'btn-outline-dark', onClick: () => editar(r) }
-                      ]}
-                      menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminar(r.id) }]} />
+                  <button type="button" className={`rt-estado ${sel.estado === 'Activa' ? 'activa' : ''}`} onClick={() => poner('estado', sel.estado === 'Activa' ? 'Inactiva' : 'Activa')} title="Una rutina inactiva no se puede asignar">
+                    <span></span>{sel.estado}
+                  </button>
+                  {sel.id && sel.estado === 'Activa' ? <button type="button" className="btn btn-gym fw-bold" onClick={() => abrirAsignar(sel)}><i className="fas fa-user-plus me-2"></i>Asignar</button> : null}
+                  {sel.id ? <AccionesFila menu={[{ texto: 'Eliminar rutina', icono: 'fa-trash', peligro: true, onClick: () => eliminar(sel.id) }]} /> : null}
+                </div>
+                <div className="row g-3">
+                  <div className="col-lg-6">
+                    <span className="form-label fw-bold d-block"><i className="far fa-calendar-alt me-1"></i> Días de la semana</span>
+                    <div className="d-flex flex-wrap gap-2">
+                      {Object.entries(DIAS_SEMANA).map(([n, d]) => (
+                        <span className="rt-chip" key={n}>
+                          <input type="checkbox" className="btn-check" id={`rt_dia_${n}`} checked={sel.dias.includes(Number(n))} onChange={() => alternarDia(Number(n))} />
+                          <label htmlFor={`rt_dia_${n}`}>{d.substring(0, 3)}</label>
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                </article>
-              ))}
-      </div>
+                  <div className="col-lg-6">
+                    <span className="form-label fw-bold d-block"><i className="fas fa-dumbbell me-1"></i> Grupos musculares</span>
+                    <div className="d-flex flex-wrap gap-2">
+                      {MUSCULOS.map(([id, g]) => (
+                        <span className="rt-chip" key={id}>
+                          <input type="checkbox" className="btn-check" id={id} checked={sel.musculos.includes(g)} onChange={() => alternarGrupo(g)} />
+                          <label htmlFor={id}>{g}</label>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
 
-      {/* Crear / editar rutina */}
-      <Offcanvas show={!!editando} onHide={() => setEditando(null)} placement="end" className="rt-panel">
-        {editando ? (
-          <form id="formRutina" onSubmit={guardar} className="d-flex flex-column h-100">
-            <Offcanvas.Header closeButton className="rt-panel-cabecera"><Offcanvas.Title as="h5" className="fw-bold">{editando.id ? 'Editar rutina' : 'Nueva rutina'}</Offcanvas.Title></Offcanvas.Header>
-            <Offcanvas.Body className="flex-grow-1">
-              <Campo etiqueta={<span className="fw-bold">Nombre de la Rutina</span>} valor={editando.nombre} alCambiar={poner('nombre')} obligatorio placeholder="Ej: Full Body Principiantes" clase="mb-3" />
-              <div className="mb-3">
-                <GrupoCasillas icono="far fa-calendar-alt" titulo="Días de la semana" opciones={DIAS} elegidos={editando.dias} alAlternar={(n) => alternar('dias', n)} />
+              <div className="rt-tarjeta">
+                <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+                  <h6 className="fw-bold mb-0 flex-grow-1">Lista de ejercicios {totalEj ? <span className="text-muted fw-normal small">· {totalEj} en total</span> : null}</h6>
+                  <div className="rt-dias-tabs" role="tablist">
+                    {sel.dias.map(n => (
+                      <button type="button" key={n} role="tab" aria-selected={diaActivo === n} className={diaActivo === n ? 'activo' : ''} onClick={() => setDiaActivo(n)}>
+                        {DIAS_SEMANA[n].substring(0, 3)}<span>{(sel.plan[n] || []).length}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {!sel.dias.length ? <div className="rt-aviso">Marca los días de entrenamiento para armar los ejercicios de cada día.</div> : (
+                  <>
+                    <div className="rt-dia-titulo">{DIAS_SEMANA[diaActivo]}</div>
+                    {!delDia.length ? <div className="rt-aviso">Este día no tiene ejercicios todavía: agrégalos desde la guía, abajo.</div> : (
+                      <ol className="rt-ejercicios">
+                        {delDia.map((e, i) => (
+                          <li key={`${e.nombre}-${i}`}>
+                            <span className="rt-num">{i + 1}</span>
+                            <Miniatura nombre={e.nombre} fotos={fotos} lado={46} />
+                            <div className="flex-grow-1 min-w-0"><span className="fw-bold">{e.nombre}</span><span className="text-muted small"> · {e.musculo}</span></div>
+                            <button type="button" className="rt-icono" title="Cómo se hace" onClick={() => verGuia(e.nombre)}><i className="fas fa-info-circle"></i></button>
+                            <button type="button" className="rt-icono" title="Subir" disabled={i === 0} onClick={() => moverEjercicio(i, -1)}><i className="fas fa-arrow-up"></i></button>
+                            <button type="button" className="rt-icono" title="Bajar" disabled={i === delDia.length - 1} onClick={() => moverEjercicio(i, 1)}><i className="fas fa-arrow-down"></i></button>
+                            <button type="button" className="rt-icono peligro" title="Quitar ejercicio" onClick={() => quitarEjercicio(i)}><i className="fas fa-trash"></i></button>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                    <div className="rt-banco">
+                      <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span className="fw-bold small flex-grow-1">Agregar desde la guía de ejercicios{sel.musculos.length && !buscarEj ? ` (${sel.musculos.join(', ')})` : ''}</span>
+                        <input type="search" className="form-control form-control-sm" style={{ maxWidth: 240 }} placeholder="Buscar ejercicio o músculo" value={buscarEj} onChange={(e) => setBuscarEj(e.target.value)} aria-label="Buscar ejercicio" />
+                      </div>
+                      <div className="rt-banco-items" id="rt-banco">
+                        {!catalogo.length ? <span className="text-muted small">Cargando la guía…</span>
+                          : !banco.length ? <span className="text-muted small">No hay ejercicios con esa búsqueda.</span>
+                            : banco.map(e => (
+                              <button type="button" key={e.nombre} className="rt-banco-item" onClick={() => agregarEjercicio(e)} title={`${e.musculo}${e.equipo ? ` · ${e.equipo}` : ''}`}>
+                                <i className="fas fa-plus"></i>{e.nombre}
+                              </button>
+                            ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+                {sel.texto || (!totalEj && !sel.id) ? (
+                  <div className="mt-3">
+                    <label className="form-label fw-bold small" htmlFor="ejerciciosRutina">{sel.texto && totalEj ? 'Ejercicios escritos a mano (se reemplazan al guardar con los de la guía)' : 'O escribe los ejercicios a mano'}</label>
+                    <textarea className="form-control" id="ejerciciosRutina" rows={3} value={sel.texto} onChange={(e) => poner('texto', e.target.value)} placeholder={'1. Press de Banca (4x12)\n2. Sentadillas (4x10)...'}></textarea>
+                  </div>
+                ) : null}
               </div>
-              <div className="mb-3">
-                <GrupoCasillas icono="fas fa-dumbbell" titulo="Grupos musculares" opciones={MUSCULOS} elegidos={editando.musculos} alAlternar={(n) => alternar('musculos', n)} />
+
+              <div className="rt-guardar">
+                {hayCambios ? <span className="small text-muted flex-grow-1"><i className="fas fa-circle text-warning me-1" style={{ fontSize: 8 }}></i>Cambios sin guardar</span> : <span className="flex-grow-1"></span>}
+                {hayCambios && sel.id ? <button type="button" className="btn btn-outline-dark fw-bold" onClick={() => abrir(JSON.parse(original))}>Descartar</button> : null}
+                <button type="submit" className="btn btn-gym fw-bold" disabled={guardando || (!hayCambios && !!sel.id)}>{guardando ? 'Guardando…' : 'Guardar Rutina'}</button>
               </div>
-              <div className="mb-3">
-                <label className="form-label fw-bold" htmlFor="ejerciciosRutina">Lista de Ejercicios</label>
-                <textarea className="form-control" id="ejerciciosRutina" rows={4} value={editando.ejercicios} onChange={(e) => poner('ejercicios')(e.target.value)} placeholder={'1. Press de Banca (4x12)\n2. Sentadillas (4x10)...'}></textarea>
-              </div>
-              <Selector etiqueta={<span className="fw-bold">Estado</span>} valor={editando.estado} alCambiar={poner('estado')} opciones={['Activa', 'Inactiva']} clase="mb-3" required />
-            </Offcanvas.Body>
-            <div className="rt-panel-pie">
-              <BotonesGuardar alCancelar={() => setEditando(null)} guardando={guardando} texto="Guardar Rutina" />
-            </div>
-          </form>
-        ) : null}
-      </Offcanvas>
+
+              {sel.id ? (
+                <div className="rt-tarjeta" id="cuerpoClientasRutina">
+                  <h6 className="fw-bold mb-2">Clientas con esta rutina</h6>
+                  {clientas === 'error' ? <p className="text-danger small mb-0">No se pudo cargar la lista</p>
+                    : clientas === null ? <p className="text-muted small mb-0">Cargando…</p>
+                      : !clientas.length ? <p className="text-muted small mb-0">Ninguna clienta tiene esta rutina todavía.</p>
+                        : (
+                          <ul className="rt-asignadas">
+                            {clientas.map(a => (
+                              <li key={a.id} className={a.estado === 'Activa' ? '' : 'pasada'}>
+                                <span className="rt-avatar">{String(a.cliente || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase()}</span>
+                                <div className="flex-grow-1 min-w-0">
+                                  <NombrePersona nombre={a.cliente} />
+                                  <div className="small text-muted">Desde {fecha(a.desde)}{a.observaciones ? ` · ${a.observaciones}` : ''}{a.asignado_por ? ` · asignó ${a.asignado_por}` : ''}</div>
+                                </div>
+                                {a.estado !== 'Activa' ? <span className="small text-muted">Terminó el {fecha(a.hasta)}</span> : <EstadoVence vence={a.vence} />}
+                                {a.estado === 'Activa' ? <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => terminarAsignacion(a)}>Terminar</button> : null}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                  {activas.length ? <p className="small text-muted mt-2 mb-0">Los cambios que guardes los ven al instante en Mi cuenta y en la app.</p> : null}
+                </div>
+              ) : null}
+            </form>
+          )}
+        </section>
+      </div>
 
       {/* Plantillas científicas */}
       <Modal show={!!plantillas} onHide={() => setPlantillas(null)} size="lg" centered scrollable>
@@ -572,39 +705,6 @@ export default function Rutinas({ sesion, ir }) {
         ) : null}
       </Modal>
 
-      {/* Clientas que tienen la rutina */}
-      <Modal show={!!verClientas} onHide={() => setVerClientas(null)} size="lg" centered scrollable>
-        {verClientas ? (
-          <>
-            <Modal.Header closeButton><Modal.Title className="fw-bold fs-5">Clientas con "{verClientas.rutina.nombre}"</Modal.Title></Modal.Header>
-            <Modal.Body id="cuerpoClientasRutina">
-              {verClientas.error ? <p className="text-center text-danger py-3">No se pudo cargar la lista</p>
-                : verClientas.datos === null ? <p className="text-center text-muted py-3">Cargando...</p>
-                  : !verClientas.datos.length ? <p className="text-center text-muted py-3">Ninguna clienta tiene esta rutina todavía.</p>
-                    : (
-                      <>
-                      <table className="table table-sm align-middle mb-0">
-                        <thead><tr><th>Clienta</th><th>Desde</th><th>Hasta / vence</th><th>Indicaciones</th><th>Asignó</th><th></th></tr></thead>
-                        <tbody>
-                          {pagClientas.filas.map(a => (
-                            <tr key={a.id} className={a.estado === 'Activa' ? '' : 'text-muted'}>
-                              <td><NombrePersona nombre={a.cliente} /><div className="small text-muted">DNI {a.documento || '-'}</div></td>
-                              <td className="small">{fecha(a.desde)}</td>
-                              <td className="small">{a.estado !== 'Activa' ? fecha(a.hasta) : <EstadoVence vence={a.vence} />}</td>
-                              <td className="small">{a.observaciones || '-'}</td>
-                              <td className="small">{a.asignado_por || '-'}</td>
-                              <td>{a.estado === 'Activa' ? <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => terminarAsignacion(a)}>Terminar</button> : null}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      <ControlesPagina lista={pagClientas} />
-                      </>
-                    )}
-            </Modal.Body>
-          </>
-        ) : null}
-      </Modal>
     </Pagina>
   );
 }

@@ -664,17 +664,15 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await entrar(page);
       await ir(page, 'rutinas', '#grid-rutinas');
       await clicTexto(page, '.panel-modulo button', 'Nueva Rutina');
-      await page.waitForSelector('#formRutina');
-      await page.waitForSelector('.rt-panel.show:not(.showing)'); // terminó de entrar el panel lateral
+      await page.waitForSelector('#formRutina'); // el editor se abre a la derecha de la lista
       await page.type('#formRutina input[type=text]', nombre);
       await page.type('#ejerciciosRutina', '1. Sentadillas (4x10)');
       await page.$eval('#formRutina', f => f.requestSubmit());
       await hayTexto(page, '#grid-rutinas h5, #grid-rutinas h6, #grid-rutinas .fw-bold', nombre);
       // Asignar
-      await page.evaluate((n) => {
-        const tarjeta = [...document.querySelectorAll('#grid-rutinas > *')].find(t => t.textContent.includes(n));
-        [...tarjeta.querySelectorAll('button')].find(b => b.textContent.includes('Asignar')).click();
-      }, nombre);
+      // Al guardar queda abierta en el editor: "Asignar" está junto al nombre
+      await page.waitForFunction((n) => document.querySelector('#rt_nombre') && document.querySelector('#rt_nombre').value === n && [...document.querySelectorAll('#formRutina button')].some(b => b.textContent.includes('Asignar')), { timeout: 10000 }, nombre);
+      await page.evaluate(() => [...document.querySelectorAll('#formRutina button')].find(b => b.textContent.includes('Asignar')).click());
       await page.waitForSelector('#asig_buscar');
       await page.type('#asig_buscar', clienta.dni);
       await page.waitForSelector('#asig_resultados button');
