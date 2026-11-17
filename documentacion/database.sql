@@ -1474,7 +1474,7 @@ Clases grupales con reserva desde la web o la app
 Rutina personalizada armada por tu entrenadora
 Ingreso rápido con reconocimiento facial
 App GIRL FIT: guía de ejercicios y Mi progreso','Activo');
-INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (4,'Membresia por 3 meses',260.00,NULL,NULL,90,'Todo lo de la membresía mensual
+INSERT INTO `membresias` (`id`, `nombre`, `precio`, `precio_oferta`, `oferta_hasta`, `duracion_dias`, `beneficios`, `estado`) VALUES (4,'Membresía por 3 meses',260.00,NULL,NULL,90,'Todo lo de la membresía mensual
 Tu rutina se renueva cada mes
 Entrena en cualquiera de nuestras sedes
 Congela tu membresía hasta 15 días','Activo');
