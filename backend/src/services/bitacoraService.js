@@ -3,10 +3,10 @@ const { AsyncLocalStorage } = require('async_hooks');
 
 // Bitácora = registro de auditoría: quién hizo qué, en qué módulo, sobre qué registro y qué cambió.
 // Nunca debe romper la operación principal: si falla, solo se informa en consola.
-// Desde el 17/11/2026 registra TODO (pedido de la dueña):
-//   - lo del personal (usuario_id),
-//   - lo de clientas, visitantes y repartidores desde la web, la app o el portal (actor en el detalle, sin usuario),
+// Registra todo lo del sistema de gestión (pedido de la dueña, 17/11/2026):
+//   - lo que hace el personal en el panel (usuario_id),
 //   - lo que el sistema hace solo (actor "Sistema (automático)").
+// Lo de la página web, la app de las clientas y el portal del repartidor NO va a la bitácora.
 // "peticion" marca si durante una petición ya se anotó algo: si no, el registro general (middlewares/bitacoraGeneral.js)
 // la anota al terminar, para que ningún cambio quede sin registrar.
 const peticion = new AsyncLocalStorage();
@@ -16,8 +16,9 @@ class BitacoraService {
   async registrar(usuario_id, accion, descripcion, extra = {}) {
     const marca = peticion.getStore();
     if (marca) marca.anotado = true;
-    // Sin usuario del personal: se anota igual, con quién lo hizo (clienta, visitante, repartidor o el sistema)
-    if (!usuario_id) extra = { ...extra, detalle: { ...(extra.detalle && typeof extra.detalle === 'object' ? extra.detalle : {}), actor: extra.actor || SISTEMA } };
+    // Sin usuario del personal solo se anota lo que hace el sistema solo (sistema()); lo de la web, la app o el portal no
+    if (!usuario_id && extra.actor !== SISTEMA) return;
+    if (!usuario_id) extra = { ...extra, detalle: { ...(extra.detalle && typeof extra.detalle === 'object' ? extra.detalle : {}), actor: SISTEMA } };
     try {
       await pool.execute(
         'INSERT INTO bitacora (usuario_id, accion, modulo, entidad, entidad_id, descripcion, detalle, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -37,33 +38,15 @@ class BitacoraService {
     }
   }
 
-  // Atajo para controladores: toma el usuario y la IP de la petición (sin personal en sesión: quién fue, según la sesión)
+  // Atajo para controladores: toma el usuario y la IP de la petición (sin personal en sesión no se anota)
   async desdeReq(req, accion, descripcion, extra = {}) {
-    const userId = req.session && req.session.userId;
-    return this.registrar(userId, accion, descripcion, { ...extra, ip: req.ip, ...(userId ? {} : { actor: await actorDe(req) }) });
+    return this.registrar(req.session && req.session.userId, accion, descripcion, { ...extra, ip: req.ip });
   }
 
   // Lo que el sistema hace solo (tareas programadas, avisos, revisión de pagos en línea...)
   async sistema(accion, descripcion, extra = {}) {
     return this.registrar(null, accion, descripcion, { ...extra, actor: SISTEMA });
   }
-}
-
-// Quién hizo algo sin ser del personal: clienta de Mi cuenta/app, repartidor o visitante de la web
-async function actorDe(req) {
-  const s = req.session || {};
-  try {
-    if (s.repartidorId) {
-      const [[r]] = await pool.query("SELECT CONCAT(nombres, ' ', apellidos) AS nombre FROM repartidores WHERE id = ?", [s.repartidorId]);
-      return `Repartidor ${r ? r.nombre : '#' + s.repartidorId}`;
-    }
-    if (s.cuentas && s.cuentas.length) {
-      const [[c]] = await pool.query('SELECT nombre FROM clientes WHERE id = ?', [s.cuentas[0]]);
-      return `Clienta ${c ? c.nombre : '#' + s.cuentas[0]} (Mi cuenta)`;
-    }
-  } catch (e) { /* sin datos: queda como visitante */ }
-  if (/^\/api\/publico\/webhooks/.test(req.originalUrl || '')) return 'Pasarela de pagos (Mercado Pago)';
-  return 'Visitante de la web';
 }
 
 // Solo los campos que cambiaron, para guardar "antes → después" sin ruido
@@ -88,5 +71,4 @@ BitacoraService.prototype.reciente = async function () {
 module.exports = new BitacoraService();
 module.exports.diferencias = diferencias;
 module.exports.peticion = peticion;
-module.exports.actorDe = actorDe;
 module.exports.SISTEMA = SISTEMA;

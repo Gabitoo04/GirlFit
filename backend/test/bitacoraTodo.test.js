@@ -1,5 +1,5 @@
-// Bitácora de TODO (pedido de la dueña, 17/11/2026): lo automático, lo de clientas/visitantes/repartidores y
-// cualquier cambio del personal que su módulo no haya anotado. Sin duplicar lo que el módulo ya anotó.
+// Bitácora del sistema de gestión (pedido de la dueña, 17/11/2026): lo automático y todo cambio del personal (aunque su
+// módulo no lo anote), sin duplicar. Lo de la web, la app de las clientas y el portal del repartidor NO se registra.
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { iniciar } = require('./helpers/entorno');
@@ -20,19 +20,21 @@ describe('Bitácora de todo', () => {
     assert.ok(ev, 'aparece con el filtro Automático');
     assert.equal(ev.usuario, 'Sistema (automático)');
     const filtros = await admin.get('/api/auditoria/actividad/filtros');
-    assert.ok(filtros.datos.usuarios.some(u => u.id === 'sistema') && filtros.datos.usuarios.some(u => u.id === 'web'));
+    assert.ok(filtros.datos.usuarios.some(u => u.id === 'sistema'));
+    assert.ok(!filtros.datos.usuarios.some(u => u.id === 'web'), 'sin filtro de la web'); 
   });
 
-  it('lo que hace una clienta desde Mi cuenta queda con su nombre (filtro "web")', async () => {
+  it('lo que hace una clienta desde Mi cuenta (web o app) NO va a la bitácora', async () => {
+    const [[{ ultimo }]] = await ctx.pool.query('SELECT COALESCE(MAX(id), 0) AS ultimo FROM bitacora');
     const c = await ctx.crearClienta({ conMembresia: true });
     const web = ctx.cliente(); await ctx.entrarMiCuenta(web, c.dni);
     const r = await web.post('/api/publico/mi-cuenta/entrenamientos', { minutos: 45 });
     assert.ok(r.status < 300, JSON.stringify(r.datos));
-    await esperar(300); // se anota al terminar la respuesta
-    const lista = await admin.get('/api/auditoria/actividad?usuario_id=web');
-    const ev = lista.datos.filas.find(f => (f.usuario || '').includes(`Clienta Prueba ${c.dni}`));
-    assert.ok(ev, 'quedó con el nombre de la clienta: ' + JSON.stringify(lista.datos.filas.slice(0, 3)));
-    assert.match(ev.usuario, /Mi cuenta/);
+    await esperar(300);
+    const [nuevos] = await ctx.pool.query(
+      "SELECT accion, descripcion FROM bitacora WHERE id > ? AND (descripcion LIKE '%mi-cuenta%' OR descripcion LIKE ? OR detalle LIKE ? OR detalle LIKE '%Mi cuenta%')",
+      [ultimo, `%${c.dni}%`, `%${c.dni}%`]);
+    assert.deepEqual(nuevos, [], 'no se anotó nada de la clienta');
   });
 
   it('una acción que el módulo ya anotó no se repite con el registro general', async () => {

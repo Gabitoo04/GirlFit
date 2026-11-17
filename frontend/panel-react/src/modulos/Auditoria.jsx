@@ -94,9 +94,9 @@ const TIPOS_RAPIDOS = [
   { id: 'todo', texto: 'Todo', modulo: '', accion: '' }, { id: 'pagos', texto: 'Pagos', modulo: 'pagos', accion: '' },
   { id: 'caja', texto: 'Caja', modulo: 'caja', accion: '' }, { id: 'productos', texto: 'Productos y precios', modulo: 'productos', accion: '' },
   { id: 'accesos', texto: 'Accesos al sistema', modulo: 'auth', accion: '' }, { id: 'anulaciones', texto: 'Anulaciones', modulo: '', accion: 'ANULACION' },
-  { id: 'web', texto: 'Web y app', modulo: '', accion: '', usuario: 'web' }, { id: 'automatico', texto: 'Automático', modulo: '', accion: '', usuario: 'sistema' }
+  { id: 'automatico', texto: 'Automático', modulo: '', accion: '', usuario: 'sistema' }
 ];
-const ICONO_TIPO = { todo: 'fa-layer-group', pagos: 'fa-money-bill-wave', caja: 'fa-cash-register', productos: 'fa-tags', accesos: 'fa-right-to-bracket', anulaciones: 'fa-ban', web: 'fa-globe', automatico: 'fa-robot' };
+const ICONO_TIPO = { todo: 'fa-layer-group', pagos: 'fa-money-bill-wave', caja: 'fa-cash-register', productos: 'fa-tags', accesos: 'fa-right-to-bracket', anulaciones: 'fa-ban', automatico: 'fa-robot' };
 const FILTROS_ACTIVIDAD_VACIOS = { usuario_id: '', modulo: '', accion: '', desde: '', hasta: '', texto: '' };
 const FILTROS_PAGOS_VACIOS = { desde: '', hasta: '', estado: '', metodo: '', texto: '' };
 
@@ -340,8 +340,8 @@ export default function Auditoria({ sesion, ir }) {
           <form id="formFiltrosActividad" className="d-flex flex-column gap-2 mb-3" onSubmit={filtrarActividad}>
             <div className="d-flex flex-wrap gap-2" id="act_tipos">
               {TIPOS_RAPIDOS.map(t => {
-                const usuarioDe = t.usuario || ((filAct.usuario_id === 'web' || filAct.usuario_id === 'sistema') ? '' : filAct.usuario_id);
-                const activo = t.modulo === filAct.modulo && t.accion === filAct.accion && (t.usuario ? filAct.usuario_id === t.usuario : !['web', 'sistema'].includes(filAct.usuario_id));
+                const usuarioDe = t.usuario || (filAct.usuario_id === 'sistema' ? '' : filAct.usuario_id);
+                const activo = t.modulo === filAct.modulo && t.accion === filAct.accion && (t.usuario ? filAct.usuario_id === t.usuario : filAct.usuario_id !== 'sistema');
                 return <button key={t.id} type="button" className={`aud-chip${activo ? ' activo' : ''}`} aria-pressed={activo} onClick={() => setFilAct(f => ({ ...f, modulo: t.modulo, accion: t.accion, usuario_id: usuarioDe }))}><i className={`fas ${ICONO_TIPO[t.id]}`}></i>{t.texto}</button>;
               })}
             </div>

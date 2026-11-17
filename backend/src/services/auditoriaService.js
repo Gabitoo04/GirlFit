@@ -22,9 +22,10 @@ function rangoFechas(f, columna, condiciones, params) {
 // ---------- Actividad de usuarios (bitácora) ----------
 function filtrosActividad(f) {
   const condiciones = [], params = [];
-  // usuario_id: un trabajador, "sistema" (lo automático) o "web" (clientas, visitantes y repartidores)
-  if (f.usuario_id === 'sistema') condiciones.push("b.usuario_id IS NULL AND b.detalle LIKE '%\"actor\":\"Sistema%'");
-  else if (f.usuario_id === 'web') condiciones.push("b.usuario_id IS NULL AND (b.detalle IS NULL OR b.detalle NOT LIKE '%\"actor\":\"Sistema%')");
+  // Solo el sistema de gestión: el personal y lo automático (lo de la web o la app que llegó a anotarse no se muestra)
+  condiciones.push("(b.usuario_id IS NOT NULL OR b.detalle LIKE '%\"actor\":\"Sistema%')");
+  // usuario_id: un trabajador o "sistema" (lo automático)
+  if (f.usuario_id === 'sistema') condiciones.push('b.usuario_id IS NULL');
   else if (f.usuario_id) { condiciones.push('b.usuario_id = ?'); params.push(Number(f.usuario_id)); }
   if (f.modulo) { condiciones.push('b.modulo = ?'); params.push(String(f.modulo)); }
   if (f.accion) { condiciones.push('b.accion = ?'); params.push(String(f.accion)); }
@@ -61,7 +62,7 @@ async function listarActividad(f) {
 
 async function opcionesFiltroActividad() {
   const [usuarios] = await pool.query('SELECT DISTINCT u.id, u.nombre FROM bitacora b JOIN usuarios u ON u.id = b.usuario_id ORDER BY u.nombre');
-  usuarios.push({ id: 'sistema', nombre: 'Sistema (automático)' }, { id: 'web', nombre: 'Clientas, visitantes y repartidores (web y app)' });
+  usuarios.push({ id: 'sistema', nombre: 'Sistema (automático)' });
   const [modulos] = await pool.query('SELECT DISTINCT modulo FROM bitacora WHERE modulo IS NOT NULL ORDER BY modulo');
   const [acciones] = await pool.query('SELECT DISTINCT accion FROM bitacora ORDER BY accion');
   return { usuarios, modulos: modulos.map(m => m.modulo), acciones: acciones.map(a => a.accion) };
