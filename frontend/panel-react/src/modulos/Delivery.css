@@ -7,7 +7,7 @@
 
 /* Tablero de pedidos (prototipo de Claude Design): una columna por etapa */
 .dl-tablero { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; align-items: start; }
-.dl-columna { background: #F8F3F5; border-radius: 20px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 180px; }
+.dl-columna { min-width: 0; background: #F8F3F5; border-radius: 20px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 180px; }
 .dl-columna-titulo { display: flex; align-items: center; gap: 8px; padding: 2px 6px; font-weight: 800; font-size: 14.5px; }
 .dl-punto { width: 10px; height: 10px; border-radius: 5px; background: var(--dl-color); flex: none; }
 .dl-col-sin { --dl-color: #A12A2A; } .dl-col-espera { --dl-color: #E0B300; } .dl-col-listo { --dl-color: #FF9EC4; }
@@ -15,6 +15,10 @@
 .dl-contador { font-size: 12.5px; font-weight: 900; padding: 1px 9px; border-radius: 10px; background: #fff; }
 .dl-columna-vacia { padding: 24px 8px; text-align: center; font-size: 13px; color: #6B6762; font-weight: 700; }
 .dl-tarjeta { background: #fff; border: 1px solid #EEE7DF; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 7px; animation: dl-entra .25s ease; }
+.dl-tarjeta { min-width: 0; overflow-wrap: anywhere; }
+.dl-tarjeta .nombre-persona { max-width: 100%; }
+.dl-tarjeta .nombre-persona-texto { white-space: normal; } /* nombres largos bajan de línea en vez de salirse */
+.dl-repartidor > span { min-width: 0; }
 @keyframes dl-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .dl-repartidor { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; padding: 7px 10px; border-radius: 10px; background: #FDF0F5; }
 .dl-repartidor i { color: #AD5577; }

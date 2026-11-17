@@ -13,7 +13,7 @@ import Modal from 'react-bootstrap/Modal';
 import { io } from 'socket.io-client';
 import Pagina from '../componentes/Pagina.jsx';
 import { CampoNumero, Selector, Campo } from '../componentes/Campos.jsx';
-import { AccionesFila, BotonesGuardar, Estado, FilaVacia, FiltrosRapidos, NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Estado, FilaVacia, FiltrosRapidos, NombrePersona, FilasCargando, nombrePropio } from '../componentes/Ui.jsx';
 import Mapa from '../componentes/Mapa.jsx';
 import { api, soles } from '../nucleo/api';
 import { confirmar, escaparHTML, pedirMotivo, Swal, toast } from '../nucleo/avisos';
@@ -261,7 +261,7 @@ export default function Delivery({ sesion, ir }) {
                           <option value="">— Elegir repartidor —</option>
                           {activos.map(r => <option key={r.id} value={r.id}>{r.nombre} ({r.vehiculo})</option>)}
                         </select>
-                      ) : p.repartidor ? <div className="dl-repartidor"><i className="fas fa-motorcycle"></i>{p.repartidor}{p.enviado_en && p.etapa === 'En camino' ? <span className="text-muted fw-normal"> · salió {p.enviado_en}</span> : null}</div> : null}
+                      ) : p.repartidor ? <div className="dl-repartidor"><i className="fas fa-motorcycle"></i><span>{nombrePropio(p.repartidor)}{p.enviado_en && p.etapa === 'En camino' ? <span className="text-muted fw-normal"> · salió {p.enviado_en}</span> : null}</span></div> : null}
                       {p.etapa === 'En espera' ? <button type="button" className="btn btn-gym btn-sm fw-bold w-100" onClick={() => listo(p)}><i className="fas fa-box me-1"></i>Marcar listo</button> : null}
                       {p.etapa === 'Listo' ? <div className="small text-muted">Listo{p.listo_en ? ` desde las ${p.listo_en}` : ''}: el repartidor lo recoge.</div> : null}
                       {p.etapa === 'En camino' ? <button type="button" className="btn btn-outline-success btn-sm fw-bold w-100" onClick={() => entregar(p)}><i className="fas fa-check me-1"></i>Entregado</button> : null}
