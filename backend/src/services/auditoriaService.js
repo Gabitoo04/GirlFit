@@ -22,7 +22,10 @@ function rangoFechas(f, columna, condiciones, params) {
 // ---------- Actividad de usuarios (bitácora) ----------
 function filtrosActividad(f) {
   const condiciones = [], params = [];
-  if (f.usuario_id) { condiciones.push('b.usuario_id = ?'); params.push(Number(f.usuario_id)); }
+  // usuario_id: un trabajador, "sistema" (lo automático) o "web" (clientas, visitantes y repartidores)
+  if (f.usuario_id === 'sistema') condiciones.push("b.usuario_id IS NULL AND b.detalle LIKE '%\"actor\":\"Sistema%'");
+  else if (f.usuario_id === 'web') condiciones.push("b.usuario_id IS NULL AND (b.detalle IS NULL OR b.detalle NOT LIKE '%\"actor\":\"Sistema%')");
+  else if (f.usuario_id) { condiciones.push('b.usuario_id = ?'); params.push(Number(f.usuario_id)); }
   if (f.modulo) { condiciones.push('b.modulo = ?'); params.push(String(f.modulo)); }
   if (f.accion) { condiciones.push('b.accion = ?'); params.push(String(f.accion)); }
   if (f.texto) { condiciones.push('b.descripcion LIKE ?'); params.push(`%${String(f.texto).slice(0, 100)}%`); }
@@ -30,10 +33,17 @@ function filtrosActividad(f) {
   return { where: condiciones.length ? 'WHERE ' + condiciones.join(' AND ') : '', params };
 }
 
+// Sin trabajador: se muestra quién fue (Sistema, clienta, repartidor, visitante) y se quita del detalle
 function filaActividad(r) {
   let detalle = null;
   if (r.detalle) { try { detalle = JSON.parse(r.detalle); } catch (e) { detalle = r.detalle; } }
-  return { ...r, detalle };
+  let usuario = r.usuario;
+  if (detalle && typeof detalle === 'object' && detalle.actor) {
+    if (!usuario) usuario = detalle.actor;
+    const { actor, ...resto } = detalle;
+    detalle = Object.keys(resto).length ? resto : null;
+  }
+  return { ...r, detalle, usuario: usuario || 'Sistema (automático)', perfil: r.usuario ? r.perfil : null, automatico: !r.usuario_id && /^Sistema/.test(usuario || 'Sistema') };
 }
 
 async function listarActividad(f) {
@@ -51,6 +61,7 @@ async function listarActividad(f) {
 
 async function opcionesFiltroActividad() {
   const [usuarios] = await pool.query('SELECT DISTINCT u.id, u.nombre FROM bitacora b JOIN usuarios u ON u.id = b.usuario_id ORDER BY u.nombre');
+  usuarios.push({ id: 'sistema', nombre: 'Sistema (automático)' }, { id: 'web', nombre: 'Clientas, visitantes y repartidores (web y app)' });
   const [modulos] = await pool.query('SELECT DISTINCT modulo FROM bitacora WHERE modulo IS NOT NULL ORDER BY modulo');
   const [acciones] = await pool.query('SELECT DISTINCT accion FROM bitacora ORDER BY accion');
   return { usuarios, modulos: modulos.map(m => m.modulo), acciones: acciones.map(a => a.accion) };
@@ -66,7 +77,7 @@ async function exportarActividadCSV(f) {
     [...params, MAX_EXPORTAR]
   );
   return generarCSV([
-    ['Fecha', r => r.fecha], ['Usuario', r => r.usuario], ['Módulo', r => r.modulo], ['Acción', r => r.accion],
+    ['Fecha', r => r.fecha], ['Usuario', r => r.usuario || (() => { try { return JSON.parse(r.detalle).actor || 'Sistema (automático)'; } catch (e) { return 'Sistema (automático)'; } })()], ['Módulo', r => r.modulo], ['Acción', r => r.accion],
     ['Descripción', r => r.descripcion], ['Detalle', r => r.detalle], ['IP', r => r.ip]
   ], filas);
 }

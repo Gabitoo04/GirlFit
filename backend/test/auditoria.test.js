@@ -63,7 +63,7 @@ describe('Auditoría: verificación de pagos', () => {
   it('muestra quién cobró, quién anuló y por qué, con totales por estado', async () => {
     const c = await ctx.crearClienta();
     const ren = await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: plan.id, metodo_pago: 'Plin', operacion: op() });
-    await admin.post(`/api/pagos/${ren.datos.pago_id}/anular`, { motivo: 'Prueba de auditoría' });
+    await admin.post(`/api/pagos/${ren.datos.pago_id}/anular`, { pin: require('./helpers/pin')(), motivo: 'Prueba de auditoría' });
 
     const r = await admin.get(`/api/auditoria/pagos?texto=${c.dni}`);
     assert.equal(r.status, 200);

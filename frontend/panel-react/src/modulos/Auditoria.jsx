@@ -28,7 +28,8 @@ const ACCIONES = {
   LOGIN: ['Inicio de sesión', 'neutro'], LOGOUT: ['Cierre de sesión', 'neutro'], LOGIN_FALLIDO: ['Intento fallido de ingreso', 'aviso'],
   BLOQUEO: ['Cuenta bloqueada', 'error'], CREACION: ['Se creó', 'ok'], MODIFICACION: ['Se modificó', 'neutro'], ELIMINACION: ['Se eliminó', 'error'],
   ANULACION: ['Se anuló', 'error'], VENTA_TIENDA: ['Venta de tienda', 'ok'], RECUPERACION: ['Recuperación de contraseña', 'aviso'],
-  PAGO_EN_LINEA: ['Pago en línea', 'neutro'], CONGELAMIENTO: ['Congelamiento', 'neutro'], CONSENTIMIENTO: ['Consentimiento', 'neutro']
+  PAGO_EN_LINEA: ['Pago en línea', 'neutro'], CONGELAMIENTO: ['Congelamiento', 'neutro'], CONSENTIMIENTO: ['Consentimiento', 'neutro'],
+  AUTOMATICO: ['Lo hizo el sistema', 'neutro'], AVISO: ['Aviso en la campana', 'neutro'], OPERACION: ['Operación', 'neutro'], PIN_FALLIDO: ['PIN de anulación incorrecto', 'error']
 };
 const MODULOS = {
   auth: 'Acceso al sistema', asistencias: 'Asistencias', caja: 'Cierre de caja', carrusel: 'Carrusel', clases: 'Clases', clientes: 'Clientas',
@@ -41,10 +42,11 @@ const ICONO_ACCION = {
   LOGIN: ['fa-right-to-bracket', 'neutro'], LOGOUT: ['fa-right-from-bracket', 'neutro'], LOGIN_FALLIDO: ['fa-lock', 'aviso'], BLOQUEO: ['fa-lock', 'error'],
   CREACION: ['fa-plus', 'ok'], MODIFICACION: ['fa-pen', 'neutro'], ELIMINACION: ['fa-trash-alt', 'error'], ANULACION: ['fa-ban', 'error'],
   VENTA_TIENDA: ['fa-bag-shopping', 'ok'], RECUPERACION: ['fa-key', 'aviso'], PAGO_EN_LINEA: ['fa-globe', 'neutro'], CONGELAMIENTO: ['fa-snowflake', 'neutro'],
-  CONSENTIMIENTO: ['fa-file-signature', 'neutro']
+  CONSENTIMIENTO: ['fa-file-signature', 'neutro'], AUTOMATICO: ['fa-robot', 'info'], AVISO: ['fa-bell', 'info'], OPERACION: ['fa-pen-to-square', 'neutro'],
+  PIN_FALLIDO: ['fa-lock', 'error']
 };
 // Lo que conviene revisar: se marca con una etiqueta a la derecha
-const DELICADAS = { ANULACION: 'Anulación', ELIMINACION: 'Eliminación', BLOQUEO: 'Bloqueo', LOGIN_FALLIDO: 'Ingreso fallido' };
+const DELICADAS = { ANULACION: 'Anulación', ELIMINACION: 'Eliminación', BLOQUEO: 'Bloqueo', LOGIN_FALLIDO: 'Ingreso fallido', PIN_FALLIDO: 'PIN incorrecto' };
 // "Hoy", "Ayer" o "lunes 16 de noviembre"
 function nombreDia(f) {
   const d = new Date(f);
@@ -91,9 +93,10 @@ const periodoActual = (f) => (PERIODOS.find(p => { const r = dias(Number(p.id));
 const TIPOS_RAPIDOS = [
   { id: 'todo', texto: 'Todo', modulo: '', accion: '' }, { id: 'pagos', texto: 'Pagos', modulo: 'pagos', accion: '' },
   { id: 'caja', texto: 'Caja', modulo: 'caja', accion: '' }, { id: 'productos', texto: 'Productos y precios', modulo: 'productos', accion: '' },
-  { id: 'accesos', texto: 'Accesos al sistema', modulo: 'auth', accion: '' }, { id: 'anulaciones', texto: 'Anulaciones', modulo: '', accion: 'ANULACION' }
+  { id: 'accesos', texto: 'Accesos al sistema', modulo: 'auth', accion: '' }, { id: 'anulaciones', texto: 'Anulaciones', modulo: '', accion: 'ANULACION' },
+  { id: 'web', texto: 'Web y app', modulo: '', accion: '', usuario: 'web' }, { id: 'automatico', texto: 'Automático', modulo: '', accion: '', usuario: 'sistema' }
 ];
-const ICONO_TIPO = { todo: 'fa-layer-group', pagos: 'fa-money-bill-wave', caja: 'fa-cash-register', productos: 'fa-tags', accesos: 'fa-right-to-bracket', anulaciones: 'fa-ban' };
+const ICONO_TIPO = { todo: 'fa-layer-group', pagos: 'fa-money-bill-wave', caja: 'fa-cash-register', productos: 'fa-tags', accesos: 'fa-right-to-bracket', anulaciones: 'fa-ban', web: 'fa-globe', automatico: 'fa-robot' };
 const FILTROS_ACTIVIDAD_VACIOS = { usuario_id: '', modulo: '', accion: '', desde: '', hasta: '', texto: '' };
 const FILTROS_PAGOS_VACIOS = { desde: '', hasta: '', estado: '', metodo: '', texto: '' };
 
@@ -337,8 +340,9 @@ export default function Auditoria({ sesion, ir }) {
           <form id="formFiltrosActividad" className="d-flex flex-column gap-2 mb-3" onSubmit={filtrarActividad}>
             <div className="d-flex flex-wrap gap-2" id="act_tipos">
               {TIPOS_RAPIDOS.map(t => {
-                const activo = t.modulo === filAct.modulo && t.accion === filAct.accion;
-                return <button key={t.id} type="button" className={`aud-chip${activo ? ' activo' : ''}`} aria-pressed={activo} onClick={() => setFilAct(f => ({ ...f, modulo: t.modulo, accion: t.accion }))}><i className={`fas ${ICONO_TIPO[t.id]}`}></i>{t.texto}</button>;
+                const usuarioDe = t.usuario || ((filAct.usuario_id === 'web' || filAct.usuario_id === 'sistema') ? '' : filAct.usuario_id);
+                const activo = t.modulo === filAct.modulo && t.accion === filAct.accion && (t.usuario ? filAct.usuario_id === t.usuario : !['web', 'sistema'].includes(filAct.usuario_id));
+                return <button key={t.id} type="button" className={`aud-chip${activo ? ' activo' : ''}`} aria-pressed={activo} onClick={() => setFilAct(f => ({ ...f, modulo: t.modulo, accion: t.accion, usuario_id: usuarioDe }))}><i className={`fas ${ICONO_TIPO[t.id]}`}></i>{t.texto}</button>;
               })}
             </div>
             <div className="d-flex flex-wrap align-items-center gap-2">

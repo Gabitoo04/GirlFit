@@ -17,7 +17,11 @@ async function crear({ tipo, titulo, detalle = null, enlace = null, opcion = nul
     const [r] = await pool.query(
       'INSERT IGNORE INTO notificaciones (tipo, titulo, detalle, enlace, opcion, clave) VALUES (?, ?, ?, ?, ?, ?)',
       [tipo, String(titulo).slice(0, 150), detalle ? String(detalle).slice(0, 255) : null, enlace, opcion, clave]);
-    if (r.affectedRows) require('../sockets/web').avisarWeb(['notificaciones']);
+    if (r.affectedRows) {
+      require('../sockets/web').avisarWeb(['notificaciones']);
+      // Cada aviso nuevo de la campana también queda en la bitácora (lo genera el sistema)
+      require('./bitacoraService').sistema('AVISO', `Aviso en la campana: ${String(titulo).slice(0, 150)}`, { modulo: opcion || 'notificaciones', detalle: detalle ? { detalle: String(detalle).slice(0, 255) } : undefined }).catch(() => {});
+    }
     return r.insertId || null;
   } catch (e) {
     console.error('[notificaciones] No se pudo crear el aviso:', e.message);

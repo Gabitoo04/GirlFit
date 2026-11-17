@@ -4,11 +4,13 @@
 const { pool } = require('../config/db');
 
 const UNA_HORA = 60 * 60 * 1000;
+// Todo lo que el sistema hace solo queda en la bitácora como "Sistema (automático)" (Auditoría → Automático)
+const anotar = (descripcion, modulo) => require('./bitacoraService').sistema('AUTOMATICO', descripcion, { modulo }).catch(() => {});
 
-async function ejecutar(nombre, sql) {
+async function ejecutar(nombre, sql, modulo) {
   try {
     const [r] = await pool.execute(sql);
-    if (r.affectedRows > 0) console.log(`[tareas] ${nombre}: ${r.affectedRows}`);
+    if (r.affectedRows > 0) { console.log(`[tareas] ${nombre}: ${r.affectedRows}`); await anotar(`${nombre}: ${r.affectedRows}`, modulo); }
     return r.affectedRows;
   } catch (e) {
     console.error(`[tareas] Error en "${nombre}":`, e.message);
@@ -17,23 +19,23 @@ async function ejecutar(nombre, sql) {
 }
 
 // El acceso ya se decide por fecha; esto mantiene el estado coherente para listados y reportes.
-const marcarMembresiasVencidas = () => ejecutar('membresías marcadas como Vencida',
-  "UPDATE clientes_membresias SET estado = 'Vencida' WHERE estado = 'Activa' AND fecha_vencimiento < CURDATE()");
+const marcarMembresiasVencidas = () => ejecutar('Membresías marcadas como Vencida (pasó su fecha)',
+  "UPDATE clientes_membresias SET estado = 'Vencida' WHERE estado = 'Activa' AND fecha_vencimiento < CURDATE()", 'membresias');
 
-const cerrarCongelamientosTerminados = () => ejecutar('congelamientos terminados',
-  "UPDATE congelamientos SET estado = 'Terminado' WHERE estado = 'Activo' AND hasta < CURDATE()");
+const cerrarCongelamientosTerminados = () => ejecutar('Congelamientos terminados (llegó su fecha final)',
+  "UPDATE congelamientos SET estado = 'Terminado' WHERE estado = 'Activo' AND hasta < CURDATE()", 'membresias');
 
 // Códigos de recuperación de un solo uso: no tiene sentido guardarlos usados o vencidos
-const limpiarCodigosRecuperacion = () => ejecutar('códigos de recuperación antiguos eliminados',
-  'DELETE FROM codigos_recuperacion WHERE (usado = 1 OR expira_en < NOW()) AND creado_en < NOW() - INTERVAL 7 DAY');
+const limpiarCodigosRecuperacion = () => ejecutar('Códigos de recuperación de contraseña vencidos borrados',
+  'DELETE FROM codigos_recuperacion WHERE (usado = 1 OR expira_en < NOW()) AND creado_en < NOW() - INTERVAL 7 DAY', 'auth');
 
 // Códigos de verificación de correo vencidos (más de 2 días)
-const limpiarVerificacionesCorreo = () => ejecutar('verificaciones de correo antiguas eliminadas',
-  'DELETE FROM verificaciones_correo WHERE creado_en < NOW() - INTERVAL 2 DAY');
+const limpiarVerificacionesCorreo = () => ejecutar('Códigos de verificación de correo vencidos borrados',
+  'DELETE FROM verificaciones_correo WHERE creado_en < NOW() - INTERVAL 2 DAY', 'web');
 
 // "Mantener mi sesión" de Mi cuenta: dispositivos cuyo plazo de 30 días ya venció
-const limpiarDispositivosMiCuenta = () => ejecutar('sesiones de Mi cuenta vencidas eliminadas',
-  'DELETE FROM mi_cuenta_dispositivos WHERE vence_en < NOW()');
+const limpiarDispositivosMiCuenta = () => ejecutar('Sesiones guardadas de Mi cuenta vencidas cerradas',
+  'DELETE FROM mi_cuenta_dispositivos WHERE vence_en < NOW()', 'mi_cuenta');
 
 // Pedidos web pagados que no se recogen en 3 días: un recordatorio por correo (una sola vez)
 const DIAS_RECORDATORIO_PEDIDO = 3;
@@ -53,7 +55,7 @@ async function recordarPedidosSinRecoger() {
         enviados++;
       }
     }
-    if (enviados) console.log(`[tareas] recordatorios de pedidos sin recoger: ${enviados}`);
+    if (enviados) { console.log(`[tareas] recordatorios de pedidos sin recoger: ${enviados}`); await anotar(`Correos de recordatorio por pedidos sin recoger: ${enviados}`, 'ventas'); }
     return enviados;
   } catch (e) {
     console.error('[tareas] Error en recordatorios de pedidos:', e.message);
@@ -63,13 +65,14 @@ async function recordarPedidosSinRecoger() {
 
 async function cadaHora() {
   const borrados = require('../utils/registroErrores').limpiarRegistrosAntiguos();
-  if (borrados) console.log(`[tareas] registros de errores antiguos eliminados: ${borrados}`);
+  if (borrados) { console.log(`[tareas] registros de errores antiguos eliminados: ${borrados}`); await anotar(`Archivos de registro de errores antiguos borrados: ${borrados}`, 'configuracion'); }
   await marcarMembresiasVencidas();
   await cerrarCongelamientosTerminados();
   await limpiarCodigosRecuperacion();
   await limpiarVerificacionesCorreo();
   await limpiarDispositivosMiCuenta();
-  await require('./avisosService').procesarAvisosAutomaticos();
+  const avisos = await require('./avisosService').procesarAvisosAutomaticos().catch(() => null);
+  if (avisos && (avisos.enviados || avisos.errores)) await anotar(`Correos de aviso de vencimiento de membresía: ${avisos.enviados} enviados${avisos.errores ? `, ${avisos.errores} con error` : ''}`, 'membresias');
   await recordarPedidosSinRecoger();
   await require('./stockService').revisar(); // stock bajo (por si cambió fuera de una venta)
   await require('./notificacionesService').porVencer(require('../utils/constantes').fechaLocal()); // campana: vencen hoy o mañana
@@ -79,7 +82,11 @@ async function cadaHora() {
 // Pagos en línea en revisión: respaldo del aviso de Mercado Pago (que necesita una URL pública con HTTPS)
 const DIEZ_MINUTOS = 10 * 60 * 1000;
 async function revisarPagosPendientes() {
-  try { return await require('./pagosPendientesService').revisarPendientes(); } catch (e) { console.error('[tareas] Error al revisar pagos pendientes:', e.message); return 0; }
+  try {
+    const n = await require('./pagosPendientesService').revisarPendientes();
+    if (n) await anotar(`Pagos en línea que estaban en revisión resueltos con la pasarela: ${n}`, 'pagos');
+    return n;
+  } catch (e) { console.error('[tareas] Error al revisar pagos pendientes:', e.message); return 0; }
 }
 
 function iniciarTareas() {
@@ -92,7 +99,9 @@ function iniciarTareas() {
   facturar();
   setInterval(facturar, DIEZ_MINUTOS).unref();
   // Salida automática de las clientas a las 3 horas de su ingreso (asistenciaService)
-  const salidas = () => require('./asistenciaService').cerrarSalidasAutomaticas().catch(e => console.error('[tareas] Error en la salida automática:', e.message));
+  const salidas = () => require('./asistenciaService').cerrarSalidasAutomaticas()
+    .then(n => (n ? anotar(`Salida marcada sola a ${n} clienta(s) (pasaron 3 horas desde su ingreso)`, 'asistencias') : null))
+    .catch(e => console.error('[tareas] Error en la salida automática:', e.message));
   salidas();
   setInterval(salidas, 5 * 60 * 1000).unref();
 }
