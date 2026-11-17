@@ -13,7 +13,7 @@ import Modal from 'react-bootstrap/Modal';
 import { io } from 'socket.io-client';
 import Pagina from '../componentes/Pagina.jsx';
 import { CampoNumero, Selector, Campo } from '../componentes/Campos.jsx';
-import { AccionesFila, BotonesGuardar, Estado, FilaVacia, FiltrosRapidos, NombrePersona, FilasCargando, nombrePropio } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, FiltrosRapidos, NombrePersona, FilasCargando, nombrePropio } from '../componentes/Ui.jsx';
 import Mapa from '../componentes/Mapa.jsx';
 import { api, soles } from '../nucleo/api';
 import { confirmar, escaparHTML, pedirMotivo, Swal, toast } from '../nucleo/avisos';
@@ -21,7 +21,7 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import { pedirCobroAlRecibir } from '../componentes/PagoEnPartes.jsx';
 import './Delivery.css';
 
-const PESTANAS = [['pedidos', 'fa-box', 'Pedidos'], ['repartidores', 'fa-motorcycle', 'Repartidores'], ['postulaciones', 'fa-user-plus', 'Postulaciones'], ['config', 'fa-sliders-h', 'Configuración']];
+const PESTANAS = [['pedidos', 'fa-box', 'Pedidos'], ['entregados', 'fa-check-circle', 'Entregados'], ['repartidores', 'fa-motorcycle', 'Repartidores'], ['postulaciones', 'fa-user-plus', 'Postulaciones'], ['config', 'fa-sliders-h', 'Configuración']];
 const ETAPAS = {
   'Sin repartidor': { tipo: 'error', icono: 'fa-user-slash' },
   'En espera': { tipo: 'aviso', icono: 'fa-hourglass-half' },
@@ -31,7 +31,7 @@ const ETAPAS = {
 };
 const VEHICULOS = ['Moto', 'Bicicleta', 'Auto', 'A pie'];
 // Tablero (prototipo de Claude Design): una columna por etapa, de izquierda a derecha como avanza el pedido
-const COLUMNAS = [['Sin repartidor', 'dl-col-sin'], ['En espera', 'dl-col-espera'], ['Listo', 'dl-col-listo'], ['En camino', 'dl-col-camino'], ['Entregado', 'dl-col-entregado']];
+const COLUMNAS = [['Sin repartidor', 'dl-col-sin'], ['En espera', 'dl-col-espera'], ['Listo', 'dl-col-listo'], ['En camino', 'dl-col-camino']];
 const leerVista = () => { try { return localStorage.getItem('girlfit_delivery_vista') || 'tablero'; } catch (e) { return 'tablero'; } };
 // "2026-11-16 18:30" -> "hace 25 min" / "hace 2 h" / "16/11 18:30"
 function haceCuanto(f) {
@@ -53,6 +53,7 @@ function Etapa({ etapa }) {
 
 export default function Delivery({ sesion, ir }) {
   const [pestana, setPestana] = useState('pedidos');
+  const [buscarEntregado, setBuscarEntregado] = useState('');
 
   // ---------- Pedidos ----------
   const [pedidos, setPedidos] = useState(null);
@@ -193,9 +194,35 @@ export default function Delivery({ sesion, ir }) {
     { id: 'Sin repartidor', texto: 'Sin repartidor', n: cuenta(p => p.etapa === 'Sin repartidor'), tipo: 'error' },
     { id: 'En espera', texto: 'En espera', n: cuenta(p => p.etapa === 'En espera'), tipo: 'aviso' },
     { id: 'Listo', texto: 'Listos', n: cuenta(p => p.etapa === 'Listo') },
-    { id: 'En camino', texto: 'En camino', n: cuenta(p => p.etapa === 'En camino') },
-    { id: 'Entregado', texto: 'Entregados (7 días)', n: cuenta(p => p.etapa === 'Entregado') }
+    { id: 'En camino', texto: 'En camino', n: cuenta(p => p.etapa === 'En camino') }
   ];
+  // Tarjeta de un pedido (tablero y Entregados): mismo modelo del prototipo
+  const tarjetaPedido = (p) => (
+<article key={p.id} className="dl-tarjeta" data-pedido={p.id}>
+      <div className="d-flex align-items-baseline gap-2"><b className="flex-grow-1">#{p.id}</b><span className="small text-muted">{haceCuanto(p.fecha)}</span></div>
+      <div className="fw-bold"><NombrePersona nombre={p.cliente} /></div>
+      <div className="small text-muted"><i className="fas fa-map-marker-alt me-1"></i>{p.distrito_envio}{p.destino_lat !== null ? <> · <button type="button" className="btn btn-link btn-sm p-0 align-baseline" onClick={() => setMapaPedido(p)}>ver mapa</button></> : null}</div>
+      <div className="small">{p.productos}</div>
+      <div className="d-flex align-items-center gap-2"><span className="monto flex-grow-1">{soles(p.total)}</span>
+        {p.por_cobrar > 0 ? <Estado tipo="aviso" icono="fa-hand-holding-usd">Cobrar al recibir</Estado>
+          : p.estado_pago === 'Pagado' ? <Estado tipo="ok" icono="fa-check">Pagado</Estado> : <Estado tipo="error" icono="fa-clock">Pago sin aprobar</Estado>}</div>
+      {p.entrega === 'Por enviar' ? (
+        <select className="form-select form-select-sm" aria-label={`Repartidor del pedido ${p.id}`} value={p.repartidor_id || ''} onChange={e => asignar(p, e.target.value)}>
+          <option value="">— Elegir repartidor —</option>
+          {activos.map(r => <option key={r.id} value={r.id}>{r.nombre} ({r.vehiculo})</option>)}
+        </select>
+      ) : p.repartidor ? <div className="dl-repartidor"><i className="fas fa-motorcycle"></i><span>{nombrePropio(p.repartidor)}{p.enviado_en && p.etapa === 'En camino' ? <span className="text-muted fw-normal"> · salió {p.enviado_en}</span> : null}</span></div> : null}
+      {p.etapa === 'En espera' ? <button type="button" className="btn btn-gym btn-sm fw-bold w-100" onClick={() => listo(p)}><i className="fas fa-box me-1"></i>Marcar listo</button> : null}
+      {p.etapa === 'Listo' ? <div className="small text-muted">Listo{p.listo_en ? ` desde las ${p.listo_en}` : ''}: el repartidor lo recoge.</div> : null}
+      {p.etapa === 'En camino' ? <button type="button" className="btn btn-outline-success btn-sm fw-bold w-100" onClick={() => entregar(p)}><i className="fas fa-check me-1"></i>Entregado</button> : null}
+      {p.entrega === 'Por enviar' ? (
+        <div className="d-flex gap-3 small">
+          {p.etapa === 'Listo' ? <button type="button" className="btn btn-link btn-sm p-0" onClick={() => listo(p, false)}>Volver a en espera</button> : null}
+          <button type="button" className="btn btn-link btn-sm p-0" onClick={() => enviarConOtro(p)}>Enviar con otra persona</button>
+        </div>
+      ) : null}
+    </article>
+  );
   const visibles = filtro === 'pendientes' ? lista.filter(p => p.etapa !== 'Entregado') : lista.filter(p => p.etapa === filtro);
   const activos = (repartidores || []).filter(r => r.estado === 'Activo');
   const pendientesPost = (postulaciones || []).length;
@@ -216,6 +243,7 @@ export default function Delivery({ sesion, ir }) {
             <button type="button" role="tab" aria-selected={pestana === id} className={`nav-link${pestana === id ? ' active' : ''}`} id={`dl-tab-${id}`} onClick={() => setPestana(id)}>
               <i className={`fas ${icono} me-2`}></i>{texto}
               {id === 'postulaciones' && estadoPost === 'Pendiente' && pendientesPost ? <span className="badge text-bg-warning ms-2">{pendientesPost}</span> : null}
+              {id === 'entregados' && pedidos ? <span className="dl-tab-n ms-2">{cuenta(p => p.etapa === 'Entregado')}</span> : null}
             </button>
           </li>
         ))}
@@ -252,32 +280,7 @@ export default function Delivery({ sesion, ir }) {
                   <header className="dl-columna-titulo"><span className="dl-punto"></span><span className="flex-grow-1">{etapa === 'Entregado' ? 'Entregados (7 días)' : etapa}</span><span className="dl-contador">{pedidos === null ? '…' : enColumna.length}</span></header>
                   {pedidos === null ? <div className="gf-hueso" style={{ height: 120, borderRadius: 16 }}></div> : null}
                   {pedidos !== null && !enColumna.length ? <div className="dl-columna-vacia">Sin pedidos</div> : null}
-                  {enColumna.map(p => (
-                    <article key={p.id} className="dl-tarjeta" data-pedido={p.id}>
-                      <div className="d-flex align-items-baseline gap-2"><b className="flex-grow-1">#{p.id}</b><span className="small text-muted">{haceCuanto(p.fecha)}</span></div>
-                      <div className="fw-bold"><NombrePersona nombre={p.cliente} /></div>
-                      <div className="small text-muted"><i className="fas fa-map-marker-alt me-1"></i>{p.distrito_envio}{p.destino_lat !== null ? <> · <button type="button" className="btn btn-link btn-sm p-0 align-baseline" onClick={() => setMapaPedido(p)}>ver mapa</button></> : null}</div>
-                      <div className="small">{p.productos}</div>
-                      <div className="d-flex align-items-center gap-2"><span className="monto flex-grow-1">{soles(p.total)}</span>
-                        {p.por_cobrar > 0 ? <Estado tipo="aviso" icono="fa-hand-holding-usd">Cobrar al recibir</Estado>
-                          : p.estado_pago === 'Pagado' ? <Estado tipo="ok" icono="fa-check">Pagado</Estado> : <Estado tipo="error" icono="fa-clock">Pago sin aprobar</Estado>}</div>
-                      {p.entrega === 'Por enviar' ? (
-                        <select className="form-select form-select-sm" aria-label={`Repartidor del pedido ${p.id}`} value={p.repartidor_id || ''} onChange={e => asignar(p, e.target.value)}>
-                          <option value="">— Elegir repartidor —</option>
-                          {activos.map(r => <option key={r.id} value={r.id}>{r.nombre} ({r.vehiculo})</option>)}
-                        </select>
-                      ) : p.repartidor ? <div className="dl-repartidor"><i className="fas fa-motorcycle"></i><span>{nombrePropio(p.repartidor)}{p.enviado_en && p.etapa === 'En camino' ? <span className="text-muted fw-normal"> · salió {p.enviado_en}</span> : null}</span></div> : null}
-                      {p.etapa === 'En espera' ? <button type="button" className="btn btn-gym btn-sm fw-bold w-100" onClick={() => listo(p)}><i className="fas fa-box me-1"></i>Marcar listo</button> : null}
-                      {p.etapa === 'Listo' ? <div className="small text-muted">Listo{p.listo_en ? ` desde las ${p.listo_en}` : ''}: el repartidor lo recoge.</div> : null}
-                      {p.etapa === 'En camino' ? <button type="button" className="btn btn-outline-success btn-sm fw-bold w-100" onClick={() => entregar(p)}><i className="fas fa-check me-1"></i>Entregado</button> : null}
-                      {p.entrega === 'Por enviar' ? (
-                        <div className="d-flex gap-3 small">
-                          {p.etapa === 'Listo' ? <button type="button" className="btn btn-link btn-sm p-0" onClick={() => listo(p, false)}>Volver a en espera</button> : null}
-                          <button type="button" className="btn btn-link btn-sm p-0" onClick={() => enviarConOtro(p)}>Enviar con otra persona</button>
-                        </div>
-                      ) : null}
-                    </article>
-                  ))}
+                  {enColumna.map(tarjetaPedido)}
                 </section>
               );
             })}
@@ -338,6 +341,32 @@ export default function Delivery({ sesion, ir }) {
       </div>
 
       {/* ---------- Repartidores ---------- */}
+      {/* ---------- Entregados (historial de los últimos 7 días) ---------- */}
+      <div hidden={pestana !== 'entregados'}>
+        {(() => {
+          const t = buscarEntregado.trim().toLowerCase();
+          const entregados = lista.filter(p => p.etapa === 'Entregado')
+            .filter(p => !t || [p.id, p.cliente, p.distrito_envio, p.repartidor, p.productos].join(' ').toLowerCase().includes(t));
+          const total = entregados.reduce((s2, p) => s2 + Number(p.total || 0), 0);
+          return (
+            <>
+              <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <div className="dl-resumen mb-0">
+                  <div><i className="fas fa-check-circle"></i><span>Entregados en 7 días</span><b>{entregados.length}</b></div>
+                  <div><i className="fas fa-coins"></i><span>Vendido</span><b>{soles(total)}</b></div>
+                </div>
+                <div className="dl-buscar ms-auto"><Buscador id="buscador-entregados" placeholder="Buscar por clienta, N.º, distrito o repartidor" valor={buscarEntregado} alCambiar={setBuscarEntregado} /></div>
+              </div>
+              <div className="dl-entregados" id="dl-entregados">
+                {pedidos === null ? <div className="gf-hueso" style={{ height: 160, borderRadius: 16 }}></div>
+                  : !entregados.length ? <div className="dl-columna-vacia">{t ? 'No hay entregados con esa búsqueda' : 'Todavía no hay pedidos entregados en los últimos 7 días'}</div>
+                    : entregados.map(tarjetaPedido)}
+              </div>
+            </>
+          );
+        })()}
+      </div>
+
       <div hidden={pestana !== 'repartidores'}>
         <div className="table-container">
           <div className="table-responsive">

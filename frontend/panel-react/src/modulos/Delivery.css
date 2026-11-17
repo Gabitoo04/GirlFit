@@ -35,3 +35,10 @@
 .dl-resumen > div span { font-size: 13.5px; color: #6B6762; font-weight: 700; }
 .dl-resumen > div b { font-size: 15px; }
 .dl-resumen-vivo { margin-left: auto; font-size: 13px; font-weight: 700; color: #6B6762; }
+
+/* Entregados: historial aparte con las mismas tarjetas, en una grilla */
+.dl-entregados { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; align-items: start; }
+.dl-entregados > .dl-columna-vacia, .dl-entregados > .gf-hueso { grid-column: 1 / -1; }
+.dl-buscar { flex: 1 1 260px; max-width: 420px; }
+.dl-buscar > * { margin-bottom: 0 !important; }
+.dl-tab-n { font-size: 11.5px; font-weight: 900; padding: 1px 8px; border-radius: 10px; background: #E3F4EC; color: #1E7A46; }

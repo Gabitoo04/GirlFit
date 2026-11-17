@@ -440,7 +440,8 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await portal.$$eval(`${tarjeta} button`, bs => bs.find(b => /Entregado/.test(b.textContent)).click());
     await cuenta.waitForFunction(() => /Entregado/.test((document.querySelector('#mcPedidos .mc-paso.actual') || {}).innerText || ''), { timeout: 10000 });
     assert.equal(await cuenta.evaluate(() => window.__sinRecargar), true, 'Mi cuenta no se recargó');
-    await staff.waitForFunction(columna, { timeout: 10000 }, fila, 'Entregado'); // pasó a la columna de entregados
+    await staff.waitForSelector(`#dl-entregados [data-pedido="${v.id}"]`, { timeout: 10000 }); // pasó a la sección Entregados
+    assert.equal(await staff.$(fila), null, 'ya no está en el tablero');
     const [[pago]] = await e.ctx.pool.query('SELECT p.estado, p.metodo_pago, p.operacion FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ?', [v.id]);
     assert.deepEqual([pago.estado, pago.metodo_pago, pago.operacion], ['Pagado', 'Yape', operacion]);
     assert.deepEqual(staff.erroresJS, []);
