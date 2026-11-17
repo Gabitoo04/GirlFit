@@ -97,6 +97,9 @@ export const miCuenta = {
   // Calle y distrito de un punto del mapa, y al revés (el punto de una dirección escrita)
   direccionDe: (lat, lng) => api(`/api/publico/direccion?lat=${lat}&lng=${lng}`),
   buscarDireccion: (direccion, distrito) => api(`/api/publico/direccion/buscar?direccion=${encodeURIComponent(direccion)}&distrito=${encodeURIComponent(distrito)}`),
+  // Sugerencias mientras escribe la dirección (calles con su distrito, cerca del gimnasio) y dónde abre el mapa
+  sugerirDireccion: (q, cerca) => api(`/api/publico/direccion/sugerir?q=${encodeURIComponent(q)}${cerca ? `&lat=${cerca.lat}&lng=${cerca.lng}` : ''}`),
+  centroMapa: () => api('/api/publico/direccion/centro'),
   contactoGimnasio: () => api('/api/config_web'),
   guiaEjercicio: (nombre) => api('/api/publico/ejercicios/guia?nombre=' + encodeURIComponent(nombre)),
   salir: () => api('/api/publico/mi-cuenta/salir', {})

@@ -8,6 +8,7 @@ import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleShe
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Location from 'expo-location';
 import { leerToken, miCuenta } from '../api';
 import { Boton, Cargando, MensajeError, Segmentado, Tarjeta, soles, Text, TextInput, useAviso } from '../componentes';
 import { colores, radio } from '../tema';
@@ -152,8 +153,21 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
   const clave = useRef(null);
   const mapa = useRef(null);
   const pinPropio = useRef(false); // si ella marcó el punto, escribir la dirección ya no lo mueve
+  const [sugerencias, setSugerencias] = useState([]); // direcciones sugeridas mientras escribe
+  const [ubicando, setUbicando] = useState(false);
+  const esperaSug = useRef(null);
+  const consultaSug = useRef(0);
+  const centro = useRef(null); // la sede del gimnasio: ahí abre el mapa
 
   useEffect(() => { if (visible) miCuenta.delivery().then(setDelivery).catch(() => setDelivery({ activo: false })); }, [visible]);
+  useEffect(() => { if (visible && !centro.current) miCuenta.centroMapa().then(c => { centro.current = c; }).catch(() => {}); }, [visible]);
+  useEffect(() => () => clearTimeout(esperaSug.current), []);
+  const moverPin = (lat, lng) => { if (mapa.current) mapa.current.injectJavaScript(`window.ponerEn(${Number(lat)},${Number(lng)});true;`); };
+  // Al abrir el mapa sin punto marcado, se centra en el gimnasio (no en Lima)
+  const alCargarMapa = () => {
+    const c = centro.current;
+    if (!punto && c && isFinite(c.lat) && mapa.current) mapa.current.injectJavaScript(`mapa.setView([${Number(c.lat)},${Number(c.lng)}],14);true;`);
+  };
 
   const lineas = carrito.map(i => ({ ...i, p: productos.find(x => x.id === i.id) })).filter(i => i.p);
   const cuerpoBase = () => ({
@@ -177,15 +191,65 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
   // Cualquier cambio en el pedido es un intento nuevo
   useEffect(() => { clave.current = null; }, [llaveCotizar, pagoAlRecibir]);
 
-  async function alMarcar(p) {
+  // reemplazar: con "Usar mi ubicación" se ponen la calle y el distrito de ese punto aunque ya hubiera algo escrito
+  async function alMarcar(p, { reemplazar = false } = {}) {
     pinPropio.current = true;
     setPunto(p);
+    setSugerencias([]);
     setAyudaMapa('Buscando la dirección de ese punto…');
     try {
       const d = await miCuenta.direccionDe(p.lat, p.lng);
-      setEnvio(e => ({ ...e, direccion: e.direccion || d.direccion || '', distrito: e.distrito || d.distrito || '', referencia: e.referencia || d.zona || '' }));
-      setAyudaMapa('¡Listo! Revisa que la dirección esté bien. Puedes arrastrar el pin si no quedó exacto.');
+      setEnvio(e => (reemplazar && (d.direccion || d.distrito)
+        ? { ...e, direccion: d.direccion || e.direccion, distrito: d.distrito || e.distrito, referencia: e.referencia || d.zona || '' }
+        : { ...e, direccion: e.direccion || d.direccion || '', distrito: e.distrito || d.distrito || '', referencia: e.referencia || d.zona || '' }));
+      setAyudaMapa(!d.direccion && !d.distrito ? 'Punto marcado. No encontramos la dirección: escríbela arriba.'
+        : d.direccion && !/\d/.test(d.direccion) ? '¡Listo! Agrega el número de tu casa o dpto. y revisa que el pin esté en tu puerta.'
+          : '¡Listo! Revisa que la dirección esté bien. Puedes arrastrar el pin si no quedó exacto.');
     } catch (e) { setAyudaMapa('Punto marcado. Escribe la dirección arriba.'); }
+  }
+
+  // "Usar mi ubicación actual": el GPS del celular (pide permiso solo esta vez) y se llenan la calle y el distrito
+  async function usarMiUbicacion() {
+    setUbicando(true);
+    setAyudaMapa('Buscando tu ubicación…');
+    try {
+      const permiso = await Location.requestForegroundPermissionsAsync();
+      if (permiso.status !== 'granted') { setAyudaMapa('Sin permiso de ubicación: escribe tu calle o toca el mapa en tu casa.'); setUbicando(false); return; }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const p = { lat: +pos.coords.latitude.toFixed(6), lng: +pos.coords.longitude.toFixed(6) };
+      moverPin(p.lat, p.lng);
+      await alMarcar(p, { reemplazar: true });
+      const precision = Math.round(pos.coords.accuracy || 0);
+      if (precision > 100) setAyudaMapa(`Tu ubicación es aproximada (unos ${precision >= 1000 ? `${Math.round(precision / 100) / 10} km` : `${precision} m`}). Arrastra el pin hasta tu casa.`);
+    } catch (e) { setAyudaMapa('No pudimos leer tu ubicación: activa el GPS o toca el mapa en tu casa.'); }
+    setUbicando(false);
+  }
+
+  // Sugerencias mientras escribe la calle (como las apps de delivery)
+  function escribirDireccion(t) {
+    setEnvio(e => ({ ...e, direccion: t }));
+    clearTimeout(esperaSug.current);
+    if (t.replace(/[^a-záéíóúñ0-9]/gi, '').length < 3) { setSugerencias([]); return; }
+    esperaSug.current = setTimeout(async () => {
+      const n = ++consultaSug.current;
+      try {
+        const r = await miCuenta.sugerirDireccion(t, punto);
+        if (n === consultaSug.current) setSugerencias(Array.isArray(r) ? r : []);
+      } catch (e) { if (n === consultaSug.current) setSugerencias([]); }
+    }, 300);
+  }
+  function elegirSugerencia(x) {
+    consultaSug.current++;
+    setSugerencias([]);
+    setEnvio(e => ({ ...e, direccion: x.direccion || e.direccion, distrito: x.distrito || e.distrito, referencia: e.referencia || x.zona || '' }));
+    if (isFinite(x.lat) && isFinite(x.lng)) {
+      pinPropio.current = true;
+      setPunto({ lat: x.lat, lng: x.lng });
+      moverPin(x.lat, x.lng);
+      setAyudaMapa(x.exacto ? 'Ubicamos tu dirección. Revisa que el pin esté en tu casa; si no, arrástralo.'
+        : /\d/.test(x.direccion) ? 'Ubicamos tu calle: arrastra el pin hasta tu casa (o toca el mapa en el lugar exacto).'
+          : '¡Listo! Agrega el número de tu casa y mueve el pin hasta la puerta.');
+    }
   }
 
   async function ubicarDireccion() {
@@ -195,7 +259,7 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
       const r = await miCuenta.buscarDireccion(envio.direccion.trim(), envio.distrito.trim());
       if (r && r.punto && !pinPropio.current) {
         setPunto({ lat: r.punto.lat, lng: r.punto.lng });
-        if (mapa.current) mapa.current.injectJavaScript(`window.ponerEn(${Number(r.punto.lat)},${Number(r.punto.lng)});true;`);
+        moverPin(r.punto.lat, r.punto.lng);
         setAyudaMapa(r.exacto ? 'Ubicamos tu dirección. Revisa que el pin esté en tu casa; si no, arrástralo.' : 'Ubicamos tu calle, no el número exacto: arrastra el pin hasta tu casa.');
       } else setAyudaMapa('No encontramos esa dirección en el mapa: toca el mapa en tu casa.');
     } catch (e) { setAyudaMapa('No encontramos esa dirección en el mapa: toca el mapa en tu casa.'); }
@@ -279,8 +343,24 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
               {delivery ? <Opciones valor={entrega} opciones={opcionesEntrega} alCambiar={setEntrega} /> : <ActivityIndicator color={colores.rosa} />}
               {entrega === 'Delivery' ? (
                 <View>
-                  <Campo etiqueta="Dirección (calle, número, dpto.)" value={envio.direccion} maxLength={200}
-                    onChangeText={t => setEnvio(e => ({ ...e, direccion: t }))} onEndEditing={ubicarDireccion} />
+                  <Boton texto="Usar mi ubicación actual" textoCargando="Buscando tu ubicación…" cargando={ubicando} icono="locate" secundario onPress={usarMiUbicacion} style={{ marginTop: 12 }} />
+                  <Text style={[estilos.gris, { textAlign: 'center', marginTop: 6 }]}>o escribe tu calle y elige de la lista</Text>
+                  <Campo etiqueta="Dirección (calle, número, dpto.)" value={envio.direccion} maxLength={200} placeholder="Ej.: San Pedro 450" autoCorrect={false}
+                    onChangeText={escribirDireccion} onEndEditing={() => setTimeout(ubicarDireccion, 300)} />
+                  {sugerencias.length ? (
+                    <View style={estilos.sugerencias}>
+                      {sugerencias.map((x, i) => (
+                        <Pressable key={`${x.titulo}-${i}`} onPress={() => elegirSugerencia(x)} style={({ pressed }) => [estilos.sugerencia, pressed && { backgroundColor: colores.rosaSuave }, i === sugerencias.length - 1 && { borderBottomWidth: 0 }]}
+                          accessibilityRole="button" accessibilityLabel={`${x.titulo}, ${x.detalle}`}>
+                          <Ionicons name="location-outline" size={18} color={colores.rosa} style={{ marginTop: 2 }} />
+                          <View style={{ flex: 1 }}>
+                            <Text style={estilos.sugerenciaTitulo} numberOfLines={1}>{x.titulo}</Text>
+                            <Text style={estilos.gris} numberOfLines={2}>{x.detalle}</Text>
+                          </View>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
                   <Campo etiqueta="Distrito" value={envio.distrito} maxLength={80}
                     onChangeText={t => setEnvio(e => ({ ...e, distrito: t }))} onEndEditing={ubicarDireccion} />
                   <Campo etiqueta="Referencia (opcional)" value={envio.referencia} maxLength={200} placeholder="Ej.: frente al parque"
@@ -289,7 +369,7 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
                     onChangeText={t => setEnvio(e => ({ ...e, celular: t.replace(/\D/g, '') }))} />
                   <Text style={[estilos.etiqueta, { marginTop: 14 }]}>Punto exacto de entrega</Text>
                   <View style={estilos.mapa}>
-                    <WebView ref={mapa} originWhitelist={['*']} source={{ html: HTML_ELEGIR }} javaScriptEnabled nestedScrollEnabled setSupportMultipleWindows={false}
+                    <WebView ref={mapa} originWhitelist={['*']} source={{ html: HTML_ELEGIR }} javaScriptEnabled nestedScrollEnabled setSupportMultipleWindows={false} onLoadEnd={alCargarMapa}
                       onMessage={(e) => { try { const p = JSON.parse(e.nativeEvent.data); if (isFinite(p.lat) && isFinite(p.lng)) alMarcar(p); } catch (err) { /* nada */ } }} />
                   </View>
                   <Text style={[estilos.gris, { marginTop: 6 }]}>{ayudaMapa}</Text>
@@ -429,6 +509,9 @@ export default function Tienda({ clienteId, datos, recargarAviso, alCambiarBolsa
 }
 
 const estilos = StyleSheet.create({
+  sugerencias: { marginTop: 4, borderWidth: 1, borderColor: '#EEE7DF', borderRadius: 14, backgroundColor: '#fff', overflow: 'hidden' },
+  sugerencia: { flexDirection: 'row', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#F3EEE8' },
+  sugerenciaTitulo: { fontSize: 15, fontWeight: '800', color: colores.texto },
   gris: { color: colores.gris, fontSize: 13 },
   texto: { color: colores.texto, fontSize: 14 },
   textoVerde: { color: colores.verde, fontSize: 14, fontWeight: '700' },

@@ -2,7 +2,7 @@
   "expo": {
     "name": "GIRL FIT",
     "slug": "girlfit",
-    "version": "1.2.6",
+    "version": "1.2.7",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -39,6 +39,12 @@
           "icon": "./assets/android-icon-monochrome.png",
           "color": "#AD5577",
           "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "GIRL FIT usa tu ubicación solo para marcar dónde te llevamos tu pedido de la tienda."
         }
       ],
       "expo-web-browser",
