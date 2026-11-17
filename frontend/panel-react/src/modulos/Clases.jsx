@@ -15,6 +15,7 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 import { rangoFecha } from '../nucleo/fechas';
+import './Clases.css';
 
 // "2026-10-21" -> "Mié, 21 oct" (primera letra en mayúscula)
 const fechaCorta = (f) => {
@@ -137,39 +138,62 @@ export default function Clases({ sesion, ir }) {
       ayuda="Arma el horario semanal o crea clases de un solo día; las clientas reservan desde la página web hasta 30 días antes."
       acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Nueva clase</button>}>
 
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h5 className="fw-bold mb-0"><i className="fas fa-clock me-2" style={{ color: 'var(--gf-pink)' }}></i>
-          {desde === hoy ? 'Próximos 7 días' : `Del ${fechaCorta(desde)} al ${fechaCorta(hasta)}`}</h5>
-        <div className="btn-group" role="group" aria-label="Cambiar de semana">
-          <button type="button" className="btn btn-outline-secondary btn-sm" disabled={desde <= hoy} onClick={() => setDesde(d => (sumarDias(d, -7) < hoy ? hoy : sumarDias(d, -7)))}><i className="fas fa-chevron-left me-1"></i>Anterior</button>
-          <button type="button" className="btn btn-outline-secondary btn-sm" disabled={desde === hoy} onClick={() => setDesde(hoy)}>Hoy</button>
-          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setDesde(d => sumarDias(d, 7))}>Siguiente<i className="fas fa-chevron-right ms-1"></i></button>
+      {/* Semana (prototipo): flechas, resumen y una columna por día con sus clases */}
+      <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <div className="cl-semana" role="group" aria-label="Cambiar de semana">
+          <button type="button" aria-label="Semana anterior" disabled={desde <= hoy} onClick={() => setDesde(d => (sumarDias(d, -7) < hoy ? hoy : sumarDias(d, -7)))}><i className="fas fa-chevron-left"></i></button>
+          <span>{desde === hoy ? 'Próximos 7 días' : `Del ${fechaCorta(desde)} al ${fechaCorta(hasta)}`}</span>
+          <button type="button" aria-label="Semana siguiente" onClick={() => setDesde(d => sumarDias(d, 7))}><i className="fas fa-chevron-right"></i></button>
         </div>
+        {desde !== hoy ? <button type="button" className="btn btn-sm btn-outline-dark fw-bold" onClick={() => setDesde(hoy)}>Volver a hoy</button> : null}
+        {sesiones && sesiones.length ? (() => {
+          const reservas = sesiones.reduce((t, x) => t + Number(x.reservadas || 0), 0);
+          const cupos = sesiones.reduce((t, x) => t + Number(x.cupos || 0), 0);
+          return (
+            <div className="cl-resumen ms-auto">
+              <div><i className="fas fa-calendar-check"></i><span>Clases</span><b>{sesiones.length}</b></div>
+              <div><i className="fas fa-user-check"></i><span>Reservas</span><b>{reservas}</b></div>
+              <div><i className="fas fa-chart-pie"></i><span>Ocupación</span><b>{cupos ? Math.round(reservas * 100 / cupos) : 0}%</b></div>
+            </div>
+          );
+        })() : null}
       </div>
-      <div className="row g-3 mb-4" id="sesiones-clases">
-        {fallaSesiones ? <div className="col-12 text-danger">{fallaSesiones}</div>
-          : sesiones === null ? <div className="col-12"><TarjetasCargando /></div>
-            : !sesiones.length ? <div className="col-12 text-muted">No hay clases en estos 7 días. Crea una con "Nueva clase" o pasa a la semana siguiente.</div>
-              : sesiones.map(s => {
-                const pct = Math.min(100, Math.round((s.reservadas / s.cupos) * 100));
-                const color = pct >= 100 ? 'bg-danger' : pct >= 75 ? 'bg-warning' : 'bg-success';
-                return (
-                  <div className="col-md-6 col-xl-4" key={`${s.clase_id}-${s.fecha}`}>
-                    <div className="table-container h-100 p-3">
-                      <div className="d-flex justify-content-between align-items-start gap-2">
-                        <div>
-                          <div className="fw-bold">{s.nombre}{s.unica ? <span className="badge rounded-pill text-bg-warning ms-2">Un solo día</span> : null}</div>
-                          <div className="small text-muted">{fechaCorta(s.fecha)} · {s.hora} a {s.hora_fin || horaFin(s.hora, s.duracion_min)} ({s.duracion_min} min)</div>
-                          <div className="small text-muted">{[s.entrenadora, s.sede].filter(Boolean).join(' · ')}</div>
-                        </div>
-                        <button type="button" className="btn btn-sm btn-outline-secondary text-nowrap" onClick={() => verReservas(s)}><i className="fas fa-list me-1"></i>Lista</button>
-                      </div>
-                      <div className="progress mt-2" style={{ height: 8 }}><div className={`progress-bar ${color}`} style={{ width: `${pct}%` }}></div></div>
-                      <div className="small mt-1">{s.reservadas}/{s.cupos} reservadas{s.en_espera ? <> · <b>{s.en_espera} en espera</b></> : null}</div>
-                    </div>
+      <div className="cl-dias mb-4" id="sesiones-clases">
+        {fallaSesiones ? <div className="text-danger">{fallaSesiones}</div>
+          : sesiones === null ? <TarjetasCargando />
+            : Array.from({ length: 7 }, (_, i) => sumarDias(desde, i)).map(fecha => {
+              const delDia = sesiones.filter(x => x.fecha === fecha);
+              const [a, m, d] = fecha.split('-').map(Number);
+              const f = new Date(a, m - 1, d);
+              return (
+                <div key={fecha} className={`cl-dia${fecha === hoy ? ' hoy' : ''}`}>
+                  <div className="cl-dia-cabecera">
+                    <span className="cl-dia-nombre">{f.toLocaleDateString('es-PE', { weekday: 'short' })}</span>
+                    <span className="cl-dia-fecha">{f.toLocaleDateString('es-PE', { day: '2-digit', month: 'short' })}</span>
+                    {fecha === hoy ? <span className="cl-hoy">Hoy</span> : null}
                   </div>
-                );
-              })}
+                  {!delDia.length ? <div className="cl-vacio">Sin clases</div> : delDia.map(x => {
+                    const pct = Math.min(100, Math.round((x.reservadas / x.cupos) * 100));
+                    const llena = x.reservadas >= x.cupos;
+                    return (
+                      <button type="button" key={`${x.clase_id}-${x.fecha}`} className="cl-clase" onClick={() => verReservas(x)} title="Ver la lista de reservas">
+                        <div className="cl-clase-arriba">
+                          <span className="cl-hora">{x.hora}</span>
+                          {x.unica ? <span className="cl-etiqueta unica">Un solo día</span> : null}
+                          {llena ? <span className="cl-etiqueta llena">Llena</span> : null}
+                        </div>
+                        <span className="fw-bold cl-nombre">{x.nombre}</span>
+                        {x.entrenadora || x.sede ? <span className="cl-quien"><i className="fas fa-user"></i>{[x.entrenadora, x.sede].filter(Boolean).join(' · ')}</span> : null}
+                        <div className="cl-cupo">
+                          <div className="cl-barra"><span className={pct >= 100 ? 'llena' : pct >= 75 ? 'casi' : ''} style={{ width: `${pct}%` }}></span></div>
+                          <span>{x.reservadas}/{x.cupos}{x.en_espera ? ` · ${x.en_espera} en espera` : ''}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
       </div>
 
       {deUnDia.length ? (
