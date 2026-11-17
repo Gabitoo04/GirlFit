@@ -2,7 +2,8 @@
 // GIRL FIT - Historial de Ventas y Transacciones
 // =============================================
 // Lista de todos los pagos agrupados por mes (con buscador y filtro por día o mes) y, arriba, los pedidos de
-// la página web que la clienta recoge en recepción (se marcan como entregados aquí).
+// la página web que la clienta recoge en recepción (se marcan como entregados aquí). Diseño del prototipo: recuadro de
+// pedidos para recoger, meses en tarjetas y cada cobro con el ícono de su tipo (membresía, tienda o delivery).
 // Mismas rutas y mensajes que el módulo antiguo (frontend/panel/js/historial_ventas.js).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
@@ -28,6 +29,8 @@ function rangoDe(id) {
 // En pantalla "Cancelado" se muestra como "Anulado" (el dato guardado no cambia)
 const estadoVisible = (e) => (e === 'Cancelado' ? 'Anulado' : e);
 const TIPO_ESTADO = { Pagado: 'ok', Pendiente: 'aviso', Anulado: 'error' };
+const ICONO_TIPO = { membresia: 'fa-id-card', tienda: 'fa-box', delivery: 'fa-truck', otro: 'fa-receipt' };
+const soles = (n) => `S/ ${Number(n || 0).toFixed(2)}`;
 
 export default function HistorialVentas({ sesion, ir }) {
   const [ventas, setVentas] = useState(null); // null = cargando
@@ -138,21 +141,21 @@ export default function HistorialVentas({ sesion, ir }) {
       ayuda="Todos los pagos por mes y los pedidos de la web que se recogen en recepción. Los de delivery se manejan en el módulo Delivery."
       acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => ir('/pagos')}><i className="fas fa-plus me-2"></i>Registrar un pago</button>}>
       {/* Pedidos de la página web para recoger en recepción */}
-      <div className={`table-container mb-4${mostrarBloque ? '' : ' d-none'}`} id="bloque-pedidos-web">
-        <h5 className="fw-bold mb-3"><i className="fas fa-shopping-bag me-2" style={{ color: 'var(--gf-pink)' }}></i>Pedidos de la página web <span className="ms-2" id="pedidos-pendientes-badge">{pendientes ? <Estado tipo={atrasados ? 'error' : 'aviso'}>{`${pendientes} por recoger${atrasados ? ` · ${atrasados} con más de 7 días` : ''}`}</Estado> : null}{porEnviar ? <span className="ms-1"><Estado tipo="aviso">{`${porEnviar} delivery por enviar`}</Estado></span> : null}{enCamino ? <span className="ms-1"><Estado tipo="neutro">{`${enCamino} en camino`}</Estado></span> : null}</span></h5>
+      <div className={`hv-pedidos mb-4${mostrarBloque ? '' : ' d-none'}`} id="bloque-pedidos-web">
+        <h5 className="hv-pedidos-titulo"><i className="fas fa-bag-shopping"></i><span className="flex-grow-1">Pedidos web para recoger en recepción</span><span id="pedidos-pendientes-badge">{pendientes ? <Estado tipo={atrasados ? 'error' : 'aviso'}>{`${pendientes} por recoger${atrasados ? ` · ${atrasados} con más de 7 días` : ''}`}</Estado> : null}{porEnviar ? <span className="ms-1"><Estado tipo="aviso">{`${porEnviar} delivery por enviar`}</Estado></span> : null}{enCamino ? <span className="ms-1"><Estado tipo="neutro">{`${enCamino} en camino`}</Estado></span> : null}</span></h5>
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0">
-            <thead className="table-active"><tr><th>Fecha</th><th className="d-none d-md-table-cell">N.º venta</th><th>Clienta</th><th className="d-none d-md-table-cell">Productos</th><th className="text-end">Total</th><th>Estado</th><th></th></tr></thead>
+            <thead><tr><th>Fecha</th><th className="d-none d-md-table-cell">N.º venta</th><th>Clienta</th><th className="d-none d-md-table-cell">Productos</th><th className="text-end">Total</th><th>Estado</th><th></th></tr></thead>
             <tbody id="tabla-pedidos-web">
               {fallaPedidos ? <tr><td colSpan={7} className="text-danger text-center">{fallaPedidos}</td></tr>
                 : pagPedidos.filas.map(p => (
                   <tr key={p.id}>
-                    <td className="text-nowrap">{new Date(p.fecha_venta).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                    <td className="text-nowrap">{new Date(p.fecha_venta).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}</td>
                     <td className="text-nowrap d-none d-md-table-cell">{p.comprobante || '-'}</td>
                     <td><NombrePersona nombre={p.cliente} /><div className="small text-muted">DNI {p.documento || 'S/D'}{p.telefono ? ' · ' + p.telefono : ''}</div></td>
                     <td className="small d-none d-md-table-cell">{p.productos || ''}
                       {p.tipo_entrega === 'Delivery' ? <div className="text-muted mt-1"><i className="fas fa-truck me-1"></i>{p.direccion_envio}, {p.distrito_envio}{p.referencia_envio ? ` (${p.referencia_envio})` : ''}{p.celular_envio ? ` · ${p.celular_envio}` : ''}</div> : null}</td>
-                    <td className="text-end monto">S/ {Number(p.total).toFixed(2)}
+                    <td className="text-end monto text-nowrap">{soles(p.total)}
                       {Number(p.costo_envio) > 0 ? <div className="small text-muted">incluye envío S/ {Number(p.costo_envio).toFixed(2)}</div> : null}
                       {p.contraentrega && p.estado_pago === 'Pendiente' ? <div className="small text-danger fw-bold">Cobrar al entregar</div> : null}</td>
                     <td>{p.entrega === 'Por recoger'
@@ -173,7 +176,7 @@ export default function HistorialVentas({ sesion, ir }) {
         <small className="text-muted d-block mt-2">Recojo: verifica el DNI de la clienta al entregar. Los pedidos de delivery (repartidor, listo, en camino) se manejan en el módulo Delivery.</small>
       </div>
 
-      <div className="table-container">
+      <div>
         <div className="d-flex flex-wrap gap-3 align-items-end mb-3">
           <div className="flex-grow-1" style={{ minWidth: 220, maxWidth: 420 }}>
             <Buscador id="buscador-historial" placeholder="Buscar por clienta, N.º de venta o concepto" valor={texto} alCambiar={setTexto} />
@@ -199,37 +202,40 @@ export default function HistorialVentas({ sesion, ir }) {
             ) : grupos.map(([mesYear, { clave, lista }]) => {
               const { n: cantidadMes, total: totalMes } = resumenMes.get(clave) || { n: lista.length, total: 0 };
               return (
-                <details key={mesYear} className="hv-mes card border-0 shadow-sm mb-3" open={clave === mesActual || filtrando}>
+                <details key={mesYear} className="hv-mes mb-3" open={clave === mesActual || filtrando}>
                   <summary className="hv-cabecera d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-3">
                     <div className="d-flex align-items-center gap-2">
                       <i className="fas fa-chevron-right hv-flecha"></i>
                       <span className="fw-bold">{mesYear}</span>
                       <span className="small text-muted">{cantidadMes} transacciones</span>
                     </div>
-                    <div className="fw-bold text-success"><i className="fas fa-check-circle me-1"></i>Total: S/. {totalMes.toFixed(2)}</div>
+                    <div className="hv-total">Cobrado <b>{soles(totalMes)}</b></div>
                   </summary>
                   <div className="card-body p-0">
                     <div className="table-responsive">
                       <table className="table table-hover align-middle mb-0">
-                        <thead className="table-active">
-                          <tr><th className="d-none d-md-table-cell">ID</th><th>Día y Hora</th><th>Cliente</th><th className="d-none d-md-table-cell">Concepto</th><th className="d-none d-md-table-cell">Método</th><th>Monto</th><th className="d-none d-lg-table-cell">Nota de Venta</th><th>Estado</th></tr>
+                        <thead>
+                          <tr><th>Día</th><th>Concepto</th><th className="d-none d-md-table-cell">Método</th><th className="text-end">Monto</th><th>Estado</th></tr>
                         </thead>
                         <tbody>
                           {lista.map(v => {
                             const d = new Date(v.fecha_pago);
-                            const diaNombre = d.toLocaleDateString('es-ES', { weekday: 'short' });
-                            const fechaHora = d.toLocaleDateString('es-ES') + ' ' + d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
                             const est = estadoVisible(v.estado);
                             return (
-                              <tr key={v.id}>
-                                <td className="d-none d-md-table-cell"><span className="text-muted small">#{String(v.id)}</span></td>
-                                <td><span className="text-capitalize text-muted" style={{ fontSize: '0.85rem' }}>{diaNombre}</span><br /><span className="fw-bold" style={{ fontSize: '0.9rem' }}>{fechaHora}</span></td>
-                                <td><NombrePersona nombre={v.cliente_nombre || (v.Cliente && v.Cliente.nombre) || v.usuario_nombre} /></td>
-                                <td className="d-none d-md-table-cell" style={{ maxWidth: 220 }}><span className="text-truncate d-block" title={v.concepto}>{v.concepto}</span></td>
-                                <td className="d-none d-md-table-cell"><Estado tipo="neutro">{v.metodo_pago}</Estado></td>
-                                <td><span className="monto" style={est === 'Anulado' ? { textDecoration: 'line-through' } : undefined}>S/. {parseFloat(v.monto).toFixed(2)}</span></td>
-                                <td className="d-none d-lg-table-cell"><small className="text-muted">{v.comprobante || '-'}</small></td>
-                                <td><Estado tipo={TIPO_ESTADO[est] || 'neutro'}>{est}</Estado></td>
+                              <tr key={v.id} className={est === 'Anulado' ? 'hv-anulado' : ''}>
+                                <td className="text-nowrap"><span className="hv-dia">{d.toLocaleDateString('es-PE', { weekday: 'short', day: '2-digit', month: 'short' })}</span><span className="hv-hora">{d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false })}</span></td>
+                                <td>
+                                  <div className="hv-concepto">
+                                    <span className={`pagos-tipo ${v.tipo || 'otro'}`}><i className={`fas ${ICONO_TIPO[v.tipo] || 'fa-receipt'}`}></i></span>
+                                    <div className="min-w-0">
+                                      <div className="fw-bold hv-concepto-texto" title={v.concepto}>{v.concepto}</div>
+                                      <div className="small text-muted"><NombrePersona nombre={v.cliente_nombre || (v.Cliente && v.Cliente.nombre) || v.usuario_nombre} />{v.comprobante ? ` · ${v.comprobante}` : ''}</div>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="d-none d-md-table-cell small text-muted">{v.metodo_detalle || v.metodo_pago}</td>
+                                <td className="text-end text-nowrap"><span className="monto">{soles(v.monto)}</span></td>
+                                <td><Estado tipo={TIPO_ESTADO[est] || 'neutro'}>{est === 'Pendiente' ? 'Por validar' : est}</Estado></td>
                               </tr>
                             );
                           })}
