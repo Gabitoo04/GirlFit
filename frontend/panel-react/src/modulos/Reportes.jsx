@@ -4,22 +4,22 @@
 // Pensado para leerse de un vistazo:
 //   - Período en un toque (Hoy, 7 días, 30 días, Este mes, Mes pasado o Personalizado); se aplica solo.
 //   - Cada indicador se compara con el período anterior del mismo largo (▲ / ▼).
-//   - 3 pestañas: Resumen (ingresos y asistencias), Clientas (retención) y Por contactar (por vencer, no
-//     renovaron y en riesgo), con un contador y botones de WhatsApp, correo y Renovar.
+//   - Diseño del prototipo: todo en una página. Filtros arriba, 4 indicadores, ingresos y su desglose (concepto o
+//     método), horas con más gente, clientas para contactar (por vencer, no renovaron y no vienen) con WhatsApp,
+//     correo y Renovar, asistencias por día y retención.
 // Mismas rutas de la API y exportación a Excel (CSV) que antes.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
-import { Kpi } from '../componentes/Varios.jsx';
 import { api, fecha, soles } from '../nucleo/api';
 import { error, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import './Reportes.css';
-import { NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
+import { nombrePropio } from '../componentes/Ui.jsx';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 import { rangoFecha } from '../nucleo/fechas';
 
-const ROSA = '#f192b9', ROSA_SUAVE = 'rgba(241, 146, 185, 0.25)', GRIS = '#6c757d';
+const ROSA = '#AD5577', ROSA_SUAVE = 'rgba(173, 85, 119, 0.15)', GRIS = '#B9B0A6', BORDE = '#E6DDD3';
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic'];
 const nombreMes = (m) => { const [a, n] = m.split('-').map(Number); return `${MESES[n - 1]} ${String(a).slice(2)}`; };
 const DIA = 24 * 60 * 60 * 1000;
@@ -42,15 +42,26 @@ function anterior({ desde, hasta }) {
   return { desde: sumarDias(desde, -n), hasta: sumarDias(desde, -1) };
 }
 
-// "▲ 12% vs. período anterior" (verde si mejora, rojo si empeora; "malo" invierte los colores)
+// Píldora "▲ 12% vs. período anterior" (verde si mejora, rojo si empeora; "malo" invierte los colores)
 function Comparacion({ actual, previo, malo = false }) {
   if (previo === null || previo === undefined) return null;
-  if (!previo) return actual ? <span className="rep-comp neutro">nuevo frente al período anterior</span> : null;
+  if (!previo) return actual ? <span className="rep-delta neutro">nuevo frente al período anterior</span> : <span className="rep-delta neutro">sin cambios</span>;
   const cambio = Math.round(((actual - previo) / previo) * 100);
-  if (cambio === 0) return <span className="rep-comp neutro">igual que el período anterior</span>;
+  if (cambio === 0) return <span className="rep-delta neutro">igual que el período anterior</span>;
   const sube = cambio > 0;
   const bueno = malo ? !sube : sube;
-  return <span className={`rep-comp ${bueno ? 'bien' : 'mal'}`}>{sube ? '▲' : '▼'} {Math.abs(cambio)}% vs. período anterior</span>;
+  return <span className={`rep-delta ${bueno ? 'bien' : 'mal'}`}><i className={`fas fa-arrow-trend-${sube ? 'up' : 'down'}`}></i>{Math.abs(cambio)}% vs. período anterior</span>;
+}
+
+function Indicador({ titulo, valor, detalle, comparacion }) {
+  return (
+    <div className="rep-card rep-kpi">
+      <span className="rep-kpi-titulo">{titulo}</span>
+      <b className="rep-kpi-valor">{valor}</b>
+      {comparacion}
+      {detalle ? <span className="rep-kpi-detalle">{detalle}</span> : null}
+    </div>
+  );
 }
 
 // Gráfico de Chart.js (con funciones en sus opciones: textos del tooltip)
@@ -81,18 +92,18 @@ function exportar(reporte, { desde, hasta, agrupar, diasVencer, mesesRetencion, 
           : `desde=${desde}&hasta=${hasta}&agrupar=${agrupar}`;
   window.location.href = `/api/reportes/${reporte}/exportar?${extra}`;
 }
-const BotonExcel = ({ onClick }) => <button type="button" className="btn btn-outline-success btn-sm" onClick={onClick} title="Descargar en Excel"><i className="fas fa-file-excel me-1"></i>Excel</button>;
+const BotonExcel = ({ onClick, texto = 'Excel' }) => <button type="button" className="rep-excel" onClick={onClick} title="Descargar en Excel"><i className="fas fa-download"></i>{texto}</button>;
 
-// De a 10 por página: los controles van en una última fila de la tabla
-function Filas({ lista, falla, columnas, vacio, children }) {
+// Lista de clientas por contactar, de a 10 por página
+function ListaContactos({ lista, falla, vacio, children }) {
   const pagina = usePaginaLocal(lista);
-  if (falla) return <tr><td colSpan={columnas} className="text-danger">{falla}</td></tr>;
-  if (!lista) return <FilasCargando columnas={columnas} />;
-  if (!lista.length) return <tr><td colSpan={columnas} className="text-center text-muted py-3"><i className="fas fa-check-circle text-success me-1"></i>{vacio}</td></tr>;
+  if (falla) return <div className="text-danger small py-2">{falla}</div>;
+  if (!lista) return [0, 1, 2].map(i => <span key={i} className="gf-hueso" style={{ height: 52, borderRadius: 12 }}></span>);
+  if (!lista.length) return <div className="rep-vacio"><i className="fas fa-check-circle"></i>{vacio}</div>;
   return (
     <>
       {pagina.filas.map(children)}
-      {pagina.datos.paginas > 1 ? <tr className="fila-paginas"><td colSpan={columnas} className="border-0 pt-0"><ControlesPagina lista={pagina} /></td></tr> : null}
+      {pagina.datos.paginas > 1 ? <ControlesPagina lista={pagina} /> : null}
     </>
   );
 }
@@ -105,21 +116,27 @@ function enlaceWhatsApp(telefono, texto) {
 }
 const primerNombre = (n) => String(n || '').trim().split(/\s+/)[0] || '';
 
-function Clienta({ f }) {
-  return <td><NombrePersona nombre={f.nombre} /><div className="small text-muted">{f.telefono || 'sin celular'}{f.correo ? ` · ${f.correo}` : ''}</div></td>;
-}
-function Contactar({ f, mensaje, children }) {
+// Una clienta de la lista: nombre, detalle y los botones para contactarla
+function Contacto({ f, detalle, mensaje, children }) {
   const wa = enlaceWhatsApp(f.telefono, mensaje);
   return (
-    <td className="text-nowrap text-end">
-      {wa ? <a className="btn btn-sm btn-success me-1" href={wa} target="_blank" rel="noopener noreferrer" title="Escribir por WhatsApp"><i className="fab fa-whatsapp"></i> WhatsApp</a> : null}
-      {children}
-    </td>
+    <div className="rep-contacto">
+      <div className="flex-grow-1" style={{ minWidth: 0 }}>
+        <span className="rep-contacto-nombre">{nombrePropio(f.nombre)}</span>
+        <span className="rep-contacto-detalle">{detalle}</span>
+        <span className="rep-contacto-detalle">{f.telefono || 'sin celular'}{f.correo ? ` · ${f.correo}` : ''}</span>
+      </div>
+      <div className="d-flex flex-wrap justify-content-end gap-1">
+        {wa ? <a className="rep-boton wa" href={wa} target="_blank" rel="noopener noreferrer" title="Escribir por WhatsApp con el mensaje listo"><i className="fab fa-whatsapp"></i>WhatsApp</a> : null}
+        {children}
+      </div>
+    </div>
   );
 }
 
 export default function Reportes({ sesion, ir }) {
-  const [pestana, setPestana] = useState('resumen');
+  const [desglose, setDesglose] = useState('tipo'); // tipo (concepto) | metodo
+  const [lista, setLista] = useState('vencer'); // vencer | norenovaron | inactivas
   const [periodo, setPeriodo] = useState('30');
   const [rango, setRango] = useState(() => rangoDe('30'));
   const [agrupar, setAgrupar] = useState('dia');
@@ -206,14 +223,14 @@ export default function Reportes({ sesion, ir }) {
     const promedio = (r) => (r.cantidad ? r.total / r.cantidad : 0);
     kpis = (
       <>
-        <Kpi titulo="Ingresos cobrados" valor={soles(ing.resumen.total)} icono="fa-coins"
-          detalle={<>{ing.resumen.cantidad} pago(s)<br /><Comparacion actual={Number(ing.resumen.total)} previo={Number(previo.ing.resumen.total)} /></>} />
-        <Kpi titulo="Pago promedio" valor={soles(promedio(ing.resumen))} icono="fa-receipt"
-          detalle={<>lo que paga cada clienta por cobro<br /><Comparacion actual={promedio(ing.resumen)} previo={promedio(previo.ing.resumen)} /></>} />
-        <Kpi titulo="Asistencias" valor={Number(asis.resumen.ingresos || 0)} icono="fa-door-open" color="#198754"
-          detalle={<>{asis.resumen.clientas || 0} clienta(s) distintas<br /><Comparacion actual={Number(asis.resumen.ingresos || 0)} previo={Number(previo.asis.resumen.ingresos || 0)} /></>} />
-        <Kpi titulo="Ingresos denegados" valor={Number(asis.resumen.denegados || 0)} icono="fa-ban" color="#dc3545"
-          detalle={<>membresía vencida o congelada<br /><Comparacion actual={Number(asis.resumen.denegados || 0)} previo={Number(previo.asis.resumen.denegados || 0)} malo /></>} />
+        <Indicador titulo="Ingresos cobrados" valor={soles(ing.resumen.total)} detalle={`${ing.resumen.cantidad} pago(s)`}
+          comparacion={<Comparacion actual={Number(ing.resumen.total)} previo={Number(previo.ing.resumen.total)} />} />
+        <Indicador titulo="Pago promedio" valor={soles(promedio(ing.resumen))} detalle="lo que paga cada clienta por cobro"
+          comparacion={<Comparacion actual={promedio(ing.resumen)} previo={promedio(previo.ing.resumen)} />} />
+        <Indicador titulo="Asistencias" valor={Number(asis.resumen.ingresos || 0)} detalle={`${asis.resumen.clientas || 0} clienta(s) distintas`}
+          comparacion={<Comparacion actual={Number(asis.resumen.ingresos || 0)} previo={Number(previo.asis.resumen.ingresos || 0)} />} />
+        <Indicador titulo="Ingresos denegados" valor={Number(asis.resumen.denegados || 0)} detalle="llegaron con la membresía vencida o congelada"
+          comparacion={<Comparacion actual={Number(asis.resumen.denegados || 0)} previo={Number(previo.asis.resumen.denegados || 0)} malo />} />
       </>
     );
     const horas = Array.from({ length: 19 }, (_, i) => i + 5); // 5:00 a 23:00
@@ -225,9 +242,9 @@ export default function Reportes({ sesion, ir }) {
         type: 'bar',
         data: {
           labels: ing.porPeriodo.map(p => agrupado === 'mes' ? nombreMes(p.periodo) : fecha(p.periodo).slice(0, 5)),
-          datasets: [{ label: 'Ingresos (S/)', data: ing.porPeriodo.map(p => Number(p.total)), backgroundColor: ROSA, borderRadius: 4 }]
+          datasets: [{ label: 'Ingresos (S/)', data: ing.porPeriodo.map(p => Number(p.total)), backgroundColor: ROSA, borderRadius: 4, maxBarThickness: 38 }]
         },
-        options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => soles(c.raw) } } }, scales: { y: { beginAtZero: true } } }
+        options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => soles(c.raw) } } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: BORDE }, border: { display: false } } } }
       },
       asistencias: {
         type: 'line',
@@ -242,21 +259,29 @@ export default function Reportes({ sesion, ir }) {
       },
       horas: {
         type: 'bar',
-        data: { labels: horas.map(h => `${h}:00`), datasets: [{ label: 'Ingresos', data: horas.map(h => porHora[h] || 0), backgroundColor: horas.map(h => (h === pico && porHora[h] ? '#8A2F57' : ROSA)), borderRadius: 4 }] },
-        options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+        data: { labels: horas.map(h => `${h}:00`), datasets: [{ label: 'Ingresos', data: horas.map(h => porHora[h] || 0), backgroundColor: horas.map(h => (h === pico && porHora[h] ? ROSA : BORDE)), borderRadius: 4 }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: BORDE }, border: { display: false } } } }
       }
     };
     const total = Number(ing.resumen.total) || 0;
-    const barras = (lista, clave, vacio) => (lista.length ? lista.map((r, i) => (
-      <div key={i} className="rep-barra-fila">
-        <div className="d-flex justify-content-between small"><span>{r[clave] || '-'} <span className="text-muted">({r.cantidad})</span></span><strong>{soles(r.total)}</strong></div>
-        <div className="rep-barra"><div style={{ width: `${total ? Math.round(Number(r.total) * 100 / total) : 0}%` }}></div></div>
-      </div>
-    )) : <p className="text-muted small mb-0">{vacio}</p>);
+    // Barras de proporción: la más grande ocupa todo el ancho; a la derecha el monto y el % del total
+    const barras = (lista, clave, vacio) => {
+      const mayor = Math.max(0, ...lista.map(r => Number(r.total)));
+      return lista.length ? lista.map((r, i) => (
+        <div key={i} className="rep-barra-fila">
+          <div className="d-flex align-items-baseline gap-2">
+            <span className="flex-grow-1 fw-bold small">{r[clave] || '-'} <span className="text-muted fw-normal">({r.cantidad})</span></span>
+            <b className="small">{soles(r.total)}</b>
+            <span className="rep-pct">{total ? Math.round(Number(r.total) * 100 / total) : 0}%</span>
+          </div>
+          <div className="rep-barra"><div style={{ width: `${mayor ? Number(r.total) * 100 / mayor : 0}%` }}></div></div>
+        </div>
+      )) : <p className="text-muted small mb-0">{vacio}</p>;
+    };
     porMetodo = barras(ing.porMetodo, 'metodo', 'Sin ingresos en el período');
     porTipo = barras(ing.porTipo, 'tipo', 'Sin ingresos en el período');
   } else if (ingresos) {
-    kpis = <div className="col-12"><div className="alert alert-danger mb-0">{ingresos.falla}</div></div>;
+    kpis = <div className="alert alert-danger mb-0" style={{ gridColumn: '1 / -1' }}>{ingresos.falla}</div>;
   }
 
   // ---------------- Clientas: retención ----------------
@@ -266,10 +291,10 @@ export default function Reportes({ sesion, ir }) {
     const r = d.resumen;
     kpisRet = (
       <>
-        <Kpi titulo="Tasa de renovación" valor={r.tasa === null ? '-' : `${r.tasa}%`} detalle={`${r.renovaron} de ${r.vencieron} renovaron`} icono="fa-redo-alt" />
-        <Kpi titulo="No renovaron" valor={r.vencieron - r.renovaron} detalle={`en los últimos ${d.meses} meses`} icono="fa-user-minus" color="#dc3545" />
-        <Kpi titulo="Clientas nuevas" valor={r.nuevas} detalle={`primera membresía en ${d.meses} meses`} icono="fa-user-plus" color="#198754" />
-        <Kpi titulo="Activas hoy" valor={r.activas} detalle="con membresía vigente" icono="fa-users" />
+        <div className="rep-mini"><span>Tasa de renovación</span><b>{r.tasa === null ? '-' : `${r.tasa}%`}</b><small>{r.renovaron} de {r.vencieron} renovaron</small></div>
+        <div className="rep-mini"><span>No renovaron</span><b>{r.vencieron - r.renovaron}</b><small>en {d.meses} meses</small></div>
+        <div className="rep-mini"><span>Clientas nuevas</span><b>{r.nuevas}</b><small>primera membresía</small></div>
+        <div className="rep-mini"><span>Activas hoy</span><b>{r.activas}</b><small>con membresía vigente</small></div>
       </>
     );
     graficoRet = {
@@ -278,208 +303,161 @@ export default function Reportes({ sesion, ir }) {
         labels: d.porMes.map(m => nombreMes(m.mes)),
         datasets: [
           { label: 'Renovaron', data: d.porMes.map(m => m.renovaron), backgroundColor: ROSA, borderRadius: 4, stack: 'vencieron' },
-          { label: 'No renovaron', data: d.porMes.map(m => m.no_renovaron), backgroundColor: 'rgba(108,117,125,0.35)', borderRadius: 4, stack: 'vencieron' },
-          { label: 'Nuevas', data: d.porMes.map(m => m.nuevas), backgroundColor: 'rgba(46,158,107,0.6)', borderRadius: 4, stack: 'nuevas' }
+          { label: 'No renovaron', data: d.porMes.map(m => m.no_renovaron), backgroundColor: BORDE, borderRadius: 4, stack: 'vencieron' },
+          { label: 'Nuevas', data: d.porMes.map(m => m.nuevas), backgroundColor: '#FF9EC4', borderRadius: 4, stack: 'nuevas' }
         ]
       },
       options: {
         maintainAspectRatio: false,
-        scales: { y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Clientas' } } },
+        scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: BORDE }, border: { display: false } } },
         plugins: { tooltip: { callbacks: { footer: (items) => { const m = d.porMes[items[0].dataIndex]; return m.tasa === null ? 'Sin vencimientos ese mes' : `Tasa de renovación: ${m.tasa}%`; } } } }
       }
     };
   } else if (retencion) {
-    kpisRet = <div className="col-12 text-danger">{retencion.falla}</div>;
+    kpisRet = <div className="text-danger small" style={{ gridColumn: '1 / -1' }}>{retencion.falla}</div>;
   }
 
-  const cuantos = (x) => (x && x.datos ? x.datos.length : 0);
-  const porContactar = cuantos(vencer) + cuantos(noRenovaron) + cuantos(inactivas);
-  const PESTANAS = [
-    ['resumen', 'fa-chart-pie', 'Resumen', null],
-    ['clientas', 'fa-users', 'Clientas', null],
-    ['contactar', 'fa-phone-alt', 'Por contactar', porContactar]
-  ];
+  const cuantos = (x) => (x && x.datos ? x.datos.length : null);
+  const etiquetaPeriodo = { hoy: 'hoy', 7: 'en los últimos 7 días', 30: 'en los últimos 30 días', mes: 'este mes', mes_pasado: 'el mes pasado' }[periodo]
+    || `del ${fecha(rango.desde)} al ${fecha(rango.hasta)}`;
+  const LISTAS = {
+    vencer: { texto: 'Por vencer', n: cuantos(vencer), ayuda: 'Su membresía está por vencer y aún no renovaron: recuérdales a tiempo.', reporte: 'por-vencer',
+      filtro: <select className="form-select form-select-sm w-auto" id="rep_dias_vencer" aria-label="Días" value={diasVencer} onChange={(e) => setDiasVencer(e.target.value)}><option value="3">Próximos 3 días</option><option value="7">Próximos 7 días</option><option value="15">Próximos 15 días</option><option value="30">Próximos 30 días</option></select> },
+    norenovaron: { texto: 'No renovaron', n: cuantos(noRenovaron), ayuda: 'Su membresía venció y no volvieron: invítalas a regresar.', reporte: 'no-renovaron',
+      filtro: <select className="form-select form-select-sm w-auto" id="rep_dias_no_renovaron" aria-label="Días" value={diasNoRenovaron} onChange={(e) => setDiasNoRenovaron(e.target.value)}><option value="30">Vencieron hace 30 días o menos</option><option value="60">Hace 60 días o menos</option><option value="90">Hace 90 días o menos</option></select> },
+    inactivas: { texto: 'No vienen', n: cuantos(inactivas), ayuda: 'Tienen membresía pero dejaron de venir: un mensaje a tiempo evita que no renueven.', reporte: 'inactivas',
+      filtro: <select className="form-select form-select-sm w-auto" id="rep_dias_inactivas" aria-label="Días" value={diasInactivas} onChange={(e) => setDiasInactivas(e.target.value)}><option value="7">Hace 7+ días</option><option value="14">Hace 14+ días</option><option value="30">Hace 30+ días</option></select> }
+  };
+  const cuandoVence = (f) => (f.dias_restantes <= 0 ? 'vence hoy' : f.dias_restantes === 1 ? 'vence mañana' : `vence en ${f.dias_restantes} días`);
 
   return (
     <Pagina titulo="Reportes" icono="fa-chart-line" sesion={sesion} ir={ir}>
-      {/* Pestañas */}
-      <ul className="nav nav-pills rep-pestanas mb-3" role="tablist">
-        {PESTANAS.map(([id, icono, texto, n]) => (
-          <li key={id} className="nav-item" role="presentation">
-            <button type="button" role="tab" aria-selected={pestana === id} className={`nav-link${pestana === id ? ' active' : ''}`} onClick={() => setPestana(id)}>
-              <i className={`fas ${icono} me-2`}></i>{texto}{n ? <span className="badge rounded-pill text-bg-danger ms-2">{n}</span> : null}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className="rep">
+        {/* ---------- Filtros ---------- */}
+        <div className="d-flex flex-wrap align-items-center gap-2" id="formRango">
+          <div className="rep-seg" role="group" aria-label="Período">
+            {PERIODOS.map(([id, texto]) => (
+              <button key={id} type="button" className={periodo === id ? 'activo' : ''} aria-pressed={periodo === id} onClick={() => elegirPeriodo(id)}>{texto}</button>
+            ))}
+          </div>
+          {periodo === 'otro' ? (
+            <div className="d-flex align-items-center gap-2">
+              <input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm" id="rep_desde" aria-label="Desde" value={rango.desde} max={rango.hasta} onChange={(e) => e.target.value && setRango(r => ({ ...r, desde: e.target.value }))} />
+              <span className="text-muted small">a</span>
+              <input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm" id="rep_hasta" aria-label="Hasta" value={rango.hasta} min={rango.desde} max={hoyTexto()} onChange={(e) => e.target.value && setRango(r => ({ ...r, hasta: e.target.value }))} />
+            </div>
+          ) : <span className="small fw-bold text-muted">{fecha(rango.desde)}{rango.desde !== rango.hasta ? ` al ${fecha(rango.hasta)}` : ''}</span>}
+          <span className="flex-grow-1"></span>
+          <label className="small fw-bold text-muted mb-0" htmlFor="rep_agrupar">Ver por</label>
+          <select className="form-select form-select-sm w-auto" id="rep_agrupar" value={agrupar} onChange={(e) => setAgrupar(e.target.value)}><option value="dia">día</option><option value="mes">mes</option></select>
+          <button type="button" className="btn btn-gym fw-bold" onClick={() => descargar('ingresos')}><i className="fas fa-download me-2"></i>Excel</button>
+        </div>
 
-      {/* ---------- Resumen ---------- */}
-      <div hidden={pestana !== 'resumen'}>
-        <div className="table-container mb-3">
-          <div className="d-flex flex-wrap align-items-center gap-2" id="formRango">
-            <span className="small fw-bold text-muted me-1">Período:</span>
-            <div className="btn-group btn-group-sm flex-wrap" role="group" aria-label="Período">
-              {PERIODOS.map(([id, texto]) => (
-                <button key={id} type="button" className={`btn btn-outline-secondary${periodo === id ? ' active' : ''}`} onClick={() => elegirPeriodo(id)}>{texto}</button>
+        {/* ---------- Indicadores ---------- */}
+        <div className="rep-kpis" id="rep_kpis">{kpis || [0, 1, 2, 3].map(i => <span key={i} className="gf-hueso" style={{ height: 128, borderRadius: 20 }}></span>)}</div>
+
+        <div className="rep-fila">
+          {/* Ingresos en el tiempo */}
+          <div className="rep-tarjeta">
+            <div className="d-flex align-items-baseline flex-wrap gap-2">
+              <span className="rep-titulo flex-grow-1">Ingresos cobrados {etiquetaPeriodo}</span>
+              {ingresos && ingresos.ing ? <span className="small fw-bold text-muted">Total: {soles(ingresos.ing.resumen.total)}</span> : null}
+            </div>
+            <span className="rep-ayuda">Cuánto se cobró cada {agrupar === 'mes' ? 'mes' : 'día'} (los pagos anulados no cuentan).</span>
+            {graficos ? <GraficoRep id="grafico_ingresos" config={graficos.ingresos} alto={240} /> : <div style={{ height: 240 }}></div>}
+          </div>
+
+          {/* Desglose */}
+          <div className="rep-tarjeta">
+            <div className="d-flex align-items-center gap-2">
+              <span className="rep-titulo flex-grow-1">{desglose === 'tipo' ? '¿Por qué pagaron?' : '¿Cómo pagaron?'}</span>
+              <div className="rep-seg chico" role="group" aria-label="Ver por">
+                <button type="button" className={desglose === 'tipo' ? 'activo' : ''} onClick={() => setDesglose('tipo')}>Concepto</button>
+                <button type="button" className={desglose === 'metodo' ? 'activo' : ''} onClick={() => setDesglose('metodo')}>Método</button>
+              </div>
+            </div>
+            <div id="rep_por_tipo" hidden={desglose !== 'tipo'}>{porTipo}</div>
+            <div id="rep_por_metodo" hidden={desglose !== 'metodo'}>{porMetodo}</div>
+          </div>
+        </div>
+
+        <div className="rep-fila">
+          {/* Horas pico */}
+          <div className="rep-tarjeta">
+            <span className="rep-titulo">Horas con más gente</span>
+            <span className="rep-ayuda">Ingresos por hora en el período · útil para turnos y clases</span>
+            {graficos ? <GraficoRep id="grafico_horas" config={graficos.horas} alto={180} /> : <div style={{ height: 180 }}></div>}
+            <span className="small fw-bold d-flex align-items-center gap-2"><i className="fas fa-fire" style={{ color: ROSA }}></i>
+              {horaPico ? <>La hora más concurrida es {horaPico}</> : 'Aún no hay ingresos en el período.'}</span>
+          </div>
+
+          {/* Clientas para contactar */}
+          <div className="rep-tarjeta" id="rep_contactar">
+            <span className="rep-titulo">Clientas para contactar</span>
+            <div className="rep-seg chico align-self-start" role="tablist">
+              {Object.entries(LISTAS).map(([id, l]) => (
+                <button key={id} type="button" role="tab" aria-selected={lista === id} className={lista === id ? 'activo' : ''} onClick={() => setLista(id)}>
+                  {l.texto}{l.n ? <span className="rep-n">{l.n}</span> : null}
+                </button>
               ))}
             </div>
-            {periodo === 'otro' ? (
-              <div className="d-flex align-items-center gap-2">
-                <input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm" id="rep_desde" aria-label="Desde" value={rango.desde} max={rango.hasta} onChange={(e) => e.target.value && setRango(r => ({ ...r, desde: e.target.value }))} />
-                <span className="text-muted small">a</span>
-                <input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm" id="rep_hasta" aria-label="Hasta" value={rango.hasta} min={rango.desde} max={hoyTexto()} onChange={(e) => e.target.value && setRango(r => ({ ...r, hasta: e.target.value }))} />
-              </div>
-            ) : <span className="small text-muted">{fecha(rango.desde)}{rango.desde !== rango.hasta ? ` al ${fecha(rango.hasta)}` : ''}</span>}
-            <div className="ms-auto d-flex align-items-center gap-2">
-              <label className="small text-muted mb-0" htmlFor="rep_agrupar">Ver por</label>
-              <select className="form-select form-select-sm w-auto" id="rep_agrupar" value={agrupar} onChange={(e) => setAgrupar(e.target.value)}><option value="dia">día</option><option value="mes">mes</option></select>
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <span className="rep-ayuda flex-grow-1">{LISTAS[lista].ayuda}</span>
+              {LISTAS[lista].filtro}
+              <BotonExcel onClick={() => descargar(LISTAS[lista].reporte)} />
+            </div>
+            <div id="rep_tabla_vencer" className="rep-contactos" hidden={lista !== 'vencer'}>
+              <ListaContactos lista={vencer && vencer.datos} falla={vencer && vencer.falla} vacio="Ninguna membresía por vencer sin renovar">
+                {(f) => (
+                  <Contacto key={f.membresia_id} f={f} detalle={<>{f.tipo} · <b className={f.dias_restantes <= 1 ? 'text-danger' : ''}>{cuandoVence(f)}</b> ({fecha(f.vence)}){f.ultimo_aviso ? ` · último aviso ${fechaAviso(f.ultimo_aviso)}` : ''}</>}
+                    mensaje={`Hola ${primerNombre(f.nombre)}, te saludamos de GIRL FIT. Tu membresía vence el ${fecha(f.vence)}. ¿Te ayudamos a renovarla para que sigas entrenando?`}>
+                    {f.correo ? <button type="button" className="rep-boton" title="Enviar recordatorio por correo" disabled={enviando.includes(f.membresia_id)} onClick={() => recordar(f.membresia_id)}><i className="fas fa-envelope"></i>Recordar</button> : null}
+                    <a className="rep-boton rosa" href={`/pagos?renovar=${f.cliente_id}`} onClick={(e) => { e.preventDefault(); ir(`/pagos?renovar=${f.cliente_id}`); }}><i className="fas fa-sync-alt"></i>Renovar</a>
+                  </Contacto>
+                )}
+              </ListaContactos>
+            </div>
+            <div id="rep_tabla_no_renovaron" className="rep-contactos" hidden={lista !== 'norenovaron'}>
+              <ListaContactos lista={noRenovaron && noRenovaron.datos} falla={noRenovaron && noRenovaron.falla} vacio="Nadie dejó vencer su membresía en ese período">
+                {(f, i) => (
+                  <Contacto key={i} f={f} detalle={<>{f.tipo || 'Membresía'} · venció el {fecha(f.vencio)} (hace {f.dias} días) · {f.asistencias} asistencia(s)</>}
+                    mensaje={`Hola ${primerNombre(f.nombre)}, te extrañamos en GIRL FIT. ¿Te gustaría volver a entrenar con nosotras? Tenemos membresías para ti.`} />
+                )}
+              </ListaContactos>
+            </div>
+            <div id="rep_tabla_inactivas" className="rep-contactos" hidden={lista !== 'inactivas'}>
+              <ListaContactos lista={inactivas && inactivas.datos} falla={inactivas && inactivas.falla} vacio="Todas las clientas con membresía vienen con regularidad">
+                {(f, i) => (
+                  <Contacto key={i} f={f} detalle={<>{f.ultima_asistencia ? `Última asistencia: hace ${f.dias_sin_venir} días (${fecha(f.ultima_asistencia)})` : <b className="text-danger">Nunca vino</b>} · vence el {fecha(f.vence)}</>}
+                    mensaje={`Hola ${primerNombre(f.nombre)}, te saludamos de GIRL FIT. Hace unos días que no te vemos, ¿todo bien? Te esperamos para seguir con tu rutina.`} />
+                )}
+              </ListaContactos>
             </div>
           </div>
         </div>
 
-        <div className="row g-3 mb-3" id="rep_kpis">{kpis}</div>
+        <div className="rep-fila">
+          {/* Asistencias */}
+          <div className="rep-tarjeta">
+            <div className="d-flex align-items-center gap-2">
+              <span className="rep-titulo flex-grow-1">Asistencias por día</span>
+              <BotonExcel onClick={() => descargar('asistencias')} />
+            </div>
+            <span className="rep-ayuda">Ingresos al gimnasio. "Denegados": llegaron con la membresía vencida o congelada.</span>
+            {graficos ? <GraficoRep id="grafico_asistencias" config={graficos.asistencias} alto={220} /> : <div style={{ height: 220 }}></div>}
+          </div>
 
-        <div className="row g-3 mb-3">
-          <div className="col-lg-8">
-            <div className="table-container h-100">
-              <div className="d-flex justify-content-between align-items-center mb-1">
-                <h6 className="fw-bold m-0"><i className="fas fa-coins me-2"></i>Ingresos cobrados</h6>
-                <BotonExcel onClick={() => descargar('ingresos')} />
-              </div>
-              <p className="small text-muted mb-2">Cuánto se cobró cada {agrupar === 'mes' ? 'mes' : 'día'} (pagos anulados no cuentan).</p>
-              {graficos ? <GraficoRep id="grafico_ingresos" config={graficos.ingresos} alto={260} /> : <div style={{ height: 260 }}></div>}
-            </div>
-          </div>
-          <div className="col-lg-4">
-            <div className="table-container h-100">
-              <h6 className="fw-bold mb-2"><i className="fas fa-wallet me-2"></i>¿Cómo pagaron?</h6>
-              <div id="rep_por_metodo" className="mb-3">{porMetodo}</div>
-              <h6 className="fw-bold mb-2"><i className="fas fa-tags me-2"></i>¿Por qué pagaron?</h6>
-              <div id="rep_por_tipo">{porTipo}</div>
-            </div>
-          </div>
-        </div>
-
-        <div className="row g-3">
-          <div className="col-lg-6">
-            <div className="table-container h-100">
-              <div className="d-flex justify-content-between align-items-center mb-1">
-                <h6 className="fw-bold m-0"><i className="fas fa-calendar-check me-2"></i>Asistencias por día</h6>
-                <BotonExcel onClick={() => descargar('asistencias')} />
-              </div>
-              <p className="small text-muted mb-2">Ingresos al gimnasio. "Denegados": llegaron con la membresía vencida o congelada.</p>
-              {graficos ? <GraficoRep id="grafico_asistencias" config={graficos.asistencias} alto={230} /> : <div style={{ height: 230 }}></div>}
-            </div>
-          </div>
-          <div className="col-lg-6">
-            <div className="table-container h-100">
-              <h6 className="fw-bold mb-1"><i className="fas fa-clock me-2"></i>Horas con más gente</h6>
-              <p className="small text-muted mb-2">{horaPico ? <>La hora más concurrida es <b>{horaPico}</b> (en oscuro).</> : 'Aún no hay ingresos en el período.'}</p>
-              {graficos ? <GraficoRep id="grafico_horas" config={graficos.horas} alto={230} /> : <div style={{ height: 230 }}></div>}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ---------- Clientas ---------- */}
-      <div hidden={pestana !== 'clientas'}>
-        <div className="table-container">
-          <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-1">
-            <h6 className="fw-bold m-0"><i className="fas fa-redo-alt me-2"></i>¿Las clientas renuevan?</h6>
-            <div className="d-flex gap-2 align-items-center">
-              <select className="form-select form-select-sm w-auto" id="rep_meses_retencion" value={mesesRetencion} onChange={(e) => setMesesRetencion(e.target.value)}><option value="3">Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12">Últimos 12 meses</option></select>
+          {/* Retención */}
+          <div className="rep-tarjeta">
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <span className="rep-titulo flex-grow-1">¿Las clientas renuevan?</span>
+              <select className="form-select form-select-sm w-auto" id="rep_meses_retencion" aria-label="Meses" value={mesesRetencion} onChange={(e) => setMesesRetencion(e.target.value)}><option value="3">Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12">Últimos 12 meses</option></select>
               <BotonExcel onClick={() => descargar('retencion')} />
             </div>
+            <span className="rep-ayuda">Cuenta como <b>renovó</b> si sacó una nueva membresía hasta 15 días después de que venciera la anterior.</span>
+            <div className="rep-minis" id="rep_kpis_retencion">{kpisRet}</div>
+            {graficoRet ? <GraficoRep id="grafico_retencion" config={graficoRet} alto={200} /> : <div style={{ height: 200 }}></div>}
           </div>
-          <p className="small text-muted mb-3">Cuenta como <b>renovó</b> si sacó una nueva membresía hasta 15 días después de que venciera la anterior.</p>
-          <div className="row g-3 mb-3" id="rep_kpis_retencion">{kpisRet}</div>
-          {graficoRet ? <GraficoRep id="grafico_retencion" config={graficoRet} alto={260} /> : <div style={{ height: 260 }}></div>}
-        </div>
-      </div>
-
-      {/* ---------- Por contactar ---------- */}
-      <div hidden={pestana !== 'contactar'}>
-        <div className="table-container mb-3">
-          <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-1">
-            <h6 className="fw-bold m-0"><i className="fas fa-hourglass-half me-2 text-warning"></i>Su membresía está por vencer <span className="badge rounded-pill text-bg-warning">{cuantos(vencer)}</span></h6>
-            <div className="d-flex gap-2 align-items-center">
-              <select className="form-select form-select-sm w-auto" id="rep_dias_vencer" value={diasVencer} onChange={(e) => setDiasVencer(e.target.value)}><option value="3">Próximos 3 días</option><option value="7">Próximos 7 días</option><option value="15">Próximos 15 días</option><option value="30">Próximos 30 días</option></select>
-              <BotonExcel onClick={() => descargar('por-vencer')} />
-            </div>
-          </div>
-          <p className="small text-muted mb-2">Recuérdales que renueven antes de que venza (aún no renovaron).</p>
-          <div className="table-responsive"><table className="table table-hover align-middle mb-0">
-            <thead className="table-active"><tr><th>Clienta</th><th>Membresía</th><th>Vence</th><th>Último aviso</th><th></th></tr></thead>
-            <tbody id="rep_tabla_vencer">
-              <Filas lista={vencer && vencer.datos} falla={vencer && vencer.falla} columnas={5} vacio="Ninguna membresía por vencer sin renovar">
-                {(f) => (
-                  <tr key={f.membresia_id}>
-                    <Clienta f={f} />
-                    <td>{f.tipo}</td>
-                    <td><strong>{fecha(f.vence)}</strong><div className={`small fw-semibold ${f.dias_restantes <= 1 ? 'text-danger' : 'text-muted'}`}>{f.dias_restantes <= 0 ? 'vence hoy' : f.dias_restantes === 1 ? 'mañana' : 'en ' + f.dias_restantes + ' días'}</div></td>
-                    <td className="small">{f.ultimo_aviso ? fechaAviso(f.ultimo_aviso) : <span className="text-muted">sin aviso</span>}</td>
-                    <Contactar f={f} mensaje={`Hola ${primerNombre(f.nombre)}, te saludamos de GIRL FIT. Tu membresía vence el ${fecha(f.vence)}. ¿Te ayudamos a renovarla para que sigas entrenando?`}>
-                      {f.correo ? <button type="button" className="btn btn-sm btn-outline-primary me-1" title="Enviar recordatorio por correo" disabled={enviando.includes(f.membresia_id)} onClick={() => recordar(f.membresia_id)}><i className="fas fa-envelope"></i> Recordar</button> : null}
-                      <a className="btn btn-sm btn-gym" href={`/pagos?renovar=${f.cliente_id}`} onClick={(e) => { e.preventDefault(); ir(`/pagos?renovar=${f.cliente_id}`); }}><i className="fas fa-sync-alt"></i> Renovar</a>
-                    </Contactar>
-                  </tr>
-                )}
-              </Filas>
-            </tbody>
-          </table></div>
-        </div>
-
-        <div className="table-container mb-3">
-          <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-1">
-            <h6 className="fw-bold m-0"><i className="fas fa-user-minus me-2 text-danger"></i>No renovaron <span className="badge rounded-pill text-bg-danger">{cuantos(noRenovaron)}</span></h6>
-            <div className="d-flex gap-2 align-items-center">
-              <select className="form-select form-select-sm w-auto" id="rep_dias_no_renovaron" value={diasNoRenovaron} onChange={(e) => setDiasNoRenovaron(e.target.value)}><option value="30">Vencieron hace 30 días o menos</option><option value="60">Hace 60 días o menos</option><option value="90">Hace 90 días o menos</option></select>
-              <BotonExcel onClick={() => descargar('no-renovaron')} />
-            </div>
-          </div>
-          <p className="small text-muted mb-2">Su membresía venció y no volvieron: invítalas a regresar.</p>
-          <div className="table-responsive"><table className="table table-hover align-middle mb-0">
-            <thead className="table-active"><tr><th>Clienta</th><th>Última membresía</th><th>Venció</th><th>Asistencias</th><th></th></tr></thead>
-            <tbody id="rep_tabla_no_renovaron">
-              <Filas lista={noRenovaron && noRenovaron.datos} falla={noRenovaron && noRenovaron.falla} columnas={5} vacio="Nadie dejó vencer su membresía en ese periodo">
-                {(f, i) => (
-                  <tr key={i}>
-                    <Clienta f={f} />
-                    <td>{f.tipo || '-'}</td>
-                    <td>{fecha(f.vencio)} <span className="badge bg-secondary">hace {f.dias} días</span></td>
-                    <td>{f.asistencias}</td>
-                    <Contactar f={f} mensaje={`Hola ${primerNombre(f.nombre)}, te extrañamos en GIRL FIT. ¿Te gustaría volver a entrenar con nosotras? Tenemos membresías para ti.`} />
-                  </tr>
-                )}
-              </Filas>
-            </tbody>
-          </table></div>
-        </div>
-
-        <div className="table-container">
-          <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-1">
-            <h6 className="fw-bold m-0"><i className="fas fa-user-clock me-2 text-secondary"></i>Tienen membresía pero no vienen <span className="badge rounded-pill text-bg-secondary">{cuantos(inactivas)}</span></h6>
-            <div className="d-flex gap-2 align-items-center">
-              <select className="form-select form-select-sm w-auto" id="rep_dias_inactivas" value={diasInactivas} onChange={(e) => setDiasInactivas(e.target.value)}><option value="7">Hace 7+ días</option><option value="14">Hace 14+ días</option><option value="30">Hace 30+ días</option></select>
-              <BotonExcel onClick={() => descargar('inactivas')} />
-            </div>
-          </div>
-          <p className="small text-muted mb-2">Están pagando pero dejaron de venir: un mensaje a tiempo evita que no renueven.</p>
-          <div className="table-responsive"><table className="table table-hover align-middle mb-0">
-            <thead className="table-active"><tr><th>Clienta</th><th>Membresía vence</th><th>Última asistencia</th><th></th></tr></thead>
-            <tbody id="rep_tabla_inactivas">
-              <Filas lista={inactivas && inactivas.datos} falla={inactivas && inactivas.falla} columnas={4} vacio="Todas las clientas con membresía vienen con regularidad">
-                {(f, i) => (
-                  <tr key={i}>
-                    <Clienta f={f} />
-                    <td>{fecha(f.vence)}</td>
-                    <td>{f.ultima_asistencia ? <>{fecha(f.ultima_asistencia)} <span className="badge bg-warning text-dark">hace {f.dias_sin_venir} días</span></> : <span className="badge bg-danger">Nunca vino</span>}</td>
-                    <Contactar f={f} mensaje={`Hola ${primerNombre(f.nombre)}, te saludamos de GIRL FIT. Hace unos días que no te vemos, ¿todo bien? Te esperamos para seguir con tu rutina.`} />
-                  </tr>
-                )}
-              </Filas>
-            </tbody>
-          </table></div>
         </div>
       </div>
     </Pagina>
