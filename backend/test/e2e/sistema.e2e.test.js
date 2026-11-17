@@ -46,7 +46,7 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       await nav.login(page, e.base);
       // Escribir una dirección directa abre ese módulo con la URL fija
       await page.goto(e.base + '/pagos', { waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(() => (document.querySelector('nav.sidebar a.active') || {}).textContent?.trim() === 'Pagos', { timeout: 15000 });
+      await page.waitForFunction(() => (document.querySelector('nav.sidebar a.active') || {}).textContent?.trim() === 'Ventas', { timeout: 15000 }); // Pagos va dentro de Ventas
       assert.equal(ruta(), '/dashboard');
       assert.equal(await page.title(), 'GIRL FIT');
       // Página web: /web, dentro del marco y sin enlaces internos a la vista
@@ -165,8 +165,8 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       await nav.login(page, e.base);
       await nav.lectorHuellaVirtual(page);
       await page.goto(e.base + '/usuarios', { waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(() => [...document.querySelectorAll('#tabla-usuarios tr')].some(t => t.textContent.includes('Entrenadora Navegador Paz')));
-      await page.evaluate(() => [...document.querySelectorAll('#tabla-usuarios tr')].find(t => t.textContent.includes('Entrenadora Navegador Paz')).querySelector('.acciones-mas').click());
+      await page.waitForFunction(() => [...document.querySelectorAll('#tabla-usuarios .usu-tarjeta')].some(t => t.textContent.includes('Entrenadora Navegador Paz')));
+      await page.evaluate(() => [...document.querySelectorAll('#tabla-usuarios .usu-tarjeta')].find(t => t.textContent.includes('Entrenadora Navegador Paz')).querySelector('.acciones-mas').click());
       await nav.esperar(300);
       await page.evaluate(() => [...document.querySelectorAll('.dropdown-menu.show .dropdown-item')].find(b => /Registrar huella/.test(b.textContent)).click());
       await page.waitForSelector('.swal2-confirm');
@@ -178,7 +178,7 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       await nav.esperarTitulo(page, /Huella registrada|No se registró/);
       assert.match(await nav.textoAlerta(page), /Huella registrada/);
       await cerrarAviso(page);
-      await page.waitForFunction(() => [...document.querySelectorAll('#tabla-usuarios tr')].find(t => t.textContent.includes('Entrenadora Navegador Paz')).querySelector('.fa-fingerprint'), { timeout: 8000 });
+      await page.waitForFunction(() => [...document.querySelectorAll('#tabla-usuarios .usu-tarjeta')].find(t => t.textContent.includes('Entrenadora Navegador Paz')).querySelector('.usu-huella.si'), { timeout: 8000 });
 
       // En recepción: pone el dedo y elige "Vengo a trabajar"
       await page.goto(e.base + '/asistencias', { waitUntil: 'domcontentloaded' });

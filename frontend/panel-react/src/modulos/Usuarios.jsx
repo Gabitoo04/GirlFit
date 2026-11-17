@@ -6,12 +6,16 @@
 //   - Asistencia del personal: entradas y salidas que marca cada trabajador, y quién está en turno (tiempo real, área 'personal').
 //   - Huella para marcar el turno en recepción (con su autorización) y contrato en planta 100% (entrena gratis).
 // Eliminar = borrado lógico en el servidor (el usuario se oculta, no se borra de la base).
+// Diseño del prototipo ("Personal"): va en la sección "Personal y permisos" junto a Perfiles. El personal en tarjetas
+// (perfil, huella, planta, en turno) y el formulario en un panel lateral; los turnos en su pestaña.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
+import Offcanvas from 'react-bootstrap/Offcanvas';
 import Pagina from '../componentes/Pagina.jsx';
-import { Campo, Selector } from '../componentes/Campos.jsx';
+import { Campo } from '../componentes/Campos.jsx';
+import { Interruptor } from '../componentes/SeccionWeb.jsx';
 import { CamposNombre } from '../componentes/Varios.jsx';
-import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
+import { AccionesFila, Buscador, Estado, FilaVacia, NombrePersona, FilasCargando, nombrePropio } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
 import { confirmar, error, escaparHTML, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -84,7 +88,7 @@ export default function Usuarios({ sesion, ir }) {
   const abrir = (u) => {
     if (!u) { setEditando({ ...VACIO, perfil: perfiles.length ? perfiles[0].nombre : '' }); return; }
     const partes = dividirNombre(u.nombre);
-    setEditando({ id: u.id, nombres: partes.nombres, apellidos: partes.apellidos, dni: u.dni || '', celular: u.celular || '', correo: u.correo || '', password: '', perfil: u.perfil, estado: u.estado, contrato_planta: !!u.contrato_planta });
+    setEditando({ id: u.id, nombre: u.nombre, huellas: Number(u.huellas) || 0, nombres: partes.nombres, apellidos: partes.apellidos, dni: u.dni || '', celular: u.celular || '', correo: u.correo || '', password: '', perfil: u.perfil, estado: u.estado, contrato_planta: !!u.contrato_planta });
   };
   const poner = (campo) => (valor) => setEditando(e => ({ ...e, [campo]: valor }));
 
@@ -134,6 +138,7 @@ export default function Usuarios({ sesion, ir }) {
       Swal.fire({ title: 'Coloca el dedo', text: 'Esperando al lector biométrico...', icon: 'info', showConfirmButton: false, allowOutsideClick: false });
       await registrarHuella(`/api/usuarios/${u.id}/huella`, { autoriza: true });
       Swal.fire('Huella registrada', 'Ya puede marcar su turno con la huella.', 'success');
+      setEditando(e => (e && e.id === u.id ? { ...e, huellas: 1 } : e));
       cargarUsuarios();
     } catch (e) {
       Swal.fire('No se registró la huella', e.estado ? (e.message || 'No se pudo registrar la huella') : mensajeErrorHuella(e), 'warning');
@@ -145,6 +150,7 @@ export default function Usuarios({ sesion, ir }) {
     try {
       await api(`/api/usuarios/${u.id}/huella`, { metodo: 'DELETE' });
       toast('Huella quitada');
+      setEditando(e => (e && e.id === u.id ? { ...e, huellas: 0 } : e));
       cargarUsuarios();
     } catch (e) { error('No se pudo', e.message); }
   }
@@ -220,86 +226,76 @@ export default function Usuarios({ sesion, ir }) {
 
   const enTurno = personal.filter(u => u.en_turno);
 
-  // DNI y teléfono: si ninguna fila los tiene, la columna no se muestra
-  const hayDni = !!(usuarios || []).some(u => u.dni);
-  const hayTelefono = !!(usuarios || []).some(u => u.celular);
-  const OCULTA = 'd-none d-md-table-cell'; // columnas secundarias: se ocultan en celular
-  const columnas = 6 + (hayDni ? 1 : 0) + (hayTelefono ? 1 : 0);
-  const PESTANAS = [['personal', 'fa-users', 'Personal'], ['asistencia', 'fa-id-badge', 'Asistencia del personal']];
+  const PESTANAS = [['personal', 'fa-users', 'Personal'], ['asistencia', 'fa-clock', 'Turnos']];
+  const turnoDe = (id) => personal.find(x => Number(x.id) === Number(id));
+  const iniciales = (n) => String(n || '').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase();
 
   const pagUsuarios = usePaginaLocal(filtrados);
   const pagTurnos = usePaginaLocal(datos ? datos.filas : null);
   return (
-    <Pagina titulo="Gestión de Usuarios" icono="fa-users" sesion={sesion} ir={ir}
-      ayuda="Quiénes trabajan en el gimnasio, qué perfil tienen y cuándo marcaron su turno."
-      acciones={pestana === 'personal'
-        ? <button type="button" className="btn btn-gym fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Nuevo Usuario</button>
-        : <button type="button" className="btn btn-gym fw-bold" id="ap-agregar" onClick={abrirAgregar}><i className="fas fa-plus me-2"></i>Agregar registro</button>}>
-      {/* Pestañas */}
-      <ul className="nav nav-pills usu-pestanas mb-3" role="tablist">
-        {PESTANAS.map(([id, icono, texto]) => (
-          <li key={id} className="nav-item" role="presentation">
-            <button type="button" role="tab" aria-selected={pestana === id} className={`nav-link${pestana === id ? ' active' : ''}`} onClick={() => setPestana(id)}>
-              <i className={`fas ${icono} me-2`}></i>{texto}
+    <Pagina titulo="Personal" icono="fa-users" sesion={sesion} ir={ir}>
+      <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <div className="usu-seg" role="tablist">
+          {PESTANAS.map(([id, icono, texto]) => (
+            <button key={id} type="button" role="tab" aria-selected={pestana === id} className={pestana === id ? 'activo' : ''} onClick={() => setPestana(id)}>
+              <i className={`fas ${icono}`}></i>{texto}{id === 'asistencia' && enTurno.length ? <span className="usu-n">{enTurno.length}</span> : null}
             </button>
-          </li>
-        ))}
-      </ul>
+          ))}
+        </div>
+        <span className="flex-grow-1"></span>
+        {pestana === 'personal' ? <div className="usu-buscar"><Buscador id="buscador-usuarios" valor={busqueda} alCambiar={setBusqueda} placeholder="Buscar por nombre, correo, perfil o DNI" ancho={340} /></div> : null}
+        {pestana === 'personal'
+          ? <button type="button" className="btn btn-gym fw-bold" onClick={() => abrir(null)}><i className="fas fa-plus-circle me-2"></i>Nuevo Usuario</button>
+          : <button type="button" className="btn btn-gym fw-bold" id="ap-agregar" onClick={abrirAgregar}><i className="fas fa-plus-circle me-2"></i>Agregar registro</button>}
+      </div>
 
       {/* ---------- Personal ---------- */}
       <div hidden={pestana !== 'personal'}>
-        <div className="mb-3">
-          <Buscador id="buscador-usuarios" valor={busqueda} alCambiar={setBusqueda} placeholder="Buscar por nombre, correo, perfil o DNI" />
+        <div className="usu-grilla" id="tabla-usuarios">
+          {usuarios === null ? [0, 1, 2].map(i => <span key={i} className="gf-hueso" style={{ height: 170, borderRadius: 20 }}></span>)
+            : !usuarios.length ? <div className="usu-vacio"><i className="fas fa-users"></i>Aún no hay usuarios.<button type="button" className="btn btn-link" onClick={() => abrir(null)}>Agregar el primer usuario</button></div>
+              : !filtrados.length ? <div className="usu-vacio"><i className="fas fa-search"></i>Nadie coincide con tu búsqueda. Prueba con otro nombre, correo o DNI.</div>
+                : pagUsuarios.filas.map(item => {
+                  const turno = turnoDe(item.id);
+                  const conHuella = !!Number(item.huellas);
+                  return (
+                    <div key={item.id} className={`usu-tarjeta${item.estado === 'Activo' ? '' : ' inactivo'}`}>
+                      <div className="d-flex align-items-center gap-3">
+                        <div className="position-relative flex-none">
+                          <span className="usu-avatar">{turno && turno.tiene_foto ? <img src={`/api/mi-perfil/foto/${item.id}?v=${turno.foto_version}`} alt="" /> : iniciales(item.nombre)}</span>
+                          {turno && turno.en_turno ? <span className="usu-en-turno" title={`En turno desde las ${turno.desde}`}></span> : null}
+                        </div>
+                        <div className="flex-grow-1" style={{ minWidth: 0 }}>
+                          <span className="usu-nombre">{nombrePropio(item.nombre)}</span>
+                          <span className="usu-correo">{item.correo}</span>
+                        </div>
+                      </div>
+                      <div className="d-flex flex-wrap gap-1">
+                        <span className="usu-chip perfil"><i className="far fa-id-card"></i>{item.perfil}</span>
+                        <span className={`usu-chip usu-huella ${conHuella ? 'si' : 'no'}`} title={conHuella ? 'Marca su turno con la huella' : 'Marca su turno a mano desde Mi perfil'}><i className="fas fa-fingerprint"></i>{conHuella ? 'Con huella' : 'Sin huella'}</span>
+                        {item.contrato_planta ? <span className="usu-chip info" title="Contrato en planta 100%: entrena gratis fuera de su turno">Planta</span> : null}
+                        {item.dni ? <span className="usu-chip">DNI {item.dni}</span> : null}
+                      </div>
+                      <div className="usu-pie">
+                        <Estado tipo={item.estado === 'Activo' ? 'ok' : 'neutro'}>{item.estado}</Estado>
+                        <span className="flex-grow-1 small text-muted">{turno && turno.en_turno ? `En turno desde las ${turno.desde}` : item.celular || ''}</span>
+                        <AccionesFila
+                          acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrir(item) }]}
+                          menu={[
+                            conHuella ? { texto: 'Quitar huella', icono: 'fa-fingerprint', onClick: () => quitarHuella(item) }
+                              : { texto: 'Registrar huella', icono: 'fa-fingerprint', onClick: () => pedirHuella(item) },
+                            { texto: 'Desactivar', icono: 'fa-user-slash', peligro: true, onClick: () => eliminar(item) }]} />
+                      </div>
+                    </div>
+                  );
+                })}
         </div>
-        <div className="table-container">
-          <div className="table-responsive">
-            <table className="table table-hover align-middle mb-0">
-              <thead className="table-active">
-                <tr>
-                  <th>Nombre</th><th className={OCULTA}>Correo</th><th>Perfil</th>
-                  {hayDni ? <th className={OCULTA}>DNI</th> : null}
-                  {hayTelefono ? <th className={OCULTA}>Teléfono</th> : null}
-                  <th>Estado</th><th className={OCULTA}>Fecha Registro</th><th className="text-end">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="tabla-usuarios">
-                {usuarios === null ? <FilasCargando columnas={columnas} />
-                  : !usuarios.length ? <FilaVacia columnas={columnas} icono="fa-users" texto="Aún no hay usuarios" accion={{ texto: 'Agregar el primer usuario', icono: 'fa-plus', onClick: () => abrir(null) }} />
-                    : !filtrados.length ? <FilaVacia columnas={columnas} icono="fa-search" texto="Nadie coincide con tu búsqueda" detalle="Prueba con otro nombre, correo o DNI." />
-                      : pagUsuarios.filas.map(item => (
-                        <tr key={item.id}>
-                          <td>
-                            <NombrePersona nombre={item.nombre} />
-                            {Number(item.huellas) ? <i className="fas fa-fingerprint text-success ms-2" title="Tiene huella para marcar su turno"></i> : null}
-                            {item.contrato_planta ? <span className="badge text-bg-light border ms-2" title="Contrato en planta 100%: entrena gratis fuera de su turno">Planta</span> : null}
-                            <div className="small text-muted d-md-none">{item.correo}</div>
-                          </td>
-                          <td className={OCULTA}>{item.correo}</td>
-                          <td>{item.perfil}</td>
-                          {hayDni ? <td className={OCULTA}>{item.dni || '-'}</td> : null}
-                          {hayTelefono ? <td className={OCULTA}>{item.celular || '-'}</td> : null}
-                          <td><Estado tipo={item.estado === 'Activo' ? 'ok' : 'neutro'}>{item.estado}</Estado></td>
-                          <td className={OCULTA}>{item.fecha_registro ? new Date(item.fecha_registro).toLocaleDateString() : 'N/A'}</td>
-                          <td className="text-end">
-                            <AccionesFila
-                              acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrir(item) }]}
-                              menu={[
-                                Number(item.huellas) ? { texto: 'Quitar huella', icono: 'fa-fingerprint', onClick: () => quitarHuella(item) }
-                                  : { texto: 'Registrar huella', icono: 'fa-fingerprint', onClick: () => pedirHuella(item) },
-                                { texto: 'Desactivar', icono: 'fa-user-slash', peligro: true, onClick: () => eliminar(item) }]} />
-                          </td>
-                        </tr>
-                      ))}
-              </tbody>
-            </table>
-          </div>
-          <ControlesPagina lista={pagUsuarios} />
-        </div>
+        <ControlesPagina lista={pagUsuarios} />
       </div>
 
       {/* ---------- Asistencia del personal ---------- */}
       <div hidden={pestana !== 'asistencia'} id="ap-seccion">
-        <div className="table-container mb-3">
+        <div className="usu-tarjeta-plana mb-3">
           <div className="d-flex flex-wrap align-items-center gap-2">
             <div className="btn-group" role="group" aria-label="Período">
               <button type="button" className={`btn btn-outline-secondary${rango === 'hoy' ? ' active' : ''}`} onClick={() => elegirRango('hoy')}>Hoy</button>
@@ -345,7 +341,7 @@ export default function Usuarios({ sesion, ir }) {
           )) : null}
         </div>
 
-        <div className="table-container">
+        <div className="usu-tarjeta-plana">
           <div className="table-responsive">
             <table className="table table-hover align-middle mb-0">
               <thead className="table-active"><tr><th>Trabajador</th><th>Fecha</th><th>Entrada</th><th>Salida</th><th>Tiempo</th><th className="d-none d-md-table-cell">Cómo</th><th className="text-end">Acciones</th></tr></thead>
@@ -380,40 +376,55 @@ export default function Usuarios({ sesion, ir }) {
         </div>
       </div>
 
-      {/* Ventana: crear / editar usuario */}
-      <Modal show={!!editando} onHide={() => setEditando(null)} id="modalUsuario">
+      {/* Panel lateral: crear / editar usuario (prototipo) */}
+      <Offcanvas show={!!editando} onHide={() => setEditando(null)} placement="end" className="usu-panel" id="modalUsuario">
         {editando ? (
-          <form id="formUsuario" onSubmit={guardar}>
-            <Modal.Header closeButton><Modal.Title className="fw-bold fs-5">{editando.id ? 'Editar Usuario' : 'Nuevo Usuario'}</Modal.Title></Modal.Header>
-            <Modal.Body>
-              <div className="mb-3">
-                <CamposNombre nombres={editando.nombres} apellidos={editando.apellidos} alCambiarNombres={poner('nombres')} alCambiarApellidos={poner('apellidos')} />
+          <form id="formUsuario" onSubmit={guardar} className="d-flex flex-column h-100">
+            <Offcanvas.Header closeButton><Offcanvas.Title as="h5" className="fw-bold">{editando.id ? 'Editar Usuario' : 'Nuevo Usuario'}</Offcanvas.Title></Offcanvas.Header>
+            <Offcanvas.Body className="d-flex flex-column gap-3">
+              <CamposNombre nombres={editando.nombres} apellidos={editando.apellidos} alCambiarNombres={poner('nombres')} alCambiarApellidos={poner('apellidos')} />
+              <div className="row g-2">
+                <div className="col-6"><Campo etiqueta="DNI" valor={editando.dni} alCambiar={poner('dni')} validar="dni" obligatorio clase="" /></div>
+                <div className="col-6"><Campo etiqueta="Celular" tipo="tel" valor={editando.celular} alCambiar={poner('celular')} validar="celular" placeholder="9XXXXXXXX" clase="" /></div>
               </div>
-              <div className="row">
-                <div className="col-md-6 mb-3"><Campo etiqueta="DNI" valor={editando.dni} alCambiar={poner('dni')} validar="dni" obligatorio clase="" /></div>
-                <div className="col-md-6 mb-3"><Campo etiqueta="Celular" tipo="tel" valor={editando.celular} alCambiar={poner('celular')} validar="celular" placeholder="9XXXXXXXX" clase="" /></div>
-              </div>
-              <div className="mb-3"><Campo etiqueta="Correo Electrónico" tipo="email" valor={editando.correo} alCambiar={poner('correo')} validar="correo" obligatorio clase="" /></div>
-              <div className="mb-3">
+              <Campo etiqueta="Correo Electrónico" tipo="email" valor={editando.correo} alCambiar={poner('correo')} validar="correo" obligatorio clase="" />
+              <div>
                 <label className="form-label" htmlFor="password">Contraseña</label>
-                <input type="password" className="form-control" id="password" value={editando.password} onChange={e => poner('password')(e.target.value)} />
+                <input type="password" className="form-control" id="password" value={editando.password} onChange={e => poner('password')(e.target.value)} autoComplete="new-password" />
                 {editando.id ? <div id="pwd-help" className="form-text">Deja en blanco si no deseas cambiarla.</div> : null}
               </div>
-              <Selector etiqueta="Perfil" valor={editando.perfil} alCambiar={poner('perfil')} required clase="mb-3"
-                opciones={perfiles.some(p => p.nombre === editando.perfil) || !editando.perfil ? perfiles.map(p => p.nombre) : [editando.perfil, ...perfiles.map(p => p.nombre)]} />
-              <Selector etiqueta="Estado" valor={editando.estado} alCambiar={poner('estado')} required opciones={['Activo', 'Inactivo']} clase="mb-3" />
+              <div>
+                <span className="form-label d-block">Perfil</span>
+                <div className="d-flex flex-wrap gap-2" role="radiogroup" aria-label="Perfil">
+                  {(perfiles.some(p => p.nombre === editando.perfil) || !editando.perfil ? perfiles.map(p => p.nombre) : [editando.perfil, ...perfiles.map(p => p.nombre)]).map(n => (
+                    <button key={n} type="button" role="radio" aria-checked={editando.perfil === n} className={`usu-opcion${editando.perfil === n ? ' activo' : ''}`} onClick={() => poner('perfil')(n)}>{n}</button>
+                  ))}
+                </div>
+              </div>
+              {editando.id ? (
+                <div className="usu-huella-caja">
+                  <i className="fas fa-fingerprint"></i>
+                  <div className="flex-grow-1"><b className="d-block">Huella</b><span className="small text-muted">{editando.huellas ? 'Registrada: marca su turno en recepción con el dedo.' : 'Sin registrar: marca su turno a mano desde Mi perfil.'}</span></div>
+                  <button type="button" className="usu-boton" onClick={() => (editando.huellas ? quitarHuella(editando) : pedirHuella(editando))}>{editando.huellas ? 'Quitar' : 'Registrar'}</button>
+                </div>
+              ) : null}
               <div className="form-check">
                 <input className="form-check-input" type="checkbox" id="u-planta" checked={!!editando.contrato_planta} onChange={e => poner('contrato_planta')(e.target.checked)} />
-                <label className="form-check-label" htmlFor="u-planta">Contrato en planta 100%</label>
+                <label className="form-check-label fw-bold" htmlFor="u-planta">Contrato en planta 100%</label>
                 <div className="form-text">Entrena gratis, siempre fuera de su turno.</div>
               </div>
-            </Modal.Body>
-            <Modal.Footer>
-              <BotonesGuardar alCancelar={() => setEditando(null)} guardando={guardando} texto="Guardar Cambios" />
-            </Modal.Footer>
+              <label className="d-flex align-items-center gap-2 fw-bold mb-0">
+                <span className="flex-grow-1">Activo <span className="fw-normal small text-muted d-block">Si lo desactivas, no puede entrar al sistema.</span></span>
+                <Interruptor activo={editando.estado === 'Activo'} alCambiar={(v) => poner('estado')(v ? 'Activo' : 'Inactivo')} etiqueta="Activo" />
+              </label>
+            </Offcanvas.Body>
+            <div className="usu-panel-pie">
+              <button type="button" className="btn btn-secondary" onClick={() => setEditando(null)}>Cancelar</button>
+              <button type="submit" className="btn btn-gym fw-bold flex-grow-1" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar Cambios'}</button>
+            </div>
           </form>
         ) : null}
-      </Modal>
+      </Offcanvas>
 
       {/* Ventana: agregar registro / corregir horas de asistencia */}
       <Modal show={!!registro} onHide={() => setRegistro(null)} centered>
