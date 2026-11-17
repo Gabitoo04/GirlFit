@@ -32,7 +32,8 @@ export const MODULOS = Object.fromEntries(GRUPOS.flatMap(([grupo, , todos]) =>
 // nombre (Ctrl+K los sigue encontrando). [pantalla, texto de la pestaña]
 export const SECCIONES = [
   { texto: 'Página web', icono: 'fa-globe', pestanas: [['carrusel', 'Carrusel'], ['espacios', 'Espacios'], ['sedes', 'Sedes'],
-    ['entrenadoras', 'Entrenadoras'], ['gestion_tienda', 'Inicio y contacto']] }
+    ['entrenadoras', 'Entrenadoras'], ['gestion_tienda', 'Inicio y contacto']] },
+  { texto: 'Auditoría y reclamos', icono: 'fa-shield-alt', pestanas: [['auditoria', 'Auditoría'], ['reclamaciones', 'Libro de Reclamaciones']] }
 ];
 export const seccionDe = (pantalla) => SECCIONES.find(s => s.pestanas.some(([p]) => p === pantalla)) || null;
 

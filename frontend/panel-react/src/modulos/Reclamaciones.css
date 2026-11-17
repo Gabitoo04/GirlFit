@@ -1,0 +1,25 @@
+/* Libro de Reclamaciones (Reclamaciones.jsx), diseño del prototipo "Control" → Reclamos */
+.rec-aviso { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 16px; background: #E8F0F8; color: #2D5B8A; font-size: 13.5px; font-weight: 700; line-height: 1.45; }
+.rec-aviso i { font-size: 20px; flex: none; margin-top: 1px; }
+.rec-chip { border: 1.5px solid #EEE7DF; background: #fff; color: #2E2E2E; border-radius: 20px; padding: 7px 13px; font-size: 13.5px; font-weight: 800; display: inline-flex; align-items: center; gap: 7px; }
+.rec-chip.activo { background: #2E2E2E; border-color: #2E2E2E; color: #F8F5F0; }
+.rec-n { font-size: 11.5px; font-weight: 900; padding: 1px 7px; border-radius: 10px; background: #EFE9E1; color: #6B6762; }
+.rec-n.aviso { background: #FFD52E; color: #2E2E2E; }
+.rec-chip.activo .rec-n:not(.aviso) { background: rgba(255,255,255,.18); color: #F8F5F0; }
+.rec-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.rec-tarjeta { text-align: left; background: #fff; border: 1px solid #EEE7DF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; color: #2E2E2E; transition: border-color .15s, box-shadow .15s; }
+.rec-tarjeta:hover { border-color: #AD5577; box-shadow: 0 6px 18px rgba(0,0,0,.05); }
+.rec-codigo { font: 700 12.5px ui-monospace, Menlo, monospace; color: #6B6762; }
+.rec-tipo { font-size: 11.5px; font-weight: 800; padding: 3px 9px; border-radius: 10px; background: #FDF0F5; color: #AD5577; }
+.rec-asunto { font-size: 15px; font-weight: 900; }
+.rec-resumen { font-size: 13px; color: #6B6762; line-height: 1.45; overflow-wrap: anywhere; }
+.rec-pie { display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid #EEE7DF; font-size: 12.5px; }
+.rec-plazo { font-weight: 800; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: #6B6762; }
+.rec-plazo.ok { color: #1E7B4A; } .rec-plazo.aviso { color: #9A6B00; } .rec-plazo.error { color: #B3261E; }
+.rec-vacio { grid-column: 1 / -1; padding: 36px; text-align: center; color: #6B6762; font-weight: 700; background: #fff; border: 1px solid #EEE7DF; border-radius: 20px; }
+.rec-vacio i { display: block; font-size: 22px; margin-bottom: 8px; }
+.rec-panel { width: 480px !important; max-width: 92vw; }
+.rec-campo { display: flex; gap: 12px; font-size: 14px; padding-bottom: 8px; border-bottom: 1px solid #EEE7DF; }
+.rec-campo > span { width: 130px; flex: none; color: #6B6762; font-weight: 700; }
+.rec-campo > b { flex: 1; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.rec-panel-pie { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid #EEE7DF; }

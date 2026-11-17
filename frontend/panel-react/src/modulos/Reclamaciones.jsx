@@ -1,11 +1,14 @@
 // =============================================
 // GIRL FIT - Libro de Reclamaciones (hojas que llegan desde la página web)
 // =============================================
-// Misma API y mensajes que el módulo antiguo (frontend/panel/js/reclamaciones.js).
+// Diseño del prototipo ("Control" → Reclamos): va en la sección "Auditoría y reclamos". Hojas en tarjetas con su
+// plazo; al abrir una se ve el detalle y se responde en un panel lateral. Misma API y mensajes de siempre.
 import { useCallback, useEffect, useState } from 'react';
-import Modal from 'react-bootstrap/Modal';
+import Offcanvas from 'react-bootstrap/Offcanvas';
 import Pagina from '../componentes/Pagina.jsx';
-import { AccionesFila, Estado, FilaVacia, NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
+import { Estado, nombrePropio } from '../componentes/Ui.jsx';
+import { useTiempoReal } from '../nucleo/tiempoReal';
+import './Reclamaciones.css';
 import { api, fecha as fechaPe } from '../nucleo/api';
 import { advertencia, confirmar, toast } from '../nucleo/avisos';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
@@ -13,7 +16,7 @@ import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 // Una fila "dato: valor" del detalle (no se muestra si el dato está vacío)
 function Fila({ k, v }) {
   if (v === null || v === undefined || v === '') return null;
-  return <tr><th className="text-muted fw-normal" style={{ width: '35%' }}>{k}</th><td>{String(v)}</td></tr>;
+  return <div className="rec-campo"><span>{k}</span><b>{String(v)}</b></div>;
 }
 
 // Días que faltan para la fecha límite (fecha "AAAA-MM-DD" o con hora); negativo = ya venció
@@ -23,14 +26,14 @@ function diasRestantes(limite) {
   const h = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
   return Math.round((new Date(a, m - 1, d) - h) / 86400000);
 }
-function Plazo({ r }) {
-  if (r.estado === 'Respondido') return <span className="text-muted small">Respondido el {new Date(r.respondido_en).toLocaleDateString('es-PE')}</span>;
+// Plazo de respuesta: [texto, tipo de color, ícono]
+function plazo(r) {
+  if (r.estado === 'Respondido') return [`Respondido el ${new Date(r.respondido_en).toLocaleDateString('es-PE')}`, 'ok', 'fa-check-circle'];
   const n = diasRestantes(r.fecha_limite);
-  const vencido = r.vencida || n < 0;
-  const tipo = vencido ? 'error' : n <= 3 ? 'aviso' : 'ok';
-  const texto = vencido ? 'Vencido' : n === 0 ? 'Vence hoy' : `Vence en ${n} ${n === 1 ? 'día' : 'días'}`;
-  return <div><Estado tipo={tipo}>{texto}</Estado><div className="small text-muted mt-1">{fechaPe(r.fecha_limite)}</div></div>;
+  if (r.vencida || n < 0) return ['Fuera de plazo', 'error', 'fa-exclamation-circle'];
+  return [n === 0 ? 'Vence hoy' : `Vence en ${n} ${n === 1 ? 'día' : 'días'}`, n <= 3 ? 'aviso' : 'neutro', 'fa-clock'];
 }
+const corto = (t, n) => (String(t || '').length > n ? String(t).slice(0, n) + '…' : String(t || ''));
 
 export default function Reclamaciones({ sesion, ir }) {
   const [reclamos, setReclamos] = useState(null); // null = cargando
@@ -43,6 +46,8 @@ export default function Reclamaciones({ sesion, ir }) {
     try { setReclamos(await api('/api/reclamaciones')); setFalla(''); } catch (e) { setFalla(e.message || 'No se pudieron cargar las hojas'); }
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
+  useTiempoReal(['reclamaciones'], cargar);
+  const [filtro, setFiltro] = useState('todas'); // todas | pendientes | respondidas
 
   const pendientes = (reclamos || []).filter(r => r.estado === 'Pendiente');
   const vencidas = pendientes.filter(r => r.vencida);
@@ -66,81 +71,94 @@ export default function Reclamaciones({ sesion, ir }) {
   const r = abierto;
   const pendiente = !!r && r.estado === 'Pendiente';
 
-  const pagReclamos = usePaginaLocal(reclamos);
+  const respondidas = (reclamos || []).filter(x => x.estado === 'Respondido');
+  // Primero las pendientes (la más urgente arriba), luego las respondidas
+  const ordenadas = [...(reclamos || [])].sort((x, y) => (x.estado === 'Pendiente' ? 0 : 1) - (y.estado === 'Pendiente' ? 0 : 1)
+    || (x.estado === 'Pendiente' ? String(x.fecha_limite).localeCompare(String(y.fecha_limite)) : String(y.creado_en).localeCompare(String(x.creado_en))));
+  const visibles = ordenadas.filter(x => filtro === 'todas' || (filtro === 'pendientes' ? x.estado === 'Pendiente' : x.estado === 'Respondido'));
+  const pagReclamos = usePaginaLocal(reclamos ? visibles : null, 12);
+  const FILTROS = [['todas', 'Todas', (reclamos || []).length], ['pendientes', 'Pendientes', pendientes.length], ['respondidas', 'Respondidas', respondidas.length]];
+
   return (
-    <Pagina titulo="Libro de Reclamaciones" icono="fa-book" sesion={sesion} ir={ir}
-      ayuda="Reclamos y quejas que llegan desde la página web; la respuesta le llega a la clienta por correo.">
-      <div className="table-container mb-3 d-flex flex-wrap gap-3 align-items-center justify-content-between">
-        <div className="d-flex gap-2" id="resumen-reclamos">
-          {reclamos ? <Estado tipo="aviso">{pendientes.length} pendiente(s)</Estado> : null}
-          {reclamos && vencidas.length ? <Estado tipo="error">{vencidas.length} fuera de plazo</Estado> : null}
-        </div>
+    <Pagina titulo="Libro de Reclamaciones" icono="fa-book" sesion={sesion} ir={ir}>
+      <div className="rec-aviso mb-3">
+        <i className="fas fa-book-open"></i>
+        <span>Libro de Reclamaciones virtual: lo llenan desde la página web. Hay que responder dentro del plazo; la respuesta se envía al correo de la consumidora y no se podrá modificar.</span>
       </div>
-      <div className="table-container">
-        <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0">
-            <thead className="table-active"><tr><th>Hoja</th><th className="d-none d-md-table-cell">Fecha</th><th className="d-none d-md-table-cell">Tipo</th><th>Consumidora</th><th className="d-none d-lg-table-cell">Detalle</th><th>Responder hasta</th><th>Estado</th><th></th></tr></thead>
-            <tbody id="tabla-reclamos">
-              {falla ? <tr><td colSpan={8} className="text-center text-danger py-4">{falla}</td></tr>
-                : reclamos === null ? <FilasCargando columnas={8} />
-                  : !reclamos.length ? <FilaVacia columnas={8} icono="fa-book" texto="Aún no hay hojas de reclamación" detalle="Cuando una clienta llene el libro en la página web, aparecerá aquí." />
-                    : pagReclamos.filas.map(x => (
-                      <tr key={x.id}>
-                        <td><strong>{x.codigo}</strong></td>
-                        <td className="small d-none d-md-table-cell">{new Date(x.creado_en).toLocaleDateString('es-PE')}</td>
-                        <td className="d-none d-md-table-cell"><Estado tipo="neutro">{x.tipo}</Estado></td>
-                        <td><NombrePersona nombre={x.nombre} />{x.cliente_id ? <> <Estado tipo="ok">Socia</Estado></> : null}<div className="small text-muted">{x.correo}</div></td>
-                        <td className="small d-none d-lg-table-cell" style={{ maxWidth: 280 }}>{x.detalle.length > 90 ? x.detalle.slice(0, 90) + '…' : x.detalle}</td>
-                        <td><Plazo r={x} /></td>
-                        <td><Estado tipo={x.estado === 'Respondido' ? 'ok' : 'aviso'}>{x.estado}</Estado></td>
-                        <td className="text-end"><AccionesFila acciones={[x.estado === 'Pendiente'
-                          ? { texto: 'Responder', icono: 'fa-reply', clase: 'btn-gym fw-bold', onClick: () => abrir(x) }
-                          : { texto: 'Ver', icono: 'fa-eye', clase: 'btn-outline-secondary', onClick: () => abrir(x) }]} /></td>
-                      </tr>
-                    ))}
-            </tbody>
-          </table>
-        </div>
-          <ControlesPagina lista={pagReclamos} />
+      <div className="d-flex flex-wrap align-items-center gap-2 mb-3" id="resumen-reclamos">
+        {FILTROS.map(([id, texto, n]) => (
+          <button key={id} type="button" className={`rec-chip${filtro === id ? ' activo' : ''}`} aria-pressed={filtro === id} onClick={() => setFiltro(id)}>
+            {texto}<span className={`rec-n${id === 'pendientes' && n ? ' aviso' : ''}`}>{n}</span>
+          </button>
+        ))}
+        <span className="visually-hidden">{pendientes.length} pendiente(s)</span>
+        {vencidas.length ? <Estado tipo="error">{vencidas.length} fuera de plazo</Estado> : null}
       </div>
 
-      <Modal show={!!r} onHide={() => setAbierto(null)} centered size="lg" scrollable>
+      <div className="rec-grilla" id="tabla-reclamos">
+        {falla ? <div className="text-danger py-3">{falla}</div>
+          : reclamos === null ? [0, 1, 2].map(i => <span key={i} className="gf-hueso" style={{ height: 170, borderRadius: 20 }}></span>)
+            : !visibles.length ? <div className="rec-vacio"><i className="fas fa-book"></i>{reclamos.length ? 'No hay hojas con ese filtro.' : 'Aún no hay hojas de reclamación. Cuando una clienta llene el libro en la página web, aparecerá aquí.'}</div>
+              : pagReclamos.filas.map(x => {
+                const [plazoTexto, plazoTipo, plazoIcono] = plazo(x);
+                return (
+                  <button type="button" key={x.id} className="rec-tarjeta" onClick={() => abrir(x)}>
+                    <div className="d-flex align-items-center gap-2">
+                      <span className="rec-codigo">{x.codigo}</span>
+                      <span className="rec-tipo">{x.tipo}</span>
+                      <span className="flex-grow-1"></span>
+                      <Estado tipo={x.estado === 'Respondido' ? 'ok' : 'aviso'}>{x.estado}</Estado>
+                    </div>
+                    <span className="rec-asunto">{corto(`${x.bien_tipo || ''}${x.bien_descripcion ? ': ' + x.bien_descripcion : ''}`, 70) || x.tipo}</span>
+                    <span className="rec-resumen">{corto(x.detalle, 140)}</span>
+                    <div className="rec-pie">
+                      <span className="flex-grow-1 fw-bold">{nombrePropio(x.nombre)} {x.cliente_id ? <span className="text-muted fw-semibold">· Socia</span> : null}</span>
+                      <span className={`rec-plazo ${plazoTipo}`}><i className={`fas ${plazoIcono}`}></i>{plazoTexto}</span>
+                    </div>
+                  </button>
+                );
+              })}
+      </div>
+      <ControlesPagina lista={pagReclamos} />
+
+      <Offcanvas show={!!r} onHide={() => setAbierto(null)} placement="end" className="rec-panel">
         {r ? (
-          <form onSubmit={responder}>
-            <Modal.Header closeButton><Modal.Title className="fw-bold fs-5">{r.tipo} · Hoja {r.codigo}</Modal.Title></Modal.Header>
-            <Modal.Body>
-              <div id="detalleReclamo">
-                <table className="table table-sm mb-0">
-                  <tbody>
-                    <Fila k="Fecha" v={new Date(r.creado_en).toLocaleString('es-PE')} />
-                    <Fila k="Consumidora" v={r.nombre + (r.cliente_id ? ' (socia registrada)' : '')} />
-                    <Fila k="Documento" v={`${r.documento_tipo} ${r.documento}`} />
-                    <Fila k="Domicilio" v={r.domicilio} /><Fila k="Celular" v={r.telefono} /><Fila k="Correo" v={r.correo} />
-                    {r.menor ? <Fila k="Padre/madre/tutor" v={r.apoderado} /> : null}
-                    <Fila k="Bien contratado" v={`${r.bien_tipo}: ${r.bien_descripcion}`} />
-                    <Fila k="Monto reclamado" v={r.monto !== null ? `S/ ${Number(r.monto).toFixed(2)}` : ''} />
-                    <Fila k="Detalle" v={r.detalle} /><Fila k="Pedido" v={r.pedido} />
-                    <Fila k="Responder hasta" v={fechaPe(r.fecha_limite)} />
-                    {r.estado === 'Respondido' ? <><Fila k="Respuesta" v={r.respuesta} /><Fila k="Respondido por" v={r.respondido_por} /></> : null}
-                  </tbody>
-                </table>
+          <form onSubmit={responder} className="d-flex flex-column h-100">
+            <Offcanvas.Header closeButton>
+              <div>
+                <Offcanvas.Title as="h5" className="fw-bold mb-0">{r.tipo} · Hoja {r.codigo}</Offcanvas.Title>
+                <span className="small text-muted">{plazo(r)[0]}</span>
+              </div>
+            </Offcanvas.Header>
+            <Offcanvas.Body className="d-flex flex-column gap-3">
+              <div id="detalleReclamo" className="d-flex flex-column gap-2">
+                <Fila k="Fecha" v={new Date(r.creado_en).toLocaleString('es-PE')} />
+                <Fila k="Consumidora" v={r.nombre + (r.cliente_id ? ' (socia registrada)' : '')} />
+                <Fila k="Documento" v={`${r.documento_tipo} ${r.documento}`} />
+                <Fila k="Domicilio" v={r.domicilio} /><Fila k="Celular" v={r.telefono} /><Fila k="Correo" v={r.correo} />
+                {r.menor ? <Fila k="Padre/madre/tutor" v={r.apoderado} /> : null}
+                <Fila k="Bien contratado" v={`${r.bien_tipo}: ${r.bien_descripcion}`} />
+                <Fila k="Monto reclamado" v={r.monto !== null ? `S/ ${Number(r.monto).toFixed(2)}` : ''} />
+                <Fila k="Detalle" v={r.detalle} /><Fila k="Pedido" v={r.pedido} />
+                <Fila k="Responder hasta" v={fechaPe(r.fecha_limite)} />
+                {r.estado === 'Respondido' ? <><Fila k="Respuesta" v={r.respuesta} /><Fila k="Respondido por" v={r.respondido_por} /></> : null}
               </div>
               {pendiente ? (
                 <div id="bloqueRespuesta">
-                  <label className="form-label fw-bold mt-3" htmlFor="reclamo_respuesta">Respuesta (observaciones y acciones adoptadas)</label>
-                  <textarea className="form-control" id="reclamo_respuesta" rows={5} maxLength={3000} required value={respuesta}
+                  <label className="form-label fw-bold" htmlFor="reclamo_respuesta">Respuesta (observaciones y acciones adoptadas)</label>
+                  <textarea className="form-control" id="reclamo_respuesta" rows={6} maxLength={3000} required value={respuesta}
                     onChange={(e) => setRespuesta(e.target.value)} placeholder="Explica qué se hizo para solucionar el caso..."></textarea>
                   <small className="text-muted">Se enviará al correo de la consumidora y no se podrá modificar.</small>
                 </div>
               ) : null}
-            </Modal.Body>
-            <Modal.Footer>
+            </Offcanvas.Body>
+            <div className="rec-panel-pie">
               <button type="button" className="btn btn-secondary" onClick={() => setAbierto(null)}>Cerrar</button>
               {pendiente ? <button type="submit" className="btn btn-gym fw-bold" id="btnResponder" disabled={enviando}>Enviar respuesta</button> : null}
-            </Modal.Footer>
+            </div>
           </form>
         ) : null}
-      </Modal>
+      </Offcanvas>
     </Pagina>
   );
 }

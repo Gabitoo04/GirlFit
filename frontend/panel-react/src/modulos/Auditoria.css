@@ -1,0 +1,43 @@
+/* Auditoría (Auditoria.jsx), diseño del prototipo "Control" */
+.aud-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; background: #EFE9E1; border-radius: 14px; padding: 4px; }
+.aud-seg button { border: 0; background: transparent; color: #6B6762; border-radius: 11px; padding: 9px 14px; font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; gap: 7px; }
+.aud-seg button.activo { background: #fff; color: #2E2E2E; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.aud-boton { border: 1.5px solid #EEE7DF; background: #fff; color: #2E2E2E; border-radius: 24px; padding: 9px 15px; font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; gap: 7px; }
+.aud-boton:hover { border-color: #AD5577; color: #AD5577; }
+.aud-chip { border: 1.5px solid #EEE7DF; background: #fff; color: #2E2E2E; border-radius: 20px; padding: 7px 13px; font-size: 13.5px; font-weight: 800; display: inline-flex; align-items: center; gap: 7px; }
+.aud-chip.activo { background: #2E2E2E; border-color: #2E2E2E; color: #F8F5F0; }
+.aud-tarjeta { background: #fff; border: 1px solid #EEE7DF; border-radius: 22px; padding: 18px 20px; }
+.aud-titulo { display: block; font-size: 16px; font-weight: 900; margin-bottom: 10px; }
+.aud-kpi { display: flex; flex-direction: column; gap: 4px; }
+.aud-kpi-titulo { font-size: 13.5px; font-weight: 700; color: #6B6762; }
+.aud-kpi-valor { font-size: 26px; font-weight: 900; }
+.aud-dia { padding: 12px 0 6px; font-size: 12px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; color: #6B6762; }
+.aud-evento { width: 100%; text-align: left; border: 0; border-top: 1px solid #EEE7DF; background: transparent; color: #2E2E2E; display: flex; align-items: center; gap: 14px; padding: 12px 4px; }
+.aud-evento:hover { background: #FBF8F4; }
+.aud-icono { width: 38px; height: 38px; border-radius: 12px; flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; background: #EFE9E1; color: #6B6762; }
+.aud-icono.ok { background: #E3F4EA; color: #1E7B4A; }
+.aud-icono.aviso { background: #FFF4D6; color: #9A6B00; }
+.aud-icono.error { background: #FBE6E4; color: #B3261E; }
+.aud-evento-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.aud-evento-titulo { font-size: 14.5px; font-weight: 800; }
+.aud-evento-sub { font-size: 12.5px; color: #6B6762; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aud-hora { font-size: 12.5px; font-weight: 700; color: #6B6762; white-space: nowrap; }
+.aud-vacio { padding: 36px; text-align: center; color: #6B6762; font-size: 14px; font-weight: 700; }
+.aud-vacio i { display: block; font-size: 22px; margin-bottom: 8px; }
+.aud-barra-fila { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.aud-barra { height: 8px; background: #EFE9E1; border-radius: 4px; overflow: hidden; }
+.aud-barra > div { height: 100%; background: #AD5577; border-radius: 0 4px 4px 0; }
+.fila-anulada { opacity: .7; }
+.aud-panel { width: 480px !important; max-width: 92vw; }
+.aud-campo { display: flex; gap: 12px; font-size: 14px; padding-bottom: 10px; border-bottom: 1px solid #EEE7DF; }
+.aud-campo > span { width: 120px; flex: none; color: #6B6762; font-weight: 700; }
+.aud-campo > b { flex: 1; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+.aud-subtitulo { font-size: 12px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; color: #AD5577; }
+.aud-cambio { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.aud-cambio > div { padding: 10px 12px; border-radius: 14px; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.aud-cambio .antes { background: #FBE6E4; }
+.aud-cambio .despues { background: #E3F4EA; }
+.aud-cambio span { font-size: 12px; font-weight: 800; }
+.aud-cambio .antes span { color: #B3261E; }
+.aud-cambio .despues span { color: #1E7B4A; }
+.aud-buscar .input-group { max-width: 300px; }

@@ -819,16 +819,16 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     try {
       await entrar(page);
       await ir(page, 'reclamaciones', '#tabla-reclamos');
-      await hayTexto(page, '#tabla-reclamos tr', codigo);
+      await hayTexto(page, '#tabla-reclamos .rec-tarjeta', codigo);
       assert.match(await page.$eval('#resumen-reclamos', r => r.innerText), /pendiente/);
-      await clicFila(page, '#tabla-reclamos tr', codigo, 'button');
+      await clicTexto(page, '#tabla-reclamos .rec-tarjeta', codigo);
       await page.waitForSelector('#reclamo_respuesta');
       await page.type('#reclamo_respuesta', 'Se reparó la máquina y se extendió la membresía.');
       await page.click('#btnResponder');
       await confirmar(page);
       await page.waitForSelector('#reclamo_respuesta', { hidden: true });
       await page.waitForFunction((c) => {
-        const t = [...document.querySelectorAll('#tabla-reclamos tr')].find(x => x.textContent.includes(c));
+        const t = [...document.querySelectorAll('#tabla-reclamos .rec-tarjeta')].find(x => x.textContent.includes(c));
         return t && t.textContent.includes('Respondido');
       }, { timeout: 10000 }, codigo);
       assert.deepEqual(page.erroresJS, []);
@@ -906,9 +906,12 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       assert.ok((await admin.post('/api/sedes', { nombre, direccion: 'Av. Auditoria 1', orden: 91, estado: 'Activo' })).status < 300);
       await entrar(page);
       await ir(page, 'auditoria', '#tabla-actividad');
-      await page.waitForFunction(() => document.querySelectorAll('#tabla-actividad tr').length > 0 && !/Cargando|No hay actividad/.test(document.getElementById('tabla-actividad').innerText), { timeout: 10000 });
+      await page.waitForFunction(() => document.querySelectorAll('#tabla-actividad .aud-evento').length > 0, { timeout: 10000 });
       assert.match(await page.$eval('#act_info', x => x.innerText), /de \d+ eventos/);
       assert.match(await page.$eval('#tabla-actividad', x => x.innerText), /Admin de Prueba/);
+      // El detalle se abre en un panel lateral
+      await page.click('#tabla-actividad .aud-evento');
+      await page.waitForSelector('.aud-panel.show #detalle_cuerpo .aud-campo', { timeout: 10000 });
       assert.deepEqual(page.erroresJS, []);
     } finally {
       const sede = (await admin.get('/api/sedes')).datos.find(x => x.nombre === nombre);

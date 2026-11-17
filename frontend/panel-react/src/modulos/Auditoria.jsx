@@ -1,13 +1,16 @@
 // =============================================
 // GIRL FIT - Módulo de Auditoría
 // =============================================
-// Pestaña 1: actividad de usuarios (bitácora) con filtros, detalle "antes / después" y exportación a CSV.
-// Pestaña 2: verificación de pagos (estado, quién cobró, quién anuló y por qué) con totales y cobros en línea.
+// Diseño del prototipo ("Control"): va en la sección "Auditoría y reclamos" junto al Libro de Reclamaciones.
+// Actividad: eventos agrupados por día con un ícono por tipo; el detalle "antes / después" se abre en un panel lateral.
+// Pagos: verificación (estado, quién cobró, quién anuló y por qué) con totales y cobros en línea.
+// Caja: monitor de movimientos y cierres.
 // Mismas rutas y mensajes que el módulo antiguo (frontend/panel/js/auditoria.js).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Modal from 'react-bootstrap/Modal';
+import Offcanvas from 'react-bootstrap/Offcanvas';
 import Pagina from '../componentes/Pagina.jsx';
 import { Buscador, Estado, FilaVacia, FiltrosRapidos, NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
+import './Auditoria.css';
 import { api, soles } from '../nucleo/api';
 import { Swal, escaparHTML } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -19,17 +22,6 @@ import { rangoFecha } from '../nucleo/fechas';
 // Un pago en partes aparece al filtrar por cualquiera de sus medios (detalle: "Yape S/ 50.00 + Efectivo S/ 50.00")
 const PARTES_DEL_MEDIO = { Efectivo: /Efectivo/, POS: /Tarjeta/, 'Yape/Plin': /Yape|Plin|Transferencia/ };
 const filtroMedioEnPartes = (detalle, medio) => !!(PARTES_DEL_MEDIO[medio] && PARTES_DEL_MEDIO[medio].test(detalle || ''));
-
-// Estilos que el módulo antiguo traía dentro de su página
-const ESTILOS = `
-  .aud-card { border: none; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
-  .aud-card .valor { font-size: 1.5rem; font-weight: 700; }
-  .aud-tabla td, .aud-tabla th { font-size: 0.88rem; }
-  .aud-detalle-btn { font-size: 0.75rem; }
-  .nav-tabs .nav-link.active { color: var(--gf-pink); font-weight: 700; border-bottom-color: var(--gf-pink); }
-  .nav-tabs .nav-link { color: #555; }
-  .fila-anulada { opacity: 0.7; }
-`;
 
 // Cómo se muestra cada código del sistema: texto en español y color del <Estado>
 const ACCIONES = {
@@ -44,6 +36,27 @@ const MODULOS = {
   perfiles: 'Perfiles', productos: 'Productos', reclamaciones: 'Reclamaciones', reportes: 'Reportes', rutinas: 'Rutinas', usuarios: 'Usuarios',
   sedes: 'Sedes', entrenadoras: 'Entrenadoras', espacios: 'Espacios', equipos: 'Equipos', personal: 'Personal', cuentas: 'Cuentas'
 };
+// Ícono y color de cada evento (lista de actividad, como el prototipo)
+const ICONO_ACCION = {
+  LOGIN: ['fa-right-to-bracket', 'neutro'], LOGOUT: ['fa-right-from-bracket', 'neutro'], LOGIN_FALLIDO: ['fa-lock', 'aviso'], BLOQUEO: ['fa-lock', 'error'],
+  CREACION: ['fa-plus', 'ok'], MODIFICACION: ['fa-pen', 'neutro'], ELIMINACION: ['fa-trash-alt', 'error'], ANULACION: ['fa-ban', 'error'],
+  VENTA_TIENDA: ['fa-bag-shopping', 'ok'], RECUPERACION: ['fa-key', 'aviso'], PAGO_EN_LINEA: ['fa-globe', 'neutro'], CONGELAMIENTO: ['fa-snowflake', 'neutro'],
+  CONSENTIMIENTO: ['fa-file-signature', 'neutro']
+};
+// Lo que conviene revisar: se marca con una etiqueta a la derecha
+const DELICADAS = { ANULACION: 'Anulación', ELIMINACION: 'Eliminación', BLOQUEO: 'Bloqueo', LOGIN_FALLIDO: 'Ingreso fallido' };
+// "Hoy", "Ayer" o "lunes 16 de noviembre"
+function nombreDia(f) {
+  const d = new Date(f);
+  const hoy = new Date();
+  const dia = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const dif = Math.round((dia(hoy) - dia(d)) / 86400000);
+  if (dif === 0) return 'Hoy';
+  if (dif === 1) return 'Ayer';
+  return d.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === hoy.getFullYear() ? undefined : 'numeric' });
+}
+const hora = (f) => new Date(f).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+
 const humanizar = (c) => { const t = String(c || '').toLowerCase().replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
 const nombreAccion = (c) => (ACCIONES[c] ? ACCIONES[c][0] : humanizar(c));
 const nombreModulo = (m) => MODULOS[m] || humanizar(m);
@@ -80,6 +93,7 @@ const TIPOS_RAPIDOS = [
   { id: 'caja', texto: 'Caja', modulo: 'caja', accion: '' }, { id: 'productos', texto: 'Productos y precios', modulo: 'productos', accion: '' },
   { id: 'accesos', texto: 'Accesos al sistema', modulo: 'auth', accion: '' }, { id: 'anulaciones', texto: 'Anulaciones', modulo: '', accion: 'ANULACION' }
 ];
+const ICONO_TIPO = { todo: 'fa-layer-group', pagos: 'fa-money-bill-wave', caja: 'fa-cash-register', productos: 'fa-tags', accesos: 'fa-right-to-bracket', anulaciones: 'fa-ban' };
 const FILTROS_ACTIVIDAD_VACIOS = { usuario_id: '', modulo: '', accion: '', desde: '', hasta: '', texto: '' };
 const FILTROS_PAGOS_VACIOS = { desde: '', hasta: '', estado: '', metodo: '', texto: '' };
 
@@ -101,44 +115,40 @@ function MostrarValor({ v }) {
   return <>{v ?? '-'}</>;
 }
 
-// Contenido de la ventana "Detalle del evento": tabla "antes / después" si son cambios, o los datos tal cual
+// Contenido del panel "Detalle del evento": datos del evento, cambios "antes / después" y los demás datos
 function Detalle({ a }) {
   const det = a.detalle;
   const esCambio = (v) => v && typeof v === 'object' && 'antes' in v && 'despues' in v;
   const esObjeto = det && typeof det === 'object' && !Array.isArray(det);
   const cambios = esObjeto ? Object.entries(det).filter(([, v]) => esCambio(v)) : [];
   const otros = esObjeto ? Object.entries(det).filter(([, v]) => !esCambio(v)) : [];
+  const campos = [['Quién', (a.usuario || 'Sistema') + (a.perfil ? ` · ${a.perfil}` : '')], ['Cuándo', fechaHora(a.fecha)], ['Módulo', a.modulo ? nombreModulo(a.modulo) : '-'],
+    ['Qué se hizo', a.descripcion || nombreAccion(a.accion)], ['Registro', `${a.entidad || '-'}${a.entidad_id ? ' #' + a.entidad_id : ''}`], ['IP', a.ip || '-']];
   return (
-    <>
-      <p className="mb-2"><strong>{a.usuario || 'Sistema'}</strong> · {fechaHora(a.fecha)} · {nombreAccion(a.accion)}</p>
-      <p className="text-muted">{a.descripcion}</p>
-      {esObjeto ? (
+    <div className="d-flex flex-column gap-3">
+      {campos.map(([k, v]) => <div className="aud-campo" key={k}><span>{k}</span><b>{v}</b></div>)}
+      {cambios.length ? (
         <>
-          {cambios.length ? (
-            <>
-              <h6 className="fw-bold">Cambios</h6>
-              <table className="table table-sm table-bordered">
-                <thead><tr><th>Campo</th><th>Antes</th><th>Después</th></tr></thead>
-                <tbody>
-                  {cambios.map(([k, v]) => <tr key={k}><td>{k}</td><td className="text-danger">{texto(v.antes ?? '(vacío)')}</td><td className="text-success">{texto(v.despues ?? '(vacío)')}</td></tr>)}
-                </tbody>
-              </table>
-            </>
-          ) : null}
-          {otros.length ? (
-            <>
-              <h6 className="fw-bold">Datos</h6>
-              <table className="table table-sm">
-                <tbody>
-                  {otros.map(([k, v]) => <tr key={k}><td className="fw-bold" style={{ width: '30%' }}>{nombreCampo(k)}</td><td><MostrarValor v={v} /></td></tr>)}
-                </tbody>
-              </table>
-            </>
-          ) : null}
+          <span className="aud-subtitulo">Cambios</span>
+          {cambios.map(([k, v]) => (
+            <div key={k}>
+              <span className="small fw-bold text-muted d-block mb-1">{nombreCampo(k)}</span>
+              <div className="aud-cambio">
+                <div className="antes"><span>Antes</span><b>{texto(v.antes ?? '(vacío)')}</b></div>
+                <div className="despues"><span>Después</span><b>{texto(v.despues ?? '(vacío)')}</b></div>
+              </div>
+            </div>
+          ))}
         </>
-      ) : <pre className="small bg-light p-2 rounded">{typeof det === 'string' ? det : JSON.stringify(det, null, 2)}</pre>}
-      <p className="small text-muted mb-0">Registro: {a.entidad || '-'}{a.entidad_id ? ' #' + a.entidad_id : ''} · IP {a.ip || '-'}</p>
-    </>
+      ) : null}
+      {otros.length ? (
+        <>
+          <span className="aud-subtitulo">Datos</span>
+          {otros.map(([k, v]) => <div className="aud-campo" key={k}><span>{nombreCampo(k)}</span><b><MostrarValor v={v} /></b></div>)}
+        </>
+      ) : null}
+      {det && !esObjeto ? <pre className="small bg-light p-2 rounded mb-0">{typeof det === 'string' ? det : JSON.stringify(det, null, 2)}</pre> : null}
+    </div>
   );
 }
 
@@ -274,9 +284,24 @@ export default function Auditoria({ sesion, ir }) {
 
   // ---------------- Dibujo ----------------
   const est = pag ? Object.fromEntries(pag.resumen.porEstado.map(e => [e.estado, e])) : {};
-  const filasResumen = (lista, clave) => (lista.length === 0
-    ? <tr><td colSpan={3} className="text-muted text-center">Sin cobros</td></tr>
-    : lista.map((r, i) => <tr key={i}><td>{r[clave]}</td><td className="text-end">{r.cantidad}</td><td className="text-end fw-bold">{soles(r.total)}</td></tr>));
+  // Barras: la más grande ocupa todo el ancho (prototipo: "Cobros")
+  const barrasResumen = (lista, clave) => {
+    if (!lista.length) return <p className="text-muted small mb-0">Sin cobros</p>;
+    const mayor = Math.max(...lista.map(r => Number(r.total)));
+    return lista.map((r, i) => (
+      <div key={i} className="aud-barra-fila">
+        <div className="d-flex align-items-baseline gap-2"><span className="flex-grow-1 fw-bold small">{r[clave] || '-'} <span className="text-muted fw-normal">({r.cantidad})</span></span><b className="small">{soles(r.total)}</b></div>
+        <div className="aud-barra"><div style={{ width: `${mayor ? Number(r.total) * 100 / mayor : 0}%` }}></div></div>
+      </div>
+    ));
+  };
+  // Actividad agrupada por día
+  const grupos = [];
+  for (const a of (act ? act.filas : [])) {
+    const dia = nombreDia(a.fecha);
+    if (!grupos.length || grupos[grupos.length - 1].dia !== dia) grupos.push({ dia, items: [] });
+    grupos[grupos.length - 1].items.push(a);
+  }
 
   const desde = act ? (act.total === 0 ? 0 : (act.pagina - 1) * act.porPagina + 1) : 0;
   const hasta = act ? Math.min(act.pagina * act.porPagina, act.total) : 0;
@@ -290,80 +315,78 @@ export default function Auditoria({ sesion, ir }) {
   const pagCierres = usePaginaLocal(cajaMon ? cajaMon.cierres : null);
   const rc = cajaMon ? cajaMon.resumen : null;
   return (
-    <Pagina titulo="Auditoría" icono="fa-shield-alt" sesion={sesion} ir={ir}
-      ayuda="Quién hizo qué y cuándo en el sistema, la revisión de los pagos cobrados y el movimiento de la caja."
-      acciones={tab === 'actividad' ? <button type="button" className="btn btn-outline-success fw-bold" id="btn-exportar-actividad" onClick={exportarActividad}><i className="fas fa-file-csv me-2"></i>Exportar a Excel (CSV)</button> : null}>
-      <style>{ESTILOS}</style>
-      <ul className="nav nav-tabs mb-3" role="tablist">
-        <li className="nav-item"><button className={`nav-link${tab === 'actividad' ? ' active' : ''}`} type="button" id="btn-tab-actividad" onClick={() => abrirTab('actividad')}><i className="fas fa-user-clock me-2"></i>Actividad de usuarios</button></li>
-        <li className="nav-item"><button className={`nav-link${tab === 'pagos' ? ' active' : ''}`} type="button" id="btn-tab-pagos" onClick={() => abrirTab('pagos')}><i className="fas fa-search-dollar me-2"></i>Verificación de pagos</button></li>
-        <li className="nav-item"><button className={`nav-link${tab === 'caja' ? ' active' : ''}`} type="button" id="btn-tab-caja" onClick={() => abrirTab('caja')}><i className="fas fa-cash-register me-2"></i>Monitor de caja</button></li>
-      </ul>
+    <Pagina titulo="Auditoría" icono="fa-shield-alt" sesion={sesion} ir={ir}>
+      <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <div className="aud-seg" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === 'actividad'} className={tab === 'actividad' ? 'activo' : ''} id="btn-tab-actividad" onClick={() => abrirTab('actividad')}><i className="fas fa-user-clock"></i>Actividad</button>
+          <button type="button" role="tab" aria-selected={tab === 'pagos'} className={tab === 'pagos' ? 'activo' : ''} id="btn-tab-pagos" onClick={() => abrirTab('pagos')}><i className="fas fa-search-dollar"></i>Verificación de pagos</button>
+          <button type="button" role="tab" aria-selected={tab === 'caja'} className={tab === 'caja' ? 'activo' : ''} id="btn-tab-caja" onClick={() => abrirTab('caja')}><i className="fas fa-cash-register"></i>Monitor de caja</button>
+        </div>
+        <span className="flex-grow-1"></span>
+        {tab === 'actividad' ? (
+          <>
+            <div className="aud-buscar"><Buscador id="act_texto" placeholder="Buscar persona o detalle" valor={filAct.texto} alCambiar={(v) => setFilAct(f => ({ ...f, texto: v }))} ancho={300} /></div>
+            <button type="button" className="aud-boton" id="btn-exportar-actividad" onClick={exportarActividad}><i className="fas fa-download"></i>Exportar a Excel (CSV)</button>
+          </>
+        ) : null}
+      </div>
 
       <div className="tab-content">
         {/* ================= ACTIVIDAD ================= */}
         <div className={tab === 'actividad' ? '' : 'd-none'} id="tab-actividad">
-          <div className="table-container mb-3">
-            <form id="formFiltrosActividad" className="row g-2 align-items-end" onSubmit={filtrarActividad}>
-              <div className="col-12"><FiltrosRapidos opciones={PERIODOS} valor={periodoActual(filAct)} alCambiar={periodoAct} /></div>
-              <div className="col-12" id="act_tipos">
-                <FiltrosRapidos opciones={TIPOS_RAPIDOS.map(t => ({ id: t.id, texto: t.texto }))}
-                  valor={(TIPOS_RAPIDOS.find(t => t.modulo === filAct.modulo && t.accion === filAct.accion) || { id: '' }).id}
-                  alCambiar={(id) => { const t = TIPOS_RAPIDOS.find(x => x.id === id); setFilAct(f => ({ ...f, modulo: t.modulo, accion: t.accion })); }} />
-              </div>
-              <div className="col-md-4"><label className="form-label small fw-bold" htmlFor="act_usuario">Usuario</label>
-                <select className="form-select form-select-sm" id="act_usuario" value={filAct.usuario_id} onChange={poneAct('usuario_id')}>
-                  <option value="">Todos</option>
-                  {opciones.usuarios.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}
-                </select></div>
-              <div className="col-6 col-md-3"><label className="form-label small fw-bold" htmlFor="act_desde">Desde</label><input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm" id="act_desde" value={filAct.desde} onChange={poneAct('desde')} /></div>
-              <div className="col-6 col-md-3"><label className="form-label small fw-bold" htmlFor="act_hasta">Hasta</label><input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm" id="act_hasta" value={filAct.hasta} onChange={poneAct('hasta')} /></div>
-              <div className="col-12 col-md-2"><button type="button" className="btn btn-outline-secondary btn-sm w-100" id="btn-limpiar-actividad" onClick={limpiarActividad}>Limpiar filtros</button></div>
-              <div className="col-12">
-                <details>
-                  <summary className="small fw-semibold text-muted">Más filtros</summary>
-                  <div className="row g-2 mt-1">
-                    <div className="col-md-4"><label className="form-label small fw-bold" htmlFor="act_modulo">Módulo</label>
-                      <select className="form-select form-select-sm" id="act_modulo" value={filAct.modulo} onChange={poneAct('modulo')}>
-                        <option value="">Todos</option>
-                        {opciones.modulos.map(m => <option key={m} value={m}>{nombreModulo(m)}</option>)}
-                      </select></div>
-                    <div className="col-md-4"><label className="form-label small fw-bold" htmlFor="act_accion">Qué se hizo</label>
-                      <select className="form-select form-select-sm" id="act_accion" value={filAct.accion} onChange={poneAct('accion')}>
-                        <option value="">Todo</option>
-                        {opciones.acciones.map(a => <option key={a} value={a}>{nombreAccion(a)}</option>)}
-                      </select></div>
-                    <div className="col-md-4"><label className="form-label small fw-bold" htmlFor="act_texto">Texto</label>
-                      <Buscador id="act_texto" placeholder="Buscar en la descripción" valor={filAct.texto} alCambiar={(v) => setFilAct(f => ({ ...f, texto: v }))} ancho={420} /></div>
-                  </div>
-                </details>
-              </div>
-            </form>
-          </div>
-          <div className="table-container">
-            <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0 aud-tabla">
-                <thead className="table-active">
-                  <tr><th>Fecha y hora</th><th>Usuario</th><th className="d-none d-md-table-cell">Módulo</th><th>Qué se hizo</th><th>Descripción</th><th></th></tr>
-                </thead>
-                <tbody id="tabla-actividad">
-                  {falloAct ? <tr><td colSpan={6} className="text-center text-danger py-4">{falloAct}</td></tr>
-                    : act === null ? <FilasCargando columnas={6} />
-                      : act.filas.length === 0 ? <FilaVacia columnas={6} icono="fa-search" texto="No hay actividad con esos filtros" detalle="Prueba con otro rango de fechas o quita algún filtro." />
-                        : act.filas.map((a, i) => (
-                          <tr key={a.id ?? i}>
-                            <td className="text-nowrap">{fechaHora(a.fecha)}</td>
-                            <td><strong>{a.usuario || 'Sistema'}</strong>{a.perfil ? <div className="small text-muted">{a.perfil}</div> : null}</td>
-                            <td className="d-none d-md-table-cell">{a.modulo ? nombreModulo(a.modulo) : '-'}</td>
-                            <td><Estado tipo={(ACCIONES[a.accion] || [])[1] || 'neutro'}>{nombreAccion(a.accion)}</Estado></td>
-                            <td>{a.descripcion}</td>
-                            <td className="text-end"><button type="button" className="btn btn-outline-secondary btn-sm aud-detalle-btn" onClick={() => setVerDetalle(a)}><i className="fas fa-eye me-1"></i>Ver detalle</button></td>
-                          </tr>
-                        ))}
-                </tbody>
-              </table>
+          <form id="formFiltrosActividad" className="d-flex flex-column gap-2 mb-3" onSubmit={filtrarActividad}>
+            <div className="d-flex flex-wrap gap-2" id="act_tipos">
+              {TIPOS_RAPIDOS.map(t => {
+                const activo = t.modulo === filAct.modulo && t.accion === filAct.accion;
+                return <button key={t.id} type="button" className={`aud-chip${activo ? ' activo' : ''}`} aria-pressed={activo} onClick={() => setFilAct(f => ({ ...f, modulo: t.modulo, accion: t.accion }))}><i className={`fas ${ICONO_TIPO[t.id]}`}></i>{t.texto}</button>;
+              })}
             </div>
-            <div className="d-flex justify-content-between align-items-center mt-3">
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <FiltrosRapidos opciones={PERIODOS} valor={periodoActual(filAct)} alCambiar={periodoAct} />
+              <input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm w-auto" id="act_desde" aria-label="Desde" value={filAct.desde} onChange={poneAct('desde')} />
+              <span className="small text-muted">a</span>
+              <input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm w-auto" id="act_hasta" aria-label="Hasta" value={filAct.hasta} onChange={poneAct('hasta')} />
+              <select className="form-select form-select-sm w-auto" id="act_usuario" aria-label="Usuario" value={filAct.usuario_id} onChange={poneAct('usuario_id')}>
+                <option value="">Todo el personal</option>
+                {opciones.usuarios.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}
+              </select>
+              <select className="form-select form-select-sm w-auto" id="act_modulo" aria-label="Módulo" value={filAct.modulo} onChange={poneAct('modulo')}>
+                <option value="">Todos los módulos</option>
+                {opciones.modulos.map(m => <option key={m} value={m}>{nombreModulo(m)}</option>)}
+              </select>
+              <select className="form-select form-select-sm w-auto" id="act_accion" aria-label="Qué se hizo" value={filAct.accion} onChange={poneAct('accion')}>
+                <option value="">Todo lo que se hizo</option>
+                {opciones.acciones.map(a => <option key={a} value={a}>{nombreAccion(a)}</option>)}
+              </select>
+              <button type="button" className="btn btn-link btn-sm" id="btn-limpiar-actividad" onClick={limpiarActividad}>Limpiar filtros</button>
+            </div>
+          </form>
+          <div className="aud-tarjeta">
+            <div id="tabla-actividad">
+              {falloAct ? <div className="text-center text-danger py-4">{falloAct}</div>
+                : act === null ? [0, 1, 2, 3, 4].map(i => <span key={i} className="gf-hueso d-block my-2" style={{ height: 52, borderRadius: 12 }}></span>)
+                  : act.filas.length === 0 ? <div className="aud-vacio"><i className="fas fa-search"></i>No hay actividad con esos filtros. Prueba con otro rango de fechas o quita algún filtro.</div>
+                    : grupos.map(g => (
+                      <div key={g.dia}>
+                        <div className="aud-dia">{g.dia}</div>
+                        {g.items.map((a, i) => {
+                          const [icono, tipo] = ICONO_ACCION[a.accion] || ['fa-circle-info', 'neutro'];
+                          return (
+                            <button type="button" key={a.id ?? i} className="aud-evento" onClick={() => setVerDetalle(a)}>
+                              <span className={`aud-icono ${tipo}`}><i className={`fas ${icono}`}></i></span>
+                              <span className="aud-evento-texto">
+                                <span className="aud-evento-titulo">{a.descripcion || nombreAccion(a.accion)}</span>
+                                <span className="aud-evento-sub">{a.usuario || 'Sistema'}{a.perfil ? ` (${a.perfil})` : ''} · {a.modulo ? nombreModulo(a.modulo) : nombreAccion(a.accion)}</span>
+                              </span>
+                              {DELICADAS[a.accion] ? <Estado tipo={tipo === 'error' ? 'error' : 'aviso'}>{DELICADAS[a.accion]}</Estado> : null}
+                              <span className="aud-hora">{hora(a.fecha)}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
+            </div>
+            <div className="d-flex justify-content-between align-items-center pt-3">
               <small className="text-muted" id="act_info">{act && !falloAct ? `${desde}–${hasta} de ${act.total} eventos` : ''}</small>
               <div className="btn-group btn-group-sm">
                 <button type="button" className="btn btn-outline-secondary" id="act_anterior" disabled={!act || act.pagina <= 1} onClick={() => irAPagina(paginaAct.current - 1)}><i className="fas fa-chevron-left"></i> Anterior</button>
@@ -376,7 +399,7 @@ export default function Auditoria({ sesion, ir }) {
         {/* ================= PAGOS ================= */}
         <div className={tab === 'pagos' ? '' : 'd-none'} id="tab-pagos">
           <p className="text-muted small mb-2">Revisa cada pago: quién lo cobró, con qué método y, si se anuló, quién lo hizo y por qué.</p>
-          <div className="table-container mb-3">
+          <div className="aud-tarjeta mb-3">
             <form id="formFiltrosPagos" className="row g-2 align-items-end" onSubmit={filtrarPagos}>
               <div className="col-12"><FiltrosRapidos opciones={PERIODOS} valor={periodoActual(filPag)} alCambiar={periodoPag} /></div>
               <div className="col-6 col-md-2"><label className="form-label small fw-bold" htmlFor="pag_desde">Desde</label><input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm" id="pag_desde" value={filPag.desde} onChange={ponePag('desde')} /></div>
@@ -395,29 +418,29 @@ export default function Auditoria({ sesion, ir }) {
             {pag ? ['Pagado', 'Pendiente', 'Anulado'].map(nombre => {
               const e = est[nombre] || { cantidad: 0, total: 0 };
               return (
-                <div className="col-md-4" key={nombre}><div className="card aud-card p-3">
-                  <div className="d-flex justify-content-between"><span className="text-muted small fw-bold text-uppercase">{TARJETAS[nombre].titulo}</span><i className={`fas ${TARJETAS[nombre].icono} fa-lg`}></i></div>
-                  <div className="valor">{soles(e.total)}</div><div className="small text-muted">{e.cantidad} pago(s)</div></div></div>
+                <div className="col-md-4" key={nombre}><div className="aud-tarjeta aud-kpi">
+                  <div className="d-flex justify-content-between"><span className="aud-kpi-titulo">{TARJETAS[nombre].titulo}</span><i className={`fas ${TARJETAS[nombre].icono}`}></i></div>
+                  <b className="aud-kpi-valor">{soles(e.total)}</b><span className="small text-muted">{e.cantidad} pago(s)</span></div></div>
               );
             }) : null}
           </div>
 
           <div className="row g-3 mb-3">
             <div className="col-md-6">
-              <div className="table-container h-100">
-                <h6 className="fw-bold mb-2"><i className="fas fa-wallet me-2"></i>Cobrado por método</h6>
-                <table className="table table-sm mb-0 aud-tabla"><thead><tr><th>Método</th><th className="text-end">Pagos</th><th className="text-end">Total</th></tr></thead><tbody id="pag_por_metodo">{pag ? filasResumen(pag.resumen.porMetodo, 'metodo') : null}</tbody></table>
+              <div className="aud-tarjeta h-100">
+                <span className="aud-titulo">Cobrado por método</span>
+                <div id="pag_por_metodo">{pag ? barrasResumen(pag.resumen.porMetodo, 'metodo') : null}</div>
               </div>
             </div>
             <div className="col-md-6">
-              <div className="table-container h-100">
-                <h6 className="fw-bold mb-2"><i className="fas fa-user-tie me-2"></i>Cobrado por usuario del staff</h6>
-                <table className="table table-sm mb-0 aud-tabla"><thead><tr><th>Usuario</th><th className="text-end">Pagos</th><th className="text-end">Total</th></tr></thead><tbody id="pag_por_usuario">{pag ? filasResumen(pag.resumen.porUsuario, 'usuario') : null}</tbody></table>
+              <div className="aud-tarjeta h-100">
+                <span className="aud-titulo">Cobrado por persona del personal</span>
+                <div id="pag_por_usuario">{pag ? barrasResumen(pag.resumen.porUsuario, 'usuario') : null}</div>
               </div>
             </div>
           </div>
 
-          <div className="table-container">
+          <div className="aud-tarjeta">
             <div className="table-responsive">
               <table className="table table-hover align-middle mb-0 aud-tabla">
                 <thead className="table-active">
@@ -456,7 +479,7 @@ export default function Auditoria({ sesion, ir }) {
             <small className="text-muted d-block mt-2">Los pagos registrados antes de activar la auditoría aparecen como "Sin registro" en la columna "Registró".</small>
           </div>
 
-          <div className="table-container mt-3">
+          <div className="aud-tarjeta mt-3">
             <h6 className="fw-bold mb-2"><i className="fas fa-globe me-2"></i>Cobros en línea</h6>
             <div className="table-responsive">
               <table className="table table-sm table-hover align-middle mb-0 aud-tabla">
@@ -489,7 +512,7 @@ export default function Auditoria({ sesion, ir }) {
 
         {/* ================= MONITOR DE CAJA ================= */}
         <div className={tab === 'caja' ? '' : 'd-none'} id="tab-caja">
-          <div className="table-container mb-3">
+          <div className="aud-tarjeta mb-3">
             <div className="row g-2 align-items-end">
               <div className="col-12"><FiltrosRapidos opciones={PERIODOS} valor={periodoActual(filCaja)} alCambiar={periodoCaja} /></div>
               <div className="col-6 col-md-3"><label className="form-label small mb-1" htmlFor="caja_desde">Desde</label>
@@ -499,7 +522,7 @@ export default function Auditoria({ sesion, ir }) {
             </div>
           </div>
 
-          {falloCaja ? <div className="table-container text-danger text-center py-4">{falloCaja}</div> : !rc ? <div className="table-container text-center py-4">Cargando...</div> : (
+          {falloCaja ? <div className="aud-tarjeta text-danger text-center py-4">{falloCaja}</div> : !rc ? <div className="aud-tarjeta text-center py-4">Cargando...</div> : (
             <>
               {/* Ingresos por medio */}
               <h6 className="fw-bold mb-2"><i className="fas fa-arrow-down me-2 text-success"></i>Ingresos: {soles(rc.ingresos)}</h6>
@@ -541,7 +564,7 @@ export default function Auditoria({ sesion, ir }) {
               </div>
 
               {/* Movimientos */}
-              <div className="table-container mb-3">
+              <div className="aud-tarjeta mb-3">
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                   <h6 className="fw-bold mb-0"><i className="fas fa-exchange-alt me-2"></i>Movimientos</h6>
                   <div className="d-flex flex-wrap gap-2">
@@ -578,7 +601,7 @@ export default function Auditoria({ sesion, ir }) {
               </div>
 
               {/* Cierres del período */}
-              <div className="table-container">
+              <div className="aud-tarjeta">
                 <h6 className="fw-bold mb-2"><i className="fas fa-lock me-2"></i>Cierres de caja del período</h6>
                 <div className="table-responsive">
                   <table className="table table-sm align-middle mb-0">
@@ -603,11 +626,16 @@ export default function Auditoria({ sesion, ir }) {
         </div>
       </div>
 
-      {/* Detalle de un evento */}
-      <Modal show={!!verDetalle} onHide={() => setVerDetalle(null)} size="lg" centered>
-        <Modal.Header closeButton><Modal.Title className="fw-bold fs-5"><i className="fas fa-search me-2"></i>Detalle del evento</Modal.Title></Modal.Header>
-        <Modal.Body id="detalle_cuerpo">{verDetalle ? <Detalle a={verDetalle} /> : null}</Modal.Body>
-      </Modal>
+      {/* Detalle de un evento (panel lateral, como el prototipo) */}
+      <Offcanvas show={!!verDetalle} onHide={() => setVerDetalle(null)} placement="end" className="aud-panel">
+        <Offcanvas.Header closeButton>
+          <div>
+            <Offcanvas.Title as="h5" className="fw-bold mb-0">{verDetalle ? nombreAccion(verDetalle.accion) : ''}</Offcanvas.Title>
+            <span className="small text-muted">{verDetalle ? `${verDetalle.usuario || 'Sistema'} · ${fechaHora(verDetalle.fecha)}` : ''}</span>
+          </div>
+        </Offcanvas.Header>
+        <Offcanvas.Body id="detalle_cuerpo">{verDetalle ? <Detalle a={verDetalle} /> : null}</Offcanvas.Body>
+      </Offcanvas>
     </Pagina>
   );
 }
