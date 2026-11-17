@@ -1,7 +1,49 @@
-/* Tira de membresías a la venta (prototipo de Claude Design) */
-.mb-planes { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
-.mb-plan { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border-radius: 18px; border: 1px solid #EEE7DF; background: #fff; color: #2E2E2E; text-align: left; transition: border-color .15s, box-shadow .15s; }
-.mb-plan:hover, .mb-plan:focus-visible { border-color: #AD5577; box-shadow: 0 4px 14px rgba(173,85,119,.12); }
-.mb-precio { font-size: 22px; font-weight: 900; color: #8A2F57; letter-spacing: -.3px; }
+/* Membresías (prototipo de Claude Design): resumen, pestañas, socias y vencimientos, y catálogo en tarjetas */
+.mb-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.mb-resumen-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; background: #fff; border: 1.5px solid #EEE7DF; border-radius: 18px; padding: 14px 16px; color: #2E2E2E; transition: border-color .15s; }
+.mb-resumen-item:hover, .mb-resumen-item.activo { border-color: #AD5577; }
+.mb-resumen-titulo { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: #6B6762; }
+.mb-resumen-item b { font-size: 26px; font-weight: 900; line-height: 1.1; }
+.mb-resumen-nota { font-size: 12px; color: #8C8780; }
+.mb-punto { width: 9px; height: 9px; border-radius: 5px; background: #8C8780; }
+.mb-punto.ok { background: #2EA86A; } .mb-punto.aviso { background: #E0B300; } .mb-punto.error { background: #C0392B; } .mb-punto.info { background: #3B82C4; }
+
+.mb-pestanas { display: inline-flex; background: #EFE9E1; border-radius: 14px; padding: 4px; }
+.mb-pestanas button { border: 0; background: transparent; color: #6B6762; border-radius: 11px; padding: 9px 16px; font-size: 14px; font-weight: 800; }
+.mb-pestanas button.activo { background: #fff; color: #2E2E2E; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+
+.mb-tabla { padding: 0 !important; overflow: hidden; }
+.mb-tabla thead th { font-size: 12px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: #6B6762; padding: 13px 16px; }
+.mb-tabla tbody td { padding: 12px 16px; }
+.mb-persona { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.mb-avatar { width: 36px; height: 36px; border-radius: 18px; flex: none; background: #FDF0F5; color: #AD5577; font-weight: 900; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
+.mb-pronto { color: #9A6B00; }
+.min-w-0 { min-width: 0; }
+
+.mb-catalogo { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.mb-plan-tarjeta { position: relative; background: #fff; border: 1px solid #EEE7DF; border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+.mb-plan-tarjeta.pausada { opacity: .65; }
+.mb-plan-tarjeta .mb-etiqueta { position: absolute; top: -10px; left: 18px; }
+.mb-plan-nombre { font-size: 17px; font-weight: 900; overflow-wrap: anywhere; }
+.mb-plan-dias { font-size: 12px; font-weight: 800; background: #F3EEE8; color: #6B6762; border-radius: 10px; padding: 3px 9px; white-space: nowrap; }
+.mb-plan-precio { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.mb-plan-precio b { font-size: 28px; font-weight: 900; color: #AD5577; letter-spacing: -.4px; }
+.mb-plan-precio s { color: #8C8780; font-size: 14px; }
+.mb-plan-precio span { font-size: 12.5px; color: #6B6762; }
+.mb-oferta { align-self: flex-start; font-size: 12px; font-weight: 800; background: #FFF6D6; color: #7A5A00; border-radius: 10px; padding: 3px 9px; }
+.mb-oferta.vencida { background: #F3EEE8; color: #8C8780; }
+.mb-beneficios { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+.mb-beneficios i { color: #2EA86A; margin-right: 8px; }
+.mb-plan-socias { font-size: 13px; font-weight: 700; color: #6B6762; padding-top: 8px; border-top: 1px solid #EEE7DF; }
+.mb-plan-socias i { color: #2EA86A; margin-right: 6px; }
 .mb-etiqueta { font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 10px; background: #FFD52E; color: #2E2E2E; white-space: nowrap; }
-.dark-theme .mb-plan { background: #1e1e1e; border-color: #2c2c2c; color: #f2eee8; } .dark-theme .mb-precio { color: #FF9EC4; }
+
+/* Interruptor (mismo que Productos) */
+.prod-switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #6B6762; cursor: pointer; margin: 0; }
+.prod-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.prod-switch-pista { width: 40px; height: 22px; border-radius: 11px; background: #DDD5CC; position: relative; flex: none; transition: background .2s; }
+.prod-switch-pista::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 8px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: left .2s; }
+.prod-switch input:checked + .prod-switch-pista { background: #AD5577; }
+.prod-switch input:checked + .prod-switch-pista::after { left: 21px; }
+.prod-switch input:focus-visible + .prod-switch-pista { outline: 2px solid #FF9EC4; outline-offset: 2px; }
+.mb-switch { margin-top: auto; padding-top: 4px; }

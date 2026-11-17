@@ -61,17 +61,18 @@ function situacionDe(m) {
   return { id: 'vigente', dias };
 }
 const nombreDe = (m) => (m.Cliente ? m.Cliente.nombre : (m.cliente_nombre || 'Desconocido'));
+const iniciales = (n) => String(n || '').trim().split(/\s+/).slice(0, 2).map(p => p[0] || '').join('').toUpperCase() || '?';
 
 export default function Membresias({ sesion, ir, ruta }) {
   const perfil = String(sesion.perfil || '').toLowerCase();
   const esCliente = perfil === 'usuario' || perfil === 'cliente';
 
-  const lista = usePaginado('/api/membresias');
+  const [filtro, setFiltro] = useState('todas'); // situación (la filtra el servidor): porvencer, vencida, congelada, activas, todas
+  const [pestana, setPestana] = useState('socias'); // socias | planes (prototipo de Claude Design)
+  const lista = usePaginado('/api/membresias', { extra: { resumen: '1', ...(filtro === 'todas' ? {} : { situacion: filtro }) } });
   const [catalogo, setCatalogo] = useState([]);
-  const [gestor, setGestor] = useState(false); // ventana "Membresías Disponibles"
   const [plan, setPlan] = useState(null); // plan del formulario abierto (null = cerrado)
   const [editando, setEditando] = useState(null); // membresía del formulario abierto (null = cerrado)
-  const [filtro, setFiltro] = useState('todas'); // filtro rápido (se aplica a las filas de la página cargada)
 
   const cargarCatalogo = useCallback(async () => {
     try { setCatalogo(await api('/api/catalogo')); } catch (e) { console.error('Error cargando planes:', e); }
@@ -132,18 +133,29 @@ export default function Membresias({ sesion, ir, ruta }) {
   }
 
   // ---------- Catálogo ----------
-  const abrirCrearPlan = () => { setGestor(false); setPlan({ ...PLAN_VACIO }); };
+  const abrirCrearPlan = () => setPlan({ ...PLAN_VACIO });
   const abrirEditarPlan = (p) => {
     // La duración se acerca a la opción más parecida de la lista
     const dias = p.duracion_dias || 30;
     const cercana = DURACIONES.map(o => parseInt(o.valor, 10)).reduce((a, b) => (Math.abs(b - dias) < Math.abs(a - dias) ? b : a));
-    setGestor(false);
     setPlan({
       id: p.id, nombre: p.nombre, precio: String(p.precio ?? ''), precio_oferta: String(p.precio_oferta || ''),
       oferta_hasta: p.oferta_hasta || '', meses: String(cercana), dias_congelamiento: String(p.dias_congelamiento ?? 0), estado: p.estado || 'Activo', beneficios: p.beneficios || ''
     });
   };
-  const volverGestor = () => { setPlan(null); setGestor(true); };
+  const volverGestor = () => setPlan(null);
+  // Interruptor "A la venta" de cada membresía del catálogo (Activo / Inactivo): se ve y se vende en recepción, la web y la app
+  async function cambiarVenta(p) {
+    const nuevo = p.estado === 'Inactivo' ? 'Activo' : 'Inactivo';
+    setCatalogo(l => l.map(x => (x.id === p.id ? { ...x, estado: nuevo } : x)));
+    try {
+      await api(`/api/catalogo/${p.id}`, { metodo: 'PUT', cuerpo: { estado: nuevo } });
+      toast(nuevo === 'Activo' ? 'Ahora se vende en recepción, la web y la app' : 'Ya no se vende (las socias que la tienen no se ven afectadas)');
+    } catch (e) {
+      setCatalogo(l => l.map(x => (x.id === p.id ? { ...x, estado: p.estado } : x)));
+      toast(e.message || 'No se pudo cambiar', 'error');
+    }
+  }
   const ponerP = (campo) => (valor) => setPlan(p => ({ ...p, [campo]: valor }));
 
   async function guardarPlan(ev) {
@@ -238,23 +250,20 @@ export default function Membresias({ sesion, ir, ruta }) {
   const verTarjeta = esCliente && filas.length > 0; // la clienta ve su tarjeta VIP en lugar de la tabla
   const botones = esCliente ? null : (
     <>
-      <button type="button" className="btn btn-outline-secondary" onClick={() => setGestor(true)}><i className="fas fa-tags me-2"></i>Membresías y precios</button>
       <button type="button" className="btn btn-gym fw-bold" onClick={() => ir('/pagos')}><i className="fas fa-sync-alt me-2"></i>Renovar o vender membresía</button>
     </>
   );
-  // Los filtros se aplican a lo que ya está cargado (la API no filtra por situación)
-  const situaciones = filas.map(m => situacionDe(m).id);
-  const cuenta = (id) => situaciones.filter(x => x === id).length;
+  // Situaciones contadas por el servidor (con la búsqueda escrita)
+  const conteo = (lista.datos && lista.datos.conteo) || null;
   const opcionesFiltro = [
-    { id: 'porvencer', texto: 'Por vencer', n: cuenta('porvencer'), tipo: 'aviso' },
-    { id: 'vencida', texto: 'Vencidas', n: cuenta('vencida'), tipo: 'error' },
-    { id: 'activas', texto: 'Activas' },
-    { id: 'todas', texto: 'Todas' }
+    { id: 'todas', texto: 'Todas', n: conteo ? conteo.todas : undefined },
+    { id: 'activas', texto: 'Activas', n: conteo ? conteo.activas : undefined },
+    { id: 'porvencer', texto: 'Por vencer', n: conteo ? conteo.porvencer : undefined, tipo: 'aviso' },
+    { id: 'vencida', texto: 'Vencidas', n: conteo ? conteo.vencida : undefined, tipo: 'error' },
+    { id: 'congelada', texto: 'Congeladas', n: conteo ? conteo.congelada : undefined }
   ];
-  const filasVisibles = filas.filter(m => {
-    const id = situacionDe(m).id;
-    return filtro === 'todas' || (filtro === 'activas' ? ['vigente', 'porvencer', 'congelada'].includes(id) : id === filtro);
-  });
+  const filasVisibles = filas;
+  const verFiltro = (id) => { setFiltro(id); setPestana('socias'); };
 
   function tarjeta() {
     const m = filas[0]; // la primera es la más reciente
@@ -308,24 +317,30 @@ export default function Membresias({ sesion, ir, ruta }) {
     const correo = (m.Cliente ? m.Cliente.correo : m.cliente_correo) || '';
     const mensaje = `Hola ${primerNombre(nombreDe(m))}, te saludamos de GIRL FIT. Tu membresía ${sit === 'vencida' ? 'venció' : 'vence'} el ${vence}. ¿Te ayudamos a renovarla para que sigas entrenando?`;
     const wa = (sit === 'porvencer' || sit === 'vencida') ? enlaceWhatsApp(telefonoDe(m), mensaje) : null;
+    const tel = telefonoDe(m);
     return (
       <tr key={m.id}>
-        <td className="col-nombre"><NombrePersona nombre={nombreDe(m)} /><div className="small text-muted text-truncate" style={{ maxWidth: 260 }}>{correo}</div></td>
-        <td><span className="badge" style={{ backgroundColor: 'var(--gf-pink)', color: '#333' }}>{m.tipo}</span></td>
-        <td className="d-none d-md-table-cell monto">S/. {Number(m.precio).toFixed(2)}</td>
+        <td className="col-nombre">
+          <div className="mb-persona">
+            <span className="mb-avatar">{iniciales(nombreDe(m))}</span>
+            <div className="min-w-0"><NombrePersona nombre={nombreDe(m)} /><div className="small text-muted text-truncate" style={{ maxWidth: 240 }}>{tel || correo}</div></div>
+          </div>
+        </td>
+        <td><span className="fw-bold">{m.tipo}</span><div className="small text-muted monto">S/ {Number(m.precio).toFixed(2)}</div></td>
         <td className="d-none d-xxl-table-cell">{inicio}</td>
         <td>
-          {vence}
-          {dias >= 0 && m.estado === 'Activa' ? <><br /><small className="text-muted">{dias} días restantes</small></> : null}
-          {g ? <><br /><small className="text-info fw-bold"><i className="fas fa-snowflake"></i> {sit === 'congelada' ? 'Congelada' : 'Congelamiento programado'}: {fechaCorta(g.desde)} al {fechaCorta(g.hasta)}</small></> : null}
+          <span className={`fw-bold${sit === 'vencida' ? ' text-danger' : sit === 'porvencer' ? ' mb-pronto' : ''}`}>{vence}</span>
+          {dias >= 0 && m.estado === 'Activa' ? <div className="small text-muted">{dias === 0 ? 'vence hoy' : `${dias} día${dias === 1 ? '' : 's'} restante${dias === 1 ? '' : 's'}`}</div> : null}
+          {sit === 'vencida' && m.estado !== 'Cancelada' && dias < 0 ? <div className="small text-danger">venció hace {-dias} d</div> : null}
+          {g ? <div className="small text-info fw-bold"><i className="fas fa-snowflake"></i> {sit === 'congelada' ? 'Congelada' : 'Congelamiento programado'}: {fechaCorta(g.desde)} al {fechaCorta(g.hasta)}</div> : null}
         </td>
         <td>{estado}</td>
         {esCliente ? null : (
-          <td className="admin-action-col text-nowrap">
+          <td className="admin-action-col text-nowrap text-end">
             <AccionesFila
               acciones={[
-                { texto: 'Renovar', icono: 'fa-sync-alt', clase: 'btn-outline-success', titulo: 'Renovar (cobra y extiende en una sola operación)', onClick: () => ir(`/pagos?renovar=${m.cliente_id}`) },
-                { texto: 'WhatsApp', icono: 'fa-comment-dots', clase: 'btn-success', titulo: 'Escribir por WhatsApp', oculto: !wa, onClick: () => window.open(wa, '_blank', 'noopener,noreferrer') }
+                { texto: 'WhatsApp', icono: 'fa-comment-dots', clase: 'btn-outline-success', titulo: 'Escribir por WhatsApp (mensaje listo)', oculto: !wa, onClick: () => window.open(wa, '_blank', 'noopener,noreferrer') },
+                { texto: 'Renovar', icono: 'fa-sync-alt', clase: 'btn-gym fw-bold', titulo: 'Renovar (cobra y extiende en una sola operación)', onClick: () => ir(`/pagos?renovar=${m.cliente_id}`) }
               ]}
               menu={[
                 { texto: 'Cambiar membresía', icono: 'fa-right-left', oculto: m.estado !== 'Activa' || dias < 0 || !!g, onClick: () => ir(`/pagos?cambiar=${m.id}`) },
@@ -343,111 +358,107 @@ export default function Membresias({ sesion, ir, ruta }) {
 
   const opcionesTipo = activos.map(p => ({ valor: p.nombre, texto: `${p.nombre} (S/. ${Number(p.precio_vigente ?? p.precio).toFixed(2)}${p.en_oferta ? ' oferta' : ''})` }));
   if (editando && editando.tipo && !opcionesTipo.some(o => o.valor === editando.tipo)) opcionesTipo.unshift({ valor: editando.tipo, texto: editando.tipo });
-  const columnas = esCliente ? 6 : 7;
+  const columnas = esCliente ? 5 : 6;
   const sinResultados = lista.q.trim() || filtro !== 'todas';
 
   return (
     <Pagina titulo="Gestión de Membresías" icono="fa-id-card" sesion={sesion} ir={ir} acciones={botones}
-      ayuda="Mira quién está al día, quién vence pronto y quién ya venció. Para cobrar una renovación usa el botón verde.">
-      {/* Las membresías a la vista (prototipo de Claude Design): precio de hoy, socias activas y la más elegida */}
-      {verTarjeta || !activos.length ? null : (
-        <div className="mb-3" id="tira-planes">
-          <div className="d-flex align-items-center gap-2 mb-2">
-            <h6 className="fw-bold mb-0 flex-grow-1">Membresías a la venta</h6>
-            <button type="button" className="btn btn-link btn-sm p-0" onClick={() => setGestor(true)}>Ver todas y editar</button>
-          </div>
-          <div className="mb-planes">
-            {(() => {
-              const maximo = Math.max(...activos.map(p => p.socias_activas || 0));
-              return activos.map(p => (
-                <button type="button" key={p.id} className="mb-plan" onClick={() => abrirEditarPlan(p)} title="Editar esta membresía">
-                  <span className="d-flex align-items-center gap-2 w-100">
-                    <span className="fw-bold flex-grow-1 text-start">{p.nombre}</span>
-                    {maximo > 0 && p.socias_activas === maximo ? <span className="mb-etiqueta">Más elegida</span> : null}
-                  </span>
-                  <span className="mb-precio">{p.en_oferta ? <s className="text-muted fw-normal me-1">S/ {parseFloat(p.precio).toFixed(2)}</s> : null}S/ {precioDe(p).toFixed(2)}</span>
-                  <span className="small text-muted">{p.duracion_dias} días{p.en_oferta && p.oferta_hasta ? ` · oferta hasta ${p.oferta_hasta.split('-').reverse().join('/')}` : ''}</span>
-                  <span className="small fw-bold"><i className="fas fa-user-check me-1 text-success"></i>{p.socias_activas || 0} socia{p.socias_activas === 1 ? '' : 's'} activa{p.socias_activas === 1 ? '' : 's'}</span>
-                </button>
-              ));
-            })()}
-          </div>
-        </div>
-      )}
-
-      {verTarjeta ? null : (
-        <div className="mb-3 d-flex flex-wrap gap-3 align-items-center">
-          <Buscador id="buscador-membresias" placeholder="Buscar por nombre, DNI o tipo de membresía" valor={lista.q} alCambiar={lista.buscar} />
-          <FiltrosRapidos opciones={opcionesFiltro} valor={filtro} alCambiar={setFiltro} />
-        </div>
-      )}
-      {verTarjeta || !filas.length || filtro === 'todas' ? null : (
-        <p className="small text-muted mb-2">Los filtros se aplican a las {filas.length} membresías de esta página.</p>
-      )}
-
+      ayuda="Mira quién está al día, quién vence pronto y quién ya venció; toca un resumen para ver esas socias. Los precios se cambian en Membresías y precios.">
       {verTarjeta ? tarjeta() : (
-        <div className="table-container" id="admin-view">
-          <table className="table table-hover align-middle">
-            <thead className="table-active">
-              <tr>
-                <th>Clienta</th><th>Membresía</th><th className="d-none d-md-table-cell">Precio</th><th className="d-none d-xxl-table-cell">Inicio</th><th>Vencimiento</th><th>Estado</th>
-                {esCliente ? null : <th className="admin-action-col">Acciones</th>}
-              </tr>
-            </thead>
-            <tbody id="tabla-membresias">
-              {lista.error && !lista.datos ? <tr><td colSpan={columnas} className="text-center text-danger">{lista.error}</td></tr>
-                : lista.cargando ? <FilasCargando columnas={columnas} />
-                  : !filasVisibles.length ? (
-                    <FilaVacia columnas={columnas} icono="fa-id-card"
-                      texto={sinResultados ? 'No se encontraron membresías' : 'Aún no hay membresías'}
-                      detalle={sinResultados ? 'Prueba con otro nombre o cambia el filtro.' : 'Las membresías aparecen cuando una clienta paga una membresía.'}
-                      accion={esCliente ? null : { texto: 'Renovar o vender membresía', icono: 'fa-sync-alt', onClick: () => ir('/pagos') }} />
-                  ) : filasVisibles.map(m => filaDe(m))}
-            </tbody>
-          </table>
-          <div id="paginacion-membresias"><ControlesPagina lista={lista} /></div>
-        </div>
-      )}
+        <>
+          {/* Resumen (prototipo): toca uno para ver esas socias */}
+          {esCliente ? null : (
+            <div className="mb-resumen" id="mb-resumen">
+              {[['activas', 'Activas', 'ok', 'con membresía al día'], ['porvencer', 'Por vencer', 'aviso', 'en los próximos 7 días'], ['vencida', 'Vencidas', 'error', 'recuérdales renovar'], ['congelada', 'Congeladas', 'info', 'en pausa hoy']].map(([id, titulo, color, nota]) => (
+                <button type="button" key={id} className={`mb-resumen-item${filtro === id && pestana === 'socias' ? ' activo' : ''}`} onClick={() => verFiltro(id)}>
+                  <span className="mb-resumen-titulo"><span className={`mb-punto ${color}`}></span>{titulo}</span>
+                  <b>{conteo ? conteo[id] : '…'}</b>
+                  <span className="mb-resumen-nota">{nota}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
-      {/* Gestor de Membresías (Catálogo) */}
-      <Modal show={gestor} onHide={() => setGestor(false)} size="lg" centered id="modalGestorPlanes">
-        <Modal.Header closeButton className="border-0">
-          <Modal.Title className="fw-bold fs-5"><i className="fas fa-tags" style={{ color: 'var(--gf-pink)' }}></i> Membresías y precios</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <p className="small text-muted mb-0">Las membresías que ves aquí son los que se venden en recepción y en la web.</p>
-            <button type="button" className="btn btn-gym fw-bold" onClick={abrirCrearPlan}><i className="fas fa-plus me-2"></i>Nueva membresía</button>
-          </div>
-          <div className="row" id="grid-planes">
-            {!catalogo.length ? <div className="col-12 text-center text-muted">No hay membresías registradas.</div> : catalogo.map(p => (
-              <div className="col-md-6 mb-3" key={p.id}>
-                <div className="card h-100 shadow-sm border">
-                  <div className="card-body">
-                    <h5 className="card-title fw-bold text-dark">
-                      {p.nombre} {p.estado === 'Inactivo' ? <span className="badge bg-danger fs-6 ms-2">Inactivo</span> : null}
-                    </h5>
-                    <h4 className="mb-3" style={{ color: 'var(--gf-pink)', fontWeight: 'bold' }}>
-                      {p.en_oferta ? <span className="text-muted text-decoration-line-through fs-6 me-2">S/. {parseFloat(p.precio).toFixed(2)}</span> : null}
-                      S/. {precioDe(p).toFixed(2)}
-                    </h4>
-                    {p.en_oferta
-                      ? <span className="badge bg-success mb-2 me-1">Oferta{p.oferta_hasta ? ' hasta ' + p.oferta_hasta.split('-').reverse().join('/') : ''}</span>
-                      : (p.precio_oferta ? <span className="badge bg-light text-muted border mb-2 me-1">Oferta vencida</span> : null)}
-                    <span className="badge bg-secondary mb-2">{p.duracion_dias} Días</span>
-                    <ul className="list-unstyled text-dark mt-2 mb-3">
-                      {(p.beneficios || '').split('\n').map((b, i) => <li className="small" key={i}><i className="fas fa-check text-success me-1"></i> {b}</li>)}
-                    </ul>
-                    <button type="button" className="btn btn-sm btn-gym fw-bold w-100" onClick={() => abrirEditarPlan(p)}>
-                      <i className="fas fa-edit me-1"></i> Editar membresía
-                    </button>
-                  </div>
-                </div>
+          {esCliente ? null : (
+            <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+              <div className="mb-pestanas" role="tablist">
+                <button type="button" role="tab" aria-selected={pestana === 'socias'} className={pestana === 'socias' ? 'activo' : ''} onClick={() => setPestana('socias')}>Socias y vencimientos</button>
+                <button type="button" role="tab" aria-selected={pestana === 'planes'} className={pestana === 'planes' ? 'activo' : ''} onClick={() => setPestana('planes')}>Membresías y precios</button>
               </div>
-            ))}
+              {pestana === 'planes' ? <button type="button" className="btn btn-gym fw-bold ms-auto" onClick={abrirCrearPlan}><i className="fas fa-plus me-2"></i>Nueva membresía</button> : null}
+            </div>
+          )}
+
+          <div hidden={pestana !== 'socias'}>
+            <div className="mb-3 d-flex flex-wrap gap-3 align-items-center">
+              <Buscador id="buscador-membresias" placeholder="Buscar por nombre, DNI o tipo de membresía" valor={lista.q} alCambiar={lista.buscar} />
+              <FiltrosRapidos opciones={opcionesFiltro} valor={filtro} alCambiar={setFiltro} />
+            </div>
+            <div className="table-container mb-tabla" id="admin-view">
+              <table className="table table-hover align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>Clienta</th><th>Membresía</th><th className="d-none d-xxl-table-cell">Inicio</th><th>Vence</th><th>Estado</th>
+                    {esCliente ? null : <th className="admin-action-col text-end"><span className="visually-hidden">Acciones</span></th>}
+                  </tr>
+                </thead>
+                <tbody id="tabla-membresias">
+                  {lista.error && !lista.datos ? <tr><td colSpan={columnas} className="text-center text-danger">{lista.error}</td></tr>
+                    : lista.cargando ? <FilasCargando columnas={columnas} />
+                      : !filasVisibles.length ? (
+                        <FilaVacia columnas={columnas} icono="fa-id-card"
+                          texto={sinResultados ? 'No hay socias en este filtro' : 'Aún no hay membresías'}
+                          detalle={sinResultados ? 'Prueba con otro nombre o cambia el filtro.' : 'Las membresías aparecen cuando una clienta paga una membresía.'}
+                          accion={esCliente ? null : (filtro !== 'todas' ? { texto: 'Ver todas', icono: 'fa-list', onClick: () => setFiltro('todas') } : { texto: 'Renovar o vender membresía', icono: 'fa-sync-alt', onClick: () => ir('/pagos') })} />
+                      ) : filasVisibles.map(m => filaDe(m))}
+                </tbody>
+              </table>
+              <div id="paginacion-membresias" className="px-3 pb-2"><ControlesPagina lista={lista} /></div>
+            </div>
           </div>
-        </Modal.Body>
-      </Modal>
+
+          {/* Membresías y precios: el catálogo que se vende en recepción, la web y la app */}
+          {esCliente ? null : (
+            <div hidden={pestana !== 'planes'}>
+              <div className="mb-catalogo" id="grid-planes">
+                {!catalogo.length ? <div className="text-muted">No hay membresías registradas.</div> : (() => {
+                  const maximo = Math.max(0, ...catalogo.map(p => p.socias_activas || 0));
+                  return catalogo.map(p => {
+                    const activa = p.estado !== 'Inactivo';
+                    const meses = Math.max(1, Math.round((p.duracion_dias || 30) / 30));
+                    return (
+                      <article key={p.id} className={`mb-plan-tarjeta${activa ? '' : ' pausada'}`}>
+                        {maximo > 0 && p.socias_activas === maximo ? <span className="mb-etiqueta">Más elegida</span> : null}
+                        <div className="d-flex justify-content-between align-items-start gap-2">
+                          <span className="mb-plan-nombre">{p.nombre}</span>
+                          <span className="mb-plan-dias">{p.duracion_dias} días</span>
+                        </div>
+                        <div className="mb-plan-precio">
+                          <b>S/ {precioDe(p).toFixed(2)}</b>
+                          {p.en_oferta ? <s>S/ {parseFloat(p.precio).toFixed(2)}</s> : null}
+                          {meses > 1 ? <span>S/ {(precioDe(p) / meses).toFixed(2)} al mes</span> : null}
+                        </div>
+                        {p.en_oferta && p.oferta_hasta ? <span className="mb-oferta">Oferta hasta el {p.oferta_hasta.split('-').reverse().join('/')}</span>
+                          : p.precio_oferta && !p.en_oferta ? <span className="mb-oferta vencida">Oferta vencida</span> : null}
+                        <ul className="mb-beneficios">
+                          {(p.beneficios || '').split('\n').filter(b => b.trim()).map((b, i) => <li key={i}><i className="fas fa-check-circle"></i>{b}</li>)}
+                        </ul>
+                        <div className="mb-plan-socias"><i className="fas fa-user-check"></i>{p.socias_activas || 0} socia{p.socias_activas === 1 ? '' : 's'} activa{p.socias_activas === 1 ? '' : 's'}</div>
+                        <label className="prod-switch mb-switch" title="Si la pausas, no se vende en recepción, la web ni la app; quienes ya la tienen siguen igual">
+                          <input type="checkbox" checked={activa} onChange={() => cambiarVenta(p)} aria-label={`${p.nombre} a la venta`} />
+                          <span className="prod-switch-pista"></span>
+                          <span>A la venta</span>
+                        </label>
+                        <button type="button" className="btn btn-outline-dark fw-bold w-100" onClick={() => abrirEditarPlan(p)}><i className="fas fa-edit me-2"></i>Editar membresía</button>
+                      </article>
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+          )}
+        </>
+      )}
 
       {/* Crear / editar plan del catálogo */}
       <Modal show={!!plan} onHide={() => setPlan(null)} centered id="modalEditarPlan">

@@ -636,7 +636,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       assert.equal(await escribir(page, '#membresia_precio', '123.456'), '123.45');
       await page.click('#formMembresia button[type=submit]');
       await page.waitForSelector('#modalMembresia', { hidden: true });
-      await hayTexto(page, '#tabla-membresias tr', 'S/. 123.45');
+      await hayTexto(page, '#tabla-membresias tr', 'S/ 123.45');
       // Congelar
       await menuFila(page, '#tabla-membresias tr', nombre, 'Congelar');
       await page.waitForSelector('#cong_dias');

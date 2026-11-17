@@ -54,8 +54,10 @@ class MembresiaService {
       return lista.map(m => ({ ...m.toJSON(), congelamiento: congelamientos.get(m.id) || null, congelar: cupos.get(m.id) || null }));
     };
     if (!p) return conCongelamiento(await MembresiaRepository.findAll());
-    const { filas, total } = await MembresiaRepository.buscarPagina(p);
-    return respuesta(await conCongelamiento(filas), total, p);
+    const { filas, total } = await MembresiaRepository.buscarPagina({ ...p, situacion: query.situacion ? String(query.situacion) : null });
+    const r = respuesta(await conCongelamiento(filas), total, p);
+    if (query.resumen === '1') r.conteo = await MembresiaRepository.conteoSituaciones(p);
+    return r;
   }
   // Con los días de congelamiento que le quedan (el atajo "Congelar" de la ficha de Clientes los muestra)
   async getById(id) {
