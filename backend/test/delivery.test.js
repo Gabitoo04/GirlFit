@@ -223,3 +223,47 @@ describe('Delivery: doble clic en "Confirmar pedido"', () => {
     assert.ok(ok.length >= 1 && ok.every(r => r.datos.comprobante === ok[0].datos.comprobante), 'los reenvíos devuelven el mismo pedido');
   });
 });
+
+// Tiempo real: un pedido hecho desde la página web aparece en Delivery del panel sin recargar (el panel escucha "pedidos")
+describe('Delivery: tiempo real y compra con la sesión abierta', () => {
+  const { io: conectar } = require('socket.io-client');
+  const escuchar = () => new Promise((ok, mal) => {
+    const s = conectar(`${ctx.base}/web`, { transports: ['websocket'], forceNew: true });
+    s.on('connect', () => ok(s));
+    s.on('connect_error', mal);
+  });
+  const esperarArea = (s, area) => new Promise((ok, mal) => {
+    const t = setTimeout(() => mal(new Error(`no llegó el aviso "${area}"`)), 5000);
+    s.on('actualizado', (d) => { if (d && d.areas && d.areas.includes(area)) { clearTimeout(t); ok(d.areas); } });
+  });
+
+  it('una compra con delivery en la web avisa "pedidos" (Delivery se actualiza solo)', async () => {
+    const s = await escuchar();
+    try {
+      const aviso = esperarArea(s, 'pedidos');
+      const r = await pedir({ entrega: 'Delivery', envio: { ...envio, lat: -12.1, lng: -77.03 }, contraentrega: true });
+      assert.equal(r.status, 200, JSON.stringify(r.datos));
+      assert.ok((await aviso).includes('pedidos'));
+    } finally { s.close(); }
+  });
+
+  it('con la sesión de Mi cuenta abierta en la web compra sin DNI ni código del correo, y también avisa "pedidos"', async () => {
+    const c = await ctx.crearClienta({ conMembresia: true });
+    const cuenta = ctx.cliente();
+    assert.equal((await ctx.entrarMiCuenta(cuenta, c.dni)).status, 200);
+    const cuerpo = { cliente_id: c.id, carrito: [{ id: producto.id, cantidad: 1 }], entrega: 'Delivery', envio: { ...envio, lat: -12.1, lng: -77.03 }, contraentrega: true };
+    const q = await cuenta.post('/api/publico/mi-cuenta/tienda/cotizar', cuerpo);
+    assert.equal(q.status, 200, JSON.stringify(q.datos));
+    const s = await escuchar();
+    try {
+      const aviso = esperarArea(s, 'pedidos');
+      const r = await cuenta.post('/api/publico/mi-cuenta/tienda/pedido', { ...cuerpo, clave: crypto.randomUUID() });
+      assert.equal(r.status, 200, JSON.stringify(r.datos));
+      await aviso;
+      const v = await ventaDe(r.datos.comprobante);
+      assert.equal(v.cliente_id, c.id, 'a nombre de la cuenta con sesión');
+      assert.equal(v.tipo_entrega, 'Delivery');
+    } finally { s.close(); }
+    assert.equal((await ctx.cliente().post('/api/publico/mi-cuenta/tienda/pedido', { ...cuerpo, clave: crypto.randomUUID() })).status, 401, 'sin sesión no');
+  });
+});

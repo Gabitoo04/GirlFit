@@ -375,3 +375,9 @@ a[role="link"]:not([href]){ cursor:pointer; }
 .gf-sugerencia i { color: #AD5577; margin-top: 2px; }
 .gf-sugerencia b { display: block; font-size: 14px; }
 .gf-sugerencia small { display: block; font-size: 12px; color: #6B6762; }
+
+/* Carrito con la sesión de Mi cuenta abierta (compras.js): no se piden los datos */
+.gf-comprando { display: flex; align-items: center; gap: 12px; background: #FDF0F5; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+.gf-comprando > i { font-size: 22px; color: #AD5577; }
+.gf-comprando b { color: #2E2E2E; }
+.gf-comprando small { display: block; color: #6B6762; font-size: 12px; }
