@@ -223,14 +223,19 @@ export default function Delivery({ sesion, ir }) {
 
       {/* ---------- Pedidos ---------- */}
       <div hidden={pestana !== 'pedidos'}>
+        {/* Resumen (prototipo): pedidos activos y lo que falta cobrar al entregar */}
+        <div className="dl-resumen" id="dl-resumen">
+          <div><i className="fas fa-receipt"></i><span>Activos</span><b>{cuenta(p => p.etapa !== 'Entregado')}</b></div>
+          <div><i className="fas fa-hand-holding-usd"></i><span>Por cobrar al entregar</span><b>{soles(lista.filter(p => p.etapa !== 'Entregado').reduce((t, p) => t + (Number(p.por_cobrar) || 0), 0))}</b></div>
+          <div><i className="fas fa-motorcycle"></i><span>En camino</span><b>{cuenta(p => p.etapa === 'En camino')}</b></div>
+          <span className="dl-resumen-vivo"><span className="dl-vivo"></span>Actualizando en tiempo real</span>
+        </div>
         <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
           <div className="btn-group" role="group" aria-label="Vista de los pedidos">
             <button type="button" id="dl-vista-tablero" className={`btn btn-outline-secondary btn-sm${vista === 'tablero' ? ' active' : ''}`} aria-pressed={vista === 'tablero'} onClick={() => cambiarVista('tablero')}><i className="fas fa-columns me-1"></i>Tablero</button>
             <button type="button" id="dl-vista-lista" className={`btn btn-outline-secondary btn-sm${vista === 'lista' ? ' active' : ''}`} aria-pressed={vista === 'lista'} onClick={() => cambiarVista('lista')}><i className="fas fa-list me-1"></i>Lista</button>
           </div>
-          {vista === 'lista' ? <FiltrosRapidos opciones={FILTROS} valor={filtro} alCambiar={setFiltro} /> : (
-            <span className="small text-muted ms-1"><span className="dl-vivo"></span>{cuenta(p => p.etapa !== 'Entregado')} por entregar · se actualiza solo</span>
-          )}
+          {vista === 'lista' ? <FiltrosRapidos opciones={FILTROS} valor={filtro} alCambiar={setFiltro} /> : null}
         </div>
         {puntosVivo.length ? (
           <div className="table-container mb-3">

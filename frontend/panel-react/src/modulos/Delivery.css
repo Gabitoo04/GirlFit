@@ -6,7 +6,7 @@
 .dark-theme .dl-foto.vacia { background: #2a2a2a; color: #6c757d; }
 
 /* Tablero de pedidos (prototipo de Claude Design): una columna por etapa */
-.dl-tablero { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; align-items: start; }
+.dl-tablero { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; align-items: start; }
 .dl-columna { min-width: 0; background: #F8F3F5; border-radius: 20px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 180px; }
 .dl-columna-titulo { display: flex; align-items: center; gap: 8px; padding: 2px 6px; font-weight: 800; font-size: 14.5px; }
 .dl-punto { width: 10px; height: 10px; border-radius: 5px; background: var(--dl-color); flex: none; }
@@ -27,3 +27,11 @@
 @media (prefers-reduced-motion: reduce) { .dl-tarjeta, .dl-vivo { animation: none; } }
 .dark-theme .dl-columna { background: #221c1f; } .dark-theme .dl-tarjeta { background: #1e1e1e; border-color: #2c2c2c; }
 .dark-theme .dl-contador { background: #2a2025; } .dark-theme .dl-repartidor { background: #2a2025; }
+
+/* Resumen arriba del tablero (prototipo) */
+.dl-resumen { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
+.dl-resumen > div { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #EEE7DF; border-radius: 14px; padding: 10px 14px; }
+.dl-resumen > div i { color: #AD5577; }
+.dl-resumen > div span { font-size: 13.5px; color: #6B6762; font-weight: 700; }
+.dl-resumen > div b { font-size: 15px; }
+.dl-resumen-vivo { margin-left: auto; font-size: 13px; font-weight: 700; color: #6B6762; }
