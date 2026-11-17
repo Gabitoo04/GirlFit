@@ -136,3 +136,8 @@ html .card-box { border-radius: 20px !important; box-shadow: none !important; }
 html .menu-grupo.fijo .menu-grupo-titulo { cursor: default; background: transparent !important; box-shadow: none !important; color: var(--gf-rosa-logo) !important; padding: 0 12px 4px !important; }
 html .menu-grupo.fijo .menu-grupo-titulo span::after { display: none !important; }
 html .menu-grupo.fijo { margin-top: 14px; }
+
+/* Tarjeta de indicador destacada (Kpi oscura: Caja y Reportes) */
+html .rep-card.kpi-oscura { background: #2E2E2E !important; border-color: #2E2E2E !important; color: #fff; }
+html .rep-card.kpi-oscura .text-muted { color: #E8E2D3 !important; }
+html .rep-card.kpi-oscura .valor { color: #fff; }

@@ -834,7 +834,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await ir(page, 'caja', '#caja_kpis');
       await page.waitForFunction(() => document.querySelectorAll('#caja_kpis .rep-card').length === 4, { timeout: 10000 });
       const kpis = await page.$eval('#caja_kpis', k => k.innerText);
-      for (const t of ['Total cobrado', 'Efectivo esperado', 'Anulados', 'Pendientes']) assert.match(kpis, new RegExp(t, 'i'));
+      for (const t of ['Total cobrado', 'Efectivo esperado', 'Anulados', 'Por validar']) assert.match(kpis, new RegExp(t, 'i'));
       assert.match(kpis, /S\/\s?\d/);
       assert.deepEqual(page.erroresJS, []);
     } finally { await page.cerrar(); }

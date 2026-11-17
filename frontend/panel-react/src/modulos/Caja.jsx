@@ -155,11 +155,11 @@ export default function Caja({ sesion, ir }) {
   return (
     <Pagina titulo="Cierre de Caja" icono="fa-cash-register" sesion={sesion} ir={ir}>
       {/* Día y estado */}
-      <div className="table-container mb-3">
+      <div className="mb-3">
         <div className="d-flex flex-wrap align-items-center gap-2">
-          <div className="btn-group" role="group" aria-label="Día">
-            <button type="button" className={`btn btn-outline-secondary${fecha === hoyTexto() ? ' active' : ''}`} onClick={() => cambiarFecha(hoyTexto())}>Hoy</button>
-            <button type="button" className={`btn btn-outline-secondary${fecha === ayer() ? ' active' : ''}`} onClick={() => cambiarFecha(ayer())}>Ayer</button>
+          <div className="caja-dias" role="group" aria-label="Día">
+            <button type="button" className={fecha === hoyTexto() ? 'active' : ''} onClick={() => cambiarFecha(hoyTexto())}>Hoy</button>
+            <button type="button" className={fecha === ayer() ? 'active' : ''} onClick={() => cambiarFecha(ayer())}>Ayer</button>
           </div>
           <input type="date" {...rangoFecha('filtro')} className="form-control" id="caja_fecha" aria-label="Otro día" style={{ width: 'auto' }} value={fecha} max={hoyTexto()} onChange={(e) => cambiarFecha(e.target.value)} />
           <div id="caja_estado" className="ms-auto">
@@ -181,10 +181,10 @@ export default function Caja({ sesion, ir }) {
       <div className="row g-3 mb-3" id="caja_kpis">
         {a ? (
           <>
-            <Kpi titulo="Total cobrado" valor={soles(a.totalCobrado)} detalle={`${a.cantidadPagos} pago(s) en todos los métodos`} icono="fa-coins" />
+            <Kpi titulo="Total cobrado" valor={soles(a.totalCobrado)} detalle={`${a.cantidadPagos} pago(s) en todos los métodos`} icono="fa-coins" color="#FF9EC4" oscura />
             <Kpi titulo="Efectivo esperado" valor={soles(a.esperadoEfectivo)} detalle="lo que debe haber en la caja" icono="fa-money-bill-wave" color="#198754" />
             <Kpi titulo="Anulados" valor={a.anulados.length} detalle="no cuentan en la caja" icono="fa-ban" color="#dc3545" />
-            <Kpi titulo="Pendientes" valor={soles(a.pendientes.total)} detalle={`${a.pendientes.cantidad} sin cobrar`} icono="fa-clock" color="#ffc107" />
+            <Kpi titulo="Por validar" valor={soles(a.pendientes.total)} detalle={`${a.pendientes.cantidad} pago(s) sin cobrar`} icono="fa-clock" color="#E0B300" />
           </>
         ) : null}
       </div>

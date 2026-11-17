@@ -3,10 +3,11 @@ import { useEffect, useRef } from 'react';
 import { Campo } from './Campos.jsx';
 
 // Tarjeta de indicador (Caja, Reportes): <div className="row g-3"><Kpi titulo=... /></div>
-export function Kpi({ titulo, valor, detalle, icono, color = '#f192b9', columnas = 'col-md-3' }) {
+// oscura: la tarjeta destacada (fondo #2E2E2E, como "Ingresos hoy" del Dashboard)
+export function Kpi({ titulo, valor, detalle, icono, color = '#f192b9', columnas = 'col-md-3', oscura = false }) {
   return (
     <div className={columnas}>
-      <div className="card rep-card p-3 h-100">
+      <div className={`card rep-card p-3 h-100${oscura ? ' kpi-oscura' : ''}`}>
         <div className="d-flex justify-content-between">
           <span className="text-muted small fw-bold text-uppercase">{titulo}</span>
           <i className={`fas ${icono} fa-lg`} style={{ color }}></i>
