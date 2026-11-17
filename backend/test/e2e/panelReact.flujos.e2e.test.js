@@ -158,19 +158,19 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       // Usuarios: DNI, celular y correo
       await ir(page, 'usuarios', '#tabla-usuarios');
       await clicTexto(page, '.panel-modulo button', 'Nuevo Usuario');
-      await page.waitForSelector('.modal.show form');
-      const campos = await page.$$('.modal.show input');
+      await page.waitForSelector('.usu-panel.show:not(.showing) #formUsuario'); // panel lateral ya quieto
+      const campos = await page.$$('#formUsuario input:not([type=checkbox])');
       await campos[0].type('Prueba'); await campos[1].type('Validacion');
       await campos[2].type('12ab34'); await campos[3].type('812345678'); await campos[4].type('ana@correo');
       assert.equal(await page.evaluate((el) => el.value, campos[2]), '1234', 'el DNI solo acepta números');
       assert.equal(await page.evaluate((el) => el.value, campos[3]), '812345678', 'el celular filtra letras pero no el primer dígito');
-      await page.click('.modal.show button[type=submit]');
+      await page.$eval('#formUsuario', f => f.requestSubmit());
       await nav.esperar(400);
-      const rojos = await page.$$eval('.modal.show .is-invalid', es => es.length);
+      const rojos = await page.$$eval('#formUsuario .is-invalid', es => es.length);
       assert.ok(rojos >= 3, `DNI, celular y correo en rojo (hay ${rojos})`);
-      assert.ok(await page.$('.modal.show'), 'con errores no se cierra ni guarda');
-      await page.click('.modal.show .btn-close');
-      await page.waitForSelector('.modal.show', { hidden: true });
+      assert.ok(await page.$('.usu-panel.show'), 'con errores no se cierra ni guarda');
+      await page.click('.usu-panel .btn-close');
+      await page.waitForSelector('.usu-panel.show', { hidden: true });
 
       // Entrenadoras: nombre sin números ni símbolos y mínimo 3 letras
       await ir(page, 'entrenadoras', '#grid-entrenadoras');
@@ -229,7 +229,8 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.keyboard.press('Enter');
       await page.waitForSelector('.panel-modulo #tabla-pagos');
       await page.waitForFunction(() => !document.querySelector('.gf-paleta'), { timeout: 5000 }); // el buscador se cierra
-      assert.equal(await page.$eval('nav.sidebar a.active', a => a.textContent.trim()), 'Pagos');
+      assert.equal(await page.$eval('nav.sidebar a.active', a => a.textContent.trim()), 'Ventas'); // Pagos va dentro de Ventas
+      assert.equal(await page.$eval('.gf-pestanas-seccion button.activo', b => b.textContent), 'Cobros');
       // El botón "Buscar" del menú también lo abre; Esc lo cierra
       await page.click('.gf-buscar-menu');
       await page.waitForSelector('.gf-paleta input');
@@ -402,7 +403,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.waitForSelector('.gf-notif-panel .gf-notif-item.nueva');
       assert.match(await page.$eval('.gf-notif-item', el => el.innerText), new RegExp(`Prueba ${marca}`));
       await page.click('.gf-notif-item');
-      await page.waitForFunction(() => document.querySelector('nav.sidebar a.active').textContent.trim() === 'Historial Ventas', { timeout: 15000 });
+      await page.waitForFunction(() => document.querySelector('nav.sidebar a.active').textContent.trim() === 'Ventas' && (document.querySelector('.gf-pestanas-seccion button.activo') || {}).textContent === 'Historial de ventas', { timeout: 15000 });
       await page.waitForSelector('.panel-modulo .gf-notif-btn');
       await page.waitForFunction(() => !document.querySelector('.gf-notif-cuenta'), { timeout: 10000 }); // quedó leída
       assert.deepEqual(page.erroresJS, []);
@@ -419,6 +420,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     try {
       await entrar(page);
       await ir(page, 'configuracion', '#eq-este');
+      await page.click('.cfg-nav [data-seccion="equipos"]'); // Configuración va por secciones
       await page.waitForFunction(() => /laptop del gimnasio/.test((document.getElementById('eq-este') || {}).innerText || ''));
       await page.evaluate(() => { window.__sinRecargar = true; });
 

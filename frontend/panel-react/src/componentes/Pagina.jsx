@@ -17,7 +17,7 @@ function PestanasSeccion({ sesion, ir }) {
   const actual = usePantallaActual();
   const sec = seccionDe(actual);
   const pestanas = sec && sesion ? sec.pestanas.filter(([p]) => puede(sesion, p)) : [];
-  if (pestanas.length < 2) return null;
+  if (pestanas.length < 2 || sec.sinPestanas) return null;
   return (
     <div className="gf-pestanas-seccion mb-3" role="tablist" aria-label={sec.texto}>
       {pestanas.map(([p, texto]) => (

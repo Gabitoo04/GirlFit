@@ -30,9 +30,13 @@ export const MODULOS = Object.fromEntries(GRUPOS.flatMap(([grupo, , todos]) =>
 // Módulos que se ven juntos, como en el prototipo: una sola entrada en el menú y pestañas arriba para pasar de uno a
 // otro. Por dentro siguen siendo pantallas aparte: cada pestaña conserva su permiso (perfil_opciones), su ruta y su
 // nombre (Ctrl+K los sigue encontrando). [pantalla, texto de la pestaña]
+// sinPestanas: el módulo ya trae su propio selector (Asistencias: Cámara | Manual), solo se juntan en el menú.
 export const SECCIONES = [
+  { texto: 'Asistencias', icono: 'fa-clipboard-check', sinPestanas: true, pestanas: [['asistencia_live', 'Cámara'], ['asistencias', 'Manual']] },
+  { texto: 'Ventas', icono: 'fa-money-bill-wave', pestanas: [['pagos', 'Cobros'], ['historial_ventas', 'Historial de ventas']] },
   { texto: 'Página web', icono: 'fa-globe', pestanas: [['carrusel', 'Carrusel'], ['espacios', 'Espacios'], ['sedes', 'Sedes'],
     ['entrenadoras', 'Entrenadoras'], ['gestion_tienda', 'Inicio y contacto']] },
+  { texto: 'Personal y permisos', icono: 'fa-user-shield', pestanas: [['usuarios', 'Personal'], ['perfiles', 'Perfiles']] },
   { texto: 'Auditoría y reclamos', icono: 'fa-shield-alt', pestanas: [['auditoria', 'Auditoría'], ['reclamaciones', 'Libro de Reclamaciones']] }
 ];
 export const seccionDe = (pantalla) => SECCIONES.find(s => s.pestanas.some(([p]) => p === pantalla)) || null;
