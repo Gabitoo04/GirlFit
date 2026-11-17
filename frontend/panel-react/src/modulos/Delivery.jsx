@@ -156,7 +156,8 @@ export default function Delivery({ sesion, ir }) {
     ev.preventDefault();
     setGuardando(true);
     try {
-      const { id, nombre, ...datos } = editando;
+      const { id, ...datos } = editando;
+      delete datos.nombre; // el nombre no se cambia desde aquí
       await api(`/api/delivery/repartidores/${id}`, { metodo: 'PUT', cuerpo: datos });
       setEditando(null); toast('Repartidor guardado'); cargarRepartidores();
     } catch (e) { Swal.fire('Atención', mensaje(e), 'warning'); }
