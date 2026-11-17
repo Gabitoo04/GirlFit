@@ -739,25 +739,36 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     } finally { await page.cerrar(); }
   });
 
-  it('Inscripción: al bajar por el formulario, la cámara del registro facial sigue a la vista', async () => {
+  it('Inscripción: en el paso de biometría la cámara del registro facial queda a la vista', async () => {
     const page = await nav.pagina(e);
+    const poner = (sel, v) => page.$eval(sel, (x, val) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(x, val);
+      x.dispatchEvent(new Event('input', { bubbles: true }));
+    }, v);
+    const continuar = async () => { await page.click('#btn-continuar'); await nav.esperar(300); };
     try {
       await page.setViewport({ width: 1366, height: 700 });
       await entrar(page);
       await ir(page, 'inscripcion', '#fecha_nacimiento');
-      await page.$eval('#fecha_nacimiento', (x) => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(x, '1995-05-05');
-        x.dispatchEvent(new Event('input', { bubbles: true }));
-      });
+      const dni = String(76600000 + Math.floor(Math.random() * 99999));
+      await page.type('#documento', dni); await nav.esperar(1500);
+      if (await page.$('.swal2-confirm')) { await page.click('.swal2-confirm'); await nav.esperar(300); }
+      await page.type('#nombres', 'Cámara Prueba'); await page.type('#apellidos', 'Vista Quispe');
+      await poner('#fecha_nacimiento', '1995-05-05');
+      await page.type('#telefono', '987654321'); await page.type('#correo', `camara.${dni}@gmail.com`); await page.type('#direccion', 'Av. Prueba 2');
+      await continuar();
+      await page.click('#membresia_tipo [data-plan]'); await page.click('#metodo_pago [data-metodo="Efectivo"]');
+      await continuar();
+      await page.click('#medio_hoja'); await page.click('#acepta_terminos');
+      await continuar();
+      await page.waitForSelector('#paso-biometria:not(.d-none)');
       await page.click('#consentimiento_biometrico');
       await page.evaluate(() => [...document.querySelectorAll('.btn-biometria')].find(b => /rostro/i.test(b.textContent)).click());
       await page.waitForSelector('#zona-biometria:not(.d-none)');
-      // Baja hasta el final del formulario (quien se desplaza es el módulo)
-      await page.evaluate(() => { const m = document.querySelector('.panel-modulo'); m.scrollTop = m.scrollHeight; });
       await nav.esperar(400);
       const caja = await page.$eval('#zona-biometria .card', c => { const r = c.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
       const alto = await page.evaluate(() => window.innerHeight);
-      assert.ok(caja.top >= 0 && caja.top < alto / 2, `la cámara quedó fuera de la vista: ${JSON.stringify(caja)}`);
+      assert.ok(caja.top >= 0 && caja.top < alto, `la cámara quedó fuera de la vista: ${JSON.stringify(caja)}`);
       assert.deepEqual(page.erroresJS, []);
     } finally { await page.cerrar(); }
   });

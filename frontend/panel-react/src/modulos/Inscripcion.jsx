@@ -7,18 +7,19 @@
 //   - Consulta del DNI: el nombre (y la fecha, si llega) quedan bloqueados; cambiar el DNI los libera.
 //   - Biometría voluntaria (Ley 29733): sin la autorización no se captura rostro ni huella.
 //   - Términos: código de 6 dígitos enviado al correo (se dicta en recepción) u hoja impresa firmada.
+//   - 4 pasos como el prototipo (datos, membresía y pago, términos, biometría) con un resumen al costado.
 //   - Registro facial guiado con la MISMA librería del panel antiguo (frontend/panel/js/escaneoFacial.js), en
 //     pantalla dividida. Al salir del módulo se apaga la cámara.
 //   - Tiempo real: área "planes" (el catálogo de membresías y sus precios).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
-import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
+import { Campo } from '../componentes/Campos.jsx';
 import { api } from '../nucleo/api';
 import { Swal, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { cargarEscaneo } from '../nucleo/escaneoFacial';
 import { registrarHuella, mensajeErrorHuella } from '../nucleo/huella';
-import { SOLO } from '../nucleo/validar';
+import { SOLO, errorDe } from '../nucleo/validar';
 import { edadDesde, unirNombre } from '../nucleo/util';
 import { rangoFecha } from '../nucleo/fechas';
 import './Inscripcion.css';
@@ -45,33 +46,21 @@ const VACIO = {
 
 
 
-// Barra de 3 pasos (prototipo de Claude Design), fija arriba del formulario: cada paso se marca al estar completo y
-// al tocarlo baja a su sección. El formulario sigue siendo uno solo (recepción llena los campos en el orden que quiere).
-function PasosInscripcion({ f, menor }) {
-  const datos = /^\d{8}$/.test(f.documento) && f.nombres.trim() && f.apellidos.trim() && f.fecha_nacimiento
-    && (menor ? f.ap_nombres.trim() && f.apoderado_documento && correoValido(f.apoderado_correo) && f.apoderado_telefono : correoValido(f.correo) && f.telefono);
-  const pago = f.membresia_tipo && f.metodo_pago && (!necesitaOperacion(f.metodo_pago) || String(f.operacion || '').trim().length >= 4);
-  const terminos = f.medio === 'hoja' ? f.acepta_terminos : String(f.codigo_terminos || '').length === 6;
-  const pasos = [['titulo-datos', 'Datos', !!datos], ['titulo-membresia', 'Membresía y pago', !!pago], ['bloque-terminos', 'Términos y biometría', !!terminos]];
-  const actual = pasos.findIndex(p => !p[2]);
-  const ir = (id) => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-  return (
-    <nav className="insc-pasos" aria-label="Pasos de la inscripción">
-      {pasos.map(([id, texto, listo], i) => (
-        <button key={id} type="button" className={`insc-paso${listo ? ' listo' : ''}${i === actual ? ' actual' : ''}`} onClick={() => ir(id)} aria-current={i === actual ? 'step' : undefined}>
-          <span className="insc-paso-num">{listo ? <i className="fas fa-check"></i> : i + 1}</span>
-          <span>{texto}</span>
-        </button>
-      ))}
-    </nav>
-  );
-}
+// Pasos de la inscripción (prototipo de Claude Design): se avanza con "Continuar" cuando el paso está completo y se
+// puede volver a uno anterior tocándolo. Todos los pasos quedan montados (ocultos) para no perder lo escrito ni la cámara.
+const PASOS = ['Datos', 'Membresía y pago', 'Términos', 'Biometría'];
+const METODOS = [['Efectivo', 'fa-money-bill-wave', 'Efectivo'], ['Yape', 'fa-mobile-alt', 'Yape'], ['Plin', 'fa-mobile-alt', 'Plin'],
+  ['Tarjeta', 'fa-credit-card', 'Tarjeta (POS)'], ['Mixto', 'fa-layer-group', 'En partes']];
 
 export default function Inscripcion({ sesion, ir }) {
   const [f, setF] = useState(VACIO);
   const poner = (campo) => (valor) => setF(x => ({ ...x, [campo]: valor }));
   const [planes, setPlanes] = useState(PLANES_INICIALES);
   const [buscandoDni, setBuscandoDni] = useState(false);
+  const [paso, setPaso] = useState(1);
+  const [falta, setFalta] = useState(''); // lo que falta para pasar al siguiente paso (abajo, en rojo)
+  const [lista, setLista] = useState(null); // inscripción guardada (pantalla final)
+  const [procesando, setProcesando] = useState(false);
   const documentoActual = useRef('');
 
   // Términos
@@ -108,7 +97,7 @@ export default function Inscripcion({ sesion, ir }) {
       const nuevos = lista.filter(p => p.estado === 'Activo').map(plan => {
         const precio = parseFloat(plan.precio_vigente ?? plan.precio).toFixed(2);
         // El nombre es el identificador que espera el servidor
-        return { valor: plan.nombre, precio, texto: `${plan.nombre} (S/. ${precio}${plan.en_oferta ? ' — oferta' : ''})` };
+        return { valor: plan.nombre, precio, texto: `${plan.nombre} (S/. ${precio}${plan.en_oferta ? ' — oferta' : ''})`, dias: plan.duracion_dias, oferta: !!plan.en_oferta };
       });
       setPlanes(nuevos);
       // Si cambió el precio del plan elegido (u otra persona lo desactivó), se actualiza el monto
@@ -454,13 +443,13 @@ export default function Inscripcion({ sesion, ir }) {
       if (problema) { Swal.fire('Falta la autorización', problema, 'warning'); return; }
     }
 
-    Swal.fire({ title: 'Procesando...', text: 'Inscribiendo cliente y generando pagos...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
-
+    setProcesando(true);
     try {
       const result = await api('/api/inscripcion', { metodo: 'POST', cuerpo: datosRegistro });
       if (result.success) {
-        Swal.fire({ icon: 'success', title: '¡Inscripción Exitosa!', text: 'Cliente, membresía y pagos generados con éxito.' })
-          .then(() => ir('/clientes'));
+        cerrarRegistroFacialSplit();
+        setLista({ nombre, membresia: f.membresia_tipo, monto: f.monto_pago, metodo: f.metodo_pago === 'Mixto' ? 'en partes' : f.metodo_pago,
+          correo: conApoderado ? f.apoderado_correo.trim() : f.correo.trim(), biometria: descriptores.current.length > 0 || huella.current });
       } else {
         Swal.fire('Error', result.error || 'No se pudo completar la inscripción', 'error');
       }
@@ -469,228 +458,318 @@ export default function Inscripcion({ sesion, ir }) {
       if (e.estado) Swal.fire('Error', (e.datos && e.datos.error) || 'No se pudo completar la inscripción', 'error');
       else Swal.fire('Error', 'Fallo de conexión con el servidor', 'error');
     }
+    setProcesando(false);
   }
 
-  const opcional = esInscripcionMenor ? <span className="text-muted small opcional-menor"> (opcional)</span> : null;
+  // Empieza otra inscripción desde cero (pantalla final)
+  function nuevaInscripcion() {
+    descriptores.current = []; huella.current = false;
+    documentoActual.current = '';
+    setF(VACIO); setEnvioTerminos(null); setPaso(1); setFalta(''); setLista(null);
+  }
 
-  // Lo que falta para poder guardar (solo se muestra; las validaciones de verdad son las de arriba y las del servidor)
-  const faltas = [];
-  if (!f.documento.trim()) faltas.push('DNI');
-  if (!nombre) faltas.push('nombre');
-  if (edad === null || edad < 0) faltas.push('fecha de nacimiento');
-  if (!f.membresia_tipo) faltas.push('membresía');
-  if (!f.metodo_pago) faltas.push('método de pago');
-  if (conApoderado && (apoderadoNombre.length < 5 || !f.apoderado_documento.trim() || !f.apoderado_parentesco || !f.apoderado_correo.trim() || !f.apoderado_telefono.trim())) faltas.push('datos del apoderado');
-  if (f.medio === 'hoja') {
-    if (!f.acepta_terminos) faltas.push('marcar que firmó la hoja de términos');
-  } else if (!envioTerminos) faltas.push('enviar los términos al correo');
-  else if (!/^\d{6}$/.test(f.codigo_terminos.trim())) faltas.push('código de 6 dígitos de los términos');
+  // ====== PASOS ======
+  // Lo que falta en cada paso ('' si está completo). El servidor vuelve a validar todo al guardar.
+  function faltaEnPaso(n) {
+    if (n === 1) {
+      if (errorDe('dni', f.documento, true)) return 'Falta el DNI (8 dígitos y real).';
+      if (buscandoDni) return 'Espera a que termine la consulta del DNI.';
+      if (errorDe('parteNombre', f.nombres, true)) return 'Revisa los nombres (como figuran en el DNI).';
+      if (errorDe('parteNombre', f.apellidos, true)) return 'Revisa los apellidos (como figuran en el DNI).';
+      if (edad === null || edad < 0) return 'Falta la fecha de nacimiento.';
+      if (esInscripcionMenor && edad >= MAYORIA_EDAD) return `Tiene ${edad} años: elige "Adulto" arriba.`;
+      if (errorDe('celular', f.telefono, !esInscripcionMenor)) return esInscripcionMenor ? 'Revisa el celular del menor o déjalo vacío.' : 'Falta el celular (9 dígitos, empieza con 9).';
+      if (errorDe('correo', f.correo, !esInscripcionMenor)) return esInscripcionMenor ? 'Revisa el correo del menor o déjalo vacío.' : 'Falta un correo válido.';
+      if (!esInscripcionMenor && !f.direccion.trim()) return 'Falta la dirección.';
+      if (edad < MAYORIA_EDAD) {
+        if (apoderadoNombre.length < 5) return 'Falta el nombre completo del padre, madre o tutor.';
+        if (!/^[A-Za-z0-9]{8,12}$/.test(f.apoderado_documento.trim())) return 'Falta el DNI o CE del apoderado.';
+        if (!f.apoderado_parentesco) return 'Falta el parentesco del apoderado.';
+        if (!/^\S+@\S+\.\S+$/.test(f.apoderado_correo.trim())) return 'Falta el correo del apoderado: con él entra a Mi cuenta y recibe los avisos.';
+        if (!/^(\+?51)?9\d{8}$/.test(f.apoderado_telefono.replace(/[\s-]/g, ''))) return 'Falta el celular del apoderado (9 dígitos, empieza con 9).';
+      }
+      return '';
+    }
+    if (n === 2) {
+      if (!f.membresia_tipo) return 'Elige una membresía.';
+      if (!f.metodo_pago) return 'Elige el método de pago.';
+      const op = errorOperacion(f.metodo_pago, f.operacion);
+      if (op) return op;
+      return f.metodo_pago === 'Mixto' ? (errorPartes(f.monto_pago, f.partes) || '') : '';
+    }
+    if (n === 3) {
+      if (f.medio === 'hoja') return f.acepta_terminos ? '' : 'Marca que firmó la hoja de términos.';
+      if (!correoTerminos) return 'Escribe un correo en el paso 1 o usa la hoja impresa.';
+      if (!envioTerminos) return 'Envía los términos y el código al correo.';
+      if (!/^\d{6}$/.test(f.codigo_terminos.trim())) return 'Escribe el código de 6 dígitos que le llegó.';
+    }
+    return '';
+  }
+  function continuar(ev) {
+    ev.preventDefault();
+    if (paso === 4) { setFalta(''); procesarInscripcion(ev); return; }
+    const problema = faltaEnPaso(paso);
+    setFalta(problema);
+    if (problema) return;
+    setPaso(paso + 1);
+    const zona = document.querySelector('.panel-modulo');
+    if (zona) zona.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  const irAPaso = (n) => { if (n < paso) { setPaso(n); setFalta(''); } };
+
+  const opcional = esInscripcionMenor ? <span className="text-muted small opcional-menor"> (opcional)</span> : null;
+  const planElegido = planes.find(p => p.valor === f.membresia_tipo);
+  const metodoTexto = (METODOS.find(m => m[0] === f.metodo_pago) || [])[2];
+  const oculto = (n) => (paso === n ? '' : ' d-none');
+
+  if (lista) {
+    return (
+      <Pagina titulo="Inscripción Rápida" icono="fa-user-plus" sesion={sesion} ir={ir}>
+        <div className="insc-lista" id="inscripcion-lista">
+          <div className="insc-lista-check"><i className="fas fa-check"></i></div>
+          <h3>¡Inscripción lista!</h3>
+          <p>
+            <b>{lista.nombre}</b> quedó inscrita con la membresía <b>{lista.membresia}</b> (S/ {Number(lista.monto || 0).toFixed(2)}, {lista.metodo}).
+            {lista.correo ? <> La bienvenida y los términos llegan a <b>{lista.correo}</b>.</> : null}
+            {lista.biometria ? null : <> Sin biometría: su asistencia se marca a mano en Asistencias.</>}
+          </p>
+          <div className="d-flex flex-wrap justify-content-center gap-2 mt-2">
+            <button type="button" className="btn btn-outline-dark fw-bold" id="btn-inscribir-otra" onClick={nuevaInscripcion}>Inscribir otra</button>
+            <button type="button" className="btn btn-gym fw-bold" onClick={() => ir('/clientes')}>Ver en Clientes</button>
+          </div>
+        </div>
+      </Pagina>
+    );
+  }
 
   return (
-    <Pagina titulo="Inscripción Rápida" icono="fa-user-plus" ayuda="Registra a una clienta nueva: sus datos, la membresía, el pago y los términos." sesion={sesion} ir={ir}>
-      <div className="row w-100 m-0">
-        <div className={dividida ? 'col-md-7' : 'col-md-8 mx-auto'} id="zona-formulario">
-          <div className="card shadow-sm border-0">
-            <div className="card-header bg-white border-0 pt-4 pb-0">
-              <h4 className="card-title fw-bold m-0">Formulario de Inscripción</h4>
-            </div>
-            <div className="card-body">
-              <form id="formInscripcion" onSubmit={procesarInscripcion}>
-                <PasosInscripcion f={f} menor={esInscripcionMenor} />
+    <Pagina titulo="Inscripción Rápida" icono="fa-user-plus" ayuda="Registra a una clienta nueva en 4 pasos: sus datos, la membresía y el pago, los términos y la biometría." sesion={sesion} ir={ir}>
+      <div className="insc-zona">
+        <div className="insc-principal">
+          {/* Pasos */}
+          <nav className="insc-pasos" aria-label="Pasos de la inscripción">
+            {PASOS.map((texto, i) => {
+              const n = i + 1;
+              const estado = n < paso ? ' listo' : n === paso ? ' actual' : '';
+              return (
+                <button key={texto} type="button" className={`insc-paso${estado}`} onClick={() => irAPaso(n)} disabled={n > paso}
+                  aria-current={n === paso ? 'step' : undefined} data-paso={n}>
+                  <span className="insc-paso-barra"></span>
+                  <span className="insc-paso-texto"><span className="insc-paso-num">{n < paso ? <i className="fas fa-check"></i> : n}</span>{texto}</span>
+                </button>
+              );
+            })}
+          </nav>
 
-                {/* Tipo de inscripción: un menor no necesita celular ni correo propios (los pone su apoderado) */}
-                <div className="btn-group w-100 mb-1" role="group" aria-label="Tipo de inscripción">
+          <form id="formInscripcion" className="insc-tarjeta" onSubmit={continuar} noValidate>
+            {/* ===== Paso 1: datos ===== */}
+            <div className={`insc-paso-cuerpo${oculto(1)}`} id="paso-datos">
+              <div className="d-flex flex-wrap align-items-center gap-3 mb-3">
+                <h5 className="insc-titulo flex-grow-1 mb-0" id="titulo-datos">{esInscripcionMenor ? 'Datos del menor' : 'Datos de la clienta'}</h5>
+                {/* Un menor no necesita celular ni correo propios (los pone su apoderado) */}
+                <div className="insc-segmento" role="group" aria-label="Tipo de inscripción">
                   <input type="radio" className="btn-check" name="tipo_inscripcion" id="tipo_adulto" value="adulto" checked={f.tipo === 'adulto'} onChange={() => poner('tipo')('adulto')} />
-                  <label className="btn btn-outline-dark fw-bold" htmlFor="tipo_adulto"><i className="fas fa-user me-2"></i>Adulto (18 años o más)</label>
+                  <label htmlFor="tipo_adulto">Adulto</label>
                   <input type="radio" className="btn-check" name="tipo_inscripcion" id="tipo_menor" value="menor" checked={f.tipo === 'menor'} onChange={() => poner('tipo')('menor')} />
-                  <label className="btn btn-outline-dark fw-bold" htmlFor="tipo_menor"><i className="fas fa-child me-2"></i>Menor de edad</label>
+                  <label htmlFor="tipo_menor">Menor de edad</label>
                 </div>
-                <p className="small text-muted mb-3" id="tipo-ayuda">
-                  {esInscripcionMenor
-                    ? <><i className="fas fa-info-circle me-1"></i>El celular y el correo del menor son opcionales. Los del <b>apoderado</b> son obligatorios: a su correo llegan la bienvenida, el acceso a Mi cuenta y los avisos de ingreso.</>
-                    : <><i className="fas fa-info-circle me-1"></i>Para mayores de 18 años. Si la fecha de nacimiento es de un menor, el formulario cambia solo a &quot;Menor de edad&quot;.</>}
-                </p>
-
-                {/* Datos Personales */}
-                <h5 className="fw-bold mt-2 mb-3 text-secondary" id="titulo-datos">{esInscripcionMenor ? 'Datos del menor' : 'Datos Personales'}</h5>
-                <div className="row mb-4">
-                  <Campo etiqueta="Documento" valor={f.documento} alCambiar={cambiarDocumento} validar="dni" obligatorio id="documento" clase="col-md-4 mb-3" />
-                  {/* Nombres y apellidos en dos campos (como <CamposNombre>), aquí en tres columnas con el DNI */}
-                  <Campo etiqueta="Nombres" valor={f.nombres} alCambiar={poner('nombres')} validar="parteNombre" obligatorio readOnly={f.reniecNombre} id="nombres"
-                    placeholder={buscandoDni ? 'Buscando datos en RENIEC...' : ''} autoComplete="off" clase="col-md-4 mb-3" />
-                  <Campo etiqueta="Apellidos" valor={f.apellidos} alCambiar={poner('apellidos')} validar="parteNombre" obligatorio readOnly={f.reniecNombre} id="apellidos"
-                    autoComplete="off" clase="col-md-4 mb-3" />
-                  <div className="col-12 mb-2 mt-n2">
-                    <small className="text-success fw-semibold" id="nombre_reniec">{f.marcaReniec ? <><i className="fas fa-lock me-1"></i>{f.marcaReniec}</> : null}</small>
-                  </div>
-                  <Campo etiqueta={<>Teléfono{opcional}</>} tipo="tel" valor={f.telefono} alCambiar={poner('telefono')} validar="celular" obligatorio={!esInscripcionMenor} placeholder="9XXXXXXXX" id="telefono" clase="col-md-4 mb-3" />
-                  <Campo etiqueta={<>Correo{opcional}</>} tipo="email" valor={f.correo} alCambiar={poner('correo')} validar="correo" obligatorio={!esInscripcionMenor} id="correo" clase="col-md-8 mb-3" />
-                  <Campo etiqueta={<>Dirección{opcional}</>} valor={f.direccion} alCambiar={poner('direccion')} obligatorio={!esInscripcionMenor} id="direccion" clase="col-md-8 mb-3" />
-                  <Campo etiqueta="Fecha de nacimiento" tipo="date" {...rangoFecha('nacimiento')} valor={f.fecha_nacimiento} alCambiar={poner('fecha_nacimiento')} obligatorio readOnly={f.reniecFecha} id="fecha_nacimiento"
-                    ayuda={edadTexto} clase="col-md-4 mb-3" />
-                </div>
-
-                {/* Menores: su padre, madre o tutor firma la inscripción (y, si quiere, autoriza la biometría) */}
-                <div id="bloque-apoderado" className={`mb-3${conApoderado ? '' : ' d-none'}`}>
-                  <div className="alert alert-warning py-2 small mb-2" id="aviso-menor">
-                    {edad === null || edad < 0
-                      ? <><i className="fas fa-child"></i> Inscripción de menor: su <b>padre, madre o tutor legal</b> debe estar presente. Indica la fecha de nacimiento del menor.</>
-                      : <><i className="fas fa-child"></i> Menor de edad ({edad} años): su <b>padre, madre o tutor legal</b> debe estar presente. Acepta los términos y, si lo desea, autoriza el rostro/huella.</>}
-                  </div>
-                  <div className="row g-3">
-                    <Campo etiqueta="Nombres del apoderado" valor={f.ap_nombres} alCambiar={poner('ap_nombres')} validar="parteNombre" id="apoderado_nombres" clase="col-md-4 mb-0" />
-                    <Campo etiqueta="Apellidos del apoderado" valor={f.ap_apellidos} alCambiar={poner('ap_apellidos')} validar="parteNombre" id="apoderado_apellidos" clase="col-md-4 mb-0" />
-                    <Campo etiqueta="DNI / CE del apoderado" valor={f.apoderado_documento} alCambiar={poner('apoderado_documento')} solo="documento" maxLength={12} id="apoderado_documento" clase="col-md-4 mb-0" />
-                    <div className="col-md-4">
-                      <label className="form-label" htmlFor="apoderado_parentesco">Parentesco</label>
-                      <select className="form-select" id="apoderado_parentesco" value={f.apoderado_parentesco} onChange={(e) => poner('apoderado_parentesco')(e.target.value)}>
-                        <option value="">Seleccione...</option><option>Madre</option><option>Padre</option><option>Tutor legal</option>
-                      </select>
-                    </div>
-                    <Campo etiqueta="Correo del apoderado" tipo="email" valor={f.apoderado_correo} alCambiar={poner('apoderado_correo')} obligatorio={esInscripcionMenor}
-                      maxLength={150} placeholder="Con él entra a Mi cuenta" id="apoderado_correo" clase="col-md-4 mb-0" />
-                    <Campo etiqueta="Celular del apoderado" valor={f.apoderado_telefono} alCambiar={poner('apoderado_telefono')} solo="telefono" obligatorio={esInscripcionMenor}
-                      maxLength={15} inputMode="tel" id="apoderado_telefono" clase="col-md-4 mb-0" />
-                    <div className="col-12 mt-3"><div className="form-check small">
-                      <input className="form-check-input" type="checkbox" id="aviso_ingreso_apoderado" checked={f.aviso_ingreso_apoderado} onChange={(e) => poner('aviso_ingreso_apoderado')(e.target.checked)} />
-                      <label className="form-check-label" htmlFor="aviso_ingreso_apoderado">El apoderado <b>autoriza</b> recibir un correo cada vez que el menor ingrese, con la hora y una foto de la cámara de ingreso (recortada a su rostro; GIRL FIT no la guarda).</label>
-                    </div></div>
-                  </div>
-                </div>
-
-                <hr />
-
-                {/* Membresía */}
-                <h5 className="fw-bold mt-4 mb-3 text-secondary" id="titulo-membresia">Membresía</h5>
-                <div className="row mb-4">
-                  <Selector etiqueta="Tipo de Membresía" valor={f.membresia_tipo} alCambiar={elegirPlan} required id="membresia_tipo" clase="col-md-6 mb-3"
-                    opciones={[{ valor: '', texto: 'Selecciona una membresía...' }, ...planes]} />
-                </div>
-
-                <hr />
-
-                {/* Pago */}
-                <h5 className="fw-bold mt-4 mb-3 text-secondary">Pago</h5>
-                <div className="row mb-4">
-                  <div className="col-md-6 mb-3">
-                    <CampoNumero etiqueta="Monto a Pagar" valor={f.monto_pago} alCambiar={poner('monto_pago')} decimales={2} min={0} obligatorio readOnly id="monto_pago"
-                      style={{ backgroundColor: '#e9ecef', cursor: 'not-allowed' }} clase="" />
-                    <small className="text-muted d-block mt-1">Se llena solo al elegir la membresía</small>
-                  </div>
-                  <Selector etiqueta="Método de Pago" valor={f.metodo_pago} alCambiar={poner('metodo_pago')} required id="metodo_pago" clase="col-md-6 mb-3"
-                    opciones={[{ valor: '', texto: 'Seleccione...' }, { valor: 'Efectivo', texto: 'Efectivo' }, { valor: 'Yape', texto: 'Yape' }, { valor: 'Plin', texto: 'Plin' }, { valor: 'Tarjeta', texto: 'Tarjeta (POS)' }, { valor: 'Mixto', texto: 'En partes (2 o más métodos)' }]} />
-                </div>
-                {f.metodo_pago === 'Mixto' ? <PartesPago idBase="insc_parte" total={Number(f.monto_pago || 0)} partes={f.partes} alCambiar={poner('partes')} /> : null}
-                <CampoOperacion id="insc_operacion" metodo={f.metodo_pago} valor={f.operacion} alCambiar={poner('operacion')} clase="col-md-6 mb-3" />
-
-                {/* Biometría Opcional */}
-                <div className="mt-4">
-                  <h5 className="fw-bold mb-3 border-bottom pb-2">Biometría (Opcional)</h5>
-                  {/* Consentimiento (Ley 29733): sin él no se captura rostro ni huella */}
-                  <div className="border rounded p-3 mb-3 bg-light">
-                    <div className="form-check">
-                      <input className="form-check-input" type="checkbox" id="consentimiento_biometrico" checked={f.consentimiento} onChange={(e) => cambiarConsentimiento(e.target.checked)} />
-                      <label className="form-check-label" htmlFor="consentimiento_biometrico">
-                        <b>Autoriza el tratamiento de sus datos biométricos</b> (rostro / huella) solo para registrar su asistencia.{' '}
-                        <a href="#" id="ver-texto-consentimiento" onClick={(e) => { e.preventDefault(); mostrarTextoConsentimiento(); }}>Leer el texto completo</a>
-                      </label>
-                    </div>
-                    <small className="text-muted d-block mt-2">Es voluntario: sin autorización igual puede inscribirse y su asistencia se registra manualmente en &quot;Asistencias&quot;.</small>
-                  </div>
-                  <div className="row">
-                    <div className="col-md-6 mb-3">
-                      <button type="button" className="btn btn-outline-primary w-100 fw-bold p-3 btn-biometria" disabled={!f.consentimiento} onClick={abrirRegistroFacialSplit}>
-                        <i className="fas fa-camera fa-2x mb-2 d-block"></i> Registrar Rostro
-                        <small className="d-block fw-normal mt-1">Con la cámara, unos 20 segundos</small>
-                      </button>
-                    </div>
-                    <div className="col-md-6 mb-3">
-                      <button type="button" className="btn btn-outline-success w-100 fw-bold p-3 btn-biometria" disabled={!f.consentimiento} onClick={iniciarRegistroHuella}>
-                        <i className="fas fa-fingerprint fa-2x mb-2 d-block"></i> Registrar Huella
-                        <small className="d-block fw-normal mt-1">Apoyando el dedo en el lector</small>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Términos y condiciones (obligatorio: es el contrato del servicio) */}
-                <div className="border rounded p-3 mt-4 bg-light" id="bloque-terminos">
-                  <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
-                    <b>Términos y condiciones <span className="text-danger">*</span></b>
-                    <div className="d-flex flex-wrap gap-2">
-                      <button type="button" className="btn btn-sm btn-outline-secondary" id="btn-imprimir-terminos" onClick={imprimirTerminos}><i className="fas fa-print me-1"></i>Imprimir para firmar</button>
-                      <button type="button" className="btn btn-sm btn-outline-secondary" id="btn-cartel-terminos" onClick={cartelTerminos}><i className="fas fa-qrcode me-1"></i>Cartel con QR</button>
-                    </div>
-                  </div>
-                  <p className="small text-muted mb-2">La clienta (o su apoderado) debe <b>leerlos antes de aceptarlos</b>. Elige cómo:</p>
-
-                  <div className="form-check">
-                    <input className="form-check-input" type="radio" name="medio_terminos" id="medio_codigo" value="codigo" checked={f.medio === 'codigo'} onChange={() => poner('medio')('codigo')} />
-                    <label className="form-check-label" htmlFor="medio_codigo"><b>Código al correo</b> (recomendado): le llegan los términos y un código de 6 dígitos; los lee en su celular y te dicta el código.</label>
-                  </div>
-                  <div id="zona-codigo" className={`ms-4 my-2${f.medio === 'codigo' ? '' : ' d-none'}`}>
-                    <div className="input-group input-group-sm mb-2">
-                      <span className="input-group-text">Enviar a</span>
-                      <select className="form-select" id="correo_terminos" value={correoTerminos} onChange={(e) => poner('correo_terminos')(e.target.value)} aria-label="Correo al que se envían los términos">
-                        {correosTerminos.length
-                          ? correosTerminos.map(([v, t]) => <option key={v} value={v}>{t}</option>)
-                          : <option value="">Primero escribe el correo</option>}
-                      </select>
-                      <button type="button" className="btn btn-gym" id="btn-enviar-terminos" disabled={enviando} onClick={enviarTerminos}><i className="fas fa-paper-plane me-1"></i>Enviar términos y código</button>
-                    </div>
-                    <div className="d-flex flex-wrap align-items-center gap-2">
-                      <input className="form-control form-control-sm" id="codigo_terminos" ref={campoCodigo} maxLength={6} inputMode="numeric" placeholder="Código de 6 dígitos" style={{ maxWidth: 190 }}
-                        value={f.codigo_terminos} onChange={(e) => poner('codigo_terminos')(SOLO.digitos(e.target.value))} />
-                      <small id="estado-terminos" className="text-muted">
-                        {envioTerminos ? <><i className="fas fa-check-circle text-success me-1"></i>Enviado a <b>{envioTerminos.correo}</b>. Vence en {envioTerminos.vence} min.</> : null}
-                      </small>
-                    </div>
-                  </div>
-
-                  <div className="form-check">
-                    <input className="form-check-input" type="radio" name="medio_terminos" id="medio_hoja" value="hoja" checked={f.medio === 'hoja'} onChange={() => poner('medio')('hoja')} />
-                    <label className="form-check-label" htmlFor="medio_hoja"><b>Hoja impresa firmada</b>: para quien no tiene correo. Imprímela, que la firme y guárdala.</label>
-                  </div>
-                  <div id="zona-hoja" className={`ms-4 my-2${f.medio === 'hoja' ? '' : ' d-none'}`}>
-                    <div className="form-check">
-                      <input className="form-check-input" type="checkbox" id="acepta_terminos" checked={f.acepta_terminos} onChange={(e) => poner('acepta_terminos')(e.target.checked)} />
-                      <label className="form-check-label" htmlFor="acepta_terminos">La clienta (o su apoderado) <b>firmó la hoja</b> de términos y declara estar apta para hacer ejercicio.</label>
-                    </div>
-                  </div>
-                  <small className="text-muted d-block mt-1">Al terminar se le envía una copia por correo junto con su declaración de salud. <a href="/paginaweb/pages/terminos.html" target="_blank" rel="noopener noreferrer">Ver términos en la web</a></small>
-                </div>
-
-                <div className="text-end mt-4">
-                  <button type="submit" className="btn btn-gym btn-lg fw-bold px-5"><i className="fas fa-check-circle me-2"></i>Procesar Inscripción Completa</button>
-                  {faltas.length ? <div className="small text-danger mt-2" id="falta-inscripcion">Falta: {faltas.join(', ')}</div> : null}
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-
-        {/* Zona Pantalla Dividida (Facial): siempre montada (oculta) para que la cámara tenga dónde dibujar */}
-        <div className={`col-md-5${dividida ? '' : ' d-none'}`} id="zona-biometria">
-          {/* Fija a la vista al bajar: el botón "Registrar Rostro" está al final del formulario y la cámara quedaba arriba, fuera de la pantalla */}
-          <div className="card shadow-sm border-0" style={{ position: 'sticky', top: '1rem' }}>
-            <div className="card-header bg-dark text-white fw-bold d-flex justify-content-between align-items-center">
-              <span><i className="fas fa-camera"></i> Registro Facial</span>
-              <button type="button" className="btn btn-sm btn-danger" onClick={cerrarRegistroFacialSplit} aria-label="Cerrar registro facial"><i className="fas fa-times"></i></button>
-            </div>
-            {/* La librería pone aquí, encima del video, la lista para elegir la cámara (si hay más de una) */}
-            <div className="card-body p-0 d-flex flex-column">
-              <div style={{ position: 'relative', background: '#000', aspectRatio: '4/3', overflow: 'hidden' }}>
-                <video id="videoElement" ref={video} autoPlay muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }}></video>
-                <canvas id="canvasElement" ref={lienzo} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', transform: 'scaleX(-1)', pointerEvents: 'none', zIndex: 2 }}></canvas>
               </div>
-              {/* Guía del escaneo DEBAJO del video (nada encima de la cara): la dibuja la librería */}
-              <div id="scan-guia" ref={cajaGuia} className="p-3"></div>
+              <p className="small text-muted mb-3" id="tipo-ayuda">
+                {esInscripcionMenor
+                  ? <>El celular y el correo del menor son opcionales. Los del <b>apoderado</b> son obligatorios: a su correo llegan la bienvenida, el acceso a Mi cuenta y los avisos de ingreso.</>
+                  : <>Para mayores de 18 años. Si la fecha de nacimiento es de un menor, cambia solo a &quot;Menor de edad&quot;.</>}
+              </p>
+              <div className="row">
+                <Campo etiqueta="DNI" valor={f.documento} alCambiar={cambiarDocumento} validar="dni" obligatorio id="documento" placeholder="8 dígitos" clase="col-md-4 mb-3" autoFocus />
+                <Campo etiqueta="Nombres" valor={f.nombres} alCambiar={poner('nombres')} validar="parteNombre" obligatorio readOnly={f.reniecNombre} id="nombres"
+                  placeholder={buscandoDni ? 'Buscando en RENIEC...' : ''} autoComplete="off" clase="col-md-4 mb-3" />
+                <Campo etiqueta="Apellidos" valor={f.apellidos} alCambiar={poner('apellidos')} validar="parteNombre" obligatorio readOnly={f.reniecNombre} id="apellidos"
+                  autoComplete="off" clase="col-md-4 mb-3" />
+                <div className="col-12 mb-2 mt-n2">
+                  <small className="text-success fw-bold" id="nombre_reniec">{f.marcaReniec ? <><i className="fas fa-lock me-1"></i>{f.marcaReniec}</> : null}</small>
+                </div>
+                <Campo etiqueta="Fecha de nacimiento" tipo="date" {...rangoFecha('nacimiento')} valor={f.fecha_nacimiento} alCambiar={poner('fecha_nacimiento')} obligatorio readOnly={f.reniecFecha} id="fecha_nacimiento"
+                  ayuda={edadTexto} clase="col-md-4 mb-3" />
+                <Campo etiqueta={<>Celular{opcional}</>} tipo="tel" valor={f.telefono} alCambiar={poner('telefono')} validar="celular" obligatorio={!esInscripcionMenor} placeholder="9XXXXXXXX" id="telefono" clase="col-md-4 mb-3" />
+                <Campo etiqueta={<>Correo{opcional}</>} tipo="email" valor={f.correo} alCambiar={poner('correo')} validar="correo" obligatorio={!esInscripcionMenor} placeholder="nombre@correo.com" id="correo" clase="col-md-4 mb-3" />
+                <Campo etiqueta={<>Dirección{opcional}</>} valor={f.direccion} alCambiar={poner('direccion')} obligatorio={!esInscripcionMenor} id="direccion" clase="col-12 mb-3" />
+              </div>
+
+              {/* Menores: su padre, madre o tutor firma la inscripción (y, si quiere, autoriza la biometría) */}
+              <div id="bloque-apoderado" className={`insc-apoderado${conApoderado ? '' : ' d-none'}`}>
+                <div className="insc-apoderado-titulo" id="aviso-menor">
+                  <i className="fas fa-users me-2"></i>
+                  {edad === null || edad < 0
+                    ? <>Su <b>padre, madre o tutor</b> debe estar presente. Indica la fecha de nacimiento del menor.</>
+                    : <>Menor de edad ({edad} años): su <b>padre, madre o tutor</b> debe estar presente.</>}
+                </div>
+                <div className="row g-3">
+                  <Campo etiqueta="Nombres del apoderado" valor={f.ap_nombres} alCambiar={poner('ap_nombres')} validar="parteNombre" id="apoderado_nombres" clase="col-md-4 mb-0" />
+                  <Campo etiqueta="Apellidos del apoderado" valor={f.ap_apellidos} alCambiar={poner('ap_apellidos')} validar="parteNombre" id="apoderado_apellidos" clase="col-md-4 mb-0" />
+                  <Campo etiqueta="DNI / CE del apoderado" valor={f.apoderado_documento} alCambiar={poner('apoderado_documento')} solo="documento" maxLength={12} id="apoderado_documento" clase="col-md-4 mb-0" />
+                  <div className="col-md-4">
+                    <label className="form-label" htmlFor="apoderado_parentesco">Parentesco</label>
+                    <select className="form-select" id="apoderado_parentesco" value={f.apoderado_parentesco} onChange={(e) => poner('apoderado_parentesco')(e.target.value)}>
+                      <option value="">Seleccione...</option><option>Madre</option><option>Padre</option><option>Tutor legal</option>
+                    </select>
+                  </div>
+                  <Campo etiqueta="Correo del apoderado" tipo="email" valor={f.apoderado_correo} alCambiar={poner('apoderado_correo')} obligatorio={esInscripcionMenor}
+                    maxLength={150} placeholder="Con él entra a Mi cuenta" id="apoderado_correo" clase="col-md-4 mb-0" />
+                  <Campo etiqueta="Celular del apoderado" valor={f.apoderado_telefono} alCambiar={poner('apoderado_telefono')} solo="telefono" obligatorio={esInscripcionMenor}
+                    maxLength={15} inputMode="tel" id="apoderado_telefono" clase="col-md-4 mb-0" />
+                  <div className="col-12"><div className="form-check small">
+                    <input className="form-check-input" type="checkbox" id="aviso_ingreso_apoderado" checked={f.aviso_ingreso_apoderado} onChange={(e) => poner('aviso_ingreso_apoderado')(e.target.checked)} />
+                    <label className="form-check-label" htmlFor="aviso_ingreso_apoderado">El apoderado <b>autoriza</b> recibir un correo cada vez que el menor ingrese, con la hora y una foto de la cámara de ingreso (recortada a su rostro; GIRL FIT no la guarda).</label>
+                  </div></div>
+                </div>
+              </div>
             </div>
-            <div className="card-footer d-flex justify-content-center">
-              <button type="button" className="btn btn-gym fw-bold w-100" id="btn-iniciar-escaneo" disabled={botonEscaneo.deshabilitado} onClick={iniciarEscaneoGuiadoSplit}>{botonEscaneo.texto}</button>
+
+            {/* ===== Paso 2: membresía y pago ===== */}
+            <div className={`insc-paso-cuerpo${oculto(2)}`} id="paso-pago">
+              <h5 className="insc-titulo" id="titulo-membresia">Membresía y pago</h5>
+              <div className="insc-opciones insc-planes" role="radiogroup" aria-label="Membresía" id="membresia_tipo">
+                {planes.map(p => (
+                  <button key={p.valor} type="button" role="radio" aria-checked={f.membresia_tipo === p.valor} data-plan={p.valor}
+                    className={`insc-opcion${f.membresia_tipo === p.valor ? ' elegida' : ''}`} onClick={() => elegirPlan(p.valor)}>
+                    <span className="fw-bold">{p.valor}</span>
+                    <span className="insc-plan-precio">S/ {p.precio}</span>
+                    <span className="small text-muted">{p.dias ? `${p.dias} días` : ''}{p.oferta ? <span className="insc-oferta">Oferta</span> : null}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="mt-3">
+                <span className="form-label d-block">Método de pago</span>
+                <div className="d-flex flex-wrap gap-2" role="radiogroup" aria-label="Método de pago" id="metodo_pago">
+                  {METODOS.map(([valor, icono, texto]) => (
+                    <button key={valor} type="button" role="radio" aria-checked={f.metodo_pago === valor} data-metodo={valor}
+                      className={`insc-metodo${f.metodo_pago === valor ? ' elegido' : ''}`} onClick={() => poner('metodo_pago')(valor)}>
+                      <i className={`fas ${icono}`}></i>{texto}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {f.metodo_pago === 'Mixto' ? <div className="mt-3"><PartesPago idBase="insc_parte" total={Number(f.monto_pago || 0)} partes={f.partes} alCambiar={poner('partes')} /></div> : null}
+              <div className="row mt-3"><CampoOperacion id="insc_operacion" metodo={f.metodo_pago} valor={f.operacion} alCambiar={poner('operacion')} clase="col-md-6 mb-0" /></div>
             </div>
-          </div>
+
+            {/* ===== Paso 3: términos (obligatorio: es el contrato del servicio) ===== */}
+            <div className={`insc-paso-cuerpo${oculto(3)}`} id="bloque-terminos">
+              <h5 className="insc-titulo mb-1">Términos y condiciones</h5>
+              <p className="small text-muted mb-3">La clienta (o su apoderado) debe <b>leerlos antes de aceptarlos</b>. Elige cómo:</p>
+              <div className="insc-opciones insc-medios" role="radiogroup" aria-label="Cómo acepta los términos">
+                {[['codigo', 'fa-paper-plane', 'Código al correo', 'Le llegan los términos y un código de 6 dígitos; los lee en su celular y te dicta el código.'],
+                  ['hoja', 'fa-file-signature', 'Hoja impresa firmada', 'Para quien no tiene correo. Imprímela, que la firme y guárdala.']].map(([valor, icono, titulo, detalle]) => (
+                  <button key={valor} type="button" role="radio" aria-checked={f.medio === valor} id={`medio_${valor}`}
+                    className={`insc-opcion insc-medio${f.medio === valor ? ' elegida' : ''}`} onClick={() => poner('medio')(valor)}>
+                    <i className={`fas ${icono}`}></i>
+                    <span><span className="fw-bold d-block">{titulo}</span><span className="small text-muted">{detalle}</span></span>
+                  </button>
+                ))}
+              </div>
+              <div id="zona-codigo" className={`mt-3${f.medio === 'codigo' ? '' : ' d-none'}`}>
+                <div className="row g-2 align-items-end">
+                  <div className="col-md-6">
+                    <label className="form-label" htmlFor="correo_terminos">Enviar a</label>
+                    <select className="form-select" id="correo_terminos" value={correoTerminos} onChange={(e) => poner('correo_terminos')(e.target.value)}>
+                      {correosTerminos.length
+                        ? correosTerminos.map(([v, t]) => <option key={v} value={v}>{t}</option>)
+                        : <option value="">Primero escribe el correo (paso 1)</option>}
+                    </select>
+                  </div>
+                  <div className="col-md-6">
+                    <button type="button" className="btn btn-gym fw-bold w-100" id="btn-enviar-terminos" disabled={enviando} onClick={enviarTerminos}><i className="fas fa-paper-plane me-2"></i>{envioTerminos ? 'Volver a enviar' : 'Enviar términos y código'}</button>
+                  </div>
+                  <div className="col-md-6">
+                    <label className="form-label" htmlFor="codigo_terminos">Código que te dicta</label>
+                    <input className="form-control insc-codigo" id="codigo_terminos" ref={campoCodigo} maxLength={6} inputMode="numeric" placeholder="000000"
+                      value={f.codigo_terminos} onChange={(e) => poner('codigo_terminos')(SOLO.digitos(e.target.value))} />
+                  </div>
+                  <div className="col-md-6">
+                    <small id="estado-terminos" className="text-success fw-bold">
+                      {envioTerminos ? <><i className="fas fa-check-circle me-1"></i>Enviado a {envioTerminos.correo}. Vence en {envioTerminos.vence} min.</> : null}
+                    </small>
+                  </div>
+                </div>
+              </div>
+              <div id="zona-hoja" className={`mt-3${f.medio === 'hoja' ? '' : ' d-none'}`}>
+                <div className="d-flex flex-wrap gap-2 mb-3">
+                  <button type="button" className="btn btn-sm btn-outline-dark" id="btn-imprimir-terminos" onClick={imprimirTerminos}><i className="fas fa-print me-1"></i>Imprimir para firmar</button>
+                  <button type="button" className="btn btn-sm btn-outline-dark" id="btn-cartel-terminos" onClick={cartelTerminos}><i className="fas fa-qrcode me-1"></i>Cartel con QR</button>
+                </div>
+                <div className="form-check">
+                  <input className="form-check-input" type="checkbox" id="acepta_terminos" checked={f.acepta_terminos} onChange={(e) => poner('acepta_terminos')(e.target.checked)} />
+                  <label className="form-check-label" htmlFor="acepta_terminos">La clienta (o su apoderado) <b>firmó la hoja</b> de términos y declara estar apta para hacer ejercicio.</label>
+                </div>
+              </div>
+              <small className="text-muted d-block mt-3">Al terminar se le envía una copia por correo junto con su declaración de salud. <a href="/paginaweb/pages/terminos.html" target="_blank" rel="noopener noreferrer">Ver términos en la web</a></small>
+            </div>
+
+            {/* ===== Paso 4: biometría (voluntaria, Ley 29733) ===== */}
+            <div className={`insc-paso-cuerpo${oculto(4)}`} id="paso-biometria">
+              <h5 className="insc-titulo mb-1">Biometría <span className="small text-muted fw-bold">(opcional)</span></h5>
+              <p className="small text-muted mb-3">Sin autorización igual se inscribe y su asistencia se marca a mano en Asistencias.</p>
+              <div className="insc-consentimiento">
+                <div className="form-check mb-0">
+                  <input className="form-check-input" type="checkbox" id="consentimiento_biometrico" checked={f.consentimiento} onChange={(e) => cambiarConsentimiento(e.target.checked)} />
+                  <label className="form-check-label" htmlFor="consentimiento_biometrico">
+                    <b>Autoriza el tratamiento de sus datos biométricos</b> (rostro / huella) solo para registrar su asistencia. Ley 29733.{' '}
+                    <a href="#" id="ver-texto-consentimiento" onClick={(e) => { e.preventDefault(); mostrarTextoConsentimiento(); }}>Leer el texto completo</a>
+                  </label>
+                </div>
+              </div>
+              <div className="insc-bio">
+                {/* Cámara: siempre montada para que la librería tenga dónde dibujar */}
+                <div className={`insc-camara${dividida ? '' : ' d-none'}`} id="zona-biometria">
+                  <div className="card border-0">
+                    <div className="insc-video">
+                      <video id="videoElement" ref={video} autoPlay muted playsInline></video>
+                      <canvas id="canvasElement" ref={lienzo}></canvas>
+                      <button type="button" className="insc-cerrar-camara" onClick={cerrarRegistroFacialSplit} aria-label="Cerrar registro facial"><i className="fas fa-times"></i></button>
+                    </div>
+                    {/* Guía del escaneo DEBAJO del video (nada encima de la cara): la dibuja la librería */}
+                    <div id="scan-guia" ref={cajaGuia} className="pt-2"></div>
+                    <button type="button" className="btn btn-gym fw-bold w-100 mt-2" id="btn-iniciar-escaneo" disabled={botonEscaneo.deshabilitado} onClick={iniciarEscaneoGuiadoSplit}>{botonEscaneo.texto}</button>
+                  </div>
+                </div>
+                <div className="insc-bio-botones">
+                  <button type="button" className="insc-bio-boton btn-biometria" disabled={!f.consentimiento} onClick={abrirRegistroFacialSplit}>
+                    <i className="fas fa-camera"></i><span><b>Registrar rostro</b><small>Con la cámara, unos 20 segundos</small></span>
+                  </button>
+                  <button type="button" className="insc-bio-boton btn-biometria" disabled={!f.consentimiento} onClick={iniciarRegistroHuella}>
+                    <i className="fas fa-fingerprint"></i><span><b>Registrar huella</b><small>Apoyando el dedo en el lector</small></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Pie: atrás, lo que falta y continuar */}
+            <div className="insc-pie">
+              {paso > 1 ? <button type="button" className="btn btn-link insc-atras" onClick={() => { setPaso(paso - 1); setFalta(''); }}><i className="fas fa-arrow-left me-2"></i>Atrás</button> : null}
+              <span className="insc-falta" id="falta-inscripcion" role="alert">{falta}</span>
+              <button type="submit" className="btn btn-gym fw-bold insc-siguiente" id="btn-continuar" disabled={procesando}>
+                {procesando ? <><span className="spinner-border spinner-border-sm me-2"></span>Procesando…</> : paso < 4 ? <>Continuar<i className="fas fa-arrow-right ms-2"></i></> : <><i className="fas fa-check-circle me-2"></i>Procesar inscripción</>}
+              </button>
+            </div>
+          </form>
         </div>
+
+        {/* Resumen (fijo al costado) */}
+        <aside className="insc-resumen" aria-label="Resumen de la inscripción">
+          <span className="insc-resumen-etiqueta">Resumen</span>
+          <div>
+            <div className="insc-resumen-nombre">{nombre || 'Clienta nueva'}</div>
+            <div className="small text-muted">{f.documento ? `DNI ${f.documento}` : 'Sin DNI todavía'}{edad !== null && edad >= 0 ? ` · ${edad} años` : ''}</div>
+            {conApoderado ? <span className="insc-chip mt-2"><i className="fas fa-child me-1"></i>Menor · apoderado {apoderadoNombre || 'por completar'}</span> : null}
+          </div>
+          <dl className="insc-resumen-lista">
+            <div><dt>Membresía</dt><dd>{f.membresia_tipo || '—'}</dd></div>
+            <div><dt>Duración</dt><dd>{planElegido && planElegido.dias ? `${planElegido.dias} días` : '—'}</dd></div>
+            <div><dt>Método</dt><dd>{metodoTexto || '—'}</dd></div>
+            <div><dt>Términos</dt><dd>{faltaEnPaso(3) ? 'Pendiente' : f.medio === 'hoja' ? 'Hoja firmada' : 'Código al correo'}</dd></div>
+          </dl>
+          <div className="insc-resumen-total"><span>Total</span><b id="monto_pago">S/ {Number(f.monto_pago || 0).toFixed(2)}</b></div>
+        </aside>
       </div>
     </Pagina>
   );

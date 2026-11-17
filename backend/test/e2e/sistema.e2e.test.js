@@ -87,46 +87,56 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
     } finally { await page.cerrar(); }
   });
 
-  it('inscripción de una menor: exige al apoderado antes de registrar la huella', async () => {
+  it('inscripción de una menor en 4 pasos: exige al apoderado antes de seguir y registra la huella', async () => {
     const page = await nav.pagina(e);
+    const continuar = async () => { await page.click('#btn-continuar'); await nav.esperar(300); };
+    const pasoVisible = (id) => page.$eval(id, x => !x.classList.contains('d-none'));
     try {
       await nav.login(page, e.base);
       await page.goto(e.base + '/inscripcion', { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('#formInscripcion');
       assert.ok(await page.$$eval('.btn-biometria', bs => bs.length > 0 && bs.every(b => b.disabled)), 'sin autorización no se captura biometría');
+      // Paso 1: datos. Con fecha de menor aparece el apoderado (aunque no autorice biometría)
       const anio = new Date().getFullYear() - 15;
       await ponerValor(page, '#fecha_nacimiento', `${anio}-03-10`);
       await nav.esperar(300);
-      assert.ok(await page.$eval('#bloque-apoderado', x => !x.classList.contains('d-none')), 'una menor siempre necesita apoderado, aunque no autorice biometría');
-      await page.click('#consentimiento_biometrico'); await nav.esperar(300);
-      const huella = async () => page.evaluate(() => [...document.querySelectorAll('.btn-biometria')].find(b => /huella/i.test(b.textContent)).click());
-      await huella(); await nav.esperar(500);
-      assert.match(await nav.textoAlerta(page), /padre, madre o tutor/);
-      await cerrarAviso(page);
-
+      assert.ok(await page.$eval('#bloque-apoderado', x => !x.classList.contains('d-none')), 'una menor siempre necesita apoderado');
       const dni = String(78800000 + Math.floor(Math.random() * 99999));
+      await page.type('#documento', dni); await nav.esperar(1500); await cerrarAviso(page);
+      await page.type('#nombres', 'Menor Prueba'); await page.type('#apellidos', 'Navegador Quispe');
+      await page.type('#telefono', '987654321'); await page.type('#correo', `menor.${dni}@gmail.com`); await page.type('#direccion', 'Av. Prueba 1');
+      await continuar();
+      assert.match(await page.$eval('#falta-inscripcion', x => x.textContent), /padre, madre o tutor/, 'sin apoderado no pasa al paso 2');
+      assert.ok(await pasoVisible('#paso-datos'));
       await page.type('#apoderado_nombres', 'Elena'); await page.type('#apoderado_apellidos', 'Prueba Mamani'); await page.type('#apoderado_documento', '41567899');
       await page.select('#apoderado_parentesco', 'Madre');
       await page.type('#apoderado_correo', `elena.${dni}@gmail.com`); await page.type('#apoderado_telefono', '912345678');
       await page.click('#aviso_ingreso_apoderado'); // autoriza el aviso con foto en cada ingreso
-      await page.type('#documento', dni); await nav.esperar(1500); await cerrarAviso(page);
-      await page.type('#nombres', 'Menor Prueba'); await page.type('#apellidos', 'Navegador Quispe');
-      await page.type('#telefono', '987654321'); await page.type('#correo', `menor.${dni}@gmail.com`); await page.type('#direccion', 'Av. Prueba 1');
-      const tipo = await page.$eval('#membresia_tipo', s => [...s.options].find(o => o.value).value);
-      await page.select('#membresia_tipo', tipo); await page.select('#metodo_pago', 'Efectivo');
-      await nav.lectorHuellaVirtual(page); // lector de huellas virtual (como Windows Hello)
-      await huella();
-      await nav.esperarTitulo(page, /Huella registrada|No se registró/);
-      assert.match(await nav.textoAlerta(page), /Se asociará/);
-      await cerrarAviso(page);
-      // Términos: se envían al correo del apoderado con un código; él los lee en su celular y lo dicta
+      await continuar();
+      // Paso 2: membresía y pago (tarjetas y botones)
+      assert.ok(await pasoVisible('#paso-pago'), 'pasó al paso 2');
+      await continuar();
+      assert.match(await page.$eval('#falta-inscripcion', x => x.textContent), /membresía/);
+      await page.click('#membresia_tipo [data-plan]'); await page.click('#metodo_pago [data-metodo="Efectivo"]');
+      await continuar();
+      // Paso 3: términos al correo del apoderado con un código; él los lee en su celular y lo dicta
+      assert.ok(await pasoVisible('#bloque-terminos'), 'pasó al paso 3');
       assert.equal(await page.$eval('#correo_terminos', x => x.value), `elena.${dni}@gmail.com`, 'por defecto, al apoderado');
       await page.click('#btn-enviar-terminos');
       await page.waitForFunction(() => document.getElementById('estado-terminos').textContent.includes('Enviado'), { timeout: 8000 });
       await page.type('#codigo_terminos', '123456');
-      await page.click('#formInscripcion button[type=submit]');
-      await nav.esperarTitulo(page, /Inscripción Exitosa|Error|Falta/);
-      assert.match(await nav.textoAlerta(page), /Inscripción Exitosa/);
+      await continuar();
+      // Paso 4: biometría con autorización
+      assert.ok(await pasoVisible('#paso-biometria'), 'pasó al paso 4');
+      await page.click('#consentimiento_biometrico'); await nav.esperar(300);
+      await nav.lectorHuellaVirtual(page); // lector de huellas virtual (como Windows Hello)
+      await page.evaluate(() => [...document.querySelectorAll('.btn-biometria')].find(b => /huella/i.test(b.textContent)).click());
+      await nav.esperarTitulo(page, /Huella registrada|No se registró/);
+      assert.match(await nav.textoAlerta(page), /Se asociará/);
+      await cerrarAviso(page);
+      await continuar();
+      await page.waitForSelector('#inscripcion-lista', { timeout: 15000 });
+      assert.match(await page.$eval('#inscripcion-lista', x => x.textContent), /Inscripción lista/);
       const [[k]] = await e.ctx.pool.query('SELECT k.es_menor, k.apoderado_parentesco FROM consentimientos_biometricos k JOIN clientes c ON c.id = k.cliente_id WHERE c.documento = ?', [dni]);
       assert.equal(k.es_menor, 1);
       assert.equal(k.apoderado_parentesco, 'Madre');
@@ -135,6 +145,10 @@ describe('Sistema interno en el navegador', { skip: !nav.rutaNavegador() && 'No 
       const [[ap]] = await e.ctx.pool.query('SELECT apoderado_correo, aviso_ingreso_apoderado, terminos_medio FROM clientes WHERE documento = ?', [dni]);
       assert.deepEqual([ap.apoderado_correo, ap.aviso_ingreso_apoderado], [`elena.${dni}@gmail.com`, 1]);
       assert.equal(ap.terminos_medio, `Código al correo (elena.${dni}@gmail.com)`);
+      // "Inscribir otra" vuelve al paso 1 vacío
+      await page.click('#btn-inscribir-otra');
+      await page.waitForSelector('#documento');
+      assert.equal(await page.$eval('#documento', x => x.value), '');
       assert.deepEqual(page.erroresJS, []);
     } finally { await page.cerrar(); }
   });
