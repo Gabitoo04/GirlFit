@@ -1,0 +1,133 @@
+/* =============================================
+   GIRL FIT - Diseño del panel (prototipo de Claude Design, noviembre 2026)
+   =============================================
+   Cada regla va con "html" delante para ganarle a comun.css y dashboard.css (que el panel carga en un archivo
+   aparte, después de este): reemplaza su aspecto sin tocar la lógica de los módulos.
+   Letra Nunito, fondo crema, menú oscuro, tarjetas blancas de esquinas grandes, botones tipo píldora y campos con
+   el borde rosado del logo al escribir. Por ahora solo el tema claro (el oscuro se rehace al final). */
+html:root {
+  --gf-fondo: #F8F5F0;
+  --gf-tarjeta: #FFFFFF;
+  --gf-borde: #EEE7DF;
+  --gf-texto: #2E2E2E;
+  --gf-gris: #6B6762;
+  --gf-rosa: #AD5577;
+  --gf-rosa-oscuro: #8A2F57;
+  --gf-rosa-logo: #FF9EC4;
+  --gf-rosa-suave: #FDF0F5;
+  --gf-amarillo: #FFD52E;
+  --gf-crema: #E8E2D3;
+  --gf-lateral: #2E2E2E;
+  /* Los módulos usan var(--gf-pink) en muchos lugares: pasa al rosa del logo con mejor contraste */
+  --gf-pink: #AD5577;
+  --gf-dark: #2E2E2E;
+  --gf-yellow: #FFD52E;
+  --gf-cream: #E8E2D3;
+  --bs-body-font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --bs-border-radius: 12px;
+  --bs-link-color: #AD5577;
+  --bs-link-hover-color: #8A2F57;
+}
+html body { font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif; background-color: var(--gf-fondo); color: var(--gf-texto); -webkit-font-smoothing: antialiased; }
+html input, html select, html textarea, html button { font-family: inherit; }
+html h1, html h2, html h3, html h4, html h5, html h6, html .fw-bold { font-weight: 800 !important; }
+html .text-muted, html .text-secondary { color: var(--gf-gris) !important; }
+html a { color: var(--gf-rosa); }
+html a:hover { color: var(--gf-rosa-oscuro); }
+
+/* ---------- Menú lateral ---------- */
+html .sidebar { background-color: var(--gf-lateral); color: var(--gf-crema); padding: 20px 14px; gap: 2px; }
+html .logo-sidebar { max-width: 128px; margin-bottom: 14px; }
+html .sidebar a { color: var(--gf-crema); border-radius: 10px; padding: 9px 12px; font-size: 14.5px; font-weight: 600; transition: background .15s, color .15s; }
+html .sidebar a:hover { background-color: rgba(255,255,255,.08); color: #fff; }
+html .sidebar a.active, html .sidebar .active { background-color: rgba(255,158,196,.18); color: #fff; font-weight: 800; }
+html .sidebar a.active i { color: var(--gf-rosa-logo); }
+html .sidebar a.ver-web { color: var(--gf-rosa-logo); font-size: 13.5px; text-align: center; margin-bottom: 8px; }
+html .sidebar a i { width: 20px; text-align: center; opacity: .9; }
+html .menu-grupo { margin-top: 10px; }
+html .menu-grupo-titulo { font-size: 11px !important; font-weight: 800 !important; letter-spacing: 1px; color: var(--gf-rosa-logo) !important; padding: 6px 12px !important; border-radius: 8px; background: transparent; }
+html .menu-grupo-titulo > i:first-child { display: none; }
+html .menu-grupo-titulo:hover, html .menu-grupo-titulo:focus-visible { color: #fff !important; background: rgba(255,255,255,.05); }
+html .menu-grupo-items a { padding-left: 12px; font-size: 14.5px; }
+html .menu-grupo.actual .menu-grupo-titulo { color: #fff !important; }
+html .gf-buscar-menu { width: 100%; margin: 0 0 6px; border-color: rgba(255,255,255,.1); background: rgba(255,255,255,.07); color: var(--gf-crema); border-radius: 12px; padding: 10px 12px; }
+html .gf-buscar-menu span { opacity: .8; flex: 1; text-align: left; }
+html .menu-modos { margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.1); }
+
+/* ---------- Cabecera de cada módulo (Pagina.jsx) ---------- */
+html .content { padding: 0 !important; background: var(--gf-fondo); }
+html .gf-cabecera { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 14px; padding: 16px 32px; background: var(--gf-fondo); border-bottom: 1px solid var(--gf-borde); }
+html .gf-cabecera .gf-migas { display: block; font-size: 12.5px; font-weight: 700; color: var(--gf-rosa); line-height: 1.2; }
+html .gf-cabecera h2 { font-size: 24px; font-weight: 900 !important; letter-spacing: -.3px; color: var(--gf-texto) !important; margin: 0; }
+html .gf-cabecera h2 i { display: none; }
+html .gf-cabecera #btn-toggle-sidebar { border-radius: 12px; color: var(--gf-texto); }
+html .gf-cuerpo { padding: 24px 32px 48px; max-width: 1400px; }
+html .pagina-acciones { margin-bottom: 18px !important; }
+
+/* ---------- Tarjetas, tablas e indicadores ---------- */
+html .table-container, html .card, html .chart-container { background: var(--gf-tarjeta); border: 1px solid var(--gf-borde) !important; border-radius: 20px !important; box-shadow: none !important; }
+html .table-container { padding: 20px 22px; }
+html .card-header, html .card-footer { background: transparent; border-color: var(--gf-borde); }
+html .card-header.bg-dark { background: var(--gf-lateral) !important; border-radius: 20px 20px 0 0 !important; }
+html .table { --bs-table-bg: transparent; color: var(--gf-texto); }
+html .table > thead, html .table-active, html .table > thead th { --bs-table-bg: transparent; background: transparent !important; }
+html .table > thead th { font-size: 12.5px; font-weight: 800; color: var(--gf-gris); text-transform: none; border-bottom: 1px solid var(--gf-borde); }
+html .table > tbody td { border-color: var(--gf-borde); }
+html .table-hover > tbody > tr:hover > * { --bs-table-hover-bg: var(--gf-rosa-suave); }
+html .rep-card { border-radius: 20px !important; padding: 18px 20px !important; }
+html .rep-card .valor { font-size: 28px; font-weight: 900; letter-spacing: -.5px; color: var(--gf-texto); }
+html .rep-card .text-uppercase { text-transform: none !important; font-size: 13.5px; }
+
+/* ---------- Botones ---------- */
+html .btn { border-radius: 24px; font-weight: 700; }
+html .btn-sm { border-radius: 16px; }
+html .btn-group > .btn { border-radius: 0; }
+html .btn-group > .btn:first-child, html .btn-group > .btn-check:first-child + .btn { border-top-left-radius: 14px; border-bottom-left-radius: 14px; }
+html .btn-group > .btn:last-child { border-top-right-radius: 14px; border-bottom-right-radius: 14px; }
+html .btn-gym { background-color: var(--gf-rosa); color: #fff; border: 0; font-weight: 800; }
+html .btn-gym:hover, html .btn-gym:focus { background-color: var(--gf-rosa-oscuro); color: #fff; }
+html .btn-gym:disabled { background-color: var(--gf-rosa); color: #fff; opacity: .55; }
+html .btn-outline-secondary { color: var(--gf-texto); border-color: var(--gf-borde); background: var(--gf-tarjeta); }
+html .btn-outline-secondary:hover, html .btn-outline-secondary.active { background: var(--gf-rosa-suave); color: var(--gf-rosa-oscuro); border-color: var(--gf-rosa); }
+html .btn-biometria { border-color: var(--gf-rosa); color: var(--gf-rosa); border-radius: 14px; }
+html .btn-biometria:hover { background-color: var(--gf-rosa); color: #fff; }
+
+/* ---------- Campos ---------- */
+html .form-control, html .form-select { border: 1.5px solid var(--gf-borde); border-radius: 12px; background-color: #fff; color: var(--gf-texto); }
+html .form-control:focus, html .form-select:focus { border-color: var(--gf-rosa-logo); box-shadow: 0 0 0 3px rgba(255,158,196,.25); }
+html .form-control-sm, html .form-select-sm { border-radius: 10px; }
+html .form-check-input:checked { background-color: var(--gf-rosa); border-color: var(--gf-rosa); }
+html .form-check-input:focus { box-shadow: 0 0 0 3px rgba(255,158,196,.3); border-color: var(--gf-rosa-logo); }
+html .form-label { font-weight: 700; }
+
+/* ---------- Pestañas, chips y etiquetas ---------- */
+html .nav-pills .nav-link { border-radius: 14px; color: var(--gf-texto); font-weight: 700; }
+html .nav-pills .nav-link.active { background: var(--gf-lateral); color: #fff; }
+html .nav-tabs { border-bottom-color: var(--gf-borde); }
+html .nav-tabs .nav-link { border-radius: 12px 12px 0 0; color: var(--gf-gris); font-weight: 700; }
+html .nav-tabs .nav-link.active { color: var(--gf-texto); border-color: var(--gf-borde) var(--gf-borde) var(--gf-tarjeta); background: var(--gf-tarjeta); }
+html .badge { border-radius: 10px; font-weight: 800; }
+html .alert { border-radius: 16px; border: 0; }
+
+/* ---------- Ventanas (Bootstrap y SweetAlert) ---------- */
+html .modal-content { border: 0; border-radius: 22px; }
+html .modal-header, html .modal-footer { border-color: var(--gf-borde); }
+html .swal2-popup { border-radius: 22px !important; font-family: 'Nunito', system-ui, sans-serif !important; }
+html .swal2-styled.swal2-confirm { border-radius: 24px !important; font-weight: 800 !important; }
+html .swal2-styled.swal2-cancel, html .swal2-styled.swal2-deny { border-radius: 24px !important; font-weight: 700 !important; }
+
+/* ---------- Celular y tablet ---------- */
+@media (max-width: 991.98px) {
+html .gf-cabecera { padding: 12px 16px; flex-wrap: wrap; }
+html .gf-cabecera h2 { font-size: 20px; }
+html .gf-cuerpo { padding: 16px 16px 40px; }
+}
+
+/* ---------- Ajustes sobre panel.css y Bootstrap ---------- */
+html .panel-area, html .panel-modulo { background: var(--gf-fondo); }
+html .panel-modulo .content { min-height: 100%; }
+html .panel-modulo .btn-gym, html .modal .btn-gym, html .swal2-popup .btn-gym { color: #fff !important; }
+/* Encabezado de tablas sin el gris de Bootstrap (".table-active" lo pinta con una sombra interna) */
+html .table > thead.table-active > tr > *, html .table > .table-active > * { --bs-table-bg-state: transparent; box-shadow: none; background: transparent !important; }
+/* Tarjetas de indicadores del Dashboard: conservan su color, solo cambian las esquinas */
+html .card-box { border-radius: 20px !important; box-shadow: none !important; }

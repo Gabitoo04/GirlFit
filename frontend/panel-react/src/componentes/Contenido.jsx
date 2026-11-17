@@ -2,6 +2,7 @@
 // carga la primera vez que se abre (o antes, con la precarga en segundo plano).
 import { Suspense, useEffect } from 'react';
 import { REACT, pantallaDe, precargarModulos } from '../nucleo/modulos';
+import { PantallaActual } from '../nucleo/pantallaActual';
 
 // Mientras se descarga el módulo: la barra fina arriba y, si tarda más de 200 ms, el esqueleto de una página
 // (título, buscador y filas) para que se note que algo viene
@@ -30,7 +31,9 @@ export default function Contenido({ ruta, sesion, ir }) {
     <main className="panel-area">
       {Modulo ? (
         <div className="panel-modulo">
-          <Suspense fallback={<Cargando />}><Modulo sesion={sesion} ir={ir} ruta={ruta} /></Suspense>
+          <PantallaActual.Provider value={pantallaDe(ruta)}>
+            <Suspense fallback={<Cargando />}><Modulo sesion={sesion} ir={ir} ruta={ruta} /></Suspense>
+          </PantallaActual.Provider>
         </div>
       ) : <Cargando />}
     </main>

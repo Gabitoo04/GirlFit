@@ -7,6 +7,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './estilos/comun.css';
 import './estilos/dashboard.css';
+import '@fontsource/nunito/400.css';
+import '@fontsource/nunito/600.css';
+import '@fontsource/nunito/700.css';
+import '@fontsource/nunito/800.css';
+import '@fontsource/nunito/900.css';
 import App from './App.jsx';
 import { instalarLimitesFecha } from './nucleo/fechas';
 

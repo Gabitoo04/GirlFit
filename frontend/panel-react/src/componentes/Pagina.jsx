@@ -7,23 +7,31 @@
 import { alternarMenu } from '../nucleo/menuLateral';
 import Campana from './Campana.jsx';
 import MenuUsuario from './MenuUsuario.jsx';
+import { useGrupoActual } from '../nucleo/pantallaActual';
 
+// Diseño del prototipo de Claude Design: cabecera fija arriba (grupo del menú en rosa + título grande) y el cuerpo
+// del módulo debajo, con márgenes amplios (estilos/tema.css).
 export default function Pagina({ titulo, icono, ayuda, acciones, sesion, ir, children }) {
+  const grupo = useGrupoActual();
   return (
-    <div className="content p-4 w-100">
-      <div className="d-flex justify-content-between align-items-center mb-3 gap-2">
+    <div className="content w-100">
+      <div className="gf-cabecera d-flex justify-content-between align-items-center gap-2">
         <div className="d-flex align-items-center gap-3" style={{ minWidth: 0 }}>
           <button type="button" className="btn btn-outline-secondary border-0" id="btn-toggle-sidebar" onClick={alternarMenu}
             style={{ fontSize: '1.2rem', padding: '0.375rem 0.75rem' }} aria-label="Mostrar u ocultar el menú">
             <i className="fas fa-bars"></i>
           </button>
-          <h2 className="text-dark fw-bold m-0 text-truncate">{icono ? <i className={`fas ${icono} me-2`}></i> : null}{titulo}</h2>
+          <div style={{ minWidth: 0 }}>
+            <span className="gf-migas">{grupo}</span>
+            <h2 className="text-dark fw-bold m-0 text-truncate">{icono ? <i className={`fas ${icono} me-2`}></i> : null}{titulo}</h2>
+          </div>
         </div>
         <div className="d-flex align-items-center gap-3 flex-shrink-0">
           <Campana ir={ir} />
           <MenuUsuario sesion={sesion} />
         </div>
       </div>
+      <div className="gf-cuerpo">
       {ayuda || acciones ? (
         <div className="pagina-acciones d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           {ayuda ? <p className="text-muted mb-0 small">{ayuda}</p> : <span></span>}
@@ -31,6 +39,7 @@ export default function Pagina({ titulo, icono, ayuda, acciones, sesion, ir, chi
         </div>
       ) : null}
       {children}
+      </div>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import Menu from './componentes/Menu.jsx';
 import Contenido from './componentes/Contenido.jsx';
 import Paleta from './componentes/Paleta.jsx';
 import './panel.css';
+import './estilos/tema.css'; // diseño del prototipo de Claude Design (va al final: manda sobre los estilos viejos)
 
 export default function App() {
   const [sesion, setSesion] = useState(null);
