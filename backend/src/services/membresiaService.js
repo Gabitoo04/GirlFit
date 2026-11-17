@@ -57,8 +57,12 @@ class MembresiaService {
     const { filas, total } = await MembresiaRepository.buscarPagina(p);
     return respuesta(await conCongelamiento(filas), total, p);
   }
+  // Con los días de congelamiento que le quedan (el atajo "Congelar" de la ficha de Clientes los muestra)
   async getById(id) {
-    return await MembresiaRepository.findById(id);
+    const m = await MembresiaRepository.findById(id);
+    if (!m) return null;
+    const cupos = await require('./congelamientoService').cupoCongelamiento([m.id]);
+    return { ...m.toJSON(), congelar: cupos.get(m.id) || null };
   }
   async create(data) {
     const datos = soloCampos(data, CAMPOS);

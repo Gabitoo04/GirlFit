@@ -32,10 +32,37 @@ class ClienteService {
   async obtenerClientes(query = {}) {
     const p = leerPaginacion(query);
     if (p) {
-      const { filas, total } = await clienteRepository.buscarPagina({ ...p, activos: query.activos === '1', id: parseInt(query.id, 10) || null });
-      return respuesta(await this.conBiometria(filas, filas.map(c => c.id)), total, p);
+      const membresia = query.membresia ? String(query.membresia) : null;
+      const { filas, total } = await clienteRepository.buscarPagina({ ...p, activos: query.activos === '1', id: parseInt(query.id, 10) || null, membresia });
+      const ids = filas.map(c => c.id);
+      const r = respuesta(await this.conBiometria(filas, ids), total, p);
+      // Clientes (?resumen=1): membresía actual, vencimiento, estado, última visita y cuántas hay en cada estado
+      if (query.resumen === '1') {
+        const [resumen, conteo] = await Promise.all([clienteRepository.resumenMembresias(ids), clienteRepository.conteoMembresias(p)]);
+        r.filas = r.filas.map(c => { const m = resumen.get(c.id) || {}; return { ...c, membresia: m.membresia || null, vence: m.vence || null,
+          dias_restantes: m.dias_restantes ?? null, estado_membresia: m.estado_membresia || 'Sin membresía', ultima_visita: m.ultima_visita || null }; });
+        r.conteo = conteo;
+      }
+      return r;
     }
     return this.conBiometria(await clienteRepository.findAll());
+  }
+
+  // Ficha lateral de Clientes: la membresía actual (con su estado), las 5 últimas asistencias y desde cuándo es socia
+  async ficha(id) {
+    const c = await buscarActiva(id);
+    const [resumen, [asistencias], [[membresia]]] = await Promise.all([
+      clienteRepository.resumenMembresias([c.id]),
+      pool.query(`SELECT fecha_hora FROM asistencias WHERE cliente_id = ? AND estado = 'Ingreso Exitoso' ORDER BY fecha_hora DESC LIMIT 5`, [c.id]),
+      pool.query(`SELECT id, DATE_FORMAT(fecha_inicio, '%Y-%m-%d') AS inicio FROM clientes_membresias WHERE cliente_id = ? AND estado <> 'Cancelada'
+        ORDER BY fecha_vencimiento DESC, id DESC LIMIT 1`, [c.id])
+    ]);
+    const m = resumen.get(c.id) || {};
+    return {
+      id: c.id, membresia_id: membresia ? membresia.id : null, membresia: m.membresia || null, inicio: membresia ? membresia.inicio : null,
+      vence: m.vence || null, dias_restantes: m.dias_restantes ?? null, estado_membresia: m.estado_membresia || 'Sin membresía',
+      asistencias: asistencias.map(a => a.fecha_hora), socia_desde: c.fecha_registro
+    };
   }
 
   // ids: con una página se cuentan solo sus clientas (no toda la base)

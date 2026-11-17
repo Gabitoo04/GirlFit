@@ -1,0 +1,45 @@
+/* Clientes (prototipo de Claude Design): lista con avatar, membresía y estado, y ficha lateral */
+.cli-buscador { flex: 1 1 260px; max-width: 440px; }
+.cli-buscador > * { margin-bottom: 0 !important; }
+.cli-tabla { padding: 0 !important; overflow: hidden; }
+.cli-tabla thead th { font-size: 12px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: #6B6762; padding: 13px 16px; }
+.cli-tabla tbody td { padding: 12px 16px; }
+.cli-fila { cursor: pointer; }
+.cli-fila:hover > td { background: rgba(255, 158, 196, .08) !important; }
+.cli-fila:focus-visible { outline: 2px solid #FF9EC4; outline-offset: -2px; }
+.cli-persona { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.cli-avatar { width: 36px; height: 36px; border-radius: 18px; flex: none; background: #FDF0F5; color: #AD5577; font-weight: 900; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
+.cli-avatar.grande { width: 52px; height: 52px; border-radius: 26px; font-size: 18px; background: #FF9EC4; color: #650C35; }
+.cli-persona-texto { display: flex; flex-direction: column; min-width: 0; }
+.cli-nombre { font-size: 14.5px; font-weight: 800; overflow-wrap: anywhere; }
+.cli-ultima { font-size: 12px; color: #6B6762; }
+.cli-rutina { color: #AD5577; font-size: 12px; margin-left: 6px; }
+.cli-menor { margin-left: 6px; font-size: 11px; font-weight: 800; background: #FFF6D6; color: #7A5A00; border-radius: 8px; padding: 1px 6px; }
+.cli-num { font-variant-numeric: tabular-nums; }
+.cli-vence.pronto { color: #9A6B00; font-weight: 800; }
+.cli-vence.vencida { color: #C0392B; font-weight: 800; }
+.cli-flecha { border: 0; background: transparent; color: #8C8780; padding: 6px 4px 6px 10px; }
+.cli-flecha:hover { color: #AD5577; }
+.cli-tabla .acciones-fila { display: inline-flex; vertical-align: middle; }
+.estado-chip.info { background: #E3F0FB; color: #1F5F99; }
+
+/* Ficha lateral */
+.cli-offcanvas { width: 420px !important; max-width: 100vw; border-left: 0 !important; }
+.cli-ficha-cabecera { gap: 14px; padding: 22px 22px 14px; border-bottom: 1px solid #EEE7DF; align-items: center; }
+.cli-ficha-nombre { font-size: 19px; font-weight: 900 !important; margin: 0; overflow-wrap: anywhere; }
+.min-w-0 { min-width: 0; }
+.cli-ficha { display: flex; flex-direction: column; gap: 18px; padding: 18px 22px 28px; }
+.cli-membresia { background: #FBF8F4; border: 1px solid #EEE7DF; border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+.cli-dias { display: flex; align-items: baseline; gap: 8px; font-size: 14px; color: #6B6762; margin-top: 4px; }
+.cli-dias span { font-size: 40px; font-weight: 900; color: #AD5577; line-height: 1; }
+.cli-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.cli-acciones .btn { flex: 1 1 auto; }
+.cli-ficha-titulo { font-size: 12px; font-weight: 800 !important; letter-spacing: 1px; text-transform: uppercase; color: #AD5577; margin-bottom: 8px; }
+.cli-asistencias { list-style: none; padding: 0; margin: 0; }
+.cli-asistencias li { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #F3EEE8; font-size: 14px; }
+.cli-asistencias li span:first-child { text-transform: capitalize; }
+.cli-asistencias li span:last-child { color: #6B6762; font-variant-numeric: tabular-nums; }
+.cli-datos { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.cli-datos > div { overflow-wrap: anywhere; }
+.cli-datos > div > i:first-child { width: 20px; color: #8C8780; margin-right: 6px; text-align: center; }
+.cli-datos > .btn { align-self: flex-start; }

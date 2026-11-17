@@ -14,6 +14,7 @@ router.delete('/:id/patrones', requireOpcion('clientes'), clienteController.borr
 router.delete('/:id/huellas', requireOpcion('clientes'), clienteController.borrarHuellas);
 router.post('/:id/huellas/opciones', requireOpcion('clientes'), clienteController.opcionesHuella);
 router.post('/:id/huellas', requireOpcion('clientes'), clienteController.agregarHuella);
+router.get('/:id/ficha', requireOpcion('clientes'), clienteController.ficha);
 router.get('/:id/rutina', requireOpcion('clientes'), clienteController.rutina);
 
 // Verificación del correo con código

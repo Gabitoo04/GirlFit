@@ -136,6 +136,15 @@ class ClienteController {
   }
 
   // GET /api/clientes/:id/rutina: su rutina activa por días (null si no tiene)
+  // Ficha lateral de Clientes: membresía actual, últimas asistencias y desde cuándo es socia
+  async ficha(req, res, next) {
+    try {
+      res.json(await clienteService.ficha(req.params.id));
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async rutina(req, res, next) {
     try {
       const r = await require('../../repositories/asignacionRutinaRepository').activaDe(Number(req.params.id));

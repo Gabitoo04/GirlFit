@@ -7,12 +7,14 @@
 //   - Autorización biométrica (Ley 29733): sin ella no se registra rostro ni huella; revocar borra la biometría.
 //   - Registro facial guiado con la MISMA librería del panel antiguo (frontend/panel/js/escaneoFacial.js):
 //     máscara sobre el video, guía de 5 pasos debajo y selector de cámara. Al salir se apaga la cámara.
+//   - Diseño del prototipo: membresía, vencimiento y estado en la lista, filtros por estado y ficha lateral al tocar a la clienta.
 //   - Tiempo real: área "cuentas" (cualquier cambio en /api/clientes, inscripción, asistencias, pagos...).
 import { useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
+import Offcanvas from 'react-bootstrap/Offcanvas';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo } from '../componentes/Campos.jsx';
-import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, NombrePersona, nombrePropio, FilasCargando } from '../componentes/Ui.jsx';
+import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, FiltrosRapidos, nombrePropio, FilasCargando } from '../componentes/Ui.jsx';
 import { CamposNombre } from '../componentes/Varios.jsx';
 import { ControlesPagina, usePaginado } from '../componentes/Paginado.jsx';
 import { api } from '../nucleo/api';
@@ -23,8 +25,31 @@ import { rangoFecha } from '../nucleo/fechas';
 import { registrarHuella, mensajeErrorHuella } from '../nucleo/huella';
 import { SOLO } from '../nucleo/validar';
 import { dividirNombre, edadDesde, unirNombre } from '../nucleo/util';
+import './Clientes.css';
 
 const MAYORIA_EDAD = 18;
+
+// Filtros por estado de la membresía (los cuenta el servidor con la misma búsqueda)
+const FILTROS = [['todas', 'Todas'], ['Activa', 'Activas'], ['Por vencer', 'Por vencer'], ['Vencida', 'Vencidas'], ['Congelada', 'Congeladas'], ['Sin membresía', 'Sin membresía']];
+const TIPO_ESTADO = { Activa: 'ok', 'Por vencer': 'aviso', Vencida: 'error', Congelada: 'info', 'Sin membresía': 'neutro' };
+const iniciales = (n) => nombrePropio(n).split(' ').filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase() || '?';
+// "2026-12-06" (solo fecha) se lee como día local; una fecha con hora se pasa a la hora de Perú
+const fechaCorta = (f) => (f ? (/^\d{4}-\d{2}-\d{2}$/.test(String(f)) ? new Date(`${f}T12:00:00`) : new Date(f)).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
+function haceCuanto(f) {
+  if (!f) return 'Aún no viene';
+  const d = new Date(f); const hoy = new Date();
+  const dias = Math.floor((new Date(hoy.toDateString()) - new Date(d.toDateString())) / 86400000);
+  const hora = d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return dias <= 0 ? `Hoy, ${hora}` : dias === 1 ? `Ayer, ${hora}` : dias < 30 ? `Hace ${dias} días` : d.toLocaleDateString('es-PE', { day: '2-digit', month: 'short' });
+}
+// "En 3 días", "Venció hace 5 d" o la fecha
+function textoVence(c) {
+  if (!c.vence) return '—';
+  if (c.dias_restantes < 0) return `Venció hace ${-c.dias_restantes} d`;
+  if (c.dias_restantes === 0) return 'Vence hoy';
+  if (c.dias_restantes <= 7) return `En ${c.dias_restantes} día${c.dias_restantes === 1 ? '' : 's'}`;
+  return fechaCorta(c.vence);
+}
 
 
 // Campos con data-solo dentro de una ventana de SweetAlert (en el panel antiguo lo hacía common.js)
@@ -43,9 +68,21 @@ function soloEnVentana() {
 const errorDelServidor = (e, respaldo) => (e.datos && e.datos.error) || respaldo;
 
 export default function Clientes({ sesion, ir, ruta }) {
-  const lista = usePaginado('/api/clientes');
+  const [filtro, setFiltro] = useState('todas');
+  const lista = usePaginado('/api/clientes', { extra: { resumen: '1', ...(filtro === 'todas' ? {} : { membresia: filtro }) } });
+  const [ficha, setFicha] = useState(null); // clienta abierta en la ficha lateral (null = cerrada)
+  const [detalle, setDetalle] = useState(null); // datos extra de la ficha (asistencias, socia desde)
   const recargar = lista.recargar;
-  useTiempoReal(['cuentas'], () => recargar());
+  const recargarFicha = () => { if (ficha) api(`/api/clientes/${ficha.id}/ficha`).then(setDetalle).catch(() => {}); };
+  useTiempoReal(['cuentas'], () => { recargar(); recargarFicha(); });
+  const puede = (m) => sesion.opciones === null || sesion.opciones.includes(m);
+
+  // La ficha muestra siempre la versión más reciente de la clienta (la lista se recarga en tiempo real)
+  const enFicha = ficha ? (lista.filas.find(x => x.id === ficha.id) || ficha) : null;
+  function abrirFicha(c) {
+    setFicha(c); setDetalle(null);
+    api(`/api/clientes/${c.id}/ficha`).then(setDetalle).catch(() => setDetalle({ error: true }));
+  }
 
   const [editando, setEditando] = useState(null); // formulario de edición (null = cerrado)
   const [guardando, setGuardando] = useState(false);
@@ -441,102 +478,180 @@ export default function Clientes({ sesion, ir, ruta }) {
   }
 
   // ---------- Tabla ----------
-  function fila(c) {
+  // Biometría y permiso de una clienta (ficha y menú)
+  function estadoBio(c) {
     const edad = edadDesde(c.fecha_nacimiento);
     const menor = edad !== null && edad < MAYORIA_EDAD;
-    // Solo los íconos (más limpio): verde = registrado, ámbar = hay que volver a escanear, gris = sin registrar
-    const chipRostro = c.patrones_count > 0
-      ? <span className="bio-icono ok" title={`Rostro registrado (${c.patrones_count} vistas)`}><i className="fas fa-camera"></i></span>
-      : c.patrones_antiguos > 0
-        ? <span className="bio-icono aviso" title="Hay que volver a escanear el rostro"><i className="fas fa-camera"></i></span>
-        : <span className="bio-icono" title="Sin rostro registrado"><i className="fas fa-camera"></i></span>;
-    const chipHuella = c.huella_count > 0
-      ? <span className="bio-icono ok" title="Huella registrada"><i className="fas fa-fingerprint"></i></span>
-      : <span className="bio-icono" title="Sin huella registrada"><i className="fas fa-fingerprint"></i></span>;
-    const sinApoderado = menor && !c.apoderado_correo;
-    const chipPermiso = sinApoderado
-      ? <Estado tipo="error">Menor: falta apoderado</Estado>
-      : c.consentimiento_biometrico
-        ? <Estado tipo="ok">Permiso vigente{menor ? ' · menor' : ''}</Estado>
-        : (c.patrones_count || c.huella_count)
-          ? <span title="Tiene rostro o huella pero no permiso: el escáner no la reconoce"><Estado tipo="error">Falta permiso</Estado></span>
+    const rostro = c.patrones_count > 0 ? 'ok' : c.patrones_antiguos > 0 ? 'aviso' : '';
+    const permiso = menor && !c.apoderado_correo ? <Estado tipo="error">Menor: falta apoderado</Estado>
+      : c.consentimiento_biometrico ? <Estado tipo="ok">Permiso vigente{menor ? ' · menor' : ''}</Estado>
+        : (c.patrones_count || c.huella_count) ? <span title="Tiene rostro o huella pero no permiso: el escáner no la reconoce"><Estado tipo="error">Falta permiso</Estado></span>
           : <Estado tipo="aviso">Falta permiso</Estado>;
+    return { menor, rostro, huella: c.huella_count > 0, permiso };
+  }
+
+  const menuDe = (c, menor) => [
+    { texto: 'Editar datos', icono: 'fa-edit', onClick: () => editarCliente(c) },
+    { texto: 'Registrar rostro', icono: 'fa-camera', onClick: () => abrirRegistroFacial(c) },
+    { texto: 'Registrar huella', icono: 'fa-fingerprint', onClick: () => agregarHuellaCliente(c) },
+    { texto: 'Permiso de uso de rostro/huella', icono: 'fa-user-shield', onClick: () => gestionarConsentimiento(c) },
+    { texto: 'Apoderado (padre, madre o tutor)', icono: 'fa-child', oculto: !menor, onClick: () => gestionarApoderado(c) },
+    { texto: 'Verificar correo', icono: 'fa-envelope', oculto: !c.correo || !!c.correo_verificado, onClick: () => verificarCorreoCliente(c) },
+    { texto: 'Borrar datos biométricos', icono: 'fa-eraser', onClick: () => limpiarPatronesRapido(c.id) },
+    { separador: true },
+    { texto: 'Eliminar clienta', icono: 'fa-trash', peligro: true, onClick: () => eliminarCliente(c) }
+  ];
+
+  function fila(c) {
+    const { menor } = estadoBio(c);
+    const abrir = () => abrirFicha(c);
     return (
-      <tr key={c.id} className="align-middle">
-        <td className="fw-bold">{c.documento || '-'}</td>
+      <tr key={c.id} className="cli-fila" onClick={abrir} tabIndex={0} title={`Ver la ficha de ${nombrePropio(c.nombre)}`}
+        onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) abrir(); }}>
         <td>
-          {c.rutina_actual
-            ? <NombrePersona nombre={c.nombre} onClick={() => verRutina(c)} titulo={`Ver la rutina de ${nombrePropio(c.nombre)}: ${c.rutina_actual}`}>
-                <i className="fas fa-dumbbell nombre-icono" aria-label="Tiene rutina"></i>
-              </NombrePersona>
-            : <NombrePersona nombre={c.nombre} />}
-          <div className="small text-muted d-md-none">{c.telefono || ''}</div>
+          <div className="cli-persona">
+            <span className="cli-avatar">{iniciales(c.nombre)}</span>
+            <div className="cli-persona-texto">
+              <span className="cli-nombre">{nombrePropio(c.nombre)}{c.rutina_actual ? <i className="fas fa-dumbbell cli-rutina" title={`Rutina: ${c.rutina_actual}`}></i> : null}{menor ? <span className="cli-menor">Menor</span> : null}</span>
+              <span className="cli-ultima">Última visita: {haceCuanto(c.ultima_visita)}</span>
+            </div>
+          </div>
         </td>
-        <td className="d-none d-md-table-cell">{c.telefono || '-'}</td>
-        <td className="d-none d-lg-table-cell">
-          {c.correo || '-'}
-          {c.correo ? (c.correo_verificado
-            ? <> <i className="fas fa-check-circle text-success" title="Correo verificado"></i></>
-            : <> <button type="button" className="btn btn-link btn-sm p-0 ms-1" onClick={() => verificarCorreoCliente(c)} title="Enviar código para verificar el correo">Verificar</button></>) : null}
-        </td>
-        <td className="d-none d-sm-table-cell">
-          <div className="d-flex flex-nowrap align-items-center">{chipRostro}{chipHuella}</div>
-        </td>
-        <td>{chipPermiso}</td>
-        <td className="text-nowrap">
-          <AccionesFila
-            acciones={[
-              { texto: 'Editar', icono: 'fa-edit', clase: 'btn-outline-primary', titulo: 'Editar datos', onClick: () => editarCliente(c) },
-              { texto: 'Rostro', icono: 'fa-camera', clase: 'btn-outline-secondary', titulo: 'Registrar rostro', onClick: () => abrirRegistroFacial(c) }
-            ]}
-            menu={[
-              { texto: 'Apoderado (padre, madre o tutor)', icono: 'fa-child', oculto: !menor, onClick: () => gestionarApoderado(c) },
-              { texto: 'Permiso de uso de rostro/huella', icono: 'fa-user-shield', onClick: () => gestionarConsentimiento(c) },
-              { texto: 'Registrar huella', icono: 'fa-fingerprint', onClick: () => agregarHuellaCliente(c) },
-              { texto: 'Borrar datos biométricos', icono: 'fa-eraser', onClick: () => limpiarPatronesRapido(c.id) },
-              { texto: 'Verificar correo', icono: 'fa-envelope', oculto: !c.correo || !!c.correo_verificado, onClick: () => verificarCorreoCliente(c) },
-              { separador: true },
-              { texto: 'Eliminar clienta', icono: 'fa-trash', peligro: true, onClick: () => eliminarCliente(c) }
-            ]} />
+        <td className="cli-num">{c.documento || '-'}</td>
+        <td className="d-none d-md-table-cell">{c.membresia || <span className="text-muted">—</span>}</td>
+        <td className={`d-none d-sm-table-cell cli-vence${c.estado_membresia === 'Vencida' ? ' vencida' : c.estado_membresia === 'Por vencer' ? ' pronto' : ''}`}>{textoVence(c)}</td>
+        <td><Estado tipo={TIPO_ESTADO[c.estado_membresia] || 'neutro'}>{c.estado_membresia}</Estado></td>
+        <td className="text-nowrap text-end" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <AccionesFila menu={menuDe(c, menor)} />
+          <button type="button" className="cli-flecha" onClick={abrir} aria-label={`Ver la ficha de ${nombrePropio(c.nombre)}`}><i className="fas fa-chevron-right"></i></button>
         </td>
       </tr>
     );
   }
 
+  // ---------- Ficha lateral ----------
+  function renderFicha() {
+    const c = enFicha;
+    const bio = estadoBio(c);
+    const d = detalle;
+    const dias = c.dias_restantes;
+    const grande = c.estado_membresia === 'Sin membresía' ? null : c.estado_membresia === 'Congelada' ? { n: <i className="fas fa-snowflake"></i>, t: 'congelada hoy' }
+      : dias < 0 ? { n: -dias, t: `día${dias === -1 ? '' : 's'} desde que venció` } : { n: dias, t: `día${dias === 1 ? '' : 's'} restante${dias === 1 ? '' : 's'}` };
+    const telefono = String(c.telefono || '').replace(/\D/g, '');
+    const puedeCongelar = puede('membresias') && d && d.membresia_id && ['Activa', 'Por vencer'].includes(c.estado_membresia);
+    return (
+      <>
+        <Offcanvas.Header closeButton className="cli-ficha-cabecera">
+          <span className="cli-avatar grande">{iniciales(c.nombre)}</span>
+          <div className="flex-grow-1 min-w-0">
+            <Offcanvas.Title as="h5" className="cli-ficha-nombre">{nombrePropio(c.nombre)}</Offcanvas.Title>
+            <div className="small text-muted">DNI {c.documento || 'S/D'}{c.telefono ? ` · ${c.telefono}` : ''}</div>
+          </div>
+        </Offcanvas.Header>
+        <Offcanvas.Body className="cli-ficha" id="ficha-clienta">
+          <section className="cli-membresia">
+            <div className="d-flex justify-content-between align-items-center gap-2">
+              <b>{c.membresia || 'Sin membresía'}</b>
+              <Estado tipo={TIPO_ESTADO[c.estado_membresia] || 'neutro'}>{c.estado_membresia}</Estado>
+            </div>
+            {grande ? <div className="cli-dias"><span>{grande.n}</span>{grande.t}</div> : <p className="small text-muted my-2">No tiene una membresía registrada.</p>}
+            {c.vence ? <span className="small text-muted">{dias < 0 ? 'Venció' : 'Vence'} el {fechaCorta(c.vence)}</span> : null}
+          </section>
+
+          <div className="cli-acciones">
+            {puede('pagos') ? <button type="button" className="btn btn-gym fw-bold" onClick={() => ir(`/pagos?renovar=${c.id}`)}><i className="fas fa-sync-alt me-2"></i>{c.estado_membresia === 'Sin membresía' ? 'Vender membresía' : 'Renovar'}</button> : null}
+            {puedeCongelar ? <button type="button" className="btn btn-outline-dark fw-bold" onClick={() => ir(`/membresias?congelar=${d.membresia_id}`)}><i className="fas fa-snowflake me-2"></i>Congelar</button> : null}
+            {telefono.length >= 9 ? <a className="btn btn-outline-dark fw-bold" href={`https://wa.me/51${telefono.slice(-9)}`} target="_blank" rel="noopener noreferrer"><i className="fab fa-whatsapp me-2"></i>WhatsApp</a> : null}
+          </div>
+
+          <section>
+            <h6 className="cli-ficha-titulo">Últimas asistencias</h6>
+            {!d ? <p className="small text-muted">Cargando…</p> : d.error ? <p className="small text-danger">No se pudieron cargar.</p>
+              : !d.asistencias.length ? <p className="small text-muted">Todavía no registra asistencias.</p> : (
+                <ul className="cli-asistencias">
+                  {d.asistencias.map(a => {
+                    const f = new Date(a);
+                    return <li key={a}><span>{f.toLocaleDateString('es-PE', { weekday: 'short', day: '2-digit', month: 'short' })}</span><span>{f.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false })}</span></li>;
+                  })}
+                </ul>
+              )}
+          </section>
+
+          <section>
+            <h6 className="cli-ficha-titulo">Rostro y huella</h6>
+            <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+              <span className={`bio-icono ${bio.rostro}`} title={bio.rostro === 'ok' ? 'Rostro registrado' : bio.rostro === 'aviso' ? 'Hay que volver a escanear el rostro' : 'Sin rostro registrado'}><i className="fas fa-camera"></i></span>
+              <span className={`bio-icono ${bio.huella ? 'ok' : ''}`} title={bio.huella ? 'Huella registrada' : 'Sin huella registrada'}><i className="fas fa-fingerprint"></i></span>
+              {bio.permiso}
+            </div>
+            <div className="d-flex flex-wrap gap-2">
+              <button type="button" className="btn btn-sm btn-outline-dark" onClick={() => abrirRegistroFacial(c)}><i className="fas fa-camera me-1"></i>Rostro</button>
+              <button type="button" className="btn btn-sm btn-outline-dark" onClick={() => agregarHuellaCliente(c)}><i className="fas fa-fingerprint me-1"></i>Huella</button>
+              <button type="button" className="btn btn-sm btn-outline-dark" onClick={() => gestionarConsentimiento(c)}><i className="fas fa-user-shield me-1"></i>Permiso</button>
+            </div>
+          </section>
+
+          <section className="cli-datos">
+            <h6 className="cli-ficha-titulo">Datos</h6>
+            <div><i className="fas fa-envelope"></i>{c.correo || 'Sin correo'}{c.correo ? (c.correo_verificado ? <i className="fas fa-check-circle text-success ms-1" title="Correo verificado"></i>
+              : <button type="button" className="btn btn-link btn-sm p-0 ms-2" onClick={() => verificarCorreoCliente(c)}>Verificar</button>) : null}</div>
+            <div><i className="fas fa-map-marker-alt"></i>{c.direccion || 'Sin dirección'}</div>
+            {bio.menor ? <div><i className="fas fa-child"></i>Apoderado: {c.apoderado_nombre || 'falta registrarlo'} <button type="button" className="btn btn-link btn-sm p-0 ms-2" onClick={() => gestionarApoderado(c)}>{c.apoderado_nombre ? 'Ver' : 'Registrar'}</button></div> : null}
+            {c.rutina_actual ? <div><i className="fas fa-dumbbell"></i>Rutina: <button type="button" className="btn btn-link btn-sm p-0 ms-1" onClick={() => verRutina(c)}>{c.rutina_actual}</button></div> : null}
+            <div><i className="fas fa-calendar"></i>Socia desde {d && d.socia_desde ? fechaCorta(d.socia_desde) : '—'}</div>
+            <button type="button" className="btn btn-sm btn-outline-dark mt-2" onClick={() => editarCliente(c)}><i className="fas fa-edit me-1"></i>Editar datos</button>
+          </section>
+        </Offcanvas.Body>
+      </>
+    );
+  }
+
+  const conteo = (lista.datos && lista.datos.conteo) || null;
+  const total = conteo ? Object.values(conteo).reduce((a, b) => a + b, 0) : null;
+  const opcionesFiltro = FILTROS
+    .filter(([id]) => id !== 'Sin membresía' || !conteo || conteo['Sin membresía'] > 0 || filtro === id)
+    .map(([id, texto]) => ({ id, texto, n: conteo ? (id === 'todas' ? total : conteo[id]) : undefined, tipo: id === 'Por vencer' ? 'aviso' : '' }));
+
   const fijo = nombreFijo(editando);
 
   return (
     <Pagina titulo="Gestión de Clientes" icono="fa-users" sesion={sesion} ir={ir}
-      ayuda="Busca a una clienta para editar sus datos, registrar su rostro o revisar su permiso de uso de rostro/huella."
+      ayuda="Toca a una clienta para ver su membresía, sus asistencias y su rostro o huella."
       acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => ir('/inscripcion')}><i className="fas fa-user-plus me-2"></i>Inscribir clienta</button>}>
-      <div className="mb-3">
-        <Buscador id="buscador-clientes" placeholder="Buscar por nombre, DNI o celular" valor={lista.q} alCambiar={lista.buscar} />
+      <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <div className="cli-buscador"><Buscador id="buscador-clientes" placeholder="Buscar por nombre, DNI o celular" valor={lista.q} alCambiar={lista.buscar} /></div>
+        <FiltrosRapidos opciones={opcionesFiltro} valor={filtro} alCambiar={setFiltro} />
       </div>
-      <div className="table-container">
-        <table className="table table-hover align-middle">
-          <thead className="table-active">
+      <div className="table-container cli-tabla">
+        <table className="table table-hover align-middle mb-0">
+          <thead>
             <tr>
+              <th>Clienta</th>
               <th>DNI</th>
-              <th>Nombre</th>
-              <th className="d-none d-md-table-cell">Celular</th>
-              <th className="d-none d-lg-table-cell">Correo</th>
-              <th className="d-none d-sm-table-cell">Biometría</th>
-              <th title="Permiso para usar el rostro y la huella (Ley 29733)">Permiso</th>
-              <th>Acciones</th>
+              <th className="d-none d-md-table-cell">Membresía</th>
+              <th className="d-none d-sm-table-cell">Vence</th>
+              <th>Estado</th>
+              <th className="text-end"><span className="visually-hidden">Acciones</span></th>
             </tr>
           </thead>
           <tbody id="tabla-clientes">
-            {lista.error && !lista.datos ? <tr><td colSpan={7} className="text-center text-danger">Error cargando los datos</td></tr>
-              : lista.cargando ? <FilasCargando columnas={7} />
+            {lista.error && !lista.datos ? <tr><td colSpan={6} className="text-center text-danger">Error cargando los datos</td></tr>
+              : lista.cargando ? <FilasCargando columnas={6} />
                 : !lista.filas.length ? (
-                  <FilaVacia columnas={7} icono="fa-users" texto="No se encontraron clientas"
-                    detalle={lista.q.trim() ? 'Prueba con otro nombre, DNI o celular.' : 'Cuando inscribas a una clienta aparecerá aquí.'}
-                    accion={{ texto: 'Inscribir clienta', icono: 'fa-user-plus', onClick: () => ir('/inscripcion') }} />
+                  <FilaVacia columnas={6} icono={lista.q.trim() || filtro !== 'todas' ? 'fa-search' : 'fa-users'}
+                    texto={lista.q.trim() ? `No encontramos a nadie con "${lista.q.trim()}"` : filtro !== 'todas' ? 'No hay clientas con ese estado' : 'Aún no hay clientas'}
+                    detalle={lista.q.trim() ? 'Prueba con otro nombre, DNI o celular.' : filtro !== 'todas' ? 'Prueba con otro filtro.' : 'Cuando inscribas a una clienta aparecerá aquí.'}
+                    accion={filtro !== 'todas' ? { texto: 'Ver todas', icono: 'fa-users', onClick: () => setFiltro('todas') } : { texto: 'Inscribir clienta', icono: 'fa-user-plus', onClick: () => ir('/inscripcion') }} />
                 ) : lista.filas.map(fila)}
           </tbody>
         </table>
-        <div id="paginacion-clientes"><ControlesPagina lista={lista} /></div>
+        <div id="paginacion-clientes" className="px-3 pb-2"><ControlesPagina lista={lista} /></div>
       </div>
+
+      {/* Ficha de la clienta */}
+      <Offcanvas show={!!ficha} onHide={() => setFicha(null)} placement="end" className="cli-offcanvas" aria-labelledby="ficha-clienta">
+        {enFicha ? renderFicha() : null}
+      </Offcanvas>
 
       {/* Crear / Editar Cliente */}
       <Modal show={!!editando} onHide={() => setEditando(null)} id="modalCliente" aria-labelledby="modalClienteLabel">

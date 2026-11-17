@@ -6,7 +6,7 @@
 //   - Catálogo de planes (Gestor de Membresías) en ventanas.
 //   - Congelar / terminar congelamiento con avisos de SweetAlert.
 //   - Perfil Cliente/Usuario: ve su tarjeta VIP en vez de la tabla de administración.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
@@ -62,7 +62,7 @@ function situacionDe(m) {
 }
 const nombreDe = (m) => (m.Cliente ? m.Cliente.nombre : (m.cliente_nombre || 'Desconocido'));
 
-export default function Membresias({ sesion, ir }) {
+export default function Membresias({ sesion, ir, ruta }) {
   const perfil = String(sesion.perfil || '').toLowerCase();
   const esCliente = perfil === 'usuario' || perfil === 'cliente';
 
@@ -160,6 +160,16 @@ export default function Membresias({ sesion, ir }) {
       toast('Membresía guardada', 'success');
     } catch (e) { Swal.fire('Atención', 'Error guardando la membresía', 'info'); }
   }
+
+  // membresias?congelar=ID (botón "Congelar" de la ficha de Clientes): abre el congelamiento de esa membresía una vez
+  const congelarAtendida = useRef('');
+  useEffect(() => {
+    const id = new URLSearchParams(String(ruta || '').split('?')[1] || '').get('congelar');
+    if (!id || congelarAtendida.current === ruta) return;
+    congelarAtendida.current = ruta;
+    api(`/api/membresias/${encodeURIComponent(id)}`).then(m => congelar(m)).catch(() => Swal.fire('Atención', 'No se encontró la membresía.', 'warning'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ruta]);
 
   // ---------- Congelamiento (máximo 30 días calendario, igual que el servidor) ----------
   async function congelar(m) {
