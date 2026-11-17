@@ -23,3 +23,6 @@
 .rec-campo > span { width: 130px; flex: none; color: #6B6762; font-weight: 700; }
 .rec-campo > b { flex: 1; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .rec-panel-pie { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid #EEE7DF; }
+/* El detalle se desplaza y los botones quedan siempre a la vista abajo (también en pantallas bajas) */
+.rec-panel > form { min-height: 0; }
+.rec-panel .offcanvas-body { min-height: 0; overflow-y: auto; }
