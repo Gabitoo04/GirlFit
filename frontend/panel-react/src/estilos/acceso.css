@@ -220,3 +220,33 @@
   color: rgba(255, 255, 255, 0.8) !important;
 }
 
+
+/* ===== Diseño del prototipo de Claude Design (noviembre 2026) ===== */
+html body.login-body { background: #F8F5F0; font-family: 'Nunito', system-ui, sans-serif; color: #2E2E2E; overflow: auto; }
+.acc-pagina { min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 32px 16px; width: 100%; }
+.acc-logo { width: 120px; height: auto; }
+html .login-card.acc-tarjeta { width: 100%; max-width: 400px; background: #fff !important; backdrop-filter: none; border: 1px solid #EEE7DF; border-radius: 28px; padding: 30px 28px;
+  box-shadow: 0 24px 60px rgba(46,46,46,.12); display: flex; flex-direction: column; gap: 18px; text-align: left; animation: accAparece .35s ease; }
+@keyframes accAparece { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.acc-cabeza { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.acc-avatar { position: relative; width: 76px; height: 76px; border-radius: 38px; background: linear-gradient(135deg, #FF9EC4, #AD5577); color: #fff; font-size: 30px; display: flex; align-items: center; justify-content: center; }
+.acc-llave { position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px; border-radius: 14px; background: #2E2E2E; border: 3px solid #fff; color: #FFD52E; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+html .login-card .acc-titulo { font-size: 24px; font-weight: 900; margin: 4px 0 0; color: #2E2E2E !important; }
+.acc-sub { font-size: 13.5px; color: #6B6762; }
+#loginForm { display: flex; flex-direction: column; gap: 14px; }
+.acc-campo { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.acc-campo > span:first-child { font-size: 13px; font-weight: 700; }
+html .login-card.acc-tarjeta input.form-control { border: 1.5px solid #EEE7DF !important; border-radius: 16px !important; padding: 13px 14px; font-size: 16px; background: #FBF8F4 !important; }
+html .login-card.acc-tarjeta input.form-control:focus { border-color: #FF9EC4 !important; box-shadow: 0 0 0 3px rgba(255,158,196,.25) !important; background: #fff !important; }
+html .login-card.acc-tarjeta input.input-error { border-color: #D93636 !important; }
+.acc-clave { position: relative; display: block; }
+.acc-clave input { padding-right: 48px !important; }
+.acc-ver { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border: 0; border-radius: 12px; background: transparent; color: #6B6762; }
+.acc-ver:hover { background: #EFE9E1; color: #2E2E2E; }
+.acc-sacude { animation: accSacude .4s ease; }
+@keyframes accSacude { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+html .login-card.acc-tarjeta .btn-gym { font-weight: 900; font-size: 15px; }
+html .login-card.acc-tarjeta .btn-gym:hover { background: #AD5577 !important; }
+.acc-tarjeta .link-forgot { color: #AD5577; font-weight: 800; text-decoration: none; font-size: 14px; }
+.acc-pie { font-size: 12.5px; color: #6B6762; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .acc-sacude, .login-card.acc-tarjeta { animation: none; } }

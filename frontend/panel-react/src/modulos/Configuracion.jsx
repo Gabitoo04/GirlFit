@@ -4,7 +4,10 @@
 // Migrado de frontend/panel/js/configuracion.js y frontend/panel/js/equipos.js (misma API y mismos mensajes).
 //   - Apariencia (modo claro u oscuro), datos del gimnasio, facturación electrónica (solo lectura)
 //   - Equipos autorizados para el panel (solo el Administrador; el servidor responde 403 a otros perfiles)
+//   - Diseño del prototipo: secciones a la izquierda y la elegida a la derecha. La facturación electrónica solo aparece
+//     si está activada (el gimnasio emite solo notas de venta).
 import { useCallback, useEffect, useState } from 'react';
+import './Configuracion.css';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo } from '../componentes/Campos.jsx';
 import { AccionesFila, Estado, FilaVacia, NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
@@ -33,6 +36,7 @@ const VACIA_EMPRESA = { razon_social: '', ruc: '', telefono: '', direccion: '', 
 const etiqueta = (id, texto) => <label className="form-label small fw-bold mb-1" htmlFor={id}>{texto}</label>;
 
 export default function Configuracion({ sesion, ir }) {
+  const [seccion, setSeccion] = useState('empresa');
   // ---------- Apariencia ----------
   const [oscuro, setOscuro] = useState(() => document.documentElement.classList.contains('dark-theme'));
   const cambiarTema = () => {
@@ -153,9 +157,20 @@ export default function Configuracion({ sesion, ir }) {
     };
   }
 
+  // Secciones (prototipo): la facturación electrónica solo si está activada; los equipos solo para el Administrador
+  const SECCIONES = [['empresa', 'fa-building', 'Datos del gimnasio'], ...(sinEquipos ? [] : [['equipos', 'fa-laptop-house', 'Equipos autorizados']]),
+    ...(fact && fact.activo ? [['facturacion', 'fa-file-invoice', 'Comprobantes electrónicos']] : []), ['apariencia', 'fa-paint-roller', 'Apariencia']];
   return (
-    <Pagina titulo="Configuración del Sistema" icono="fa-cog" sesion={sesion} ir={ir}
-      ayuda="Datos del gimnasio, equipos que pueden abrir el panel, facturación y apariencia.">
+    <Pagina titulo="Configuración" icono="fa-cog" sesion={sesion} ir={ir}>
+      <div className="cfg">
+        <nav className="cfg-nav" aria-label="Secciones">
+          {SECCIONES.map(([id, icono, texto]) => (
+            <button key={id} type="button" data-seccion={id} className={seccion === id ? 'activo' : ''} aria-current={seccion === id ? 'page' : undefined} onClick={() => setSeccion(id)}>
+              <i className={`fas ${icono}`}></i>{texto}{id === 'empresa' && empresa.ejemplo ? <span className="cfg-punto" title="Faltan completar"></span> : null}
+            </button>
+          ))}
+        </nav>
+        <div className="cfg-cuerpo">
       <div className="row">
         {empresa.ejemplo ? (
           <div className="col-12">
@@ -163,12 +178,11 @@ export default function Configuracion({ sesion, ir }) {
           </div>
         ) : null}
         {/* Datos del negocio (razón social, RUC...) */}
-        <div className="col-12 col-xl-8 mb-4">
-          <div className="card-box border-0 shadow-sm" style={{ borderRadius: 12, height: '100%' }}>
+        <div className="col-12 mb-4" hidden={seccion !== 'empresa'}>
+          <div className="cfg-tarjeta">
             <div className="card-body p-4">
               <h5 className="fw-bold mb-3"><i className="fas fa-building" style={{ color: 'var(--gf-pink)' }}></i> Datos del Gimnasio {empresa.ejemplo ? <span className="badge bg-warning text-dark ms-2" id="empresa-ejemplo">Datos de ejemplo</span> : null}</h5>
-              <hr className="text-muted" />
-              <p className="text-muted small mb-3">Salen en los comprobantes, los PDF de inscripción y el Libro de Reclamaciones. Todos los campos son obligatorios.</p>
+                            <p className="text-muted small mb-3">Salen en los comprobantes, los PDF de inscripción y el Libro de Reclamaciones. Todos los campos son obligatorios.</p>
               <form id="formEmpresa" onSubmit={guardarEmpresa}>
                 {etiqueta('emp_razon', 'Nombre del negocio (razón social) *')}
                 <Campo id="emp_razon" valor={empresa.razon_social} alCambiar={ponerEmp('razon_social')} obligatorio maxLength={150} placeholder="Ej.: GIRL FIT S.A.C." />
@@ -194,15 +208,14 @@ export default function Configuracion({ sesion, ir }) {
 
         {/* Equipos autorizados para el panel (solo el Administrador) */}
         {sinEquipos ? null : (
-          <div className="col-12 mb-4">
-            <div className="card-box border-0 shadow-sm" style={{ borderRadius: 12 }}>
+          <div className="col-12 mb-4" hidden={seccion !== 'equipos'}>
+            <div className="cfg-tarjeta">
               <div className="card-body p-4">
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
                   <h5 className="fw-bold m-0"><i className="fas fa-laptop-house" style={{ color: 'var(--gf-pink)' }}></i> Equipos autorizados</h5>
                   <button type="button" className="btn btn-sm btn-gym fw-bold" id="eq-autorizar" onClick={autorizar}><i className="fas fa-plus me-1"></i> Autorizar un equipo</button>
                 </div>
-                <hr className="text-muted" />
-                <p className="text-muted small mb-2">El panel del personal solo se abre en esta laptop y en los equipos que autorices aquí (por ejemplo, la tablet de recepción).</p>
+                                <p className="text-muted small mb-2">El panel del personal solo se abre en esta laptop y en los equipos que autorices aquí (por ejemplo, la tablet de recepción).</p>
                 <p className="small mb-3" id="eq-este">
                   {equipos && equipos.este && equipos.este.local ? <><i className="fas fa-check-circle text-success me-1"></i>Estás en <b>la laptop del gimnasio</b> (siempre tiene acceso).</>
                     : equipos && equipos.este ? <><i className="fas fa-check-circle text-success me-1"></i>Estás en el equipo autorizado <b>{equipos.este.nombre}</b>.</> : null}
@@ -236,16 +249,15 @@ export default function Configuracion({ sesion, ir }) {
             </div>
           </div>
         )}
-        {/* Facturación electrónica SUNAT (el modo se cambia solo en el .env) */}
-        <div className="col-12 mb-4">
-          <div className="card-box border-0 shadow-sm" style={{ borderRadius: 12 }}>
+        {/* Facturación electrónica SUNAT (el modo se cambia solo en el .env): solo si está activada */}
+        <div className="col-12 mb-4" hidden={seccion !== 'facturacion'}>
+          <div className="cfg-tarjeta">
             <div className="card-body p-4">
               <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <h5 className="fw-bold m-0"><i className="fas fa-file-invoice" style={{ color: 'var(--gf-pink)' }}></i> Facturación electrónica (SUNAT) <span className={`badge ms-2 ${factVista ? factVista.clase : ''}`} id="fact-modo">{fact === false ? 'Sin acceso' : factVista ? factVista.nombre : '...'}</span></h5>
                 {fact && fact.activo ? <button type="button" className="btn btn-sm btn-outline-secondary fw-bold" id="fact-procesar" onClick={procesar} disabled={enviando}><i className="fas fa-paper-plane me-1"></i> Enviar pendientes ahora</button> : null}
               </div>
-              <hr className="text-muted" />
-              <p className="text-muted small mb-2" id="fact-explicacion">{factVista ? factVista.explicacion : ''}</p>
+                            <p className="text-muted small mb-2" id="fact-explicacion">{factVista ? factVista.explicacion : ''}</p>
               {fact && fact.problemas.length ? <ul className="small text-danger mb-2" id="fact-problemas">{fact.problemas.map((p, i) => <li key={i}>{p}</li>)}</ul> : null}
               <div className="d-flex flex-wrap gap-2 mb-3" id="fact-resumen">
                 {factVista ? Object.keys(factVista.resumen).map(e => <span key={e} className={`badge ${FACT_ESTADOS[e] || 'bg-secondary'} fs-6 fw-normal`}>{e}: <b>{factVista.resumen[e]}</b></span>) : null}
@@ -275,12 +287,11 @@ export default function Configuracion({ sesion, ir }) {
         </div>
 
         {/* Tarjeta de Apariencia */}
-        <div className="col-12 col-xl-8 mb-4">
-          <div className="card-box border-0 shadow-sm" style={{ borderRadius: 12, height: '100%' }}>
+        <div className="col-12 mb-4" hidden={seccion !== 'apariencia'}>
+          <div className="cfg-tarjeta">
             <div className="card-body p-4">
               <h5 className="fw-bold mb-3"><i className="fas fa-paint-roller" style={{ color: 'var(--gf-pink)' }}></i> Apariencia</h5>
-              <hr className="text-muted" />
-              <p className="text-muted small mb-3">Elige entre fondo claro u oscuro para trabajar más cómoda.</p>
+                            <p className="text-muted small mb-3">Elige entre fondo claro u oscuro para trabajar más cómoda.</p>
               <div className="d-flex align-items-center justify-content-between p-3 rounded" style={{ backgroundColor: 'rgba(0,0,0,0.05)', border: '1px solid rgba(0,0,0,0.1)' }}>
                 <span className="fs-5" id="theme-status-text">Modo actual: <b>{oscuro ? 'Oscuro' : 'Claro'}</b></span>
                 <button type="button" className={oscuro ? 'btn btn-light fw-bold text-dark' : 'btn btn-dark fw-bold'} id="btn-config-theme" onClick={cambiarTema} style={{ transition: 'all 0.3s' }}>
@@ -291,6 +302,8 @@ export default function Configuracion({ sesion, ir }) {
           </div>
         </div>
 
+      </div>
+        </div>
       </div>
     </Pagina>
   );

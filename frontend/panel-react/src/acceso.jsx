@@ -3,12 +3,18 @@
 // =============================================
 // Página aparte del panel (acceso.html): no tiene menú ni necesita sesión. El servidor la entrega en /login y en
 // /recuperar; cuál de las dos se ve depende de la dirección.
+// Diseño del prototipo de Claude Design: fondo crema, logo arriba y una tarjeta blanca de esquinas grandes. (El ingreso
+// con PIN del prototipo quedó fuera por ahora: se entra con correo y contraseña.)
 import { StrictMode, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './estilos/comun.css';
 import './estilos/acceso.css';
+import '@fontsource/nunito/400.css';
+import '@fontsource/nunito/700.css';
+import '@fontsource/nunito/800.css';
+import '@fontsource/nunito/900.css';
 
-const ESTILO_BOTON = { backgroundColor: 'var(--gf-pink, #f192b9)', color: 'white', border: 'none', padding: 10 };
+const ESTILO_BOTON = { backgroundColor: '#2E2E2E', color: '#fff', border: 'none', padding: 14, borderRadius: 24 };
 
 async function enviar(url, cuerpo) {
   let r;
@@ -27,10 +33,12 @@ function Boton({ cargando, children, ...props }) {
   return <button className={`btn btn-gym w-100 fw-bold${cargando ? ' btn-loading' : ''}`} style={ESTILO_BOTON} disabled={cargando} {...props}>{children}</button>;
 }
 
-function Tarjeta({ children, relleno = 'p-3' }) {
+function Tarjeta({ children }) {
   return (
-    <div className="container d-flex justify-content-center align-items-center vh-100">
-      <div className={`login-card ${relleno} shadow bg-white rounded`} style={{ width: '100%', maxWidth: 400 }}>{children}</div>
+    <div className="acc-pagina">
+      <img src="/img/logo.png" alt="Logo GIRL FIT" className="acc-logo" />
+      <div className="login-card acc-tarjeta">{children}</div>
+      <span className="acc-pie">Panel del personal · GIRL FIT</span>
     </div>
   );
 }
@@ -41,44 +49,46 @@ function Login() {
   const [error, setError] = useState('');
   const [campoError, setCampoError] = useState(null);
   const [cargando, setCargando] = useState(false);
+  const [ver, setVer] = useState(false);
+  const [sacudir, setSacudir] = useState(0); // al fallar, la tarjeta tiembla un instante
 
   async function ingresar(e) {
     e.preventDefault();
     setError(''); setCampoError(null);
-    if (!correo.trim() || !clave) return setError('Por favor completa todos los campos');
+    if (!correo.trim() || !clave) { setSacudir(n => n + 1); return setError('Por favor completa todos los campos'); }
     setCargando(true);
     const { ok, datos } = await enviar('/api/login', { email: correo.trim(), password: clave });
     if (ok && datos.success) { window.location.href = '/dashboard'; return; }
     setCargando(false);
     setError(datos.error || 'Error al iniciar sesión');
+    setSacudir(n => n + 1);
     if (datos.error?.includes('no encontrado')) setCampoError('correo');
     else if (datos.error?.includes('Contraseña')) setCampoError('clave');
   }
 
   return (
     <Tarjeta>
-      <div className="text-center mb-2">
-        <img src="/img/logo.png" alt="Logo GIRL FIT" className="logo-login" style={{ maxWidth: 130, marginBottom: 5 }} />
+      <div className="acc-cabeza">
+        <span className="acc-avatar"><i className="fa-solid fa-user"></i><span className="acc-llave"><i className="fa-solid fa-key"></i></span></span>
+        <h1 className="acc-titulo">Iniciar sesión</h1>
+        <span className="acc-sub">Entra con tu correo y tu contraseña</span>
       </div>
-      <form noValidate id="loginForm" onSubmit={ingresar}>
-        <div className="mb-3">
-          <div className="input-group">
-            <span className="input-group-text"><i className="fa-solid fa-user"></i></span>
-            <input type="text" className={`form-control${campoError === 'correo' ? ' input-error' : ''}`} id="login-email" placeholder="admin@girlfit.com" autoComplete="username" required value={correo} onChange={e => setCorreo(e.target.value)} />
-          </div>
-        </div>
-        <div className="mb-3">
-          <div className="input-group">
-            <span className="input-group-text"><i className="fa-solid fa-lock"></i></span>
-            <input type="password" className={`form-control${campoError === 'clave' ? ' input-error' : ''}`} id="login-password" placeholder="********" autoComplete="current-password" required value={clave} onChange={e => setClave(e.target.value)} />
-          </div>
-        </div>
+      <form noValidate id="loginForm" onSubmit={ingresar} key={sacudir} className={sacudir ? 'acc-sacude' : ''}>
+        <label className="acc-campo" htmlFor="login-email">
+          <span>Correo</span>
+          <input type="text" className={`form-control${campoError === 'correo' ? ' input-error' : ''}`} id="login-email" placeholder="nombre@girlfit.com" autoComplete="username" required value={correo} onChange={e => setCorreo(e.target.value)} autoFocus />
+        </label>
+        <label className="acc-campo" htmlFor="login-password">
+          <span>Contraseña</span>
+          <span className="acc-clave">
+            <input type={ver ? 'text' : 'password'} className={`form-control${campoError === 'clave' ? ' input-error' : ''}`} id="login-password" placeholder="Tu contraseña" autoComplete="current-password" required value={clave} onChange={e => setClave(e.target.value)} />
+            <button type="button" className="acc-ver" onClick={() => setVer(v => !v)} aria-label={ver ? 'Ocultar contraseña' : 'Mostrar contraseña'} title={ver ? 'Ocultar' : 'Mostrar'}><i className={`fa-solid ${ver ? 'fa-eye-slash' : 'fa-eye'}`}></i></button>
+          </span>
+        </label>
         <Mensaje id="login-error" texto={error} />
-        <div className="d-flex gap-2 mb-3">
-          <Boton type="submit" cargando={cargando}>Ingresar al Sistema</Boton>
-        </div>
+        <Boton type="submit" cargando={cargando}>{cargando ? 'Entrando…' : 'Ingresar al Sistema'}</Boton>
       </form>
-      <div className="text-center mt-3">
+      <div className="text-center">
         <a href="/recuperar" className="link-forgot">¿Olvidaste tu contraseña?</a>
       </div>
     </Tarjeta>
