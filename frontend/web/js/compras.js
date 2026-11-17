@@ -422,7 +422,7 @@
   }
   // Al revés: escribió la dirección y el distrito -> se busca el punto y el pin se mueve solo (ella lo confirma)
   async function ubicarDireccion() {
-    if (!mapaEntrega || pinDeLaClienta) return;
+    if (!mapaEntrega || pinDeLaClienta || eligiendo) return;
     const dir = val('w_dir'), dist = val('w_distrito');
     if (dir.length < 4 || !dist) return;
     const ayuda = document.getElementById('w_mapa_ayuda');
@@ -438,6 +438,50 @@
         : 'Ubicamos tu calle, no el número exacto: arrastra el pin hasta tu casa.';
     } else if (ayuda) ayuda.textContent = 'No encontramos esa dirección en el mapa: toca el mapa en tu casa.';
   }
+  // ---------- Sugerencias mientras escribe la dirección (como las apps de delivery) ----------
+  // Calles con su distrito, ciudad y región, primero las cercanas al gimnasio. Al elegir una se llenan la dirección
+  // y el distrito, y el pin va a esa calle (ella lo ajusta a su casa).
+  let sugerencias = [], elegida = -1, esperaSug = null, consultaSug = 0, eligiendo = false;
+  const escaparTexto = (t) => String(t || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function pintarSugerencias() {
+    const caja = document.getElementById('w_sugerencias');
+    if (!caja) return;
+    caja.classList.toggle('d-none', !sugerencias.length);
+    caja.innerHTML = sugerencias.map((x, i) => `<button type="button" class="gf-sugerencia${i === elegida ? ' activa' : ''}" data-i="${i}" role="option">
+        <i class="bi bi-geo-alt"></i><span><b>${escaparTexto(x.titulo)}</b><small>${escaparTexto(x.detalle)}</small></span></button>`).join('');
+  }
+  function buscarSugerencias() {
+    clearTimeout(esperaSug);
+    const texto = val('w_dir');
+    if (texto.replace(/[^a-záéíóúñ0-9]/gi, '').length < 3) { sugerencias = []; pintarSugerencias(); return; }
+    esperaSug = setTimeout(async () => {
+      const n = ++consultaSug;
+      const cerca = mapaEntrega && mapaEntrega.punto();
+      let r = [];
+      try { r = await api(`/api/publico/direccion/sugerir?q=${encodeURIComponent(texto)}${cerca ? `&lat=${cerca.lat}&lng=${cerca.lng}` : ''}`); } catch (e) { r = []; }
+      if (n !== consultaSug) return;
+      sugerencias = Array.isArray(r) ? r : []; elegida = -1;
+      pintarSugerencias();
+    }, 300);
+  }
+  async function elegirSugerencia(i) {
+    const x = sugerencias[i];
+    if (!x) return;
+    eligiendo = true;
+    const poner = (id, v, siVacio = false) => { const el = document.getElementById(id); if (el && v && (!siVacio || !el.value.trim())) { el.value = v.slice(0, Number(el.maxLength) > 0 ? el.maxLength : 200); el.dataset.auto = el.value; } };
+    poner('w_dir', x.direccion); poner('w_distrito', x.distrito); poner('w_ref', x.zona, true);
+    sugerencias = []; pintarSugerencias();
+    const ayuda = document.getElementById('w_mapa_ayuda');
+    if (mapaEntrega && Number.isFinite(x.lat)) {
+      busquedaDireccion++;
+      await mapaEntrega.ponerEn(x.lat, x.lng);
+      pinDeLaClienta = true;
+      if (ayuda) ayuda.textContent = x.exacto ? 'Ubicamos tu dirección. Revisa que el pin esté en tu casa; si no, arrástralo.'
+        : (/\d/.test(x.direccion) ? 'Ubicamos tu calle: arrastra el pin hasta tu casa (o toca el mapa en el lugar exacto).' : '¡Listo! Agrega el número de tu casa y mueve el pin hasta la puerta.');
+    }
+    setTimeout(() => { eligiendo = false; }, 400);
+  }
+
   // Lo que la clienta llenó: si vuelve atrás, cancela un paso o algo falla, al abrir otra vez el formulario sigue ahí
   // (solo en esta página; se borra al terminar el pedido)
   const CAMPOS_PEDIDO = ['w_dni', 'w_nombres', 'w_apellidos', 'w_cel', 'w_correo', 'w_dir', 'w_distrito', 'w_cel_envio', 'w_ref'];
@@ -492,7 +536,9 @@
   }
 
   async function pagarCarrito() {
-    mapaEntrega = null; pinDeLaClienta = false;
+    mapaEntrega = null; pinDeLaClienta = false; sugerencias = [];
+    // El mapa abre en el gimnasio (no en Lima)
+    if (window.GFMapa && !window.GFMapa.centro) api('/api/publico/direccion/centro').then(c => { if (c && Number.isFinite(c.lat)) window.GFMapa.centro = [c.lat, c.lng]; }).catch(() => {});
     const total = totalCarrito();
     const delivery = await configDelivery();
     const f = await Swal.fire({
@@ -510,14 +556,16 @@
           <div class="form-check"><input class="form-check-input" type="radio" name="w_entrega" id="w_delivery" value="Delivery">
             <label class="form-check-label small" for="w_delivery">Delivery a domicilio (${textoEnvio(delivery, total)})</label></div>
           <div id="w_zona_delivery" class="d-none">
-            ${campo('w_dir', 'Dirección (calle, número, dpto.)', 'maxlength="200"')}
+            <button type="button" class="btn btn-outline-dark w-100 fw-bold mt-2 mb-2" id="w_mi_ubicacion"><i class="bi bi-crosshair me-2"></i>Usar mi ubicación actual</button>
+            <div class="small text-muted text-center mb-1">o escribe tu calle y elige de la lista</div>
+            <div class="gf-dir-caja">
+              ${campo('w_dir', 'Dirección (calle, número, dpto.)', 'maxlength="200" autocomplete="off" placeholder="Ej.: San Pedro 450"')}
+              <div id="w_sugerencias" class="gf-sugerencias d-none" role="listbox" aria-label="Direcciones sugeridas"></div>
+            </div>
             <div class="row g-2"><div class="col-6">${campo('w_distrito', 'Distrito', 'maxlength="80"')}</div>
               <div class="col-6">${campo('w_cel_envio', 'Celular para la entrega', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}</div></div>
             ${campo('w_ref', 'Referencia (opcional)', 'maxlength="200" placeholder="Ej.: frente al parque"')}
-            <div class="d-flex justify-content-between align-items-center mt-2 mb-1">
-              <span class="fw-bold small">Marca el punto exacto de entrega</span>
-              <button type="button" class="btn btn-sm btn-outline-secondary" id="w_mi_ubicacion"><i class="bi bi-crosshair me-1"></i>Mi ubicación</button>
-            </div>
+            <div class="fw-bold small mt-2 mb-1">Punto exacto de entrega</div>
             <div id="w_mapa" class="gf-mapa-web" role="region" aria-label="Mapa del punto de entrega"></div>
             <div class="small text-muted mt-1" id="w_mapa_ayuda">Escribe tu dirección y la ubicamos, o toca el mapa en tu casa. Así el repartidor llega sin perderse.</div>
             <div class="fw-bold small mt-3 mb-1">¿Cómo pagas?</div>
@@ -542,9 +590,24 @@
           }
         }));
         ['w_dir', 'w_distrito'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', ubicarDireccion); });
+        // Sugerencias de la dirección: escribir, flechas, Enter, tocar una
+        const dir = document.getElementById('w_dir');
+        if (dir) {
+          dir.addEventListener('input', () => { dir.dataset.auto = ''; buscarSugerencias(); });
+          dir.addEventListener('keydown', (e) => {
+            if (!sugerencias.length) return;
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); elegida = (elegida + (e.key === 'ArrowDown' ? 1 : -1) + sugerencias.length) % sugerencias.length; pintarSugerencias(); }
+            else if (e.key === 'Enter' && elegida >= 0) { e.preventDefault(); e.stopPropagation(); elegirSugerencia(elegida); }
+            else if (e.key === 'Escape') { e.stopPropagation(); sugerencias = []; pintarSugerencias(); }
+          });
+          dir.addEventListener('blur', () => setTimeout(() => { sugerencias = []; pintarSugerencias(); }, 200));
+        }
+        const caja = document.getElementById('w_sugerencias');
+        if (caja) caja.addEventListener('mousedown', (e) => { const b = e.target.closest('[data-i]'); if (b) { e.preventDefault(); elegirSugerencia(Number(b.dataset.i)); } });
         const boton = document.getElementById('w_mi_ubicacion');
         if (boton) boton.addEventListener('click', async () => {
           if (!mapaEntrega) return;
+          document.getElementById('w_mapa_ayuda').textContent = 'Buscando tu ubicación… acepta el permiso si te lo pide.';
           const aviso = await mapaEntrega.miUbicacion();
           if (aviso) document.getElementById('w_mapa_ayuda').textContent = aviso;
         });

@@ -28,6 +28,7 @@ before(async () => {
   });
   await new Promise(ok => falso.listen(0, '127.0.0.1', ok));
   process.env.NOMINATIM_URL = `http://127.0.0.1:${falso.address().port}`;
+  process.env.PHOTON_URL = 'http://127.0.0.1:9'; // Photon "caído": estas pruebas son del respaldo con Nominatim
   ctx = await require('./helpers/entorno').iniciar();
   web = ctx.cliente();
 });

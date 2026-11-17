@@ -114,6 +114,10 @@ router.get('/delivery', web.delivery); // costo del envío y desde cuánto es gr
 const limiteDirecciones = limitarSolicitudes({ max: Number(process.env.WEB_LIMITE_DIRECCIONES) || 60, ventanaMs: 10 * 60 * 1000, mensaje: 'Demasiadas búsquedas de dirección. Escríbela a mano o espera unos minutos.' });
 router.get('/direccion', limiteDirecciones, web.direccion); // calle y distrito de un punto del mapa
 router.get('/direccion/buscar', limiteDirecciones, web.buscarDireccion); // punto del mapa de una dirección escrita
+// Sugerencias mientras escribe la dirección (cada letra pide, por eso su límite es más alto)
+const limiteSugerencias = limitarSolicitudes({ max: Number(process.env.WEB_LIMITE_SUGERENCIAS) || 300, ventanaMs: 10 * 60 * 1000, mensaje: 'Demasiadas búsquedas de dirección. Escríbela a mano o espera unos minutos.' });
+router.get('/direccion/sugerir', limiteSugerencias, web.sugerirDireccion);
+router.get('/direccion/centro', web.centroMapa); // dónde abre el mapa del delivery (la sede del gimnasio)
 // "Trabaja con nosotros": postular como repartidor (con foto)
 const limitePostulaciones = limitarSolicitudes({ max: Number(process.env.WEB_LIMITE_POSTULACIONES) || 5, ventanaMs: 60 * 60 * 1000, mensaje: 'Ya enviaste varias postulaciones desde tu conexión. Intenta más tarde.' });
 router.post('/repartidores/postular', limiteFallos, limitePostulaciones, (req, res, next) => require('../../services/repartidorService').postular(req.body || {}).then(r => res.json(r)).catch(next));

@@ -34,6 +34,8 @@ module.exports = {
   direccion: responder((req) => require('../../services/direccionService').deUnPunto(req.query.lat, req.query.lng)),
   // Al revés: el punto del mapa de la dirección escrita (el pin se mueve solo)
   buscarDireccion: responder((req) => require('../../services/direccionService').deUnaDireccion(req.query.direccion, req.query.distrito)),
+  sugerirDireccion: responder((req) => require('../../services/direccionService').sugerir(req.query.q, req.query.lat, req.query.lng)),
+  centroMapa: responder(() => require('../../services/direccionService').centro()),
 
   // Aviso de Mercado Pago: si algo falla responde 500 y Mercado Pago lo reintenta más tarde
   webhookMercadoPago: responder((req, body) => pendientes.notificacionMercadoPago({ query: req.query, body, headers: req.headers }))

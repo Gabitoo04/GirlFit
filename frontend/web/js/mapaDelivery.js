@@ -38,7 +38,7 @@
     return L.divIcon({ className: '', html: '<div class="gf-pin ' + tipo + '"><i class="bi ' + i + '"></i></div>', iconSize: [36, 36], iconAnchor: [18, 36] });
   }
   function nuevoMapa(L, contenedor, centro, zoom) {
-    const m = L.map(contenedor).setView(centro || LIMA, zoom || 12);
+    const m = L.map(contenedor).setView(centro || (window.GFMapa && window.GFMapa.centro) || LIMA, zoom || (window.GFMapa && window.GFMapa.centro ? 14 : 12));
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
     // Dentro de una ventana (SweetAlert) el tamaño se conoce recién al mostrarse
     setTimeout(function () { m.invalidateSize(); }, 250);
