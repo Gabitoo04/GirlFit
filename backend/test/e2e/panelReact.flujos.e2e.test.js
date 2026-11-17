@@ -824,7 +824,8 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await clicTexto(page, '#tabla-reclamos .rec-tarjeta', codigo);
       await page.waitForSelector('.rec-panel.show:not(.showing) #reclamo_respuesta'); // panel lateral ya quieto
       await page.type('#reclamo_respuesta', 'Se reparó la máquina y se extendió la membresía.');
-      await page.click('#btnResponder');
+      // Paneles laterales (Offcanvas): se envía el formulario con requestSubmit(), igual que en los demás módulos
+      await page.$eval('#reclamo_respuesta', t => t.form.requestSubmit(document.getElementById('btnResponder')));
       await confirmar(page);
       await page.waitForSelector('#reclamo_respuesta', { hidden: true });
       await page.waitForFunction((c) => {
