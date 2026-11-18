@@ -1,7 +1,8 @@
 // =============================================
 // GIRL FIT - Historial de Ventas y Transacciones
 // =============================================
-// Lista de todos los pagos agrupados por mes (con buscador y filtro por día o mes) y, arriba, los pedidos de
+// Lista de todos los pagos agrupados por mes, de 10 en 10 desde el servidor (búsqueda, fechas y totales por mes
+// también se resuelven allá: no se descarga todo el historial) y, arriba, los pedidos de
 // la página web que la clienta recoge en recepción (se marcan como entregados aquí). Diseño del prototipo: recuadro de
 // pedidos para recoger, meses en tarjetas y cada cobro con el ícono de su tipo (membresía, tienda o delivery).
 // Mismas rutas y mensajes que el módulo antiguo (frontend/panel/js/historial_ventas.js).
@@ -14,7 +15,7 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import { pedirCobroAlRecibir } from '../componentes/PagoEnPartes.jsx';
 import './HistorialVentas.css';
-import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
+import { ControlesPagina, usePaginaLocal, usePaginado } from '../componentes/Paginado.jsx';
 import { rangoFecha } from '../nucleo/fechas';
 
 // Períodos rápidos: llenan Desde y Hasta
@@ -33,22 +34,13 @@ const ICONO_TIPO = { membresia: 'fa-id-card', tienda: 'fa-box', delivery: 'fa-tr
 const soles = (n) => `S/ ${Number(n || 0).toFixed(2)}`;
 
 export default function HistorialVentas({ sesion, ir }) {
-  const [ventas, setVentas] = useState(null); // null = cargando
   const [pedidos, setPedidos] = useState(null); // null = aún no hay datos (el bloque se oculta)
   const [fallaPedidos, setFallaPedidos] = useState('');
-  const [texto, setTexto] = useState('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
-
-  const cargarVentas = useCallback(async () => {
-    try {
-      setVentas(await api('/api/pagos')); // el endpoint general de pagos trae TODO
-    } catch (e) {
-      console.error(e);
-      toast('Error al cargar el historial', 'error');
-      setVentas(v => v || []);
-    }
-  }, []);
+  // Una página de pagos (del más reciente al más antiguo) con los totales de cada mes del filtro (meses=1)
+  const lista = usePaginado('/api/pagos', { extra: { meses: '1', ...(desde ? { desde } : {}), ...(hasta ? { hasta } : {}) } });
+  useEffect(() => { if (lista.error) toast('Error al cargar el historial', 'error'); }, [lista.error]);
 
   const cargarPedidos = useCallback(async () => {
     try {
@@ -57,34 +49,17 @@ export default function HistorialVentas({ sesion, ir }) {
     } catch (e) { setFallaPedidos(e.message || 'No se pudieron cargar los pedidos web'); }
   }, []);
 
-  useEffect(() => { cargarVentas(); cargarPedidos(); }, [cargarVentas, cargarPedidos]);
+  useEffect(() => { cargarPedidos(); }, [cargarPedidos]);
   // Los pagos y las ventas de la tienda cambian "cuentas" y "productos" en el servidor
-  useTiempoReal(['cuentas', 'productos'], () => { cargarVentas(); cargarPedidos(); });
+  useTiempoReal(['cuentas', 'productos'], () => { lista.recargar(); cargarPedidos(); });
 
-  const limpiar = () => { setDesde(''); setHasta(''); setTexto(''); };
+  const limpiar = () => { setDesde(''); setHasta(''); if (lista.q) lista.buscar(''); };
   const periodo = (id) => { const r = rangoDe(id); setDesde(r.desde); setHasta(r.hasta); };
   const periodoActivo = (PERIODOS.find(p => { const r = rangoDe(p.id); return r.desde === desde && r.hasta === hasta; }) || {}).id || '';
-  const filtrando = !!(texto || desde || hasta);
+  const filtrando = !!(lista.q || desde || hasta);
 
-  const filtrados = useMemo(() => {
-    let lista = ventas || [];
-    const t = texto.toLowerCase();
-    if (t) {
-      lista = lista.filter(v => {
-        const cliente = (v.usuario_nombre || v.cliente_nombre || '').toLowerCase();
-        const concepto = (v.concepto || '').toLowerCase();
-        const comprobante = (v.comprobante || '').toLowerCase();
-        return cliente.includes(t) || concepto.includes(t) || comprobante.includes(t);
-      });
-    }
-    if (desde) lista = lista.filter(v => hoyTexto(new Date(v.fecha_pago)) >= desde);
-    if (hasta) lista = lista.filter(v => hoyTexto(new Date(v.fecha_pago)) <= hasta);
-    return lista;
-  }, [ventas, texto, desde, hasta]);
-
-  // De más reciente a más antiguo, agrupado por mes
-  const ordenadas = useMemo(() => [...filtrados].sort((a, b) => new Date(b.fecha_pago) - new Date(a.fecha_pago)), [filtrados]);
-  const pagVentas = usePaginaLocal(ordenadas);
+  // La página llega ordenada de más reciente a más antiguo; se agrupa por mes
+  const pagVentas = lista;
   const pagPedidos = usePaginaLocal(pedidos);
   const grupos = useMemo(() => {
     const mapa = new Map();
@@ -97,18 +72,8 @@ export default function HistorialVentas({ sesion, ir }) {
     });
     return [...mapa.entries()];
   }, [pagVentas.filas]);
-  // Total y cantidad de cada mes con TODOS sus pagos (no solo los de la página que se ve)
-  const resumenMes = useMemo(() => {
-    const r = new Map();
-    ordenadas.forEach(v => {
-      const clave = hoyTexto(new Date(v.fecha_pago)).slice(0, 7);
-      const m = r.get(clave) || { n: 0, total: 0 };
-      m.n++;
-      if (v.estado === 'Pagado') m.total += parseFloat(v.monto) || 0;
-      r.set(clave, m);
-    });
-    return r;
-  }, [ordenadas]);
+  // Total y cantidad de cada mes con TODOS sus pagos (no solo los de la página que se ve): los calcula el servidor
+  const resumenMes = useMemo(() => new Map(((lista.datos && lista.datos.meses) || []).map(m => [m.mes, { n: m.n, total: m.cobrado }])), [lista.datos]);
 
   // Recojo: se entrega en recepción (el delivery tiene su propio módulo, aunque esto también sirve para un delivery en camino)
   async function entregar(p) {
@@ -179,7 +144,7 @@ export default function HistorialVentas({ sesion, ir }) {
       <div>
         <div className="d-flex flex-wrap gap-3 align-items-end mb-3">
           <div className="flex-grow-1" style={{ minWidth: 220, maxWidth: 420 }}>
-            <Buscador id="buscador-historial" placeholder="Buscar por clienta, N.º de venta o concepto" valor={texto} alCambiar={setTexto} />
+            <Buscador id="buscador-historial" placeholder="Buscar por clienta, N.º de venta o concepto" valor={lista.q} alCambiar={lista.buscar} />
           </div>
           <div>
             <label className="form-label small fw-bold mb-1" htmlFor="filtroDesde">Desde</label>
@@ -194,8 +159,8 @@ export default function HistorialVentas({ sesion, ir }) {
         <div className="mb-3"><FiltrosRapidos opciones={PERIODOS} valor={periodoActivo} alCambiar={periodo} /></div>
 
         <div id="contenedor-ventas">
-          {ventas === null ? <TarjetasCargando cantidad={3} />
-            : filtrados.length === 0 ? (
+          {lista.datos === null ? (lista.error ? <div className="text-danger text-center py-4">No se pudo cargar el historial: {lista.error}</div> : <TarjetasCargando cantidad={3} />)
+            : lista.datos.total === 0 ? (
               <EstadoVacio icono="fa-file-invoice-dollar" texto="No hay transacciones registradas."
                 detalle={filtrando ? 'Prueba con otras fechas o con otra búsqueda.' : 'Aquí aparecerán los pagos cuando se registren.'}
                 accion={filtrando ? { texto: 'Limpiar filtros', icono: 'fa-times', onClick: limpiar } : { texto: 'Registrar un pago', icono: 'fa-plus', onClick: () => ir('/pagos') }} />

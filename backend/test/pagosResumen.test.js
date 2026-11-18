@@ -69,3 +69,26 @@ describe('Pagos: rango, tipo y totales', () => {
     assert.equal(d.filas.find(f => f.id === id).yape_id, r.insertId);
   });
 });
+
+describe('Historial de ventas: de a una página, con fechas y totales por mes del servidor', () => {
+  it('Desde/Hasta filtran por día y meses=1 trae cantidad y cobrado de cada mes del filtro', async () => {
+    const c = await ctx.crearClienta();
+    const marca = `Historial ${Date.now()}`;
+    const fecha = (dias) => `CURDATE() - INTERVAL ${dias} DAY + INTERVAL 10 HOUR`;
+    await pago(c, { monto: 30, concepto: marca, fecha: "'2026-03-10 10:00:00'" });
+    await pago(c, { monto: 20, concepto: marca, fecha: "'2026-03-31 23:30:00'" });
+    await pago(c, { monto: 99, concepto: marca, fecha: "'2026-03-15 09:00:00'", estado: 'Cancelado' });
+    await pago(c, { monto: 50, concepto: marca, fecha: "'2026-04-01 08:00:00'" });
+    await pago(c, { monto: 5, concepto: marca, fecha: fecha(0) });
+    const q = `&q=${encodeURIComponent(marca)}`;
+    const marzo = (await admin.get(`/api/pagos?pagina=1&por_pagina=2&meses=1&desde=2026-03-01&hasta=2026-03-31${q}`)).datos;
+    assert.equal(marzo.total, 3, 'incluye el último día completo (23:30)');
+    assert.equal(marzo.filas.length, 2, 'solo una página');
+    assert.deepEqual(marzo.meses, [{ mes: '2026-03', n: 3, cobrado: 50 }], 'el anulado cuenta, pero no suma');
+    const todo = (await admin.get(`/api/pagos?pagina=1&por_pagina=2&meses=1${q}`)).datos;
+    assert.equal(todo.total, 5);
+    assert.deepEqual(todo.meses.map(m => m.mes).slice(1), ['2026-04', '2026-03']);
+    // Una fecha mal escrita se ignora (no rompe la consulta)
+    assert.equal((await admin.get(`/api/pagos?pagina=1&desde=1' OR 1=1${q}`)).datos.total, 5);
+  });
+});

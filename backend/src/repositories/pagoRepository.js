@@ -14,6 +14,13 @@ const RANGOS = {
   mes: (a) => `${a}.fecha_pago >= DATE_FORMAT(CURDATE(), '%Y-%m-01')`
 };
 const TIPOS = ['membresia', 'tienda', 'delivery', 'otro'];
+// Desde / Hasta (AAAA-MM-DD, ya validadas en el servicio): por rango de fecha_pago, así usa su índice
+function entreFechas(a, desde, hasta) {
+  const c = [];
+  if (desde) c.push(`${a}.fecha_pago >= ${sequelize.escape(desde)}`);
+  if (hasta) c.push(`${a}.fecha_pago < ${sequelize.escape(hasta)} + INTERVAL 1 DAY`);
+  return c;
+}
 // Pago en partes: "Yape S/ 50.00 + Efectivo S/ 50.00" (null si es de un solo método)
 const CON_DETALLE = { include: [[sequelize.literal(detalleMetodo('`Pago`')), 'metodo_detalle'], [sequelize.literal(TIPO_PAGO('`Pago`')), 'tipo'], [sequelize.literal(YAPE_EN_REVISION('`Pago`')), 'yape_id']] };
 
@@ -40,7 +47,7 @@ class PagoRepository {
   // Una página de pagos (búsqueda por clienta, DNI, comprobante, concepto, método o estado) y el total
   // rango: hoy | ayer | semana | mes (sin rango = todos). tipo: membresia | tienda | delivery | otro, o el estado
   // Pendiente ("Por validar") o Cancelado ("Anulados")
-  async buscarPagina({ like, q, porPagina, offset, rango = null, tipo = null }) {
+  async buscarPagina({ like, q, porPagina, offset, rango = null, tipo = null, desde = null, hasta = null }) {
     const where = q ? { [Op.or]: [
       { '$Cliente.nombre$': { [Op.like]: like } }, { '$Cliente.documento$': { [Op.like]: like } },
       { comprobante: { [Op.like]: like } }, { concepto: { [Op.like]: like } },
@@ -51,6 +58,7 @@ class PagoRepository {
     ] } : {};
     const extra = [];
     if (RANGOS[rango]) extra.push(sequelize.literal(RANGOS[rango]('`Pago`')));
+    entreFechas('`Pago`', desde, hasta).forEach(c => extra.push(sequelize.literal(c)));
     if (TIPOS.includes(tipo)) extra.push(sequelize.literal(`${TIPO_PAGO('`Pago`')} = ${sequelize.escape(tipo)}`));
     if (tipo === 'Pendiente' || tipo === 'Cancelado') where.estado = tipo;
     if (extra.length) where[Op.and] = extra;
@@ -61,8 +69,9 @@ class PagoRepository {
     return { filas: rows.map(p => this.aPlano(p)), total: count };
   }
   // Totales del rango (con la misma búsqueda): lo cobrado, lo que falta validar, los anulados y cuántos hay de cada tipo
-  async resumenLista({ q, like, rango = null }) {
-    const cond = ["1 = 1"];
+  // Condiciones comunes de los resúmenes (misma búsqueda y fechas que la lista)
+  condiciones({ q, like, rango = null, desde = null, hasta = null }) {
+    const cond = ["1 = 1", ...entreFechas('p', desde, hasta)];
     const params = [];
     if (RANGOS[rango]) cond.push(RANGOS[rango]('p'));
     if (q) {
@@ -70,6 +79,17 @@ class PagoRepository {
         OR EXISTS (SELECT 1 FROM pagos_partes pp WHERE pp.pago_id = p.id AND pp.operacion LIKE ?))`);
       params.push(like, like, like, like, like, like, like, like);
     }
+    return { cond, params };
+  }
+  // Por mes (Historial de ventas): cuántos pagos y cuánto se cobró, con los mismos filtros, aunque la página muestre 10
+  async resumenMeses(filtros) {
+    const { cond, params } = this.condiciones(filtros);
+    const [filas] = await pool.query(`SELECT DATE_FORMAT(p.fecha_pago, '%Y-%m') AS mes, COUNT(*) AS n, COALESCE(SUM(IF(p.estado = 'Pagado', p.monto, 0)), 0) AS cobrado
+      FROM pagos p LEFT JOIN clientes c ON c.id = p.cliente_id WHERE ${cond.join(' AND ')} GROUP BY mes ORDER BY mes DESC`, params);
+    return filas.map(f => ({ mes: f.mes, n: Number(f.n), cobrado: Math.round(Number(f.cobrado) * 100) / 100 }));
+  }
+  async resumenLista(filtros) {
+    const { cond, params } = this.condiciones(filtros);
     const [filas] = await pool.query(`SELECT ${TIPO_PAGO('p')} AS tipo, p.estado, COUNT(*) AS n, COALESCE(SUM(p.monto), 0) AS total
       FROM pagos p LEFT JOIN clientes c ON c.id = p.cliente_id WHERE ${cond.join(' AND ')} GROUP BY tipo, p.estado`, params);
     const conteo = { todos: 0, membresia: 0, tienda: 0, delivery: 0, otro: 0, Pendiente: 0, Cancelado: 0 };

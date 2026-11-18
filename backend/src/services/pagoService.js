@@ -33,10 +33,12 @@ class PagoService {
   async getAll(query = {}) {
     const p = leerPaginacion(query);
     if (!p) return await PagoRepository.findAll();
-    const filtros = { rango: query.rango ? String(query.rango) : null, tipo: query.tipo ? String(query.tipo) : null };
+    const fecha = (f) => (/^\d{4}-\d{2}-\d{2}$/.test(String(f || '')) ? String(f) : null); // Desde / Hasta del Historial
+    const filtros = { rango: query.rango ? String(query.rango) : null, tipo: query.tipo ? String(query.tipo) : null, desde: fecha(query.desde), hasta: fecha(query.hasta) };
     const { filas, total } = await PagoRepository.buscarPagina({ ...p, ...filtros });
     const r = respuesta(filas, total, p);
-    if (query.resumen === '1') r.resumen = await PagoRepository.resumenLista({ ...p, rango: filtros.rango });
+    if (query.resumen === '1') r.resumen = await PagoRepository.resumenLista({ ...p, ...filtros });
+    if (query.meses === '1') r.meses = await PagoRepository.resumenMeses({ ...p, ...filtros });
     return r;
   }
   async getById(id) {
