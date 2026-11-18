@@ -98,11 +98,54 @@ describe('Sin consentimiento la cámara no aprende', () => {
 
   it('la galería no queda "al día" si se invalidó mientras se cargaba', async () => {
     const galeria = require('../src/services/facial/galeria');
+    const c = await nueva();
+    const v = descriptor();
     galeria.invalidar();
     const cargando = galeria.obtener();
-    galeria.invalidar(); // p. ej., una revocación en medio de la carga
-    const primera = await cargando;
-    const segunda = await galeria.obtener();
-    assert.notEqual(primera, segunda, 'se volvió a cargar');
+    // p. ej., se registra su rostro en medio de la carga
+    await ctx.pool.query('INSERT INTO patrones_faciales (cliente_id, modelo, descriptor) VALUES (?, ?, ?)', [c.id, modelo(), aBinario(v)]);
+    galeria.invalidar(c.id);
+    await cargando;
+    const r = await galeria.identificar(v);
+    assert.equal(r.cliente_id, c.id, 'se reconoce aunque se registró durante la carga');
+  });
+
+  it('galería: recarga solo a la clienta que cambió y saca a quien revoca', async () => {
+    const galeria = require('../src/services/facial/galeria');
+    const consentimiento = require('../src/services/consentimientoService');
+    const [a, b] = [await nueva(), await nueva()];
+    const [va, vb] = [descriptor(), descriptor()];
+    await ctx.pool.query('INSERT INTO patrones_faciales (cliente_id, modelo, descriptor) VALUES (?, ?, ?), (?, ?, ?)',
+      [a.id, modelo(), aBinario(va), b.id, modelo(), aBinario(vb)]);
+    galeria.invalidar();
+    const antes = await galeria.obtener();
+    assert.ok(antes.clientas.has(a.id) && antes.clientas.has(b.id));
+    // Aprende un patrón de A: solo se recarga A (B queda con el mismo objeto en memoria)
+    await ctx.pool.query("INSERT INTO patrones_faciales (cliente_id, modelo, origen, descriptor) VALUES (?, ?, 'aprendido', ?)", [a.id, modelo(), aBinario(descriptor())]);
+    galeria.invalidar(a.id);
+    const despues = await galeria.obtener();
+    assert.equal(despues.cargadoEn, antes.cargadoEn, 'no fue una recarga completa');
+    assert.equal(despues.clientas.get(a.id).n, 2);
+    assert.equal(despues.clientas.get(b.id), antes.clientas.get(b.id));
+    // Revoca A: sale de la galería
+    await consentimiento.revocar(a.id, 'prueba', { interno: true });
+    assert.ok(!(await galeria.obtener()).clientas.has(a.id));
+    assert.notEqual((await galeria.identificar(va))?.cliente_id, a.id);
+  });
+
+  it('galería: la mejor y la segunda en una pasada dan lo mismo que buscar dos veces', async () => {
+    const galeria = require('../src/services/facial/galeria');
+    for (let i = 0; i < 5; i++) {
+      const v = descriptor();
+      const { mejor, segunda } = await galeria.identificarConSegunda(v);
+      const m = await galeria.identificar(v);
+      assert.equal(mejor?.cliente_id, m?.cliente_id);
+      assert.equal(mejor?.similitud, m?.similitud);
+      if (m) {
+        const s = await galeria.identificar(v, m.cliente_id);
+        assert.equal(segunda?.cliente_id, s?.cliente_id);
+        assert.equal(segunda?.similitud, s?.similitud);
+      }
+    }
   });
 });

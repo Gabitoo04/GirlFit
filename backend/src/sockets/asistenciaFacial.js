@@ -34,9 +34,8 @@ setInterval(() => {
 // ninguna; así dos personas parecidas no se confunden. Con los rostros registrados, personas distintas no pasan de 0.38.
 const MARGEN = 0.08;
 async function identificarRostro(descriptor) {
-  const mejor = await galeria.identificar(descriptor);
+  const { mejor, segunda } = await galeria.identificarConSegunda(descriptor);
   if (!mejor || mejor.similitud < CONFIG.umbral) return mejor;
-  const segunda = await galeria.identificar(descriptor, mejor.cliente_id);
   const margen = segunda ? mejor.similitud - segunda.similitud : 1;
   if (margen < MARGEN) return { ...mejor, similitud: 0 }; // dudoso: se vuelve a intentar
   return { ...mejor, margen };
@@ -214,7 +213,7 @@ function iniciarSocketAsistencia(io, sessionMiddleware) {
     try {
       await obtenerMotor();
       const g = await galeria.obtener();
-      socket.emit('listo', { registradas: new Set(g.filas).size });
+      socket.emit('listo', { registradas: g.clientas.size });
     } catch (e) {
       console.error('[asistenciaFacial] Motor no disponible:', e.message);
       socket.emit('error-motor', { mensaje: 'El motor facial no está disponible: en el servidor ejecuta npm run descargar-modelos' });

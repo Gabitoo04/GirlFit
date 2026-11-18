@@ -194,7 +194,7 @@ class InscripcionService {
           { replacements: [nuevoCliente.id, data.huella.credential_id, data.huella.public_key, data.huella.counter, data.huella.transports], transaction: t });
       }
       await t.commit();
-      galeria.invalidar(); // La nueva clienta ya puede ser reconocida en la asistencia en vivo
+      galeria.invalidar(nuevoCliente.id); // La nueva clienta ya puede ser reconocida en la asistencia en vivo
       // Dictó el código que llegó a SU correo: queda verificado
       if (aceptacion.correo && aceptacion.correo === nuevoCliente.correo) await require('./verificacionCorreoService').marcarCliente(nuevoCliente.id, nuevoCliente.correo);
 

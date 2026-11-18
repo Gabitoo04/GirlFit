@@ -91,7 +91,7 @@ class ClienteService {
         // Vuelve: su biometría anterior no se hereda (rostro y huella se registran de nuevo con autorización)
         await require('./biometriaService').borrarHuellas(existe.id);
         await pool.execute('DELETE FROM patrones_faciales WHERE cliente_id = ?', [existe.id]);
-        require('./facial/galeria').invalidar();
+        require('./facial/galeria').invalidar(existe.id);
         await require('./miCuentaService').cerrarSesiones(existe.id); // vuelve a ingresar con su DNI y contraseña
         return await clienteRepository.update(existe.id, { ...datos, consentimiento_biometrico: false, estado: 'Activo' });
       }
@@ -121,7 +121,7 @@ class ClienteService {
     }
     if ((previo.correo || null) !== (payload.correo || null)) payload.correo_verificado = false; // correo nuevo: sin verificar
     const actualizado = await clienteRepository.update(id, payload);
-    galeria.invalidar(); // el nombre que muestra el escáner puede haber cambiado
+    galeria.invalidar(id); // el nombre que muestra el escáner puede haber cambiado
     return { cliente: actualizado, cambios: diferencias(antes, actualizado.toJSON(), CAMPOS_AUDITADOS) };
   }
 
@@ -134,7 +134,7 @@ class ClienteService {
     // Sus reservas de clases que aún no empiezan se cancelan: el cupo pasa a la siguiente de la lista de espera
     const reservasCanceladas = await require('./clasesService').cancelarReservasFuturas(eliminado.id);
     await require('./miCuentaService').cerrarSesiones(eliminado.id); // su celular sale de Mi cuenta al instante
-    galeria.invalidar();
+    galeria.invalidar(eliminado.id);
     return { cliente: eliminado, membresiasCanceladas, biometria, reservasCanceladas };
   }
 

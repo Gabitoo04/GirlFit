@@ -11,11 +11,15 @@ function aBinario(numeros) {
   return b;
 }
 
+const LITTLE_ENDIAN = require('os').endianness() === 'LE';
+
 // Devuelve un Float32Array, o null si el dato no sirve (vacío o de largo raro)
 function deBinario(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length === 0 || buffer.length % 4 !== 0) return null;
   const v = new Float32Array(buffer.length / 4);
-  for (let i = 0; i < v.length; i++) v[i] = buffer.readFloatLE(i * 4);
+  // En equipos little-endian (todas las PC comunes) se copian los bytes de una vez; si no, número por número
+  if (LITTLE_ENDIAN) new Uint8Array(v.buffer).set(buffer);
+  else for (let i = 0; i < v.length; i++) v[i] = buffer.readFloatLE(i * 4);
   return v;
 }
 

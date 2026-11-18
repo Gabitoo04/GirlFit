@@ -15,13 +15,13 @@ async function agregarPatrones(clienteId, patrones) {
   for (const desc of patrones) {
     await pool.execute('INSERT INTO patrones_faciales (cliente_id, modelo, descriptor) VALUES (?, ?, ?)', [id, modelo, aBinario(desc)]);
   }
-  galeria.invalidar(); // ya puede ser reconocida en la asistencia en vivo
+  galeria.invalidar(id); // ya puede ser reconocida en la asistencia en vivo
   return { cliente, cantidad: patrones.length };
 }
 
 async function borrarPatrones(clienteId) {
   const [r] = await pool.execute('DELETE FROM patrones_faciales WHERE cliente_id = ?', [clienteId]);
-  galeria.invalidar();
+  galeria.invalidar(clienteId);
   return r.affectedRows;
 }
 

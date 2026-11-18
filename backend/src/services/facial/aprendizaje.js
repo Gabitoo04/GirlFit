@@ -46,7 +46,7 @@ async function aprender(clienteId, descriptor, { similitud, margen }) {
       "SELECT id FROM patrones_faciales WHERE cliente_id = ? AND origen = 'aprendido' ORDER BY fecha_registro DESC, id DESC LIMIT 1000 OFFSET ?",
       [clienteId, MAX_APRENDIDOS]);
     if (viejos.length) await pool.query('DELETE FROM patrones_faciales WHERE id IN (?)', [viejos.map(v => v.id)]);
-    galeria.invalidar();
+    galeria.invalidar(clienteId);
     return true;
   } catch (e) {
     console.error('[aprendizaje facial]', e.message);

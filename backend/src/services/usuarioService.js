@@ -101,8 +101,6 @@ class UsuarioService {
 
     const actualizado = await usuarioRepository.update(id, payload);
     if (!actualizado) throw new AppError('Usuario no encontrado.', 404);
-    // Perfil, DNI o estado pueden cambiar a quién reconoce la cámara (las entrenadoras no usan la cámara)
-    require('./facial/galeria').invalidar();
     return actualizado;
   }
 
@@ -121,7 +119,6 @@ class UsuarioService {
     // Biometría: al eliminarla se borra su huella (excepción al borrado lógico)
     await pool.query('DELETE FROM credenciales_huella_personal WHERE usuario_id = ?', [id]);
     await pool.query('UPDATE usuarios SET huella_autorizada_en = NULL WHERE id = ?', [id]);
-    require('./facial/galeria').invalidar();
     return eliminado;
   }
 }

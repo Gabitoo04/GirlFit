@@ -95,7 +95,7 @@ async function otorgar(clienteId, datos, { usuarioId, ip } = {}) {
   const c = await obtenerCliente(clienteId);
   const v = validarDatos(datos, c.documento);
   await registrarOtorgado(c.id, v, { usuarioId, ip, ejecutar: (sql, p) => pool.query(sql, p) });
-  require('./facial/galeria').invalidar(); // sus patrones existentes vuelven a reconocerse
+  require('./facial/galeria').invalidar(c.id); // sus patrones existentes vuelven a reconocerse
   return { cliente: c, ...v };
 }
 
@@ -124,7 +124,7 @@ async function revocar(clienteId, motivo, { usuarioId = null, ip = null, interno
         [clienteId, VERSION, motivo.slice(0, 255) || null, usuarioId, ip]);
     }
     await conn.commit();
-    require('./facial/galeria').invalidar();
+    require('./facial/galeria').invalidar(clienteId);
     return { cliente: c, patrones: Number(patrones), huellas: Number(huellas) };
   } catch (e) {
     await conn.rollback();
