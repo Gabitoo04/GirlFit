@@ -26,3 +26,7 @@ documentacion/Prototipo/
 
 # Fotos de progreso de las socias (privadas, nunca a git)
 backend/datos-privados/
+
+# Configuración que guarda el panel (redes, datos de la empresa, delivery, carrusel): es de cada instalación.
+# Si no existe, el sistema usa los valores por defecto; config_web.ejemplo.json muestra el formato.
+backend/src/config/config_web.json
