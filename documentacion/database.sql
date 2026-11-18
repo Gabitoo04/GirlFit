@@ -732,7 +732,7 @@ CREATE TABLE `productos` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `nombre` varchar(150) NOT NULL,
   `presentacion` varchar(150) DEFAULT NULL,
-  `categoria` enum('Suplementos','Ropa Deportiva','Accesorios','Bebidas','Snacks','Otro') DEFAULT 'Suplementos',
+  `categoria` varchar(40) NOT NULL DEFAULT 'Suplementos',
   `precio` decimal(10,2) DEFAULT 0.00,
   `precio_oferta` decimal(10,2) DEFAULT NULL,
   `oferta_hasta` date DEFAULT NULL,

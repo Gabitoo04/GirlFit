@@ -91,4 +91,18 @@ describe('Fotos de la tienda', () => {
     const ajena = (await deLista(otro.datos.id)).imagenes[0];
     assert.equal((await admin.put(`/api/productos/${p.datos.id}`, { imagenes: [ajena] })).status, 400);
   });
+
+  it('categoría propia: se guarda con su nombre, no se duplica por mayúsculas o tildes y la tienda la muestra', async () => {
+    const nombre = `Toallas ${Date.now()}`;
+    const a = await crear({ categoria: `  ${nombre}  ` });
+    assert.equal(a.status, 201, JSON.stringify(a.datos));
+    assert.equal(a.datos.categoria, nombre, 'sin espacios de más');
+    const b = await crear({ categoria: nombre.toUpperCase() });
+    assert.equal(b.datos.categoria, nombre, 'escrita distinto, usa la que ya existe');
+    const pub = (await web.get('/api/publico/productos')).datos.find(x => x.id === a.datos.id);
+    assert.equal(pub.categoria, nombre);
+    assert.equal((await crear({ categoria: 'x' })).status, 400, 'muy corta');
+    assert.equal((await crear({ categoria: 'y'.repeat(41) })).status, 400, 'muy larga');
+    assert.equal((await crear({})).datos.categoria, 'Suplementos', 'sin categoría: la de siempre');
+  });
 });

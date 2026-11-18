@@ -6,7 +6,7 @@
 //   - Modo Venta: tarjetas + carrito + venta (POST /api/ventas). El perfil Cliente/Usuario ve siempre la tienda.
 //   - Fotos: se reducen en el navegador (reducirFoto) y se envían como data URL junto con el producto.
 // Eliminar = borrado lógico en el servidor (el producto se oculta).
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Modal from 'react-bootstrap/Modal';
 import Offcanvas from 'react-bootstrap/Offcanvas';
 import Pagina from '../componentes/Pagina.jsx';
@@ -39,9 +39,11 @@ const CATEGORIAS = [
   { valor: 'Ropa Deportiva', texto: 'Ropa Deportiva' },
   { valor: 'Accesorios', texto: 'Accesorios' },
   { valor: 'Bebidas', texto: 'Bebidas / Hidratación' },
-  { valor: 'Snacks', texto: 'Snacks Saludables' },
-  { valor: 'Otro', texto: 'Otro' }
+  { valor: 'Snacks', texto: 'Snacks Saludables' }
 ];
+// "Otra": se escribe el nombre de la categoría (Toallas, Shakers...); la tienda muestra ese nombre, no "Otro"
+const OTRA = '__otra';
+const clave = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 const VACIO = {
   id: null, nombre: '', categoria: 'Suplementos', estado: 'Activo', descripcion: '',
   precio: '', precio_oferta: '', oferta_hasta: '', descuento_socias: '0', stock: '', stock_minimo: '5'
@@ -140,6 +142,11 @@ export default function Productos({ sesion, ir, ruta }) {
     setMasAbierto(!!(p.descripcion || p.precio_oferta || p.oferta_hasta || Number(p.descuento_socias) > 0 || Object.keys(pres && typeof pres === 'object' ? pres : {}).length));
   };
   const poner = (campo) => (valor) => setEditando(e => ({ ...e, [campo]: valor }));
+  // Las de siempre + las propias que ya usa algún producto + "Otra (escribe el nombre)"
+  const opcionesCategoria = useMemo(() => {
+    const propias = [...new Set((productos || []).map(p => p.categoria).filter(c => c && !CATEGORIAS.some(x => clave(x.valor) === clave(c))))].sort();
+    return [...CATEGORIAS, ...propias.map(c => ({ valor: c, texto: c })), { valor: OTRA, texto: 'Otra (escribe el nombre)' }];
+  }, [productos]);
 
   function agregarPresentacion() {
     const nombre = nuevaPres.nombre.trim();
@@ -166,9 +173,10 @@ export default function Productos({ sesion, ir, ruta }) {
   async function guardar(ev) {
     ev.preventDefault();
     const f = editando;
+    if (f.categoria === OTRA && String(f.categoria_otra || '').trim().length < 2) return advertencia('Categoría', 'Escribe el nombre de la categoría (por ejemplo, Toallas).');
     const precios = Object.fromEntries(presentaciones.map(x => [x.nombre, x.precio]));
     const cuerpo = {
-      nombre: f.nombre, categoria: f.categoria, descripcion: f.descripcion,
+      nombre: f.nombre, categoria: f.categoria === OTRA ? String(f.categoria_otra || '').trim() : f.categoria, descripcion: f.descripcion,
       precios_presentacion: precios, presentacion: Object.keys(precios).join(', '),
       precio: f.precio, precio_oferta: f.precio_oferta || null, oferta_hasta: f.oferta_hasta || null,
       descuento_socias: f.descuento_socias === '' ? 0 : f.descuento_socias,
@@ -402,7 +410,10 @@ export default function Productos({ sesion, ir, ruta }) {
               <Campo etiqueta="Nombre del producto *" id="prod_nombre" valor={editando.nombre} alCambiar={poner('nombre')} obligatorio placeholder="Ej.: Proteína Whey 2 kg" clase="mb-3" />
 
               <div className="row">
-                <div className="col-md-6"><Selector etiqueta="Categoría *" id="prod_categoria" valor={editando.categoria} alCambiar={poner('categoria')} opciones={CATEGORIAS} required clase="mb-3" /></div>
+                <div className="col-md-6">
+                  <Selector etiqueta="Categoría *" id="prod_categoria" valor={editando.categoria} alCambiar={poner('categoria')} opciones={opcionesCategoria} required clase="mb-3" />
+                  {editando.categoria === OTRA ? <Campo etiqueta="Nombre de la categoría *" id="prod_categoria_otra" valor={editando.categoria_otra || ''} alCambiar={poner('categoria_otra')} obligatorio maxLength={40} placeholder="Ej.: Toallas" clase="mb-3" /> : null}
+                </div>
                 <div className="col-md-3 col-6"><CampoNumero etiqueta="Precio (S/) *" id="prod_precio" valor={editando.precio} alCambiar={poner('precio')} decimales={2} min={0} obligatorio placeholder="0.00" clase="mb-3" /></div>
                 <div className="col-md-3 col-6"><CampoNumero etiqueta="Stock (unidades) *" id="prod_stock" valor={editando.stock} alCambiar={poner('stock')} min={0} max={99999} obligatorio placeholder="0" clase="mb-3" /></div>
               </div>

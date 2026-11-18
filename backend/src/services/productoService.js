@@ -1,7 +1,7 @@
 const ProductoRepository = require("../repositories/productoRepository");
 const { AppError, soloCampos } = require("../utils/errores");
 const { conPrecioVigente, validarOferta, MAX_DESCUENTO_SOCIAS } = require("../utils/constantes");
-const { monto, entero } = require("../utils/validar");
+const { monto, entero, textoLibre } = require("../utils/validar");
 const { esImagenReal } = require("../utils/imagen");
 const { MAX_FOTOS_PRODUCTO } = require("./fotosPublicasService");
 
@@ -54,6 +54,18 @@ function validarFotos(datos) {
   else if (datos.imagen !== undefined) datos.imagen = null;
 }
 
+// Categoría: una de siempre o una propia (Toallas, Shakers...). Si ya existe escrita distinto ("toallas"), se usa
+// la que ya existe, para no tener dos categorías iguales en la tienda.
+const claveCat = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+async function igualarCategoria(datos) {
+  if (datos.categoria === undefined) return;
+  const c = textoLibre(datos.categoria, { campo: 'La categoría', obligatorio: true, max: 40 }).replace(/\s+/g, ' ');
+  if (c.length < 2) throw new AppError('Escribe el nombre de la categoría (por ejemplo, Toallas).');
+  const [filas] = await require('../config/db').pool.query("SELECT DISTINCT categoria FROM productos WHERE estado <> 'Eliminado'");
+  const existente = filas.map(f => f.categoria).find(x => claveCat(x) === claveCat(c));
+  datos.categoria = existente || c;
+}
+
 class ProductoService {
   // Lista del panel: cada foto como dirección (/api/productos/:id/foto/:n, con caché), no en base64
   async getAll() {
@@ -70,6 +82,7 @@ class ProductoService {
   }
   async create(data) {
     const datos = soloCampos(data, CAMPOS);
+    await igualarCategoria(datos);
     validar(datos, true);
     const producto = await ProductoRepository.create(datos);
     require('./stockService').revisar(); // nace con poco stock: avisa
@@ -78,6 +91,7 @@ class ProductoService {
   async update(id, data) {
     const datos = soloCampos(data, CAMPOS);
     const actual = await ProductoRepository.findById(id);
+    await igualarCategoria(datos);
     // Las fotos que ya tenía llegan como su dirección: se cambian por la foto guardada
     if (actual) {
       const fotos = require('./fotosPublicasService');

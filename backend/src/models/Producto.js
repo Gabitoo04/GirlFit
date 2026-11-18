@@ -5,7 +5,8 @@ const Producto = sequelize.define('Producto', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   nombre: { type: DataTypes.STRING(150), allowNull: false },
   presentacion: { type: DataTypes.STRING(150) },
-  categoria: { type: DataTypes.ENUM('Suplementos', 'Ropa Deportiva', 'Accesorios', 'Bebidas', 'Snacks', 'Otro'), defaultValue: 'Suplementos' },
+  // Texto: las de siempre (Suplementos, Ropa Deportiva...) o una propia escrita en el panel (Toallas, Shakers...)
+  categoria: { type: DataTypes.STRING(40), allowNull: false, defaultValue: 'Suplementos' },
   precio: { type: DataTypes.DECIMAL(10, 2), defaultValue: 0.00 },
   precio_oferta: { type: DataTypes.DECIMAL(10, 2), allowNull: true },
   oferta_hasta: { type: DataTypes.DATEONLY, allowNull: true },
