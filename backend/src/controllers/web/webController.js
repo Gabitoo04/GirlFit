@@ -9,11 +9,13 @@ const { json: responder } = require('../../utils/controlador');
 
 module.exports = {
   planes: responder(() => web.planes()),
-  productos: responder(() => web.productos()),
+  productos: responder((req) => web.productos({ base: require('../../services/fotosPublicasService').baseDe(req) })),
   sedes: responder(() => sitio.listarSedes({ publicas: true })),
   entrenadoras: responder(() => sitio.listarEntrenadoras({ publicas: true })),
   espacios: responder(() => sitio.listarEspacios({ publicas: true })),
   carrusel: responder(() => require('../../services/carruselService').publicas()),
+  fotoProducto: require('../../services/fotosPublicasService').servirProducto,
+  fotoCarrusel: require('../../services/fotosPublicasService').servirCarrusel,
   legal: responder(() => require('../../services/legalService').publico()),
 
   configPasarela: responder(() => pasarela.configPublica()),

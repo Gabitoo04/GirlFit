@@ -1,0 +1,75 @@
+// =============================================
+// GIRL FIT - Fotos de la web pública servidas por dirección propia
+// =============================================
+// Las fotos de los productos y del carrusel se guardan en la base (así entran en el respaldo diario), pero ya no
+// viajan en base64 dentro del JSON de la tienda: cada foto tiene su dirección con la versión en el nombre (?v=,
+// cambia cuando cambia la foto), y el navegador o la app la guardan en caché por un año. Una visita a la tienda
+// descarga solo el JSON; las fotos, una sola vez.
+const { pool } = require('../config/db');
+
+const TIPOS = /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,/; // nunca se sirve otra cosa (p. ej., HTML o SVG)
+const MAX_FOTOS_PRODUCTO = 8;
+
+function decodificar(dataUrl) {
+  const m = TIPOS.exec(String(dataUrl || ''));
+  if (!m) return null;
+  return { tipo: m[1] === 'image/jpg' ? 'image/jpeg' : m[1], datos: Buffer.from(String(dataUrl).slice(m[0].length), 'base64') };
+}
+
+// Lista de fotos de un producto: imagenes (JSON) si tiene; si no, la foto principal sola
+function fotosDe(imagen, imagenes) {
+  let lista = imagenes;
+  if (typeof lista === 'string') { try { lista = JSON.parse(lista); } catch (e) { lista = []; } }
+  if (!Array.isArray(lista)) lista = [];
+  lista = lista.filter(f => typeof f === 'string' && f);
+  if (!lista.length && imagen) lista = [imagen];
+  return lista;
+}
+
+// Columnas para listar productos sin traer las fotos: cuántas tiene y su versión
+const COLUMNAS_PRODUCTO = `IF(JSON_VALID(imagenes) AND JSON_LENGTH(imagenes) > 0, JSON_LENGTH(imagenes), imagen IS NOT NULL AND imagen <> '') AS n_fotos,
+  LEFT(MD5(CONCAT_WS('|', imagen, imagenes)), 12) AS fotos_v`;
+
+function urlsProducto(base, { id, n_fotos, fotos_v }) {
+  const n = Math.min(Number(n_fotos) || 0, MAX_FOTOS_PRODUCTO);
+  return Array.from({ length: n }, (_, i) => `${base}/api/publico/productos/${id}/foto/${i}?v=${fotos_v}`);
+}
+
+async function fotoProducto(id, n) {
+  const [[p]] = await pool.query("SELECT imagen, imagenes FROM productos WHERE id = ? AND estado = 'Activo'", [id]);
+  return p ? decodificar(fotosDe(p.imagen, p.imagenes)[n]) : null;
+}
+
+async function fotoCarrusel(id) {
+  const [[d]] = await pool.query("SELECT foto FROM carrusel_inicio WHERE id = ? AND estado = 'Activo'", [id]);
+  return d ? decodificar(d.foto) : null;
+}
+
+// Manejador Express: /api/publico/productos/:id/foto/:n y /api/publico/carrusel/:id/foto
+function servir(buscar) {
+  return async (req, res, next) => {
+    try {
+      const id = Number(req.params.id), n = Number(req.params.n || 0);
+      if (!Number.isInteger(id) || id < 1 || !Number.isInteger(n) || n < 0 || n >= MAX_FOTOS_PRODUCTO) return res.status(404).end();
+      const foto = await buscar(id, n);
+      if (!foto) return res.status(404).end();
+      res.set({ 'Content-Type': foto.tipo, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+      res.send(foto.datos);
+    } catch (e) { next(e); }
+  };
+}
+
+// Dirección base para la app del celular, que no está en el mismo sitio que el servidor (la web usa la misma).
+// WEB_URL_PUBLICA manda si está en el .env. Si no, la del pedido; por un nombre de dominio (el túnel, p. ej.
+// *.ts.net) siempre es https, aunque el túnel no avise el protocolo: el celular no abre fotos por http.
+function baseDe(req) {
+  if (process.env.WEB_URL_PUBLICA) return process.env.WEB_URL_PUBLICA.replace(/\/+$/, '');
+  const host = String(req.get('host') || '');
+  const local = /^(localhost|127\.|\[?::1\]?|\d+\.\d+\.\d+\.\d+)(:\d+)?$/.test(host);
+  return `${local ? req.protocol : 'https'}://${host}`;
+}
+
+module.exports = {
+  COLUMNAS_PRODUCTO, urlsProducto, fotosDe, decodificar, baseDe, MAX_FOTOS_PRODUCTO,
+  servirProducto: servir(fotoProducto), servirCarrusel: servir(fotoCarrusel)
+};

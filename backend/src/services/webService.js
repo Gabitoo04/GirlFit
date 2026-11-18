@@ -38,19 +38,20 @@ async function planes() {
   return filas.map(f => ({ ...publicarPrecio(f), ...(maximo > 0 && (porNombre.get(String(f.nombre).toLowerCase()) || 0) === maximo ? { mas_elegida: true } : {}) }));
 }
 
-async function productos() {
+// base: dirección del servidor para las fotos ('' = misma página; la app del celular necesita la completa)
+async function productos({ base = '' } = {}) {
+  const fotos = require('./fotosPublicasService');
   const [filas] = await pool.query(
-    `SELECT id, nombre, categoria, presentacion, precio, precio_oferta, oferta_hasta, descuento_socias, imagen, imagenes, descripcion, stock
+    `SELECT id, nombre, categoria, presentacion, precio, precio_oferta, oferta_hasta, descuento_socias, descripcion, stock, ${fotos.COLUMNAS_PRODUCTO}
      FROM productos WHERE estado = 'Activo' AND stock > 0 ORDER BY categoria, nombre`);
   return filas.map(p => {
-    let imagenes = p.imagenes;
-    if (typeof imagenes === 'string') { try { imagenes = JSON.parse(imagenes); } catch (e) { imagenes = []; } }
+    const imagenes = fotos.urlsProducto(base, p); // direcciones con caché larga, no las fotos en base64
     const { precio, precio_normal, oferta_hasta } = publicarPrecio(p);
     return {
       id: p.id, nombre: p.nombre, categoria: p.categoria, presentacion: p.presentacion, descripcion: p.descripcion,
       precio, ...(precio_normal ? { precio_normal, oferta_hasta } : {}),
       descuento_socias: Number(p.descuento_socias) || 0, // % para socias con membresía vigente (se aplica al pagar)
-      imagen: p.imagen, imagenes: Array.isArray(imagenes) ? imagenes : [],
+      imagen: imagenes[0] || null, imagenes,
       stock: Math.min(Number(p.stock), 20) // no se publica el inventario exacto
     };
   });

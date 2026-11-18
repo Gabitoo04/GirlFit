@@ -15,6 +15,7 @@ const limitePagos = limitarSolicitudes({ max: Number(process.env.WEB_LIMITE_PAGO
 // Catálogo
 router.get('/planes', web.planes);
 router.get('/productos', web.productos);
+router.get('/productos/:id/foto/:n', web.fotoProducto); // con caché de un año (la versión va en ?v=)
 router.get('/sedes', web.sedes);
 router.get('/entrenadoras', web.entrenadoras);
 router.get('/espacios', web.espacios);
@@ -39,6 +40,7 @@ router.get('/ejercicios/catalogo', (req, res) => {
   res.json(require('../../services/rutinasPropiasService').catalogoEjercicios());
 });
 router.get('/carrusel', web.carrusel);
+router.get('/carrusel/:id/foto', web.fotoCarrusel);
 
 // Términos, privacidad y Libro de Reclamaciones virtual (pocas hojas por IP: evita llenar el libro con spam)
 const limiteReclamos = limitarSolicitudes({ max: Number(process.env.WEB_LIMITE_RECLAMOS) || 5, ventanaMs: 60 * 60 * 1000, mensaje: 'Ya registraste varias hojas desde tu conexión. Si necesitas otra, escríbenos o acércate a la sede.' });

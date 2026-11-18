@@ -88,6 +88,15 @@ const carrusel = {
        FROM carrusel_inicio WHERE ${soloActivas ? "estado = 'Activo'" : "estado <> 'Eliminado'"} ORDER BY orden, id`);
     return filas;
   },
+  // Para la web: sin la foto (va por su propia dirección), solo si tiene y su versión
+  async listarPublicas() {
+    const [filas] = await pool.query(
+      `SELECT id, titulo, texto, foto LIKE '/img/%' AS foto_ruta, IF(foto LIKE '/img/%', foto, NULL) AS ruta,
+              foto IS NOT NULL AND foto <> '' AS hay_foto, LEFT(MD5(foto), 12) AS foto_v, encuadre, ajuste, boton_texto, boton_destino,
+              DATE_FORMAT(desde, '%Y-%m-%d') AS desde, DATE_FORMAT(hasta, '%Y-%m-%d') AS hasta
+       FROM carrusel_inicio WHERE estado = 'Activo' ORDER BY orden, id`);
+    return filas;
+  },
   async tieneFoto(id) {
     const [[d]] = await pool.query('SELECT foto IS NOT NULL AS hay FROM carrusel_inicio WHERE id = ?', [id]);
     return !!(d && d.hay);

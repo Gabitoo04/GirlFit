@@ -2,6 +2,8 @@ const ProductoRepository = require("../repositories/productoRepository");
 const { AppError, soloCampos } = require("../utils/errores");
 const { conPrecioVigente, validarOferta, MAX_DESCUENTO_SOCIAS } = require("../utils/constantes");
 const { monto, entero } = require("../utils/validar");
+const { esImagenReal } = require("../utils/imagen");
+const { MAX_FOTOS_PRODUCTO } = require("./fotosPublicasService");
 
 const CAMPOS = ['nombre', 'presentacion', 'categoria', 'precio', 'precio_oferta', 'oferta_hasta', 'descuento_socias', 'stock', 'stock_minimo', 'estado', 'imagen', 'imagenes', 'descripcion', 'precios_presentacion'];
 
@@ -29,6 +31,27 @@ function validar(datos, esNuevo, precioActual) {
   if (datos.stock_minimo !== undefined && datos.stock_minimo !== '') datos.stock_minimo = entero(datos.stock_minimo, { campo: 'El stock mínimo', min: 0, max: 9999 });
   else delete datos.stock_minimo;
   if (datos.estado !== undefined && !['Activo', 'Inactivo'].includes(datos.estado)) throw new AppError('Estado inválido (para eliminar usa el botón Eliminar).');
+  validarFotos(datos);
+}
+
+// Fotos: solo imágenes de verdad (PNG, JPG o WEBP en base64), hasta 8 y de 1.5 MB cada una. La web las sirve tal
+// cual por su dirección (fotosPublicasService): nunca debe guardarse otra cosa.
+const MAX_FOTO = 1.5 * 1024 * 1024;
+function validarFoto(foto) {
+  if (!/^data:image\/(png|jpe?g|webp);base64,/.test(foto) || !esImagenReal(foto)) throw new AppError('Cada foto del producto debe ser una imagen PNG, JPG o WEBP.');
+  if (foto.length > MAX_FOTO) throw new AppError('Una foto del producto es muy pesada (máximo 1.5 MB).');
+}
+function validarFotos(datos) {
+  if (datos.imagenes !== undefined && datos.imagenes !== null) {
+    let lista = datos.imagenes;
+    if (typeof lista === 'string') { try { lista = JSON.parse(lista); } catch (e) { throw new AppError('Fotos del producto inválidas.'); } }
+    if (!Array.isArray(lista) || lista.some(f => typeof f !== 'string')) throw new AppError('Fotos del producto inválidas.');
+    if (lista.length > MAX_FOTOS_PRODUCTO) throw new AppError(`Puedes subir hasta ${MAX_FOTOS_PRODUCTO} fotos por producto.`);
+    lista.forEach(validarFoto);
+    datos.imagenes = lista;
+  }
+  if (datos.imagen) validarFoto(String(datos.imagen));
+  else if (datos.imagen !== undefined) datos.imagen = null;
 }
 
 class ProductoService {

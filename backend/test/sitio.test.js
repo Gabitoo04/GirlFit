@@ -132,7 +132,12 @@ describe('Entrenadoras', () => {
     const banner = await admin.post('/api/carrusel', { titulo: '', foto: img, ajuste: 'Completa' });
     assert.equal(banner.status, 201, JSON.stringify(banner.datos));
     assert.equal((await admin.put(`/api/carrusel/${banner.datos.id}`, { titulo: '', ajuste: 'Completa' })).status, 200, 'editar sin reenviar la imagen');
-    const pubBanner = (await web.get('/api/publico/carrusel')).datos.find(d => d.foto === img);
+    // La foto llega por su propia dirección (con caché larga), no en base64 dentro del JSON
+    const pubBanner = (await web.get('/api/publico/carrusel')).datos.find(d => d.foto && d.foto.startsWith(`/api/publico/carrusel/${banner.datos.id}/foto?v=`));
+    assert.ok(pubBanner, 'el banner llega con la dirección de su foto');
+    const archivo = await fetch(ctx.base + pubBanner.foto);
+    assert.equal(archivo.headers.get('content-type'), 'image/jpeg');
+    assert.deepEqual(Buffer.from(await archivo.arrayBuffer()), Buffer.concat([JPG, Buffer.from('banner')]));
     assert.equal(pubBanner.ajuste, 'Completa');
     assert.equal(pubBanner.titulo, null);
     await admin.del(`/api/carrusel/${banner.datos.id}`);

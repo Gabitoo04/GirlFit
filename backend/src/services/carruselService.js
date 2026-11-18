@@ -93,9 +93,11 @@ const fechaCorta = (f) => (f ? String(f).slice(8, 10) + '/' + String(f).slice(5,
 // Diapositivas vigentes hoy (las del dueño primero, por orden) + una por cada oferta vigente
 async function publicas() {
   const hoy = fechaLocal();
-  const manuales = (await repo.carrusel.listar(true))
+  // La foto va por su propia dirección con caché larga (fotosPublicasService), no en base64 dentro del JSON
+  const fotoDe = (d) => (!d.hay_foto ? null : d.foto_ruta ? d.ruta : `/api/publico/carrusel/${d.id}/foto?v=${d.foto_v}`);
+  const manuales = (await repo.carrusel.listarPublicas())
     .filter(d => (!d.desde || d.desde <= hoy) && (!d.hasta || d.hasta >= hoy))
-    .map(({ titulo, texto, foto, encuadre, ajuste, boton_texto, boton_destino }) => ({ tipo: 'manual', titulo, texto, foto, encuadre, ajuste, boton_texto, boton_destino }));
+    .map(d => ({ tipo: 'manual', titulo: d.titulo, texto: d.texto, foto: fotoDe(d), encuadre: d.encuadre, ajuste: d.ajuste, boton_texto: d.boton_texto, boton_destino: d.boton_destino }));
   if (!ofertasAutomaticas()) return manuales;
 
   const web = require('./webService'); // aquí: webService usa otros servicios que cargan este módulo
