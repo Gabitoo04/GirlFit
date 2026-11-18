@@ -59,6 +59,62 @@ function DetenerServidor([int]$soloId = 0) {
   foreach ($p in $lista) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue; Registrar "Servidor detenido (proceso $($p.ProcessId))." }
   Remove-Item $PidFile -ErrorAction SilentlyContinue
 }
+# Enciende MySQL (XAMPP) y espera hasta 30 s a que acepte conexiones. Devuelve $true si quedó encendido.
+function EncenderMySql {
+  Start-Process "$MySqlBin\mysqld.exe" -ArgumentList "--defaults-file=`"$MySqlBin\my.ini`"", '--standalone' -WindowStyle Hidden
+  for ($i = 0; $i -lt 150 -and -not (MySqlEncendido); $i++) { Start-Sleep -Milliseconds 200 }
+  return (MySqlEncendido)
+}
+
+# Arranca el servidor en segundo plano, guarda su número de proceso y espera hasta 30 s a que abra su puerto.
+# Devuelve el proceso ($null sin Node.js). Cada arranque reescribe servidor-errores.log: con $guardarAnterior, lo que
+# dejó la caída anterior se agrega antes a servidor-caidas.log (pasado 2 MB, el más viejo queda en servidor-caidas-anterior.log).
+function ArrancarServidor([switch]$guardarAnterior) {
+  $node = (Get-Command node -ErrorAction SilentlyContinue).Source
+  if (-not $node) { Registrar 'ERROR: no se encontró Node.js'; return $null }
+  $errores = Join-Path $Logs 'servidor-errores.log'
+  if ($guardarAnterior -and (Test-Path $errores)) {
+    $caidas = Join-Path $Logs 'servidor-caidas.log'
+    if ((Test-Path $caidas) -and (Get-Item $caidas).Length -gt 2MB) { Move-Item $caidas (Join-Path $Logs 'servidor-caidas-anterior.log') -Force }
+    Add-Content -Path $caidas -Value ("===== Caída del {0} =====" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')) -Encoding UTF8
+    Get-Content $errores -Tail 200 -Encoding UTF8 | Add-Content -Path $caidas -Encoding UTF8
+  }
+  $p = Start-Process $node -ArgumentList 'src/server.js' -WorkingDirectory $Backend -WindowStyle Hidden -PassThru `
+        -RedirectStandardOutput (Join-Path $Logs 'servidor.log') -RedirectStandardError $errores
+  Set-Content -Path $PidFile -Value $p.Id
+  for ($i = 0; $i -lt 150 -and -not (ServidorEncendido) -and -not $p.HasExited; $i++) { Start-Sleep -Milliseconds 200 }
+  if (ServidorEncendido) { Registrar "Servidor listo en $Url (proceso $($p.Id))." }
+  else { Registrar 'ERROR: el servidor no respondió en 30 s. Revisar logs\servidor-errores.log' }
+  return $p
+}
+
+# Vigila el servidor mientras la ventana esté abierta (revisa cada 5 s). Si se cae solo (error inesperado), lo vuelve
+# a arrancar; si MySQL también se apagó, lo enciende primero. No reinicia si lo detuvieron a propósito (cerrar.vbs borra
+# servidor.pid) ni después de 5 caídas en 10 minutos (sería un error que se repite: hay que revisarlo).
+# Devuelve el número del proceso del servidor que quedó al cerrar la ventana (0 si ya no se vigilaba).
+function VigilarServidor($ventana, [int]$idServidor) {
+  $caidas = @()
+  while (-not $ventana.WaitForExit(5000)) {
+    if (-not $idServidor) { continue }
+    if (Get-Process -Id $idServidor -ErrorAction SilentlyContinue) { continue }
+    if (-not (Test-Path $PidFile)) { Registrar 'El servidor se detuvo a propósito: no se reinicia.'; $idServidor = 0; continue }
+    $ahora = Get-Date
+    $caidas = @($caidas | Where-Object { $_ -gt $ahora.AddMinutes(-10) }) + $ahora
+    if ($caidas.Count -ge 5) {
+      Registrar 'ERROR: el servidor se cayó 5 veces en 10 minutos; ya no se reinicia solo. Revisar logs\servidor-caidas.log y volver a abrir GIRL FIT.'
+      Remove-Item $PidFile -ErrorAction SilentlyContinue; $idServidor = 0; continue
+    }
+    Registrar "AVISO: el servidor se detuvo solo (proceso $idServidor). Reiniciando (caída $($caidas.Count); a la 5.ª en 10 minutos deja de reiniciarse)..."
+    if (-not (MySqlEncendido)) {
+      Registrar 'MySQL también estaba apagado: encendiéndolo...'
+      if (-not (EncenderMySql)) { Registrar 'ERROR: MySQL no encendió en 30 s. Se reintenta en 5 s.'; continue }
+    }
+    $p = ArrancarServidor -guardarAnterior
+    $idServidor = if ($p) { $p.Id } else { 0 }
+  }
+  return $idServidor
+}
+
 function ApagarMySql {
   if (-not (MySqlEncendido)) { return $true }
   & "$MySqlBin\mysqladmin.exe" -u root shutdown 2>$null | Out-Null

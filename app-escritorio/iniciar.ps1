@@ -26,9 +26,7 @@ try {
 
     if (-not (MySqlEncendido)) {
       Registrar 'Encendiendo MySQL...'
-      Start-Process "$MySqlBin\mysqld.exe" -ArgumentList "--defaults-file=`"$MySqlBin\my.ini`"", '--standalone' -WindowStyle Hidden
-      for ($i = 0; $i -lt 150 -and -not (MySqlEncendido); $i++) { Start-Sleep -Milliseconds 200 }
-      if (-not (MySqlEncendido)) { Registrar 'ERROR: MySQL no encendió en 30 s. Revisar C:\xampp\mysql\data\mysql_error.log'; exit 1 }
+      if (-not (EncenderMySql)) { Registrar 'ERROR: MySQL no encendió en 30 s. Revisar C:\xampp\mysql\data\mysql_error.log'; exit 1 }
       $encendiMySql = $true
       Registrar 'MySQL encendido.'
     }
@@ -48,23 +46,18 @@ try {
         } else { Registrar 'AVISO: no se encontró npm para compilar el panel.' }
       }
       Registrar 'Arrancando el servidor...'
-      $node = (Get-Command node -ErrorAction SilentlyContinue).Source
-      if (-not $node) { Registrar 'ERROR: no se encontró Node.js'; exit 1 }
-      $p = Start-Process $node -ArgumentList 'src/server.js' -WorkingDirectory $Backend -WindowStyle Hidden -PassThru `
-            -RedirectStandardOutput (Join-Path $Logs 'servidor.log') -RedirectStandardError (Join-Path $Logs 'servidor-errores.log')
-      Set-Content -Path $PidFile -Value $p.Id
+      $p = ArrancarServidor
+      if (-not $p) { exit 1 }
       $encendiServidor = $true; $idServidor = $p.Id
-      for ($i = 0; $i -lt 150 -and -not (ServidorEncendido); $i++) { Start-Sleep -Milliseconds 200 }
-      if (ServidorEncendido) { Registrar "Servidor listo en $Url (proceso $($p.Id))." }
-      else { Registrar 'ERROR: el servidor no respondió en 30 s. Revisar logs\servidor-errores.log' }
     }
   }
 
-  # Esperar a que se cierre la ventana (sin Edge no se puede saber: se deja todo encendido)
+  # Esperar a que se cierre la ventana (sin Edge no se puede saber: se deja todo encendido). Mientras tanto, si el
+  # servidor que arrancó este ícono se cae, se vuelve a arrancar solo (VigilarServidor, en comun.ps1).
   if (-not $ventana) { Registrar 'Sin Edge: se abrió el navegador predeterminado; cerrar con cerrar.vbs.'; exit 0 }
-  $ventana.WaitForExit()
+  if ($encendiServidor) { $idServidor = VigilarServidor $ventana $idServidor } else { $ventana.WaitForExit() }
   Registrar 'Ventana cerrada.'
-  if ($encendiServidor) { DetenerServidor $idServidor }   # solo el que arrancó este ícono
+  if ($encendiServidor -and $idServidor) { DetenerServidor $idServidor }   # solo el que arrancó este ícono (0: ya no corre)
   if ($encendiMySql) { ApagarMySql | Out-Null }
   if (-not $encendiServidor -and -not $encendiMySql) { Registrar 'Se deja encendido lo que ya estaba encendido antes de abrir la app.' }
 } finally {
