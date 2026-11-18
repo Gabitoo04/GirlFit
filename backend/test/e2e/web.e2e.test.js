@@ -230,6 +230,9 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
     await entrarWeb(page, s);
     const boton = `[data-reservar="${cl.id}"][data-fecha="${manana}"]`;
+    // Las clases se filtran por semana: si hoy es domingo, mañana ya es "Próxima semana"
+    await page.waitForSelector('[data-periodo-clases="semana"]', { timeout: 8000 });
+    if (new Date().getDay() === 0) await page.click('[data-periodo-clases="proxima"]');
     await page.waitForSelector(boton, { timeout: 8000 });
     await page.click(boton);
     await page.waitForFunction(() => /Reservaste/.test((document.getElementById('mcAvisoClases') || {}).textContent || ''), { timeout: 8000 });

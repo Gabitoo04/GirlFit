@@ -146,6 +146,7 @@
           </details>`).join('')}</div>` : `<p class="mc-texto">${esc(r.texto || '')}</p>`}`;
 
     $('mcAsistMes').textContent = d.asistencias_mes;
+    paginaAsist = 1;
     cargarAsistencias();
 
     pagina = 1;
@@ -164,31 +165,37 @@
   // ---------- Historial de pagos con váucher en PDF (10 por página) ----------
   let pagina = 1;
   const ESTADO_PAGO = { Cancelado: '<span class="mc-etiqueta mal">Anulado</span>', Pendiente: '<span class="mc-etiqueta aviso">En revisión</span>' };
-  // ---------- Asistencias: filtro por periodo, se ven 5 y "Ver más" trae 10 más ----------
+  // ---------- Asistencias: filtro por periodo y de 7 en 7 con Anteriores / Siguientes (como los pagos) ----------
   const PERIODOS = [['semana', 'Esta semana'], ['mes', 'Este mes'], ['mes_pasado', 'Mes pasado'], ['todo', 'Todas']];
   const VACIO = { semana: 'Esta semana todavía no hay asistencias.', mes: 'Este mes todavía no hay asistencias.', mes_pasado: 'El mes pasado no hubo asistencias.', todo: 'Todavía no hay asistencias registradas.' };
   let periodoAsist = 'mes';
-  let asistencias = [];
+  let paginaAsist = 1;
+  const POR_PAGINA_ASIST = 7;
   const filaAsistencia = (a) => `<li><span>${fecha(a.fecha)} · ${esc(a.fecha.slice(11))}${a.salida ? ` – ${esc(a.salida)}` : ''}</span>${a.estado === 'Ingreso Exitoso' ? '<i class="bi bi-check-circle-fill ok"></i>' : '<span class="mc-etiqueta mal">Denegado</span>'}</li>`;
-  async function cargarAsistencias(mas = false) {
+  async function cargarAsistencias() {
     const caja = $('mcAsistencias');
     try {
-      const h = await api(`/api/publico/mi-cuenta/asistencias?cliente=${encodeURIComponent(actual)}&periodo=${periodoAsist}&desde=${mas ? asistencias.length : 0}&cantidad=${mas ? 10 : 5}`);
-      asistencias = mas ? asistencias.concat(h.asistencias) : h.asistencias;
+      const h = await api(`/api/publico/mi-cuenta/asistencias?cliente=${encodeURIComponent(actual)}&periodo=${periodoAsist}&desde=${(paginaAsist - 1) * POR_PAGINA_ASIST}&cantidad=${POR_PAGINA_ASIST}`);
+      const asistencias = h.asistencias;
+      const paginas = Math.max(1, Math.ceil(h.total / POR_PAGINA_ASIST));
       const nombre = (PERIODOS.find(p => p[0] === h.periodo) || [, ''])[1].toLowerCase();
       caja.innerHTML = `<div class="mc-filtros" role="group" aria-label="Ver asistencias de">${PERIODOS.map(([v, t]) =>
           `<button type="button" class="mc-filtro${v === h.periodo ? ' activo' : ''}" data-periodo="${v}" aria-pressed="${v === h.periodo}">${t}</button>`).join('')}</div>
         ${asistencias.length
           ? `<p class="mc-sub mb-1">${h.ingresos} ingreso${h.ingresos === 1 ? '' : 's'} · ${esc(nombre)}</p><ul class="mc-lista">${asistencias.map(filaAsistencia).join('')}</ul>`
           : `<p class="mc-vacio">${VACIO[h.periodo]}</p>`}
-        ${h.hay_mas ? '<button type="button" class="mc-clase-btn cancelar mt-2" data-ver-mas>Ver más</button>' : ''}`;
+        ${paginas > 1 ? `<div class="mc-paginas">
+          <button type="button" class="mc-clase-btn cancelar" data-pagina-asist="${paginaAsist - 1}" ${paginaAsist <= 1 ? 'disabled' : ''}><i class="bi bi-chevron-left"></i> Anteriores</button>
+          <span class="mc-sub">Página ${paginaAsist} de ${paginas}</span>
+          <button type="button" class="mc-clase-btn cancelar" data-pagina-asist="${paginaAsist + 1}" ${paginaAsist >= paginas ? 'disabled' : ''}>Siguientes <i class="bi bi-chevron-right"></i></button>
+        </div>` : ''}`;
     } catch (err) { caja.innerHTML = `<p class="mc-vacio">${esc(err.message)}</p>`; }
   }
   $('mcAsistencias').addEventListener('click', (e) => {
     const f = e.target.closest('[data-periodo]');
-    if (f) { periodoAsist = f.dataset.periodo; cargarAsistencias(); return; }
-    const m = e.target.closest('[data-ver-mas]');
-    if (m) { m.disabled = true; m.textContent = 'Cargando…'; cargarAsistencias(true); }
+    if (f) { periodoAsist = f.dataset.periodo; paginaAsist = 1; cargarAsistencias(); return; }
+    const b = e.target.closest('[data-pagina-asist]');
+    if (b && !b.disabled) { paginaAsist = Number(b.dataset.paginaAsist); cargarAsistencias(); }
   });
 
   async function cargarPagos() {
@@ -448,10 +455,25 @@
   }
 
   let ultimasClases = [];
+  // Filtro de clases: esta semana (por defecto), la próxima o lo que queda del mes. Las reservas siempre se ven arriba.
+  const PERIODOS_CLASES = [['semana', 'Esta semana'], ['proxima', 'Próxima semana'], ['mes', 'Este mes']];
+  let periodoClases = 'semana';
+  const textoDia = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  function rangoClases(periodo) {
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const lunes = new Date(hoy); lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7));
+    const dias = (base, n) => { const d = new Date(base); d.setDate(d.getDate() + n); return d; };
+    if (periodo === 'proxima') return [textoDia(dias(lunes, 7)), textoDia(dias(lunes, 13))];
+    if (periodo === 'mes') return [textoDia(hoy), textoDia(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0))];
+    return [textoDia(hoy), textoDia(dias(lunes, 6))];
+  }
+  const VACIO_CLASES = { semana: 'No hay más clases esta semana.', proxima: 'Aún no hay clases la próxima semana.', mes: 'No hay más clases este mes.' };
   function pintarClases() {
     const caja = $('mcClases');
+    const filtros = `<div class="mc-filtros" role="group" aria-label="Ver clases de">${PERIODOS_CLASES.map(([v, t]) =>
+      `<button type="button" class="mc-filtro${v === periodoClases ? ' activo' : ''}" data-periodo-clases="${v}" aria-pressed="${v === periodoClases}">${t}</button>`).join('')}</div>`;
+    const [desde, hasta] = rangoClases(periodoClases);
     const lista = ultimasClases;
-    if (!lista.length) { caja.innerHTML = '<p class="mc-vacio">No hay clases programadas en los próximos 30 días.</p>'; return; }
     // Arriba, sus reservas con el tiempo; abajo, todas las clases por día para reservar
     const mias = lista.filter(s => s.mi_reserva && s.mi_reserva.estado === 'Reservada');
     const reservas = mias.length ? `<div class="mc-mis-reservas"><div class="mc-clase-dia"><i class="bi bi-bookmark-heart-fill"></i> Tus reservas</div>
@@ -459,10 +481,10 @@
         <div class="mc-reserva-cab"><strong>${esc(s.nombre)}</strong><span class="mc-sub">${esc(fechaClase(s.fecha))} · ${esc(s.hora)} a ${esc(s.hora_fin)}${s.sede ? ' · ' + esc(s.sede) : ''}</span></div>
         ${tiempoReserva(s)}
       </div>`).join('')}</div>` : '';
-    const libres = lista.filter(s => !s.en_curso);
+    const libres = lista.filter(s => !s.en_curso && s.fecha >= desde && s.fecha <= hasta);
     const porDia = {};
     libres.forEach(s => { (porDia[s.fecha] = porDia[s.fecha] || []).push(s); });
-    caja.innerHTML = reservas + Object.entries(porDia).map(([fecha, sesiones]) => `
+    caja.innerHTML = reservas + filtros + (libres.length ? '' : `<p class="mc-vacio">${VACIO_CLASES[periodoClases]}</p>`) + Object.entries(porDia).map(([fecha, sesiones]) => `
       <div class="mc-clase-dia">${esc(fechaClase(fecha))}</div>
       ${sesiones.map(s => {
         const r = s.mi_reserva;
@@ -491,6 +513,8 @@
     if (termino) cargarClases(); else if (ultimasClases.some(s => s.mi_reserva)) pintarClases();
   }, 30000);
   $('mcClases').addEventListener('click', async (e) => {
+    const p = e.target.closest('[data-periodo-clases]');
+    if (p) { periodoClases = p.dataset.periodoClases; pintarClases(); return; }
     const b = e.target.closest('[data-reservar], [data-cancelar]');
     if (!b) return;
     b.disabled = true;
