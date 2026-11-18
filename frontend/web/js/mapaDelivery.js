@@ -40,8 +40,16 @@
   function nuevoMapa(L, contenedor, centro, zoom) {
     const m = L.map(contenedor).setView(centro || (window.GFMapa && window.GFMapa.centro) || LIMA, zoom || (window.GFMapa && window.GFMapa.centro ? 14 : 12));
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
-    // Dentro de una ventana (SweetAlert) el tamaño se conoce recién al mostrarse
-    setTimeout(function () { m.invalidateSize(); }, 250);
+    // Dentro de una ventana (SweetAlert) el tamaño cambia mientras se abre y al mostrar u ocultar campos: si el mapa no
+    // se entera, quedan cuadros grises y el punto fuera de la vista. Se reajusta cada vez que cambia de tamaño.
+    setTimeout(function () { m.invalidateSize(); m.fire('gf-ajuste'); }, 250);
+    if (window.ResizeObserver) {
+      let espera = null;
+      new ResizeObserver(function () {
+        clearTimeout(espera);
+        espera = setTimeout(function () { m.invalidateSize(); m.fire('gf-ajuste'); }, 60);
+      }).observe(contenedor);
+    }
     return m;
   }
 
@@ -62,6 +70,8 @@
     const listo = leaflet().then(function (L) {
       mapa = nuevoMapa(L, contenedor);
       mapa.on('click', function (e) { quitarCirculo(); poner(L, e.latlng, false); });
+      // Tras reajustar el tamaño, el punto marcado vuelve a quedar a la vista (al centro)
+      mapa.on('gf-ajuste', function () { if (pin) mapa.setView(pin.getLatLng(), mapa.getZoom(), { animate: false }); });
       return L;
     });
     return {
