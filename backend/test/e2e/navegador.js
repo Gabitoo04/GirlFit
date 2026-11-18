@@ -24,6 +24,9 @@ async function preparar() {
   const ruta = rutaNavegador();
   if (!ruta) return null;
   const ctx = await iniciar();
+  // Las compras de estas pruebas gastan el stock del producto de prueba: se repone al empezar (si no, tras varias
+  // corridas seguidas la tienda queda vacía y las pruebas de la web fallan aunque el sistema esté bien)
+  await ctx.pool.query("UPDATE productos SET stock = GREATEST(stock, 200) WHERE nombre = 'Proteína de prueba'");
   const browser = await puppeteer.launch({
     executablePath: ruta, headless: 'new',
     // En GitHub Actions (Linux) Chrome necesita --no-sandbox para arrancar (en Windows, Edge se cierra con él)
