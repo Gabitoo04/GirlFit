@@ -284,6 +284,8 @@ export default function Clientes({ sesion, ir, ruta }) {
   async function gestionarApoderado(c) {
     const v = (x) => escaparHTML(x || '');
     const ap = dividirNombre(c.apoderado_nombre);
+    // Otro familiar (Tía, Abuela...): se guarda con su nombre
+    const otroFamiliar = !!c.apoderado_parentesco && !['Madre', 'Padre', 'Tutor legal'].includes(c.apoderado_parentesco);
     const r = await Swal.fire({
       title: 'Apoderado de ' + escaparHTML(String(c.nombre || '').split(' ')[0]),
       html: `<div class="text-start small">
@@ -293,7 +295,8 @@ export default function Clientes({ sesion, ir, ruta }) {
           </div>
           <div class="row g-2 mb-2">
             <div class="col-6"><label class="form-label fw-bold mb-1" for="ap_doc">DNI / CE</label><input id="ap_doc" class="form-control form-control-sm" maxlength="12" data-solo="documento" value="${v(c.apoderado_documento)}"></div>
-            <div class="col-6"><label class="form-label fw-bold mb-1" for="ap_par">Parentesco</label><select id="ap_par" class="form-select form-select-sm">${['Madre', 'Padre', 'Tutor legal'].map(p => `<option${c.apoderado_parentesco === p ? ' selected' : ''}>${p}</option>`).join('')}</select></div>
+            <div class="col-6"><label class="form-label fw-bold mb-1" for="ap_par">Parentesco</label><select id="ap_par" class="form-select form-select-sm">${['Madre', 'Padre', 'Tutor legal'].map(p => `<option${c.apoderado_parentesco === p ? ' selected' : ''}>${p}</option>`).join('')}<option value="__otro"${otroFamiliar ? ' selected' : ''}>Otro familiar (tío, abuela...)</option></select>
+              <input id="ap_par_otro" class="form-control form-control-sm mt-1${otroFamiliar ? '' : ' d-none'}" maxlength="20" placeholder="¿Qué familiar es? Ej.: Tía" aria-label="¿Qué familiar es?" value="${otroFamiliar ? v(c.apoderado_parentesco) : ''}"></div>
           </div>
           <div class="row g-2 mb-2">
             <div class="col-7"><label class="form-label fw-bold mb-1" for="ap_correo">Correo</label><input id="ap_correo" type="email" class="form-control form-control-sm" maxlength="150" value="${v(c.apoderado_correo)}"></div>
@@ -304,13 +307,17 @@ export default function Clientes({ sesion, ir, ruta }) {
           <p class="text-muted mt-2 mb-0">Con su DNI y este correo, el apoderado entra a <b>Mi cuenta</b> en la página web y ve la membresía, rutina, asistencias y pagos del menor.</p>
         </div>`,
       showCancelButton: true, confirmButtonText: 'Guardar', cancelButtonText: 'Cancelar', focusConfirm: false,
-      didOpen: soloEnVentana,
+      didOpen: (popup) => {
+        soloEnVentana(popup);
+        const par = document.getElementById('ap_par'), otro = document.getElementById('ap_par_otro');
+        par.addEventListener('change', () => { otro.classList.toggle('d-none', par.value !== '__otro'); if (par.value === '__otro') otro.focus(); });
+      },
       preConfirm: async () => {
         const valor = (x) => document.getElementById(x).value.trim();
         const cuerpo = {
           apoderado_nombre: unirNombre(valor('ap_nombres'), valor('ap_apellidos')),
           apoderado_documento: valor('ap_doc'),
-          apoderado_parentesco: document.getElementById('ap_par').value,
+          apoderado_parentesco: document.getElementById('ap_par').value === '__otro' ? valor('ap_par_otro') : document.getElementById('ap_par').value,
           apoderado_correo: valor('ap_correo'),
           apoderado_telefono: valor('ap_tel'),
           aviso_ingreso_apoderado: document.getElementById('ap_aviso').checked

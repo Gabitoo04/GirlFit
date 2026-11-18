@@ -61,7 +61,10 @@ function validarEdadYApoderado(datos = {}, documentoClienta = null) {
     require('../utils/validar').nombrePersona(nombre, { campo: 'El nombre del apoderado' });
     if (!/^[A-Za-z0-9]{8,12}$/.test(documento)) throw new AppError('Indica el DNI o carné de extranjería del padre, madre o tutor.');
     if (documentoClienta && documento === String(documentoClienta).trim()) throw new AppError('El documento del apoderado no puede ser el de la menor.');
-    if (!PARENTESCOS.includes(parentesco)) throw new AppError('Indica el parentesco del apoderado (Madre, Padre o Tutor legal).');
+    // Madre, Padre, Tutor legal u otro familiar escrito (Tía, Abuela, Hermana mayor...)
+    if (!PARENTESCOS.includes(parentesco) && !/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]{3,20}$/.test(parentesco)) {
+      throw new AppError('Indica el parentesco del apoderado: Madre, Padre, Tutor legal u otro familiar (por ejemplo, Tía o Abuela; hasta 20 letras).');
+    }
     // Contacto del apoderado: entra a "Mi cuenta" con él y, si autoriza, recibe un aviso con foto cada vez que el menor ingresa
     const validar = require('../utils/validar');
     const correo = validar.correo(datos.apoderado_correo, { campo: 'El correo del apoderado' });

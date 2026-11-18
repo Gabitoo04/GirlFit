@@ -37,10 +37,14 @@ const PLANES_INICIALES = [
   { valor: 'Anual', precio: '600.00', texto: 'Anual (S/. 600.00)' }
 ];
 
+// Parentesco del apoderado: los de siempre u otro familiar escrito (Tía, Abuela...), que se guarda con ese nombre
+const PARENTESCOS = ['Madre', 'Padre', 'Tutor legal'];
+const OTRO_FAMILIAR = '__otro';
+const esOtroFamiliar = (f) => f.ap_otro || (!!f.apoderado_parentesco && !PARENTESCOS.includes(f.apoderado_parentesco));
 const VACIO = {
   tipo: 'adulto', documento: '', nombres: '', apellidos: '', telefono: '', correo: '', direccion: '', fecha_nacimiento: '',
   reniecNombre: false, reniecFecha: false, marcaReniec: '',
-  ap_nombres: '', ap_apellidos: '', apoderado_documento: '', apoderado_parentesco: '', apoderado_correo: '', apoderado_telefono: '', aviso_ingreso_apoderado: false,
+  ap_nombres: '', ap_apellidos: '', apoderado_documento: '', apoderado_parentesco: '', ap_otro: false, apoderado_correo: '', apoderado_telefono: '', aviso_ingreso_apoderado: false,
   membresia_tipo: '', monto_pago: '', metodo_pago: '', operacion: '', partes: partesIniciales(),
   consentimiento: false, medio: 'codigo', correo_terminos: '', codigo_terminos: '', acepta_terminos: false
 };
@@ -647,9 +651,12 @@ export default function Inscripcion({ sesion, ir }) {
                   <Campo etiqueta="DNI / CE del apoderado" valor={f.apoderado_documento} alCambiar={poner('apoderado_documento')} solo="documento" maxLength={12} id="apoderado_documento" clase="col-md-4 mb-0" />
                   <div className="col-md-4">
                     <label className="form-label" htmlFor="apoderado_parentesco">Parentesco</label>
-                    <select className="form-select" id="apoderado_parentesco" value={f.apoderado_parentesco} onChange={(e) => poner('apoderado_parentesco')(e.target.value)}>
-                      <option value="">Seleccione...</option><option>Madre</option><option>Padre</option><option>Tutor legal</option>
+                    <select className="form-select" id="apoderado_parentesco" value={esOtroFamiliar(f) ? OTRO_FAMILIAR : f.apoderado_parentesco}
+                      onChange={(e) => { const v = e.target.value; setF(x => ({ ...x, ap_otro: v === OTRO_FAMILIAR, apoderado_parentesco: v === OTRO_FAMILIAR ? '' : v })); }}>
+                      <option value="">Seleccione...</option>{PARENTESCOS.map(p => <option key={p}>{p}</option>)}<option value={OTRO_FAMILIAR}>Otro familiar (tío, abuela...)</option>
                     </select>
+                    {esOtroFamiliar(f) ? <input className="form-control mt-2" id="apoderado_parentesco_otro" aria-label="¿Qué familiar es?" placeholder="¿Qué familiar es? Ej.: Tía, Abuela" maxLength={20}
+                      value={f.apoderado_parentesco} onChange={(e) => poner('apoderado_parentesco')(e.target.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]/g, ''))} /> : null}
                   </div>
                   <Campo etiqueta="Correo del apoderado" tipo="email" valor={f.apoderado_correo} alCambiar={poner('apoderado_correo')} obligatorio={esInscripcionMenor}
                     maxLength={150} placeholder="Con él entra a Mi cuenta" id="apoderado_correo" clase="col-md-4 mb-0" />

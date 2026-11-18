@@ -54,6 +54,19 @@ describe('Apoderado: datos', () => {
     assert.equal((await admin.put(`/api/clientes/${adulta.id}/apoderado`, base)).status, 400);
   });
 
+  it('el apoderado puede ser otro familiar escrito (Tía, Abuela), solo con letras y hasta 20', async () => {
+    const m = await ctx.crearClienta();
+    await ctx.pool.query('UPDATE clientes SET fecha_nacimiento = ? WHERE id = ?', [nacimiento(12), m.id]);
+    const base = { apoderado_nombre: 'Rosa Apoderada Prueba', apoderado_documento: dniApoderado() };
+    const ok = await admin.put(`/api/clientes/${m.id}/apoderado`, { ...base, apoderado_parentesco: 'Abuela materna' });
+    assert.equal(ok.status, 200, JSON.stringify(ok.datos));
+    const [[c]] = await ctx.pool.query('SELECT apoderado_parentesco FROM clientes WHERE id = ?', [m.id]);
+    assert.equal(c.apoderado_parentesco, 'Abuela materna');
+    for (const malo of ['', 'Tí', 'Tía<script>', 'x'.repeat(21), 'Tío 2']) {
+      assert.equal((await admin.put(`/api/clientes/${m.id}/apoderado`, { ...base, apoderado_parentesco: malo })).status, 400, `"${malo}" no pasa`);
+    }
+  });
+
   it('la inscripción de un menor guarda el contacto del apoderado', async () => {
     const [[plan]] = await ctx.pool.query("SELECT nombre FROM membresias WHERE estado = 'Activo' LIMIT 1");
     const dni = String(75000000 + Math.floor(Math.random() * 999999));
