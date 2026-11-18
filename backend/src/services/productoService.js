@@ -55,9 +55,15 @@ function validarFotos(datos) {
 }
 
 class ProductoService {
+  // Lista del panel: cada foto como dirección (/api/productos/:id/foto/:n, con caché), no en base64
   async getAll() {
-    const productos = await ProductoRepository.findAll();
-    return productos.map(p => conPrecioVigente(typeof p.toJSON === 'function' ? p.toJSON() : p));
+    const fotos = require('./fotosPublicasService');
+    const productos = await ProductoRepository.findAllSinFotos();
+    return productos.map(p => {
+      const { n_fotos, fotos_v, ...resto } = typeof p.toJSON === 'function' ? p.toJSON() : p;
+      const imagenes = fotos.urlsProducto('', { id: resto.id, n_fotos, fotos_v }).map(u => u.replace('/api/publico/productos/', '/api/productos/'));
+      return conPrecioVigente({ ...resto, imagen: imagenes[0] || null, imagenes });
+    });
   }
   async getById(id) {
     return await ProductoRepository.findById(id);
@@ -72,6 +78,13 @@ class ProductoService {
   async update(id, data) {
     const datos = soloCampos(data, CAMPOS);
     const actual = await ProductoRepository.findById(id);
+    // Las fotos que ya tenía llegan como su dirección: se cambian por la foto guardada
+    if (actual) {
+      const fotos = require('./fotosPublicasService');
+      const guardadas = fotos.fotosDe(actual.imagen, actual.imagenes);
+      if (Array.isArray(datos.imagenes)) datos.imagenes = fotos.resolverFotos(datos.imagenes, id, guardadas);
+      if (typeof datos.imagen === 'string') datos.imagen = fotos.resolverFotos([datos.imagen], id, guardadas)[0];
+    }
     validar(datos, false, actual ? actual.precio : undefined);
     const producto = await ProductoRepository.update(id, datos);
     require('./stockService').revisar(); // repuesto (se vuelve a poder avisar) o bajó a mano

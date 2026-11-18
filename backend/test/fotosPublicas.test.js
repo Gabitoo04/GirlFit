@@ -62,4 +62,33 @@ describe('Fotos de la tienda', () => {
       assert.equal(r.status, 400, JSON.stringify(malo).slice(0, 60));
     }
   });
+
+  it('panel: la lista trae direcciones; al guardar se conservan, reordenan o quitan, y no se toman fotos de otro producto', async () => {
+    const fotos = [dataUrl('image/png', PNG), dataUrl('image/jpeg', JPG)];
+    const p = await crear({ imagen: fotos[0], imagenes: fotos });
+    const otro = await crear({ imagen: fotos[1], imagenes: [fotos[1]] });
+    const deLista = async (id) => (await admin.get('/api/productos')).datos.find(x => x.id === id);
+    const enLista = await deLista(p.datos.id);
+    assert.ok(!JSON.stringify(enLista).includes('base64'), 'sin fotos en base64');
+    assert.match(enLista.imagenes[1], new RegExp(`^/api/productos/${p.datos.id}/foto/1[?]v=[0-9a-f]{12}$`));
+    // Se sirve con sesión (también si está inactivo) y sin sesión no
+    assert.equal((await admin.put(`/api/productos/${p.datos.id}`, { estado: 'Inactivo' })).status, 200);
+    const conSesion = await fetch(ctx.base + enLista.imagenes[1], { headers: { cookie: admin.cookie() } });
+    assert.deepEqual([conSesion.status, conSesion.headers.get('content-type')], [200, 'image/jpeg']);
+    assert.match(conSesion.headers.get('cache-control'), /private/);
+    assert.notEqual((await fetch(ctx.base + enLista.imagenes[1])).status, 200, 'sin sesión no');
+    // Guardar sin tocar las fotos (llegan como direcciones): quedan iguales
+    const sinCambios = await admin.put(`/api/productos/${p.datos.id}`, { nombre: 'Renombrado ' + Date.now(), imagen: enLista.imagen, imagenes: enLista.imagenes });
+    assert.equal(sinCambios.status, 200, JSON.stringify(sinCambios.datos));
+    const [[g1]] = await ctx.pool.query('SELECT imagen, imagenes FROM productos WHERE id = ?', [p.datos.id]);
+    assert.deepEqual([g1.imagen, typeof g1.imagenes === 'string' ? JSON.parse(g1.imagenes) : g1.imagenes], [fotos[0], fotos]);
+    // Reordenar y agregar una nueva
+    const nueva = dataUrl('image/png', Buffer.concat([PNG, Buffer.from('nueva')]));
+    await admin.put(`/api/productos/${p.datos.id}`, { imagen: enLista.imagenes[1], imagenes: [enLista.imagenes[1], nueva] });
+    const [[g2]] = await ctx.pool.query('SELECT imagen, imagenes FROM productos WHERE id = ?', [p.datos.id]);
+    assert.deepEqual([g2.imagen, typeof g2.imagenes === 'string' ? JSON.parse(g2.imagenes) : g2.imagenes], [fotos[1], [fotos[1], nueva]]);
+    // La dirección de una foto de OTRO producto no se acepta
+    const ajena = (await deLista(otro.datos.id)).imagenes[0];
+    assert.equal((await admin.put(`/api/productos/${p.datos.id}`, { imagenes: [ajena] })).status, 400);
+  });
 });
