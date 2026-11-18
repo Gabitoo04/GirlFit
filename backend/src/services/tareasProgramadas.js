@@ -99,11 +99,11 @@ function iniciarTareas() {
   facturar();
   setInterval(facturar, DIEZ_MINUTOS).unref();
   // Salida automática de las clientas a las 3 horas de su ingreso (asistenciaService)
-  const salidas = () => require('./asistenciaService').cerrarSalidasAutomaticas()
+  const salidas = (opciones) => require('./asistenciaService').cerrarSalidasAutomaticas(opciones)
     .then(n => (n ? anotar(`Salida marcada sola a ${n} clienta(s) (pasaron 3 horas desde su ingreso)`, 'asistencias') : null))
     .catch(e => console.error('[tareas] Error en la salida automática:', e.message));
-  salidas();
-  setInterval(salidas, 5 * 60 * 1000).unref();
+  salidas({ todas: true }); // al arrancar, también las de días en que el servidor estuvo apagado
+  setInterval(() => salidas(), 5 * 60 * 1000).unref();
 }
 
 module.exports = { iniciarTareas, recordarPedidosSinRecoger };

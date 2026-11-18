@@ -75,6 +75,26 @@ describe('Aforo en vivo', () => {
     assert.ok(hoy.salida);
   });
 
+  it('salida automática: la pasada normal solo mira hoy y ayer; la del arranque cierra también las antiguas', async () => {
+    const asistencia = require('../src/services/asistenciaService');
+    const c1 = await ctx.crearClienta({ conMembresia: true });
+    const c2 = await ctx.crearClienta({ conMembresia: true });
+    const [vieja] = await ctx.pool.query("INSERT INTO asistencias (cliente_id, estado, observaciones, fecha_hora) VALUES (?, 'Ingreso Exitoso', 'Ingreso correcto mediante: Manual', CURDATE() - INTERVAL 10 DAY + INTERVAL 18 HOUR)", [c1.id]);
+    const [anoche] = await ctx.pool.query("INSERT INTO asistencias (cliente_id, estado, observaciones, fecha_hora) VALUES (?, 'Ingreso Exitoso', 'Ingreso correcto mediante: Manual', CURDATE() - INTERVAL 1 DAY + INTERVAL 22 HOUR)", [c2.id]);
+    const salida = async (id) => (await ctx.pool.query('SELECT salida_en FROM asistencias WHERE id = ?', [id]))[0][0].salida_en;
+    await asistencia.cerrarSalidasAutomaticas();
+    assert.equal(await salida(vieja.insertId), null, 'la de hace 10 días no la recorre la pasada normal');
+    // La de anoche (22:00) se cierra a la 1:00 de hoy, salvo que todavía no hayan pasado 3 horas
+    const [[{ pasaron }]] = await ctx.pool.query('SELECT NOW() >= CURDATE() + INTERVAL 1 HOUR AS pasaron');
+    if (pasaron) assert.ok(await salida(anoche.insertId), 'la de anoche sí se cierra pasada la medianoche');
+    await asistencia.cerrarSalidasAutomaticas({ todas: true });
+    const [[a]] = await ctx.pool.query('SELECT TIMESTAMPDIFF(MINUTE, fecha_hora, salida_en) AS min FROM asistencias WHERE id = ?', [vieja.insertId]);
+    assert.equal(a.min, 180, 'al arrancar se cierran también las antiguas (ingreso + 3 h)');
+    // Las consultas de "hoy" usan el índice de fecha en vez de recorrer la tabla
+    const [plan] = await ctx.pool.query("EXPLAIN SELECT id FROM asistencias a WHERE a.fecha_hora >= CURDATE() AND a.fecha_hora < CURDATE() + INTERVAL 1 DAY");
+    assert.notEqual(plan[0].type, 'ALL', 'no recorre toda la tabla');
+  });
+
   it('el nivel depende de la capacidad: con capacidad 1 ya está lleno', async () => {
     await admin.put('/api/aforo', { activo: true, maximo: 1, minutos: 90 });
     const r = (await publico()).datos;

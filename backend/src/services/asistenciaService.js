@@ -19,7 +19,7 @@ class AsistenciaService {
       const [ingresosHoy] = await pool.execute(`
         SELECT id, DATE_FORMAT(fecha_hora, '%H:%i') AS hora, salida_en, TIMESTAMPDIFF(MINUTE, fecha_hora, NOW()) AS minutos FROM asistencias
         WHERE cliente_id = ?
-        AND DATE(fecha_hora) = CURDATE()
+        AND fecha_hora >= CURDATE() AND fecha_hora < CURDATE() + INTERVAL 1 DAY
         AND estado = 'Ingreso Exitoso'
         ORDER BY fecha_hora
         LIMIT 1
@@ -102,7 +102,7 @@ class AsistenciaService {
              IF(a.observaciones LIKE '%mediante: %', SUBSTRING_INDEX(a.observaciones, 'mediante: ', -1), NULL) AS metodo
       FROM asistencias a
       JOIN clientes c ON a.cliente_id = c.id
-      WHERE DATE(a.fecha_hora) = CURDATE()
+      WHERE a.fecha_hora >= CURDATE() AND a.fecha_hora < CURDATE() + INTERVAL 1 DAY
       ORDER BY a.fecha_hora DESC
     `);
     return rows;
@@ -111,7 +111,7 @@ class AsistenciaService {
 // Salida marcada en recepción: el aforo de la web deja de contarla al instante
 AsistenciaService.prototype.registrarSalida = async function (id) {
   const [r] = await pool.execute(
-    "UPDATE asistencias SET salida_en = NOW() WHERE id = ? AND estado = 'Ingreso Exitoso' AND salida_en IS NULL AND DATE(fecha_hora) = CURDATE()", [id]);
+    "UPDATE asistencias SET salida_en = NOW() WHERE id = ? AND estado = 'Ingreso Exitoso' AND salida_en IS NULL AND fecha_hora >= CURDATE() AND fecha_hora < CURDATE() + INTERVAL 1 DAY", [id]);
   if (!r.affectedRows) {
     const { AppError } = require('../utils/errores');
     throw new AppError('Solo se registra la salida de un ingreso de hoy que aún no tenga salida.');
@@ -124,11 +124,14 @@ AsistenciaService.prototype.registrarSalida = async function (id) {
 
 // Salida automática: un ingreso sin salida se cierra solo HORAS_SALIDA horas después (las clientas no marcan su
 // salida; el aforo de la web y Mi cuenta se actualizan). La revisa la tarea programada cada 5 minutos.
+// Solo mira los ingresos de hoy y de ayer (usa el índice de fecha y no recorre todo el historial); al arrancar el
+// servidor se pasa { todas: true } una vez, por si estuvo apagado varios días y quedaron ingresos más viejos abiertos.
 const HORAS_SALIDA = Number(process.env.SALIDA_AUTOMATICA_HORAS) || 3;
-async function cerrarSalidasAutomaticas() {
+async function cerrarSalidasAutomaticas({ todas = false } = {}) {
+  const desde = todas ? '' : 'AND fecha_hora >= CURDATE() - INTERVAL 1 DAY';
   const [r] = await pool.execute(
     `UPDATE asistencias SET salida_en = fecha_hora + INTERVAL ? HOUR
-     WHERE estado = 'Ingreso Exitoso' AND salida_en IS NULL AND fecha_hora <= NOW() - INTERVAL ? HOUR`, [HORAS_SALIDA, HORAS_SALIDA]);
+     WHERE estado = 'Ingreso Exitoso' AND salida_en IS NULL ${desde} AND fecha_hora <= NOW() - INTERVAL ? HOUR`, [HORAS_SALIDA, HORAS_SALIDA]);
   if (r.affectedRows) require('../sockets/web').avisarWeb(['aforo', 'cuentas']);
   return r.affectedRows;
 }

@@ -14,7 +14,7 @@ class DashboardService {
   async getStats() {
     const [[activos], [ingresosHoy], [clientes], [bajoStock], [ingresosSemana], [nuevosClientes]] = await Promise.all([
       pool.execute('SELECT COUNT(*) as total FROM usuarios WHERE estado = "Activo"'),
-      pool.execute('SELECT COALESCE(SUM(monto), 0) as total FROM pagos WHERE DATE(fecha_pago) = CURDATE() AND estado = "Pagado"'),
+      pool.execute('SELECT COALESCE(SUM(monto), 0) as total FROM pagos WHERE fecha_pago >= CURDATE() AND fecha_pago < CURDATE() + INTERVAL 1 DAY AND estado = "Pagado"'),
       pool.execute('SELECT COUNT(*) as total FROM clientes WHERE estado = "Activo"'),
       pool.execute('SELECT COUNT(*) as total FROM productos WHERE stock <= stock_minimo AND estado = "Activo"'),
       // Gráfico: ingresos de los últimos 7 días
