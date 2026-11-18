@@ -45,7 +45,11 @@ describe('Entrenadoras', () => {
     assert.equal(e.status, 201, JSON.stringify(e.datos));
     const pub = (await web.get('/api/publico/entrenadoras')).datos.find(x => x.id === e.datos.id);
     assert.equal(pub.sede, 'Sede Entrenadoras');
-    assert.equal(pub.foto, foto);
+    // La foto va por su propia dirección (caché de un año), no en base64 dentro del JSON
+    assert.match(pub.foto, new RegExp(`^/api/publico/entrenadoras/${e.datos.id}/foto[?]v=[0-9a-f]{12}$`));
+    const archivo = await fetch(ctx.base + pub.foto);
+    assert.deepEqual([archivo.status, archivo.headers.get('content-type')], [200, 'image/png']);
+    assert.deepEqual(Buffer.from(await archivo.arrayBuffer()), Buffer.concat([PNG, Buffer.from('imagen')]));
     assert.equal(pub.estado, undefined);
     // Al eliminar la sede, la entrenadora queda sin sede
     await admin.del(`/api/sedes/${s.datos.id}`);
@@ -60,7 +64,14 @@ describe('Entrenadoras', () => {
     const oculto = await admin.post('/api/espacios', { nombre: 'Espacio Oculto', estado: 'Inactivo' });
     const pub = (await web.get('/api/publico/espacios')).datos;
     const mio = pub.find(x => x.id === e.datos.id);
-    assert.deepEqual(mio.fotos, [foto('a'), foto('b')]);
+    assert.equal(mio.fotos.length, 2);
+    for (const [i, t] of [[0, 'a'], [1, 'b']]) {
+      assert.match(mio.fotos[i], new RegExp(`^/api/publico/espacios/${e.datos.id}/foto/${i}[?]v=[0-9a-f]{12}$`));
+      const r = await fetch(ctx.base + mio.fotos[i]);
+      assert.equal(r.headers.get('content-type'), 'image/jpeg');
+      assert.deepEqual(Buffer.from(await r.arrayBuffer()), Buffer.concat([JPG, Buffer.from(t)]));
+    }
+    assert.equal((await fetch(ctx.base + `/api/publico/espacios/${oculto.datos.id}/foto/0`)).status, 404, 'de un espacio oculto no se sirve nada');
     assert.equal(mio.estado, undefined, 'no publica datos internos');
     assert.ok(!pub.some(x => x.id === oculto.datos.id));
     // Editar sin enviar fotos las conserva; enviar [] las quita

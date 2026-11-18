@@ -80,7 +80,10 @@ function datosEntrenadora(d) {
 
 async function listarEntrenadoras({ publicas = false } = {}) {
   const filas = await repo.entrenadoras.listar(publicas);
-  return publicas ? filas.map(({ estado: _e, orden: _o, sede_id: _s, ...resto }) => resto) : filas;
+  if (!publicas) return filas;
+  // La web recibe la dirección de la foto (con caché larga), no la foto en base64
+  const { urlFoto } = require('./fotosPublicasService');
+  return filas.map(({ estado: _e, orden: _o, sede_id: _s, foto, ...resto }) => ({ ...resto, foto: urlFoto(`/api/publico/entrenadoras/${resto.id}/foto`, foto) }));
 }
 
 async function guardarEntrenadora(id, datos) {
@@ -130,7 +133,10 @@ const conFotos = (e) => {
 
 async function listarEspacios({ publicas = false } = {}) {
   const filas = (await repo.espacios.listar(publicas)).map(conFotos);
-  return publicas ? filas.map(({ estado: _e, orden: _o, sede_id: _s, ...resto }) => resto) : filas;
+  if (!publicas) return filas;
+  const { urlFoto } = require('./fotosPublicasService');
+  return filas.map(({ estado: _e, orden: _o, sede_id: _s, fotos, ...resto }) =>
+    ({ ...resto, fotos: fotos.map((f, i) => urlFoto(`/api/publico/espacios/${resto.id}/foto/${i}`, f)).filter(Boolean) }));
 }
 
 async function guardarEspacio(id, datos) {

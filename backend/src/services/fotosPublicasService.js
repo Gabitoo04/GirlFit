@@ -1,8 +1,8 @@
 // =============================================
 // GIRL FIT - Fotos de la web pública servidas por dirección propia
 // =============================================
-// Las fotos de los productos y del carrusel se guardan en la base (así entran en el respaldo diario), pero ya no
-// viajan en base64 dentro del JSON de la tienda: cada foto tiene su dirección con la versión en el nombre (?v=,
+// Las fotos de los productos, del carrusel, de las entrenadoras y de los espacios se guardan en la base (así entran en el respaldo diario), pero ya no
+// viajan en base64 dentro del JSON de la web: cada foto tiene su dirección con la versión en el nombre (?v=,
 // cambia cuando cambia la foto), y el navegador o la app la guardan en caché por un año. Una visita a la tienda
 // descarga solo el JSON; las fotos, una sola vez.
 const { pool } = require('../config/db');
@@ -45,6 +45,25 @@ async function fotoCarrusel(id) {
   return d ? decodificar(d.foto) : null;
 }
 
+async function fotoEntrenadora(id) {
+  const [[e]] = await pool.query("SELECT foto FROM entrenadoras WHERE id = ? AND estado = 'Activo'", [id]);
+  return e ? decodificar(e.foto) : null;
+}
+
+async function fotoEspacio(id, n) {
+  const [[e]] = await pool.query("SELECT fotos FROM espacios WHERE id = ? AND estado = 'Activo'", [id]);
+  return e ? decodificar(fotosDe(null, e.fotos)[n]) : null;
+}
+
+// Dirección pública de una foto guardada en la base (entrenadoras y espacios). Las de /img/... (fotos de ejemplo del
+// sistema) ya son archivos y se dejan igual. La versión sale del contenido: cambia si cambia la foto.
+function urlFoto(ruta, foto) {
+  if (!foto) return null;
+  if (String(foto).startsWith('/img/')) return foto;
+  const v = require('crypto').createHash('md5').update(String(foto)).digest('hex').slice(0, 12);
+  return `${ruta}?v=${v}`;
+}
+
 // Manejador Express: /api/publico/productos/:id/foto/:n y /api/publico/carrusel/:id/foto
 function servir(buscar) {
   return async (req, res, next) => {
@@ -70,6 +89,7 @@ function baseDe(req) {
 }
 
 module.exports = {
-  COLUMNAS_PRODUCTO, urlsProducto, fotosDe, decodificar, baseDe, MAX_FOTOS_PRODUCTO,
-  servirProducto: servir(fotoProducto), servirCarrusel: servir(fotoCarrusel)
+  COLUMNAS_PRODUCTO, urlsProducto, fotosDe, decodificar, baseDe, urlFoto, MAX_FOTOS_PRODUCTO,
+  servirProducto: servir(fotoProducto), servirCarrusel: servir(fotoCarrusel),
+  servirEntrenadora: servir(fotoEntrenadora), servirEspacio: servir(fotoEspacio)
 };

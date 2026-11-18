@@ -16,6 +16,8 @@ module.exports = {
   carrusel: responder(() => require('../../services/carruselService').publicas()),
   fotoProducto: require('../../services/fotosPublicasService').servirProducto,
   fotoCarrusel: require('../../services/fotosPublicasService').servirCarrusel,
+  fotoEntrenadora: require('../../services/fotosPublicasService').servirEntrenadora,
+  fotoEspacio: require('../../services/fotosPublicasService').servirEspacio,
   legal: responder(() => require('../../services/legalService').publico()),
 
   configPasarela: responder(() => pasarela.configPublica()),

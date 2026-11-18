@@ -18,7 +18,9 @@ router.get('/productos', web.productos);
 router.get('/productos/:id/foto/:n', web.fotoProducto); // con caché de un año (la versión va en ?v=)
 router.get('/sedes', web.sedes);
 router.get('/entrenadoras', web.entrenadoras);
+router.get('/entrenadoras/:id/foto', web.fotoEntrenadora); // fotos con caché de un año (versión en ?v=)
 router.get('/espacios', web.espacios);
+router.get('/espacios/:id/foto/:n', web.fotoEspacio);
 // Aforo en vivo: cuántas personas hay ahora (solo el número)
 router.get('/aforo', require('../../utils/controlador').manejar(async (req, res) => {
   res.set('Cache-Control', 'no-store');
