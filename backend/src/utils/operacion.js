@@ -9,13 +9,21 @@ const { pool } = require('../config/db');
 const { AppError } = require('./errores');
 
 const CON_OPERACION = ['Yape', 'Plin', 'Transferencia'];
+// Forma del número según el método (Yape y Plin solo números; la transferencia puede traer letras). Un número con
+// todos los caracteres iguales (111111) no es real. La misma regla está en el panel (PagoEnPartes.jsx y repartidor.jsx).
+const FORMA = {
+  Yape: { re: /^\d{6,10}$/, texto: 'solo números, de 6 a 10' },
+  Plin: { re: /^\d{6,12}$/, texto: 'solo números, de 6 a 12' },
+  Transferencia: { re: /^[A-Z0-9]{6,20}$/, texto: 'números y letras, de 6 a 20' }
+};
 
 // Devuelve el número limpio (sin espacios ni guiones, en mayúsculas) o null si el método no lo usa
 function limpiar(metodo, valor, { canal = 'Presencial', donde = '' } = {}) {
   if (canal !== 'Presencial' || !CON_OPERACION.includes(metodo)) return null;
   const v = String(valor === undefined || valor === null ? '' : valor).replace(/[\s-]/g, '').toUpperCase();
   if (!v) throw new AppError(`Escribe el número de operación del ${metodo}${donde} (sale en el comprobante que muestra la clienta).`);
-  if (!/^[A-Z0-9]{4,40}$/.test(v)) throw new AppError(`El número de operación del ${metodo}${donde} no es válido: solo números y letras (de 4 a 40).`);
+  const forma = FORMA[metodo];
+  if (!forma.re.test(v) || /^(.)\1+$/.test(v)) throw new AppError(`El número de operación del ${metodo}${donde} no es válido: ${forma.texto} (como sale en el comprobante).`);
   return v;
 }
 
@@ -33,4 +41,4 @@ async function noRepetidas(usos) {
   }
 }
 
-module.exports = { CON_OPERACION, limpiar, noRepetidas };
+module.exports = { CON_OPERACION, FORMA, limpiar, noRepetidas };

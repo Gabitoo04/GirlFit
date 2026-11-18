@@ -110,13 +110,15 @@ function Pedido({ p, yo, alActuar }) {
   const [metodo, setMetodo] = useState('');
   const [operacion, setOperacion] = useState(''); // Yape o Plin: el número de operación de su comprobante
   const conOperacion = metodo === 'Yape' || metodo === 'Plin';
-  const operacionOk = !conOperacion || /^[A-Za-z0-9]{4,40}$/.test(operacion.replace(/[\s-]/g, ''));
+  // Misma regla que el servidor (backend/src/utils/operacion.js): solo números (Yape 6 a 10, Plin 6 a 12), nada de 111111
+  const opValida = (m, v) => { const x = String(v || '').replace(/[\s-]/g, ''); return (m === 'Plin' ? /^\d{6,12}$/ : /^\d{6,10}$/).test(x) && !/^(.)\1+$/.test(x); };
+  const operacionOk = !conOperacion || opValida(metodo, operacion);
   // En partes: efectivo + Yape o Plin (las dos partes suman lo que hay que cobrar)
   const [efectivo, setEfectivo] = useState('');
   const [otro, setOtro] = useState('Yape');
   const cent = (v) => Math.round((Number(String(v).replace(',', '.')) || 0) * 100);
   const restoOtro = Math.max(0, cent(p.por_cobrar) - cent(efectivo)) / 100;
-  const partesOk = metodo === 'Mixto' && cent(efectivo) > 0 && cent(efectivo) < cent(p.por_cobrar) && /^[A-Za-z0-9]{4,40}$/.test(operacion.replace(/[\s-]/g, ''));
+  const partesOk = metodo === 'Mixto' && cent(efectivo) > 0 && cent(efectivo) < cent(p.por_cobrar) && opValida(otro, operacion);
   const cuerpoCobro = metodo === 'Mixto'
     ? { metodo_pago: 'Mixto', partes: [{ metodo_pago: 'Efectivo', monto: cent(efectivo) / 100 }, { metodo_pago: otro, monto: restoOtro, operacion }] }
     : { metodo_pago: metodo, ...(conOperacion ? { operacion } : {}) };

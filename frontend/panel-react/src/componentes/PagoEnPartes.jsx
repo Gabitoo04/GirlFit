@@ -18,11 +18,14 @@ export const MAX_PARTES = 4;
 // y no acepta uno que ya se usó en otro pago (la misma captura dos veces). backend/src/utils/operacion.js
 export const CON_OPERACION = ['Yape', 'Plin', 'Transferencia'];
 export const necesitaOperacion = (metodo) => CON_OPERACION.includes(metodo);
-const operacionValida = (v) => /^[A-Za-z0-9]{4,40}$/.test(String(v || '').replace(/[\s-]/g, ''));
+// Misma regla que el servidor (backend/src/utils/operacion.js): Yape y Plin solo números; nada de 111111
+const FORMA_OPERACION = { Yape: [/^\d{6,10}$/, 'solo números, de 6 a 10'], Plin: [/^\d{6,12}$/, 'solo números, de 6 a 12'], Transferencia: [/^[A-Z0-9]{6,20}$/, 'números y letras, de 6 a 20'] };
+const limpiaOp = (v) => String(v || '').replace(/[\s-]/g, '').toUpperCase();
+const operacionValida = (v, metodo = 'Transferencia') => { const f = FORMA_OPERACION[metodo] || FORMA_OPERACION.Transferencia; return f[0].test(limpiaOp(v)) && !/^(.)\1+$/.test(limpiaOp(v)); };
 // Mensaje de error del número de operación de un pago de un solo método, o ''
 export const errorOperacion = (metodo, valor) => (!necesitaOperacion(metodo) ? ''
   : !String(valor || '').trim() ? `Escribe el número de operación del ${metodo} (sale en el comprobante de la clienta).`
-    : !operacionValida(valor) ? `El número de operación del ${metodo} no es válido: solo números y letras (de 4 a 40).` : '');
+    : !operacionValida(valor, metodo) ? `El número de operación del ${metodo} no es válido: ${(FORMA_OPERACION[metodo] || FORMA_OPERACION.Transferencia)[1]} (como sale en el comprobante).` : '');
 
 // Campo que aparece solo con Yape, Plin o transferencia
 export function CampoOperacion({ metodo, valor, alCambiar, id = 'operacion', clase = 'mb-3' }) {
@@ -96,8 +99,8 @@ export function errorPartes(total, partes) {
   const falta = centimos(total) - suma;
   if (falta > 0) return `Faltan ${soles(falta)} para completar el total.`;
   if (falta < 0) return `Las partes suman ${soles(-falta)} más que el total.`;
-  const sinOp = partes.findIndex(p => necesitaOperacion(p.metodo_pago) && !operacionValida(p.operacion));
-  if (sinOp >= 0) return `Escribe el número de operación del ${partes[sinOp].metodo_pago} (parte ${sinOp + 1}).`;
+  const sinOp = partes.findIndex(p => necesitaOperacion(p.metodo_pago) && !operacionValida(p.operacion, p.metodo_pago));
+  if (sinOp >= 0) return `${errorOperacion(partes[sinOp].metodo_pago, partes[sinOp].operacion)} (parte ${sinOp + 1})`;
   return '';
 }
 

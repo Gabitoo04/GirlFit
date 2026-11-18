@@ -130,6 +130,15 @@ describe('Número de operación de Yape, Plin y transferencia', () => {
       assert.match(r.datos.error, new RegExp(`número de operación del ${metodo}`));
     }
     assert.equal((await admin.post('/api/pagos', { cliente_id: c.id, concepto: 'Clase suelta', monto: 15, metodo_pago: 'Yape', operacion: '12' })).status, 400, 'muy corto');
+    // Forma según el método: Yape y Plin solo números; nada de todos iguales ni de 26 cifras
+    for (const [metodo, operacion] of [['Yape', '1'.repeat(26)], ['Yape', '111111'], ['Yape', 'AB123456'], ['Plin', '1234567890123'], ['Transferencia', 'XXXXXXXX']]) {
+      const r = await admin.post('/api/pagos', { cliente_id: c.id, concepto: 'Clase suelta', monto: 15, metodo_pago: metodo, operacion });
+      assert.equal(r.status, 400, `${metodo} ${operacion} no pasa`);
+      assert.match(r.datos.error, /no es válido/);
+    }
+    const parteMala = await admin.post('/api/pagos', { cliente_id: c.id, concepto: 'Clase', monto: 70, metodo_pago: 'Mixto',
+      partes: [{ metodo_pago: 'Efectivo', monto: 50 }, { metodo_pago: 'Yape', monto: 20, operacion: '1'.repeat(26) }] });
+    assert.equal(parteMala.status, 400, 'tampoco en una parte del pago');
     assert.equal((await admin.post('/api/pagos', { cliente_id: c.id, concepto: 'Clase suelta', monto: 15, metodo_pago: 'Efectivo' })).status, 201);
     assert.equal((await admin.post('/api/pagos', { cliente_id: c.id, concepto: 'Clase suelta', monto: 15, metodo_pago: 'Tarjeta' })).status, 201);
     const partes = await admin.post('/api/pagos', { cliente_id: c.id, concepto: 'Clase', monto: 100, metodo_pago: 'Mixto', partes: [{ metodo_pago: 'Yape', monto: 50 }, { metodo_pago: 'Efectivo', monto: 50 }] });
