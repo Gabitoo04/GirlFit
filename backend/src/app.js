@@ -61,10 +61,6 @@ const cspWeb = helmet.contentSecurityPolicy({
 });
 app.use((req, res, next) => (req.path.startsWith('/paginaweb') || req.path.startsWith('/app') ? cspWeb : cspSistema)(req, res, next));
 
-// 10 MB: las fotos de productos ya llegan reducidas (~150 KB); 200 MB permitía saturar el servidor
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ limit: "10mb", extended: true }));
-
 // Variables obligatorias (incluida SESSION_SECRET: sin clave por defecto, nadie puede falsificar sesiones)
 const avisosEnv = require('./config/verificarEnv').verificarEnv();
 app.set('avisosEnv', avisosEnv);
@@ -98,6 +94,8 @@ const sessionMiddleware = session({
 app.use(sessionMiddleware);
 // Sesión del personal desactivado o con la contraseña cambiada: se cierra en su siguiente petición
 app.use(require('./middlewares/sesionVigente').middleware);
+// Tamaño máximo de los datos que llegan (JSON y formularios). Va después de la sesión para saber quién los envía.
+app.use(require('./middlewares/limiteDatos'));
 // El panel del personal solo en la laptop del gimnasio o en equipos autorizados (la web y Mi cuenta son públicas)
 require('./middlewares/equiposAutorizados').instalar(app);
 app.set('sessionMiddleware', sessionMiddleware); // El WebSocket de asistencia facial usa la misma sesión
