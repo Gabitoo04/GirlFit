@@ -147,3 +147,6 @@ html .gf-pestanas-seccion { display: inline-flex; flex-wrap: wrap; gap: 4px; bac
 html .gf-pestanas-seccion button { border: 0; background: transparent; color: var(--gf-gris); border-radius: 11px; padding: 9px 14px; font-size: 14px; font-weight: 800; }
 html .gf-pestanas-seccion button:hover { color: var(--gf-texto); }
 html .gf-pestanas-seccion button.activo { background: #fff; color: var(--gf-texto); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+
+/* Aviso de conexión cortada con el servidor (App.jsx) */
+html .gf-sin-conexion { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3000; background: #2E2E2E; color: #F8F5F0; font-size: 13px; font-weight: 800; padding: 9px 16px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.25); display: flex; align-items: center; max-width: calc(100vw - 32px); }

@@ -4,7 +4,7 @@ import { cargarSesion } from './nucleo/sesion';
 import { useNavegacion } from './nucleo/navegacion';
 import { pantallaDe } from './nucleo/modulos';
 import { alternarMenu, cerrarMenu, recienAsomado } from './nucleo/menuLateral';
-import { useTiempoReal } from './nucleo/tiempoReal';
+import { useConexion, useTiempoReal } from './nucleo/tiempoReal';
 import Menu from './componentes/Menu.jsx';
 import Contenido from './componentes/Contenido.jsx';
 import Paleta from './componentes/Paleta.jsx';
@@ -78,10 +78,19 @@ function Panel({ sesion }) {
 
   return (
     <>
+      <AvisoConexion />
       <Menu sesion={sesion} actual={pantallaDe(ruta)} ir={ir} abrirBuscador={() => setBuscando(true)} />
       <Contenido ruta={ruta} sesion={sesion} ir={ir} />
       <div className="zona-menu" ref={zona} aria-hidden="true"></div>
       <Paleta sesion={sesion} ir={ir} abierta={buscando} cerrar={() => setBuscando(false)} />
     </>
   );
+}
+
+// Aviso arriba mientras no hay conexión con el servidor (se reinicia o se cortó el internet). Al volver, los módulos
+// recargan sus datos solos.
+function AvisoConexion() {
+  const conectado = useConexion();
+  if (conectado) return null;
+  return <div className="gf-sin-conexion" role="status"><span className="spinner-border spinner-border-sm me-2"></span>Reconectando con el servidor… lo que estás viendo puede no estar al día.</div>;
 }
