@@ -411,7 +411,7 @@ export default function Delivery({ sesion, ir }) {
                         <td className="small">{r.pendientes} por entregar<div className="text-muted">{r.entregados} entregados</div></td>
                         <td>
                           <Estado tipo={r.estado === 'Activo' ? 'ok' : 'neutro'}>{r.estado}</Estado>
-                          {r.bloqueado ? <div><Estado tipo="error" icono="fa-lock">Bloqueado</Estado></div> : !r.pin_cambiado ? <div className="small text-muted">PIN temporal sin cambiar</div> : null}
+                          {r.bloqueado ? <div><Estado tipo="error" icono="fa-lock">Bloqueado</Estado></div> : !r.pin_cambiado ? <div className="small text-muted">Aún no crea su PIN de 6 números</div> : null}
                         </td>
                         <td className="text-end">
                           <AccionesFila acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrirEditar(r) }]}

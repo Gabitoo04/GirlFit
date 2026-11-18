@@ -34,7 +34,7 @@ async function nuevoRepartidor() {
   assert.equal(a.status, 200, JSON.stringify(a.datos));
   const portal = ctx.cliente();
   assert.equal((await portal.post('/api/repartidor/ingresar', { celular: datos.celular, pin: a.datos.pin })).status, 200);
-  assert.equal((await portal.post('/api/repartidor/pin', { actual: a.datos.pin, nuevo: '4826' })).status, 200);
+  assert.equal((await portal.post('/api/repartidor/pin', { actual: a.datos.pin, nuevo: '482671' })).status, 200);
   return { id: a.datos.id, celular: datos.celular, portal };
 }
 
@@ -113,7 +113,7 @@ describe('Postulaciones de repartidores', () => {
     assert.equal((await admin.crudo(`/api/delivery/postulaciones/${id}/foto`)).headers.get('content-type'), 'image/jpeg');
 
     const acepta = await admin.post(`/api/delivery/postulaciones/${id}/aceptar`);
-    assert.match(acepta.datos.pin, /^\d{4}$/);
+    assert.match(acepta.datos.pin, /^\d{6}$/);
     assert.notEqual(acepta.datos.pin, '1234');
     assert.equal((await admin.post(`/api/delivery/postulaciones/${id}/aceptar`)).status, 409, 'no se acepta dos veces');
     const rep = (await admin.get('/api/delivery/repartidores')).datos.find(r => r.id === acepta.datos.id);
@@ -134,7 +134,7 @@ describe('Postulaciones de repartidores', () => {
     assert.equal(sinPlaca.status, 400, 'con moto pide placa');
     const r = await admin.post('/api/delivery/repartidores', datos);
     assert.equal(r.status, 200, JSON.stringify(r.datos));
-    assert.match(String(r.datos.pin), /^\d{4,8}$/);
+    assert.match(String(r.datos.pin), /^\d{6}$/);
     assert.notEqual(r.datos.pin, '1234');
     assert.ok((await admin.get('/api/delivery/repartidores')).datos.some(x => x.id === r.datos.id));
     assert.equal((await admin.post('/api/delivery/repartidores', datos)).status, 409, 'no se duplica');
@@ -155,20 +155,20 @@ describe('Portal del repartidor', () => {
     const { datos: { id } } = await web.post('/api/publico/repartidores/postular', d);
     const { datos: { pin } } = await admin.post(`/api/delivery/postulaciones/${id}/aceptar`);
     const portal = ctx.cliente();
-    assert.equal((await portal.post('/api/repartidor/ingresar', { celular: d.celular, pin: '0000' })).status, 401);
+    assert.equal((await portal.post('/api/repartidor/ingresar', { celular: d.celular, pin: '000000' })).status, 401);
     assert.equal((await portal.post('/api/repartidor/ingresar', { celular: d.celular, pin: '1234' })).status, 401, 'quien sabe su celular no entra con 1234');
     const ok = await portal.post('/api/repartidor/ingresar', { celular: d.celular, pin });
     assert.deepEqual([ok.status, ok.datos.debe_cambiar_pin], [200, true]);
     assert.equal((await portal.get('/api/repartidor/pedidos')).status, 403, 'primero cambia el PIN');
-    assert.equal((await portal.post('/api/repartidor/pin', { actual: pin, nuevo: '1234' })).status, 400);
-    assert.equal((await portal.post('/api/repartidor/pin', { actual: pin, nuevo: '5555' })).status, 400, 'muy fácil');
-    assert.equal((await portal.post('/api/repartidor/pin', { actual: pin, nuevo: '7391' })).status, 200);
+    assert.equal((await portal.post('/api/repartidor/pin', { actual: pin, nuevo: '123456' })).status, 400);
+    assert.equal((await portal.post('/api/repartidor/pin', { actual: pin, nuevo: '555555' })).status, 400, 'muy fácil');
+    assert.equal((await portal.post('/api/repartidor/pin', { actual: pin, nuevo: '739104' })).status, 200);
     assert.equal((await portal.get('/api/repartidor/pedidos')).status, 200);
     assert.equal((await portal.get('/api/repartidor/yo')).datos.debe_cambiar_pin, false);
 
     const otro = ctx.cliente();
-    for (let i = 0; i < 5; i++) await otro.post('/api/repartidor/ingresar', { celular: d.celular, pin: '0001' });
-    const bloqueado = await otro.post('/api/repartidor/ingresar', { celular: d.celular, pin: '7391' });
+    for (let i = 0; i < 5; i++) await otro.post('/api/repartidor/ingresar', { celular: d.celular, pin: '000001' });
+    const bloqueado = await otro.post('/api/repartidor/ingresar', { celular: d.celular, pin: '739104' });
     assert.equal(bloqueado.status, 429, 'bloqueado aunque ahora ponga el PIN correcto');
 
     // Recepción reinicia el PIN: lo desbloquea y la sesión abierta se cierra
@@ -178,6 +178,22 @@ describe('Portal del repartidor', () => {
     assert.notEqual(reinicio.datos.pin, '1234');
     assert.equal((await portal.get('/api/repartidor/pedidos')).status, 401, 'con el PIN reiniciado debe volver a entrar');
     assert.equal((await otro.post('/api/repartidor/ingresar', { celular: d.celular, pin: reinicio.datos.pin })).status, 200);
+  });
+
+  it('un repartidor con su PIN antiguo de 4 números entra, pero debe crear uno de 6 antes de ver pedidos', async () => {
+    const { id, celular } = await nuevoRepartidor();
+    // Como quedó guardado antes del cambio: PIN de 4 elegido por él
+    await ctx.pool.query('UPDATE repartidores SET pin_hash = ?, pin_cambiado = 1 WHERE id = ?', [await require('bcryptjs').hash('4826', 10), id]);
+    const portal = ctx.cliente();
+    const ok = await portal.post('/api/repartidor/ingresar', { celular, pin: '4826' });
+    assert.deepEqual([ok.status, ok.datos.debe_cambiar_pin], [200, true]);
+    assert.equal((await portal.get('/api/repartidor/pedidos')).status, 403, 'primero crea su PIN de 6');
+    assert.equal((await portal.post('/api/repartidor/pin', { actual: '4826', nuevo: '4826' })).status, 400, 'el nuevo debe ser de 6');
+    assert.equal((await portal.post('/api/repartidor/pin', { actual: '4826', nuevo: '123123' })).status, 400, 'repetido: muy fácil');
+    assert.equal((await portal.post('/api/repartidor/pin', { actual: '4826', nuevo: '582039' })).status, 200);
+    assert.equal((await portal.get('/api/repartidor/pedidos')).status, 200);
+    assert.equal((await ctx.cliente().post('/api/repartidor/ingresar', { celular, pin: '4826' })).status, 401, 'el de 4 ya no sirve');
+    assert.equal((await ctx.cliente().post('/api/repartidor/ingresar', { celular, pin: '12345' })).status, 400, 'ni 4 ni 6: se rechaza sin probar');
   });
 
   it('el pedido pasa de En espera a Listo, él lo recoge y lo entrega cobrando la contraentrega', async () => {

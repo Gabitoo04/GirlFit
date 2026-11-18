@@ -1,7 +1,8 @@
 // =============================================
 // GIRL FIT - Portal del repartidor (/repartidor, en su celular)
 // =============================================
-// Se abre con el QR del módulo Delivery. Entra con su celular y su PIN de 4 números (el primero es temporal: se lo da recepción y lo cambia).
+// Se abre con el QR del módulo Delivery. Entra con su celular y su PIN de 6 números (el primero es temporal: se lo da recepción y lo cambia).
+// Quien aún tiene un PIN antiguo de 4 entra con él, pero antes de seguir crea uno de 6.
 // Ve SOLO sus pedidos: En espera (asignado, aún no listo), Listos (puede recogerlos), En camino y Entregados hoy.
 //   - "Lo recogí": el pedido pasa a En camino y desde ahí su ubicación se ve en el mapa de la clienta.
 //   - "Entregado": si es contraentrega, anota cómo le pagaron (efectivo, Yape o Plin).
@@ -30,13 +31,15 @@ function Logo() {
   return <div className="rp-logo"><img src="/img/logo.png" alt="GIRL FIT" /><span>Repartidores</span></div>;
 }
 
-// Campo de PIN: 4 números, teclado numérico del celular
+// Campo de PIN: hasta 6 números, teclado numérico del celular
+const LARGO_PIN = 6;
+const pinCompleto = (p) => p.length === LARGO_PIN || p.length === 4; // 4: PIN antiguo, solo para entrar o como el actual
 function CampoPin({ id, etiqueta, valor, alCambiar, autoFocus }) {
   return (
     <div className="mb-3">
       <label className="form-label fw-semibold" htmlFor={id}>{etiqueta}</label>
-      <input id={id} className="form-control form-control-lg rp-pin" type="password" inputMode="numeric" autoComplete="one-time-code" maxLength={4}
-        pattern="\d{4}" value={valor} autoFocus={autoFocus} onChange={e => alCambiar(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+      <input id={id} className="form-control form-control-lg rp-pin" type="password" inputMode="numeric" autoComplete="one-time-code" maxLength={LARGO_PIN}
+        value={valor} autoFocus={autoFocus} onChange={e => alCambiar(e.target.value.replace(/\D/g, '').slice(0, LARGO_PIN))} />
     </div>
   );
 }
@@ -62,10 +65,10 @@ function Ingreso({ alEntrar }) {
         <input id="rp-celular" className="form-control form-control-lg" type="tel" inputMode="numeric" autoComplete="tel" placeholder="9XXXXXXXX" maxLength={9}
           value={celular} onChange={e => setCelular(e.target.value.replace(/\D/g, '').slice(0, 9))} />
       </div>
-      <CampoPin id="rp-pin" etiqueta="Tu PIN (4 números)" valor={pin} alCambiar={setPin} />
+      <CampoPin id="rp-pin" etiqueta="Tu PIN (6 números)" valor={pin} alCambiar={setPin} />
       {error ? <div className="alert alert-danger py-2" role="alert">{error}</div> : null}
-      <button className="btn rp-boton w-100" type="submit" disabled={cargando || celular.length !== 9 || pin.length !== 4}>{cargando ? 'Entrando…' : 'Entrar'}</button>
-      <p className="small text-muted mt-3 mb-0">¿Primera vez? Usa el PIN temporal que te dio el gimnasio. ¿Lo olvidaste? Pide que lo reinicien.</p>
+      <button className="btn rp-boton w-100" type="submit" disabled={cargando || celular.length !== 9 || !pinCompleto(pin)}>{cargando ? 'Entrando…' : 'Entrar'}</button>
+      <p className="small text-muted mt-3 mb-0">¿Primera vez? Usa el PIN temporal que te dio el gimnasio. ¿Aún tienes uno de 4 números? Entra con él y crea uno de 6. ¿Lo olvidaste? Pide que lo reinicien.</p>
       <p className="small mt-2 mb-0"><a href="/paginaweb/pages/repartidores.html">¿Quieres repartir con nosotros? Postula aquí</a></p>
     </form>
   );
@@ -75,6 +78,7 @@ function Ingreso({ alEntrar }) {
 function CambiarPin({ alCambiar, primera, pinIngreso }) {
   const [actual, setActual] = useState(primera && pinIngreso ? pinIngreso : '');
   const pedirActual = !primera || !pinIngreso;
+  const antiguo = (pinIngreso || '').length === 4; // entró con un PIN de 4: ahora se piden 6
   const [nuevo, setNuevo] = useState('');
   const [repetido, setRepetido] = useState('');
   const [error, setError] = useState('');
@@ -88,12 +92,12 @@ function CambiarPin({ alCambiar, primera, pinIngreso }) {
     <form className="rp-tarjeta" onSubmit={guardar}>
       <Logo />
       <h1 className="h5 fw-bold mb-1">Crea tu PIN</h1>
-      <p className="small text-muted mb-3">{primera ? 'Cambia el PIN temporal que te dio el gimnasio por uno que solo tú sepas.' : 'Cambia tu PIN.'}</p>
-      {pedirActual ? <CampoPin id="rp-actual" etiqueta={primera ? 'PIN temporal que te dio el gimnasio' : 'PIN actual'} valor={actual} alCambiar={setActual} /> : null}
-      <CampoPin id="rp-nuevo" etiqueta="PIN nuevo" valor={nuevo} alCambiar={setNuevo} autoFocus />
+      <p className="small text-muted mb-3">{antiguo ? 'Ahora el PIN es de 6 números: crea uno nuevo que solo tú sepas.' : primera ? 'Cambia el PIN temporal que te dio el gimnasio por uno de 6 números que solo tú sepas.' : 'Cambia tu PIN (6 números).'}</p>
+      {pedirActual ? <CampoPin id="rp-actual" etiqueta={primera ? 'PIN temporal que te dio el gimnasio (o tu PIN anterior)' : 'PIN actual'} valor={actual} alCambiar={setActual} /> : null}
+      <CampoPin id="rp-nuevo" etiqueta="PIN nuevo (6 números)" valor={nuevo} alCambiar={setNuevo} autoFocus />
       <CampoPin id="rp-repetido" etiqueta="Repite el PIN nuevo" valor={repetido} alCambiar={setRepetido} />
       {error ? <div className="alert alert-danger py-2" role="alert">{error}</div> : null}
-      <button className="btn rp-boton w-100" type="submit" disabled={actual.length !== 4 || nuevo.length !== 4 || repetido.length !== 4}>Guardar PIN</button>
+      <button className="btn rp-boton w-100" type="submit" disabled={!pinCompleto(actual) || nuevo.length !== LARGO_PIN || repetido.length !== LARGO_PIN}>Guardar PIN</button>
     </form>
   );
 }

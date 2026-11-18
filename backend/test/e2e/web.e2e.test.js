@@ -412,7 +412,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await portal.type('#rp-celular', celRep); await portal.type('#rp-pin', repartidor.pin);
     await portal.click('button[type=submit]');
     await portal.waitForSelector('#rp-nuevo');
-    await portal.type('#rp-nuevo', '4826'); await portal.type('#rp-repetido', '4826');
+    await portal.type('#rp-nuevo', '482671'); await portal.type('#rp-repetido', '482671');
     await portal.click('button[type=submit]');
     const tarjeta = `#rp-lista [data-pedido="${v.id}"]`;
     await portal.waitForSelector(tarjeta, { timeout: 10000 });

@@ -17,11 +17,17 @@ const { AppError } = require('../utils/errores');
 const validar = require('../utils/validar');
 
 const PIN_INICIAL = '1234'; // ya no se entrega: solo se prohíbe como PIN elegido
-// PIN temporal: 4 números al azar que no sean fáciles (ni 1234, ni 1111, ni seguidos)
-const pinFacil = (p) => p === PIN_INICIAL || /^(\d)\1{3}$/.test(p) || '0123456789'.includes(p) || '9876543210'.includes(p);
+// PIN de 6 números (1 millón de combinaciones; con 4 eran 10 000 y, aun con el bloqueo, un ataque lento entraba en
+// semanas). Los PIN de 4 que ya existían siguen sirviendo para entrar, pero al hacerlo se pide crear uno de 6.
+const LARGO_PIN = 6;
+const PIN_VALIDO = /^\d{6}$/;
+const PIN_ANTIGUO = /^\d{4}$/;
+// Fáciles de adivinar: 1234, todos iguales, seguidos (123456, 654321) o repetidos (123123, 121212)
+const pinFacil = (p) => p === PIN_INICIAL || /^(\d)\1+$/.test(p) || '0123456789'.includes(p) || '9876543210'.includes(p)
+  || /^(\d{3})\1$/.test(p) || /^(\d{2})\1+$/.test(p);
 function pinTemporal() {
   let p;
-  do { p = String(require('crypto').randomInt(0, 10000)).padStart(4, '0'); } while (pinFacil(p));
+  do { p = String(require('crypto').randomInt(0, 10 ** LARGO_PIN)).padStart(LARGO_PIN, '0'); } while (pinFacil(p));
   return p;
 }
 const MAX_INTENTOS = 5;
@@ -251,7 +257,7 @@ const sello = (pinHash) => require('crypto').createHash('sha256').update(String(
 
 async function ingresar(celular, pin) {
   const cel = validar.celular(celular, { obligatorio: true });
-  if (!/^\d{4}$/.test(String(pin || ''))) throw new AppError('El PIN son 4 números.');
+  if (!PIN_VALIDO.test(String(pin || '')) && !PIN_ANTIGUO.test(String(pin || ''))) throw new AppError('El PIN son 6 números.');
   const [[r]] = await pool.query("SELECT * FROM repartidores WHERE celular = ? AND estado <> 'Eliminado'", [cel]);
   const NO = 'Celular o PIN incorrectos.';
   if (!r) throw new AppError(NO, 401);
@@ -265,8 +271,10 @@ async function ingresar(celular, pin) {
          intentos_fallidos = IF(bloqueado_hasta > NOW(), 0, intentos_fallidos) WHERE id = ?`, [MAX_INTENTOS, BLOQUEO_MIN, r.id]);
     throw new AppError(NO, 401);
   }
-  await pool.query('UPDATE repartidores SET intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = ?', [r.id]);
-  return { id: r.id, sello: sello(r.pin_hash), debeCambiarPin: !r.pin_cambiado };
+  // Con un PIN antiguo de 4 números entra, pero antes de seguir debe crear uno de 6
+  const antiguo = PIN_ANTIGUO.test(String(pin));
+  await pool.query(`UPDATE repartidores SET intentos_fallidos = 0, bloqueado_hasta = NULL${antiguo ? ', pin_cambiado = 0' : ''} WHERE id = ?`, [r.id]);
+  return { id: r.id, sello: sello(r.pin_hash), debeCambiarPin: !r.pin_cambiado || antiguo };
 }
 
 // Para cada petición del portal: el repartidor de la sesión, si sigue activo y con el mismo PIN
@@ -280,9 +288,9 @@ async function deSesion(s) {
 async function cambiarPin(r, actual, nuevo) {
   if (!(await bcrypt.compare(String(actual || ''), r.pin_hash))) throw new AppError('Tu PIN actual no es correcto.', 400);
   const p = String(nuevo || '');
-  if (!/^\d{4}$/.test(p)) throw new AppError('El PIN nuevo deben ser 4 números.');
+  if (!PIN_VALIDO.test(p)) throw new AppError('El PIN nuevo deben ser 6 números.');
   if (pinFacil(p)) {
-    throw new AppError('Elige un PIN difícil de adivinar (no 1234, 1111 ni números seguidos).');
+    throw new AppError('Elige un PIN difícil de adivinar (no 111111, 123456, 123123 ni números seguidos).');
   }
   const hash = await bcrypt.hash(p, 10);
   await pool.query('UPDATE repartidores SET pin_hash = ?, pin_cambiado = 1, pin_cambiado_en = NOW() WHERE id = ?', [hash, r.id]);
@@ -422,7 +430,7 @@ async function fotoParaClienta(repartidorId, clienteIds) {
 }
 
 module.exports = {
-  PIN_INICIAL, VEHICULOS, postular, postulaciones, aceptar, rechazar, fotoPostulacion, crear,
+  PIN_INICIAL, LARGO_PIN, VEHICULOS, postular, postulaciones, aceptar, rechazar, fotoPostulacion, crear,
   listar, actualizar, reiniciarPin, eliminar, foto, ingresar, deSesion, cambiarPin, perfil,
   pedidosPanel, pedidosDe, asignar, marcarListo, recoger, entregar, guardarUbicacion, seguimiento, fotoParaClienta
 };
