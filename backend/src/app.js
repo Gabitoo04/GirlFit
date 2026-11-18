@@ -4,7 +4,10 @@ const session = require('express-session');
 const path = require('path');
 
 const app = express();
-app.set('trust proxy', 1);
+// La IP real que manda un intermediario (X-Forwarded-For) solo se cree si la conexión viene de esta misma laptop, que
+// es por donde entra el túnel (Tailscale). Con "1" cualquiera en el wifi podía inventarse la IP: saltarse los límites
+// por IP o decir 127.0.0.1 y pasar por la laptop del gimnasio (que siempre tiene acceso al panel).
+app.set('trust proxy', 'loopback');
 
 // Cabeceras de seguridad estándar (clickjacking, rastreo de tipos, referer, etc.).
 // COOP permite ventanas emergentes (validación bancaria de Mercado Pago).
@@ -156,15 +159,24 @@ const MI_CUENTA = path.join(__dirname, '../../frontend/web/pages/mi-cuenta.html'
 app.get('/app', (req, res) => {
   // /app y /app/ son la misma ruta en Express: sin la barra final, se redirige (alcance del service worker: /app/)
   if (!req.originalUrl.split('?')[0].endsWith('/')) return res.redirect('/app/');
-  const html = fs.readFileSync(MI_CUENTA, 'utf8')
-    .replace('<html lang="es">', '<html lang="es" class="modo-app">')
-    .replace('<head>', `<head>
+  res.set('Cache-Control', 'no-cache').type('html').send(paginaApp());
+});
+// La página de /app se arma una vez y se guarda; solo se vuelve a leer si mi-cuenta.html cambió (por su fecha)
+let appGuardada = { fecha: 0, html: '' };
+function paginaApp() {
+  const fecha = fs.statSync(MI_CUENTA).mtimeMs;
+  if (fecha !== appGuardada.fecha) {
+    const html = fs.readFileSync(MI_CUENTA, 'utf8')
+      .replace('<html lang="es">', '<html lang="es" class="modo-app">')
+      .replace('<head>', `<head>
 <base href="/paginaweb/pages/">
 <link rel="manifest" href="/app/manifest.webmanifest">
 <meta name="theme-color" content="#AD5577">
 <link rel="apple-touch-icon" href="/img/app/girlfit-192.png">`);
-  res.set('Cache-Control', 'no-cache').type('html').send(html);
-});
+    appGuardada = { fecha, html };
+  }
+  return appGuardada.html;
+}
 // Íconos y manifiesto de la app: públicos, se pueden mostrar desde otros sitios (PWABuilder, tiendas de apps)
 app.use(['/img/app', '/app/manifest.webmanifest'], (req, res, next) => {
   res.set({ 'Cross-Origin-Resource-Policy': 'cross-origin', 'Access-Control-Allow-Origin': '*' });

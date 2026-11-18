@@ -116,4 +116,11 @@ describe('Equipos autorizados para el panel', () => {
       if (antes === undefined) delete process.env.EQUIPOS_AUTORIZADOS; else process.env.EQUIPOS_AUTORIZADOS = antes;
     }
   });
+
+  it('solo se cree la IP que manda el túnel si la conexión viene de esta laptop (no desde el wifi)', () => {
+    const confia = require('../src/app').get('trust proxy fn');
+    assert.equal(confia('127.0.0.1', 0), true, 'el túnel entra por la propia laptop');
+    assert.equal(confia('::1', 0), true);
+    assert.equal(confia('192.168.1.20', 0), false, 'un equipo del wifi no puede inventarse la IP con X-Forwarded-For');
+  });
 });
