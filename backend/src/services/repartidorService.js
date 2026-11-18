@@ -75,8 +75,12 @@ function datos(d = {}, { conNombre = true } = {}) {
     .map(x => String(x).trim()).filter(Boolean);
   if (!lista.length) throw new AppError('Elige al menos un distrito donde puedes repartir.');
   if (lista.length > 15) throw new AppError('Elige como máximo 15 distritos.');
-  lista.forEach(x => validar.textoLibre(x, { campo: 'El distrito', max: 40 }));
-  r.distritos = [...new Set(lista)].join(', ');
+  // Solo los distritos a los que llega el delivery (Delivery -> Configuración), con el nombre de esa lista
+  const delivery = require('./deliveryService');
+  const zona = delivery.config();
+  const fuera = lista.filter(x => !delivery.distritoDeLaZona(x, zona));
+  if (fuera.length) throw new AppError(`El delivery llega solo a ${zona.distritos.join(', ')}. Quita: ${fuera.join(', ')}.`);
+  r.distritos = [...new Set(lista.map(x => delivery.distritoDeLaZona(x, zona)))].join(', ');
   return r;
 }
 

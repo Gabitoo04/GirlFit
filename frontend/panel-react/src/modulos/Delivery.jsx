@@ -83,11 +83,13 @@ export default function Delivery({ sesion, ir }) {
   }, [estadoPost]);
 
   // ---------- Configuración ----------
-  const [config, setConfig] = useState({ activo: true, costo: '', gratis_desde: '' });
+  const [config, setConfig] = useState({ activo: true, costo: '', gratis_desde: '', distritos: '' });
+  const [zona, setZona] = useState([]); // distritos guardados: la tienda y los repartidores solo usan estos
   const cargarConfig = useCallback(async () => {
     try {
       const d = await api('/api/delivery/config');
-      setConfig({ activo: !!d.activo, costo: String(d.costo ?? ''), gratis_desde: d.gratis_desde === null ? '' : String(d.gratis_desde) });
+      setConfig({ activo: !!d.activo, costo: String(d.costo ?? ''), gratis_desde: d.gratis_desde === null ? '' : String(d.gratis_desde), distritos: (d.distritos || []).join('\n') });
+      setZona(d.distritos || []);
     } catch (e) { /* sin datos */ }
   }, []);
 
@@ -467,6 +469,11 @@ export default function Delivery({ sesion, ir }) {
             <div className="col-md-3"><CampoNumero etiqueta={<span className="small fw-bold">Costo del envío (S/)</span>} id="deliveryCosto" valor={config.costo} alCambiar={v => setConfig(c => ({ ...c, costo: v }))} decimales={2} min={0} max={500} obligatorio clase="" placeholder="Ej.: 10.00" /></div>
             <div className="col-md-3"><CampoNumero etiqueta={<span className="small fw-bold">Gratis desde (S/)</span>} id="deliveryGratis" valor={config.gratis_desde} alCambiar={v => setConfig(c => ({ ...c, gratis_desde: v }))} decimales={2} min={0} clase="" placeholder="Vacío = nunca gratis" /></div>
             <div className="col-md-3"><button className="btn btn-gym fw-bold w-100" type="button" id="btnGuardarDelivery" onClick={guardarConfig}><i className="fas fa-save me-2"></i>Guardar</button></div>
+            <div className="col-md-6">
+              <label className="form-label small fw-bold" htmlFor="deliveryDistritos">Distritos a los que llega el delivery (uno por renglón)</label>
+              <textarea className="form-control" id="deliveryDistritos" rows={6} maxLength={1500} value={config.distritos} onChange={e => setConfig(c => ({ ...c, distritos: e.target.value }))} />
+              <div className="form-text">La tienda web solo deja pedir delivery a estos distritos, y los repartidores eligen entre ellos al postular.</div>
+            </div>
           </div>
         </div>
       </div>
@@ -536,7 +543,20 @@ export default function Delivery({ sesion, ir }) {
                   <div className="col-12 mb-3 form-check ms-2"><input className="form-check-input" type="checkbox" id="dl-soat" checked={editando.soat_vigente} onChange={e => poner('soat_vigente')(e.target.checked)} /><label className="form-check-label" htmlFor="dl-soat">SOAT vigente</label></div>
                 </div>
               ) : null}
-              <Campo etiqueta="Distritos donde reparte (separados por coma)" valor={editando.distritos} alCambiar={poner('distritos')} clase="mb-3" />
+              <fieldset className="mb-3">
+                <legend className="form-label fs-6 mb-1">Distritos donde reparte</legend>
+                {(() => {
+                  const marcados = String(editando.distritos || '').split(',').map(x => x.trim()).filter(Boolean);
+                  const cambiar = (d, si) => poner('distritos')((si ? [...marcados, d] : marcados.filter(x => x !== d)).join(', '));
+                  // También los que tenía de antes y ya no están en la lista, para poder quitarlos
+                  return [...zona, ...marcados.filter(m => !zona.includes(m))].map((d, i) => (
+                    <div className="form-check form-check-inline" key={d}>
+                      <input className="form-check-input" type="checkbox" id={`dl-dist-${i}`} checked={marcados.includes(d)} onChange={e => cambiar(d, e.target.checked)} />
+                      <label className={`form-check-label${zona.includes(d) ? '' : ' text-danger text-decoration-line-through'}`} htmlFor={`dl-dist-${i}`}>{d}</label>
+                    </div>
+                  ));
+                })()}
+              </fieldset>
               {!editando.nuevo ? <Selector etiqueta="Estado" valor={editando.estado} alCambiar={poner('estado')} opciones={['Activo', 'Inactivo']} clase="mb-2" /> : null}
             </Modal.Body>
             <Modal.Footer><BotonesGuardar alCancelar={() => setEditando(null)} guardando={guardando} /></Modal.Footer>

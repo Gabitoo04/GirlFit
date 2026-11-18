@@ -92,7 +92,7 @@ describe('Descuento para socias', () => {
     assert.equal(q.status, 409);
     assert.match(q.datos.error, /registrado en el gimnasio con otro correo/);
     const r = await web.post('/api/publico/pedido', { ...cuerpo, entrega: 'Delivery', contraentrega: true, clave: require('crypto').randomUUID(),
-      envio: { direccion: 'Av. Los Olivos 123', distrito: 'Los Olivos', celular: '987222333', lat: -12.0, lng: -77.07 } });
+      envio: { direccion: 'Av. Los Olivos 123', distrito: 'José Leonardo Ortiz', celular: '987222333', lat: -12.0, lng: -77.07 } });
     assert.equal(r.status, 409);
     const [[{ n }]] = await ctx.pool.query('SELECT COUNT(*) AS n FROM ventas WHERE cliente_id = ?', [c.id]);
     assert.equal(n, 0, 'no quedó ningún pedido a su nombre');
@@ -109,7 +109,7 @@ describe('Descuento para socias', () => {
       await web.post('/api/publico/correo/codigo', { correo });
       const verificacion = (await web.post('/api/publico/correo/verificar', { correo, codigo: '123456' })).datos.verificacion;
       const cuerpo = { documento: c.dni, correo, telefono: '987654321', verificacion, carrito: [{ id: producto.id, cantidad: 1 }], entrega: 'Delivery',
-        envio: { direccion: 'Av. Los Olivos 123', distrito: 'Los Olivos', celular: '987654321', lat: -12.0, lng: -77.07 }, contraentrega: true };
+        envio: { direccion: 'Av. Los Olivos 123', distrito: 'José Leonardo Ortiz', celular: '987654321', lat: -12.0, lng: -77.07 }, contraentrega: true };
       const q = await web.post('/api/publico/pedido/cotizar', cuerpo);
       assert.deepEqual([q.datos.socia, q.datos.envio, q.datos.total], [true, 0, 441.63]);
       const r = await web.post('/api/publico/pedido', { ...cuerpo, clave: require('crypto').randomUUID() });

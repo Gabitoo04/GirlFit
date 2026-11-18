@@ -7,7 +7,7 @@ const { iniciar } = require('./helpers/entorno');
 
 let ctx, producto;
 const vencimiento = () => `12/${String((new Date().getFullYear() + 3) % 100).padStart(2, '0')}`;
-const envio = { direccion: 'Av. Los Olivos 123, dpto 401', distrito: 'Los Olivos', referencia: 'Frente al parque', celular: '987654321', lat: -12.0, lng: -77.07 };
+const envio = { direccion: 'Av. Los Olivos 123, dpto 401', distrito: 'José Leonardo Ortiz', referencia: 'Frente al parque', celular: '987654321', lat: -12.0, lng: -77.07 };
 
 // La app manda su token en "Authorization: Bearer …" (sin cookies)
 function app(token) {

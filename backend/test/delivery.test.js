@@ -10,7 +10,7 @@ let ctx, admin, web, producto;
 const correoNuevo = () => `delivery.${crypto.randomBytes(4).toString('hex')}@gmail.com`;
 const vencimiento = () => `12/${String((new Date().getFullYear() + 3) % 100).padStart(2, '0')}`;
 const tokenTarjeta = async () => (await web.post('/api/publico/pasarela/tokenizar', { metodo: 'Tarjeta', numero: '4111111111111111', vencimiento: vencimiento(), cvv: '123' })).datos.token;
-const envio = { direccion: 'Av. Los Olivos 123, dpto 401', distrito: 'Los Olivos', referencia: 'Frente al parque', celular: '987654321' };
+const envio = { direccion: 'Av. Los Olivos 123, dpto 401', distrito: 'José Leonardo Ortiz', referencia: 'Frente al parque', celular: '987654321' };
 
 async function verificar(correo) {
   await web.post('/api/publico/correo/codigo', { correo });
@@ -40,12 +40,32 @@ describe('Delivery', () => {
   it('el panel configura el costo y desde cuánto es gratis; la web lo lee', async () => {
     const r = await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000' });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
-    assert.deepEqual((await web.get('/api/publico/delivery')).datos, { activo: true, costo: 8.5, gratis_desde: 1000 });
+    const { distritos, ...resto } = (await web.get('/api/publico/delivery')).datos;
+    assert.deepEqual(resto, { activo: true, costo: 8.5, gratis_desde: 1000 });
+    assert.ok(distritos.includes('Chiclayo') && distritos.includes('José Leonardo Ortiz'), 'por defecto, Chiclayo y alrededores');
     assert.equal((await admin.put('/api/ventas/delivery/config', { activo: true, costo: '-1', gratis_desde: '' })).status, 400);
     // Vacío = el envío nunca es gratis (no vuelve al monto por defecto)
     await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '' });
     assert.equal((await web.get('/api/publico/delivery')).datos.gratis_desde, null);
     await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000' });
+  });
+
+  it('solo llega a los distritos de la lista (editable en el panel); sin tildes también vale', async () => {
+    const fuera = await pedir({ entrega: 'Delivery', envio: { ...envio, distrito: 'Miraflores' }, contraentrega: true });
+    assert.equal(fuera.status, 400);
+    assert.match(fuera.datos.error, /llega solo a Chiclayo, José Leonardo Ortiz/);
+    const sinTilde = await pedir({ entrega: 'Delivery', envio: { ...envio, distrito: 'jose leonardo ortiz' }, contraentrega: true });
+    assert.equal(sinTilde.status, 200, JSON.stringify(sinTilde.datos));
+    assert.equal((await ventaDe(sinTilde.datos.comprobante)).distrito_envio, 'José Leonardo Ortiz', 'se guarda con el nombre de la lista');
+    // El panel cambia la lista (uno por renglón); vacía no se acepta
+    assert.equal((await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000', distritos: '' })).status, 400);
+    const r = await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000', distritos: 'Chiclayo\nPimentel\n chiclayo ' });
+    assert.deepEqual(r.datos.distritos, ['Chiclayo', 'Pimentel'], 'sin repetidos ni espacios');
+    assert.equal((await pedir({ entrega: 'Delivery', envio, contraentrega: true })).status, 400, 'José Leonardo Ortiz ya no está');
+    // Editar el costo sin mandar distritos no los borra
+    await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000' });
+    assert.deepEqual((await web.get('/api/publico/delivery')).datos.distritos, ['Chiclayo', 'Pimentel']);
+    await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000', distritos: require('../src/services/deliveryService').DISTRITOS_POR_DEFECTO });
   });
 
   it('pagado en línea: suma el envío, queda Por enviar y recepción lo lleva a En camino y Entregado', async () => {
@@ -54,7 +74,7 @@ describe('Delivery', () => {
     const total = +(Number(producto.precio) + 8.5).toFixed(2);
     assert.equal(r.datos.monto, total, 'productos + S/ 8.50 de envío');
     let v = await ventaDe(r.datos.comprobante);
-    assert.deepEqual([v.entrega, v.tipo_entrega, v.distrito_envio, Number(v.costo_envio), v.estado_pago], ['Por enviar', 'Delivery', 'Los Olivos', 8.5, 'Pagado']);
+    assert.deepEqual([v.entrega, v.tipo_entrega, v.distrito_envio, Number(v.costo_envio), v.estado_pago], ['Por enviar', 'Delivery', 'José Leonardo Ortiz', 8.5, 'Pagado']);
 
     const lista = (await admin.get('/api/ventas/pedidos-web')).datos;
     assert.ok(lista.some(p => p.id === v.id && p.entrega === 'Por enviar' && p.direccion_envio === envio.direccion), 'recepción lo ve con la dirección');

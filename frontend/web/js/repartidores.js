@@ -8,6 +8,14 @@
   const MOTOR = ['Moto', 'Auto'];
   let foto = null; // data URL ya reducida
 
+  // Distritos: los mismos a los que llega el delivery (panel: Delivery -> Configuración)
+  const esc = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  fetch('/api/publico/delivery').then(r => r.json()).then(d => {
+    const lista = Array.isArray(d.distritos) ? d.distritos : [];
+    $('p_distritos').innerHTML = lista.map((x, i) => `<div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d${i}" value="${esc(x)}"><label class="form-check-label" for="p_d${i}">${esc(x)}</label></div>`).join('')
+      || '<span class="small text-muted">Por ahora no estamos recibiendo repartidores.</span>';
+  }).catch(() => { $('p_distritos').innerHTML = '<span class="small text-danger">No se pudieron cargar los distritos. Recarga la página.</span>'; });
+
   $('p_vehiculo').addEventListener('change', () => {
     const conMotor = MOTOR.includes($('p_vehiculo').value);
     document.querySelectorAll('.p-motor').forEach(el => el.classList.toggle('d-none', !conMotor));

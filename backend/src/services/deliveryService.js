@@ -3,7 +3,7 @@
 // =============================================
 // Pedido del docente. La clienta pide sus suplementos a domicilio desde la tienda web y sigue su pedido en Mi cuenta;
 // recepción lo maneja en Historial de Ventas. Estados: Por enviar -> En camino (se anota quién lo lleva) -> Entregado.
-// Envío: costo fijo, gratis desde un monto (Gestión de Tienda). Pago en línea o contraentrega (efectivo o Yape al
+// Envío: costo fijo, gratis desde un monto, solo a los distritos de la lista (Delivery -> Configuración). Pago en línea o contraentrega (efectivo o Yape al
 // recibir): el pago queda Pendiente y, al entregarlo, se cobra y entra a la caja de ese día.
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
@@ -11,6 +11,12 @@ const validar = require('../utils/validar');
 const configWeb = require('./configWebService');
 
 const POR_DEFECTO = { activo: true, costo: 10, gratis_desde: 150 };
+// Distritos a los que llega el delivery (por ahora solo Chiclayo y alrededores; las 2 sedes están en Chiclayo).
+// Se cambian en el panel: Delivery -> Configuración. La tienda y la postulación de repartidores usan esta lista.
+const DISTRITOS_POR_DEFECTO = ['Chiclayo', 'José Leonardo Ortiz', 'La Victoria', 'Pimentel', 'Pomalca', 'Picsi', 'Reque', 'Lambayeque', 'Monsefú'];
+const MAX_DISTRITOS = 30;
+// Para comparar sin tildes ni mayúsculas: "Jose Leonardo Ortiz" = "José Leonardo Ortiz"
+const clave = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const METODOS_CONTRAENTREGA = ['Efectivo', 'Yape', 'Plin'];
 const avisar = () => require('../sockets/web').avisarWeb(['cuentas', 'pedidos']);
 
@@ -21,8 +27,24 @@ function config() {
     activo: c.activo !== undefined ? !!c.activo : POR_DEFECTO.activo,
     costo: c.costo !== undefined ? Number(c.costo) : POR_DEFECTO.costo,
     // Guardado vacío (null) = el envío nunca es gratis; sin guardar todavía = el monto por defecto
-    gratis_desde: 'gratis_desde' in c ? (c.gratis_desde === null ? null : Number(c.gratis_desde)) : POR_DEFECTO.gratis_desde
+    gratis_desde: 'gratis_desde' in c ? (c.gratis_desde === null ? null : Number(c.gratis_desde)) : POR_DEFECTO.gratis_desde,
+    distritos: Array.isArray(c.distritos) && c.distritos.length ? c.distritos : DISTRITOS_POR_DEFECTO
   };
+}
+
+// El distrito escrito o elegido, con el nombre de la lista; null si el delivery no llega ahí
+function distritoDeLaZona(texto, c = config()) {
+  const k = clave(texto);
+  return k ? c.distritos.find(d => clave(d) === k) || null : null;
+}
+
+// Lista de distritos que llega del panel (array o texto separado por comas o renglones)
+function leerDistritos(valor) {
+  const lista = (Array.isArray(valor) ? valor : String(valor || '').split(/[,\n]/)).map(x => String(x).trim().replace(/\s+/g, ' ')).filter(Boolean);
+  if (!lista.length) throw new AppError('Escribe al menos un distrito al que llegue el delivery.');
+  if (lista.length > MAX_DISTRITOS) throw new AppError(`Escribe como máximo ${MAX_DISTRITOS} distritos.`);
+  lista.forEach(x => validar.textoLibre(x, { campo: 'El distrito', max: 40 }));
+  return lista.filter((x, i) => lista.findIndex(y => clave(y) === clave(x)) === i);
 }
 
 function guardarConfig(d = {}) {
@@ -31,7 +53,8 @@ function guardarConfig(d = {}) {
     costo: validar.monto(d.costo, { campo: 'El costo del envío', min: 0, permiteMin: true, max: 500 }),
     // Vacío = el envío nunca es gratis
     gratis_desde: d.gratis_desde === '' || d.gratis_desde === null || d.gratis_desde === undefined
-      ? null : validar.monto(d.gratis_desde, { campo: 'El monto para envío gratis', min: 0, permiteMin: true, max: 100000 })
+      ? null : validar.monto(d.gratis_desde, { campo: 'El monto para envío gratis', min: 0, permiteMin: true, max: 100000 }),
+    distritos: d.distritos === undefined ? config().distritos : leerDistritos(d.distritos)
   };
   configWeb.guardarAjustes({ delivery: nueva });
   require('../sockets/web').avisarWeb(['productos']);
@@ -49,9 +72,13 @@ function validarEnvio(d = {}, { contraentrega = false } = {}) {
   if (!config().activo) throw new AppError('Por ahora no hacemos delivery: puedes recoger tu pedido en el gimnasio.');
   const direccion = validar.textoLibre(d.direccion, { campo: 'La dirección de entrega', obligatorio: true, max: 200 });
   if (direccion.length < 8) throw new AppError('Escribe la dirección completa (calle, número y, si tiene, departamento).');
+  const c = config();
+  const escrito = validar.textoLibre(d.distrito, { campo: 'El distrito', obligatorio: true, max: 80 });
+  const distrito = distritoDeLaZona(escrito, c);
+  if (!distrito) throw new AppError(`Por ahora el delivery llega solo a ${c.distritos.join(', ')}. Puedes recoger tu pedido en el gimnasio.`);
   return {
     direccion,
-    distrito: validar.textoLibre(d.distrito, { campo: 'El distrito', obligatorio: true, max: 80 }),
+    distrito,
     referencia: validar.textoLibre(d.referencia, { campo: 'La referencia', max: 200 }),
     celular: validar.celular(d.celular, { campo: 'El celular para la entrega', obligatorio: true }),
     ...puntoMapa(d.lat, d.lng),
@@ -180,4 +207,4 @@ async function cancelarPorClienta(ventaId, clienteIds) {
   return { id: v.id, cancelado: true };
 }
 
-module.exports = { cancelarPorClienta, config, guardarConfig, costoEnvio, validarEnvio, puntoMapa, enviar, entregar, pedidosDeClienta, METODOS_CONTRAENTREGA };
+module.exports = { cancelarPorClienta, config, guardarConfig, distritoDeLaZona, DISTRITOS_POR_DEFECTO, costoEnvio, validarEnvio, puntoMapa, enviar, entregar, pedidosDeClienta, METODOS_CONTRAENTREGA };

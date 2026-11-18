@@ -288,7 +288,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     const celRep = '9' + String(Math.floor(10000000 + Math.random() * 89999999));
     const jpg = await require('sharp')({ create: { width: 40, height: 40, channels: 3, background: '#198754' } }).jpeg().toBuffer();
     const post = await e.ctx.cliente().post('/api/publico/repartidores/postular', { nombres: 'Mario Andrés', apellidos: 'Torres Salas', dni: String(72000000 + Math.floor(Math.random() * 999999)),
-      celular: celRep, vehiculo: 'Bicicleta', distritos: ['Surco'], foto: `data:image/jpeg;base64,${jpg.toString('base64')}` });
+      celular: celRep, vehiculo: 'Bicicleta', distritos: ['Pimentel'], foto: `data:image/jpeg;base64,${jpg.toString('base64')}` });
     assert.equal(post.status, 200, JSON.stringify(post.datos));
     const repartidor = (await admin.post(`/api/delivery/postulaciones/${post.datos.id}/aceptar`)).datos;
 
@@ -306,24 +306,26 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.click('#w_delivery');
     await page.waitForSelector('#w_dir', { visible: true });
     assert.equal(await page.$eval('#w_cel_envio', x => x.value), celular, 'propone su celular para la entrega');
-    await page.type('#w_dir', 'Jr. Las Flores 456, dpto 201'); await page.type('#w_distrito', 'Surco'); await page.type('#w_ref', 'Casa verde');
+    await page.type('#w_dir', 'Jr. Las Flores 456, dpto 201'); await page.select('#w_distrito', 'José Leonardo Ortiz'); await page.type('#w_ref', 'Casa verde');
     await page.click('#w_pago_recibir');
     await page.click('.swal2-confirm');
     assert.match(await nav.textoAlerta(page), /Marca en el mapa/, 'sin el punto del mapa no deja seguir');
     await page.waitForSelector('#w_mapa.leaflet-container', { timeout: 20000 });
-    // Nominatim falso: el punto marcado está en "Jr. Las Flores", Santiago de Surco
+    // Nominatim falso: el punto marcado está en "Jr. Las Flores", José Leonardo Ortiz (Chiclayo)
     const falso = require('http').createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      if (req.url.startsWith('/search')) return res.end(JSON.stringify(new URL(req.url, 'http://x').searchParams.get('q') === 'Jirón Las Flores, Santiago de Surco' ? [{ lat: '-12.14', lon: '-76.99' }] : []));
-      res.end(JSON.stringify({ address: { road: 'Jr. Las Flores', city: 'Santiago de Surco', neighbourhood: 'Urb. Los Álamos' } }));
+      // Solo encuentra la calle sin número (así el pin queda en "tu calle", no en la casa exacta)
+      const q = new URL(req.url, 'http://x').searchParams.get('q') || '';
+      if (req.url.startsWith('/search')) return res.end(JSON.stringify(q.includes('Las Flores') && !/\d/.test(q) ? [{ lat: '-6.765', lon: '-79.845' }] : []));
+      res.end(JSON.stringify({ address: { road: 'Jr. Las Flores', city: 'José Leonardo Ortiz', neighbourhood: 'Urb. Los Álamos' } }));
     });
     await new Promise(ok => falso.listen(0, '127.0.0.1', ok));
     const nominatimAntes = process.env.NOMINATIM_URL;
     process.env.NOMINATIM_URL = `http://127.0.0.1:${falso.address().port}`;
     try {
       // Escribe la dirección: el pin va solo a su calle
-      await page.$eval('#w_distrito', x => { x.value = ''; });
-      await page.type('#w_distrito', 'Surco'); await page.click('#w_ref');
+      await page.select('#w_distrito', '');
+      await page.select('#w_distrito', 'José Leonardo Ortiz'); await page.click('#w_ref');
       await page.waitForSelector('#w_mapa .gf-pin');
       assert.match(await page.$eval('#w_mapa_ayuda', x => x.textContent), /Ubicamos tu calle/);
       // Toca el mapa en su casa (fuera del pin, que quedó al centro): ahí queda el pin
@@ -336,10 +338,10 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
       await page.$eval('#w_distrito', x => { x.value = ''; });
       const caja = await page.$eval('#w_mapa', x => { const r = x.getBoundingClientRect(); return { x: r.left + r.width / 3, y: r.top + r.height / 3 }; });
       await page.mouse.click(caja.x, caja.y);
-      await page.waitForFunction(() => document.getElementById('w_distrito').value === 'Santiago de Surco');
+      await page.waitForFunction(() => document.getElementById('w_distrito').value === 'José Leonardo Ortiz');
       // "Mi ubicación" desde una computadora (precisión de 2 km): avisa que es aproximada
       await page.browserContext().overridePermissions(e.base, ['geolocation']);
-      await page.setGeolocation({ latitude: -12.13, longitude: -76.99, accuracy: 2000 });
+      await page.setGeolocation({ latitude: -6.77, longitude: -79.84, accuracy: 2000 });
       await page.click('#w_mi_ubicacion');
       await page.waitForFunction(() => /aproximada \(unos 2 km\)/.test(document.getElementById('w_mapa_ayuda').textContent));
     } finally { process.env.NOMINATIM_URL = nominatimAntes; falso.close(); }
@@ -352,7 +354,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await nav.esperarTitulo(page, /Tus datos/);
     await page.waitForSelector('#w_mapa .gf-pin', { timeout: 20000 });
     assert.deepEqual(await page.evaluate(() => ['w_dni', 'w_dir', 'w_distrito', 'w_ref'].map(id => document.getElementById(id).value).concat(document.getElementById('w_pago_recibir').checked)),
-      [s.dni, 'Jr. Las Flores 456, dpto 201', 'Santiago de Surco', 'Casa verde', true]);
+      [s.dni, 'Jr. Las Flores 456, dpto 201', 'José Leonardo Ortiz', 'Casa verde', true]);
     await page.click('.swal2-confirm');
     await nav.esperarTitulo(page, /Confirmar pedido/); // el correo ya verificado no pide otro código
     await page.click('.swal2-confirm');
@@ -372,14 +374,14 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await nav.esperarTitulo(page, /carrito/); await page.click('.swal2-confirm');
     await page.waitForSelector('#w_delivery'); await page.click('#w_delivery');
     await page.waitForSelector('#w_mapa .gf-pin', { timeout: 20000 });
-    assert.deepEqual(await page.evaluate(() => [document.getElementById('w_dir').value, document.getElementById('w_distrito').value]), ['Jr. Las Flores 456, dpto 201', 'Santiago de Surco']);
+    assert.deepEqual(await page.evaluate(() => [document.getElementById('w_dir').value, document.getElementById('w_distrito').value]), ['Jr. Las Flores 456, dpto 201', 'José Leonardo Ortiz']);
     await page.waitForFunction(() => /último pedido/.test(document.getElementById('w_mapa_ayuda').textContent));
     await page.click('.swal2-cancel');
     assert.deepEqual(page.erroresJS, []);
     await page.cerrar();
     const [[v]] = await e.ctx.pool.query("SELECT v.id, v.entrega, v.contraentrega, v.costo_envio, v.destino_lat, p.estado, p.comprobante FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.cliente_id = ? ORDER BY v.id DESC LIMIT 1", [s.id]);
     assert.deepEqual([v.entrega, v.contraentrega, Number(v.costo_envio), v.estado], ['Por enviar', 1, 7.5, 'Pendiente']);
-    assert.ok(Math.abs(Number(v.destino_lat) + 12.05) < 1, 'guardó el punto del mapa (Lima)');
+    assert.ok(Math.abs(Number(v.destino_lat) + 6.77) < 1, 'guardó el punto del mapa (Chiclayo)');
 
     // La clienta sigue su pedido en Mi cuenta
     const cuenta = await nav.pagina(e);
@@ -463,7 +465,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     const verificacion = (await web.post('/api/publico/correo/verificar', { correo, codigo: '123456' })).datos.verificacion;
     const r = await web.post('/api/publico/pedido', { documento: s.dni, nombres: 'Clienta', apellidos: 'Pedido Paz', telefono: '9' + s.dni, correo, verificacion,
       carrito: [{ id: producto.id, cantidad: 1 }], entrega: 'Delivery', contraentrega: true, clave: require('crypto').randomUUID(),
-      envio: { direccion: 'Av. Los Olivos 123', distrito: 'Los Olivos', celular: '9' + s.dni, lat: -11.99, lng: -77.07 } });
+      envio: { direccion: 'Av. Los Olivos 123', distrito: 'Chiclayo', celular: '9' + s.dni, lat: -11.99, lng: -77.07 } });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
     const [[v]] = await e.ctx.pool.query('SELECT v.id FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE p.comprobante = ?', [r.datos.comprobante]);
     return { s, v };
@@ -519,7 +521,10 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
       await page.select('#p_vehiculo', 'Moto');
       await page.waitForSelector('#p_placa', { visible: true });
       await page.type('#p_placa', '4321-ZX'); await page.type('#p_licencia', 'Q87654321'); await page.click('#p_soat');
-      await page.click('#p_distritos input[value="Miraflores"]');
+      // Los distritos salen de la configuración del delivery (Chiclayo y alrededores)
+      await page.waitForSelector('#p_distritos input[value="Pimentel"]');
+      assert.equal(await page.$('#p_distritos input[value="Miraflores"]'), null, 'ya no muestra distritos de Lima');
+      await page.click('#p_distritos input[value="Pimentel"]');
       const archivo = require('path').join(require('os').tmpdir(), `foto-${dni}.jpg`);
       require('fs').writeFileSync(archivo, await require('sharp')({ create: { width: 300, height: 300, channels: 3, background: '#f192b9' } }).jpeg().toBuffer());
       const input = await page.$('#p_foto');
@@ -533,7 +538,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
       await nav.esperarTitulo(page, /Gracias|No se pudo/);
       assert.match(await nav.textoAlerta(page), /Recibimos tu postulación/);
       const [[p]] = await e.ctx.pool.query('SELECT vehiculo, placa, distritos, LENGTH(foto) > 1000 AS con_foto FROM postulaciones_repartidor WHERE dni = ?', [dni]);
-      assert.deepEqual([p.vehiculo, p.placa, p.distritos, p.con_foto], ['Moto', '4321-ZX', 'Miraflores', 1]);
+      assert.deepEqual([p.vehiculo, p.placa, p.distritos, p.con_foto], ['Moto', '4321-ZX', 'Pimentel', 1]);
       assert.deepEqual(page.erroresJS, []);
     } finally { await page.cerrar(); }
   });

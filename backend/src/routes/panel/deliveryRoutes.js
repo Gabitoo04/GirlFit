@@ -84,7 +84,7 @@ router.post('/postulaciones/:id/rechazar', json(async (req, body) => {
 router.get('/config', json(() => delivery.config()));
 router.put('/config', json(async (req, body) => {
   const c = delivery.guardarConfig(body);
-  await anotar(req, 'MODIFICACION', `Cambió el delivery: ${c.activo ? 'activo' : 'apagado'}, S/ ${c.costo.toFixed(2)}${c.gratis_desde !== null ? `, gratis desde S/ ${c.gratis_desde.toFixed(2)}` : ''}`, null, null);
+  await anotar(req, 'MODIFICACION', `Cambió el delivery: ${c.activo ? 'activo' : 'apagado'}, S/ ${c.costo.toFixed(2)}${c.gratis_desde !== null ? `, gratis desde S/ ${c.gratis_desde.toFixed(2)}` : ''}; distritos: ${c.distritos.join(', ')}`, null, null);
   return c;
 }));
 // QR que abre el portal del repartidor en su celular (la dirección con la que se abrió el panel: laptop, IP o túnel)

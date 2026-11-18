@@ -405,6 +405,10 @@
     if (!_delivery) { try { _delivery = await api('/api/publico/delivery'); } catch (e) { _delivery = { activo: false }; } }
     return _delivery;
   }
+  // El delivery llega solo a los distritos de la lista (panel: Delivery -> Configuración). El distrito que trae el
+  // mapa ("Jose Leonardo Ortiz", "JOSÉ LEONARDO ORTIZ") se lleva al nombre de la lista; '' si queda fuera
+  const claveDistrito = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const enZona = (t) => { const k = claveDistrito(t); return (k && ((_delivery && _delivery.distritos) || []).find(d => claveDistrito(d) === k)) || ''; };
   const textoEnvio = (d, subtotal) => {
     if (!d || !d.activo) return '';
     if (d.gratis_desde !== null && subtotal >= d.gratis_desde) return 'envío gratis';
@@ -432,8 +436,9 @@
       return true;
     };
     const conCalle = d && d.direccion;
-    if (d) { poner('w_dir', d.direccion); poner('w_distrito', d.distrito); poner('w_ref', d.zona); }
+    if (d) { poner('w_dir', d.direccion); poner('w_distrito', enZona(d.distrito)); poner('w_ref', d.zona); }
     if (!ayuda) return;
+    if (d && d.distrito && !enZona(d.distrito)) { ayuda.textContent = `Ese punto queda en ${d.distrito}: por ahora el delivery llega solo a ${_delivery.distritos.join(', ')}. Puedes recoger tu pedido en el gimnasio.`; return; }
     if (info.precision > 100) ayuda.textContent = `Tu ubicación es aproximada (unos ${info.precision >= 1000 ? `${Math.round(info.precision / 100) / 10} km` : `${info.precision} m`}). Arrastra el pin hasta tu casa o toca el mapa en el lugar exacto.`;
     else if (!d || (!d.direccion && !d.distrito)) ayuda.textContent = 'Punto marcado. No encontramos la dirección: escríbela arriba.';
     else if (conCalle && !/\d/.test(d.direccion)) ayuda.textContent = '¡Listo! Revisa la dirección y agrega el número de tu casa o dpto.';
@@ -488,7 +493,7 @@
     if (!x) return;
     eligiendo = true;
     const poner = (id, v, siVacio = false) => { const el = document.getElementById(id); if (el && v && (!siVacio || !el.value.trim())) { el.value = v.slice(0, Number(el.maxLength) > 0 ? el.maxLength : 200); el.dataset.auto = el.value; } };
-    poner('w_dir', x.direccion); poner('w_distrito', x.distrito); poner('w_ref', x.zona, true);
+    poner('w_dir', x.direccion); poner('w_distrito', enZona(x.distrito)); poner('w_ref', x.zona, true);
     sugerencias = []; pintarSugerencias();
     const ayuda = document.getElementById('w_mapa_ayuda');
     if (mapaEntrega && Number.isFinite(x.lat)) {
@@ -544,7 +549,7 @@
     try { u = JSON.parse(localStorage.getItem(CLAVE_ENTREGA) || 'null'); } catch (e) { u = null; }
     if (!u || !u.direccion || !mapaEntrega) return;
     const poner = (id, v) => { const el = document.getElementById(id); if (el && v && !el.value) { el.value = v; el.dataset.auto = v; } };
-    poner('w_dir', u.direccion); poner('w_distrito', u.distrito); poner('w_ref', u.referencia);
+    poner('w_dir', u.direccion); poner('w_distrito', enZona(u.distrito)); poner('w_ref', u.referencia);
     if (isFinite(u.lat) && isFinite(u.lng) && u.lat !== null) {
       mapaEntrega.ponerEn(u.lat, u.lng).then(() => {
         pinDeLaClienta = true;
@@ -623,8 +628,9 @@
               ${campo('w_dir', 'Dirección (calle, número, dpto.)', 'maxlength="200" autocomplete="off" placeholder="Ej.: San Pedro 450"')}
               <div id="w_sugerencias" class="gf-sugerencias d-none" role="listbox" aria-label="Direcciones sugeridas"></div>
             </div>
-            <div class="row g-2"><div class="col-6">${campo('w_distrito', 'Distrito', 'maxlength="80"')}</div>
+            <div class="row g-2"><div class="col-6"><label class="form-label small mb-1 mt-2" for="w_distrito">Distrito</label><select id="w_distrito" class="form-select"><option value="">Elige tu distrito</option>${(delivery.distritos || []).map(x => `<option value="${escaparHTML(x)}">${escaparHTML(x)}</option>`).join('')}</select></div>
               <div class="col-6">${campo('w_cel_envio', 'Celular para la entrega', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}</div></div>
+            <div class="small text-muted mt-1">El delivery llega a ${escaparHTML((delivery.distritos || []).join(', '))}.</div>
             ${campo('w_ref', 'Referencia (opcional)', 'maxlength="200" placeholder="Ej.: frente al parque"')}
             <div class="fw-bold small mt-2 mb-1">Punto exacto de entrega</div>
             <div id="w_mapa" class="gf-mapa-web" role="region" aria-label="Mapa del punto de entrega"></div>

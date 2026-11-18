@@ -14,7 +14,7 @@ let ctx, admin, web, producto, foto;
 const sufijo = () => crypto.randomBytes(3).toString('hex');
 const dniNuevo = () => String(73000000 + Math.floor(Math.random() * 999999));
 const celularNuevo = () => '9' + String(10000000 + Math.floor(Math.random() * 89999999));
-const envio = { direccion: 'Av. Los Olivos 123, dpto 401', distrito: 'Los Olivos', referencia: 'Frente al parque', celular: '987654321', lat: -11.9915, lng: -77.0708 };
+const envio = { direccion: 'Av. Los Olivos 123, dpto 401', distrito: 'José Leonardo Ortiz', referencia: 'Frente al parque', celular: '987654321', lat: -11.9915, lng: -77.0708 };
 
 async function verificar(correo) {
   await web.post('/api/publico/correo/codigo', { correo });
@@ -22,7 +22,7 @@ async function verificar(correo) {
 }
 const postulante = (extra = {}) => ({
   nombres: 'Carlos Alberto', apellidos: 'Ramos Quispe', dni: dniNuevo(), celular: celularNuevo(),
-  vehiculo: 'Moto', placa: '1234-AB', licencia: 'Q12345678', soat_vigente: true, distritos: ['Los Olivos', 'Comas'], foto, ...extra
+  vehiculo: 'Moto', placa: '1234-AB', licencia: 'Q12345678', soat_vigente: true, distritos: ['Chiclayo', 'la victoria'], foto, ...extra
 });
 
 // Postula, recepción acepta y devuelve { id, celular } y su sesión del portal (ya con el PIN cambiado)
@@ -85,7 +85,7 @@ describe('Postulaciones de repartidores', () => {
   it('valida los datos: con moto pide placa, licencia y SOAT; siempre pide foto y distritos', async () => {
     const casos = [
       [{ placa: '' }, /placa/], [{ licencia: '' }, /licencia/], [{ soat_vigente: false }, /SOAT/],
-      [{ foto: null }, /foto/], [{ distritos: [] }, /distrito/], [{ vehiculo: 'Avión' }, /moto, bicicleta/], [{ foto: 'data:text/html;base64,PGI+' }, /imagen/]
+      [{ foto: null }, /foto/], [{ distritos: [] }, /distrito/], [{ distritos: ['Chiclayo', 'Miraflores'] }, /Quita: Miraflores/], [{ vehiculo: 'Avión' }, /moto, bicicleta/], [{ foto: 'data:text/html;base64,PGI+' }, /imagen/]
     ];
     for (const [extra, error] of casos) {
       const r = await web.post('/api/publico/repartidores/postular', postulante(extra));
@@ -109,7 +109,7 @@ describe('Postulaciones de repartidores', () => {
     const { datos: { id } } = await web.post('/api/publico/repartidores/postular', d);
     const lista = (await admin.get('/api/delivery/postulaciones')).datos;
     const suya = lista.find(p => p.id === id);
-    assert.deepEqual([suya.vehiculo, suya.placa, suya.distritos, suya.tiene_foto], ['Moto', '1234-AB', 'Los Olivos, Comas', true]);
+    assert.deepEqual([suya.vehiculo, suya.placa, suya.distritos, suya.tiene_foto], ['Moto', '1234-AB', 'Chiclayo, La Victoria', true]);
     assert.equal((await admin.crudo(`/api/delivery/postulaciones/${id}/foto`)).headers.get('content-type'), 'image/jpeg');
 
     const acepta = await admin.post(`/api/delivery/postulaciones/${id}/aceptar`);
