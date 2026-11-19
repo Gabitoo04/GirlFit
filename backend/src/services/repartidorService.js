@@ -346,6 +346,43 @@ async function pedidosDe(repartidorId) {
   return filas.map(f => { const { cliente_id, ...resto } = armar(f); return resto; });
 }
 
+// Portal -> Historial: cuántos pedidos entregó (hoy, esta semana, este mes y en total) y la lista de los entregados
+// del periodo, de 10 en 10. Sin celular ni punto exacto de la clienta: ya no los necesita.
+const PERIODOS_HISTORIAL = {
+  semana: 'v.entregado_en >= CURDATE() - INTERVAL WEEKDAY(CURDATE()) DAY',
+  mes: "v.entregado_en >= DATE_FORMAT(CURDATE(), '%Y-%m-01')",
+  todo: '1 = 1'
+};
+const POR_PAGINA_HISTORIAL = 10;
+async function historialDe(repartidorId, { periodo = 'semana', pagina = 1 } = {}) {
+  const filtro = PERIODOS_HISTORIAL[periodo];
+  if (!filtro) throw new AppError('Periodo inválido.');
+  const pag = Math.max(1, Math.min(10000, parseInt(pagina, 10) || 1));
+  const base = `FROM ventas v JOIN pagos p ON p.id = v.pago_id
+    WHERE v.tipo_entrega = 'Delivery' AND v.entrega = 'Entregado' AND p.estado <> 'Cancelado' AND v.repartidor_id = ?`;
+  const [[conteo]] = await pool.query(
+    `SELECT SUM(DATE(v.entregado_en) = CURDATE()) AS hoy,
+            SUM(${PERIODOS_HISTORIAL.semana}) AS semana,
+            SUM(${PERIODOS_HISTORIAL.mes}) AS mes,
+            COUNT(*) AS total,
+            SUM(${filtro}) AS del_periodo,
+            COALESCE(SUM(IF(${filtro} AND v.contraentrega, v.total, 0)), 0) AS cobrado
+       ${base}`, [repartidorId]);
+  const [filas] = await pool.query(
+    `SELECT v.id, v.distrito_envio, v.direccion_envio, v.total, v.contraentrega, p.metodo_pago,
+            DATE_FORMAT(v.entregado_en, '%Y-%m-%d %H:%i') AS entregado_en,
+            (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' × ', pr.nombre) ORDER BY d.id SEPARATOR ', ') FROM ventas_detalle d JOIN productos pr ON pr.id = d.producto_id WHERE d.venta_id = v.id) AS productos
+       ${base} AND ${filtro}
+      ORDER BY v.entregado_en DESC, v.id DESC LIMIT ? OFFSET ?`, [repartidorId, POR_PAGINA_HISTORIAL, (pag - 1) * POR_PAGINA_HISTORIAL]);
+  const n = (x) => Number(x) || 0;
+  const delPeriodo = n(conteo.del_periodo);
+  return {
+    resumen: { hoy: n(conteo.hoy), semana: n(conteo.semana), mes: n(conteo.mes), total: n(conteo.total), cobrado: n(conteo.cobrado) },
+    periodo, pagina: pag, paginas: Math.max(1, Math.ceil(delPeriodo / POR_PAGINA_HISTORIAL)), cantidad: delPeriodo,
+    pedidos: filas.map(f => ({ ...f, total: Number(f.total), contraentrega: !!f.contraentrega }))
+  };
+}
+
 async function pedido(ventaId) {
   const [[v]] = await pool.query(`${SELECT_PEDIDO} WHERE v.id = ?`, [Number(ventaId) || 0]);
   if (!v) throw new AppError('No encontramos ese pedido.', 404);
@@ -436,5 +473,5 @@ async function fotoParaClienta(repartidorId, clienteIds) {
 module.exports = {
   PIN_INICIAL, LARGO_PIN, VEHICULOS, postular, postulaciones, aceptar, rechazar, fotoPostulacion, crear,
   listar, actualizar, reiniciarPin, eliminar, foto, ingresar, deSesion, cambiarPin, perfil,
-  pedidosPanel, pedidosDe, asignar, marcarListo, recoger, entregar, guardarUbicacion, seguimiento, fotoParaClienta
+  pedidosPanel, pedidosDe, historialDe, asignar, marcarListo, recoger, entregar, guardarUbicacion, seguimiento, fotoParaClienta
 };

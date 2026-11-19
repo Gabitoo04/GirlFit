@@ -3,7 +3,8 @@
 // =============================================
 // Se abre con el QR del módulo Delivery. Entra con su celular y su PIN de 6 números (el primero es temporal: se lo da recepción y lo cambia).
 // Quien aún tiene un PIN antiguo de 4 entra con él, pero antes de seguir crea uno de 6.
-// Ve SOLO sus pedidos: En espera (asignado, aún no listo), Listos (puede recogerlos), En camino y Entregados hoy.
+// Ve SOLO sus pedidos: En espera (asignado, aún no listo), Listos (puede recogerlos), En camino y Entregados hoy,
+// y su Historial: cuántos entregó (hoy, semana, mes y total) y la lista de los entregados.
 //   - "Lo recogí": el pedido pasa a En camino y desde ahí su ubicación se ve en el mapa de la clienta.
 //   - "Entregado": si es contraentrega, anota cómo le pagaron (efectivo, Yape o Plin).
 // Tiempo real (WebSocket): los cambios de recepción llegan por "/web" (área 'delivery'); su ubicación sale por
@@ -197,6 +198,70 @@ function Pedido({ p, yo, alActuar }) {
   );
 }
 
+// Historial: cuántos pedidos entregó (hoy, semana, mes, total) y la lista del periodo de 10 en 10
+const PERIODOS_HISTORIAL = [['semana', 'Esta semana'], ['mes', 'Este mes'], ['todo', 'Todo']];
+const fechaCorta = (t) => { const [f, h] = String(t || '').split(' '); const [a, m, d] = f.split('-'); return d ? `${d}/${m}/${a} ${h || ''}`.trim() : ''; };
+function Historial({ version }) {
+  const [periodo, setPeriodo] = useState('semana');
+  const [pagina, setPagina] = useState(1);
+  const [datos, setDatos] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let vigente = true;
+    pedir(`/api/repartidor/historial?periodo=${periodo}&pagina=${pagina}`).then(r => {
+      if (!vigente) return;
+      if (r.ok) { setDatos(r.datos); setError(''); } else setError(r.datos.error || 'No se pudo cargar tu historial');
+    });
+    return () => { vigente = false; };
+  }, [periodo, pagina, version]);
+  const elegir = (p) => { setPeriodo(p); setPagina(1); };
+  const res = datos ? datos.resumen : null;
+  return (
+    <div id="rp-historial">
+      {error ? <div className="alert alert-danger">{error}</div> : null}
+      {res ? (
+        <div className="rp-resumen">
+          {[['Hoy', res.hoy], ['Semana', res.semana], ['Mes', res.mes], ['Total', res.total]].map(([t, n]) => (
+            <div key={t} className="rp-cifra"><b>{n}</b><span>{t}</span></div>
+          ))}
+        </div>
+      ) : null}
+      <div className="rp-periodos" role="group" aria-label="Periodo">
+        {PERIODOS_HISTORIAL.map(([id, texto]) => (
+          <button key={id} type="button" data-periodo={id} className={`btn btn-sm ${periodo === id ? 'rp-boton' : 'btn-outline-secondary'}`} onClick={() => elegir(id)}>{texto}</button>
+        ))}
+      </div>
+      {datos === null ? <p className="text-muted text-center mt-4">Cargando tu historial…</p> : (
+        <>
+          <p className="small text-muted mb-2">
+            {datos.cantidad} {datos.cantidad === 1 ? 'pedido entregado' : 'pedidos entregados'}
+            {res.cobrado > 0 ? <> · cobraste al entregar <b>{soles(res.cobrado)}</b></> : null}
+          </p>
+          {!datos.pedidos.length ? <p className="text-muted text-center mt-4"><i className="fas fa-history fa-2x d-block mb-2"></i>No entregaste pedidos en este periodo.</p>
+            : datos.pedidos.map(p => (
+              <article key={p.id} className="rp-pedido etapa-entregado" data-historial={p.id}>
+                <div className="d-flex justify-content-between gap-2">
+                  <div className="fw-bold">Pedido #{p.id} · {p.distrito_envio}</div>
+                  <div className="small text-muted text-nowrap">{fechaCorta(p.entregado_en)}</div>
+                </div>
+                <div className="small">{p.direccion_envio}</div>
+                <div className="small text-muted">{p.productos}</div>
+                <div className="small mt-1">{p.contraentrega ? <>Cobraste <b>{soles(p.total)}</b>{p.metodo_pago ? ` (${p.metodo_pago === 'Mixto' ? 'en partes' : p.metodo_pago})` : ''}</> : <span className="text-success">Ya estaba pagado</span>}</div>
+              </article>
+            ))}
+          {datos.paginas > 1 ? (
+            <div className="d-flex justify-content-between align-items-center mt-2">
+              <button type="button" className="btn btn-sm btn-outline-secondary" disabled={pagina <= 1} onClick={() => setPagina(n => n - 1)}>Anteriores</button>
+              <span className="small text-muted">Página {datos.pagina} de {datos.paginas}</span>
+              <button type="button" className="btn btn-sm btn-outline-secondary" disabled={pagina >= datos.paginas} onClick={() => setPagina(n => n + 1)}>Siguientes</button>
+            </div>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
 // Comparte la ubicación mientras tenga pedidos en camino (o listos para recoger)
 function useUbicacion(activa) {
   const [yo, setYo] = useState(null);
@@ -228,7 +293,9 @@ function Portal({ perfil, alSalir, alCambiarPin }) {
   const [pedidos, setPedidos] = useState(null);
   const [filtro, setFiltro] = useState('Listo');
   const [error, setError] = useState('');
+  const [version, setVersion] = useState(0); // cambia con cada aviso en vivo: el historial se vuelve a pedir
   const cargar = useCallback(async () => {
+    setVersion(v => v + 1);
     const r = await pedir('/api/repartidor/pedidos');
     if (r.status === 401) return alSalir();
     if (r.ok) { setPedidos(r.datos); setError(''); } else setError(r.datos.error || 'No se pudo cargar');
@@ -274,10 +341,12 @@ function Portal({ perfil, alSalir, alCambiarPin }) {
           const n = lista.filter(p => p.etapa === id).length;
           return <button key={id} type="button" role="tab" aria-selected={filtro === id} className={`rp-filtro${filtro === id ? ' activo' : ''}`} onClick={() => setFiltro(id)}>{texto}{n ? <span className="rp-n">{n}</span> : null}</button>;
         })}
+        <button type="button" role="tab" aria-selected={filtro === 'Historial'} className={`rp-filtro${filtro === 'Historial' ? ' activo' : ''}`} onClick={() => setFiltro('Historial')}>Historial</button>
       </nav>
       <main className="rp-lista" id="rp-lista">
         {error ? <div className="alert alert-danger">{error}</div> : null}
-        {pedidos === null ? <p className="text-muted text-center mt-4">Cargando tus pedidos…</p>
+        {filtro === 'Historial' ? <Historial version={version} />
+          : pedidos === null ? <p className="text-muted text-center mt-4">Cargando tus pedidos…</p>
           : !visibles.length ? <p className="text-muted text-center mt-4"><i className="fas fa-motorcycle fa-2x d-block mb-2"></i>{filtro === 'Listo' ? 'No tienes pedidos listos para recoger.' : filtro === 'En espera' ? 'No tienes pedidos en espera.' : filtro === 'En camino' ? 'No llevas pedidos ahora.' : 'Todavía no entregas pedidos hoy.'}</p>
             : visibles.map(p => <Pedido key={p.id} p={p} yo={yo} alActuar={(siguiente) => { if (siguiente) setFiltro(siguiente); cargar(); }} />)}
       </main>

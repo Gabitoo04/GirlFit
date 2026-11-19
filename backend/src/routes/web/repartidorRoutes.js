@@ -1,5 +1,5 @@
 // Portal del repartidor (/repartidor en su celular): entra con su celular y su PIN, cambia el PIN la primera vez,
-// ve SOLO sus pedidos (En espera / Listo / En camino / Entregados hoy), marca "Lo recogí" y "Entregado".
+// ve SOLO sus pedidos (En espera / Listo / En camino / Entregados hoy) y su historial de entregas, marca "Lo recogí" y "Entregado".
 // Su ubicación en vivo va por WebSocket (sockets/delivery.js), no por aquí.
 const express = require('express');
 const router = require('../../utils/router').crearRouter(); // ids revisados (utils/router.js)
@@ -55,6 +55,7 @@ router.get('/foto', manejar(async (req, res) => {
   res.set('Cache-Control', 'private, max-age=3600').type('jpeg').send(foto);
 }));
 router.get('/pedidos', conSesion(async (req, r) => repartidores.pedidosDe(r.id)));
+router.get('/historial', conSesion(async (req, r) => repartidores.historialDe(r.id, { periodo: String(req.query.periodo || 'semana'), pagina: req.query.pagina })));
 // Lo que hace el repartidor queda en el pedido (enviado_en, entregado_en y repartidor_id)
 router.post('/pedidos/:id/recoger', conSesion(async (req, r) => repartidores.recoger(r, req.params.id)));
 router.post('/pedidos/:id/entregar', conSesion(async (req, r, body) => {

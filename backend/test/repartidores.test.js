@@ -220,6 +220,15 @@ describe('Portal del repartidor', () => {
     assert.equal((await yo.portal.post(`/api/repartidor/pedidos/${ventaId}/entregar`, { metodo_pago: 'Yape', operacion: op() })).status, 200);
     const [[v]] = await ctx.pool.query('SELECT v.entrega, v.repartidor_id, p.estado, p.metodo_pago FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ?', [ventaId]);
     assert.deepEqual([v.entrega, v.repartidor_id, v.estado, v.metodo_pago], ['Entregado', yo.id, 'Pagado', 'Yape']);
+
+    // Historial: lo cuenta hoy, en la semana, el mes y el total, con lo cobrado; el otro repartidor no lo ve
+    const h = (await yo.portal.get('/api/repartidor/historial?periodo=semana')).datos;
+    assert.deepEqual(h.resumen, { hoy: 1, semana: 1, mes: 1, total: 1, cobrado: h.pedidos[0].total });
+    assert.deepEqual([h.cantidad, h.pedidos.length, h.pedidos[0].id, h.pedidos[0].metodo_pago, h.paginas], [1, 1, ventaId, 'Yape', 1]);
+    assert.equal(h.pedidos[0].celular_envio, undefined, 'en el historial ya no ve el celular de la clienta');
+    assert.equal((await yo.portal.get('/api/repartidor/historial?periodo=todo&pagina=2')).datos.pedidos.length, 0);
+    assert.equal((await yo.portal.get('/api/repartidor/historial?periodo=siempre')).status, 400);
+    assert.equal((await otro.portal.get('/api/repartidor/historial?periodo=todo')).datos.resumen.total, 0);
   });
 
   it('con el pago en línea sin aprobar, recepción no puede marcarlo listo (sigue en espera)', async () => {
