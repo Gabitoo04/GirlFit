@@ -4,14 +4,14 @@
 const { Membresia } = require('../models');
 const { AppError, soloCampos } = require('../utils/errores');
 const { conPrecioVigente, validarOferta } = require('../utils/constantes');
-const { monto, entero } = require('../utils/validar');
+const { monto, entero, nombreCosa } = require('../utils/validar');
 const { diferencias } = require('./bitacoraService');
 
 const CAMPOS = ['nombre', 'precio', 'precio_oferta', 'oferta_hasta', 'duracion_dias', 'dias_congelamiento', 'beneficios', 'estado'];
 
 function validar(datos, esNuevo, precioActual) {
   validarOferta(datos, precioActual, AppError);
-  if (esNuevo && (!datos.nombre || !String(datos.nombre).trim())) throw new AppError('El nombre de la membresía es obligatorio.');
+  if (esNuevo || datos.nombre !== undefined) datos.nombre = nombreCosa(datos.nombre, { campo: 'El nombre de la membresía', max: 100 });
   if (datos.precio !== undefined || esNuevo) datos.precio = monto(datos.precio, { campo: 'El precio de la membresía', max: 100000 });
   if (datos.duracion_dias !== undefined || esNuevo) datos.duracion_dias = entero(datos.duracion_dias, { campo: 'La duración (días)', min: 1, max: 3650 });
   if (datos.dias_congelamiento !== undefined || esNuevo) datos.dias_congelamiento = entero(datos.dias_congelamiento, { campo: 'Los días de congelamiento', min: 0, max: 30, porDefecto: 0 });

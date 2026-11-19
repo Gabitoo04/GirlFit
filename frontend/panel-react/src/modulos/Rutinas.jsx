@@ -16,6 +16,7 @@ import Pagina from '../componentes/Pagina.jsx';
 import { AccionesFila, Buscador, Estado, EstadoVacio, NombrePersona } from '../componentes/Ui.jsx';
 import { api, fecha } from '../nucleo/api';
 import { Swal, toast } from '../nucleo/avisos';
+import { errorDe } from '../nucleo/validar';
 import { hoyTexto } from '../nucleo/util';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import './Rutinas.css';
@@ -325,7 +326,7 @@ export default function Rutinas({ sesion, ir }) {
 
   async function guardar(ev) {
     ev.preventDefault();
-    if (sel.nombre.trim().length < 3) return Swal.fire('Falta el nombre', 'Escribe el nombre de la rutina (mínimo 3 letras).', 'info');
+    { const e = errorDe('nombreCosa', sel.nombre, true); if (e) return Swal.fire('Nombre de la rutina', e, 'info'); }
     setGuardando(true);
     try {
       const r = await api(sel.id ? `/api/rutinas/${sel.id}` : '/api/rutinas', { metodo: sel.id ? 'PUT' : 'POST', cuerpo: aGuardar(sel) });

@@ -12,6 +12,7 @@ import { Campo, CampoNumero } from '../componentes/Campos.jsx';
 import { EditorWeb, Interruptor, ListaWeb, VistaPrevia, reordenar, useEdicionWeb } from '../componentes/SeccionWeb.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
+import { errorDe } from '../nucleo/validar';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 
 const VACIA = { id: null, nombre: '', direccion: '', horario: '', telefono: '', latitud: '', longitud: '', orden: '', estado: 'Activo' };
@@ -41,6 +42,7 @@ export default function Sedes({ sesion, ir }) {
   async function guardar(ev) {
     ev.preventDefault();
     const { id } = editando;
+    { const e = errorDe('nombreCosa', editando.nombre, true); if (e) return advertencia('Nombre de la sede', e); }
     setGuardando(true);
     try {
       await api(id ? `/api/sedes/${id}` : '/api/sedes', { metodo: id ? 'PUT' : 'POST', cuerpo: cuerpoDe(editando) });

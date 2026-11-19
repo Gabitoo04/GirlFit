@@ -23,8 +23,7 @@ const avisar = (areas) => require('../sockets/web').avisarWeb(areas);
 
 // ---------- Horario (panel) ----------
 function datosClase(d) {
-  const nombre = validar.textoLibre(d.nombre, { campo: 'El nombre de la clase', obligatorio: true, max: 100 });
-  if (nombre.length < 3) throw new AppError('El nombre de la clase es muy corto.');
+  const nombre = validar.nombreCosa(d.nombre, { campo: 'El nombre de la clase', max: 100 });
   // De un solo día: la fecha manda (el día de la semana sale de ella). Semanal: el día elegido, sin fecha.
   let fecha = null, dia;
   if (d.fecha) {

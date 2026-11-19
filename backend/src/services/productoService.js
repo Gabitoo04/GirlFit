@@ -9,11 +9,8 @@ const CAMPOS = ['nombre', 'presentacion', 'categoria', 'precio', 'precio_oferta'
 
 function validar(datos, esNuevo, precioActual) {
   validarOferta(datos, precioActual, AppError);
-  if (esNuevo && (!datos.nombre || !String(datos.nombre).trim())) throw new AppError('El nombre del producto es obligatorio.');
-  if (datos.nombre !== undefined) {
-    datos.nombre = String(datos.nombre).trim().replace(/\s+/g, ' ');
-    if (!datos.nombre) throw new AppError('El nombre del producto es obligatorio.');
-    if (datos.nombre.length > 150) throw new AppError('El nombre del producto no puede pasar de 150 caracteres.');
+  if (esNuevo || datos.nombre !== undefined) {
+    datos.nombre = require('../utils/validar').nombreCosa(datos.nombre, { campo: 'El nombre del producto', max: 150 });
   }
   if (datos.precio !== undefined) datos.precio = monto(datos.precio, { campo: 'El precio', max: 100000 });
   if (datos.precios_presentacion !== undefined && datos.precios_presentacion !== null) {

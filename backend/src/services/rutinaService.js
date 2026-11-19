@@ -9,7 +9,7 @@ const emailService = require("./emailService");
 const CAMPOS = ['nombre', 'dias_semana', 'grupos_musculares', 'ejercicios', 'estado'];
 
 function validar(datos, esNuevo) {
-  if (esNuevo && (!datos.nombre || !String(datos.nombre).trim())) throw new AppError('El nombre de la rutina es obligatorio.');
+  if (esNuevo || datos.nombre !== undefined) datos.nombre = validarDato.nombreCosa(datos.nombre, { campo: 'El nombre de la rutina', max: 150 });
   if (datos.estado !== undefined && !['Activa', 'Inactiva'].includes(datos.estado)) throw new AppError('Estado inválido (para eliminar usa el botón Eliminar).');
 }
 

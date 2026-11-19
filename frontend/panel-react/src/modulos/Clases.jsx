@@ -11,6 +11,7 @@ import { AccionesFila, BotonesGuardar, Estado, NombrePersona, FilasCargando, Tar
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
+import { errorDe } from '../nucleo/validar';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
@@ -84,6 +85,7 @@ export default function Clases({ sesion, ir }) {
   async function guardar(ev, confirmarCruce = false) {
     if (ev) ev.preventDefault();
     const { id, nombre, descripcion, tipo, dia, fecha, hora, duracion, cupos, entrenadora, sede, estado } = editando;
+    { const e = errorDe('nombreCosa', nombre, true); if (e) return advertencia('Nombre de la clase', e); }
     if (tipo === 'unica' && !fecha) return advertencia('Falta la fecha', 'Elige el día en que se dictará la clase.');
     setGuardando(true);
     try {

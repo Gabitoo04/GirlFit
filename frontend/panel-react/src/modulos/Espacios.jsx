@@ -11,6 +11,7 @@ import { Campo, Selector } from '../componentes/Campos.jsx';
 import { EditorWeb, Interruptor, ListaWeb, VistaPrevia, reordenar, useEdicionWeb } from '../componentes/SeccionWeb.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, Swal, toast } from '../nucleo/avisos';
+import { errorDe } from '../nucleo/validar';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { reducirFoto } from '../nucleo/util';
 
@@ -91,6 +92,7 @@ export default function Espacios({ sesion, ir }) {
   async function guardar(ev) {
     ev.preventDefault();
     const { id, nombre, descripcion, icono, sede_id, orden, estado } = editando;
+    { const e = errorDe('nombreCosa', nombre, true); if (e) return advertencia('Nombre del espacio', e); }
     const datos = { nombre, descripcion, icono, sede_id, orden, estado };
     if (cambiadas || !id) datos.fotos = fotos; // al editar sin tocar fotos no se reenvían
     setGuardando(true);

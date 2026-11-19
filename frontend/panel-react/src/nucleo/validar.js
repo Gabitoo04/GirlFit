@@ -4,6 +4,8 @@ export const REGLAS = {
   celular: { filtro: /\D/g, max: 9, ok: (v) => /^9\d{8}$/.test(v), msg: 'El celular debe tener 9 dígitos y empezar con 9.' },
   correo: { max: 150, ok: (v) => /^(?!\.)(?!.*\.\.)(?!.*\.@)(?!.*@\.)[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(v), msg: 'Correo no válido (ejemplo: nombre@gmail.com).' },
   nombre: { filtro: /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]/g, max: 150, ok: (v) => v.trim().length >= 3 && /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(v), msg: 'Escribe el nombre completo (solo letras).' },
+  // Nombre de una cosa (producto, membresía, clase, rutina, sede, espacio): 3 caracteres y 2 letras como mínimo
+  nombreCosa: { max: 150, ok: (v) => v.trim().length >= 3 && (v.match(/\p{L}/gu) || []).length >= 2, msg: 'Debe tener al menos 3 caracteres y 2 letras (no solo números).' },
   parteNombre: { filtro: /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ'.\- ]/g, max: 75, ok: (v) => v.trim().length >= 2 && /[aeiouáéíóúü]/i.test(v) && !/(\p{L})\1\1/iu.test(v.replace(/[\s'.\-]/g, '')), msg: 'Como figura en el DNI (mínimo 2 letras).' }
 };
 

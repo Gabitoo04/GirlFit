@@ -23,7 +23,7 @@ const estado = (v) => (ESTADOS.includes(v) ? v : 'Activo');
 // ---------- Sedes ----------
 function datosSede(d) {
   return {
-    nombre: validar.textoLibre(d.nombre, { campo: 'El nombre de la sede', obligatorio: true, max: 120 }),
+    nombre: validar.nombreCosa(d.nombre, { campo: 'El nombre de la sede', max: 120 }),
     direccion: validar.textoLibre(d.direccion, { campo: 'La dirección', obligatorio: true, max: 255 }),
     horario: validar.textoLibre(d.horario, { campo: 'El horario', max: 150 }),
     telefono: validar.celular(d.telefono, { campo: 'El teléfono' }),
@@ -109,7 +109,7 @@ const ICONO = /^bi-[a-z0-9-]{1,36}$/; // Bootstrap Icons, se muestra si el espac
 
 function datosEspacio(d) {
   const datos = {
-    nombre: validar.textoLibre(d.nombre, { campo: 'El nombre del espacio', obligatorio: true, max: 120 }),
+    nombre: validar.nombreCosa(d.nombre, { campo: 'El nombre del espacio', max: 120 }),
     descripcion: validar.textoLibre(d.descripcion, { campo: 'La descripción', max: 500 }),
     icono: ICONO.test(String(d.icono || '')) ? d.icono : 'bi-stars',
     sede_id: d.sede_id ? Number(d.sede_id) : null,

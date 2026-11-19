@@ -14,6 +14,7 @@ import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { api, fecha } from '../nucleo/api';
 import { AccionesFila, BotonesGuardar, Buscador, EstadoVacio, FiltrosRapidos, TarjetasCargando } from '../componentes/Ui.jsx';
 import { advertencia, confirmar, toast } from '../nucleo/avisos';
+import { errorDe } from '../nucleo/validar';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { reducirFoto } from '../nucleo/util';
 import './Productos.css';
@@ -173,6 +174,7 @@ export default function Productos({ sesion, ir, ruta }) {
   async function guardar(ev) {
     ev.preventDefault();
     const f = editando;
+    { const e = errorDe('nombreCosa', f.nombre, true); if (e) return advertencia('Nombre del producto', e); }
     if (f.categoria === OTRA && String(f.categoria_otra || '').trim().length < 2) return advertencia('Categoría', 'Escribe el nombre de la categoría (por ejemplo, Toallas).');
     const precios = Object.fromEntries(presentaciones.map(x => [x.nombre, x.precio]));
     const cuerpo = {

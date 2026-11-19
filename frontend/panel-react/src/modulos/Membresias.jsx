@@ -14,6 +14,7 @@ import { AccionesFila, BotonesGuardar, Buscador, Estado, FilaVacia, FiltrosRapid
 import { ControlesPagina, usePaginado } from '../componentes/Paginado.jsx';
 import { api, fecha as fechaCorta } from '../nucleo/api';
 import { Swal, confirmar, escaparHTML, toast } from '../nucleo/avisos';
+import { errorDe } from '../nucleo/validar';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
@@ -169,6 +170,7 @@ export default function Membresias({ sesion, ir, ruta }) {
   async function guardarPlan(ev) {
     ev.preventDefault();
     const { id, nombre, precio, precio_oferta, oferta_hasta, meses, dias_congelamiento, beneficios, estado } = plan;
+    { const e = errorDe('nombreCosa', nombre, true); if (e) return Swal.fire('Nombre de la membresía', e, 'info'); }
     const cuerpo = {
       nombre, precio, precio_oferta: precio_oferta || null, oferta_hasta: oferta_hasta || null,
       duracion_dias: parseInt(meses, 10) || 30, dias_congelamiento: Math.min(MAX_DIAS_CONGELAR, parseInt(dias_congelamiento, 10) || 0), beneficios, estado

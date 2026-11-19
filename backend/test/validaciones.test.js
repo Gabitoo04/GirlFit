@@ -165,3 +165,36 @@ describe('Campos como los escribe una persona', () => {
     assert.equal(v.correo(' Ana.B@Gmail.COM '), 'ana.b@gmail.com');
   });
 });
+
+describe('Nombres de cosas (productos, membresías, clases, rutinas, sedes, espacios)', () => {
+  it('regla: mínimo 3 caracteres y 2 letras; los números pueden ir junto a letras', () => {
+    for (const malo of ['1', 'x', 'B1', '123', '12 3', '--.', 'A 1']) assert.throws(() => v.nombreCosa(malo), JSON.stringify(malo));
+    for (const bueno of ['Box 2', 'Proteína B12', 'Agua 1 L', 'Yoga']) assert.equal(v.nombreCosa(` ${bueno} `), bueno);
+    assert.throws(() => v.nombreCosa(''), /obligatorio/);
+    assert.equal(v.nombreCosa('', { obligatorio: false }), null);
+  });
+
+  it('el servidor rechaza "1" o "123" como nombre en cada módulo', async () => {
+    const casos = [
+      ['/api/productos', (n) => ({ nombre: n, categoria: 'Bebidas', precio: 5, stock: 1 })],
+      ['/api/catalogo', (n) => ({ nombre: n, precio: 90, duracion_dias: 30 })],
+      ['/api/clases', (n) => ({ nombre: n, dia_semana: 1, hora_inicio: '07:00', duracion_min: 60, cupos: 10, confirmar_cruce: true })],
+      ['/api/rutinas', (n) => ({ nombre: n, dias_semana: 'Lunes', grupos_musculares: 'Pecho', ejercicios: 'Press', estado: 'Activa' })],
+      ['/api/sedes', (n) => ({ nombre: n, direccion: 'Av. Balta 123' })],
+      ['/api/espacios', (n) => ({ nombre: n, descripcion: 'Prueba' })]
+    ];
+    for (const [url, cuerpo] of casos) {
+      for (const malo of ['1', '123']) {
+        const r = await admin.post(url, cuerpo(malo));
+        assert.equal(r.status, 400, `${url} con "${malo}": ${JSON.stringify(r.datos)}`);
+        assert.match(JSON.stringify(r.datos), /al menos (3 caracteres|2 letras)/, url);
+      }
+    }
+    // Al editar también: un producto no puede quedar con nombre "1"
+    const p = await admin.post('/api/productos', { nombre: `Agua ${Date.now()}`, categoria: 'Bebidas', precio: 5, stock: 1 });
+    assert.ok([200, 201].includes(p.status), JSON.stringify(p.datos));
+    const id = (p.datos && (p.datos.id || (p.datos.producto && p.datos.producto.id)));
+    assert.ok(id, JSON.stringify(p.datos));
+    assert.equal((await admin.put(`/api/productos/${id}`, { nombre: '1' })).status, 400);
+  });
+});

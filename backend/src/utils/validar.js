@@ -26,6 +26,17 @@ function nombrePersona(v, { campo = 'El nombre', obligatorio = true } = {}) {
   return n;
 }
 
+// Nombre de una cosa (producto, membresía, clase, rutina, sede, espacio): mínimo 3 caracteres y al menos 2 letras,
+// así "1", "x" o "123" no se guardan; números y signos sí pueden ir ("Proteína B12", "Agua 1 L", "Box 2").
+function nombreCosa(v, { campo = 'El nombre', obligatorio = true, max = 150 } = {}) {
+  const n = texto(v);
+  if (!n) { if (obligatorio) throw new AppError(`${campo} es obligatorio.`); return null; }
+  if (n.length < 3) throw new AppError(`${campo} debe tener al menos 3 caracteres.`);
+  if (n.length > max) throw new AppError(`${campo} no puede pasar de ${max} caracteres.`);
+  if ((n.match(/\p{L}/gu) || []).length < 2) throw new AppError(`${campo} debe tener al menos 2 letras (no solo números o signos).`);
+  return n;
+}
+
 function dni(v, { campo = 'El DNI', obligatorio = true } = {}) {
   const d = texto(v).replace(/\s/g, '');
   if (!d) { if (obligatorio) throw new AppError(`${campo} es obligatorio.`); return null; }
@@ -163,4 +174,4 @@ function contrasena(v) {
   return p;
 }
 
-module.exports = { contrasena, texto, nombrePersona, nombresApellidos, dividirNombre, dni, celular, correo, textoLibre, monto, entero, fecha, datosClienta };
+module.exports = { contrasena, texto, nombrePersona, nombreCosa, nombresApellidos, dividirNombre, dni, celular, correo, textoLibre, monto, entero, fecha, datosClienta };
