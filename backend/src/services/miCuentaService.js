@@ -219,13 +219,31 @@ async function historialAsistencias(clienteId, { periodo = 'mes', desde = 0, can
 const POR_PAGINA = 10;
 const CON_VOUCHER = ['Pagado', 'Cancelado']; // un pago pendiente (en línea sin confirmar) aún no tiene váucher
 
-async function historialPagos(clienteId, { pagina = 1 } = {}) {
+// La app los filtra por periodo y de a pocos, como las asistencias (periodo + desde + cantidad); la web, por páginas de 10
+const PERIODOS_PAGOS = {
+  mes: "fecha_pago >= DATE_FORMAT(CURDATE(), '%Y-%m-01')",
+  mes_pasado: "fecha_pago >= DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-01') AND fecha_pago < DATE_FORMAT(CURDATE(), '%Y-%m-01')",
+  anio: "fecha_pago >= DATE_FORMAT(CURDATE(), '%Y-01-01')",
+  todo: '1 = 1'
+};
+async function historialPagos(clienteId, { pagina = 1, periodo, desde, cantidad } = {}) {
   const pag = Math.max(1, Math.min(1000, parseInt(pagina, 10) || 1));
+  const porPeriodo = periodo !== undefined;
+  const filtro = porPeriodo ? (PERIODOS_PAGOS[periodo] || PERIODOS_PAGOS.todo) : '1 = 1'; // texto fijo, nunca lo que manda la clienta
+  const limite = porPeriodo ? Math.max(1, Math.min(50, parseInt(cantidad, 10) || 5)) : POR_PAGINA;
+  const inicio = porPeriodo ? Math.max(0, Math.min(100000, parseInt(desde, 10) || 0)) : (pag - 1) * POR_PAGINA;
   const [filas] = await pool.query(
     `SELECT id, DATE_FORMAT(fecha_pago, '%Y-%m-%d') AS fecha, DATE_FORMAT(fecha_pago, '%H:%i') AS hora, concepto, monto,
             COALESCE((SELECT GROUP_CONCAT(CONCAT(pp.metodo_pago, ' S/ ', FORMAT(pp.monto, 2)) ORDER BY pp.id SEPARATOR ' + ') FROM pagos_partes pp WHERE pp.pago_id = pagos.id), metodo_pago) AS metodo_pago, canal, estado, comprobante
-     FROM pagos WHERE cliente_id = ? ORDER BY fecha_pago DESC, id DESC LIMIT ? OFFSET ?`, [clienteId, POR_PAGINA, (pag - 1) * POR_PAGINA]);
-  const [[{ total }]] = await pool.query('SELECT COUNT(*) AS total FROM pagos WHERE cliente_id = ?', [clienteId]);
+     FROM pagos WHERE cliente_id = ? AND ${filtro} ORDER BY fecha_pago DESC, id DESC LIMIT ? OFFSET ?`, [clienteId, limite, inicio]);
+  const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM pagos WHERE cliente_id = ? AND ${filtro}`, [clienteId]);
+  if (porPeriodo) {
+    const yapeP = await require('./comprobantesYapeService').estadoDePagos(clienteId, filas.filter(p => p.estado === 'Pendiente').map(p => p.id));
+    return {
+      periodo: PERIODOS_PAGOS[periodo] ? periodo : 'todo', total: Number(total), hay_mas: inicio + filas.length < Number(total),
+      pagos: filas.map(p => ({ ...p, monto: Number(p.monto), voucher: CON_VOUCHER.includes(p.estado), ...(yapeP.get(p.id) ? { yape: yapeP.get(p.id) } : {}) }))
+    };
+  }
   // Pagos pendientes que se pueden pagar con Yape desde la app: si puede subir el comprobante y cómo va el último
   const yape = await require('./comprobantesYapeService').estadoDePagos(clienteId, filas.filter(p => p.estado === 'Pendiente').map(p => p.id));
   return {

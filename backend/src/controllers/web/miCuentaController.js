@@ -202,7 +202,8 @@ module.exports = {
   pagos: manejar(async (req, res) => {
     const id = permitida(req, req.query.cliente);
     if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
-    res.json(await miCuenta.historialPagos(id, { pagina: req.query.pagina }));
+    const { pagina, periodo, desde, cantidad } = req.query;
+    res.json(await miCuenta.historialPagos(id, periodo !== undefined ? { periodo: String(periodo), desde, cantidad } : { pagina }));
   }),
   // La app no puede mandar su token al abrir el navegador: pide un enlace firmado de 10 minutos
   enlaceVoucher: manejar(async (req, res) => {

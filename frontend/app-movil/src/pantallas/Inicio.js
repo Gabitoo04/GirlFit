@@ -1,5 +1,5 @@
 // Inicio: membresía con días restantes y la barra del periodo, la próxima clase, asistencias e historial de pagos con
-// váucher (los datos llegan del resumen de Mi cuenta; las páginas siguientes de pagos se piden al tocar "Ver más")
+// váucher (asistencias y pagos se filtran por periodo: se ven 5 y "Ver más" trae los siguientes)
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
@@ -91,6 +91,10 @@ function Asistencias({ datos }) {
   );
 }
 
+// Pagos: igual que las asistencias, se elige el periodo y se ven 5; "Ver más" trae 10 más
+const PERIODOS_PAGOS = [['todo', 'Todos'], ['mes', 'Este mes'], ['mes_pasado', 'Mes pasado'], ['anio', 'Este año']];
+const VACIO_PAGOS = { todo: 'No hay pagos registrados.', mes: 'Este mes todavía no hay pagos.', mes_pasado: 'El mes pasado no hubo pagos.', anio: 'Este año todavía no hay pagos.' };
+
 // Tarjeta oscura con su próxima clase reservada (o la siguiente que hay); al tocarla va a Clases
 function ProximaClase({ clienteId, recargarAviso, irA }) {
   const [clase, setClase] = useState(undefined); // undefined = cargando, null = no hay
@@ -123,26 +127,26 @@ export default function Inicio({ datos, recargarAviso, irA }) {
   const m = datos.membresia;
   const [verBeneficios, setVerBeneficios] = useState(false);
 
-  // Historial de pagos: la página 1 viene en el resumen; "Ver más" agrega las siguientes
-  const [pagos, setPagos] = useState(datos.pagos);
-  const [pagina, setPagina] = useState(1);
-  const [hayMas, setHayMas] = useState(datos.pagos.length >= 10);
+  // Historial de pagos por periodo, de a pocos (como las asistencias)
+  const [periodoPagos, setPeriodoPagos] = useState('todo');
+  const [pagos, setPagos] = useState(null);
+  const [hayMas, setHayMas] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [descargando, setDescargando] = useState(null);
   const [pagando, setPagando] = useState(null); // pago pendiente que se paga con Yape (hoja abierta)
   const [error, setError] = useState('');
-  useEffect(() => { setPagos(datos.pagos); setPagina(1); setHayMas(datos.pagos.length >= 10); setError(''); }, [datos]);
-
-  async function verMas() {
+  async function cargarPagos(periodo, mas = false) {
     setCargando(true);
+    setError('');
     try {
-      const h = await miCuenta.pagos(datos.id, pagina + 1);
-      setPagos(p => [...p, ...h.pagos.filter(n => !p.some(x => x.id === n.id))]);
-      setPagina(h.pagina);
-      setHayMas(h.pagina < h.paginas);
+      const h = await miCuenta.pagosPeriodo(datos.id, periodo, mas ? (pagos || []).length : 0, mas ? 10 : 5);
+      setPagos(p => (mas ? [...(p || []), ...h.pagos.filter(n => !(p || []).some(x => x.id === n.id))] : h.pagos));
+      setHayMas(h.hay_mas);
     } catch (e) { setError(e.message); }
     setCargando(false);
   }
+  // Al abrir, al cambiar de periodo y cada vez que llegan datos nuevos (un pago aprobado en tiempo real)
+  useEffect(() => { cargarPagos(periodoPagos); }, [periodoPagos, datos]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // El navegador del celular descarga el PDF (el enlace sirve 10 minutos y solo para ese pago)
   async function voucher(p) {
@@ -159,7 +163,7 @@ export default function Inicio({ datos, recargarAviso, irA }) {
   const total = m ? Math.max(1, diasEntre(m.desde, m.vence)) : 1;
   const avance = m ? Math.min(1, Math.max(0, (total - m.dias_restantes) / total)) : 0;
   // El pago pendiente va primero
-  const ordenados = [...pagos].sort((a, b) => Number(b.estado === 'Pendiente') - Number(a.estado === 'Pendiente'));
+  const ordenados = [...(pagos || [])].sort((a, b) => Number(b.estado === 'Pendiente') - Number(a.estado === 'Pendiente'));
 
   return (
     <View>
@@ -203,7 +207,21 @@ export default function Inicio({ datos, recargarAviso, irA }) {
       <Asistencias datos={datos} />
 
       <Tarjeta titulo="Pagos">
-        {ordenados.length ? ordenados.map((p, i) => {
+        <View style={estilos.filtros}>
+          {PERIODOS_PAGOS.map(([v, t]) => (
+            <Pressable key={v} onPress={() => setPeriodoPagos(v)} hitSlop={4} accessibilityRole="button" accessibilityState={{ selected: v === periodoPagos }}
+              style={[estilos.filtro, v === periodoPagos && estilos.filtroActivo]}>
+              <Text style={[estilos.filtroTexto, v === periodoPagos && { color: '#fff' }]}>{t}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {pagos === null && !error ? [0, 1, 2].map(i => (
+          <View key={i} style={[estilos.fila, { borderBottomWidth: 0 }]}>
+            <View style={{ flex: 1, gap: 6 }}><Esqueleto ancho="60%" alto={12} /><Esqueleto ancho="40%" alto={10} /></View>
+            <Esqueleto ancho={60} alto={14} />
+          </View>
+        )) : null}
+        {pagos === null ? null : ordenados.length ? ordenados.map((p, i) => {
           const pendiente = p.estado === 'Pendiente';
           const y = p.yape;
           const enRevision = y && y.comprobante && y.comprobante.estado === 'En revisión';
@@ -233,9 +251,9 @@ export default function Inicio({ datos, recargarAviso, irA }) {
               ) : null}
             </View>
           );
-        }) : <Text style={estilos.gris}>No hay pagos registrados.</Text>}
+        }) : <Text style={estilos.gris}>{VACIO_PAGOS[periodoPagos]}</Text>}
         <MensajeError texto={error} />
-        {hayMas ? <Boton texto="Ver más pagos" secundario cargando={cargando} onPress={verMas} /> : null}
+        {hayMas ? <Boton texto="Ver más" secundario cargando={cargando} onPress={() => cargarPagos(periodoPagos, true)} /> : null}
       </Tarjeta>
       {pagando ? <ComprobanteYape pago={pagando} clienteId={datos.id} cerrar={() => setPagando(null)} /> : null}
     </View>
