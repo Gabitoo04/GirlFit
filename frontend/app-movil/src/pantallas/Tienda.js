@@ -65,6 +65,28 @@ function Opciones({ valor, opciones, alCambiar }) {
   );
 }
 
+// Distritos a los que llega el delivery (panel: Delivery -> Configuración), como fichas para tocar
+function Distritos({ valor, distritos, alCambiar }) {
+  return (
+    <View style={{ marginTop: 10 }}>
+      <Text style={estilos.etiqueta}>Distrito</Text>
+      <View style={estilos.fichas}>
+        {distritos.map(d => {
+          const activa = valor === d;
+          return (
+            <Pressable key={d} onPress={() => alCambiar(d)} style={[estilos.ficha, activa && estilos.fichaActiva]} accessibilityRole="radio" accessibilityState={{ checked: activa }}>
+              <Text style={[estilos.fichaTexto, activa && { color: '#fff' }]}>{d}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+// Compara distritos sin tildes ni mayúsculas ("Monsefu" = "Monsefú")
+const claveDistrito = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
 function Cantidad({ valor, alMenos, alMas, maximo }) {
   return (
     <View style={estilos.cantidad}>
@@ -169,6 +191,11 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
     if (!punto && c && isFinite(c.lat) && mapa.current) mapa.current.injectJavaScript(`mapa.setView([${Number(c.lat)},${Number(c.lng)}],14);true;`);
   };
 
+  const distritos = (delivery && Array.isArray(delivery.distritos)) ? delivery.distritos : [];
+  // El distrito que trae el mapa, con el nombre de la lista; '' si el delivery no llega ahí
+  const enZona = (t) => { const k = claveDistrito(t); return (k && distritos.find(d => claveDistrito(d) === k)) || ''; };
+  const fueraDeZona = (t) => `Ese punto queda en ${t}: por ahora el delivery llega solo a ${distritos.join(', ')}. Puedes recoger tu pedido en el gimnasio.`;
+
   const lineas = carrito.map(i => ({ ...i, p: productos.find(x => x.id === i.id) })).filter(i => i.p);
   const cuerpoBase = () => ({
     carrito: lineas.map(i => ({ id: i.id, cantidad: i.cantidad })),
@@ -188,6 +215,9 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
     return () => { vigente = false; };
   }, [visible, llaveCotizar, clienteId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Al elegir el distrito se busca la dirección en el mapa (si ella no marcó el punto)
+  useEffect(() => { if (envio.distrito) ubicarDireccion(); }, [envio.distrito]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Cualquier cambio en el pedido es un intento nuevo
   useEffect(() => { clave.current = null; }, [llaveCotizar, pagoAlRecibir]);
 
@@ -199,9 +229,11 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
     setAyudaMapa('Buscando la dirección de ese punto…');
     try {
       const d = await miCuenta.direccionDe(p.lat, p.lng);
-      setEnvio(e => (reemplazar && (d.direccion || d.distrito)
-        ? { ...e, direccion: d.direccion || e.direccion, distrito: d.distrito || e.distrito, referencia: e.referencia || d.zona || '' }
-        : { ...e, direccion: e.direccion || d.direccion || '', distrito: e.distrito || d.distrito || '', referencia: e.referencia || d.zona || '' }));
+      const dist = enZona(d.distrito);
+      setEnvio(e => (reemplazar && (d.direccion || dist)
+        ? { ...e, direccion: d.direccion || e.direccion, distrito: dist || e.distrito, referencia: e.referencia || d.zona || '' }
+        : { ...e, direccion: e.direccion || d.direccion || '', distrito: e.distrito || dist, referencia: e.referencia || d.zona || '' }));
+      if (d.distrito && !dist) { setAyudaMapa(fueraDeZona(d.distrito)); return; }
       setAyudaMapa(!d.direccion && !d.distrito ? 'Punto marcado. No encontramos la dirección: escríbela arriba.'
         : d.direccion && !/\d/.test(d.direccion) ? '¡Listo! Agrega el número de tu casa o dpto. y revisa que el pin esté en tu puerta.'
           : '¡Listo! Revisa que la dirección esté bien. Puedes arrastrar el pin si no quedó exacto.');
@@ -241,7 +273,8 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
   function elegirSugerencia(x) {
     consultaSug.current++;
     setSugerencias([]);
-    setEnvio(e => ({ ...e, direccion: x.direccion || e.direccion, distrito: x.distrito || e.distrito, referencia: e.referencia || x.zona || '' }));
+    setEnvio(e => ({ ...e, direccion: x.direccion || e.direccion, distrito: enZona(x.distrito) || e.distrito, referencia: e.referencia || x.zona || '' }));
+    if (x.distrito && !enZona(x.distrito)) { setAyudaMapa(fueraDeZona(x.distrito)); return; }
     if (isFinite(x.lat) && isFinite(x.lng)) {
       pinPropio.current = true;
       setPunto({ lat: x.lat, lng: x.lng });
@@ -269,7 +302,7 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
     if (!lineas.length) return 'Tu carrito está vacío.';
     if (entrega !== 'Delivery') return '';
     if (envio.direccion.trim().length < 8) return 'Escribe la dirección completa (calle, número y, si tiene, departamento).';
-    if (!envio.distrito.trim()) return 'Escribe el distrito.';
+    if (!envio.distrito.trim()) return 'Elige tu distrito.';
     if (!CELULAR.test(envio.celular.trim())) return 'El celular para la entrega debe tener 9 dígitos y empezar con 9.';
     if (!punto) return 'Marca en el mapa el punto exacto de entrega, así el repartidor llega sin perderse.';
     return '';
@@ -361,8 +394,8 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
                       ))}
                     </View>
                   ) : null}
-                  <Campo etiqueta="Distrito" value={envio.distrito} maxLength={80}
-                    onChangeText={t => setEnvio(e => ({ ...e, distrito: t }))} onEndEditing={ubicarDireccion} />
+                  <Distritos valor={envio.distrito} distritos={distritos} alCambiar={d => setEnvio(e => ({ ...e, distrito: d }))} />
+                  <Text style={[estilos.gris, { marginTop: 4 }]}>El delivery llega solo a estos distritos.</Text>
                   <Campo etiqueta="Referencia (opcional)" value={envio.referencia} maxLength={200} placeholder="Ej.: frente al parque"
                     onChangeText={t => setEnvio(e => ({ ...e, referencia: t }))} />
                   <Campo etiqueta="Celular para la entrega" value={envio.celular} maxLength={9} keyboardType="number-pad" placeholder="9XXXXXXXX"
@@ -544,6 +577,10 @@ const estilos = StyleSheet.create({
   input: { borderWidth: 1, borderColor: colores.borde, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: colores.texto, backgroundColor: '#fff' },
   opcion: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: colores.borde, borderRadius: 14, padding: 12 },
   opcionActiva: { borderColor: colores.rosa, backgroundColor: colores.rosaSuave },
+  fichas: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  ficha: { borderWidth: 1.5, borderColor: colores.borde, borderRadius: 20, paddingVertical: 8, paddingHorizontal: 14 },
+  fichaActiva: { borderColor: colores.rosa, backgroundColor: colores.rosa },
+  fichaTexto: { fontSize: 14, color: colores.texto },
   opcionTexto: { fontWeight: '800', color: colores.texto, fontSize: 14 },
   mapa: { height: 240, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: colores.borde },
   filaResumen: { flexDirection: 'row', justifyContent: 'space-between' },
