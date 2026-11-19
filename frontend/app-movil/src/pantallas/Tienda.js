@@ -66,7 +66,8 @@ function Opciones({ valor, opciones, alCambiar }) {
 }
 
 // Distritos a los que llega el delivery (panel: Delivery -> Configuración), como fichas para tocar
-function Distritos({ valor, distritos, alCambiar }) {
+// textoCosto(d): el costo del envío a ese distrito, o '' si todos cuestan lo mismo
+function Distritos({ valor, distritos, alCambiar, textoCosto = () => '' }) {
   return (
     <View style={{ marginTop: 10 }}>
       <Text style={estilos.etiqueta}>Distrito</Text>
@@ -75,7 +76,7 @@ function Distritos({ valor, distritos, alCambiar }) {
           const activa = valor === d;
           return (
             <Pressable key={d} onPress={() => alCambiar(d)} style={[estilos.ficha, activa && estilos.fichaActiva]} accessibilityRole="radio" accessibilityState={{ checked: activa }}>
-              <Text style={[estilos.fichaTexto, activa && { color: '#fff' }]}>{d}</Text>
+              <Text style={[estilos.fichaTexto, activa && { color: '#fff' }]}>{d}{textoCosto(d) ? ` · ${textoCosto(d)}` : ''}</Text>
             </Pressable>
           );
         })}
@@ -204,12 +205,13 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
   });
 
   // El total lo calcula el servidor (descuento de socia y envío): se vuelve a pedir al cambiar el carrito o la entrega
-  const llaveCotizar = JSON.stringify([carrito, entrega]);
+  // (el distrito también: el envío puede costar distinto según el distrito)
+  const llaveCotizar = JSON.stringify([carrito, entrega, entrega === 'Delivery' ? envio.distrito : '']);
   useEffect(() => {
     if (!visible || !carrito.length) { setCotizacion(null); return; }
     let vigente = true;
     setCotizacion(null);
-    miCuenta.cotizarTienda(clienteId, { carrito: carrito.map(i => ({ id: i.id, cantidad: i.cantidad })), entrega })
+    miCuenta.cotizarTienda(clienteId, { carrito: carrito.map(i => ({ id: i.id, cantidad: i.cantidad })), entrega, ...(entrega === 'Delivery' ? { envio: { distrito: envio.distrito } } : {}) })
       .then(q => { if (vigente) { setCotizacion(q); setError(''); } })
       .catch(e => { if (vigente) setError(e.message); });
     return () => { vigente = false; };
@@ -342,10 +344,16 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
   }
 
   const opcionesEntrega = [{ id: 'Recojo', texto: 'Lo recojo en el gimnasio', detalle: 'Gratis · en recepción con tu DNI' }];
+  // El envío puede costar distinto según el distrito (panel: Delivery -> Configuración)
+  const costoDe = (d) => { const c = (delivery && delivery.costos_distrito) || {}; return c[d] !== undefined ? c[d] : delivery.costo; };
+  const costos = delivery ? [...new Set(distritos.map(costoDe))] : [];
+  const textoCosto = (d) => (costos.length > 1 ? (costoDe(d) > 0 ? soles(costoDe(d)) : 'Gratis') : '');
   if (delivery && delivery.activo) {
+    const minimo = costos.length ? Math.min(...costos) : delivery.costo;
+    const precio = costos.length > 1 ? `Desde ${soles(minimo)} según el distrito` : (minimo > 0 ? soles(minimo) : 'Gratis');
     opcionesEntrega.push({
       id: 'Delivery', texto: 'Delivery a domicilio',
-      detalle: `${delivery.costo > 0 ? soles(delivery.costo) : 'Gratis'}${delivery.gratis_desde && delivery.costo > 0 ? ` · gratis desde ${soles(delivery.gratis_desde)}` : ''}`
+      detalle: `${precio}${delivery.gratis_desde && Math.max(...costos, 0) > 0 ? ` · gratis desde ${soles(delivery.gratis_desde)}` : ''}`
     });
   }
   const alRecibir = entrega === 'Delivery' && pagoAlRecibir;
@@ -394,7 +402,7 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
                       ))}
                     </View>
                   ) : null}
-                  <Distritos valor={envio.distrito} distritos={distritos} alCambiar={d => setEnvio(e => ({ ...e, distrito: d }))} />
+                  <Distritos valor={envio.distrito} distritos={distritos} textoCosto={textoCosto} alCambiar={d => setEnvio(e => ({ ...e, distrito: d }))} />
                   <Text style={[estilos.gris, { marginTop: 4 }]}>El delivery llega solo a estos distritos.</Text>
                   <Campo etiqueta="Referencia (opcional)" value={envio.referencia} maxLength={200} placeholder="Ej.: frente al parque"
                     onChangeText={t => setEnvio(e => ({ ...e, referencia: t }))} />
