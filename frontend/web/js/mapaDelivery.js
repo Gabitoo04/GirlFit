@@ -42,13 +42,18 @@
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
     // Dentro de una ventana (SweetAlert) el tamaño cambia mientras se abre y al mostrar u ocultar campos: si el mapa no
     // se entera, quedan cuadros grises y el punto fuera de la vista. Se reajusta cada vez que cambia de tamaño.
-    setTimeout(function () { m.invalidateSize(); m.fire('gf-ajuste'); }, 250);
+    // Si el mapa ya se cerró (la ventana se quitó), no se toca: Leaflet falla con "_leaflet_pos"
+    const vivo = function () { return m._loaded && m._mapPane && contenedor.isConnected; };
+    const primera = setTimeout(function () { if (vivo()) { m.invalidateSize(); m.fire('gf-ajuste'); } }, 250);
+    m.on('unload', function () { clearTimeout(primera); });
     if (window.ResizeObserver) {
       let espera = null;
-      new ResizeObserver(function () {
+      const observador = new ResizeObserver(function () {
         clearTimeout(espera);
-        espera = setTimeout(function () { m.invalidateSize(); m.fire('gf-ajuste'); }, 60);
-      }).observe(contenedor);
+        espera = setTimeout(function () { if (vivo()) { m.invalidateSize(); m.fire('gf-ajuste'); } }, 60);
+      });
+      observador.observe(contenedor);
+      m.on('unload', function () { clearTimeout(espera); observador.disconnect(); });
     }
     return m;
   }
