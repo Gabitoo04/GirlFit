@@ -361,7 +361,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.click('.swal2-confirm');
     await nav.esperarTitulo(page, /Confirmar pedido/); // el correo ya verificado no pide otro código
     await page.click('.swal2-confirm');
-    await nav.esperarTitulo(page, /Pedido recibido|No se pudo/);
+    await nav.esperarTitulo(page, /Pedido recibido|No se pudo/, 40000); // en GitHub la máquina es lenta: a veces pasaba de 15 s
     assert.match(await nav.textoAlerta(page), /al recibirlo/);
     // La dirección queda guardada en su navegador (sin DNI ni correo) para el próximo pedido
     const guardada = await page.evaluate(() => JSON.parse(localStorage.getItem('gf_ultima_entrega')));

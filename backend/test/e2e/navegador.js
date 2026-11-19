@@ -62,8 +62,15 @@ async function login(page, base, quien = 'admin') {
 }
 
 const textoAlerta = (page) => page.$eval('.swal2-popup', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+// Si se acaba el tiempo, el error dice qué ventana había en pantalla (p. ej. "Registrando tu pedido…"),
+// para saber si el servidor tardó o si salió otra cosa
 const esperarTitulo = (page, re, timeout = 15000) =>
-  page.waitForFunction((src) => new RegExp(src).test((document.querySelector('.swal2-title') || {}).innerText || ''), { timeout }, re.source);
+  page.waitForFunction((src) => new RegExp(src).test((document.querySelector('.swal2-title') || {}).innerText || ''), { timeout }, re.source)
+    .catch(async (e) => {
+      if (!/timeout|waiting failed/i.test(e.message)) throw e;
+      const visto = await textoAlerta(page);
+      throw new Error(`No apareció "${re.source}" en ${timeout / 1000} s. En pantalla: ${visto ? `"${visto.slice(0, 200)}"` : 'ninguna ventana'}`);
+    });
 
 async function cerrar(entorno) {
   if (!entorno) return;
