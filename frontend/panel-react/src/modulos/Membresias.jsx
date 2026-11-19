@@ -73,6 +73,7 @@ export default function Membresias({ sesion, ir, ruta }) {
   const [catalogo, setCatalogo] = useState([]);
   const [plan, setPlan] = useState(null); // plan del formulario abierto (null = cerrado)
   const [editando, setEditando] = useState(null); // membresía del formulario abierto (null = cerrado)
+  const [historial, setHistorial] = useState(null); // { nombre, filas } de la clienta elegida (null = cerrado)
 
   const cargarCatalogo = useCallback(async () => {
     try { setCatalogo(await api('/api/catalogo')); } catch (e) { console.error('Error cargando planes:', e); }
@@ -130,6 +131,13 @@ export default function Membresias({ sesion, ir, ruta }) {
       lista.recargar();
       toast('Membresía anulada', 'success');
     } catch (e) { toast(e.estado ? e.message : 'Error al anular', 'error'); }
+  }
+
+  // La lista muestra una fila por clienta (su membresía actual); las anteriores se ven aquí
+  async function verHistorial(m) {
+    setHistorial({ nombre: nombreDe(m), filas: null });
+    try { const filas = await api(`/api/membresias/historial/${m.cliente_id}`); setHistorial(h => (h ? { ...h, filas } : h)); }
+    catch (e) { setHistorial(null); toast(e.estado ? e.message : 'Error de conexión', 'error'); }
   }
 
   // ---------- Catálogo ----------
@@ -346,6 +354,7 @@ export default function Membresias({ sesion, ir, ruta }) {
                 { texto: 'Cambiar membresía', icono: 'fa-right-left', oculto: m.estado !== 'Activa' || dias < 0 || !!g, onClick: () => ir(`/pagos?cambiar=${m.id}`) },
                 { texto: 'Congelar (pausar)', icono: 'fa-snowflake', oculto: !puedeCongelar, onClick: () => congelar(m) },
                 { texto: 'Terminar congelamiento', icono: 'fa-play', oculto: !g, onClick: () => terminarCongelamiento(m) },
+                { texto: 'Ver historial', icono: 'fa-clock-rotate-left', onClick: () => verHistorial(m) },
                 { texto: 'Editar', icono: 'fa-edit', onClick: () => abrirEditar(m) },
                 { separador: true, oculto: m.estado === 'Cancelada' },
                 { texto: 'Anular membresía', icono: 'fa-ban', peligro: true, oculto: m.estado === 'Cancelada', onClick: () => anularMembresia(m) }
@@ -459,6 +468,38 @@ export default function Membresias({ sesion, ir, ruta }) {
           )}
         </>
       )}
+
+      {/* Historial de membresías de una clienta (solo lectura) */}
+      <Modal show={!!historial} onHide={() => setHistorial(null)} centered size="lg" id="modalHistorialMembresias">
+        <Modal.Header closeButton className="border-0">
+          <Modal.Title className="fw-bold fs-5">Historial de membresías{historial ? ` · ${historial.nombre}` : ''}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="pt-0">
+          <p className="small text-muted">Todas las membresías que compró. En la lista se ve solo la actual; las anteriores se guardan aquí con su precio y sus fechas.</p>
+          <div className="table-responsive">
+            <table className="table table-sm align-middle mb-0">
+              <thead><tr><th>Membresía</th><th>Inicio</th><th>Vence</th><th>Estado</th></tr></thead>
+              <tbody id="tabla-historial-membresias">
+                {!historial || !historial.filas ? <FilasCargando columnas={4} />
+                  : !historial.filas.length ? <tr><td colSpan={4} className="text-center text-muted">No tiene membresías.</td></tr>
+                    : historial.filas.map(h => (
+                      <tr key={h.id}>
+                        <td><span className="fw-bold">{h.tipo}</span>{h.principal ? <span className="badge bg-light text-dark border ms-2">Actual</span> : null}
+                          <div className="small text-muted monto">S/ {Number(h.precio).toFixed(2)}</div></td>
+                        <td>{fechaCorta(h.fecha_inicio)}</td>
+                        <td>{fechaCorta(h.fecha_vencimiento)}</td>
+                        <td>{{
+                          vigente: <Estado tipo="ok">Vigente</Estado>, porvencer: <Estado tipo="aviso">Por vencer</Estado>,
+                          vencida: <Estado tipo="error">Vencida</Estado>, congelada: <Estado tipo="neutro" icono="fa-snowflake">Congelada</Estado>,
+                          anulada: <Estado tipo="error">Anulada</Estado>
+                        }[h.situacion]}</td>
+                      </tr>
+                    ))}
+              </tbody>
+            </table>
+          </div>
+        </Modal.Body>
+      </Modal>
 
       {/* Crear / editar plan del catálogo */}
       <Modal show={!!plan} onHide={() => setPlan(null)} centered id="modalEditarPlan">

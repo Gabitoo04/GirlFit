@@ -59,6 +59,12 @@ class MembresiaService {
     if (query.resumen === '1') r.conteo = await MembresiaRepository.conteoSituaciones(p);
     return r;
   }
+  // Historial de membresías de una clienta (la lista muestra solo la principal)
+  async historial(clienteId) {
+    const id = parseInt(clienteId, 10);
+    if (!(id > 0)) throw new AppError('Clienta inválida.');
+    return MembresiaRepository.historialDe(id);
+  }
   // Con los días de congelamiento que le quedan (el atajo "Congelar" de la ficha de Clientes los muestra)
   async getById(id) {
     const m = await MembresiaRepository.findById(id);

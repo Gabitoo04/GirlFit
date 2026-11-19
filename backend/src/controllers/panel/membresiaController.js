@@ -13,6 +13,10 @@ class MembresiaController {
       next(error); // manejador central: no expone detalles internos
     }
   }
+  // GET /api/membresias/historial/:clienteId
+  async historial(req, res, next) {
+    try { res.json(await MembresiaService.historial(req.params.clienteId)); } catch (error) { next(error); }
+  }
   async getById(req, res, next) {
     try {
       const record = await MembresiaService.getById(req.params.id);

@@ -46,6 +46,39 @@ describe('Membresías: situación y conteos', () => {
     assert.ok(pvs.filas.every(f => f.estado === 'Activa'));
   });
 
+  it('una fila por clienta: la renovación reemplaza a la vencida en la lista y las anteriores quedan en su historial', async () => {
+    const c = await ctx.crearClienta({ conMembresia: true, dias: 160 });
+    const ins = (inicio, fin, estado) => ctx.pool.query(
+      "INSERT INTO clientes_membresias (cliente_id, tipo, precio, fecha_inicio, fecha_vencimiento, estado) VALUES (?, 'Membresía mensual', 100, CURDATE() - INTERVAL ? DAY, CURDATE() - INTERVAL ? DAY, ?)",
+      [c.id, inicio, fin, estado]);
+    await ins(900, 700, 'Activa'); // la de hace años, vencida
+    await ins(30, 0, 'Cancelada'); // una anulada no le gana a la vigente
+
+    const r = await lista(`&q=${c.dni}`);
+    assert.equal(r.total, 1, 'sale una sola vez');
+    assert.equal(r.filas[0].estado, 'Activa');
+    assert.deepEqual([r.conteo.todas, r.conteo.vigente, r.conteo.vencida, r.conteo.anulada], [1, 1, 0, 0], 'no cuenta como vencida si ya renovó');
+    assert.deepEqual((await lista(`&situacion=vencida&q=${c.dni}`)).filas, [], 'no sale para recordarle renovar');
+
+    const h = await admin.get(`/api/membresias/historial/${c.id}`);
+    assert.equal(h.status, 200, JSON.stringify(h.datos));
+    assert.deepEqual(h.datos.map(x => [x.situacion, x.principal]), [['vigente', true], ['anulada', false], ['vencida', false]]);
+    assert.equal((await ctx.pool.query('SELECT COUNT(*) AS n FROM clientes_membresias WHERE cliente_id = ?', [c.id]))[0][0].n, 3, 'no se borra ninguna');
+    assert.equal((await admin.get('/api/membresias/historial/abc')).status, 400);
+  });
+
+  it('si la actual se anula, vuelve a verse la anterior; si todas están anuladas, la última anulada', async () => {
+    const c = await ctx.crearClienta({ conMembresia: true, dias: 20 });
+    const [[m]] = await ctx.pool.query('SELECT id FROM clientes_membresias WHERE cliente_id = ?', [c.id]);
+    await ctx.pool.query("INSERT INTO clientes_membresias (cliente_id, tipo, precio, fecha_inicio, fecha_vencimiento, estado) VALUES (?, 'Membresía mensual', 100, CURDATE() - INTERVAL 60 DAY, CURDATE() - INTERVAL 30 DAY, 'Activa')", [c.id]);
+    await ctx.pool.query("UPDATE clientes_membresias SET estado = 'Cancelada' WHERE id = ?", [m.id]);
+    let r = await lista(`&q=${c.dni}`);
+    assert.deepEqual([r.total, r.conteo.vencida], [1, 1]);
+    await ctx.pool.query("UPDATE clientes_membresias SET estado = 'Cancelada' WHERE cliente_id = ?", [c.id]);
+    r = await lista(`&q=${c.dni}`);
+    assert.deepEqual([r.total, r.conteo.anulada, r.filas[0].id], [1, 1, m.id]);
+  });
+
   it('el interruptor "A la venta" del catálogo cambia solo el estado y la web deja de mostrarla', async () => {
     const [[m]] = await ctx.pool.query("SELECT id, nombre, precio, duracion_dias FROM membresias WHERE estado = 'Activo' ORDER BY id LIMIT 1");
     const r = await admin.put(`/api/catalogo/${m.id}`, { estado: 'Inactivo' });

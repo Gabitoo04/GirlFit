@@ -15,6 +15,7 @@ router.get("/:id/cambiar/previsualizar", MembresiaController.previsualizarCambio
 router.post("/:id/cambiar", MembresiaController.cambiar.bind(MembresiaController));
 router.post("/:id/congelar", MembresiaController.congelar.bind(MembresiaController));
 
+router.get("/historial/:clienteId", MembresiaController.historial.bind(MembresiaController)); // antes de "/:id"
 router.get("/", MembresiaController.getAll.bind(MembresiaController));
 router.get("/:id", MembresiaController.getById.bind(MembresiaController));
 // Crear, editar o cancelar a mano es del módulo Membresías; con solo "Pagos" se renueva o se cambia (cobrando)
