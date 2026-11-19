@@ -19,6 +19,7 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
 import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
 import { rangoFecha } from '../nucleo/fechas';
+import FinOferta, { errorFinOferta, finOfertaACampo, textoFinOferta } from '../componentes/FinOferta.jsx';
 import './Membresias.css';
 
 const DURACIONES = [
@@ -149,7 +150,7 @@ export default function Membresias({ sesion, ir, ruta }) {
     const cercana = DURACIONES.map(o => parseInt(o.valor, 10)).reduce((a, b) => (Math.abs(b - dias) < Math.abs(a - dias) ? b : a));
     setPlan({
       id: p.id, nombre: p.nombre, precio: String(p.precio ?? ''), precio_oferta: String(p.precio_oferta || ''),
-      oferta_hasta: p.oferta_hasta || '', meses: String(cercana), dias_congelamiento: String(p.dias_congelamiento ?? 0), estado: p.estado || 'Activo', beneficios: p.beneficios || ''
+      oferta_hasta: finOfertaACampo(p.oferta_hasta), oferta_original: p.oferta_hasta || '', meses: String(cercana), dias_congelamiento: String(p.dias_congelamiento ?? 0), estado: p.estado || 'Activo', beneficios: p.beneficios || ''
     });
   };
   const volverGestor = () => setPlan(null);
@@ -171,6 +172,7 @@ export default function Membresias({ sesion, ir, ruta }) {
     ev.preventDefault();
     const { id, nombre, precio, precio_oferta, oferta_hasta, meses, dias_congelamiento, beneficios, estado } = plan;
     { const e = errorDe('nombreCosa', nombre, true); if (e) return Swal.fire('Nombre de la membresía', e, 'info'); }
+    { const e = errorFinOferta(oferta_hasta, plan.oferta_original); if (e) return Swal.fire('Fin de la oferta', e, 'info'); }
     const cuerpo = {
       nombre, precio, precio_oferta: precio_oferta || null, oferta_hasta: oferta_hasta || null,
       duracion_dias: parseInt(meses, 10) || 30, dias_congelamiento: Math.min(MAX_DIAS_CONGELAR, parseInt(dias_congelamiento, 10) || 0), beneficios, estado
@@ -449,7 +451,7 @@ export default function Membresias({ sesion, ir, ruta }) {
                           {p.en_oferta ? <s>S/ {parseFloat(p.precio).toFixed(2)}</s> : null}
                           {meses > 1 ? <span>S/ {(precioDe(p) / meses).toFixed(2)} al mes</span> : null}
                         </div>
-                        {p.en_oferta && p.oferta_hasta ? <span className="mb-oferta">Oferta hasta el {p.oferta_hasta.split('-').reverse().join('/')}</span>
+                        {p.en_oferta && p.oferta_hasta ? <span className="mb-oferta">Oferta hasta el {textoFinOferta(p.oferta_hasta)}</span>
                           : p.precio_oferta && !p.en_oferta ? <span className="mb-oferta vencida">Oferta vencida</span> : null}
                         <ul className="mb-beneficios">
                           {(p.beneficios || '').split('\n').filter(b => b.trim()).map((b, i) => <li key={i}><i className="fas fa-check-circle"></i>{b}</li>)}
@@ -527,8 +529,8 @@ export default function Membresias({ sesion, ir, ruta }) {
               <details className="mb-2" ref={(el) => { if (el && !el.dataset.listo) { el.dataset.listo = '1'; el.open = !!(plan.precio_oferta || plan.oferta_hasta); } }}>
                 <summary className="fw-semibold mb-2">Oferta (opcional)</summary>
                 <div className="row">
-                  <div className="col-6"><CampoNumero id="plan_precio_oferta" etiqueta="Precio de oferta (S/.)" valor={plan.precio_oferta} alCambiar={ponerP('precio_oferta')} decimales={2} min={0} placeholder="Sin oferta" clase="mb-3" /></div>
-                  <div className="col-6"><Campo id="plan_oferta_hasta" etiqueta="Oferta hasta" tipo="date" {...rangoFecha('hastaUnAnio')} valor={plan.oferta_hasta} alCambiar={ponerP('oferta_hasta')} title="Último día de la oferta (vacío = sin fecha de fin)" clase="mb-3" /></div>
+                  <div className="col-12"><CampoNumero id="plan_precio_oferta" etiqueta="Precio de oferta (S/.)" valor={plan.precio_oferta} alCambiar={ponerP('precio_oferta')} decimales={2} min={0} placeholder="Sin oferta" clase="mb-3" /></div>
+                  <div className="col-12"><FinOferta id="plan_oferta_hasta" valor={plan.oferta_hasta} alCambiar={ponerP('oferta_hasta')} original={plan.oferta_original} /></div>
                 </div>
               </details>
             </Modal.Body>

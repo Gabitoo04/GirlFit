@@ -6,7 +6,8 @@ const Membresia = sequelize.define('Membresia', {
   nombre: { type: DataTypes.STRING(100), allowNull: false },
   precio: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
   precio_oferta: { type: DataTypes.DECIMAL(10, 2), allowNull: true },
-  oferta_hasta: { type: DataTypes.DATEONLY, allowNull: true },
+  // Fecha y hora de fin de la oferta; se entrega como 'AAAA-MM-DD HH:MM' (hora de Perú)
+  oferta_hasta: { type: DataTypes.DATE, allowNull: true, get() { return require('../utils/constantes').fechaHoraLocal(this.getDataValue('oferta_hasta')); } },
   duracion_dias: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
   dias_congelamiento: { type: DataTypes.SMALLINT, allowNull: false, defaultValue: 0 }, // 0 = no se congela
   beneficios: { type: DataTypes.TEXT },

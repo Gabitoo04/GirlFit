@@ -88,6 +88,12 @@ function elegirOfertasAutomaticas(activo) {
 
 // ---------- Para la página web ----------
 const soles = (n) => 'S/ ' + Number(n).toFixed(2).replace(/\.00$/, '');
+const horaOferta = (f) => {
+  const h = String(f).slice(11, 16);
+  if (!h || h === '23:59') return '';
+  const [hh, mm] = h.split(':').map(Number);
+  return `, ${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'a. m.' : 'p. m.'}`;
+};
 const fechaCorta = (f) => (f ? String(f).slice(8, 10) + '/' + String(f).slice(5, 7) : '');
 
 // Diapositivas vigentes hoy (las del dueño primero, por orden) + una por cada oferta vigente
@@ -102,7 +108,8 @@ async function publicas() {
 
   const web = require('./webService'); // aquí: webService usa otros servicios que cargan este módulo
   const [planes, productos] = await Promise.all([web.planes(), web.productos()]);
-  const hasta = (o) => (o.oferta_hasta ? ` · hasta el ${fechaCorta(o.oferta_hasta)}` : '');
+  // "hasta el 20/11" (o "hasta el 20/11, 6:00 p. m." si no termina al final del día)
+  const hasta = (o) => (o.oferta_hasta ? ` · hasta el ${fechaCorta(o.oferta_hasta)}${horaOferta(o.oferta_hasta)}` : '');
   const ofertas = [
     ...planes.filter(p => p.precio_normal).map(p => ({
       tipo: 'oferta', titulo: `${p.nombre} a ${soles(p.precio)}`, texto: `Antes ${soles(p.precio_normal)}${hasta(p)}`,

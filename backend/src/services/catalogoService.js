@@ -9,8 +9,8 @@ const { diferencias } = require('./bitacoraService');
 
 const CAMPOS = ['nombre', 'precio', 'precio_oferta', 'oferta_hasta', 'duracion_dias', 'dias_congelamiento', 'beneficios', 'estado'];
 
-function validar(datos, esNuevo, precioActual) {
-  validarOferta(datos, precioActual, AppError);
+function validar(datos, esNuevo, precioActual, hastaActual = null) {
+  validarOferta(datos, precioActual, AppError, hastaActual);
   if (esNuevo || datos.nombre !== undefined) datos.nombre = nombreCosa(datos.nombre, { campo: 'El nombre de la membresía', max: 100 });
   if (datos.precio !== undefined || esNuevo) datos.precio = monto(datos.precio, { campo: 'El precio de la membresía', max: 100000 });
   if (datos.duracion_dias !== undefined || esNuevo) datos.duracion_dias = entero(datos.duracion_dias, { campo: 'La duración (días)', min: 1, max: 3650 });
@@ -46,7 +46,7 @@ async function actualizar(id, data) {
   const plan = await buscar(id);
   const antes = plan.toJSON();
   const datos = soloCampos(data, CAMPOS);
-  validar(datos, false, plan.precio);
+  validar(datos, false, plan.precio, plan.oferta_hasta);
   await plan.update(datos);
   return { plan, cambios: diferencias(antes, plan.toJSON(), CAMPOS) };
 }

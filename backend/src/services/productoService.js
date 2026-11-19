@@ -7,8 +7,8 @@ const { MAX_FOTOS_PRODUCTO } = require("./fotosPublicasService");
 
 const CAMPOS = ['nombre', 'presentacion', 'categoria', 'precio', 'precio_oferta', 'oferta_hasta', 'descuento_socias', 'stock', 'stock_minimo', 'estado', 'imagen', 'imagenes', 'descripcion', 'precios_presentacion'];
 
-function validar(datos, esNuevo, precioActual) {
-  validarOferta(datos, precioActual, AppError);
+function validar(datos, esNuevo, precioActual, hastaActual = null) {
+  validarOferta(datos, precioActual, AppError, hastaActual);
   if (esNuevo || datos.nombre !== undefined) {
     datos.nombre = require('../utils/validar').nombreCosa(datos.nombre, { campo: 'El nombre del producto', max: 150 });
   }
@@ -96,7 +96,7 @@ class ProductoService {
       if (Array.isArray(datos.imagenes)) datos.imagenes = fotos.resolverFotos(datos.imagenes, id, guardadas);
       if (typeof datos.imagen === 'string') datos.imagen = fotos.resolverFotos([datos.imagen], id, guardadas)[0];
     }
-    validar(datos, false, actual ? actual.precio : undefined);
+    validar(datos, false, actual ? actual.precio : undefined, actual ? actual.oferta_hasta : null);
     const producto = await ProductoRepository.update(id, datos);
     require('./stockService').revisar(); // repuesto (se vuelve a poder avisar) o bajó a mano
     return producto;

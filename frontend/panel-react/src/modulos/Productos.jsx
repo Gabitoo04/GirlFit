@@ -11,7 +11,7 @@ import Modal from 'react-bootstrap/Modal';
 import Offcanvas from 'react-bootstrap/Offcanvas';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
-import { api, fecha } from '../nucleo/api';
+import { api } from '../nucleo/api';
 import { AccionesFila, BotonesGuardar, Buscador, EstadoVacio, FiltrosRapidos, TarjetasCargando } from '../componentes/Ui.jsx';
 import { advertencia, confirmar, toast } from '../nucleo/avisos';
 import { errorDe } from '../nucleo/validar';
@@ -20,7 +20,7 @@ import { reducirFoto } from '../nucleo/util';
 import './Productos.css';
 import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
-import { rangoFecha } from '../nucleo/fechas';
+import FinOferta, { errorFinOferta, finOfertaACampo, textoFinOferta } from '../componentes/FinOferta.jsx';
 import { PartesPago, partesIniciales, errorPartes, partesParaEnviar, CampoOperacion, errorOperacion, necesitaOperacion } from '../componentes/PagoEnPartes.jsx';
 
 // Estilos de la tienda (los tenía la página antigua dentro del propio HTML)
@@ -69,7 +69,7 @@ const mensajeDe = (e, porDefecto) => (e.estado ? (e.datos && e.datos.error) || p
 function textoFila(p) {
   const minimo = p.stock_minimo ?? 5;
   const aviso = p.estado === 'Activo' && p.stock <= 0 ? ' Agotado' : p.estado === 'Activo' && p.stock <= minimo ? ' Stock bajo Quedan pocos' : '';
-  const oferta = p.precio_oferta ? ` Oferta: S/. ${dinero(p.precio_oferta)}${p.oferta_hasta ? ' hasta ' + fecha(p.oferta_hasta) : ''}` : '';
+  const oferta = p.precio_oferta ? ` Oferta: S/. ${dinero(p.precio_oferta)}${p.oferta_hasta ? ' hasta ' + textoFinOferta(p.oferta_hasta) : ''}` : '';
   return `${p.nombre} ${p.categoria} ${p.presentacion} S/. ${dinero(p.precio)}${oferta} ${p.stock}${aviso} ${p.estado}`.toLowerCase();
 }
 
@@ -132,7 +132,7 @@ export default function Productos({ sesion, ir, ruta }) {
     setEditando({
       ...VACIO, id: p.id, nombre: p.nombre, categoria: p.categoria, estado: p.estado, descripcion: p.descripcion || '',
       precio: String(p.precio ?? ''), precio_oferta: p.precio_oferta ? String(p.precio_oferta) : '',
-      oferta_hasta: p.oferta_hasta ? String(p.oferta_hasta).slice(0, 10) : '',
+      oferta_hasta: finOfertaACampo(p.oferta_hasta), oferta_original: p.oferta_hasta || '',
       descuento_socias: String(p.descuento_socias ?? 0),
       stock: String(p.stock ?? ''), stock_minimo: String(p.stock_minimo ?? 5)
     });
@@ -175,6 +175,7 @@ export default function Productos({ sesion, ir, ruta }) {
     ev.preventDefault();
     const f = editando;
     { const e = errorDe('nombreCosa', f.nombre, true); if (e) return advertencia('Nombre del producto', e); }
+    { const e = errorFinOferta(f.oferta_hasta, f.oferta_original); if (e) return advertencia('Fin de la oferta', e); }
     if (f.categoria === OTRA && String(f.categoria_otra || '').trim().length < 2) return advertencia('Categoría', 'Escribe el nombre de la categoría (por ejemplo, Toallas).');
     const precios = Object.fromEntries(presentaciones.map(x => [x.nombre, x.precio]));
     const cuerpo = {
@@ -452,8 +453,8 @@ export default function Productos({ sesion, ir, ruta }) {
                 </div>
 
                 <div className="row">
-                  <div className="col-md-6"><CampoNumero etiqueta="Precio de oferta (S/)" id="prod_precio_oferta" valor={editando.precio_oferta} alCambiar={poner('precio_oferta')} decimales={2} min={0} placeholder="Opcional" clase="mb-3" /></div>
-                  <div className="col-md-6"><Campo etiqueta="Oferta hasta" id="prod_oferta_hasta" tipo="date" {...rangoFecha('hastaUnAnio')} valor={editando.oferta_hasta} alCambiar={poner('oferta_hasta')} title="Último día de la oferta (vacío = sin fecha de fin)" clase="mb-3" /></div>
+                  <div className="col-md-5"><CampoNumero etiqueta="Precio de oferta (S/)" id="prod_precio_oferta" valor={editando.precio_oferta} alCambiar={poner('precio_oferta')} decimales={2} min={0} placeholder="Opcional" clase="mb-3" /></div>
+                  <div className="col-md-7"><FinOferta id="prod_oferta_hasta" valor={editando.oferta_hasta} alCambiar={poner('oferta_hasta')} original={editando.oferta_original} /></div>
                 </div>
                 <div className="row">
                   <div className="col-md-6">

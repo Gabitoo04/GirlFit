@@ -9,6 +9,13 @@
   };
   const soles = (n) => 'S/ ' + Number(n).toFixed(2);
   const fecha = (s) => s ? s.split('-').reverse().join('/') : '';
+  // Fin de una oferta ('AAAA-MM-DD HH:MM'): "20/11" o "20/11, 6:00 p. m." si no termina al final del día
+  const finOferta = (s) => {
+    const t = String(s || ''); const f = fecha(t.slice(0, 10)); const h = t.slice(11, 16);
+    if (!h || h === '23:59') return f;
+    const [hh, mm] = h.split(':').map(Number);
+    return `${f}, ${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'a. m.' : 'p. m.'}`;
+  };
 
   async function api(url, cuerpo) {
     const res = await fetch(url, cuerpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) } : undefined);
@@ -128,7 +135,7 @@
               <div class="plan-name">${escaparHTML(corto(p.nombre))}</div>
               <div class="plan-frase">${escaparHTML(frase)}</div>
               <div class="plan-desc">${escaparHTML(p.nombre)} · ${p.duracion_dias} ${Number(p.duracion_dias) === 1 ? 'día' : 'días'} de acceso</div>
-              ${p.precio_normal ? `<div class="oferta-tag">OFERTA${p.oferta_hasta ? ' hasta el ' + fecha(p.oferta_hasta) : ''} · <s>${soles(p.precio_normal)}</s></div>` : ''}
+              ${p.precio_normal ? `<div class="oferta-tag">OFERTA${p.oferta_hasta ? ' hasta el ' + finOferta(p.oferta_hasta) : ''} · <s>${soles(p.precio_normal)}</s></div>` : ''}
               <div class="plan-price">${soles(p.precio)} <span>${periodo}</span></div>
               ${porDia ? `<div class="plan-dia">${porDia}</div>` : ''}
               ${ahorro(p) ? `<div class="plan-ahorro"><i class="bi bi-piggy-bank"></i> Ahorras ${soles(ahorro(p).dif)} · ${soles(ahorro(p).mes)} al mes</div>` : ''}

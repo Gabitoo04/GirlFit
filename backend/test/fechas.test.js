@@ -36,11 +36,12 @@ describe('Fechas: regla general', () => {
     assert.deepEqual(rangoFecha('filtro'), ['2000-01-01', hoy]);
   });
 
-  it('el fin de una oferta no pasa de un año (una vencida igual se puede volver a guardar)', () => {
-    assert.match(error(() => validarOferta({ oferta_hasta: '2030-06-01' }, 100, AppError)), /fecha de fin de oferta/);
+  it('el fin de una oferta: desde ahora y hasta 1 año (una ya terminada igual se puede volver a guardar sin cambiarla)', () => {
+    assert.match(error(() => validarOferta({ oferta_hasta: '2030-06-01' }, 100, AppError)), /máximo 1 año/);
+    assert.match(error(() => validarOferta({ oferta_hasta: '2025-01-15' }, 100, AppError)), /más adelante/);
     const vencida = { oferta_hasta: '2025-01-15' };
-    validarOferta(vencida, 100, AppError);
-    assert.equal(vencida.oferta_hasta, '2025-01-15');
+    validarOferta(vencida, 100, AppError, new Date(2025, 0, 15, 23, 59)); // la que ya tenía guardada
+    assert.equal(vencida.oferta_hasta, '2025-01-15 23:59:00');
   });
 });
 

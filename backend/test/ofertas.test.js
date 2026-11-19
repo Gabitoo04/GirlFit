@@ -49,12 +49,14 @@ describe('Planes en oferta', () => {
     const enWeb = web.datos.find(x => x.id === plan.id);
     assert.equal(enWeb.precio, oferta);
     assert.equal(enWeb.precio_normal, Number(plan.precio));
-    assert.equal(enWeb.oferta_hasta, hasta);
+    assert.equal(enWeb.oferta_hasta, `${hasta} 23:59`, 'una fecha sola vale hasta el final del día');
     assert.equal(enWeb.precio_oferta, undefined);
   });
 
   it('una oferta vencida ya no se cobra', async () => {
-    await admin.put(`/api/catalogo/${plan.id}`, { precio_oferta: 1, oferta_hasta: await dia('CURDATE() - INTERVAL 1 DAY') });
+    // Ya no se puede guardar una oferta que terminó ayer: se simula una que se venció sola
+    assert.equal((await admin.put(`/api/catalogo/${plan.id}`, { precio_oferta: 1, oferta_hasta: await dia('CURDATE() - INTERVAL 1 DAY') })).status, 400);
+    await ctx.pool.query('UPDATE membresias SET precio_oferta = 1, oferta_hasta = NOW() - INTERVAL 1 DAY WHERE id = ?', [plan.id]);
     const c = await ctx.crearClienta();
     const r = await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: plan.id, metodo_pago: 'Efectivo' });
     const [[pago]] = await ctx.pool.query('SELECT monto FROM pagos WHERE id = ?', [r.datos.pago_id]);
@@ -78,5 +80,37 @@ describe('Productos en oferta', () => {
     const web = (await ctx.cliente().get('/api/publico/productos')).datos.find(x => x.id === producto.id);
     assert.equal(web.precio, oferta);
     assert.equal(web.precio_normal, Number(producto.precio));
+  });
+});
+
+describe('Ofertas por horas (fecha y hora de fin)', () => {
+  const enMin = async (m) => (await ctx.pool.query(`SELECT DATE_FORMAT(NOW() + INTERVAL ${Number(m)} MINUTE, '%Y-%m-%dT%H:%i') d`))[0][0].d;
+  const guardada = async (id) => (await ctx.pool.query("SELECT DATE_FORMAT(oferta_hasta, '%Y-%m-%d %H:%i') d FROM productos WHERE id = ?", [id]))[0][0].d;
+
+  it('no deja poner una fecha u hora que ya pasó ni más de 1 año; una de 3 horas se guarda con su hora exacta', async () => {
+    const oferta = Math.round(Number(producto.precio) * 0.5 * 100) / 100;
+    for (const malo of [await dia('CURDATE() - INTERVAL 1 DAY'), await enMin(-10), await enMin(366 * 24 * 60)]) {
+      const r = await admin.put(`/api/productos/${producto.id}`, { precio_oferta: oferta, oferta_hasta: malo });
+      assert.equal(r.status, 400, `${malo}: ${JSON.stringify(r.datos)}`);
+    }
+    const tres = await enMin(180);
+    assert.equal((await admin.put(`/api/productos/${producto.id}`, { precio_oferta: oferta, oferta_hasta: tres })).status, 200);
+    assert.equal(await guardada(producto.id), tres.replace('T', ' '), 'se guarda la hora tal cual (hora de Perú, sin correrse)');
+    const p = (await admin.get('/api/productos')).datos.find(x => x.id === producto.id);
+    assert.equal(p.oferta_hasta, tres.replace('T', ' '));
+    assert.equal(p.en_oferta, true);
+    const web = (await ctx.cliente().get('/api/publico/productos')).datos.find(x => x.id === producto.id);
+    assert.equal(web.oferta_hasta, tres.replace('T', ' '));
+  });
+
+  it('pasada la hora, deja de cobrarse; y el producto se puede seguir editando sin tocar la oferta', async () => {
+    const oferta = Math.round(Number(producto.precio) * 0.5 * 100) / 100;
+    await ctx.pool.query('UPDATE productos SET precio_oferta = ?, oferta_hasta = NOW() - INTERVAL 1 MINUTE WHERE id = ?', [oferta, producto.id]);
+    const p = (await admin.get('/api/productos')).datos.find(x => x.id === producto.id);
+    assert.equal(p.en_oferta, false);
+    assert.equal(Number(p.precio_vigente), Number(producto.precio));
+    // El panel reenvía la misma fecha al guardar otra cosa: se acepta
+    const r = await admin.put(`/api/productos/${producto.id}`, { descripcion: 'Editada', precio_oferta: oferta, oferta_hasta: p.oferta_hasta.replace(' ', 'T') });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
   });
 });

@@ -23,7 +23,7 @@ const correos = require('./correosService');
 // precio = lo que se cobra hoy; precio_normal y oferta_hasta solo si hay oferta vigente
 function publicarPrecio(item) {
   const c = conPrecioVigente(item);
-  const hasta = c.oferta_hasta instanceof Date ? require('../utils/constantes').fechaLocal(c.oferta_hasta) : c.oferta_hasta;
+  const hasta = require('../utils/constantes').fechaHoraLocal(c.oferta_hasta); // 'AAAA-MM-DD HH:MM'
   const { precio_oferta, oferta_hasta, precio_vigente, en_oferta, ...resto } = c;
   return { ...resto, precio: precio_vigente, ...(en_oferta ? { precio_normal: Number(item.precio), oferta_hasta: hasta || null } : {}) };
 }

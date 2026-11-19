@@ -9,7 +9,8 @@ const Producto = sequelize.define('Producto', {
   categoria: { type: DataTypes.STRING(40), allowNull: false, defaultValue: 'Suplementos' },
   precio: { type: DataTypes.DECIMAL(10, 2), defaultValue: 0.00 },
   precio_oferta: { type: DataTypes.DECIMAL(10, 2), allowNull: true },
-  oferta_hasta: { type: DataTypes.DATEONLY, allowNull: true },
+  // Fecha y hora de fin de la oferta; se entrega como 'AAAA-MM-DD HH:MM' (hora de Perú)
+  oferta_hasta: { type: DataTypes.DATE, allowNull: true, get() { return require('../utils/constantes').fechaHoraLocal(this.getDataValue('oferta_hasta')); } },
   descuento_socias: { type: DataTypes.INTEGER, defaultValue: 0 }, // % para socias con membresía vigente (0 a 15)
   stock: { type: DataTypes.INTEGER, defaultValue: 0 },
   stock_minimo: { type: DataTypes.INTEGER, defaultValue: 5 }, // a partir de aquí se avisa (stockService)
