@@ -369,11 +369,14 @@ async function registrarCompra(data, carrito, existente, correoVerificado) {
 // muestra "envío gratis" con el precio normal antes de saber si es socia)
 const precioNormal = (c) => (Math.round(c.total * 100) + Math.round((c.descuento || 0) * 100)) / 100;
 
+// Distrito elegido al cotizar (el costo del envío depende del distrito); sin distrito, el costo general
+const distritoCotizado = (data) => (data.envio && typeof data.envio.distrito === 'string' ? data.envio.distrito.slice(0, 80) : '');
+
 function armarEnvio(data, subtotal) {
   if (data.entrega !== 'Delivery') return null;
   const delivery = require('./deliveryService');
   const envio = delivery.validarEnvio(data.envio || {}, { contraentrega: data.contraentrega === true || data.contraentrega === 'true' });
-  return { ...envio, costo: delivery.costoEnvio(subtotal) };
+  return { ...envio, costo: delivery.costoEnvio(subtotal, envio.distrito) };
 }
 
 async function cotizarPedido(data) {
@@ -382,7 +385,7 @@ async function cotizarPedido(data) {
   await verificacion.exigirToken(data.correo, data.verificacion);
   const existente = await clienteParaCompra(data);
   const c = await require('../repositories/ventaRepository').cotizar(carrito, existente ? existente.id : null);
-  const envio = data.entrega === 'Delivery' ? require('./deliveryService').costoEnvio(precioNormal(c)) : 0;
+  const envio = data.entrega === 'Delivery' ? require('./deliveryService').costoEnvio(precioNormal(c), distritoCotizado(data)) : 0;
   return { subtotal: c.total, envio, total: (Math.round(c.total * 100) + Math.round(envio * 100)) / 100, descuento: c.descuento, socia: c.socia && c.descuento > 0 };
 }
 
@@ -403,7 +406,7 @@ const carritoDe = (data) => {
 async function cotizarEnApp(clienteId, data) {
   const carrito = carritoDe(data);
   const c = await require('../repositories/ventaRepository').cotizar(carrito, (await clientaDeLaApp(clienteId)).id);
-  const envio = data.entrega === 'Delivery' ? require('./deliveryService').costoEnvio(precioNormal(c)) : 0;
+  const envio = data.entrega === 'Delivery' ? require('./deliveryService').costoEnvio(precioNormal(c), distritoCotizado(data)) : 0;
   return { subtotal: c.total, envio, total: (Math.round(c.total * 100) + Math.round(envio * 100)) / 100, descuento: c.descuento, socia: c.socia && c.descuento > 0 };
 }
 

@@ -83,12 +83,13 @@ export default function Delivery({ sesion, ir }) {
   }, [estadoPost]);
 
   // ---------- Configuración ----------
-  const [config, setConfig] = useState({ activo: true, costo: '', gratis_desde: '', distritos: '', condiciones_repartidor: '' });
+  const [config, setConfig] = useState({ activo: true, costo: '', gratis_desde: '', distritos: '', costos_distrito: {}, condiciones_repartidor: '' });
   const [zona, setZona] = useState([]); // distritos guardados: la tienda y los repartidores solo usan estos
   const cargarConfig = useCallback(async () => {
     try {
       const d = await api('/api/delivery/config');
-      setConfig({ activo: !!d.activo, costo: String(d.costo ?? ''), gratis_desde: d.gratis_desde === null ? '' : String(d.gratis_desde), distritos: (d.distritos || []).join('\n'), condiciones_repartidor: d.condiciones_repartidor || '' });
+      setConfig({ activo: !!d.activo, costo: String(d.costo ?? ''), gratis_desde: d.gratis_desde === null ? '' : String(d.gratis_desde), distritos: (d.distritos || []).join('\n'), condiciones_repartidor: d.condiciones_repartidor || '',
+        costos_distrito: Object.fromEntries(Object.entries(d.costos_distrito || {}).map(([k, v]) => [k, String(v)])) });
       setZona(d.distritos || []);
     } catch (e) { /* sin datos */ }
   }, []);
@@ -478,6 +479,23 @@ export default function Delivery({ sesion, ir }) {
               <label className="form-label small fw-bold" htmlFor="deliveryDistritos">Distritos a los que llega el delivery (uno por renglón)</label>
               <textarea className="form-control" id="deliveryDistritos" rows={6} maxLength={1500} value={config.distritos} onChange={e => setConfig(c => ({ ...c, distritos: e.target.value }))} />
               <div className="form-text">La tienda web solo deja pedir delivery a estos distritos, y los repartidores eligen entre ellos al postular.</div>
+            </div>
+            <div className="col-md-6">
+              <div className="form-label small fw-bold mb-1">Costo del envío por distrito</div>
+              <div id="deliveryCostos" style={{ maxHeight: 220, overflowY: 'auto' }}>
+                {zona.map(d => (
+                  <div key={d} className="d-flex align-items-center gap-2 mb-1">
+                    <label className="small flex-grow-1 mb-0" htmlFor={`costo-${d}`}>{d}</label>
+                    <div className="input-group input-group-sm" style={{ maxWidth: 150 }}>
+                      <span className="input-group-text">S/</span>
+                      <input className="form-control" id={`costo-${d}`} data-distrito={d} inputMode="decimal" maxLength={7}
+                        placeholder={config.costo ? Number(config.costo).toFixed(2) : 'general'} value={config.costos_distrito[d] ?? ''}
+                        onChange={e => { const v = e.target.value.replace(',', '.').replace(/[^\d.]/g, ''); setConfig(c => ({ ...c, costos_distrito: { ...c.costos_distrito, [d]: v } })); }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="form-text">Vacío = el costo general. Si agregas un distrito a la lista, guarda primero para ponerle su costo. El envío gratis vale para todos.</div>
             </div>
             <div className="col-md-6">
               <label className="form-label small fw-bold" htmlFor="deliveryCondiciones">Condiciones para repartidores (un punto por renglón)</label>

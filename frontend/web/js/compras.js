@@ -409,11 +409,18 @@
   // mapa ("Jose Leonardo Ortiz", "JOSÉ LEONARDO ORTIZ") se lleva al nombre de la lista; '' si queda fuera
   const claveDistrito = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const enZona = (t) => { const k = claveDistrito(t); return (k && ((_delivery && _delivery.distritos) || []).find(d => claveDistrito(d) === k)) || ''; };
+  // El envío puede costar distinto según el distrito (panel: Delivery -> Configuración)
+  const costoDe = (d, distrito) => { const c = (d && d.costos_distrito) || {}; return c[distrito] !== undefined ? c[distrito] : d.costo; };
+  const costos = (d) => [...new Set((d.distritos || []).map(x => costoDe(d, x)))];
   const textoEnvio = (d, subtotal) => {
     if (!d || !d.activo) return '';
     if (d.gratis_desde !== null && subtotal >= d.gratis_desde) return 'envío gratis';
-    return `envío ${soles(d.costo)}${d.gratis_desde !== null ? ` · gratis desde ${soles(d.gratis_desde)}` : ''}`;
+    const lista = costos(d);
+    const precio = lista.length > 1 ? `desde ${soles(Math.min(...lista))} según el distrito` : soles(lista.length ? lista[0] : d.costo);
+    return `envío ${precio}${d.gratis_desde !== null ? ` · gratis desde ${soles(d.gratis_desde)}` : ''}`;
   };
+  // En la lista de distritos: el costo de cada uno, solo si no todos cuestan lo mismo
+  const textoDistrito = (d, x, subtotal) => (costos(d).length > 1 && !(d.gratis_desde !== null && subtotal >= d.gratis_desde) ? `${x} (${soles(costoDe(d, x))})` : x);
 
   let mapaEntrega = null; // mapa del punto de entrega (mapaDelivery.js)
   // Al marcar el punto en el mapa se llenan solos la dirección, el distrito y la referencia (OpenStreetMap).
@@ -628,7 +635,7 @@
               ${campo('w_dir', 'Dirección (calle, número, dpto.)', 'maxlength="200" autocomplete="off" placeholder="Ej.: San Pedro 450"')}
               <div id="w_sugerencias" class="gf-sugerencias d-none" role="listbox" aria-label="Direcciones sugeridas"></div>
             </div>
-            <div class="row g-2"><div class="col-6"><label class="form-label small mb-1 mt-2" for="w_distrito">Distrito</label><select id="w_distrito" class="form-select"><option value="">Elige tu distrito</option>${(delivery.distritos || []).map(x => `<option value="${escaparHTML(x)}">${escaparHTML(x)}</option>`).join('')}</select></div>
+            <div class="row g-2"><div class="col-6"><label class="form-label small mb-1 mt-2" for="w_distrito">Distrito</label><select id="w_distrito" class="form-select"><option value="">Elige tu distrito</option>${(delivery.distritos || []).map(x => `<option value="${escaparHTML(x)}">${escaparHTML(textoDistrito(delivery, x, total))}</option>`).join('')}</select></div>
               <div class="col-6">${campo('w_cel_envio', 'Celular para la entrega', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}</div></div>
             <div class="small text-muted mt-1">El delivery llega a ${escaparHTML((delivery.distritos || []).join(', '))}.</div>
             ${campo('w_ref', 'Referencia (opcional)', 'maxlength="200" placeholder="Ej.: frente al parque"')}

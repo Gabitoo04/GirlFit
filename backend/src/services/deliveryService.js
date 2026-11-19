@@ -44,14 +44,19 @@ const avisar = () => require('../sockets/web').avisarWeb(['cuentas', 'pedidos'])
 // ---------- Configuración (Gestión de Tienda) ----------
 function config() {
   const c = configWeb.leer().delivery || {};
-  return {
+  const r = {
     activo: c.activo !== undefined ? !!c.activo : POR_DEFECTO.activo,
     costo: c.costo !== undefined ? Number(c.costo) : POR_DEFECTO.costo,
     // Guardado vacío (null) = el envío nunca es gratis; sin guardar todavía = el monto por defecto
     gratis_desde: 'gratis_desde' in c ? (c.gratis_desde === null ? null : Number(c.gratis_desde)) : POR_DEFECTO.gratis_desde,
     distritos: Array.isArray(c.distritos) && c.distritos.length ? c.distritos : DISTRITOS_POR_DEFECTO,
+    // { distrito: costo } para los que cobran distinto al costo general (solo distritos de la lista)
+    costos_distrito: {},
     condiciones_repartidor: typeof c.condiciones_repartidor === 'string' && c.condiciones_repartidor.trim() ? c.condiciones_repartidor : CONDICIONES_POR_DEFECTO
   };
+  const guardados = c.costos_distrito && typeof c.costos_distrito === 'object' ? c.costos_distrito : {};
+  for (const d of r.distritos) if (guardados[d] !== undefined && isFinite(Number(guardados[d]))) r.costos_distrito[d] = Number(guardados[d]);
+  return r;
 }
 
 // El distrito escrito o elegido, con el nombre de la lista; null si el delivery no llega ahí
@@ -70,24 +75,47 @@ function leerDistritos(valor) {
 }
 
 function guardarConfig(d = {}) {
+  const previa = config();
+  const distritos = d.distritos === undefined ? previa.distritos : leerDistritos(d.distritos);
   const nueva = {
     activo: d.activo === true || d.activo === 'true',
     costo: validar.monto(d.costo, { campo: 'El costo del envío', min: 0, permiteMin: true, max: 500 }),
     // Vacío = el envío nunca es gratis
     gratis_desde: d.gratis_desde === '' || d.gratis_desde === null || d.gratis_desde === undefined
       ? null : validar.monto(d.gratis_desde, { campo: 'El monto para envío gratis', min: 0, permiteMin: true, max: 100000 }),
-    distritos: d.distritos === undefined ? config().distritos : leerDistritos(d.distritos),
-    condiciones_repartidor: d.condiciones_repartidor === undefined ? config().condiciones_repartidor : (leerCondiciones(d.condiciones_repartidor) || CONDICIONES_POR_DEFECTO)
+    distritos,
+    // Sin enviar = se conservan los de antes (de los distritos que siguen en la lista)
+    costos_distrito: leerCostosDistrito(d.costos_distrito === undefined ? previa.costos_distrito : d.costos_distrito, distritos),
+    condiciones_repartidor: d.condiciones_repartidor === undefined ? previa.condiciones_repartidor : (leerCondiciones(d.condiciones_repartidor) || CONDICIONES_POR_DEFECTO)
   };
   configWeb.guardarAjustes({ delivery: nueva });
   require('../sockets/web').avisarWeb(['productos', 'delivery']);
   return config();
 }
 
-// Costo del envío para un pedido de "subtotal" soles (gratis desde el monto configurado)
-function costoEnvio(subtotal, c = config()) {
+// Costo del envío para un pedido de "subtotal" soles al "distrito": el costo propio de ese distrito o, si no tiene,
+// el costo general. Gratis desde el monto configurado (para todos los distritos).
+function costoEnvio(subtotal, distrito, c = config()) {
   if (c.gratis_desde !== null && Math.round(subtotal * 100) >= Math.round(c.gratis_desde * 100)) return 0;
-  return c.costo;
+  return costoDelDistrito(distrito, c);
+}
+function costoDelDistrito(distrito, c = config()) {
+  const d = distrito ? distritoDeLaZona(distrito, c) : null;
+  return d && c.costos_distrito[d] !== undefined ? c.costos_distrito[d] : c.costo;
+}
+
+// Costos por distrito que llegan del panel ({ "Pimentel": "12" }); vacío = usa el costo general.
+// Solo se guardan los de distritos de la lista, con el nombre de la lista.
+function leerCostosDistrito(valor, distritos) {
+  const salida = {};
+  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return salida;
+  for (const [nombre, monto] of Object.entries(valor).slice(0, MAX_DISTRITOS * 2)) {
+    if (monto === '' || monto === null || monto === undefined) continue;
+    const d = distritoDeLaZona(nombre, { distritos });
+    if (!d) continue;
+    salida[d] = validar.monto(monto, { campo: `El costo del envío a ${d}`, min: 0, permiteMin: true, max: 500 });
+  }
+  return salida;
 }
 
 // Datos de envío del formulario de la web, listos para guardar (lanza AppError con un mensaje claro)

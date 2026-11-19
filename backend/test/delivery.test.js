@@ -40,7 +40,7 @@ describe('Delivery', () => {
   it('el panel configura el costo y desde cuánto es gratis; la web lo lee', async () => {
     const r = await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000' });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
-    const { distritos, condiciones_repartidor, ...resto } = (await web.get('/api/publico/delivery')).datos;
+    const { distritos, condiciones_repartidor, costos_distrito, ...resto } = (await web.get('/api/publico/delivery')).datos;
     assert.deepEqual(resto, { activo: true, costo: 8.5, gratis_desde: 1000 });
     assert.ok(distritos.includes('Chiclayo') && distritos.includes('José Leonardo Ortiz'), 'por defecto, Chiclayo y alrededores');
     assert.match(condiciones_repartidor, /SOAT/, 'trae las condiciones para repartidores');
@@ -67,6 +67,36 @@ describe('Delivery', () => {
     await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000' });
     assert.deepEqual((await web.get('/api/publico/delivery')).datos.distritos, ['Chiclayo', 'Pimentel']);
     await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000', distritos: require('../src/services/deliveryService').DISTRITOS_POR_DEFECTO });
+  });
+
+  it('cada distrito puede tener su propio costo de envío (vacío = el general); la cotización y el pedido lo usan', async () => {
+    const base = { activo: true, costo: '8.50', gratis_desde: '1000' };
+    try {
+      const g = await admin.put('/api/ventas/delivery/config', { ...base, costos_distrito: { Pimentel: '12', 'jose leonardo ortiz': '5', Chiclayo: '', Miraflores: '3' } });
+      assert.equal(g.status, 200, JSON.stringify(g.datos));
+      assert.deepEqual(g.datos.costos_distrito, { 'José Leonardo Ortiz': 5, Pimentel: 12 }, 'con el nombre de la lista; vacíos y fuera de la lista no se guardan');
+      assert.deepEqual((await web.get('/api/publico/delivery')).datos.costos_distrito, { 'José Leonardo Ortiz': 5, Pimentel: 12 });
+      assert.equal((await admin.put('/api/ventas/delivery/config', { ...base, costos_distrito: { Pimentel: '-2' } })).status, 400);
+
+      const cotizar = async (distrito) => {
+        const correo = correoNuevo();
+        return (await web.post('/api/publico/pedido/cotizar', { documento: String(78300000 + Math.floor(Math.random() * 99999)), nombres: 'Compradora', apellidos: 'Delivery Paz', nombre: 'Compradora Delivery Paz', telefono: '923456789', correo,
+          verificacion: await verificar(correo), carrito: [{ id: producto.id, cantidad: 1 }], entrega: 'Delivery', ...(distrito ? { envio: { distrito } } : {}) })).datos;
+      };
+      { const q = await cotizar('Pimentel'); assert.equal(q.envio, 12, JSON.stringify(q)); }
+      assert.equal((await cotizar('Chiclayo')).envio, 8.5, 'sin costo propio: el general');
+      assert.equal((await cotizar()).envio, 8.5, 'sin distrito todavía: el general');
+
+      const r = await pedir({ entrega: 'Delivery', envio, contraentrega: true });
+      assert.equal(r.status, 200, JSON.stringify(r.datos));
+      const v = await ventaDe(r.datos.comprobante);
+      assert.deepEqual([Number(v.costo_envio), Number(v.monto)], [5, +(Number(producto.precio) + 5).toFixed(2)]);
+
+      // Editar sin mandar los costos los conserva; el envío gratis vale para todos
+      await admin.put('/api/ventas/delivery/config', { ...base, gratis_desde: '1' });
+      assert.equal((await cotizar('Pimentel')).envio, 0);
+      assert.equal((await admin.get('/api/ventas/delivery/config')).datos.costos_distrito.Pimentel, 12);
+    } finally { await admin.put('/api/ventas/delivery/config', { ...base, costos_distrito: {} }); }
   });
 
   it('pagado en línea: suma el envío, queda Por enviar y recepción lo lleva a En camino y Entregado', async () => {
