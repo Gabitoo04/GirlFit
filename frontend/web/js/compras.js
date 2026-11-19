@@ -408,6 +408,9 @@
   // El delivery llega solo a los distritos de la lista (panel: Delivery -> Configuración). El distrito que trae el
   // mapa ("Jose Leonardo Ortiz", "JOSÉ LEONARDO ORTIZ") se lleva al nombre de la lista; '' si queda fuera
   const claveDistrito = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  // ¿Lo escrito es la misma calle que la del punto del mapa? ("San Pedro 450" y "San Pedro" sí; "San Pedro" y "Av. México" no)
+  const nombreCalle = (t) => claveDistrito(t).replace(/\b(av|avenida|jr|jiron|ca|calle|psje|pasaje|mz|lt)\b\.?/g, ' ').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const mismaCalle = (escrita, delMapa) => { const a = nombreCalle(escrita), b = nombreCalle(delMapa); return !!a && !!b && (a.includes(b) || b.includes(a)); };
   const enZona = (t) => { const k = claveDistrito(t); return (k && ((_delivery && _delivery.distritos) || []).find(d => claveDistrito(d) === k)) || ''; };
   // El envío puede costar distinto según el distrito (panel: Delivery -> Configuración)
   const costoDe = (d, distrito) => { const c = (d && d.costos_distrito) || {}; return c[distrito] !== undefined ? c[distrito] : d.costo; };
@@ -443,7 +446,14 @@
       return true;
     };
     const conCalle = d && d.direccion;
-    if (d) { poner('w_dir', d.direccion); poner('w_distrito', enZona(d.distrito)); poner('w_ref', d.zona); }
+    // El pin manda: si quedó en otra calle u otro distrito, se ponen los de ese punto aunque ella los haya escrito.
+    // En la misma calle se respeta lo escrito (por ejemplo, el número de su casa)
+    const forzar = (id, valor) => { const el = document.getElementById(id); if (el && valor) { el.value = valor.slice(0, Number(el.maxLength) > 0 ? el.maxLength : 200); el.dataset.auto = el.value; } };
+    if (d) {
+      if (d.direccion && !mismaCalle(val('w_dir'), d.direccion)) forzar('w_dir', d.direccion); else poner('w_dir', d.direccion);
+      if (enZona(d.distrito)) forzar('w_distrito', enZona(d.distrito));
+      poner('w_ref', d.zona);
+    }
     if (!ayuda) return;
     if (d && d.distrito && !enZona(d.distrito)) { ayuda.textContent = `Ese punto queda en ${d.distrito}: por ahora el delivery llega solo a ${_delivery.distritos.join(', ')}. Puedes recoger tu pedido en el gimnasio.`; return; }
     if (info.precision > 100) ayuda.textContent = `Tu ubicación es aproximada (unos ${info.precision >= 1000 ? `${Math.round(info.precision / 100) / 10} km` : `${info.precision} m`}). Arrastra el pin hasta tu casa o toca el mapa en el lugar exacto.`;

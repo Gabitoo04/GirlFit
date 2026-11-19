@@ -88,6 +88,10 @@ function Distritos({ valor, distritos, alCambiar, textoCosto = () => '' }) {
 // Compara distritos sin tildes ni mayúsculas ("Monsefu" = "Monsefú")
 const claveDistrito = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
+// ¿Lo escrito es la misma calle que la del punto del mapa? ("San Pedro 450" y "San Pedro" sí; "San Pedro" y "Av. México" no)
+const nombreCalle = (t) => claveDistrito(t).replace(/\b(av|avenida|jr|jiron|ca|calle|psje|pasaje|mz|lt)\b\.?/g, ' ').replace(/[^a-zñ ]/g, ' ').replace(/\s+/g, ' ').trim();
+const mismaCalle = (escrita, delMapa) => { const a = nombreCalle(escrita), b = nombreCalle(delMapa); return !!a && !!b && (a.includes(b) || b.includes(a)); };
+
 function Cantidad({ valor, alMenos, alMas, maximo }) {
   return (
     <View style={estilos.cantidad}>
@@ -232,9 +236,18 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
     try {
       const d = await miCuenta.direccionDe(p.lat, p.lng);
       const dist = enZona(d.distrito);
-      setEnvio(e => (reemplazar && (d.direccion || dist)
-        ? { ...e, direccion: d.direccion || e.direccion, distrito: dist || e.distrito, referencia: e.referencia || d.zona || '' }
-        : { ...e, direccion: e.direccion || d.direccion || '', distrito: e.distrito || dist, referencia: e.referencia || d.zona || '' }));
+      // El pin manda: si quedó en otra calle u otro distrito, se ponen los de ese punto. Si es la misma calle, se
+      // respeta lo que escribió (por ejemplo, el número de su casa)
+      setEnvio(e => {
+        const otraCalle = d.direccion && !mismaCalle(e.direccion, d.direccion);
+        const otroDistrito = dist && dist !== e.distrito;
+        return {
+          ...e,
+          direccion: (reemplazar || otraCalle || !e.direccion) && d.direccion ? d.direccion : e.direccion,
+          distrito: (reemplazar || otroDistrito || !e.distrito) && dist ? dist : e.distrito,
+          referencia: e.referencia || d.zona || ''
+        };
+      });
       if (d.distrito && !dist) { setAyudaMapa(fueraDeZona(d.distrito)); return; }
       setAyudaMapa(!d.direccion && !d.distrito ? 'Punto marcado. No encontramos la dirección: escríbela arriba.'
         : d.direccion && !/\d/.test(d.direccion) ? '¡Listo! Agrega el número de tu casa o dpto. y revisa que el pin esté en tu puerta.'
