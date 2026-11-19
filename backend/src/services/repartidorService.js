@@ -89,15 +89,18 @@ async function postular(d = {}) {
   const r = datos(d);
   const foto = await fotoLista(d.foto);
   if (!foto) throw new AppError('Sube una foto tuya: la clienta la ve para saber quién llega.');
+  // Debe aceptar las condiciones vigentes (Delivery -> Configuración); se guarda el texto exacto que aceptó
+  if (d.acepta_condiciones !== true) throw new AppError('Lee y acepta las condiciones para repartidores.');
+  const condiciones = require('./deliveryService').config().condiciones_repartidor;
   await require('./webService').coincideConDni({ documento: r.dni, nombres: r.nombres, apellidos: r.apellidos });
   const [[ya]] = await pool.query("SELECT estado FROM repartidores WHERE (dni = ? OR celular = ?) AND estado <> 'Eliminado' LIMIT 1", [r.dni, r.celular]);
   if (ya) throw new AppError('Ya eres repartidor de GIRL FIT: entra a tu portal con tu celular y tu PIN.', 409);
   const [[pendiente]] = await pool.query("SELECT id FROM postulaciones_repartidor WHERE dni = ? AND estado = 'Pendiente' LIMIT 1", [r.dni]);
   if (pendiente) throw new AppError('Ya recibimos tu postulación: te llamaremos a tu celular.', 409);
   const [ins] = await pool.query(
-    `INSERT INTO postulaciones_repartidor (nombres, apellidos, dni, celular, vehiculo, placa, licencia, soat_vigente, distritos, foto)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [r.nombres, r.apellidos, r.dni, r.celular, r.vehiculo, r.placa, r.licencia, r.soat_vigente, r.distritos, foto]);
+    `INSERT INTO postulaciones_repartidor (nombres, apellidos, dni, celular, vehiculo, placa, licencia, soat_vigente, distritos, foto, condiciones_aceptadas, condiciones_aceptadas_en)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+    [r.nombres, r.apellidos, r.dni, r.celular, r.vehiculo, r.placa, r.licencia, r.soat_vigente, r.distritos, foto, condiciones]);
   avisar();
   return { id: ins.insertId, mensaje: '¡Gracias! Recibimos tu postulación. Te llamaremos a tu celular.' };
 }
@@ -108,7 +111,8 @@ const COLUMNAS = 'id, nombres, apellidos, dni, celular, vehiculo, placa, licenci
 async function postulaciones({ estado = 'Pendiente' } = {}) {
   const estados = ['Pendiente', 'Aceptada', 'Rechazada'];
   const [filas] = await pool.query(
-    `SELECT ${COLUMNAS}, estado, motivo, DATE_FORMAT(creado_en, '%Y-%m-%d %H:%i') AS creado_en
+    `SELECT ${COLUMNAS}, estado, motivo, DATE_FORMAT(creado_en, '%Y-%m-%d %H:%i') AS creado_en,
+            condiciones_aceptadas, DATE_FORMAT(condiciones_aceptadas_en, '%Y-%m-%d %H:%i') AS condiciones_aceptadas_en
        FROM postulaciones_repartidor WHERE estado = ? ORDER BY creado_en DESC LIMIT 200`, [estados.includes(estado) ? estado : 'Pendiente']);
   return filas.map(f => ({ ...f, soat_vigente: !!f.soat_vigente, tiene_foto: !!f.tiene_foto }));
 }

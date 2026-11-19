@@ -40,9 +40,10 @@ describe('Delivery', () => {
   it('el panel configura el costo y desde cuánto es gratis; la web lo lee', async () => {
     const r = await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000' });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
-    const { distritos, ...resto } = (await web.get('/api/publico/delivery')).datos;
+    const { distritos, condiciones_repartidor, ...resto } = (await web.get('/api/publico/delivery')).datos;
     assert.deepEqual(resto, { activo: true, costo: 8.5, gratis_desde: 1000 });
     assert.ok(distritos.includes('Chiclayo') && distritos.includes('José Leonardo Ortiz'), 'por defecto, Chiclayo y alrededores');
+    assert.match(condiciones_repartidor, /SOAT/, 'trae las condiciones para repartidores');
     assert.equal((await admin.put('/api/ventas/delivery/config', { activo: true, costo: '-1', gratis_desde: '' })).status, 400);
     // Vacío = el envío nunca es gratis (no vuelve al monto por defecto)
     await admin.put('/api/ventas/delivery/config', { activo: true, costo: '8.50', gratis_desde: '' });

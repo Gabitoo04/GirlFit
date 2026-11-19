@@ -708,6 +708,8 @@ CREATE TABLE `postulaciones_repartidor` (
   `soat_vigente` tinyint(1) NOT NULL DEFAULT 0,
   `distritos` varchar(300) NOT NULL,
   `foto` mediumblob DEFAULT NULL,
+  `condiciones_aceptadas` text DEFAULT NULL,
+  `condiciones_aceptadas_en` datetime DEFAULT NULL,
   `estado` enum('Pendiente','Aceptada','Rechazada','Eliminada') NOT NULL DEFAULT 'Pendiente',
   `motivo` varchar(200) DEFAULT NULL,
   `revisado_por` int(11) DEFAULT NULL,

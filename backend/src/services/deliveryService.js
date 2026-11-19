@@ -15,6 +15,27 @@ const POR_DEFECTO = { activo: true, costo: 10, gratis_desde: 150 };
 // Se cambian en el panel: Delivery -> Configuración. La tienda y la postulación de repartidores usan esta lista.
 const DISTRITOS_POR_DEFECTO = ['Chiclayo', 'José Leonardo Ortiz', 'La Victoria', 'Pimentel', 'Pomalca', 'Picsi', 'Reque', 'Lambayeque', 'Monsefú'];
 const MAX_DISTRITOS = 30;
+// Condiciones que el repartidor acepta al postular (página "Trabaja con nosotros"). El gimnasio las cambia en
+// Delivery -> Configuración; cada postulación guarda una copia del texto que aceptó.
+const MAX_CONDICIONES = 4000;
+const CONDICIONES_POR_DEFECTO = [
+  'Recojo los pedidos en el gimnasio solo cuando estén marcados como listos en mi portal y los llevo a la dirección indicada.',
+  'Trato a las clientas con respeto. Uso su dirección y su celular solo para la entrega: no los guardo ni los comparto.',
+  'Si la clienta paga al recibir, anoto en el portal cómo me pagó (y el número de operación si es Yape o Plin) y entrego el efectivo al gimnasio el mismo día.',
+  'Cuido los productos en el camino. Si se pierden o se dañan, aviso de inmediato al gimnasio.',
+  'Si reparto en moto o auto, mantengo vigentes mi licencia y mi SOAT.',
+  'Mi PIN es personal: no lo comparto con nadie.',
+  'El pago por cada entrega se acuerda con el gimnasio.',
+  'El gimnasio puede desactivar mi cuenta si no cumplo estas condiciones.'
+].map(x => `- ${x}`).join('\n');
+// Texto de las condiciones que llega del panel (vacío = las de por defecto)
+function leerCondiciones(valor) {
+  const t = String(valor === undefined || valor === null ? '' : valor).replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').trim();
+  if (!t) return null;
+  if (t.length > MAX_CONDICIONES) throw new AppError(`Las condiciones pueden tener como máximo ${MAX_CONDICIONES} caracteres.`);
+  if (/[<>]/.test(t)) throw new AppError('Las condiciones no pueden llevar los signos < ni >.');
+  return t;
+}
 // Para comparar sin tildes ni mayúsculas: "Jose Leonardo Ortiz" = "José Leonardo Ortiz"
 const clave = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const METODOS_CONTRAENTREGA = ['Efectivo', 'Yape', 'Plin'];
@@ -28,7 +49,8 @@ function config() {
     costo: c.costo !== undefined ? Number(c.costo) : POR_DEFECTO.costo,
     // Guardado vacío (null) = el envío nunca es gratis; sin guardar todavía = el monto por defecto
     gratis_desde: 'gratis_desde' in c ? (c.gratis_desde === null ? null : Number(c.gratis_desde)) : POR_DEFECTO.gratis_desde,
-    distritos: Array.isArray(c.distritos) && c.distritos.length ? c.distritos : DISTRITOS_POR_DEFECTO
+    distritos: Array.isArray(c.distritos) && c.distritos.length ? c.distritos : DISTRITOS_POR_DEFECTO,
+    condiciones_repartidor: typeof c.condiciones_repartidor === 'string' && c.condiciones_repartidor.trim() ? c.condiciones_repartidor : CONDICIONES_POR_DEFECTO
   };
 }
 
@@ -54,10 +76,11 @@ function guardarConfig(d = {}) {
     // Vacío = el envío nunca es gratis
     gratis_desde: d.gratis_desde === '' || d.gratis_desde === null || d.gratis_desde === undefined
       ? null : validar.monto(d.gratis_desde, { campo: 'El monto para envío gratis', min: 0, permiteMin: true, max: 100000 }),
-    distritos: d.distritos === undefined ? config().distritos : leerDistritos(d.distritos)
+    distritos: d.distritos === undefined ? config().distritos : leerDistritos(d.distritos),
+    condiciones_repartidor: d.condiciones_repartidor === undefined ? config().condiciones_repartidor : (leerCondiciones(d.condiciones_repartidor) || CONDICIONES_POR_DEFECTO)
   };
   configWeb.guardarAjustes({ delivery: nueva });
-  require('../sockets/web').avisarWeb(['productos']);
+  require('../sockets/web').avisarWeb(['productos', 'delivery']);
   return config();
 }
 

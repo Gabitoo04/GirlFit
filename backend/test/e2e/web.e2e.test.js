@@ -291,7 +291,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     const celRep = '9' + String(Math.floor(10000000 + Math.random() * 89999999));
     const jpg = await require('sharp')({ create: { width: 40, height: 40, channels: 3, background: '#198754' } }).jpeg().toBuffer();
     const post = await e.ctx.cliente().post('/api/publico/repartidores/postular', { nombres: 'Mario Andrés', apellidos: 'Torres Salas', dni: String(72000000 + Math.floor(Math.random() * 999999)),
-      celular: celRep, vehiculo: 'Bicicleta', distritos: ['Pimentel'], foto: `data:image/jpeg;base64,${jpg.toString('base64')}` });
+      celular: celRep, vehiculo: 'Bicicleta', distritos: ['Pimentel'], foto: `data:image/jpeg;base64,${jpg.toString('base64')}`, acepta_condiciones: true });
     assert.equal(post.status, 200, JSON.stringify(post.datos));
     const repartidor = (await admin.post(`/api/delivery/postulaciones/${post.datos.id}/aceptar`)).datos;
 
@@ -534,14 +534,19 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
       await input.uploadFile(archivo);
       await page.waitForSelector('#p_vista:not(.d-none)');
       await page.click('#p_enviar');
+      assert.match(await (async () => { await nav.esperarTitulo(page, /Revisa/); return nav.textoAlerta(page); })(), /condiciones/, 'pide aceptar las condiciones');
+      await page.click('.swal2-confirm'); await nav.esperar(300);
+      assert.match(await page.$eval('#p_condiciones', x => x.innerText), /SOAT/, 'muestra las condiciones del gimnasio');
+      await page.click('#p_condiciones_ok');
+      await page.click('#p_enviar');
       assert.match(await (async () => { await nav.esperarTitulo(page, /Revisa/); return nav.textoAlerta(page); })(), /Acepta/, 'pide aceptar el uso de datos');
       await page.click('.swal2-confirm'); await nav.esperar(300);
       await page.click('#p_acepto');
       await page.click('#p_enviar');
       await nav.esperarTitulo(page, /Gracias|No se pudo/);
       assert.match(await nav.textoAlerta(page), /Recibimos tu postulación/);
-      const [[p]] = await e.ctx.pool.query('SELECT vehiculo, placa, distritos, LENGTH(foto) > 1000 AS con_foto FROM postulaciones_repartidor WHERE dni = ?', [dni]);
-      assert.deepEqual([p.vehiculo, p.placa, p.distritos, p.con_foto], ['Moto', '4321-ZX', 'Pimentel', 1]);
+      const [[p]] = await e.ctx.pool.query('SELECT vehiculo, placa, distritos, LENGTH(foto) > 1000 AS con_foto, condiciones_aceptadas_en IS NOT NULL AS acepto FROM postulaciones_repartidor WHERE dni = ?', [dni]);
+      assert.deepEqual([p.vehiculo, p.placa, p.distritos, p.con_foto, p.acepto], ['Moto', '4321-ZX', 'Pimentel', 1, 1]);
       assert.deepEqual(page.erroresJS, []);
     } finally { await page.cerrar(); }
   });

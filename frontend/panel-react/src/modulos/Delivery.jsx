@@ -83,12 +83,12 @@ export default function Delivery({ sesion, ir }) {
   }, [estadoPost]);
 
   // ---------- Configuración ----------
-  const [config, setConfig] = useState({ activo: true, costo: '', gratis_desde: '', distritos: '' });
+  const [config, setConfig] = useState({ activo: true, costo: '', gratis_desde: '', distritos: '', condiciones_repartidor: '' });
   const [zona, setZona] = useState([]); // distritos guardados: la tienda y los repartidores solo usan estos
   const cargarConfig = useCallback(async () => {
     try {
       const d = await api('/api/delivery/config');
-      setConfig({ activo: !!d.activo, costo: String(d.costo ?? ''), gratis_desde: d.gratis_desde === null ? '' : String(d.gratis_desde), distritos: (d.distritos || []).join('\n') });
+      setConfig({ activo: !!d.activo, costo: String(d.costo ?? ''), gratis_desde: d.gratis_desde === null ? '' : String(d.gratis_desde), distritos: (d.distritos || []).join('\n'), condiciones_repartidor: d.condiciones_repartidor || '' });
       setZona(d.distritos || []);
     } catch (e) { /* sin datos */ }
   }, []);
@@ -446,6 +446,11 @@ export default function Delivery({ sesion, ir }) {
                       <div className="text-muted">Distritos: {p.distritos}</div>
                       <div className="text-muted">Postuló el {p.creado_en}</div>
                       {p.motivo ? <div className="text-muted">Motivo: {p.motivo}</div> : null}
+                      {p.condiciones_aceptadas_en ? (
+                        <button type="button" className="btn btn-link btn-sm p-0 text-success" onClick={() => Swal.fire({ title: 'Condiciones que aceptó', html: `<p class="small text-muted mb-2">El ${escaparHTML(p.condiciones_aceptadas_en)}</p><div class="text-start small" style="white-space:pre-line">${escaparHTML(p.condiciones_aceptadas || '')}</div>`, confirmButtonText: 'Cerrar' })}>
+                          <i className="fas fa-file-signature me-1"></i>Aceptó las condiciones · Ver
+                        </button>
+                      ) : <div className="text-muted">Postuló antes de que hubiera condiciones</div>}
                       {p.estado === 'Pendiente' ? (
                         <div className="d-flex gap-2 mt-2">
                           <button type="button" className="btn btn-gym btn-sm fw-bold" onClick={() => aceptar(p)}><i className="fas fa-check me-1"></i>Aceptar</button>
@@ -473,6 +478,11 @@ export default function Delivery({ sesion, ir }) {
               <label className="form-label small fw-bold" htmlFor="deliveryDistritos">Distritos a los que llega el delivery (uno por renglón)</label>
               <textarea className="form-control" id="deliveryDistritos" rows={6} maxLength={1500} value={config.distritos} onChange={e => setConfig(c => ({ ...c, distritos: e.target.value }))} />
               <div className="form-text">La tienda web solo deja pedir delivery a estos distritos, y los repartidores eligen entre ellos al postular.</div>
+            </div>
+            <div className="col-md-6">
+              <label className="form-label small fw-bold" htmlFor="deliveryCondiciones">Condiciones para repartidores (un punto por renglón)</label>
+              <textarea className="form-control" id="deliveryCondiciones" rows={6} maxLength={4000} value={config.condiciones_repartidor} onChange={e => setConfig(c => ({ ...c, condiciones_repartidor: e.target.value }))} />
+              <div className="form-text">Deben aceptarlas al postular en "Trabaja con nosotros". Cada postulación guarda el texto que aceptó. Vacío = las de por defecto.</div>
             </div>
           </div>
         </div>

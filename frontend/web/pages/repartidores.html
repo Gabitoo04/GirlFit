@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
 <link rel="stylesheet" href="../style/styles.css?v=20261117">
 <link rel="stylesheet" href="../style/legal.css?v=20261012">
-<link rel="stylesheet" href="../style/repartidores.css?v=20261104">
+<link rel="stylesheet" href="../style/repartidores.css?v=20261119">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body>
@@ -79,7 +79,10 @@
         <input type="file" class="form-control" id="p_foto" accept="image/jpeg,image/png,image/webp" style="max-width:360px">
       </div>
 
-      <div class="form-check mt-4"><input class="form-check-input" type="checkbox" id="p_acepto"><label class="form-check-label small" for="p_acepto">Acepto que GIRL FIT use estos datos para revisar mi postulación y, si me aceptan, para el delivery (ver la <a href="privacidad.html" target="_blank">política de privacidad</a>).</label></div>
+      <label class="form-label fw-semibold mt-4 mb-1">Condiciones para repartidores</label>
+      <div class="rp-condiciones" id="p_condiciones" tabindex="0" aria-label="Condiciones para repartidores"><span class="small text-muted">Cargando condiciones…</span></div>
+      <div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="p_condiciones_ok"><label class="form-check-label small" for="p_condiciones_ok">Leí y acepto las condiciones para repartidores.</label></div>
+      <div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="p_acepto"><label class="form-check-label small" for="p_acepto">Acepto que GIRL FIT use estos datos para revisar mi postulación y, si me aceptan, para el delivery (ver la <a href="privacidad.html" target="_blank">política de privacidad</a>).</label></div>
       <button type="submit" class="btn-inscribete mt-3 border-0" id="p_enviar"><i class="bi bi-send-fill"></i><span>Enviar postulación</span></button>
       <p class="small text-muted mt-3 mb-0">¿Ya eres repartidor? Entra a tu portal con el QR del gimnasio o en <a href="/repartidor">/repartidor</a>.</p>
     </form>
@@ -131,6 +134,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
 <script src="../js/script.js?v=20261104"></script>
-<script src="../js/repartidores.js?v=20261118"></script>
+<script src="../js/repartidores.js?v=20261119"></script>
 </body>
 </html>

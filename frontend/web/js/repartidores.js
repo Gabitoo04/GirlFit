@@ -14,6 +14,8 @@
     const lista = Array.isArray(d.distritos) ? d.distritos : [];
     $('p_distritos').innerHTML = lista.map((x, i) => `<div class="form-check rp-distrito"><input class="form-check-input" type="checkbox" id="p_d${i}" value="${esc(x)}"><label class="form-check-label" for="p_d${i}">${esc(x)}</label></div>`).join('')
       || '<span class="small text-muted">Por ahora no estamos recibiendo repartidores.</span>';
+    // Condiciones que escribe el gimnasio (Delivery -> Configuración): un renglón por párrafo
+    $('p_condiciones').innerHTML = String(d.condiciones_repartidor || '').split('\n').filter(x => x.trim()).map(x => `<p>${esc(x)}</p>`).join('');
   }).catch(() => { $('p_distritos').innerHTML = '<span class="small text-danger">No se pudieron cargar los distritos. Recarga la página.</span>'; });
 
   $('p_vehiculo').addEventListener('change', () => {
@@ -53,6 +55,7 @@
     }
     if (!d.distritos.length) return 'Marca al menos un distrito donde puedes repartir.';
     if (!d.foto) return 'Sube una foto tuya.';
+    if (!$('p_condiciones_ok').checked) return 'Lee y acepta las condiciones para repartidores.';
     if (!$('p_acepto').checked) return 'Acepta el uso de tus datos para revisar tu postulación.';
     return '';
   }
@@ -62,7 +65,8 @@
     const d = {
       nombres: val('p_nombres'), apellidos: val('p_apellidos'), dni: val('p_dni'), celular: val('p_celular'),
       vehiculo: $('p_vehiculo').value, placa: val('p_placa'), licencia: val('p_licencia'), soat_vigente: $('p_soat').checked,
-      distritos: [...document.querySelectorAll('#p_distritos input:checked')].map(x => x.value), foto
+      distritos: [...document.querySelectorAll('#p_distritos input:checked')].map(x => x.value), foto,
+      acepta_condiciones: $('p_condiciones_ok').checked
     };
     const error = revisar(d);
     if (error) return Swal.fire('Revisa tus datos', error, 'warning');

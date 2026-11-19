@@ -22,7 +22,7 @@ async function verificar(correo) {
 }
 const postulante = (extra = {}) => ({
   nombres: 'Carlos Alberto', apellidos: 'Ramos Quispe', dni: dniNuevo(), celular: celularNuevo(),
-  vehiculo: 'Moto', placa: '1234-AB', licencia: 'Q12345678', soat_vigente: true, distritos: ['Chiclayo', 'la victoria'], foto, ...extra
+  vehiculo: 'Moto', placa: '1234-AB', licencia: 'Q12345678', soat_vigente: true, distritos: ['Chiclayo', 'la victoria'], foto, acepta_condiciones: true, ...extra
 });
 
 // Postula, recepción acepta y devuelve { id, celular } y su sesión del portal (ya con el PIN cambiado)
@@ -85,7 +85,7 @@ describe('Postulaciones de repartidores', () => {
   it('valida los datos: con moto pide placa, licencia y SOAT; siempre pide foto y distritos', async () => {
     const casos = [
       [{ placa: '' }, /placa/], [{ licencia: '' }, /licencia/], [{ soat_vigente: false }, /SOAT/],
-      [{ foto: null }, /foto/], [{ distritos: [] }, /distrito/], [{ distritos: ['Chiclayo', 'Miraflores'] }, /Quita: Miraflores/], [{ vehiculo: 'Avión' }, /moto, bicicleta/], [{ foto: 'data:text/html;base64,PGI+' }, /imagen/]
+      [{ foto: null }, /foto/], [{ distritos: [] }, /distrito/], [{ distritos: ['Chiclayo', 'Miraflores'] }, /Quita: Miraflores/], [{ vehiculo: 'Avión' }, /moto, bicicleta/], [{ foto: 'data:text/html;base64,PGI+' }, /imagen/], [{ acepta_condiciones: false }, /condiciones/]
     ];
     for (const [extra, error] of casos) {
       const r = await web.post('/api/publico/repartidores/postular', postulante(extra));
@@ -111,6 +111,8 @@ describe('Postulaciones de repartidores', () => {
     const suya = lista.find(p => p.id === id);
     assert.deepEqual([suya.vehiculo, suya.placa, suya.distritos, suya.tiene_foto], ['Moto', '1234-AB', 'Chiclayo, La Victoria', true]);
     assert.equal((await admin.crudo(`/api/delivery/postulaciones/${id}/foto`)).headers.get('content-type'), 'image/jpeg');
+    assert.match(suya.condiciones_aceptadas, /entrego el efectivo al gimnasio/, 'guarda el texto de las condiciones que aceptó');
+    assert.ok(suya.condiciones_aceptadas_en);
 
     const acepta = await admin.post(`/api/delivery/postulaciones/${id}/aceptar`);
     assert.match(acepta.datos.pin, /^\d{6}$/);
@@ -334,5 +336,24 @@ describe('Postulación: foto "bomba"', () => {
     const r = await web.post('/api/publico/repartidores/postular', postulante({ foto: `data:image/png;base64,${bomba.toString('base64')}` }));
     assert.equal(r.status, 400);
     assert.match(r.datos.error, /No pudimos leer la foto/);
+  });
+});
+
+describe('Condiciones para repartidores', () => {
+  it('el gimnasio las cambia en Delivery -> Configuración; la web las muestra y cada postulación guarda las que aceptó', async () => {
+    const antes = (await admin.get('/api/delivery/config')).datos;
+    try {
+      const texto = '- Llego puntual.\n- Cuido los productos.';
+      const g = await admin.put('/api/delivery/config', { ...antes, condiciones_repartidor: texto });
+      assert.equal(g.status, 200, JSON.stringify(g.datos));
+      assert.equal((await web.get('/api/publico/delivery')).datos.condiciones_repartidor, texto);
+      const { datos: { id } } = await web.post('/api/publico/repartidores/postular', postulante());
+      const [[p]] = await ctx.pool.query('SELECT condiciones_aceptadas FROM postulaciones_repartidor WHERE id = ?', [id]);
+      assert.equal(p.condiciones_aceptadas, texto);
+      assert.equal((await admin.put('/api/delivery/config', { ...antes, condiciones_repartidor: '<script>' })).status, 400);
+      assert.equal((await admin.put('/api/delivery/config', { ...antes, condiciones_repartidor: 'x'.repeat(4001) })).status, 400);
+      // Vacío = vuelven las de por defecto
+      assert.match((await admin.put('/api/delivery/config', { ...antes, condiciones_repartidor: '  ' })).datos.condiciones_repartidor, /SOAT/);
+    } finally { await admin.put('/api/delivery/config', antes); }
   });
 });
