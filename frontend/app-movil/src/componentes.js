@@ -6,7 +6,7 @@ import { createContext, forwardRef, useCallback, useContext, useEffect, useRef, 
 import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text as TextoRN, TextInput as CampoRN, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colores, fuente, radio } from './tema';
+import { colores, fuente, radio, alCambiarPaleta } from './tema';
 
 // ---------- Texto con Nunito ----------
 // Mismo uso que el Text de React Native: el fontWeight del estilo se cambia por la familia de Nunito de ese peso
@@ -255,7 +255,8 @@ export function ProveedorAvisos({ children, abajo = 96 }) {
   );
 }
 
-const estilos = StyleSheet.create({
+// Se rearman si la clienta cambia la paleta en Mi perfil (tema.js)
+const crearEstilos = () => StyleSheet.create({
   tarjeta: { backgroundColor: colores.tarjeta, borderRadius: radio, padding: 18, marginBottom: 12 },
   tituloTarjeta: { fontSize: 16, fontWeight: '900', color: colores.texto, marginBottom: 12 },
   boton: { flexDirection: 'row', gap: 8, backgroundColor: colores.rosa, borderRadius: 30, minHeight: 50, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
@@ -276,3 +277,5 @@ const estilos = StyleSheet.create({
   toast: { position: 'absolute', left: 24, right: 24, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colores.texto, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, zIndex: 20, elevation: 12 },
   textoToast: { color: '#fff', fontWeight: '800', fontSize: 14, flex: 1 }
 });
+let estilos = crearEstilos();
+alCambiarPaleta(() => { estilos = crearEstilos(); });

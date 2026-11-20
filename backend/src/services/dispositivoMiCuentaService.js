@@ -52,6 +52,7 @@ async function restaurar(req, res, cuentasDe) {
   }
   req.session.cuentas = ids;
   req.session.cuentasDesde = Date.now();
+  req.session.documentoMiCuenta = d.documento; // de quien ingresó (eliminar su cuenta desde Mi perfil)
   await pool.query('UPDATE mi_cuenta_dispositivos SET usado_en = NOW(), vence_en = NOW() + INTERVAL ? DAY WHERE id = ?', [DIAS, d.id]);
   ponerCookie(req, res, token);
 }

@@ -48,7 +48,8 @@ class ClienteRepository {
     if (!ids.length) return new Map();
     const [filas] = await pool.query(`SELECT c.id, cm.tipo AS membresia, DATE_FORMAT(cm.fecha_vencimiento, '%Y-%m-%d') AS vence,
         DATEDIFF(cm.fecha_vencimiento, CURDATE()) AS dias_restantes, ${ESTADO_MEMBRESIA('c')} AS estado_membresia,
-        (SELECT MAX(a.fecha_hora) FROM asistencias a WHERE a.cliente_id = c.id AND a.estado = 'Ingreso Exitoso') AS ultima_visita
+        (SELECT MAX(a.fecha_hora) FROM asistencias a WHERE a.cliente_id = c.id AND a.estado = 'Ingreso Exitoso') AS ultima_visita,
+        (SELECT UNIX_TIMESTAMP(f.actualizado_en) FROM fotos_perfil f WHERE f.cliente_id = c.id AND f.foto IS NOT NULL) AS foto_version
       FROM clientes c LEFT JOIN clientes_membresias cm ON cm.id = ${ULTIMA('c')} WHERE c.id IN (?)`, [ids]);
     return new Map(filas.map(f => [f.id, f]));
   }

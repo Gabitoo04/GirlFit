@@ -98,6 +98,12 @@ const limiteFotos = limitarSolicitudes({ max: Number(process.env.WEB_LIMITE_FOTO
 const imagenCruda = express.raw({ type: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/octet-stream'], limit: '12mb' });
 router.get('/mi-cuenta/fotos-progreso', miCuenta.fotosProgreso);
 router.post('/mi-cuenta/fotos-progreso', limiteFotos, imagenCruda, miCuenta.subirFotoProgreso);
+// Mi perfil: paleta de la app, foto de perfil (la ve ella y recepción) y eliminar la cuenta (30 días para arrepentirse)
+router.post('/mi-cuenta/perfil/paleta', miCuenta.guardarPaleta);
+router.post('/mi-cuenta/perfil/foto', limiteFotos, imagenCruda, miCuenta.subirFotoPerfil);
+router.get('/mi-cuenta/perfil/foto', miCuenta.verFotoPerfil);
+router.post('/mi-cuenta/perfil/foto/quitar', miCuenta.quitarFotoPerfil);
+router.post('/mi-cuenta/eliminar', limiteFallos, miCuenta.eliminarCuenta);
 router.get('/mi-cuenta/fotos-progreso/:id/archivo', miCuenta.verFotoProgreso);
 router.post('/mi-cuenta/fotos-progreso/:id/eliminar', miCuenta.eliminarFotoProgreso);
 // Comprobante de Yape de un pago pendiente (la captura, hasta 12 MB; ?operacion=...)

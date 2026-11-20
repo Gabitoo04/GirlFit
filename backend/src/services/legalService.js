@@ -8,8 +8,8 @@
 // Personales (Ley 29733) y su reglamento (D.S. 016-2024-JUS), Código Civil (art. 1328) y Libro de
 // Reclamaciones (D.S. 011-2011-PCM). Orientativo: revisar con un abogado antes de operar.
 
-const VERSION = 'v3-2026-10';
-const ACTUALIZADO = '12/10/2026';
+const VERSION = 'v4-2026-11'; // v4: foto de perfil y eliminar la cuenta desde la app (30 días para arrepentirse)
+const ACTUALIZADO = '20/11/2026';
 
 // Razón social, RUC, dirección y contacto: se editan en Configuración -> Datos del Gimnasio
 const empresa = () => require('./configWebService').leerEmpresa();
@@ -59,7 +59,9 @@ const terminos = (EMPRESA = empresa()) => [
     'Las menores de 18 años se inscriben con la autorización de su padre, madre o tutor legal, quien acepta estos términos en su nombre y queda registrado en el sistema.'
   ] },
   { titulo: '11. Datos personales', texto: [
-    'El tratamiento de los datos de la clienta se rige por la Política de privacidad publicada en la página web. Los datos biométricos (rostro y huella) solo se usan con su autorización expresa, que puede revocar en cualquier momento.'
+    'El tratamiento de los datos de la clienta se rige por la Política de privacidad publicada en la página web. Los datos biométricos (rostro y huella) solo se usan con su autorización expresa, que puede revocar en cualquier momento.',
+    'Foto de perfil: es opcional. Si la clienta sube una en la app o en "Mi cuenta", la ve ella y el personal de GIRL FIT (recepción) en el sistema del gimnasio, para reconocerla y atenderla. No se publica ni se comparte con terceros, y puede cambiarla o quitarla cuando quiera.',
+    'Eliminar la cuenta: la clienta puede pedirlo desde la app o "Mi cuenta". La cuenta queda desactivada 30 días; si vuelve a ingresar con su DNI y contraseña antes de ese plazo, la recupera tal como estaba. Pasados los 30 días se borran sus datos personales, fotos y datos biométricos, y su membresía vigente se cancela sin devolución. Si después vuelve a inscribirse, se crea una cuenta nueva sin el historial anterior.'
   ] },
   { titulo: '12. Reclamos', texto: [
     'Contamos con un Libro de Reclamaciones físico en la sede y uno virtual en la página web. Respondemos en un plazo máximo de 15 días hábiles. La clienta también puede acudir al INDECOPI.'
@@ -74,7 +76,9 @@ const privacidad = (EMPRESA = empresa()) => [
     'Identificación y contacto: nombre, DNI, fecha de nacimiento, celular, correo y dirección.',
     'Servicio: membresías, pagos, asistencias y rutinas.',
     'Datos biométricos (rostro y huella), solo si los autorizas expresamente. Se guardan como números (patrones), no como fotografías.',
-    'Si eres menor de edad: los datos de tu padre, madre o tutor que autoriza la inscripción (nombre, documento, parentesco, correo y celular).'
+    'Si eres menor de edad: los datos de tu padre, madre o tutor que autoriza la inscripción (nombre, documento, parentesco, correo y celular).',
+    'Fotos que subes en la app (opcionales): tu foto de perfil, que ves tú y el personal de GIRL FIT para reconocerte, y tus fotos de progreso, que solo ves tú. Se guardan sin la ubicación ni otros datos del celular.',
+    'Preferencias de la app, como la paleta de colores que elijas.'
   ] },
   { titulo: '3. Para qué los usamos', texto: [
     'Gestionar tu membresía, registrar tus pagos y asistencias, enviarte comprobantes y avisos de vencimiento, y atender tus solicitudes y reclamos.',
@@ -85,7 +89,8 @@ const privacidad = (EMPRESA = empresa()) => [
     'Con Mercado Pago, únicamente para procesar los pagos en línea (GIRL FIT no guarda los datos de tu tarjeta), y con las autoridades cuando la ley lo exija. No vendemos tus datos.'
   ] },
   { titulo: '5. Cuánto tiempo los guardamos', texto: [
-    'Mientras seas socia y luego el tiempo que exigen las normas contables y tributarias. Los datos biométricos se eliminan apenas revocas tu autorización o dejas de ser socia.'
+    'Mientras seas socia y luego el tiempo que exigen las normas contables y tributarias. Los datos biométricos se eliminan apenas revocas tu autorización o dejas de ser socia.',
+    'Si eliminas tu cuenta desde la app o "Mi cuenta", queda desactivada 30 días (puedes recuperarla ingresando de nuevo). Luego borramos tus datos personales, tus fotos y tus datos biométricos. Solo conservamos, sin tu nombre, los pagos y comprobantes que la ley obliga a guardar.'
   ] },
   { titulo: '6. Tus derechos (ARCO)', texto: [
     `Puedes pedir acceso, rectificación, cancelación u oposición sobre tus datos en recepción o escribiendo a ${EMPRESA.correo}. Respondemos en los plazos de ley. Si no estás conforme, puedes acudir a la Autoridad Nacional de Protección de Datos Personales.`

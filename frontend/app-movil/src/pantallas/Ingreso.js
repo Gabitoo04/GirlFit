@@ -7,7 +7,7 @@ import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleShee
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { miCuenta, guardarToken } from '../api';
 import { Boton, MensajeError, Text, TextInput } from '../componentes';
-import { colores } from '../tema';
+import { colores, alCambiarPaleta } from '../tema';
 import { VERSION } from '../config';
 
 // Los campos llevan color de texto fijo: con el celular en modo oscuro, Android pintaba lo escrito en blanco
@@ -134,7 +134,8 @@ export default function Ingreso({ alIngresar }) {
   );
 }
 
-const estilos = StyleSheet.create({
+// Se rearman si la clienta cambia la paleta en Mi perfil (tema.js)
+const crearEstilos = () => StyleSheet.create({
   contenedor: { padding: 22, flexGrow: 1 },
   logo: { width: 190, height: 108, alignSelf: 'center', marginTop: 30 },
   subtitulo: { fontSize: 15, color: colores.gris, textAlign: 'center', marginBottom: 26, marginTop: 10 },
@@ -152,3 +153,5 @@ const estilos = StyleSheet.create({
   textoEnlaceFuerte: { color: colores.rosa, fontWeight: '800' },
   pie: { textAlign: 'center', color: colores.gris, fontSize: 12, marginTop: 4 }
 });
+let estilos = crearEstilos();
+alCambiarPaleta(() => { estilos = crearEstilos(); });

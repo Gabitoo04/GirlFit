@@ -14,7 +14,9 @@ import Rutina from './Rutina';
 import Clases from './Clases';
 import Progreso from './Progreso';
 import Tienda from './Tienda';
-import { colores } from '../tema';
+import MiPerfil, { Avatar } from './MiPerfil';
+import { leerToken } from '../api';
+import { colores, alCambiarPaleta } from '../tema';
 import { API_URL, VERSION } from '../config';
 import { io } from 'socket.io-client';
 
@@ -32,8 +34,15 @@ const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', '
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const hoyTexto = () => { const d = new Date(); return `${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`; };
 
-export default function Principal({ datos, cambiando, actualizar, cambiarCuenta, salir }) {
-  const [pestana, setPestana] = useState('inicio');
+// Pestaña elegida y si Mi perfil estaba abierto: sobreviven cuando la app se vuelve a dibujar al cambiar la paleta
+const recordado = { pestana: 'inicio', perfil: false };
+
+export default function Principal({ datos, cambiando, actualizar, cambiarCuenta, salir, cambiarPaleta, alEliminar }) {
+  const [pestana, setPestana] = useState(recordado.pestana);
+  const [perfilAbierto, setPerfilAbierto] = useState(recordado.perfil);
+  useEffect(() => { recordado.pestana = pestana; recordado.perfil = perfilAbierto; }, [pestana, perfilAbierto]);
+  const [token, setToken] = useState(null); // para pedir la foto de perfil al servidor
+  useEffect(() => { leerToken().then(setToken).catch(() => {}); }, []);
   const [refrescando, setRefrescando] = useState(false);
   const [aviso, setAviso] = useState(0); // al cambiar, las pestañas vuelven a cargar sus datos
   const [sinRed, setSinRed] = useState(false);
@@ -79,7 +88,7 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
   function confirmarSalida() {
     Alert.alert(datos.nombre || 'Mi cuenta', `GIRL FIT · versión ${VERSION}\n\n¿Quieres salir de tu cuenta? Tendrás que volver a ingresar con tu DNI y tu contraseña.`, [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Salir', style: 'destructive', onPress: salir }
+      { text: 'Salir', style: 'destructive', onPress: () => { recordado.pestana = 'inicio'; recordado.perfil = false; salir(); } }
     ]);
   }
 
@@ -107,8 +116,8 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
             {bolsa ? <Text style={estilos.contador}>{bolsa}</Text> : null}
           </Pressable>
         ) : null}
-        <Pressable onPress={confirmarSalida} style={({ pressed }) => [estilos.avatar, pressed && { opacity: 0.7 }]} accessibilityLabel="Mi cuenta y salir">
-          <Text style={estilos.inicial}>{(primerNombre || '?').charAt(0)}</Text>
+        <Pressable onPress={() => setPerfilAbierto(true)} style={({ pressed }) => [pressed && { opacity: 0.7 }]} accessibilityLabel="Mi perfil">
+          <Avatar datos={datos} token={token} tamano={42} />
         </Pressable>
       </View>
 
@@ -183,11 +192,14 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
           );
         })}
       </View>
+      <MiPerfil visible={perfilAbierto} datos={datos} token={token} alCerrar={() => setPerfilAbierto(false)} actualizar={actualizar}
+        cambiarPaleta={cambiarPaleta} salir={confirmarSalida} alEliminar={() => { recordado.perfil = false; setPerfilAbierto(false); alEliminar(); }} />
     </View>
   );
 }
 
-const estilos = StyleSheet.create({
+// Se rearman si la clienta cambia la paleta en Mi perfil (tema.js)
+const crearEstilos = () => StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: colores.fondo },
   cabecera: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 },
   subtitulo: { fontSize: 13, color: colores.rosa, fontWeight: '700' },
@@ -223,3 +235,5 @@ const estilos = StyleSheet.create({
   barraPildora: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.2)', overflow: 'hidden', marginTop: 6 },
   barraPildoraLlena: { height: 4, borderRadius: 2, backgroundColor: colores.rosaLogo }
 });
+let estilos = crearEstilos();
+alCambiarPaleta(() => { estilos = crearEstilos(); });

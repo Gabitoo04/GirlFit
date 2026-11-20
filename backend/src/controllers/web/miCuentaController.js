@@ -24,7 +24,7 @@ async function responder(req, res, id) {
   const actual = id ? Number(id) : ids[0];
   if (!ids.includes(actual)) return res.status(ids.length ? 403 : 401).json({ error: ids.length ? 'No tienes acceso a esa cuenta.' : 'Ingresa con tu documento para ver tu cuenta.' });
   // La app del celular recibe su token una sola vez, al ingresar (lo guarda cifrado en el teléfono)
-  res.json({ ...(await miCuenta.resumen(actual)), cuentas: await miCuenta.cuentas(ids), ...(req.tokenApp ? { token: req.tokenApp } : {}) });
+  res.json({ ...(await miCuenta.resumen(actual)), perfil: await require('../../services/perfilClientaService').perfil(actual), cuentas: await miCuenta.cuentas(ids), ...(req.tokenApp ? { token: req.tokenApp } : {}), ...(req.cuentaRecuperada ? { cuenta_recuperada: true } : {}) });
 }
 
 // Cuenta sobre la que se actúa: una de las de la sesión (la primera si no se indica); null si no puede
@@ -36,8 +36,9 @@ function permitida(req, id) {
 
 // Abre la sesión con las cuentas permitidas. Sesión nueva (evita reutilizar un id de sesión previo); si en este
 // navegador hay personal conectado al sistema, se conserva su sesión y solo se agrega la de "Mi cuenta".
-async function entrar(req, res, { documento, ids }) {
-  const poner = () => { req.session.cuentas = ids; req.session.cuentasDesde = Date.now(); }; // express-session la guarda al responder
+async function entrar(req, res, { documento, ids, recuperada }) {
+  // documento: de quien ingresó (para eliminar su cuenta desde Mi perfil)
+  const poner = () => { req.session.cuentas = ids; req.session.cuentasDesde = Date.now(); req.session.documentoMiCuenta = documento; }; // express-session la guarda al responder
   if (req.session.userId) poner();
   else await new Promise((ok, mal) => req.session.regenerate((e) => (e ? mal(e) : (poner(), ok()))));
   const b = req.body || {};
@@ -45,6 +46,7 @@ async function entrar(req, res, { documento, ids }) {
     const token = await dispositivo.recordar(req, res, { documento, contacto: String(b.usuario || documento) });
     if (b.app === true) req.tokenApp = token;
   }
+  if (recuperada) req.cuentaRecuperada = true;
   await responder(req, res);
 }
 
@@ -147,6 +149,39 @@ module.exports = {
     if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
     res.set('Cache-Control', 'no-store');
     res.json(await require('../../services/fotosProgresoService').listar(id));
+  }),
+  // ---------- Mi perfil: paleta, foto y eliminar la cuenta ----------
+  guardarPaleta: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/perfilClientaService').guardarPaleta(id, String((req.body || {}).paleta || '')));
+  }),
+  subirFotoPerfil: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/perfilClientaService').guardarFoto(id, req.body));
+  }),
+  verFotoPerfil: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    const foto = await require('../../services/perfilClientaService').foto(id);
+    if (!foto) return res.status(404).json({ error: 'No tienes foto de perfil.' });
+    res.set({ 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' }).type('image/jpeg').send(foto);
+  }),
+  quitarFotoPerfil: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/perfilClientaService').quitarFoto(id));
+  }),
+  // Pedir la eliminación de la cuenta de quien ingresó (no la de una hija a cargo): queda desactivada 30 días
+  eliminarCuenta: manejar(async (req, res) => {
+    if (!(req.session.cuentas || []).length) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    const r = await require('../../services/perfilClientaService').pedirEliminacion(req.session.documentoMiCuenta, req.body || {});
+    delete req.session.cuentas;
+    delete req.session.cuentasDesde;
+    delete req.session.documentoMiCuenta;
+    await dispositivo.olvidar(req, res);
+    res.json(r);
   }),
   subirFotoProgreso: manejar(async (req, res) => {
     const id = permitida(req, req.query.cliente);

@@ -25,6 +25,8 @@ const Cliente = sequelize.define('Cliente', {
   terminos_medio: { type: DataTypes.STRING(200) }, // cómo aceptó: código al correo, hoja firmada o web
   estado: { type: DataTypes.ENUM('Activo', 'Inactivo', 'Eliminado'), defaultValue: 'Activo' },
   fecha_registro: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
+  // Pidió eliminar su cuenta desde Mi cuenta: desactivada (estado 'Inactivo'); a los 30 días se borran sus datos
+  eliminacion_pedida_en: { type: DataTypes.DATE },
   sesion_desde: { type: DataTypes.DATE(3) } // las sesiones de Mi cuenta abiertas antes no valen (baja o reactivación)
 }, { tableName: 'clientes', timestamps: false });
 

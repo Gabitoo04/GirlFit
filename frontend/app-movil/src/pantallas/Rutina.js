@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { miCuenta } from '../api';
 import { Boton, EsqueletoPantalla, MensajeError, Segmentado, Tarjeta, fecha, Text, TextInput, useAviso, useEsqueleto } from '../componentes';
-import { colores } from '../tema';
+import { colores, alCambiarPaleta } from '../tema';
 import { API_URL } from '../config';
 
 const DIAS = [[1, 'Lun', 'Lunes'], [2, 'Mar', 'Martes'], [3, 'Mié', 'Miércoles'], [4, 'Jue', 'Jueves'], [5, 'Vie', 'Viernes'], [6, 'Sáb', 'Sábado'], [7, 'Dom', 'Domingo']];
@@ -405,7 +405,8 @@ export default function Rutina({ datos, recargarAviso }) {
   );
 }
 
-const estilos = StyleSheet.create({
+// Se rearman si la clienta cambia la paleta en Mi perfil (tema.js)
+const crearEstilos = () => StyleSheet.create({
   nombre: { fontSize: 20, fontWeight: '900', color: colores.texto },
   nombreRutina: { fontSize: 17, fontWeight: '800', color: colores.texto },
   subtitulo: { fontSize: 16, fontWeight: '800', color: colores.rosaOscuro, marginTop: 4 },
@@ -451,3 +452,5 @@ const estilos = StyleSheet.create({
   numeroPaso: { width: 26, height: 26, borderRadius: 13, backgroundColor: colores.rosa, color: '#fff', textAlign: 'center', lineHeight: 26, fontWeight: '800', overflow: 'hidden' },
   textoPaso: { flex: 1, fontSize: 15, color: colores.texto, lineHeight: 21 }
 });
+let estilos = crearEstilos();
+alCambiarPaleta(() => { estilos = crearEstilos(); });

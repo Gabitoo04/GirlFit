@@ -8,7 +8,7 @@ import { io } from 'socket.io-client';
 import { API_URL } from '../config';
 import { leerToken, miCuenta } from '../api';
 import { Boton, Etiqueta, MensajeError, Tarjeta, fecha, soles, Text } from '../componentes';
-import { colores } from '../tema';
+import { colores, alCambiarPaleta } from '../tema';
 
 const TEXTO_PASO = { 'Por recoger': 'Listo para recoger', 'Por enviar': 'Preparando', 'En camino': 'En camino', Entregado: 'Entregado' };
 const enCamino = (p) => p.tipo_entrega === 'Delivery' && p.entrega === 'En camino';
@@ -208,7 +208,8 @@ export default function Pedidos({ clienteId, recargarAviso }) {
   );
 }
 
-const estilos = StyleSheet.create({
+// Se rearman si la clienta cambia la paleta en Mi perfil (tema.js)
+const crearEstilos = () => StyleSheet.create({
   cabecera: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   nombre: { fontSize: 16, fontWeight: '800', color: colores.texto, flex: 1 },
   total: { fontSize: 16, fontWeight: '800', color: colores.rosaOscuro },
@@ -230,3 +231,5 @@ const estilos = StyleSheet.create({
   repSinFoto: { backgroundColor: colores.rosaSuave, alignItems: 'center', justifyContent: 'center' },
   mapa: { height: 260, borderRadius: 14, overflow: 'hidden', marginTop: 10, borderWidth: 1, borderColor: colores.borde }
 });
+let estilos = crearEstilos();
+alCambiarPaleta(() => { estilos = crearEstilos(); });

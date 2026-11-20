@@ -10,7 +10,7 @@ import { leerToken, miCuenta } from '../api';
 import { API_URL } from '../config';
 import { Boton, MensajeError, Tarjeta, Text, useAviso } from '../componentes';
 import { segundosRestantes, useSubidas } from '../subidas';
-import { colores } from '../tema';
+import { colores, alCambiarPaleta } from '../tema';
 
 const MAX_POR_VEZ = 20;
 const fechaCorta = (f) => String(f || '').slice(0, 10).split('-').reverse().join('/');
@@ -124,7 +124,8 @@ export default function FotosProgreso({ clienteId, recargarAviso }) {
   );
 }
 
-const estilos = StyleSheet.create({
+// Se rearman si la clienta cambia la paleta en Mi perfil (tema.js)
+const crearEstilos = () => StyleSheet.create({
   cabecera: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   titulo: { fontSize: 16, fontWeight: '900', color: colores.texto },
   privado: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
@@ -149,3 +150,5 @@ const estilos = StyleSheet.create({
   cabeceraVisor: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18, paddingBottom: 8 },
   fechaVisor: { color: '#fff', fontWeight: '800', fontSize: 16 }
 });
+let estilos = crearEstilos();
+alCambiarPaleta(() => { estilos = crearEstilos(); });

@@ -144,6 +144,16 @@ class ClienteController {
       next(error);
     }
   }
+  // GET /api/clientes/:id/foto: foto de perfil que la clienta subió en su app
+  async fotoPerfil(req, res, next) {
+    try {
+      const foto = await require('../../services/perfilClientaService').foto(Number(req.params.id));
+      if (!foto) return res.status(404).json({ error: 'No tiene foto de perfil.' });
+      res.set({ 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' }).type('image/jpeg').send(foto);
+    } catch (error) {
+      next(error);
+    }
+  }
 
   async rutina(req, res, next) {
     try {

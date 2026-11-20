@@ -105,5 +105,10 @@ export const miCuenta = {
   centroMapa: () => api('/api/publico/direccion/centro'),
   contactoGimnasio: () => api('/api/config_web'),
   guiaEjercicio: (nombre) => api('/api/publico/ejercicios/guia?nombre=' + encodeURIComponent(nombre)),
+  // Mi perfil: paleta de colores, foto (la sube subidas.js; la ve ella y recepción) y eliminar la cuenta (30 días
+  // desactivada; si vuelve a ingresar antes, la recupera)
+  guardarPaleta: (clienteId, paleta) => api(`/api/publico/mi-cuenta/perfil/paleta?cliente=${clienteId}`, { paleta }),
+  quitarFotoPerfil: (clienteId) => api(`/api/publico/mi-cuenta/perfil/foto/quitar?cliente=${clienteId}`, {}),
+  eliminarCuenta: (password) => api('/api/publico/mi-cuenta/eliminar', { password, confirmacion: 'ELIMINAR' }),
   salir: () => api('/api/publico/mi-cuenta/salir', {})
 };

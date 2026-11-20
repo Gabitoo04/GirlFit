@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { miCuenta } from '../api';
 import { Boton, Cargando, MensajeError, Tarjeta, Text, useAviso } from '../componentes';
-import { colores } from '../tema';
+import { colores, alCambiarPaleta } from '../tema';
 import FotosProgreso from './FotosProgreso';
 
 const DURACIONES = [30, 45, 60, 90];
@@ -99,7 +99,8 @@ function Cifra({ numero, texto }) {
   );
 }
 
-const estilos = StyleSheet.create({
+// Se rearman si la clienta cambia la paleta en Mi perfil (tema.js)
+const crearEstilos = () => StyleSheet.create({
   pregunta: { fontSize: 16, fontWeight: '900', color: colores.texto },
   gris: { color: colores.gris, fontSize: 13.5 },
   hecho: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -119,3 +120,5 @@ const estilos = StyleSheet.create({
   barra: { width: '80%', maxWidth: 30, backgroundColor: colores.rosaLogo, borderTopLeftRadius: 8, borderTopRightRadius: 8, minHeight: 4 },
   semana: { fontSize: 10, color: colores.gris, marginTop: 4 }
 });
+let estilos = crearEstilos();
+alCambiarPaleta(() => { estilos = crearEstilos(); });

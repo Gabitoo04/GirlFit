@@ -162,10 +162,26 @@ CREATE TABLE `clientes` (
   `fecha_registro` datetime NOT NULL DEFAULT current_timestamp(),
   `sesion_desde` datetime(3) DEFAULT NULL,
   `nombre_verificado` tinyint(1) NOT NULL DEFAULT 0,
+  `paleta` varchar(20) DEFAULT NULL,
+  `eliminacion_pedida_en` datetime DEFAULT NULL,
+  `eliminado_en` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_clientes_apoderado` (`apoderado_documento`),
   UNIQUE KEY `documento` (`documento`),
   UNIQUE KEY `correo` (`correo`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Foto de perfil de la clienta (Mi perfil de la app): la ve ella y recepción. Al quitarla, foto = NULL y quitada_en
+--
+DROP TABLE IF EXISTS `fotos_perfil`;
+CREATE TABLE `fotos_perfil` (
+  `cliente_id` int(11) NOT NULL,
+  `foto` mediumblob DEFAULT NULL,
+  `actualizado_en` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `quitada_en` datetime DEFAULT NULL,
+  PRIMARY KEY (`cliente_id`),
+  CONSTRAINT `fk_fotos_perfil_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

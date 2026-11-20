@@ -143,10 +143,33 @@
         <div class="col-12 d-none" id="mcPedidosTarjeta"><div class="mc-tarjeta"><h4><i class="bi bi-truck"></i>Mis pedidos de la tienda</h4>
           <p class="mc-sub mb-2">Sigue tu pedido: se actualiza solo cuando sale del gimnasio y cuando llega.</p><div id="mcPedidos"></div></div></div>
       </div>
+      <p class="text-center mt-4 mb-0"><button type="button" id="mcEliminarAbrir" class="btn btn-link text-danger fw-semibold text-decoration-none"><i class="bi bi-trash3 me-1"></i>Eliminar mi cuenta</button></p>
     </div>
 
   </div>
 </section>
+
+<!-- Eliminar la cuenta (como en Facebook: 30 días desactivada; si vuelve a ingresar antes, la recupera) -->
+<div class="modal fade" id="mcEliminar" tabindex="-1" aria-labelledby="mcEliminarTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="mcEliminarForm">
+      <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold" id="mcEliminarTitulo">Eliminar mi cuenta</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+      <div class="modal-body">
+        <p class="mb-2">Tu cuenta quedará desactivada 30 días. Si vuelves a ingresar antes, la recuperas. Pasado ese plazo se borran tus datos, tus fotos y tu registro de rostro y huella.</p>
+        <p id="mcEliminarMembresia" class="text-danger fw-semibold d-none"></p>
+        <label class="form-label fw-semibold mt-2" for="mcEliminarClave">Tu contraseña</label>
+        <input type="password" class="form-control" id="mcEliminarClave" autocomplete="current-password" required>
+        <label class="form-label fw-semibold mt-3" for="mcEliminarPalabra">Escribe ELIMINAR para confirmar</label>
+        <input type="text" class="form-control" id="mcEliminarPalabra" autocomplete="off" required>
+        <div id="mcEliminarMensaje" class="mc-mensaje"></div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-danger fw-bold" id="mcEliminarBoton">Eliminar</button>
+      </div>
+    </form>
+  </div>
+</div>
 
 <!-- Ficha de un ejercicio de la rutina -->
 <div class="modal fade" id="mcGuia" tabindex="-1" aria-labelledby="mcGuiaTitulo" aria-hidden="true">
@@ -210,6 +233,6 @@
 <script src="../js/script.js?v=20261104"></script>
 <script src="/js/mapaCuerpo.js?v=20261014"></script>
 <script src="../js/mapaDelivery.js?v=20261119"></script>
-<script src="../js/mi-cuenta.js?v=20261118"></script>
+<script src="../js/mi-cuenta.js?v=20261120"></script>
 </body>
 </html>

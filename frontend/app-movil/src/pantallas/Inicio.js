@@ -7,7 +7,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { API_URL } from '../config';
 import { miCuenta } from '../api';
 import { Aparecer, Boton, Esqueleto, Etiqueta, MensajeError, Tarjeta, fecha, soles, Text } from '../componentes';
-import { colores } from '../tema';
+import { colores, alCambiarPaleta } from '../tema';
 import ComprobanteYape from './ComprobanteYape';
 
 // Renovar: abre la página de Membresías de la web (Mercado Pago ya funciona ahí) en una pestaña del navegador
@@ -260,7 +260,8 @@ export default function Inicio({ datos, recargarAviso, irA }) {
   );
 }
 
-const estilos = StyleSheet.create({
+// Se rearman si la clienta cambia la paleta en Mi perfil (tema.js)
+const crearEstilos = () => StyleSheet.create({
   filaMembresia: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   rango: { fontSize: 12, color: colores.gris },
   plan: { fontSize: 20, fontWeight: '800', color: colores.texto, marginTop: 10 },
@@ -295,3 +296,5 @@ const estilos = StyleSheet.create({
   filtroActivo: { backgroundColor: colores.rosaOscuro },
   filtroTexto: { color: colores.rosaOscuro, fontWeight: '700', fontSize: 13 }
 });
+let estilos = crearEstilos();
+alCambiarPaleta(() => { estilos = crearEstilos(); });

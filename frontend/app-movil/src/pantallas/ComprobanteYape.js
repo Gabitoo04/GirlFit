@@ -10,7 +10,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { miCuenta } from '../api';
 import { Boton, MensajeError, Text, TextInput, soles } from '../componentes';
 import { segundosRestantes, subirArchivo } from '../subidas';
-import { colores } from '../tema';
+import { colores, alCambiarPaleta } from '../tema';
 
 const mb = (b) => (b / 1048576).toFixed(1);
 const numeroBonito = (n) => String(n || '').replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
@@ -162,7 +162,8 @@ export default function ComprobanteYape({ pago, clienteId, cerrar }) {
   );
 }
 
-const estilos = StyleSheet.create({
+// Se rearman si la clienta cambia la paleta en Mi perfil (tema.js)
+const crearEstilos = () => StyleSheet.create({
   fondo: { flex: 1, backgroundColor: 'rgba(46,46,46,.4)' },
   hoja: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 10 },
   manija: { width: 40, height: 5, borderRadius: 3, backgroundColor: colores.borde, alignSelf: 'center', marginBottom: 14 },
@@ -184,3 +185,5 @@ const estilos = StyleSheet.create({
   barraLlena: { height: 8, borderRadius: 4, backgroundColor: colores.rosa },
   check: { width: 64, height: 64, borderRadius: 32, backgroundColor: colores.verde, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }
 });
+let estilos = crearEstilos();
+alCambiarPaleta(() => { estilos = crearEstilos(); });

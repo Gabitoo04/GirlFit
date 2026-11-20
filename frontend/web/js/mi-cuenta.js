@@ -100,11 +100,53 @@
   // La barra de arriba muestra el nombre de quien ingresó (script.js)
   function barraSesion() { if (window.GF && GF.pintarSesion) GF.pintarSesion(); }
 
+  // ---------- Eliminar mi cuenta (30 días desactivada; si vuelve a ingresar antes, la recupera) ----------
+  let ultimoResumen = null;
+  const fechaDMA = (t) => String(t || '').slice(0, 10).split('-').reverse().join('/');
+  $('mcEliminarAbrir').addEventListener('click', () => {
+    $('mcEliminarForm').reset();
+    mensaje('mcEliminarMensaje', '');
+    const m = ultimoResumen && ultimoResumen.membresia && ultimoResumen.membresia.situacion !== 'Vencida' ? ultimoResumen.membresia : null;
+    $('mcEliminarMembresia').textContent = m ? `Tienes ${m.plan} hasta el ${fechaDMA(m.vence)}: al borrarse la cuenta se pierde, sin devolución.` : '';
+    $('mcEliminarMembresia').classList.toggle('d-none', !m);
+    bootstrap.Modal.getOrCreateInstance($('mcEliminar')).show();
+  });
+  $('mcEliminarForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if ($('mcEliminarPalabra').value.trim().toUpperCase() !== 'ELIMINAR') return mensaje('mcEliminarMensaje', 'Escribe ELIMINAR para confirmar.');
+    const boton = $('mcEliminarBoton');
+    ocupado(boton, true, 'Eliminando…');
+    try {
+      const r = await api('/api/publico/mi-cuenta/eliminar', { password: $('mcEliminarClave').value, confirmacion: 'ELIMINAR' });
+      bootstrap.Modal.getOrCreateInstance($('mcEliminar')).hide();
+      $('mcPanel').classList.add('d-none');
+      $('mcIngreso').classList.remove('d-none');
+      paso(1);
+      $('mcFormIngresar').reset();
+      barraSesion();
+      mensaje('mcMensaje1', r.tipo === 'apoderado'
+        ? 'Se eliminó tu acceso a Mi cuenta. Las cuentas de las menores a tu cargo siguen en el gimnasio; para eliminarlas, acércate a recepción.'
+        : `Tu cuenta quedó desactivada y se borrará el ${fechaDMA(r.se_borra_el)}. Si cambias de opinión, vuelve a ingresar antes de esa fecha y la recuperas.`, 'ok');
+    } catch (e) {
+      mensaje('mcEliminarMensaje', e.message);
+    } finally { ocupado(boton, false, 'Eliminar'); }
+  });
+
   // ---------- Panel ----------
   const SITUACION = { 'Vigente': 'ok', 'Por vencer': 'aviso', 'Congelada': 'info', 'Vencida': 'mal' };
   function pintar(d) {
     // Cuenta que se está viendo (al ingresar, al cambiar de cuenta o al actualizarse) y sus clases de la semana
     actual = d.id;
+    ultimoResumen = d; // para avisar de su membresía al eliminar la cuenta
+    // Había pedido eliminar su cuenta y volvió antes de los 30 días: la recuperó
+    if (d.cuenta_recuperada && !$('mcRecuperada')) {
+      const aviso = document.createElement('div');
+      aviso.id = 'mcRecuperada';
+      aviso.className = 'alert alert-success alert-dismissible fade show';
+      aviso.setAttribute('role', 'status');
+      aviso.innerHTML = '<b>¡Bienvenida de vuelta!</b> Recuperaste tu cuenta: ya no se eliminará. Todo sigue como lo dejaste.<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>';
+      $('mcPanel').prepend(aviso);
+    }
     cargarClases();
     cargarProgreso();
     $('mcIngreso').classList.add('d-none');

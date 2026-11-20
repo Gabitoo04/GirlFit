@@ -11,7 +11,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Location from 'expo-location';
 import { leerToken, miCuenta } from '../api';
 import { Boton, Cargando, MensajeError, Segmentado, Tarjeta, soles, Text, TextInput, useAviso } from '../componentes';
-import { colores, radio } from '../tema';
+import { colores, radio, alCambiarPaleta } from '../tema';
 import { API_URL } from '../config';
 import Pedidos from './Pedidos';
 
@@ -562,7 +562,8 @@ export default function Tienda({ clienteId, datos, recargarAviso, alCambiarBolsa
   );
 }
 
-const estilos = StyleSheet.create({
+// Se rearman si la clienta cambia la paleta en Mi perfil (tema.js)
+const crearEstilos = () => StyleSheet.create({
   sugerencias: { marginTop: 4, borderWidth: 1, borderColor: '#EEE7DF', borderRadius: 14, backgroundColor: '#fff', overflow: 'hidden' },
   sugerencia: { flexDirection: 'row', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#F3EEE8' },
   sugerenciaTitulo: { fontSize: 15, fontWeight: '800', color: colores.texto },
@@ -608,3 +609,5 @@ const estilos = StyleSheet.create({
   filaTotal: { borderTopWidth: 1, borderTopColor: colores.borde, paddingTop: 8, marginTop: 4 },
   total: { fontSize: 18, fontWeight: '900', color: colores.rosaOscuro }
 });
+let estilos = crearEstilos();
+alCambiarPaleta(() => { estilos = crearEstilos(); });

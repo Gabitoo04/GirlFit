@@ -33,6 +33,17 @@ const MAYORIA_EDAD = 18;
 const FILTROS = [['todas', 'Todas'], ['Activa', 'Activas'], ['Por vencer', 'Por vencer'], ['Vencida', 'Vencidas'], ['Congelada', 'Congeladas'], ['Sin membresía', 'Sin membresía']];
 const TIPO_ESTADO = { Activa: 'ok', 'Por vencer': 'aviso', Vencida: 'error', Congelada: 'info', 'Sin membresía': 'neutro' };
 const iniciales = (n) => nombrePropio(n).split(' ').filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase() || '?';
+// Avatar: la foto de perfil que la clienta subió en su app (la ve recepción para reconocerla) o sus iniciales
+function AvatarClienta({ c, grande = false }) {
+  if (c.foto_version) return <img className={`cli-avatar cli-avatar-foto${grande ? ' grande' : ''}`} src={`/api/clientes/${c.id}/foto?v=${c.foto_version}`} alt={`Foto de ${nombrePropio(c.nombre)}`} />;
+  return <span className={`cli-avatar${grande ? ' grande' : ''}`}>{iniciales(c.nombre)}</span>;
+}
+// Pidió eliminar su cuenta desde la app: fecha en que se borran sus datos (30 días después)
+const fechaBorrado = (c) => {
+  if (!c.eliminacion_pedida_en) return null;
+  const d = new Date(new Date(c.eliminacion_pedida_en).getTime() + 30 * 86400000);
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+};
 // "2026-12-06" (solo fecha) se lee como día local; una fecha con hora se pasa a la hora de Perú
 const fechaCorta = (f) => (f ? (/^\d{4}-\d{2}-\d{2}$/.test(String(f)) ? new Date(`${f}T12:00:00`) : new Date(f)).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
 function haceCuanto(f) {
@@ -530,10 +541,11 @@ export default function Clientes({ sesion, ir, ruta }) {
         onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) abrir(); }}>
         <td>
           <div className="cli-persona">
-            <span className="cli-avatar">{iniciales(c.nombre)}</span>
+            <AvatarClienta c={c} />
             <div className="cli-persona-texto">
               <span className="cli-nombre">{nombrePropio(c.nombre)}{c.rutina_actual ? <i className="fas fa-dumbbell cli-rutina" title={`Rutina: ${c.rutina_actual}`}></i> : null}{menor ? <span className="cli-menor">Menor</span> : null}</span>
-              <span className="cli-ultima">Última visita: {haceCuanto(c.ultima_visita)}</span>
+              {fechaBorrado(c) ? <span className="cli-ultima text-danger fw-bold" title="Si vuelve a ingresar a su app antes de esa fecha, recupera su cuenta"><i className="fas fa-user-slash me-1"></i>Pidió eliminar su cuenta · se borra el {fechaBorrado(c)}</span>
+                : <span className="cli-ultima">Última visita: {haceCuanto(c.ultima_visita)}</span>}
             </div>
           </div>
         </td>
@@ -562,7 +574,7 @@ export default function Clientes({ sesion, ir, ruta }) {
     return (
       <>
         <Offcanvas.Header closeButton className="cli-ficha-cabecera">
-          <span className="cli-avatar grande">{iniciales(c.nombre)}</span>
+          <AvatarClienta c={c} grande />
           <div className="flex-grow-1 min-w-0">
             <Offcanvas.Title as="h5" className="cli-ficha-nombre">{nombrePropio(c.nombre)}</Offcanvas.Title>
             <div className="small text-muted">DNI {c.documento || 'S/D'}{c.telefono ? ` · ${c.telefono}` : ''}</div>

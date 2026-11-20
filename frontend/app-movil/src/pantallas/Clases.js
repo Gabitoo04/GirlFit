@@ -7,7 +7,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { miCuenta } from '../api';
 import { Boton, Cargando, Etiqueta, MensajeError, Tarjeta, fecha, Text, useAviso } from '../componentes';
-import { colores } from '../tema';
+import { colores, alCambiarPaleta } from '../tema';
 import { programarClases } from '../notificaciones';
 
 // Minutos de texto: 90 -> "1 h 30 min"
@@ -156,7 +156,8 @@ export default function Clases({ clienteId, datos, recargarAviso }) {
   );
 }
 
-const estilos = StyleSheet.create({
+// Se rearman si la clienta cambia la paleta en Mi perfil (tema.js)
+const crearEstilos = () => StyleSheet.create({
   tira: { gap: 8, paddingBottom: 12 },
   dia: { width: 54, height: 64, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   diaActivo: { backgroundColor: colores.texto },
@@ -177,3 +178,5 @@ const estilos = StyleSheet.create({
   ocupacion: { height: 6, borderRadius: 3, backgroundColor: colores.rosaSuave, overflow: 'hidden', marginTop: 12 },
   ocupacionLlena: { height: 6, borderRadius: 3, backgroundColor: colores.rosaLogo }
 });
+let estilos = crearEstilos();
+alCambiarPaleta(() => { estilos = crearEstilos(); });

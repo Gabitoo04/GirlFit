@@ -87,13 +87,26 @@ async function crearClave({ usuario, codigo, password }) {
   return { documento, ids };
 }
 
-// DNI o correo + contraseña -> cuentas que puede ver (el controlador las guarda en la sesión)
+// DNI o correo de una socia que pidió eliminar su cuenta y aún está dentro de los 30 días (puede recuperarla)
+async function documentoPendiente(usuario) {
+  const texto = String(usuario || '').trim();
+  const condicion = "estado = 'Inactivo' AND eliminacion_pedida_en > NOW() - INTERVAL 30 DAY";
+  const [[f]] = texto.includes('@')
+    ? await pool.query(`SELECT documento FROM clientes WHERE LOWER(correo) = ? AND ${condicion} LIMIT 1`, [texto.toLowerCase()])
+    : await pool.query(`SELECT documento FROM clientes WHERE documento = ? AND ${condicion} LIMIT 1`, [texto.toUpperCase()]);
+  return f ? f.documento : null;
+}
+
+// DNI o correo + contraseña -> cuentas que puede ver (el controlador las guarda en la sesión). Si había pedido
+// eliminar su cuenta y no pasaron 30 días, al ingresar la recupera (como en Facebook): recuperada = true.
 async function ingresar({ usuario, password }) {
   const INCORRECTO = 'DNI, correo o contraseña incorrectos.';
   let c;
   try { c = await persona(usuario); } catch (e) {
     if (e.status === 409) throw e; // correo compartido: que use su DNI
-    throw new AppError(INCORRECTO, 401);
+    const pendiente = await documentoPendiente(usuario);
+    if (!pendiente) throw new AppError(INCORRECTO, 401);
+    c = { documento: pendiente, ids: [] };
   }
   const [[clave]] = await pool.query(
     `SELECT id, password_hash, intentos_fallidos,
@@ -112,7 +125,9 @@ async function ingresar({ usuario, password }) {
     throw new AppError(bloquear ? `Demasiados intentos. Espera ${BLOQUEO_MINUTOS} min o crea una contraseña nueva.` : INCORRECTO, bloquear ? 429 : 401);
   }
   await pool.query('UPDATE mi_cuenta_claves SET intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = ?', [clave.id]);
-  return { documento: c.documento, ids: c.ids };
+  const recuperada = await require('./perfilClientaService').recuperarSiPidio(c.documento);
+  if (recuperada) c = await cuentasDe(c.documento);
+  return { documento: c.documento, ids: c.ids, recuperada };
 }
 
 // Sesión liviana para la barra de la web: nombre de quien ingresó (sin datos de la cuenta)

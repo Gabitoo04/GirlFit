@@ -6,7 +6,8 @@
 //   - si no hay token (o el servidor dice que ya no vale), muestra la pantalla de Ingreso.
 // Usa la misma API que "Mi cuenta" de la página web (backend/src/routes/publicoRoutes.js).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFonts, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black } from '@expo-google-fonts/nunito';
@@ -16,7 +17,10 @@ import Principal from './src/pantallas/Principal';
 import { Esqueleto, EsqueletoPantalla, PantallaSinConexion, ProveedorAvisos, useEsqueleto } from './src/componentes';
 import { programarMembresia } from './src/notificaciones';
 import { ProveedorSubidas } from './src/subidas';
-import { colores } from './src/tema';
+import { colores, alCambiarPaleta, aplicarPaleta, paletaElegida } from './src/tema';
+
+// Paleta elegida en Mi perfil: se guarda también en el celular para aplicarla apenas abre la app
+const CLAVE_PALETA = 'girlfit_paleta';
 
 export default function App() {
   // estado: 'cargando' | 'ingreso' | 'cuenta' | 'sin-conexion'
@@ -58,14 +62,27 @@ export default function App() {
   const estadoRef = useRef(estado);
   estadoRef.current = estado;
 
+  // Paleta de colores (Mi perfil): al cambiarla se rearman los estilos (tema.js) y se vuelve a dibujar todo
+  const [versionPaleta, setVersionPaleta] = useState(0);
+  const cambiarPaleta = useCallback((id) => {
+    const antes = paletaElegida();
+    if (aplicarPaleta(id) !== antes) setVersionPaleta(v => v + 1); // solo si de verdad cambió
+    SecureStore.setItemAsync(CLAVE_PALETA, paletaElegida()).catch(() => {});
+  }, []);
+  // La de su cuenta manda (por si la eligió en otro celular)
+  const paletaCuenta = datos && datos.perfil ? datos.perfil.paleta : null;
+  useEffect(() => { if (paletaCuenta && paletaCuenta !== paletaElegida()) cambiarPaleta(paletaCuenta); }, [paletaCuenta, cambiarPaleta]);
+
   // Al abrir la app: ¿hay token guardado?
   useEffect(() => {
     (async () => {
+      const guardada = await SecureStore.getItemAsync(CLAVE_PALETA).catch(() => null);
+      if (guardada && guardada !== 'rosa') cambiarPaleta(guardada);
       const token = await leerToken();
       if (token) await cargarCuenta();
       else setEstado('ingreso');
     })();
-  }, [cargarCuenta]);
+  }, [cargarCuenta, cambiarPaleta]);
 
   // Sin conexión: se reintenta sola cada 15 s (la clienta no tiene que hacer nada)
   useEffect(() => {
@@ -76,9 +93,14 @@ export default function App() {
 
   async function salir() {
     await miCuenta.salir().catch(() => {}); // el servidor anula el token
+    await volverAlIngreso();
+  }
+  // Después de salir o de eliminar la cuenta: sin token, con los colores de siempre
+  async function volverAlIngreso() {
     await borrarToken();
     cache.current = {};
     setDatos(null);
+    cambiarPaleta('rosa');
     setEstado('ingreso');
   }
 
@@ -92,17 +114,22 @@ export default function App() {
       <StatusBar style="dark" />
       <ProveedorAvisos>
         <ProveedorSubidas>
-        <View style={estilos.app}>
+        <View style={estilos.app} key={`paleta-${versionPaleta}`}>
           {!fuentesListas && !errorFuentes ? null : (
             <>
               {estado === 'cargando' ? <CargaInicial /> : null}
 
               {estado === 'ingreso' ? (
-                <Ingreso alIngresar={(d) => { cache.current[d.id] = d; programarMembresia(d); setDatos(d); setEstado('cuenta'); }} />
+                <Ingreso alIngresar={(d) => {
+                  cache.current[d.id] = d; programarMembresia(d); setDatos(d); setEstado('cuenta');
+                  // Había pedido eliminar su cuenta y volvió antes de los 30 días: la recuperó
+                  if (d.cuenta_recuperada) Alert.alert('¡Bienvenida de vuelta!', 'Recuperaste tu cuenta: ya no se eliminará. Todo sigue como lo dejaste.');
+                }} />
               ) : null}
 
               {estado === 'cuenta' && datos ? (
-                <Principal datos={datos} cambiando={cambiando} actualizar={() => cargarCuenta(datos.id)} cambiarCuenta={cargarCuenta} salir={salir} />
+                <Principal datos={datos} cambiando={cambiando} actualizar={() => cargarCuenta(datos.id)} cambiarCuenta={cargarCuenta} salir={salir}
+                  cambiarPaleta={cambiarPaleta} alEliminar={volverAlIngreso} />
               ) : null}
 
               {estado === 'sin-conexion' ? (
@@ -135,6 +162,9 @@ function CargaInicial() {
   );
 }
 
-const estilos = StyleSheet.create({
+// Se rearman si la clienta cambia la paleta en Mi perfil (tema.js)
+const crearEstilos = () => StyleSheet.create({
   app: { flex: 1, backgroundColor: colores.fondo }
 });
+let estilos = crearEstilos();
+alCambiarPaleta(() => { estilos = crearEstilos(); });

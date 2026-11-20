@@ -40,7 +40,8 @@ class ClienteService {
       if (query.resumen === '1') {
         const [resumen, conteo] = await Promise.all([clienteRepository.resumenMembresias(ids), clienteRepository.conteoMembresias(p)]);
         r.filas = r.filas.map(c => { const m = resumen.get(c.id) || {}; return { ...c, membresia: m.membresia || null, vence: m.vence || null,
-          dias_restantes: m.dias_restantes ?? null, estado_membresia: m.estado_membresia || 'Sin membresía', ultima_visita: m.ultima_visita || null }; });
+          dias_restantes: m.dias_restantes ?? null, estado_membresia: m.estado_membresia || 'Sin membresía', ultima_visita: m.ultima_visita || null,
+          foto_version: m.foto_version ? Number(m.foto_version) : null }; });
         r.conteo = conteo;
       }
       return r;
@@ -94,6 +95,13 @@ class ClienteService {
         require('./facial/galeria').invalidar(existe.id);
         await require('./miCuentaService').cerrarSesiones(existe.id); // vuelve a ingresar con su DNI y contraseña
         return await clienteRepository.update(existe.id, { ...datos, consentimiento_biometrico: false, estado: 'Activo' });
+      }
+      // Pidió eliminar su cuenta y no pasaron los 30 días: la recupera ella entrando a Mi cuenta; después se puede
+      // inscribir de nuevo como cuenta nueva (sin historial)
+      if (existe.estado === 'Inactivo' && existe.eliminacion_pedida_en) {
+        const hasta = new Date(new Date(existe.eliminacion_pedida_en).getTime() + 30 * 86400000);
+        const fecha = require('../utils/constantes').fechaLocal(hasta).split('-').reverse().join('/');
+        throw new AppError(`Esta persona pidió eliminar su cuenta. Puede recuperarla entrando a Mi cuenta con su DNI y contraseña hasta el ${fecha}; después se podrá inscribir de nuevo como cuenta nueva.`, 409);
       }
       throw new AppError('El DNI o el correo ya está registrado en otra clienta.');
     }

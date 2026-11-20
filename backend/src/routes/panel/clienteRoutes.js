@@ -15,6 +15,8 @@ router.delete('/:id/huellas', requireOpcion('clientes'), clienteController.borra
 router.post('/:id/huellas/opciones', requireOpcion('clientes'), clienteController.opcionesHuella);
 router.post('/:id/huellas', requireOpcion('clientes'), clienteController.agregarHuella);
 router.get('/:id/ficha', requireOpcion('clientes'), clienteController.ficha);
+// Foto de perfil que la clienta subió en su app (la ve recepción para reconocerla)
+router.get('/:id/foto', requireOpcion('clientes', 'asistencias', 'membresias'), clienteController.fotoPerfil);
 router.get('/:id/rutina', requireOpcion('clientes'), clienteController.rutina);
 
 // Verificación del correo con código
