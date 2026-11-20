@@ -22,7 +22,7 @@
 <link href="/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="/vendor/bootstrap-icons/bootstrap-icons.min.css">
 <link rel="stylesheet" href="../style/styles.css?v=20261117">
-<link rel="stylesheet" href="../style/mi-cuenta.css?v=20261120">
+<link rel="stylesheet" href="../style/mi-cuenta.css?v=20261120b">
 </head>
 <body>
 
@@ -124,26 +124,73 @@
       <p class="mc-privacidad">Solo tú puedes ver tus datos. Lee nuestra <a href="privacidad.html">política de privacidad</a>.</p>
     </div>
 
-    <div id="mcPanel" class="d-none">
-      <div class="mc-hola">
-        <h2><span id="mcSaludo">¡Hola, </span><span id="mcNombre"></span><span id="mcCierre">!</span></h2>
+    <div id="mcPanel" class="d-none mc-panel">
+      <!-- Cabecera: inicial, saludo y salir -->
+      <div class="mc-cab">
+        <span class="mc-avatar" id="mcIniciales" aria-hidden="true"></span>
+        <div class="mc-cab-texto">
+          <h2><span id="mcSaludo">¡Hola, </span><span id="mcNombre"></span><span id="mcCierre">!</span></h2>
+          <span id="mcSubtitulo" class="mc-sub"></span>
+        </div>
         <button id="mcSalir" type="button" class="mc-salir"><i class="bi bi-box-arrow-right me-1"></i>Salir</button>
       </div>
       <div id="mcCuentas" class="mc-cuentas d-none"></div>
-      <div class="row g-4">
-        <div class="col-lg-7"><div class="mc-tarjeta"><h4><i class="bi bi-gem"></i>Membresía</h4><div id="mcMembresia"></div></div></div>
-        <div class="col-lg-5"><div class="mc-tarjeta"><h4><i class="bi bi-person-vcard"></i>Datos</h4><div id="mcDatos"></div></div></div>
-        <div class="col-12"><div class="mc-tarjeta"><h4><i class="bi bi-clipboard2-pulse"></i>Rutina</h4><div id="mcRutina"></div></div></div>
-        <div class="col-12"><div class="mc-tarjeta"><h4><i class="bi bi-graph-up-arrow"></i>Mi progreso</h4><div id="mcProgreso"></div></div></div>
-        <div class="col-12"><div class="mc-tarjeta"><h4><i class="bi bi-calendar-heart"></i>Clases</h4>
-          <div id="mcClases"></div></div></div>
-        <div class="col-lg-5"><div class="mc-tarjeta"><h4><i class="bi bi-calendar-check"></i>Asistencias</h4>
-          <p class="mc-sub"><span id="mcAsistMes" class="mc-numero"></span> ingresos este mes</p><div id="mcAsistencias"></div></div></div>
-        <div class="col-lg-7"><div class="mc-tarjeta"><h4><i class="bi bi-receipt"></i>Pagos</h4><div id="mcPagos"></div></div></div>
-        <div class="col-12 d-none" id="mcPedidosTarjeta"><div class="mc-tarjeta"><h4><i class="bi bi-truck"></i>Mis pedidos de la tienda</h4>
-          <p class="mc-sub mb-2">Sigue tu pedido: se actualiza solo cuando sale del gimnasio y cuando llega.</p><div id="mcPedidos"></div></div></div>
-      </div>
-      <p class="text-center mt-4 mb-0"><button type="button" id="mcEliminarAbrir" class="btn btn-link text-danger fw-semibold text-decoration-none"><i class="bi bi-trash3 me-1"></i>Eliminar mi cuenta</button></p>
+
+      <!-- Pestañas -->
+      <nav class="mc-tabs" id="mcTabs" role="tablist" aria-label="Secciones de Mi cuenta">
+        <button type="button" role="tab" data-tab="membresia"><i class="bi bi-gem"></i>Membresía</button>
+        <button type="button" role="tab" data-tab="datos"><i class="bi bi-person-vcard"></i>Datos</button>
+        <button type="button" role="tab" data-tab="rutina"><i class="bi bi-clipboard2-pulse"></i>Rutina</button>
+        <button type="button" role="tab" data-tab="progreso"><i class="bi bi-graph-up-arrow"></i>Mi progreso</button>
+        <button type="button" role="tab" data-tab="clases"><i class="bi bi-calendar-heart"></i>Clases</button>
+        <button type="button" role="tab" data-tab="asistencias"><i class="bi bi-calendar-check"></i>Asistencias</button>
+        <button type="button" role="tab" data-tab="pagos"><i class="bi bi-receipt"></i>Pagos</button>
+        <button type="button" role="tab" data-tab="pedidos" class="d-none"><i class="bi bi-truck"></i>Mis pedidos<span class="mc-tab-n d-none" id="mcPedidosN"></span></button>
+      </nav>
+
+      <section class="mc-seccion" data-seccion="membresia" role="tabpanel" aria-label="Membresía">
+        <div class="mc-memb-grid">
+          <div id="mcMembresia"></div>
+          <div class="mc-tarjeta" id="mcMembExtra"></div>
+        </div>
+      </section>
+
+      <section class="mc-seccion" data-seccion="datos" role="tabpanel" aria-label="Datos" hidden>
+        <div class="mc-tarjeta mc-angosta">
+          <div id="mcDatos"></div>
+          <button type="button" id="mcEliminarAbrir" class="mc-eliminar"><i class="bi bi-trash3"></i>Eliminar mi cuenta</button>
+        </div>
+      </section>
+
+      <section class="mc-seccion" data-seccion="rutina" role="tabpanel" aria-label="Rutina" hidden>
+        <div class="mc-tarjeta"><div id="mcRutina"></div></div>
+      </section>
+
+      <section class="mc-seccion" data-seccion="progreso" role="tabpanel" aria-label="Mi progreso" hidden>
+        <div id="mcProgreso"></div>
+      </section>
+
+      <section class="mc-seccion" data-seccion="clases" role="tabpanel" aria-label="Clases" hidden>
+        <div id="mcClases"></div>
+      </section>
+
+      <section class="mc-seccion" data-seccion="asistencias" role="tabpanel" aria-label="Asistencias" hidden>
+        <div class="mc-tarjeta">
+          <div class="mc-cifra-grande"><b id="mcAsistMes"></b><span>ingresos este mes</span></div>
+          <div id="mcAsistencias"></div>
+        </div>
+      </section>
+
+      <section class="mc-seccion" data-seccion="pagos" role="tabpanel" aria-label="Pagos" hidden>
+        <div class="mc-tarjeta"><div id="mcPagos"></div></div>
+      </section>
+
+      <section class="mc-seccion" data-seccion="pedidos" role="tabpanel" aria-label="Mis pedidos" hidden>
+        <div id="mcPedidosTarjeta" class="d-none">
+          <p class="mc-sub mb-3">Sigue tu pedido: se actualiza solo cuando sale del gimnasio y cuando llega.</p>
+          <div id="mcPedidos"></div>
+        </div>
+      </section>
     </div>
 
   </div>
@@ -235,6 +282,6 @@
 <script src="/js/mapaCuerpo.js?v=20261014"></script>
 <script src="../js/mapaDelivery.js?v=20261119"></script>
 <script src="/js/pagoOnline.js?v=20261104"></script>
-<script src="../js/mi-cuenta.js?v=20261120b"></script>
+<script src="../js/mi-cuenta.js?v=20261120c"></script>
 </body>
 </html>

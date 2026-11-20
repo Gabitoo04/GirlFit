@@ -206,6 +206,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
     await entrarWeb(page, s);
     await page.waitForSelector('#mcPanel:not(.d-none)', { timeout: 8000 });
+    await page.click('#mcTabs [data-tab="rutina"]'); // Mi cuenta va por pestañas
     await page.$eval('.mc-dia', d => { d.open = true; });
     await page.click('.mc-ejercicio[data-ejercicio="Sentadilla con barra"]');
     await page.waitForSelector('#mcGuia.show .mc-guia-fotos img', { timeout: 8000 });
@@ -230,6 +231,8 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
     await entrarWeb(page, s);
     const boton = `[data-reservar="${cl.id}"][data-fecha="${manana}"]`;
+    await page.waitForSelector('#mcPanel:not(.d-none)', { timeout: 8000 });
+    await page.click('#mcTabs [data-tab="clases"]');
     // Las clases se filtran por semana: si hoy es domingo, mañana ya es "Próxima semana"
     await page.waitForSelector('[data-periodo-clases="semana"]', { timeout: 8000 });
     if (new Date().getDay() === 0) await page.click('[data-periodo-clases="proxima"]');
@@ -390,7 +393,11 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     const cuenta = await nav.pagina(e);
     await cuenta.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
     await entrarWeb(cuenta, s);
-    await cuenta.waitForSelector('#mcPedidos .mc-paso.actual', { timeout: 8000 });
+    // La pestaña "Mis pedidos" aparece con su pedido (y un contador de los que aún no llegan)
+    await cuenta.waitForSelector('#mcTabs [data-tab="pedidos"]:not(.d-none)', { timeout: 8000 });
+    assert.equal(await cuenta.$eval('#mcPedidosN', x => x.textContent), '1');
+    await cuenta.click('#mcTabs [data-tab="pedidos"]');
+    await cuenta.waitForSelector('#mcPedidos .mc-paso.actual', { visible: true, timeout: 8000 });
     assert.match(await cuenta.$eval('#mcPedidos .mc-paso.actual', x => x.innerText), /Preparando/);
     await nav.esperarTiempoReal(cuenta);
     await cuenta.evaluate(() => { window.__sinRecargar = true; });
@@ -489,7 +496,9 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
     await entrarWeb(page, s);
     const caja = `[data-cancelar-pedido="${v.id}"]`;
-    await page.waitForSelector(`${caja} button`, { timeout: 15000 });
+    await page.waitForSelector('#mcTabs [data-tab="pedidos"]:not(.d-none)', { timeout: 15000 });
+    await page.click('#mcTabs [data-tab="pedidos"]');
+    await page.waitForSelector(`${caja} button`, { visible: true, timeout: 15000 });
     await page.click(`${caja} button`); // Cancelar pedido
     await page.waitForSelector(`${caja} [data-paso="no"]`);
     await page.click(`${caja} [data-paso="no"]`); // se arrepiente
@@ -514,6 +523,8 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
       : req.continue());
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
     await entrarWeb(page, s);
+    await page.waitForSelector('#mcTabs [data-tab="pedidos"]:not(.d-none)', { timeout: 8000 });
+    await page.click('#mcTabs [data-tab="pedidos"]');
     await page.waitForFunction(() => /No tenemos su ubicación en vivo/.test((document.querySelector('.mc-rep') || {}).innerText || ''), { timeout: 15000 });
     assert.match(await page.$eval('.mc-rep', x => x.innerText), /Mototaxi de Don José/);
     // Con el WhatsApp del gimnasio configurado, el pedido muestra cómo escribirle

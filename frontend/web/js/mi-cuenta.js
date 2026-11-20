@@ -132,6 +132,26 @@
     } finally { ocupado(boton, false, 'Eliminar'); }
   });
 
+  // ---------- Pestañas (diseño del prototipo): Membresía, Datos, Rutina, Mi progreso, Clases, Asistencias, Pagos, Mis pedidos ----------
+  // La pestaña elegida se recuerda en esta pestaña del navegador (si recarga, vuelve a la misma).
+  const leerTab = () => { try { return sessionStorage.getItem('gf_mc_tab') || 'membresia'; } catch (e) { return 'membresia'; } };
+  let tabActual = leerTab();
+  function irTab(t, guardar = true) {
+    const boton = document.querySelector(`#mcTabs [data-tab="${t}"]`);
+    if (!boton || boton.classList.contains('d-none')) t = 'membresia';
+    tabActual = t;
+    if (guardar) { try { sessionStorage.setItem('gf_mc_tab', t); } catch (e) { /* sin almacenamiento */ } }
+    document.querySelectorAll('#mcTabs [data-tab]').forEach(b => { const si = b.dataset.tab === t; b.classList.toggle('activa', si); b.setAttribute('aria-selected', si); });
+    document.querySelectorAll('#mcPanel [data-seccion]').forEach(sec => { sec.hidden = sec.dataset.seccion !== t; });
+    // Un mapa que se dibujó escondido necesita volver a medirse al mostrarse
+    if (t === 'pedidos') setTimeout(() => seguidores.forEach(x => { x.ajustar(); }), 50);
+  }
+  $('mcTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tab]');
+    if (b) { irTab(b.dataset.tab); b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }
+  });
+  irTab(tabActual, false); // "Mis pedidos" aparece cuando cargan sus pedidos: ahí se vuelve a ella si era la elegida
+
   // ---------- Panel ----------
   const SITUACION = { 'Vigente': 'ok', 'Por vencer': 'aviso', 'Congelada': 'info', 'Vencida': 'mal' };
   function pintar(d) {
@@ -155,27 +175,15 @@
     $('mcSaludo').textContent = cuenta && cuenta.menor ? 'Cuenta de ' : '¡Hola, ';
     $('mcNombre').textContent = d.nombre.split(' ')[0];
     $('mcCierre').textContent = cuenta && cuenta.menor ? '' : '!';
+    $('mcIniciales').textContent = (d.nombre.trim()[0] || '?').toUpperCase();
+    const mem = d.membresia;
+    $('mcSubtitulo').textContent = mem ? `${mem.plan} · ${mem.situacion === 'Vencida' ? 'venció' : 'vence'} el ${fecha(mem.vence)}` : 'Aún no tienes una membresía';
     // Varias cuentas (apoderado): botones para pasar de una a otra
     $('mcCuentas').classList.toggle('d-none', !(d.cuentas && d.cuentas.length > 1));
-    $('mcCuentas').innerHTML = (d.cuentas || []).map(x => `<button type="button" class="mc-cuenta${x.id === d.id ? ' activa' : ''}" data-id="${x.id}"><i class="bi ${x.menor ? 'bi-emoji-smile' : 'bi-person'}"></i> ${esc(x.nombre.split(' ')[0])}</button>`).join('');
+    $('mcCuentas').innerHTML = '<span class="mc-sub fw-bold">Ver la cuenta de:</span>' + (d.cuentas || []).map(x => `<button type="button" class="mc-cuenta${x.id === d.id ? ' activa' : ''}" data-id="${x.id}"><i class="bi ${x.menor ? 'bi-emoji-smile' : 'bi-person'}"></i> ${esc(x.nombre.split(' ')[0])}</button>`).join('');
 
     const m = d.membresia;
-    $('mcMembresia').innerHTML = !m
-      ? '<p class="mc-vacio">Aún no tienes una membresía.</p><button type="button" class="btn-inscribete mc-renovar" data-renovar><i class="bi bi-gem"></i><span>Elegir mi membresía</span></button>'
-      : `<div class="mc-membresia">
-          <div>
-            <span class="mc-etiqueta ${SITUACION[m.situacion] || ''}">${esc(m.situacion)}</span>
-            <h3>${esc(m.plan)}</h3>
-            <p>Del ${fecha(m.desde)} al <strong>${fecha(m.vence)}</strong></p>
-            ${m.congelamiento ? `<p class="mc-nota"><i class="bi bi-snow"></i> Congelada del ${fecha(m.congelamiento.desde)} al ${fecha(m.congelamiento.hasta)}</p>` : ''}
-          </div>
-          <div class="mc-dias"><span>${m.situacion === 'Vencida' ? 0 : m.dias_restantes}</span>día${m.dias_restantes === 1 ? '' : 's'} restante${m.dias_restantes === 1 ? '' : 's'}</div>
-        </div>
-        ${m.beneficios && m.beneficios.length ? `<details class="mc-beneficios"><summary><i class="bi bi-stars"></i> Tus beneficios (${m.beneficios.length})</summary>
-          <ul>${m.beneficios.map(b => `<li><i class="bi bi-check-circle-fill"></i>${esc(b)}</li>`).join('')}</ul></details>` : ''}
-        <button type="button" class="${m.situacion === 'Vigente' ? 'mc-renovar-suave' : 'btn-inscribete'} mc-renovar" data-renovar><i class="bi bi-arrow-repeat"></i><span>Renovar membresía</span></button>
-        <p class="mc-sub mb-0 mt-2">Paga en línea con tarjeta o Yape${m.situacion === 'Vencida' ? '' : ': la renovación empieza al terminar la actual, no pierdes días'}.</p>`;
-
+    pintarMembresia(m, d);
     const r = d.rutina;
     $('mcRutina').innerHTML = !r
       ? '<p class="mc-vacio">Aún no tienes una rutina asignada. Pídesela a tu entrenadora en el gimnasio.</p>'
@@ -197,12 +205,47 @@
     cargarPedidos();
 
     const ap = d.apoderado;
-    $('mcDatos').innerHTML = (ap ? `<p><i class="bi bi-people"></i> Apoderado: <strong>${esc(ap.nombre)}</strong> (${esc((ap.parentesco || '').toLowerCase())})</p>
-      <p><i class="bi bi-envelope"></i> ${esc(ap.correo || '-')}</p>
-      <p><i class="bi bi-camera"></i> Aviso con foto en cada ingreso: <strong>${ap.aviso_ingreso ? 'activado' : 'no activado'}</strong></p>`
-      : `<p><i class="bi bi-envelope"></i> ${esc(d.correo || '-')}</p><p><i class="bi bi-phone"></i> ${esc(d.celular || '-')}</p>`) +
-      `<p><i class="bi bi-person-bounding-box"></i> Ingreso con rostro/huella: <strong>${d.biometria ? 'autorizado' : 'no autorizado'}</strong></p>
-      <p class="mc-sub">¿Algún dato está mal? Acércate a recepción para corregirlo.</p>`;
+    const fila = (icono, k, v, clase = '') => `<div class="mc-dato"><i class="bi ${icono}"></i><span>${k}</span><b class="${clase}">${v}</b></div>`;
+    $('mcDatos').innerHTML = (ap
+      ? fila('bi-people', 'Apoderado', `${esc(ap.nombre)} (${esc((ap.parentesco || '').toLowerCase())})`) + fila('bi-envelope', 'Correo', esc(ap.correo || '-')) +
+        fila('bi-camera', 'Aviso con foto en cada ingreso', ap.aviso_ingreso ? 'Activado' : 'No activado', ap.aviso_ingreso ? 'ok' : '')
+      : fila('bi-envelope', 'Correo', esc(d.correo || '-')) + fila('bi-phone', 'Celular', esc(d.celular || '-'))) +
+      fila('bi-person-bounding-box', 'Ingreso con rostro o huella', d.biometria ? 'Autorizado' : 'No autorizado', d.biometria ? 'ok' : '') +
+      '<p class="mc-sub mt-3 mb-0">¿Algún dato está mal? Acércate a recepción para corregirlo.</p>';
+  }
+
+  // Tarjeta oscura de la membresía (con el logo, días restantes y barra) y al lado sus beneficios y cómo entra
+  const ETIQUETA_SITUACION = { 'Vigente': 'ok', 'Por vencer': 'aviso', 'Congelada': 'info', 'Vencida': 'mal' };
+  function pintarMembresia(m, d) {
+    if (!m) {
+      $('mcMembresia').innerHTML = `<div class="mc-memb">
+          <div class="mc-memb-top"><img src="/img/logo-web.png" alt="" class="mc-memb-logo"></div>
+          <div><span class="mc-memb-k">Membresía</span><b class="mc-memb-plan">Aún no tienes una</b><span class="mc-memb-fechas">Elige la que más te guste y paga en línea.</span></div>
+          <button type="button" class="mc-memb-boton" data-renovar><i class="bi bi-gem"></i>Elegir mi membresía</button>
+        </div>`;
+    } else {
+      const vencida = m.situacion === 'Vencida';
+      const dias = vencida ? 0 : Number(m.dias_restantes) || 0;
+      const total = Math.max(1, Math.round((new Date(String(m.vence).slice(0, 10)) - new Date(String(m.desde).slice(0, 10))) / 86400000));
+      const pct = Math.max(0, Math.min(100, Math.round(dias / total * 100)));
+      $('mcMembresia').innerHTML = `<div class="mc-memb">
+          <div class="mc-memb-top"><img src="/img/logo-web.png" alt="" class="mc-memb-logo"><span class="mc-memb-estado ${ETIQUETA_SITUACION[m.situacion] || ''}">${esc(m.situacion)}</span></div>
+          <div class="mc-memb-medio">
+            <div class="mc-memb-info"><span class="mc-memb-k">Membresía</span><b class="mc-memb-plan">${esc(m.plan)}</b><span class="mc-memb-fechas">Del ${fecha(m.desde)} al <b>${fecha(m.vence)}</b></span></div>
+            <div class="mc-memb-dias"><b>${dias}</b><span>día${dias === 1 ? '' : 's'} restante${dias === 1 ? '' : 's'}</span></div>
+          </div>
+          <div class="mc-memb-barra" role="progressbar" aria-label="Días que le quedan" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+          ${m.congelamiento ? `<span class="mc-memb-fechas"><i class="bi bi-snow"></i> Congelada del ${fecha(m.congelamiento.desde)} al ${fecha(m.congelamiento.hasta)}</span>` : ''}
+          <button type="button" class="mc-memb-boton" data-renovar><i class="bi bi-arrow-repeat"></i>Renovar mi membresía</button>
+          <span class="mc-memb-nota">Paga en línea con tarjeta o Yape${vencida ? '' : ': empieza al terminar la actual, no pierdes días'}.</span>
+        </div>`;
+    }
+    const ben = (m && m.beneficios) || [];
+    $('mcMembExtra').innerHTML = `
+      ${ben.length ? `<details class="mc-beneficios" open><summary><i class="bi bi-stars"></i> Tus beneficios (${ben.length})</summary>
+        <ul>${ben.map(b => `<li><i class="bi bi-check-circle-fill"></i>${esc(b)}</li>`).join('')}</ul></details>`
+        : '<p class="mc-vacio"><i class="bi bi-stars"></i> Aquí verás los beneficios de tu membresía.</p>'}
+      <div class="mc-acceso"><i class="bi ${d.biometria ? 'bi-person-bounding-box' : 'bi-credit-card-2-front'}"></i>${d.biometria ? 'Entras con tu rostro o tu huella.' : 'Entras con tu DNI en recepción.'} Este mes: <b>${Number(d.asistencias_mes) || 0}</b> ingreso${Number(d.asistencias_mes) === 1 ? '' : 's'}.</div>`;
   }
 
   // ---------- Historial de pagos con váucher en PDF (10 por página) ----------
@@ -322,6 +365,7 @@
     try {
       const pedidos = await api(`/api/publico/mi-cuenta/pedidos?cliente=${encodeURIComponent(actual)}`);
       tarjeta.classList.toggle('d-none', !pedidos.length);
+      pestanaPedidos(pedidos);
       if (!pedidos.length) { cerrarSeguidores(); $('mcPedidos').innerHTML = ''; return; }
       const contacto = await contactoGimnasio();
       const firma = JSON.stringify([pedidos, contacto]);
@@ -357,7 +401,17 @@
         if (mapa && nuevoMapa) nuevoMapa.replaceWith(mapa);
       });
       abrirMapas(pedidos);
-    } catch (err) { tarjeta.classList.add('d-none'); }
+    } catch (err) { tarjeta.classList.add('d-none'); pestanaPedidos([]); }
+  }
+  // La pestaña "Mis pedidos" solo aparece si tiene pedidos; el número cuenta los que todavía no le llegan
+  function pestanaPedidos(pedidos) {
+    const b = document.querySelector('#mcTabs [data-tab="pedidos"]');
+    b.classList.toggle('d-none', !pedidos.length);
+    const activos = pedidos.filter(p => p.entrega !== 'Entregado').length;
+    $('mcPedidosN').textContent = activos;
+    $('mcPedidosN').classList.toggle('d-none', !activos);
+    if (!pedidos.length && tabActual === 'pedidos') irTab('membresia', false);
+    else if (pedidos.length && leerTab() === 'pedidos' && tabActual !== 'pedidos') irTab('pedidos');
   }
 
   // Cancelar un pedido por pagar al recibir mientras se prepara: primero pregunta, luego cancela
