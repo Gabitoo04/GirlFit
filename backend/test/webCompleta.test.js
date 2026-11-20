@@ -1,0 +1,92 @@
+// Web "completa": página 404 propia, robots.txt (no indexar mientras la dirección sea provisional), sitemap.xml y la
+// tarjeta para compartir (Open Graph) con la dirección completa de la página y de la imagen.
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { iniciar } = require('./helpers/entorno');
+
+let ctx;
+const pedir = (ruta, cabeceras = {}) => fetch(ctx.base + ruta, { headers: cabeceras, redirect: 'manual' });
+before(async () => { ctx = await iniciar(); });
+after(() => ctx.cerrar());
+
+describe('Página 404', () => {
+  it('una dirección que no existe muestra la 404 de la web (con estado 404), no el texto de Express', async () => {
+    for (const ruta of ['/no-existe', '/paginaweb/pages/no-existe.html']) {
+      const r = await pedir(ruta, { accept: 'text/html' });
+      assert.equal(r.status, 404, ruta);
+      const html = await r.text();
+      assert.match(html, /No encontramos esta página/, ruta);
+      assert.match(html, /href="\/paginaweb\/pages\/index\.html"/, 'enlace absoluto al inicio');
+      assert.doesNotMatch(html, /Cannot GET/);
+    }
+  });
+
+  it('la API, los scripts y las fotos que faltan reciben un 404 simple (no la página)', async () => {
+    const api = await pedir('/api/no-existe', { accept: 'text/html' });
+    assert.equal(api.status, 404);
+    assert.doesNotMatch(await api.text(), /No encontramos esta página/);
+    const js = await pedir('/paginaweb/js/no-existe.js', { accept: '*/*' });
+    assert.equal(js.status, 404);
+    assert.doesNotMatch(await js.text(), /No encontramos esta página/);
+  });
+});
+
+describe('Buscadores: robots.txt y sitemap.xml', () => {
+  it('sin INDEXAR_WEB=1 el robots.txt pide no indexar nada (dirección provisional)', async () => {
+    const antes = process.env.INDEXAR_WEB;
+    delete process.env.INDEXAR_WEB;
+    try {
+      const r = await pedir('/robots.txt');
+      assert.equal(r.status, 200);
+      assert.match(await r.text(), /User-agent: \*\nDisallow: \/\n/);
+    } finally { if (antes !== undefined) process.env.INDEXAR_WEB = antes; }
+  });
+
+  it('con INDEXAR_WEB=1 deja indexar solo la web y anuncia el sitemap con la dirección pública', async () => {
+    const antes = { i: process.env.INDEXAR_WEB, u: process.env.WEB_URL_PUBLICA };
+    process.env.INDEXAR_WEB = '1';
+    process.env.WEB_URL_PUBLICA = 'https://girlfit.example.pe/';
+    try {
+      const t = await (await pedir('/robots.txt')).text();
+      assert.match(t, /Allow: \/paginaweb\//);
+      assert.match(t, /Disallow: \/\n/, 'el sistema interno (login, panel, API) no se indexa');
+      assert.match(t, /Sitemap: https:\/\/girlfit\.example\.pe\/sitemap\.xml/);
+      const r = await pedir('/sitemap.xml');
+      assert.match(r.headers.get('content-type'), /xml/);
+      const x = await r.text();
+      assert.match(x, /<loc>https:\/\/girlfit\.example\.pe\/paginaweb\/pages\/index\.html<\/loc>/);
+      assert.match(x, /tienda\.html/);
+      assert.doesNotMatch(x, /mi-cuenta|404/, 'ni la cuenta ni la 404 van al sitemap');
+    } finally {
+      if (antes.i === undefined) delete process.env.INDEXAR_WEB; else process.env.INDEXAR_WEB = antes.i;
+      if (antes.u === undefined) delete process.env.WEB_URL_PUBLICA; else process.env.WEB_URL_PUBLICA = antes.u;
+    }
+  });
+});
+
+describe('Tarjeta para compartir (Open Graph) y descripción', () => {
+  it('cada página pública trae descripción y tarjeta con la dirección completa de la página y la imagen', async () => {
+    for (const p of ['index', 'membresias', 'tienda', 'espacios', 'entrenadoras', 'locales', 'repartidores', 'reclamaciones', 'terminos', 'privacidad', 'mi-cuenta']) {
+      const html = await (await pedir(`/paginaweb/pages/${p}.html`)).text();
+      assert.match(html, /<meta name="description" content="[^"]{30,}">/, p);
+      assert.match(html, new RegExp(`<meta property="og:url" content="${ctx.base}/paginaweb/pages/${p}\\.html">`), p);
+      assert.match(html, new RegExp(`<meta property="og:image" content="${ctx.base}/img/og-girlfit\\.jpg">`), p);
+      assert.doesNotMatch(html, /__URL_PUBLICA__/, `${p}: no queda la marca sin completar`);
+    }
+    const img = await pedir('/img/og-girlfit.jpg');
+    assert.equal(img.status, 200);
+    assert.match(img.headers.get('content-type'), /jpeg/);
+  });
+
+  it('con WEB_URL_PUBLICA la tarjeta usa esa dirección; Mi cuenta en /app también queda completa', async () => {
+    const antes = process.env.WEB_URL_PUBLICA;
+    process.env.WEB_URL_PUBLICA = 'https://girlfit.example.pe';
+    try {
+      const html = await (await pedir('/paginaweb/pages/tienda.html')).text();
+      assert.match(html, /content="https:\/\/girlfit\.example\.pe\/img\/og-girlfit\.jpg"/);
+      const app = await (await pedir('/app/')).text();
+      assert.doesNotMatch(app, /__URL_PUBLICA__/);
+      assert.match(app, /<meta name="robots" content="noindex">/, 'Mi cuenta no se indexa');
+    } finally { if (antes === undefined) delete process.env.WEB_URL_PUBLICA; else process.env.WEB_URL_PUBLICA = antes; }
+  });
+});

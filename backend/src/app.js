@@ -166,7 +166,7 @@ const MI_CUENTA = path.join(__dirname, '../../frontend/web/pages/mi-cuenta.html'
 app.get('/app', (req, res) => {
   // /app y /app/ son la misma ruta en Express: sin la barra final, se redirige (alcance del service worker: /app/)
   if (!req.originalUrl.split('?')[0].endsWith('/')) return res.redirect('/app/');
-  res.set('Cache-Control', 'no-cache').type('html').send(paginaApp());
+  res.set('Cache-Control', 'no-cache').type('html').send(paginaApp().replaceAll('__URL_PUBLICA__', basePublica(req)));
 });
 // La página de /app se arma una vez y se guarda; solo se vuelve a leer si mi-cuenta.html cambió (por su fecha)
 let appGuardada = { fecha: 0, html: '' };
@@ -231,6 +231,20 @@ app.get(['/repartidor', '/repartidor/'], (req, res) => enviarPanel(res, 'reparti
 app.use('/js', express.static(path.join(__dirname, '../../frontend/compartido/js'))); // scripts de la página web
 app.use('/img', express.static(path.join(__dirname, '../../frontend/compartido/img')));
 app.get('/paginaweb/pages/planes.html', (req, res) => res.redirect(301, '/paginaweb/pages/membresias.html')); // enlace antiguo
+// Páginas de la web con su tarjeta para compartir (Open Graph): WhatsApp y Facebook exigen la dirección completa de la
+// imagen y de la página, que depende de dónde corre el servidor. Se completa __URL_PUBLICA__ al entregarlas; cada
+// archivo se lee una vez y se vuelve a leer solo si cambió (por su fecha).
+const PAGINAS_WEB = path.join(__dirname, '../../frontend/web/pages');
+const paginasWeb = new Map();
+app.get(/^\/paginaweb\/pages\/[\w-]+\.html$/, (req, res, next) => {
+  const archivo = path.join(PAGINAS_WEB, path.basename(req.path));
+  let fecha;
+  try { fecha = fs.statSync(archivo).mtimeMs; } catch (e) { return next(); }
+  let guardada = paginasWeb.get(archivo);
+  if (!guardada || guardada.fecha !== fecha) { guardada = { fecha, html: fs.readFileSync(archivo, 'utf8') }; paginasWeb.set(archivo, guardada); }
+  if (!guardada.html.includes('__URL_PUBLICA__')) return next();
+  res.set('Cache-Control', 'no-cache').type('html').send(guardada.html.replaceAll('__URL_PUBLICA__', basePublica(req)));
+});
 app.use('/paginaweb', express.static(path.join(__dirname, '../../frontend/web'))); // la dirección sigue siendo /paginaweb
 
 // Redireccionar al login si entra a la raíz directamente (como en túneles del celular)
@@ -306,9 +320,36 @@ app.use('/api/asistencias', asistenciaRoutes);
 app.use('/api/dashboard', requireOpcion('dashboard'), dashboardRoutes);
 app.use('/api/facial', require('./routes/panel/facialRoutes'));
 
+// ---------- Buscadores (Google): robots.txt y sitemap.xml ----------
+// Mientras la web corra en una dirección provisional (la laptop por el túnel), no conviene que Google la indexe:
+// cuando cambie, quedarían enlaces rotos en los resultados. Con INDEXAR_WEB=1 en el .env (ya en la dirección
+// definitiva, WEB_URL_PUBLICA) se permite y se anuncia el sitemap. El sistema interno nunca se indexa.
+const PAGINAS_PUBLICAS = ['index', 'membresias', 'tienda', 'espacios', 'entrenadoras', 'locales', 'repartidores', 'reclamaciones', 'terminos', 'privacidad'];
+const basePublica = (req) => (process.env.WEB_URL_PUBLICA || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+const indexarWeb = () => process.env.INDEXAR_WEB === '1';
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').set('Cache-Control', 'public, max-age=3600');
+  if (!indexarWeb()) return res.send('# Dirección provisional: no indexar (INDEXAR_WEB=1 en el .env para permitirlo)\nUser-agent: *\nDisallow: /\n');
+  res.send(['User-agent: *', 'Allow: /paginaweb/', 'Allow: /img/', 'Disallow: /',
+    `Sitemap: ${basePublica(req)}/sitemap.xml`, ''].join('\n'));
+});
+app.get('/sitemap.xml', (req, res) => {
+  const base = basePublica(req);
+  const urls = PAGINAS_PUBLICAS.map(p => `  <url><loc>${base}/paginaweb/pages/${p}.html</loc><changefreq>${p === 'tienda' || p === 'membresias' ? 'daily' : 'weekly'}</changefreq><priority>${p === 'index' ? '1.0' : p === 'terminos' || p === 'privacidad' ? '0.3' : '0.7'}</priority></url>`);
+  res.type('application/xml').set('Cache-Control', 'public, max-age=3600')
+    .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
+});
+
 // Debe ir después de todas las rutas
 const { api404, manejadorErrores } = require('./utils/errores');
 app.use('/api', api404);
+// Cualquier otra dirección que no existe: la página 404 de la web (con enlaces para seguir), no el texto de Express.
+// Solo para quien pide una página (navegador); un script, una foto o un CSS que falta recibe un 404 simple.
+const PAGINA_404 = path.join(__dirname, '../../frontend/web/pages/404.html');
+app.use((req, res, next) => {
+  if ((req.method !== 'GET' && req.method !== 'HEAD') || !req.accepts('html') || /\.(js|css|png|jpe?g|webp|gif|svg|ico|json|map|woff2?)$/i.test(req.path)) return next();
+  res.status(404).sendFile(PAGINA_404);
+});
 app.use(manejadorErrores);
 
 module.exports = app;
