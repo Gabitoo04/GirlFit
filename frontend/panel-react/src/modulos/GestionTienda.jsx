@@ -120,7 +120,7 @@ export default function GestionTienda({ sesion, ir }) {
       setLogos(l => (l && l.logos ? { ...l, activo: archivo, version: v } : l));
       // Refrescar el logo del menú y el ícono de la pestaña
       document.querySelectorAll('.logo-sidebar').forEach(img => { img.src = '/img/logo.png?v=' + v; });
-      document.querySelectorAll('link[rel="icon"]').forEach(l => { l.href = '/img/logo.png?v=' + v; });
+      document.querySelectorAll('link[rel="icon"]').forEach(l => { l.href = '/img/logo-icono.png?v=' + v; });
     } catch (e) { toast(mensajeDe(e), 'error'); }
   }
 

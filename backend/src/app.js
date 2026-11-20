@@ -224,6 +224,20 @@ app.get(['/img/logo.png', '/img/logo-web.png'], (req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.sendFile(require('./services/configWebService').archivoLogo(path.basename(req.path)));
 });
+// Ícono de la pestaña de la web (favicon): el logo activo achicado a 64 px (unos KB), en vez del logo completo de
+// 1024 px (~700 KB) que se descargaba en cada página. Se arma en memoria y solo se rehace si cambia el logo activo.
+let iconoLogo = { origen: '', fecha: 0, png: null };
+app.get('/img/logo-icono.png', async (req, res, next) => {
+  try {
+    const origen = require('./services/configWebService').archivoLogo('logo.png');
+    const fecha = fs.statSync(origen).mtimeMs;
+    if (!iconoLogo.png || iconoLogo.origen !== origen || iconoLogo.fecha !== fecha) {
+      const png = await require('sharp')(origen).resize(64, 64, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png({ compressionLevel: 9 }).toBuffer();
+      iconoLogo = { origen, fecha, png };
+    }
+    res.set('Cache-Control', 'no-cache').type('png').send(iconoLogo.png);
+  } catch (e) { next(e); }
+});
 // Ingreso y recuperar contraseña del personal (panel React: dist/acceso.html)
 app.get(['/login', '/login.html', '/recuperar', '/recuperar.html'], (req, res) => enviarPanel(res, 'acceso.html'));
 // Portal del repartidor (se abre con el QR del módulo Delivery en cualquier celular, sin ser equipo autorizado)

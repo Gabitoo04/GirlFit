@@ -90,3 +90,16 @@ describe('Tarjeta para compartir (Open Graph) y descripción', () => {
     } finally { if (antes === undefined) delete process.env.WEB_URL_PUBLICA; else process.env.WEB_URL_PUBLICA = antes; }
   });
 });
+
+describe('Ícono de la pestaña (favicon)', () => {
+  it('las páginas usan el ícono liviano: el logo activo achicado a 64 px, de unos pocos KB', async () => {
+    const html = await (await pedir('/paginaweb/pages/index.html')).text();
+    assert.match(html, /<link rel="icon" type="image\/png" href="\/img\/logo-icono\.png">/);
+    const r = await pedir('/img/logo-icono.png');
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('content-type'), /png/);
+    const png = Buffer.from(await r.arrayBuffer());
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [64, 64]);
+    assert.ok(png.length < 30 * 1024, `pesa ${png.length} bytes`);
+  });
+});
