@@ -7,14 +7,14 @@
 <!-- Formulario de pago de la tienda dentro de la app del celular (se abre en un WebView). Es el mismo formulario
      seguro de la web (pagoOnline.js: campos de Mercado Pago, la tarjeta nunca pasa por nuestro servidor). La app le
      pasa el pedido en window.GF_PAGO antes de cargar y recibe el resultado con postMessage. -->
-<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link href="/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
 <style>
   body { background: #FDF0F5; font-family: system-ui, sans-serif; }
   .swal2-popup { border-radius: 18px; }
   #estado { text-align: center; color: #6C757D; margin-top: 40vh; }
 </style>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5"></script>
+<script src="/vendor/sweetalert2/sweetalert2.all.min.js"></script>
 </head>
 <body>
 <p id="estado">Preparando el pago…</p>

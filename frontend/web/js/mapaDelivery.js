@@ -8,8 +8,8 @@
 (function () {
   const LIMA = [-12.0464, -77.0428];
   const PRECISION_BUENA = 100; // metros: con más, "Mi ubicación" avisa que es aproximada
-  const LEAFLET_CSS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
-  const LEAFLET_JS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+  const LEAFLET_CSS = '/vendor/leaflet/leaflet.css';
+  const LEAFLET_JS = '/vendor/leaflet/leaflet.js';
 
   function cargarScript(src) {
     return new Promise(function (ok, mal) {

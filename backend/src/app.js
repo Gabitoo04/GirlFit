@@ -245,6 +245,18 @@ app.get(['/repartidor', '/repartidor/'], (req, res) => enviarPanel(res, 'reparti
 app.use('/js', express.static(path.join(__dirname, '../../frontend/compartido/js'))); // scripts de la página web
 app.use('/img', express.static(path.join(__dirname, '../../frontend/compartido/img')));
 app.get('/paginaweb/pages/planes.html', (req, res) => res.redirect(301, '/paginaweb/pages/membresias.html')); // enlace antiguo
+// Librerías de terceros servidas por el propio servidor (antes desde CDN externos): si la red o el CDN van lentos,
+// la web y el panel ya no esperan por ellos. Son paquetes de npm (Dependabot avisa si alguno tiene un fallo) y solo
+// se exponen sus carpetas de distribución. Caché de 7 días con ETag: tras actualizar un paquete se renueva sola.
+const VENDOR = path.join(__dirname, '../node_modules');
+const opcionesVendor = { maxAge: '7d', index: false, fallthrough: false };
+app.use('/vendor/bootstrap', express.static(path.join(VENDOR, 'bootstrap/dist'), opcionesVendor));
+app.use('/vendor/bootstrap-icons', express.static(path.join(VENDOR, 'bootstrap-icons/font'), opcionesVendor));
+app.use('/vendor/fontawesome/css', express.static(path.join(VENDOR, '@fortawesome/fontawesome-free/css'), opcionesVendor));
+app.use('/vendor/fontawesome/webfonts', express.static(path.join(VENDOR, '@fortawesome/fontawesome-free/webfonts'), opcionesVendor));
+app.use('/vendor/sweetalert2', express.static(path.join(VENDOR, 'sweetalert2/dist'), opcionesVendor));
+app.use('/vendor/leaflet', express.static(path.join(VENDOR, 'leaflet/dist'), opcionesVendor));
+
 // Páginas de la web con su tarjeta para compartir (Open Graph): WhatsApp y Facebook exigen la dirección completa de la
 // imagen y de la página, que depende de dónde corre el servidor. Se completa __URL_PUBLICA__ al entregarlas; cada
 // archivo se lee una vez y se vuelve a leer solo si cambió (por su fecha).

@@ -30,7 +30,7 @@ function useIconosBootstrap() {
     const l = document.createElement('link');
     l.id = 'bootstrap-icons-css';
     l.rel = 'stylesheet';
-    l.href = 'https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css';
+    l.href = '/vendor/bootstrap-icons/bootstrap-icons.min.css';
     document.head.appendChild(l);
   }, []);
 }

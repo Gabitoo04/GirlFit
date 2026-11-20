@@ -103,3 +103,29 @@ describe('Ícono de la pestaña (favicon)', () => {
     assert.ok(png.length < 30 * 1024, `pesa ${png.length} bytes`);
   });
 });
+
+describe('Librerías servidas por el propio servidor (sin CDN externos)', () => {
+  it('ninguna página de la web ni del panel carga Bootstrap, íconos, SweetAlert o Leaflet desde un CDN', async () => {
+    const paginas = ['index', 'membresias', 'tienda', 'espacios', 'entrenadoras', 'locales', 'repartidores', 'reclamaciones', 'terminos', 'privacidad', 'mi-cuenta'].map(p => `/paginaweb/pages/${p}.html`);
+    for (const ruta of [...paginas, '/login']) {
+      const html = await (await pedir(ruta)).text();
+      assert.doesNotMatch(html, /https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)/, ruta);
+    }
+  });
+
+  it('los archivos locales responden con su tipo (y las fuentes de íconos también)', async () => {
+    const casos = [
+      ['/vendor/bootstrap/css/bootstrap.min.css', /css/], ['/vendor/bootstrap/js/bootstrap.bundle.min.js', /javascript/],
+      ['/vendor/bootstrap-icons/bootstrap-icons.min.css', /css/], ['/vendor/bootstrap-icons/fonts/bootstrap-icons.woff2', /font|octet/],
+      ['/vendor/fontawesome/css/all.min.css', /css/], ['/vendor/fontawesome/webfonts/fa-solid-900.woff2', /font|octet/],
+      ['/vendor/sweetalert2/sweetalert2.all.min.js', /javascript/], ['/vendor/leaflet/leaflet.js', /javascript/], ['/vendor/leaflet/leaflet.css', /css/]
+    ];
+    for (const [ruta, tipo] of casos) {
+      const r = await pedir(ruta);
+      assert.equal(r.status, 200, ruta);
+      assert.match(r.headers.get('content-type') || '', tipo, ruta);
+    }
+    assert.equal((await pedir('/vendor/bootstrap/../package.json')).status, 404, 'solo la carpeta de distribución');
+    assert.equal((await pedir('/vendor/fontawesome/package.json')).status, 404, 'de Font Awesome solo sus estilos y fuentes');
+  });
+});
