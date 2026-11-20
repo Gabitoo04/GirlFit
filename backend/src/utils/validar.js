@@ -62,10 +62,16 @@ function correo(v, { campo = 'El correo', obligatorio = false } = {}) {
   return c;
 }
 
-function textoLibre(v, { campo = 'El texto', obligatorio = false, max = 255 } = {}) {
+// Un texto "real" tiene al menos 2 letras y no es un solo carácter repetido: así no pasan ".", "...", "aaa" o "111"
+const pareceTexto = (t) => (t.match(/\p{L}/gu) || []).length >= 2 && !/^(.)\1*$/u.test(t.replace(/\s/g, '').toLowerCase());
+
+// real: true -> además debe parecer un texto de verdad (direcciones, motivos, reclamos...). min: largo mínimo.
+function textoLibre(v, { campo = 'El texto', obligatorio = false, max = 255, real = false, min = 0 } = {}) {
   const t = texto(v);
   if (!t) { if (obligatorio) throw new AppError(`${campo} es obligatorio.`); return null; }
   if (t.length > max) throw new AppError(`${campo} no puede pasar de ${max} caracteres.`);
+  if (min && t.length < min) throw new AppError(`${campo} es muy corto: escribe al menos ${min} caracteres.`);
+  if (real && !pareceTexto(t)) throw new AppError(`${campo} no parece válido: escríbelo completo, con letras.`);
   return t;
 }
 

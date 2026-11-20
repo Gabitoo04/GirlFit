@@ -44,16 +44,16 @@ function datosHoja(d) {
     nombre: validar.nombrePersona(d.nombre, { campo: 'El nombre' }),
     documento_tipo,
     documento: documento(documento_tipo, d.documento),
-    domicilio: validar.textoLibre(d.domicilio, { campo: 'El domicilio', obligatorio: true, max: 255 }),
+    domicilio: validar.textoLibre(d.domicilio, { campo: 'El domicilio', obligatorio: true, max: 255, real: true, min: 5 }),
     telefono: validar.celular(d.telefono, { campo: 'El celular' }),
     correo: validar.correo(d.correo, { campo: 'El correo', obligatorio: true }),
     menor: menor ? 1 : 0,
     apoderado: menor ? validar.nombrePersona(d.apoderado, { campo: 'El nombre del padre, madre o tutor' }) : null,
     bien_tipo,
     monto: validar.monto(d.monto, { campo: 'El monto reclamado', obligatorio: false }),
-    bien_descripcion: validar.textoLibre(d.bien_descripcion, { campo: 'La descripción del servicio o producto', obligatorio: true, max: 255 }),
-    detalle: validar.textoLibre(d.detalle, { campo: 'El detalle', obligatorio: true, max: 2000 }),
-    pedido: validar.textoLibre(d.pedido, { campo: 'Tu pedido', obligatorio: true, max: 1000 })
+    bien_descripcion: validar.textoLibre(d.bien_descripcion, { campo: 'La descripción del servicio o producto', obligatorio: true, max: 255, real: true }),
+    detalle: validar.textoLibre(d.detalle, { campo: 'El detalle', obligatorio: true, max: 2000, real: true, min: 10 }),
+    pedido: validar.textoLibre(d.pedido, { campo: 'Tu pedido', obligatorio: true, max: 1000, real: true, min: 5 })
   };
 }
 
@@ -98,7 +98,7 @@ async function listar() {
 }
 
 async function responder(id, respuesta, usuarioId) {
-  const texto = validar.textoLibre(respuesta, { campo: 'La respuesta', obligatorio: true, max: 3000 });
+  const texto = validar.textoLibre(respuesta, { campo: 'La respuesta', obligatorio: true, max: 3000, real: true, min: 10 });
   if (texto.length < 10) throw new AppError('Escribe una respuesta más completa.');
   const hoja = await repo.buscar(id);
   if (!hoja) throw new AppError('Hoja de reclamación no encontrada.', 404);

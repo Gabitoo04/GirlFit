@@ -50,7 +50,7 @@ class PagoService {
     const enPartes = datos.metodo_pago === 'Mixto';
     if (!datos.cliente_id) throw new AppError('Selecciona la clienta del pago.');
     datos.cliente_id = validar.entero(datos.cliente_id, { campo: 'La clienta', min: 1 });
-    datos.concepto = validar.textoLibre(datos.concepto, { campo: 'El concepto', obligatorio: true, max: 200 });
+    datos.concepto = validar.textoLibre(datos.concepto, { campo: 'El concepto', obligatorio: true, max: 200, real: true });
     if (!METODOS_PAGO.includes(datos.metodo_pago) && !enPartes) throw new AppError('Método de pago inválido.');
     datos.estado = datos.estado || 'Pagado';
     if (!ESTADOS_EDITABLES.includes(datos.estado)) throw new AppError('Estado inválido para un pago nuevo.');

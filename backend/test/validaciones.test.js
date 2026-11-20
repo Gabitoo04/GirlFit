@@ -198,3 +198,23 @@ describe('Nombres de cosas (productos, membresías, clases, rutinas, sedes, espa
     assert.equal((await admin.put(`/api/productos/${id}`, { nombre: '1' })).status, 400);
   });
 });
+
+describe('Textos que deben parecer reales (direcciones, motivos, reclamos)', () => {
+  it('regla: rechaza ".", "aaa", "111" o una sola letra; acepta textos normales', () => {
+    for (const malo of ['.', '...', 'aaa', 'AAA a', '111', 'A', '-- --']) assert.throws(() => v.textoLibre(malo, { campo: 'X', real: true }), JSON.stringify(malo));
+    for (const bueno of ['Jr. Las Flores 456', 'Mz A Lt 5', 'Casa verde', 'Ok']) assert.equal(v.textoLibre(bueno, { campo: 'X', real: true }), bueno);
+    assert.throws(() => v.textoLibre('Av. 1', { campo: 'La dirección', real: true, min: 6 }), /muy corto/);
+    assert.equal(v.textoLibre('', { campo: 'X', real: true }), null, 'vacío y opcional sigue valiendo');
+    assert.equal(v.textoLibre('.', { campo: 'X' }), '.', 'sin real: true no cambia nada');
+  });
+
+  it('el servidor lo aplica: sede con dirección "...", reclamo con detalle "aaa"', async () => {
+    const sede = await admin.post('/api/sedes', { nombre: 'Sede Prueba Texto', direccion: '...' });
+    assert.equal(sede.status, 400, JSON.stringify(sede.datos));
+    assert.match(JSON.stringify(sede.datos), /dirección/i);
+    const r = await ctx.cliente().post('/api/publico/reclamaciones', { nombre: 'Ana Torres', documento: dniNuevo(), domicilio: 'Av. Balta 123', correo: 'ana@gmail.com',
+      tipo_bien: 'Servicio', bien_descripcion: 'Membresía', tipo: 'Reclamo', detalle: 'aaaaaaaaaaaa', pedido: 'Que me devuelvan', acepto: true });
+    assert.equal(r.status, 400, JSON.stringify(r.datos));
+    assert.match(JSON.stringify(r.datos), /detalle/i);
+  });
+});

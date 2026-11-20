@@ -189,7 +189,7 @@ async function crear(d = {}, usuarioId) {
 async function rechazar(id, motivo, usuarioId) {
   const p = await postulacion(id);
   if (p.estado !== 'Pendiente') throw new AppError(`Esa postulación ya está ${p.estado.toLowerCase()}.`, 409);
-  const m = validar.textoLibre(motivo, { campo: 'El motivo', max: 200 });
+  const m = validar.textoLibre(motivo, { campo: 'El motivo', max: 200, real: true });
   await pool.query("UPDATE postulaciones_repartidor SET estado = 'Rechazada', motivo = ?, revisado_por = ?, revisado_en = NOW() WHERE id = ?", [m, usuarioId, p.id]);
   avisar();
   return { id: p.id, nombre: `${p.nombres} ${p.apellidos}` };

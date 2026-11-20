@@ -24,8 +24,8 @@ const estado = (v) => (ESTADOS.includes(v) ? v : 'Activo');
 function datosSede(d) {
   return {
     nombre: validar.nombreCosa(d.nombre, { campo: 'El nombre de la sede', max: 120 }),
-    direccion: validar.textoLibre(d.direccion, { campo: 'La dirección', obligatorio: true, max: 255 }),
-    horario: validar.textoLibre(d.horario, { campo: 'El horario', max: 150 }),
+    direccion: validar.textoLibre(d.direccion, { campo: 'La dirección', obligatorio: true, max: 255, real: true, min: 5 }),
+    horario: validar.textoLibre(d.horario, { campo: 'El horario', max: 150, real: true }),
     telefono: validar.celular(d.telefono, { campo: 'El teléfono' }),
     latitud: numero(d.latitud, { campo: 'Latitud', min: -90, max: 90 }),
     longitud: numero(d.longitud, { campo: 'Longitud', min: -180, max: 180 }),
@@ -68,8 +68,8 @@ function datosEntrenadora(d) {
   const datos = {
     nombre: validar.nombrePersona(d.nombre, { campo: 'El nombre' }),
     genero: d.genero === undefined || d.genero === '' ? 'Femenino' : (['Femenino', 'Masculino'].includes(d.genero) ? d.genero : (() => { throw new AppError('Elige el género: Femenino o Masculino.'); })()),
-    especialidad: validar.textoLibre(d.especialidad, { campo: 'La especialidad', obligatorio: true, max: 120 }),
-    descripcion: validar.textoLibre(d.descripcion, { campo: 'La descripción', max: 500 }),
+    especialidad: validar.textoLibre(d.especialidad, { campo: 'La especialidad', obligatorio: true, max: 120, real: true }),
+    descripcion: validar.textoLibre(d.descripcion, { campo: 'La descripción', max: 500, real: true }),
     sede_id: d.sede_id ? Number(d.sede_id) : null,
     orden: orden(d.orden),
     estado: estado(d.estado)
@@ -110,7 +110,7 @@ const ICONO = /^bi-[a-z0-9-]{1,36}$/; // Bootstrap Icons, se muestra si el espac
 function datosEspacio(d) {
   const datos = {
     nombre: validar.nombreCosa(d.nombre, { campo: 'El nombre del espacio', max: 120 }),
-    descripcion: validar.textoLibre(d.descripcion, { campo: 'La descripción', max: 500 }),
+    descripcion: validar.textoLibre(d.descripcion, { campo: 'La descripción', max: 500, real: true }),
     icono: ICONO.test(String(d.icono || '')) ? d.icono : 'bi-stars',
     sede_id: d.sede_id ? Number(d.sede_id) : null,
     orden: orden(d.orden),

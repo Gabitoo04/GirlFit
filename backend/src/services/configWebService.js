@@ -121,9 +121,9 @@ function guardarEmpresa(d = {}) {
   const ruc = String(d.ruc || '').trim();
   if (!/^(10|15|17|20)\d{9}$/.test(ruc)) throw new AppError('El RUC debe tener 11 dígitos y empezar con 10, 15, 17 o 20.');
   const empresa = {
-    razon_social: validar.textoLibre(d.razon_social, { campo: 'La razón social', obligatorio: true, max: 150 }),
+    razon_social: validar.textoLibre(d.razon_social, { campo: 'La razón social', obligatorio: true, max: 150, real: true, min: 3 }),
     ruc,
-    direccion: validar.textoLibre(d.direccion, { campo: 'La dirección', obligatorio: true, max: 255 }),
+    direccion: validar.textoLibre(d.direccion, { campo: 'La dirección', obligatorio: true, max: 255, real: true, min: 5 }),
     telefono: validar.textoLibre(d.telefono, { campo: 'El teléfono', obligatorio: true, max: 30 }),
     correo: validar.correo(d.correo, { campo: 'El correo', obligatorio: true })
   };

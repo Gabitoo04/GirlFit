@@ -121,7 +121,7 @@ function leerCostosDistrito(valor, distritos) {
 // Datos de envío del formulario de la web, listos para guardar (lanza AppError con un mensaje claro)
 function validarEnvio(d = {}, { contraentrega = false } = {}) {
   if (!config().activo) throw new AppError('Por ahora no hacemos delivery: puedes recoger tu pedido en el gimnasio.');
-  const direccion = validar.textoLibre(d.direccion, { campo: 'La dirección de entrega', obligatorio: true, max: 200 });
+  const direccion = validar.textoLibre(d.direccion, { campo: 'La dirección de entrega', obligatorio: true, max: 200, real: true, min: 5 });
   if (direccion.length < 8) throw new AppError('Escribe la dirección completa (calle, número y, si tiene, departamento).');
   const c = config();
   const escrito = validar.textoLibre(d.distrito, { campo: 'El distrito', obligatorio: true, max: 80 });
@@ -130,7 +130,7 @@ function validarEnvio(d = {}, { contraentrega = false } = {}) {
   return {
     direccion,
     distrito,
-    referencia: validar.textoLibre(d.referencia, { campo: 'La referencia', max: 200 }),
+    referencia: validar.textoLibre(d.referencia, { campo: 'La referencia', max: 200, real: true }),
     celular: validar.celular(d.celular, { campo: 'El celular para la entrega', obligatorio: true }),
     ...puntoMapa(d.lat, d.lng),
     contraentrega: !!contraentrega
@@ -158,7 +158,7 @@ async function venta(ventaId) {
 
 // Sale del gimnasio: se anota quién lo lleva (repartidor, mototaxi, aplicativo...)
 async function enviar(ventaId, repartidor, usuarioId) {
-  const quien = validar.textoLibre(repartidor, { campo: 'Quién lleva el pedido', obligatorio: true, max: 100 });
+  const quien = validar.textoLibre(repartidor, { campo: 'Quién lleva el pedido', obligatorio: true, max: 100, real: true });
   const v = await venta(ventaId);
   if (v.tipo_entrega !== 'Delivery') throw new AppError('Ese pedido es para recoger en el gimnasio.');
   if (v.entrega !== 'Por enviar') throw new AppError(v.entrega === 'En camino' ? 'Ese pedido ya está en camino.' : 'Ese pedido ya se entregó.', 409);

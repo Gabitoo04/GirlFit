@@ -41,7 +41,7 @@ function datosClase(d) {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(h)) throw new AppError('Indica la hora de inicio (HH:MM).');
   return {
     nombre, dia_semana: dia, fecha, hora_inicio: h + ':00',
-    descripcion: validar.textoLibre(d.descripcion, { campo: 'La descripción', max: 300 }),
+    descripcion: validar.textoLibre(d.descripcion, { campo: 'La descripción', max: 300, real: true }),
     duracion_min: validar.entero(d.duracion_min, { campo: 'La duración', min: 15, max: 240 }),
     cupos: validar.entero(d.cupos, { campo: 'Los cupos', min: 1, max: 500 }),
     entrenadora_id: d.entrenadora_id ? validar.entero(d.entrenadora_id, { campo: 'La entrenadora', min: 1 }) : null,

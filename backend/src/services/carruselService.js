@@ -26,9 +26,9 @@ function datos(d) {
     return validar.fecha(v, { campo, tipo: 'hastaUnAnio' });
   };
   const r = {
-    titulo: validar.textoLibre(d.titulo, { campo: 'El título', max: 90 }), // opcional si hay imagen (banner)
-    texto: validar.textoLibre(d.texto, { campo: 'El texto', max: 160 }),
-    boton_texto: validar.textoLibre(d.boton_texto, { campo: 'El texto del botón', max: 30 }),
+    titulo: validar.textoLibre(d.titulo, { campo: 'El título', max: 90, real: true }), // opcional si hay imagen (banner)
+    texto: validar.textoLibre(d.texto, { campo: 'El texto', max: 160, real: true }),
+    boton_texto: validar.textoLibre(d.boton_texto, { campo: 'El texto del botón', max: 30, real: true }),
     boton_destino: DESTINOS.includes(d.boton_destino) ? d.boton_destino : null,
     // Qué punto de la foto queda a la vista en el recuadro horizontal ("X% Y%"; se elige arrastrando la foto)
     encuadre: encuadre(d.encuadre),

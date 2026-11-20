@@ -78,7 +78,7 @@ class RutinaService {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(vence) || isNaN(new Date(vence + 'T00:00:00'))) throw new AppError('Fecha límite inválida.');
     if (vence <= desde) throw new AppError('La fecha límite debe ser posterior al inicio.');
     if (vence > sumarDias(desde, 180)) throw new AppError('La rutina puede durar como máximo 6 meses.');
-    const observaciones = validarDato.textoLibre(data.observaciones, { campo: 'Las indicaciones', max: 255 });
+    const observaciones = validarDato.textoLibre(data.observaciones, { campo: 'Las indicaciones', max: 255, real: true });
     const clienta = await asignaciones.clientaActiva(clienteId || 0);
     if (!clienta) throw new AppError('Elige una clienta activa.');
     const id = await asignaciones.asignar({ clienteId, rutinaId: rutina.id, desde, vence, observaciones, usuarioId });

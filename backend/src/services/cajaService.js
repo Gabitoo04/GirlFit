@@ -145,7 +145,7 @@ async function registrarEgreso({ monto, categoria, motivo }, usuarioId) {
   const valor = validar.monto(monto, { campo: 'El monto', min: 0, max: 100000 });
   if (!(valor > 0)) throw new AppError('El monto debe ser mayor a 0.');
   if (!CATEGORIAS_EGRESO.includes(categoria)) throw new AppError('Elige el tipo de salida.');
-  const texto = validar.textoLibre(motivo, { campo: 'El motivo', obligatorio: true, max: 200 });
+  const texto = validar.textoLibre(motivo, { campo: 'El motivo', obligatorio: true, max: 200, real: true });
   if (texto.length < 4) throw new AppError('Explica en pocas palabras para qué se sacó el dinero.');
   // No se puede sacar más efectivo del que hay en la caja
   const { esperadoEfectivo } = await calcular(hoy);
