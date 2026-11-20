@@ -66,6 +66,9 @@ router.post('/repartidores', json(async (req, body) => {
   return r;
 }));
 router.get('/repartidores/:id/foto', enviarFoto(repartidores.foto));
+// Historial de un repartidor (sin entrar a su portal): resumen, entregas por día y pedidos del período
+router.get('/repartidores/:id/historial', json((req) => require('../../services/rendicionService').historialRepartidor(req.params.id,
+  { desde: req.query.desde, hasta: req.query.hasta, pagina: req.query.pagina, buscar: req.query.buscar })));
 router.put('/repartidores/:id', json(async (req, body) => {
   const r = await repartidores.actualizar(req.params.id, body);
   await anotar(req, 'MODIFICACION', `Editó al repartidor ${r.nombre} (${r.estado})`, 'repartidores', r.id);

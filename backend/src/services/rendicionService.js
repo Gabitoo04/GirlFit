@@ -164,8 +164,90 @@ async function resumenRepartidor(repartidorId) {
   };
 }
 
+// Panel → Delivery → Historial: todo lo de un repartidor en un período, sin entrar a su portal.
+// Resumen (entregas, valor de lo que llevó, promedio por día, cobrado por medio, lo que debe y lo que lleva ahora),
+// entregas por día y la lista de pedidos de 10 en 10 (con búsqueda por N.º, clienta o distrito).
+const POR_PAGINA = 10;
+async function historialRepartidor(repartidorId, { desde, hasta, pagina = 1, buscar = '' } = {}) {
+  const r = await repartidor(repartidorId);
+  const hoy = fechaLocal();
+  hasta = hasta || hoy;
+  desde = desde || hasta;
+  for (const f of [desde, hasta]) if (FECHA.test(f) && f > hoy) throw new AppError('La fecha no puede ser futura.');
+  desde = validar.fecha(desde, { campo: 'Desde', tipo: 'filtro' });
+  hasta = validar.fecha(hasta, { campo: 'Hasta', tipo: 'filtro' });
+  if (desde > hasta) throw new AppError('"Desde" no puede ser después de "Hasta".');
+  const pag = Math.max(1, Math.min(10000, parseInt(pagina, 10) || 1));
+  const base = `FROM ventas v JOIN pagos p ON p.id = v.pago_id
+       LEFT JOIN ${PAGOS_POR_METODO} pm ON pm.id = p.id AND pm.repartidor_id IS NOT NULL AND pm.estado = 'Pagado'
+      WHERE v.repartidor_id = ? AND v.tipo_entrega = 'Delivery' AND v.entrega = 'Entregado' AND p.estado <> 'Cancelado'
+        AND v.entregado_en >= ? AND v.entregado_en < (? + INTERVAL 1 DAY)`;
+  const params = [r.id, desde, hasta];
+  // El total de cada venta se suma una sola vez aunque el pago sea en partes (MAX por venta)
+  const [dias] = await pool.query(
+    `SELECT dia, COUNT(*) entregas, SUM(total) valor, SUM(yape_plin) yape_plin, SUM(tarjeta) tarjeta, SUM(efectivo) efectivo,
+            MIN(primera) primera, MAX(ultima) ultima
+       FROM (SELECT v.id, DATE_FORMAT(v.entregado_en, '%Y-%m-%d') dia, MAX(v.total) total, ${SUMAS},
+                    DATE_FORMAT(MIN(v.entregado_en), '%H:%i') primera, DATE_FORMAT(MAX(v.entregado_en), '%H:%i') ultima
+               ${base} GROUP BY v.id) x
+      GROUP BY dia ORDER BY dia DESC`, params);
+  const [[deuda]] = await pool.query(
+    `SELECT COALESCE(SUM(pm.monto), 0) debe FROM ${PAGOS_POR_METODO} pm
+      WHERE pm.repartidor_id = ? AND pm.estado = 'Pagado' AND pm.metodo_pago = 'Efectivo' AND pm.rendicion_id IS NULL`, [r.id]);
+  const [[ahora]] = await pool.query(
+    `SELECT SUM(v.entrega = 'En camino') en_camino, COALESCE(SUM(IF(v.entrega = 'En camino', v.total, 0)), 0) valor_en_camino,
+            SUM(v.entrega = 'Por enviar') por_recoger
+       FROM ventas v JOIN pagos p ON p.id = v.pago_id
+      WHERE v.repartidor_id = ? AND v.tipo_entrega = 'Delivery' AND v.entrega IN ('Por enviar', 'En camino') AND p.estado <> 'Cancelado'`, [r.id]);
+  // Lista de pedidos del período
+  const t = String(buscar || '').trim().slice(0, 60);
+  let filtro = '';
+  const paramsLista = [...params];
+  if (t) {
+    filtro = ' AND (CAST(v.id AS CHAR) = ? OR c.nombre LIKE ? OR v.distrito_envio LIKE ? OR v.direccion_envio LIKE ?)';
+    paramsLista.push(t.replace(/^#/, ''), `%${t}%`, `%${t}%`, `%${t}%`);
+  }
+  const lista = `FROM ventas v JOIN pagos p ON p.id = v.pago_id JOIN clientes c ON c.id = v.cliente_id
+      WHERE v.repartidor_id = ? AND v.tipo_entrega = 'Delivery' AND v.entrega = 'Entregado' AND p.estado <> 'Cancelado'
+        AND v.entregado_en >= ? AND v.entregado_en < (? + INTERVAL 1 DAY)${filtro}`;
+  const [[{ cantidad }]] = await pool.query(`SELECT COUNT(*) cantidad ${lista}`, paramsLista);
+  const [pedidosPag] = await pool.query(
+    `SELECT v.id, c.nombre AS cliente, v.distrito_envio AS distrito, v.direccion_envio AS direccion, v.total, v.costo_envio, v.contraentrega,
+            IF(p.repartidor_id IS NULL, NULL, p.metodo_pago) AS metodo_pago, p.rendicion_id IS NOT NULL AS rendido,
+            DATE_FORMAT(v.enviado_en, '%Y-%m-%d %H:%i') AS salio, DATE_FORMAT(v.entregado_en, '%Y-%m-%d %H:%i') AS entregado_en,
+            TIMESTAMPDIFF(MINUTE, v.enviado_en, v.entregado_en) AS minutos,
+            EXISTS (SELECT 1 FROM fotos_entrega f WHERE f.venta_id = v.id) AS tiene_foto,
+            (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' × ', pr.nombre) ORDER BY d.id SEPARATOR ', ') FROM ventas_detalle d JOIN productos pr ON pr.id = d.producto_id WHERE d.venta_id = v.id) AS productos
+       ${lista} ORDER BY v.entregado_en DESC, v.id DESC LIMIT ? OFFSET ?`, [...paramsLista, POR_PAGINA, (pag - 1) * POR_PAGINA]);
+  const [[tiempo]] = await pool.query(
+    `SELECT AVG(TIMESTAMPDIFF(MINUTE, v.enviado_en, v.entregado_en)) minutos FROM ventas v JOIN pagos p ON p.id = v.pago_id
+      WHERE v.repartidor_id = ? AND v.tipo_entrega = 'Delivery' AND v.entrega = 'Entregado' AND p.estado <> 'Cancelado' AND v.enviado_en IS NOT NULL
+        AND v.entregado_en >= ? AND v.entregado_en < (? + INTERVAL 1 DAY)`, params);
+
+  const n = (x) => Number(x) || 0;
+  const diasLimpios = dias.map(d => ({ dia: d.dia, entregas: n(d.entregas), valor: redondear(d.valor), ...numeros(d), primera: d.primera, ultima: d.ultima }));
+  const entregas = diasLimpios.reduce((s, d) => s + d.entregas, 0);
+  const valor = redondear(diasLimpios.reduce((s, d) => s + d.valor, 0));
+  const suma = (k) => redondear(diasLimpios.reduce((s, d) => s + d[k], 0));
+  return {
+    repartidor: r, desde, hasta,
+    resumen: {
+      entregas, valor, dias_trabajados: diasLimpios.length,
+      promedio_dia: diasLimpios.length ? Math.round(entregas * 10 / diasLimpios.length) / 10 : 0,
+      ticket_promedio: entregas ? redondear(valor / entregas) : 0,
+      minutos_promedio: tiempo.minutos === null ? null : Math.round(Number(tiempo.minutos)),
+      yape_plin: suma('yape_plin'), tarjeta: suma('tarjeta'), efectivo: suma('efectivo'),
+      debe: redondear(deuda.debe),
+      en_camino: n(ahora.en_camino), valor_en_camino: redondear(ahora.valor_en_camino), por_recoger: n(ahora.por_recoger)
+    },
+    dias: diasLimpios,
+    pedidos: pedidosPag.map(f => ({ ...f, total: Number(f.total), costo_envio: Number(f.costo_envio), contraentrega: !!f.contraentrega, rendido: !!f.rendido, tiene_foto: !!f.tiene_foto })),
+    pagina: pag, paginas: Math.max(1, Math.ceil(n(cantidad) / POR_PAGINA)), cantidad: n(cantidad)
+  };
+}
+
 const { conCandado } = require('../utils/candado');
 module.exports = {
-  pendientes, pendienteDe, historial, dia, detalle, resumenRepartidor,
+  pendientes, pendienteDe, historial, dia, detalle, resumenRepartidor, historialRepartidor,
   rendir: (...a) => conCandado('caja', () => rendir(...a))
 };

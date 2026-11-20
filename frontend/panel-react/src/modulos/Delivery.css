@@ -42,3 +42,11 @@
 .dl-buscar { flex: 1 1 260px; max-width: 420px; }
 .dl-buscar > * { margin-bottom: 0 !important; }
 .dl-tab-n { font-size: 11.5px; font-weight: 900; padding: 1px 8px; border-radius: 10px; background: #E3F4EC; color: #1E7A46; }
+
+/* Historial del repartidor: resumen en tarjetas */
+.dl-hist-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.dl-hist-cifra { display: flex; flex-direction: column; gap: 2px; background: #fff; border: 1px solid #EEE7DF; border-radius: 14px; padding: 12px 14px; }
+.dl-hist-cifra > span { font-size: .8rem; color: #6c757d; font-weight: 600; }
+.dl-hist-cifra > b { font-size: 1.35rem; color: #2E2E2E; }
+.dl-hist-cifra > small { font-size: .78rem; color: #6c757d; }
+.dark-theme .dl-hist-cifra { background: #1e1e1e; border-color: #2c2c2c; } .dark-theme .dl-hist-cifra > b { color: #f1f1f1; }

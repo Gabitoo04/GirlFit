@@ -461,4 +461,30 @@ describe('Foto de la entrega y rendición del repartidor', () => {
     const dia = (await admin.get(`/api/delivery/rendiciones/dia?repartidor_id=${yo.id}&fecha=${h.dias[0].dia}`)).datos;
     assert.equal(dia.pedidos.every(p => p.rendido && p.tiene_foto), true);
   });
+
+  it('historial del repartidor en el panel: resumen, por día, lo que lleva ahora y pedidos paginados con búsqueda', async () => {
+    const yo = await nuevoRepartidor();
+    const a = await enCamino(yo);
+    const b = await enCamino(yo);
+    await yo.portal.post(`/api/repartidor/pedidos/${a.ventaId}/entregar`, { metodo_pago: 'Efectivo' });
+    await yo.portal.post(`/api/repartidor/pedidos/${b.ventaId}/entregar`, { metodo_pago: 'Tarjeta' });
+    const c = await enCamino(yo); // sigue en camino
+    const total = async (id) => Number((await ctx.pool.query('SELECT total FROM ventas WHERE id = ?', [id]))[0][0].total);
+    const [ta, tb, tc] = [await total(a.ventaId), await total(b.ventaId), await total(c.ventaId)];
+
+    const h = (await admin.get(`/api/delivery/repartidores/${yo.id}/historial`)).datos;
+    assert.equal(h.repartidor.id, yo.id);
+    assert.deepEqual([h.resumen.entregas, h.resumen.valor, h.resumen.dias_trabajados, h.resumen.promedio_dia], [2, Math.round((ta + tb) * 100) / 100, 1, 2]);
+    assert.deepEqual([h.resumen.efectivo, h.resumen.tarjeta, h.resumen.debe], [ta, tb, ta]);
+    assert.deepEqual([h.resumen.en_camino, h.resumen.valor_en_camino], [1, tc]);
+    assert.equal(h.dias.length, 1);
+    assert.deepEqual(h.pedidos.map(p => p.id).sort(), [a.ventaId, b.ventaId].sort());
+    assert.equal(h.pedidos.find(p => p.id === a.ventaId).rendido, false);
+    const busca = (await admin.get(`/api/delivery/repartidores/${yo.id}/historial?buscar=%23${b.ventaId}`)).datos;
+    assert.deepEqual([busca.cantidad, busca.pedidos[0].id], [1, b.ventaId]);
+    const viejo = (await admin.get(`/api/delivery/repartidores/${yo.id}/historial?desde=2026-01-01&hasta=2026-01-31`)).datos;
+    assert.equal(viejo.resumen.entregas, 0);
+    assert.equal((await admin.get(`/api/delivery/repartidores/${yo.id}/historial?desde=2099-01-01`)).status, 400);
+    assert.equal((await admin.get('/api/delivery/repartidores/999999/historial')).status, 404);
+  });
 });

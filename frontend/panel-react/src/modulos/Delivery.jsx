@@ -4,6 +4,7 @@
 //   - Pedidos: los de delivery de la tienda web, en tablero (una columna por etapa) o en lista. Se asigna un repartidor (queda "En espera") y, cuando el pedido
 //     está preparado y el pago aprobado (o es contraentrega), se marca "Listo": el repartidor lo ve en su portal y
 //     lo recoge. Mapa con dónde va cada repartidor en vivo (WebSocket "/delivery").
+//   - Historial: resumen, entregas por día y pedidos de un repartidor, con filtros de fecha (DeliveryHistorial.jsx).
 //   - Rendiciones: lo que cobró cada repartidor (Yape/Plin, tarjeta, efectivo) y el efectivo que debe entregar en recepción.
 //   - Repartidores: los que entran a su portal con su celular y PIN (QR del portal para que lo escaneen).
 //   - Postulaciones: el formulario "Trabaja con nosotros" de la web. Aceptar crea el repartidor con un PIN temporal al azar (se le entrega en persona).
@@ -22,9 +23,10 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 import { reducirFoto } from '../nucleo/util';
 import { pedirCobroAlRecibir } from '../componentes/PagoEnPartes.jsx';
 import DeliveryRendiciones, { FotoEntrega } from './DeliveryRendiciones.jsx';
+import DeliveryHistorial from './DeliveryHistorial.jsx';
 import './Delivery.css';
 
-const PESTANAS = [['pedidos', 'fa-box', 'Pedidos'], ['entregados', 'fa-check-circle', 'Entregados'], ['rendiciones', 'fa-hand-holding-usd', 'Rendiciones'], ['repartidores', 'fa-motorcycle', 'Repartidores'], ['postulaciones', 'fa-user-plus', 'Postulaciones'], ['config', 'fa-sliders-h', 'Configuración']];
+const PESTANAS = [['pedidos', 'fa-box', 'Pedidos'], ['entregados', 'fa-check-circle', 'Entregados'], ['historial', 'fa-chart-line', 'Historial'], ['rendiciones', 'fa-hand-holding-usd', 'Rendiciones'], ['repartidores', 'fa-motorcycle', 'Repartidores'], ['postulaciones', 'fa-user-plus', 'Postulaciones'], ['config', 'fa-sliders-h', 'Configuración']];
 const ETAPAS = {
   'Sin repartidor': { tipo: 'error', icono: 'fa-user-slash' },
   'En espera': { tipo: 'aviso', icono: 'fa-hourglass-half' },
@@ -57,6 +59,8 @@ function Etapa({ etapa }) {
 export default function Delivery({ sesion, ir }) {
   const [pestana, setPestana] = useState('pedidos');
   const [buscarEntregado, setBuscarEntregado] = useState('');
+  const [repEntregado, setRepEntregado] = useState(''); // filtro de Entregados por repartidor
+  const [repHistorial, setRepHistorial] = useState(null); // repartidor elegido en Historial
 
   // ---------- Pedidos ----------
   const [pedidos, setPedidos] = useState(null);
@@ -372,6 +376,7 @@ export default function Delivery({ sesion, ir }) {
         {(() => {
           const t = buscarEntregado.trim().toLowerCase();
           const entregados = lista.filter(p => p.etapa === 'Entregado')
+            .filter(p => !repEntregado || (repEntregado === 'otros' ? !p.repartidor_id : String(p.repartidor_id) === repEntregado))
             .filter(p => !t || [p.id, p.cliente, p.distrito_envio, p.repartidor, p.productos].join(' ').toLowerCase().includes(t));
           const total = entregados.reduce((s2, p) => s2 + Number(p.total || 0), 0);
           return (
@@ -381,7 +386,12 @@ export default function Delivery({ sesion, ir }) {
                   <div><i className="fas fa-check-circle"></i><span>Entregados en 7 días</span><b>{entregados.length}</b></div>
                   <div><i className="fas fa-coins"></i><span>Vendido</span><b>{soles(total)}</b></div>
                 </div>
-                <div className="dl-buscar ms-auto"><Buscador id="buscador-entregados" placeholder="Buscar por clienta, N.º, distrito o repartidor" valor={buscarEntregado} alCambiar={setBuscarEntregado} /></div>
+                <select className="form-select ms-auto" id="dl-entregados-repartidor" aria-label="Repartidor" style={{ width: 'auto' }} value={repEntregado} onChange={e => setRepEntregado(e.target.value)}>
+                  <option value="">Todos los repartidores</option>
+                  {(repartidores || []).filter(r => r.estado !== 'Eliminado').map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}
+                  <option value="otros">Otra persona (mototaxi, aplicativo…)</option>
+                </select>
+                <div className="dl-buscar"><Buscador id="buscador-entregados" placeholder="Buscar por clienta, N.º, distrito o repartidor" valor={buscarEntregado} alCambiar={setBuscarEntregado} /></div>
               </div>
               <div className="dl-entregados" id="dl-entregados">
                 {pedidos === null ? <div className="gf-hueso" style={{ height: 160, borderRadius: 16 }}></div>
@@ -391,6 +401,11 @@ export default function Delivery({ sesion, ir }) {
             </>
           );
         })()}
+      </div>
+
+      {/* ---------- Historial del repartidor ---------- */}
+      <div hidden={pestana !== 'historial'}>
+        {pestana === 'historial' ? <DeliveryHistorial repartidores={repartidores} elegido={repHistorial} alElegir={setRepHistorial} verFoto={setFotoPedido} /> : null}
       </div>
 
       {/* ---------- Rendiciones ---------- */}
@@ -427,7 +442,7 @@ export default function Delivery({ sesion, ir }) {
                           {r.bloqueado ? <div><Estado tipo="error" icono="fa-lock">Bloqueado</Estado></div> : !r.pin_cambiado ? <div className="small text-muted">Aún no crea su PIN de 6 números</div> : null}
                         </td>
                         <td className="text-end">
-                          <AccionesFila acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrirEditar(r) }]}
+                          <AccionesFila acciones={[{ texto: 'Historial', icono: 'fa-chart-line', onClick: () => { setRepHistorial(r.id); setPestana('historial'); } }, { texto: 'Editar', icono: 'fa-edit', onClick: () => abrirEditar(r) }]}
                             menu={[{ texto: 'Reiniciar PIN', icono: 'fa-key', onClick: () => reiniciarPin(r) }, { texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminar(r) }]} />
                         </td>
                       </tr>
