@@ -189,33 +189,36 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     } finally { await page.cerrar(); }
   });
 
-  it('menú lateral: fijo, solo íconos y oculto', async () => {
+  it('menú lateral: un solo botón alterna entre completo y solo íconos (el modo oculto ya no existe)', async () => {
     const page = await nav.pagina(e);
     try {
       await entrar(page);
       await ir(page, 'sedes', '#tabla-sedes');
-      const caja = () => page.$eval('nav.sidebar', s => { const r = s.getBoundingClientRect(); return { izq: Math.round(r.left), der: Math.round(r.right), ancho: Math.round(r.width) }; });
-      assert.equal((await caja()).ancho, 260, 'fijo por defecto');
-      await page.click('.menu-modos [data-modo="iconos"]'); await nav.esperar(400);
+      const caja = () => page.$eval('nav.sidebar', s => { const r = s.getBoundingClientRect(); return { izq: Math.round(r.left), ancho: Math.round(r.width) }; });
+      const texto = () => page.$eval('.menu-alternar', b => b.innerText.trim());
+      assert.equal((await caja()).ancho, 260, 'completo por defecto');
+      assert.equal(await texto(), 'Contraer menú');
+      assert.equal(await page.$$eval('.menu-modos button', b => b.length), 1, 'un solo botón');
+      await page.click('.menu-alternar'); await nav.esperar(400);
       assert.equal((await caja()).ancho, 80, 'solo íconos');
-      await page.click('.menu-modos [data-modo="oculto"]'); await nav.esperar(400);
-      assert.ok((await caja()).der <= 0, 'oculto');
-      await page.mouse.move(600, 400); await page.mouse.move(4, 400, { steps: 8 }); await nav.esperar(500);
-      assert.equal((await caja()).izq, 0, 'aparece al acercar el mouse al borde');
-      await page.mouse.move(900, 400, { steps: 8 }); await nav.esperar(800);
-      assert.ok((await caja()).der <= 0, 'se esconde al alejarse');
       // El modo se recuerda al cambiar de módulo y al recargar
       await ir(page, 'caja', '#caja_kpis');
-      assert.ok((await caja()).der <= 0, 'sigue oculto en otro módulo');
+      assert.equal((await caja()).ancho, 80, 'sigue en íconos en otro módulo');
       await page.reload({ waitUntil: 'networkidle2' });
       await page.waitForSelector('nav.sidebar');
-      assert.ok((await caja()).der <= 0, 'el modo se recuerda al recargar');
-      // Oculto no se puede pulsar con el mouse (está fuera de la pantalla): se asoma y se pulsa "fijo"
-      await page.mouse.move(600, 400); await page.mouse.move(4, 400, { steps: 8 }); await nav.esperar(500);
-      await page.click('.menu-modos [data-modo="fijo"]'); await nav.esperar(400);
-      assert.equal((await caja()).ancho, 260, 'vuelve a fijo');
+      assert.equal((await caja()).ancho, 80, 'el modo se recuerda al recargar');
+      await page.click('.menu-alternar'); await nav.esperar(400);
+      assert.equal((await caja()).ancho, 260, 'vuelve a completo');
+      // Quien tenía guardado el antiguo modo "oculto" entra con el menú completo (no desaparece)
+      await page.evaluate(() => localStorage.setItem('girlfit_menu_modo', 'oculto'));
+      await page.reload({ waitUntil: 'networkidle2' });
+      await page.waitForSelector('nav.sidebar');
+      assert.deepEqual(await caja(), { izq: 0, ancho: 260 }, 'el oculto guardado pasa a completo');
       assert.deepEqual(page.erroresJS, []);
-    } finally { await page.cerrar(); }
+    } finally {
+      await page.evaluate(() => localStorage.removeItem('girlfit_menu_modo')).catch(() => {});
+      await page.cerrar();
+    }
   });
 
   it('Ctrl+K abre el buscador: "yape" encuentra los comprobantes y Enter abre Pagos; la recepcionista no ve lo que no puede abrir', async () => {
@@ -302,14 +305,17 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
     } finally { await page.cerrar(); }
   });
 
-  it('con el menú oculto, el ☰ lo muestra', async () => {
+  it('el ☰ de cada módulo también alterna entre completo y solo íconos', async () => {
     const page = await nav.pagina(e);
     try {
       await entrar(page);
       await ir(page, 'sedes', '#tabla-sedes');
-      await page.click('.menu-modos [data-modo="oculto"]'); await nav.esperar(400);
+      const ancho = () => page.$eval('nav.sidebar', s => Math.round(s.getBoundingClientRect().width));
       await page.click('.panel-modulo #btn-toggle-sidebar'); await nav.esperar(400);
-      assert.equal(await page.$eval('nav.sidebar', s => Math.round(s.getBoundingClientRect().left)), 0, '☰ lo muestra en modo oculto');
+      assert.equal(await ancho(), 80);
+      assert.deepEqual(await page.evaluate(() => ['.menu-contraer', '.menu-expandir'].map(c => getComputedStyle(document.querySelector(c)).display)), ['none', 'inline'], 'con solo íconos el botón muestra solo la flecha');
+      await page.click('.panel-modulo #btn-toggle-sidebar'); await nav.esperar(400);
+      assert.equal(await ancho(), 260);
     } finally {
       await page.evaluate(() => localStorage.removeItem('girlfit_menu_modo')).catch(() => {});
       await page.cerrar();

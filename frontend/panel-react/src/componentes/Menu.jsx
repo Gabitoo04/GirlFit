@@ -4,7 +4,7 @@
 import { useEffect, useRef } from 'react';
 import { GRUPOS, MODULOS, seccionDe } from '../nucleo/modulos';
 import { puede } from '../nucleo/sesion';
-import { cambiarModoMenu } from '../nucleo/menuLateral';
+import { cambiarModoMenu, modoMenu } from '../nucleo/menuLateral';
 
 // Enlace sin dirección visible (la barra de estado no muestra la ruta). Ctrl+clic o clic central: nueva pestaña.
 function Enlace({ ruta, activo, ir, className = '', children }) {
@@ -82,11 +82,13 @@ export default function Menu({ sesion, actual, ir, abrirBuscador }) {
         );
       })}
 
-      {/* Modo del menú (escritorio): fijo, solo íconos u oculto */}
-      <div className="menu-modos" role="group" aria-label="Modo del menú">
-        <button type="button" data-modo="fijo" onClick={() => cambiarModoMenu('fijo')} title="Menú fijo"><i className="fas fa-thumbtack"></i></button>
-        <button type="button" data-modo="iconos" onClick={() => cambiarModoMenu('iconos')} title="Solo íconos"><i className="fas fa-bars"></i></button>
-        <button type="button" data-modo="oculto" onClick={() => cambiarModoMenu('oculto')} title="Ocultar (aparece al acercar el mouse a la izquierda)"><i className="fas fa-eye-slash"></i></button>
+      {/* Modo del menú (escritorio): un solo botón que alterna entre completo y solo íconos. El texto lo elige el
+          CSS según la clase de <html> (el ☰ de cada módulo también cambia el modo) */}
+      <div className="menu-modos">
+        <button type="button" className="menu-alternar" onClick={() => cambiarModoMenu(modoMenu() === 'iconos' ? 'fijo' : 'iconos')}>
+          <span className="menu-contraer" title="Dejar solo los íconos para tener más espacio"><i className="fas fa-angles-left me-2"></i>Contraer menú</span>
+          <span className="menu-expandir" title="Expandir menú"><i className="fas fa-angles-right"></i><span className="visually-hidden">Expandir menú</span></span>
+        </button>
       </div>
     </nav>
   );

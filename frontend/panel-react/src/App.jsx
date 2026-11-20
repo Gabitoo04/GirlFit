@@ -69,7 +69,7 @@ function Panel({ sesion }) {
       if (e.key === 'girlfit_theme') clases.toggle('dark-theme', e.newValue === 'dark');
       if (e.key === 'girlfit_menu_modo') {
         clases.remove('menu-iconos', 'menu-oculto', 'menu-asomado');
-        if (e.newValue === 'iconos' || e.newValue === 'oculto') clases.add('menu-' + e.newValue);
+        if (e.newValue === 'iconos') clases.add('menu-iconos');
       }
     };
     window.addEventListener('storage', alCambiar);

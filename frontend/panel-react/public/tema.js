@@ -13,12 +13,12 @@ window.addEventListener('storage', function (e) {
 if (localStorage.getItem('girlfit_theme') === 'dark') {
   document.documentElement.classList.add('dark-theme');
 }
-// Modo del menú lateral: fijo | iconos | oculto (aparece al acercar el mouse al borde izquierdo).
-// Quien ya tenía el menú contraído con la versión anterior entra en "iconos".
+// Modo del menú lateral: fijo | iconos. Quien ya tenía el menú contraído con la versión anterior entra en "iconos";
+// el antiguo modo "oculto" pasa a fijo (menú completo).
 (function () {
   var modo = localStorage.getItem('girlfit_menu_modo') ||
     (localStorage.getItem('girlfit_sidebar_collapsed') === 'true' ? 'iconos' : 'fijo');
-  if (modo === 'iconos' || modo === 'oculto') document.documentElement.classList.add('menu-' + modo);
+  if (modo === 'iconos') document.documentElement.classList.add('menu-iconos');
 })();
 // Transición entre pantallas (CSS @view-transition): si se cambia de pantalla muy rápido, el navegador
 // cancela la animación y rechaza sus promesas ("Transition was aborted... Page already revealed").

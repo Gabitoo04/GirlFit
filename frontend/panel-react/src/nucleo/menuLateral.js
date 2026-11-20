@@ -1,6 +1,7 @@
-// Modo del menú lateral (los mismos estados y claves que el panel antiguo, frontend/panel/js/common.js):
-//   fijo   = abierto con textos | iconos = angosto, solo íconos
-//   oculto = no ocupa espacio; aparece al acercar el mouse al borde izquierdo ("menu-asomado")
+// Modo del menú lateral (las mismas claves que el panel antiguo, frontend/panel/js/common.js):
+//   fijo = abierto con textos | iconos = angosto, solo íconos
+// El modo "oculto" (aparecía al acercar el mouse al borde) se quitó el 19/11 por confuso: quien lo tenía guardado
+// vuelve al menú completo.
 // En celular el menú es un panel que se abre y se cierra (body.menu-movil-abierto).
 const html = () => document.documentElement.classList;
 export const esCelular = () => window.matchMedia('(max-width: 767.98px)').matches;
@@ -10,10 +11,10 @@ export function modoMenu() {
 }
 
 export function cambiarModoMenu(modo) {
+  const m = modo === 'iconos' ? 'iconos' : 'fijo';
   html().remove('menu-iconos', 'menu-oculto', 'menu-asomado');
-  if (modo === 'iconos' || modo === 'oculto') html().add('menu-' + modo);
-  if (modo === 'oculto' && document.activeElement) document.activeElement.blur();
-  try { localStorage.setItem('girlfit_menu_modo', modo); localStorage.removeItem('girlfit_sidebar_collapsed'); } catch (e) { /* sin almacenamiento */ }
+  if (m === 'iconos') html().add('menu-iconos');
+  try { localStorage.setItem('girlfit_menu_modo', m); localStorage.removeItem('girlfit_sidebar_collapsed'); } catch (e) { /* sin almacenamiento */ }
 }
 
 // Botón ☰ (el de cada módulo, también los antiguos dentro del marco)
