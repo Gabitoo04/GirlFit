@@ -58,6 +58,11 @@ router.get('/pedidos', conSesion(async (req, r) => repartidores.pedidosDe(r.id))
 router.get('/historial', conSesion(async (req, r) => repartidores.historialDe(r.id, { periodo: String(req.query.periodo || 'semana'), pagina: req.query.pagina })));
 // Lo que hace el repartidor queda en el pedido (enviado_en, entregado_en y repartidor_id)
 router.post('/pedidos/:id/recoger', conSesion(async (req, r) => repartidores.recoger(r, req.params.id)));
+// Foto de la entrega (obligatoria antes de "Entregado"): llega la imagen tal cual del celular
+router.post('/pedidos/:id/foto', express.raw({ type: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/octet-stream'], limit: '12mb' }),
+  conSesion(async (req, r) => repartidores.fotoEntrega(r, req.params.id, req.body)));
+// Lo que cobró hoy y lo que aún debe rendir en recepción
+router.get('/rendicion', conSesion(async (req, r) => require('../../services/rendicionService').resumenRepartidor(r.id)));
 router.post('/pedidos/:id/entregar', conSesion(async (req, r, body) => {
   if (body.metodo_pago !== undefined && typeof body.metodo_pago !== 'string') throw new AppError('Método de pago inválido.');
   return repartidores.entregar(r, req.params.id, { metodo_pago: body.metodo_pago, operacion: typeof body.operacion === 'string' ? body.operacion : undefined, partes: Array.isArray(body.partes) ? body.partes : undefined });

@@ -62,7 +62,7 @@ async function guardarPartes(ejecutar, pagoId, partes) {
 // SQL: los pagos "por método", una fila por parte (un pago mixto aparece una vez por cada método con su monto).
 // Para la caja, los reportes y Auditoría: FROM ${PAGOS_POR_METODO} p (mismas columnas que pagos, p.id se repite).
 const PAGOS_POR_METODO = `(SELECT p.id, p.cliente_id, p.membresia_id, p.concepto, p.canal, p.estado, p.comprobante, p.fecha_pago,
-    p.registrado_por, p.anulado_motivo, p.anulado_por, p.anulado_en,
+    p.registrado_por, p.repartidor_id, p.rendicion_id, p.anulado_motivo, p.anulado_por, p.anulado_en,
     COALESCE(pp.metodo_pago, p.metodo_pago) AS metodo_pago, COALESCE(pp.monto, p.monto) AS monto
   FROM pagos p LEFT JOIN pagos_partes pp ON pp.pago_id = p.id)`;
 

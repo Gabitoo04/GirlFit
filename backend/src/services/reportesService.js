@@ -38,7 +38,10 @@ async function ingresos(q) {
   const [porMetodo] = await pool.query(`SELECT p.metodo_pago AS metodo, COUNT(*) cantidad, SUM(p.monto) total ${base.replace('FROM pagos p', `FROM ${PAGOS_POR_METODO} p`)} GROUP BY p.metodo_pago ORDER BY total DESC`, params);
   const [porTipo] = await pool.query(`SELECT ${TIPO_PAGO} AS tipo, COUNT(*) cantidad, SUM(p.monto) total ${base} GROUP BY tipo ORDER BY total DESC`, params);
   const [[resumen]] = await pool.query(`SELECT COUNT(*) cantidad, COALESCE(SUM(p.monto), 0) total ${base}`, params);
-  return { desde, hasta, agrupar, porPeriodo, porMetodo, porTipo, resumen };
+  // Gastos del local del mismo período (Caja -> Gastos; los anulados no cuentan)
+  const [[gastos]] = await pool.query(
+    "SELECT COUNT(*) cantidad, COALESCE(SUM(monto), 0) total FROM egresos_caja WHERE estado = 'Activo' AND fecha >= ? AND fecha <= ?", params);
+  return { desde, hasta, agrupar, porPeriodo, porMetodo, porTipo, resumen, gastos: { cantidad: Number(gastos.cantidad), total: Number(gastos.total) } };
 }
 
 async function asistencias(q) {

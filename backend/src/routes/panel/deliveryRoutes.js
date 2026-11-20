@@ -41,6 +41,22 @@ router.post('/pedidos/:id/entregar', json(async (req, body) => {
   return r;
 }));
 
+router.get('/pedidos/:id/foto-entrega', enviarFoto((id) => delivery.fotoEntrega(id)));
+
+// ---------- Rendiciones: el efectivo que cobró cada repartidor y entrega en recepción ----------
+const rendiciones = require('../../services/rendicionService');
+router.get('/rendiciones/pendientes', json(() => rendiciones.pendientes()));
+router.get('/rendiciones/pendientes/:id', json((req) => rendiciones.pendienteDe(req.params.id)));
+router.get('/rendiciones/historial', json((req) => rendiciones.historial({ desde: req.query.desde, hasta: req.query.hasta, repartidor_id: req.query.repartidor_id })));
+router.get('/rendiciones/dia', json((req) => rendiciones.dia(req.query.repartidor_id, req.query.fecha)));
+router.get('/rendiciones/:id', json((req) => rendiciones.detalle(req.params.id)));
+router.post('/rendiciones/:id/recibir', json(async (req, body) => {
+  const r = await rendiciones.rendir(req.params.id, body, req.session.userId);
+  const dif = r.diferencia ? ` (${r.diferencia < 0 ? 'faltaron' : 'sobraron'} S/ ${Math.abs(r.diferencia).toFixed(2)})` : '';
+  await anotar(req, 'RENDICION', `Recibió la rendición de ${r.repartidor}: ${r.pedidos} pedido(s), efectivo S/ ${r.recibido.toFixed(2)} de S/ ${r.efectivo.toFixed(2)}${dif}; Yape/Plin S/ ${r.yape_plin.toFixed(2)}, tarjeta S/ ${r.tarjeta.toFixed(2)}`, 'rendiciones_repartidor', r.id);
+  return r;
+}));
+
 // ---------- Repartidores ----------
 router.get('/repartidores', json(() => repartidores.listar()));
 // Agregar un repartidor desde el panel (sin postulación): queda con un PIN temporal que se le entrega en persona

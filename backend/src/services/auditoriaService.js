@@ -161,7 +161,7 @@ async function listarTransacciones(f = {}) {
 }
 
 // ---------- Monitor de caja ----------
-// Ingresos (cobros por medio: Efectivo, POS, Yape/Plin, Online), egresos (salidas de efectivo), anulados y cierres
+// Ingresos (cobros por medio: Efectivo, POS, Yape/Plin, Online), egresos (salidas de efectivo y gastos del local), anulados y cierres
 // de un período, más la lista de movimientos en orden, cada uno con su tipo y su medio.
 async function monitorCaja(f = {}) {
   const { MEDIOS, MEDIO_SQL } = require('./cajaService');
@@ -194,8 +194,9 @@ async function monitorCaja(f = {}) {
        LEFT JOIN usuarios ur ON ur.id = p.registrado_por LEFT JOIN usuarios ua ON ua.id = p.anulado_por
       ${where(condP, ["p.estado IN ('Pagado', 'Cancelado')"])} ORDER BY p.fecha_pago DESC LIMIT 500`, parP);
   const [egresos] = await pool.query(
-    `SELECT e.id, e.creado_en AS fecha, IF(e.estado = 'Anulado', 'Egreso anulado', 'Egreso') AS tipo, 'Efectivo' AS medio,
-            'Efectivo' AS metodo_pago, e.monto, CONCAT(e.categoria, ': ', e.motivo) AS detalle, NULL AS comprobante, NULL AS persona,
+    `SELECT e.id, e.creado_en AS fecha, IF(e.estado = 'Anulado', 'Egreso anulado', 'Egreso') AS tipo,
+            CASE e.medio WHEN 'Efectivo de caja' THEN 'Efectivo' WHEN 'Tarjeta' THEN 'POS' ELSE 'Yape/Plin' END AS medio,
+            e.medio AS metodo_pago, e.monto, CONCAT(e.categoria, ': ', e.motivo) AS detalle, NULL AS comprobante, NULL AS persona,
             u.nombre AS usuario, ua.nombre AS anulado_por, e.anulado_motivo
        FROM egresos_caja e LEFT JOIN usuarios u ON u.id = e.registrado_por LEFT JOIN usuarios ua ON ua.id = e.anulado_por
       ${where(condE, [])} ORDER BY e.creado_en DESC LIMIT 500`, parE);

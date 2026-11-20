@@ -89,3 +89,47 @@ describe('Auditoría: monitor de caja', () => {
     assert.equal((await recepcion.get('/api/auditoria/caja')).status, 403);
   });
 });
+
+// Pedido del 20/11/2026: gastos del local (luz, agua, alquiler...) de cualquier fecha y con cualquier medio
+describe('Caja: gastos del local', () => {
+  it('con Yape/transferencia/tarjeta se anotan en cualquier fecha y no tocan el cierre; con efectivo de la caja solo hoy', async () => {
+    await pago('Efectivo', 300);
+    const antes = await caja();
+    const mesPasado = (() => { const d = new Date(`${hoy}T12:00:00`); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 10); })();
+    const luz = await admin.post('/api/caja/egresos', { monto: 180, categoria: 'Luz', medio: 'Transferencia', fecha: mesPasado, motivo: 'Recibo de luz (Ensa)' });
+    assert.equal(luz.status, 201, JSON.stringify(luz.datos));
+    assert.deepEqual([luz.datos.fecha, luz.datos.medio], [mesPasado, 'Transferencia']);
+    assert.equal((await caja()).esperadoEfectivo, antes.esperadoEfectivo, 'no toca el efectivo de la caja');
+    const agua = await admin.post('/api/caja/egresos', { monto: 45.5, categoria: 'Agua', medio: 'Yape/Plin', motivo: 'Recibo de agua (Epsel)' });
+    assert.equal(agua.status, 201);
+    assert.equal((await admin.post('/api/caja/egresos', { monto: 10, categoria: 'Luz', medio: 'Efectivo de caja', fecha: mesPasado, motivo: 'Recibo atrasado' })).status, 400, 'efectivo de caja: solo hoy');
+    assert.equal((await admin.post('/api/caja/egresos', { monto: 10, categoria: 'Luz', medio: 'Cheque', motivo: 'Recibo de luz' })).status, 400, 'medio inválido');
+    assert.equal((await admin.post('/api/caja/egresos', { monto: 10, categoria: 'Luz', medio: 'Transferencia', fecha: '2099-01-01', motivo: 'Recibo de luz' })).status, 400, 'fecha futura');
+    const sueldo = await admin.post('/api/caja/egresos', { monto: 50, categoria: 'Pago a repartidor', medio: 'Efectivo de caja', motivo: 'Envíos de la semana' });
+    assert.equal(sueldo.status, 201);
+    assert.equal((await caja()).esperadoEfectivo, Math.round((antes.esperadoEfectivo - 50) * 100) / 100, 'el de efectivo sí se resta');
+
+    // Foto del recibo
+    const jpg = await require('sharp')({ create: { width: 900, height: 1400, channels: 3, background: '#ffffff' } }).jpeg().toBuffer();
+    assert.equal((await admin.binario(`/api/caja/egresos/${agua.datos.id}/foto`, jpg, 'image/jpeg')).status, 200);
+    assert.equal((await admin.crudo(`/api/caja/egresos/${agua.datos.id}/foto`)).headers.get('content-type'), 'image/jpeg');
+
+    // Lista del mes con totales por tipo
+    const g = (await admin.get(`/api/caja/gastos?mes=${hoy.slice(0, 7)}`)).datos;
+    const deAgua = g.gastos.find(x => x.id === agua.datos.id);
+    assert.deepEqual([deAgua.tiene_foto, deAgua.anulable, deAgua.medio], [true, true, 'Yape/Plin']);
+    assert.ok(g.porCategoria.find(c => c.nombre === 'Agua').total >= 45.5);
+    const pasado = (await admin.get(`/api/caja/gastos?mes=${mesPasado.slice(0, 7)}&categoria=Luz`)).datos;
+    assert.ok(pasado.gastos.some(x => x.id === luz.datos.id));
+    assert.equal((await admin.get('/api/caja/gastos?mes=2099-01')).status, 400);
+
+    // Uno de otra fecha pagado por transferencia se puede anular; ya no suma
+    assert.equal((await admin.post(`/api/caja/egresos/${luz.datos.id}/anular`, { motivo: 'Se anotó dos veces' })).status, 200);
+    const despues = (await admin.get(`/api/caja/gastos?mes=${mesPasado.slice(0, 7)}&categoria=Luz`)).datos;
+    assert.equal(despues.gastos.find(x => x.id === luz.datos.id).estado, 'Anulado');
+
+    // Reportes: el total de gastos del período
+    const rep = (await admin.get(`/api/reportes/ingresos?desde=${hoy}&hasta=${hoy}`)).datos;
+    assert.ok(rep.gastos.total >= 95.5);
+  });
+});

@@ -9,7 +9,7 @@
 //    5 PIN errados seguidos lo bloquean 15 minutos. Recepción puede reiniciarlo (otro PIN temporal al azar).
 // 3) Pedidos: recepción asigna el repartidor y marca "listo" (pago aprobado o contraentrega). En su portal el
 //    repartidor ve "En espera" (asignado, aún no listo) y "Listo"; marca "Lo recogí" (En camino) y "Entregado"
-//    (si es contraentrega, anota cómo le pagaron: entra a la caja del día).
+//    (con una foto de la entrega; si es contraentrega, anota cómo le pagaron: el efectivo lo rinde en recepción).
 // Eliminar = borrado lógico. La foto y la ubicación se borran con el repartidor (datos personales).
 const bcrypt = require('bcryptjs');
 const { pool } = require('../config/db');
@@ -324,10 +324,10 @@ const SELECT_PEDIDO = `
          v.direccion_envio, v.distrito_envio, v.referencia_envio, v.celular_envio, v.destino_lat, v.destino_lng,
          DATE_FORMAT(v.fecha_venta, '%Y-%m-%d %H:%i') AS fecha, DATE_FORMAT(v.listo_en, '%H:%i') AS listo_en,
          DATE_FORMAT(v.enviado_en, '%H:%i') AS enviado_en, DATE_FORMAT(v.entregado_en, '%Y-%m-%d %H:%i') AS entregado_en,
-         p.estado AS estado_pago, p.metodo_pago, p.comprobante,
+         p.estado AS estado_pago, p.metodo_pago, p.comprobante, EXISTS (SELECT 1 FROM fotos_entrega fe WHERE fe.venta_id = v.id) AS tiene_foto,
          (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' × ', pr.nombre) ORDER BY d.id SEPARATOR ', ') FROM ventas_detalle d JOIN productos pr ON pr.id = d.producto_id WHERE d.venta_id = v.id) AS productos
     FROM ventas v JOIN pagos p ON p.id = v.pago_id JOIN clientes c ON c.id = v.cliente_id`;
-const armar = (f) => ({ ...f, total: Number(f.total), costo_envio: Number(f.costo_envio), contraentrega: !!f.contraentrega,
+const armar = (f) => ({ ...f, total: Number(f.total), costo_envio: Number(f.costo_envio), contraentrega: !!f.contraentrega, tiene_foto: !!f.tiene_foto,
   destino_lat: f.destino_lat === null ? null : Number(f.destino_lat), destino_lng: f.destino_lng === null ? null : Number(f.destino_lng),
   // Lo que cobra al llegar (contraentrega sin pagar)
   por_cobrar: f.contraentrega && f.estado_pago === 'Pendiente' ? Number(f.total) : 0, etapa: etapa(f) });
@@ -430,10 +430,20 @@ async function recoger(r, ventaId) {
   return { id: v.id, entrega: 'En camino' };
 }
 
+// Al entregar: primero sube la foto de la entrega (obligatoria) y luego marca "Entregado"
+async function fotoEntrega(r, ventaId, buffer) {
+  const v = await pedido(ventaId);
+  if (v.repartidor_id !== r.id) throw new AppError('Ese pedido no está asignado a ti.', 403);
+  if (v.entrega !== 'En camino') throw new AppError(v.entrega === 'Entregado' ? 'Ese pedido ya se entregó.' : 'Primero marca "Lo recogí".', 409);
+  return require('./deliveryService').guardarFotoEntrega(v.id, buffer);
+}
+
 async function entregar(r, ventaId, { metodo_pago, operacion, partes } = {}) {
   const v = await pedido(ventaId);
   if (v.repartidor_id !== r.id) throw new AppError('Ese pedido no está asignado a ti.', 403);
-  return require('./deliveryService').entregar(v.id, null, { metodo_pago, operacion, partes });
+  const delivery = require('./deliveryService');
+  if (v.entrega === 'En camino' && !(await delivery.tieneFotoEntrega(v.id))) throw new AppError('Toma la foto de la entrega antes de marcarlo como entregado.');
+  return delivery.entregar(v.id, null, { metodo_pago, operacion, partes });
 }
 
 // ---------- Ubicación en vivo ----------
@@ -477,5 +487,5 @@ async function fotoParaClienta(repartidorId, clienteIds) {
 module.exports = {
   PIN_INICIAL, LARGO_PIN, VEHICULOS, postular, postulaciones, aceptar, rechazar, fotoPostulacion, crear,
   listar, actualizar, reiniciarPin, eliminar, foto, ingresar, deSesion, cambiarPin, perfil,
-  pedidosPanel, pedidosDe, historialDe, asignar, marcarListo, recoger, entregar, guardarUbicacion, seguimiento, fotoParaClienta
+  pedidosPanel, pedidosDe, historialDe, asignar, marcarListo, recoger, fotoEntrega, entregar, guardarUbicacion, seguimiento, fotoParaClienta
 };

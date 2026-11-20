@@ -14,4 +14,20 @@ function esImagenReal(dataUrl) {
   const gif = b.toString('ascii', 0, 4) === 'GIF8';
   return png || jpg || webp || gif;
 }
-module.exports = { esImagenReal };
+
+// Foto tomada con el celular (entrega de un pedido, recibo de un gasto): se gira según cómo se tomó, se achica a
+// máximo 1280 px y se guarda como JPG sin metadatos (sin GPS ni datos del celular)
+const { AppError } = require('./errores');
+async function fotoJpeg(buffer, { lado = 1280 } = {}) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 100) throw new AppError('No llegó ninguna foto.');
+  try {
+    return await require('sharp')(buffer, { failOn: 'error' })
+      .rotate()
+      .resize(lado, lado, { fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 78, mozjpeg: true })
+      .toBuffer();
+  } catch (e) {
+    throw new AppError('Esa imagen no se pudo leer. Toma otra foto o elige una JPG o PNG.');
+  }
+}
+module.exports = { esImagenReal, fotoJpeg };

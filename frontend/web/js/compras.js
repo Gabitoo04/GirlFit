@@ -406,7 +406,7 @@
   }
 
   // Delivery (pedido del docente): recoger en el gimnasio (gratis) o a domicilio con costo fijo, gratis desde un
-  // monto; pago en línea o al recibir (efectivo, Yape o Plin). La clienta sigue su pedido en Mi cuenta.
+  // monto; pago en línea o al recibir (efectivo, Yape, Plin o tarjeta). La clienta sigue su pedido en Mi cuenta.
   let _delivery = null;
   async function configDelivery() {
     if (!_delivery) { try { _delivery = await api('/api/publico/delivery'); } catch (e) { _delivery = { activo: false }; } }
@@ -595,7 +595,7 @@
     ].filter(Boolean).join('<br>');
     clavePedido = clavePedido || nuevaClave();
     if (datos.contraentrega) {
-      const ok = await Swal.fire({ icon: 'question', title: 'Confirmar pedido', html: `${detalle}<br>Total a pagar al recibir: <b>${soles(q.total)}</b><br><small class="text-muted">Efectivo, Yape o Plin al repartidor.</small>`,
+      const ok = await Swal.fire({ icon: 'question', title: 'Confirmar pedido', html: `${detalle}<br>Total a pagar al recibir: <b>${soles(q.total)}</b><br><small class="text-muted">Efectivo, Yape, Plin o tarjeta al repartidor.</small>`,
         showCancelButton: true, confirmButtonText: 'Hacer el pedido', cancelButtonText: 'Corregir' });
       if (!ok.isConfirmed) return pagarCarrito();
       Swal.fire({ title: 'Registrando tu pedido…', text: 'No cierres esta página.', allowOutsideClick: false, allowEscapeKey: false, didOpen: () => Swal.showLoading() });
@@ -663,7 +663,7 @@
             <div class="form-check"><input class="form-check-input" type="radio" name="w_pago" id="w_pago_linea" value="linea" checked>
               <label class="form-check-label small" for="w_pago_linea">Ahora, con tarjeta</label></div>
             <div class="form-check"><input class="form-check-input" type="radio" name="w_pago" id="w_pago_recibir" value="recibir">
-              <label class="form-check-label small" for="w_pago_recibir">Al recibir (efectivo, Yape o Plin)</label></div>
+              <label class="form-check-label small" for="w_pago_recibir">Al recibir (efectivo, Yape, Plin o tarjeta)</label></div>
           </div>` : ''}
         </div>`,
       showCancelButton: true, confirmButtonText: 'Continuar', cancelButtonText: 'Volver', focusConfirm: false,
@@ -743,7 +743,7 @@
     if (f.value.contraentrega) {
       const ok = await Swal.fire({
         icon: 'question', title: 'Confirmar pedido',
-        html: `${detalle}<br>Total a pagar al recibir: <b>${soles(q.total)}</b><br><small class="text-muted">Efectivo, Yape o Plin al repartidor.</small>`,
+        html: `${detalle}<br>Total a pagar al recibir: <b>${soles(q.total)}</b><br><small class="text-muted">Efectivo, Yape, Plin o tarjeta al repartidor.</small>`,
         showCancelButton: true, confirmButtonText: 'Hacer el pedido', cancelButtonText: 'Corregir mis datos'
       });
       if (!ok.isConfirmed) return pagarCarrito();

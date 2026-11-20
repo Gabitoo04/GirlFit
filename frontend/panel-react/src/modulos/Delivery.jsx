@@ -4,6 +4,7 @@
 //   - Pedidos: los de delivery de la tienda web, en tablero (una columna por etapa) o en lista. Se asigna un repartidor (queda "En espera") y, cuando el pedido
 //     está preparado y el pago aprobado (o es contraentrega), se marca "Listo": el repartidor lo ve en su portal y
 //     lo recoge. Mapa con dónde va cada repartidor en vivo (WebSocket "/delivery").
+//   - Rendiciones: lo que cobró cada repartidor (Yape/Plin, tarjeta, efectivo) y el efectivo que debe entregar en recepción.
 //   - Repartidores: los que entran a su portal con su celular y PIN (QR del portal para que lo escaneen).
 //   - Postulaciones: el formulario "Trabaja con nosotros" de la web. Aceptar crea el repartidor con un PIN temporal al azar (se le entrega en persona).
 //   - Configuración: costo del envío y desde cuánto es gratis.
@@ -20,9 +21,10 @@ import { confirmar, escaparHTML, pedirMotivo, Swal, toast } from '../nucleo/avis
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { reducirFoto } from '../nucleo/util';
 import { pedirCobroAlRecibir } from '../componentes/PagoEnPartes.jsx';
+import DeliveryRendiciones, { FotoEntrega } from './DeliveryRendiciones.jsx';
 import './Delivery.css';
 
-const PESTANAS = [['pedidos', 'fa-box', 'Pedidos'], ['entregados', 'fa-check-circle', 'Entregados'], ['repartidores', 'fa-motorcycle', 'Repartidores'], ['postulaciones', 'fa-user-plus', 'Postulaciones'], ['config', 'fa-sliders-h', 'Configuración']];
+const PESTANAS = [['pedidos', 'fa-box', 'Pedidos'], ['entregados', 'fa-check-circle', 'Entregados'], ['rendiciones', 'fa-hand-holding-usd', 'Rendiciones'], ['repartidores', 'fa-motorcycle', 'Repartidores'], ['postulaciones', 'fa-user-plus', 'Postulaciones'], ['config', 'fa-sliders-h', 'Configuración']];
 const ETAPAS = {
   'Sin repartidor': { tipo: 'error', icono: 'fa-user-slash' },
   'En espera': { tipo: 'aviso', icono: 'fa-hourglass-half' },
@@ -64,6 +66,7 @@ export default function Delivery({ sesion, ir }) {
   const cambiarVista = (v) => { setVista(v); try { localStorage.setItem('girlfit_delivery_vista', v); } catch (e) { /* sin almacenamiento */ } };
   const [enVivo, setEnVivo] = useState({}); // repartidor_id -> { nombre, lat, lng, en }
   const [mapaPedido, setMapaPedido] = useState(null);
+  const [fotoPedido, setFotoPedido] = useState(null); // foto que tomó el repartidor al entregar
   const cargarPedidos = useCallback(async () => {
     try { setPedidos(await api('/api/delivery/pedidos')); setFalla(''); } catch (e) { setFalla(mensaje(e)); }
   }, []);
@@ -237,6 +240,7 @@ export default function Delivery({ sesion, ir }) {
       {p.etapa === 'En espera' ? <button type="button" className="btn btn-gym btn-sm fw-bold w-100" onClick={() => listo(p)}><i className="fas fa-box me-1"></i>Marcar listo</button> : null}
       {p.etapa === 'Listo' ? <div className="small text-muted">Listo{p.listo_en ? ` desde las ${p.listo_en}` : ''}: el repartidor lo recoge.</div> : null}
       {p.etapa === 'En camino' ? <button type="button" className="btn btn-outline-success btn-sm fw-bold w-100" onClick={() => entregar(p)}><i className="fas fa-check me-1"></i>Entregado</button> : null}
+      {p.etapa === 'Entregado' && p.tiene_foto ? <button type="button" className="btn btn-link btn-sm p-0 text-start" onClick={() => setFotoPedido(p)}><i className="fas fa-camera me-1"></i>Ver foto de la entrega</button> : null}
       {p.entrega === 'Por enviar' ? (
         <div className="d-flex gap-3 small">
           {p.etapa === 'Listo' ? <button type="button" className="btn btn-link btn-sm p-0" onClick={() => listo(p, false)}>Volver a en espera</button> : null}
@@ -389,6 +393,12 @@ export default function Delivery({ sesion, ir }) {
         })()}
       </div>
 
+      {/* ---------- Rendiciones ---------- */}
+      <div hidden={pestana !== 'rendiciones'}>
+        {pestana === 'rendiciones' ? <DeliveryRendiciones repartidores={repartidores} /> : null}
+      </div>
+      <FotoEntrega pedido={fotoPedido} alCerrar={() => setFotoPedido(null)} />
+
       <div hidden={pestana !== 'repartidores'}>
         <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
           <span className="small text-muted flex-grow-1">Puedes agregarlo aquí o aceptar a quien postuló desde la página web (pestaña Postulaciones).</span>
@@ -469,7 +479,7 @@ export default function Delivery({ sesion, ir }) {
       <div hidden={pestana !== 'config'}>
         <div className="table-container">
           <h5 className="fw-bold mb-1 text-gf-pink"><i className="fas fa-truck me-2"></i>Envío de la tienda web</h5>
-          <p className="text-secondary mb-3">La clienta elige recoger en el gimnasio (gratis) o delivery. Paga en línea o al recibir (efectivo, Yape o Plin). El envío gratis se cuenta con el precio normal: el descuento de socia no se lo quita.</p>
+          <p className="text-secondary mb-3">La clienta elige recoger en el gimnasio (gratis) o delivery. Paga en línea o al recibir (efectivo, Yape, Plin o tarjeta). El envío gratis se cuenta con el precio normal: el descuento de socia no se lo quita.</p>
           <div className="row g-3 align-items-end">
             <div className="col-md-3"><div className="form-check form-switch"><input className="form-check-input" type="checkbox" id="deliveryActivo" checked={config.activo} onChange={e => setConfig(c => ({ ...c, activo: e.target.checked }))} /><label className="form-check-label fw-bold" htmlFor="deliveryActivo">Ofrecer delivery</label></div></div>
             <div className="col-md-3"><CampoNumero etiqueta={<span className="small fw-bold">Costo del envío (S/)</span>} id="deliveryCosto" valor={config.costo} alCambiar={v => setConfig(c => ({ ...c, costo: v }))} decimales={2} min={0} max={500} obligatorio clase="" placeholder="Ej.: 10.00" /></div>

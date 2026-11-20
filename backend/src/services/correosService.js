@@ -43,7 +43,7 @@ function pedidoWeb(pagoId, correo, envio = null) {
       filas: [['Productos', p.productos],
         ...(envio ? [['Envío', envio.costo > 0 ? soles(envio.costo) : 'Gratis'], ['Entrega en', `${envio.direccion}, ${envio.distrito}`]] : []),
         [envio && envio.contraentrega ? 'Total a pagar al recibir' : 'Total pagado', soles(p.monto)],
-        ['Medio de pago', envio && envio.contraentrega ? 'Contraentrega (efectivo, Yape o Plin)' : `${p.metodo_pago} (en línea)`], ['Pedido', p.comprobante], ['Referencia', p.referencia]],
+        ['Medio de pago', envio && envio.contraentrega ? 'Contraentrega (efectivo, Yape, Plin o tarjeta)' : `${p.metodo_pago} (en línea)`], ['Pedido', p.comprobante], ['Referencia', p.referencia]],
       nota: envio ? 'Sigue tu pedido en Mi cuenta: te avisamos cuando salga y cuando llegue.' : 'Recógelo en recepción presentando tu DNI.'
     });
   });

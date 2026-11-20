@@ -905,7 +905,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await ir(page, 'reportes', '#rep_kpis');
       await page.waitForFunction(() => document.querySelectorAll('#rep_kpis .rep-card').length >= 4, { timeout: 10000 });
       const kpis = await page.$eval('#rep_kpis', k => k.innerText);
-      for (const t of ['Ingresos cobrados', 'Pago promedio', 'Asistencias', 'Ingresos denegados']) assert.match(kpis, new RegExp(t, 'i'));
+      for (const t of ['Ingresos cobrados', 'Gastos del local', 'Asistencias', 'Ingresos denegados']) assert.match(kpis, new RegExp(t, 'i'));
       await page.waitForSelector('canvas#grafico_ingresos');
       assert.ok(await page.$eval('canvas#grafico_ingresos', c => c.width > 0 && c.height > 0), 'el gráfico se dibujó');
       await page.waitForSelector('canvas#grafico_asistencias');

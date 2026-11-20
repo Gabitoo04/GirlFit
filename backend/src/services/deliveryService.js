@@ -3,7 +3,7 @@
 // =============================================
 // Pedido del docente. La clienta pide sus suplementos a domicilio desde la tienda web y sigue su pedido en Mi cuenta;
 // recepción lo maneja en Historial de Ventas. Estados: Por enviar -> En camino (se anota quién lo lleva) -> Entregado.
-// Envío: costo fijo, gratis desde un monto, solo a los distritos de la lista (Delivery -> Configuración). Pago en línea o contraentrega (efectivo o Yape al
+// Envío: costo fijo, gratis desde un monto, solo a los distritos de la lista (Delivery -> Configuración). Pago en línea o contraentrega (efectivo, Yape, Plin o tarjeta al
 // recibir): el pago queda Pendiente y, al entregarlo, se cobra y entra a la caja de ese día.
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
@@ -38,8 +38,9 @@ function leerCondiciones(valor) {
 }
 // Para comparar sin tildes ni mayúsculas: "Jose Leonardo Ortiz" = "José Leonardo Ortiz"
 const clave = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
-const METODOS_CONTRAENTREGA = ['Efectivo', 'Yape', 'Plin'];
-const avisar = () => require('../sockets/web').avisarWeb(['cuentas', 'pedidos']);
+// Tarjeta = POS portátil del repartidor
+const METODOS_CONTRAENTREGA = ['Efectivo', 'Yape', 'Plin', 'Tarjeta'];
+const avisar = () => require('../sockets/web').avisarWeb(['cuentas', 'pedidos', 'delivery', 'caja']);
 
 // ---------- Configuración (Gestión de Tienda) ----------
 function config() {
@@ -149,7 +150,7 @@ function puntoMapa(lat, lng) {
 // ---------- Recepción ----------
 async function venta(ventaId) {
   const [[v]] = await pool.query(
-    `SELECT v.id, v.entrega, v.tipo_entrega, v.contraentrega, v.total, v.pago_id, p.estado AS estado_pago
+    `SELECT v.id, v.entrega, v.tipo_entrega, v.contraentrega, v.total, v.pago_id, v.repartidor_id, p.estado AS estado_pago
        FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ?`, [Number(ventaId)]);
   if (!v) throw new AppError('No encontramos ese pedido.', 404);
   if (v.estado_pago === 'Cancelado') throw new AppError('Ese pedido se anuló.', 409);
@@ -172,7 +173,7 @@ async function enviar(ventaId, repartidor, usuarioId) {
   return { id: v.id, entrega: 'En camino', repartidor: quien };
 }
 
-// Llegó a la clienta. Contraentrega: se cobra ahora (efectivo o Yape) y entra a la caja de hoy.
+// Llegó a la clienta. Contraentrega: se cobra ahora; el efectivo de un repartidor del gimnasio entra a la caja cuando lo rinde.
 async function entregar(ventaId, usuarioId, { metodo_pago, operacion, partes } = {}) {
   const v = await venta(ventaId);
   if (v.tipo_entrega !== 'Delivery') throw new AppError('Ese pedido es para recoger en el gimnasio.');
@@ -183,14 +184,14 @@ async function entregar(ventaId, usuarioId, { metodo_pago, operacion, partes } =
   let op = null;
   let partesLimpias = null;
   if (cobra && metodo_pago === 'Mixto') {
-    // En partes al recibir (ej.: 30 en efectivo y 20 por Yape): cada parte con efectivo, Yape o Plin
+    // En partes al recibir (ej.: 30 en efectivo y 20 por Yape): cada parte con efectivo, Yape, Plin o tarjeta
     const [[pg]] = await pool.query('SELECT monto FROM pagos WHERE id = ?', [v.pago_id]);
     const pagoPartes = require('../utils/pagoPartes');
     partesLimpias = pagoPartes.validarPartes(partes, pg.monto);
-    if (partesLimpias.some(p => !METODOS_CONTRAENTREGA.includes(p.metodo_pago))) throw new AppError('Al recibir se paga con efectivo, Yape o Plin.');
+    if (partesLimpias.some(p => !METODOS_CONTRAENTREGA.includes(p.metodo_pago))) throw new AppError('Al recibir se paga con efectivo, Yape, Plin o tarjeta.');
     await require('../utils/operacion').noRepetidas(partesLimpias.filter(p => p.operacion).map(p => ({ metodo: p.metodo_pago, operacion: p.operacion })));
   } else if (cobra) {
-    if (!METODOS_CONTRAENTREGA.includes(metodo_pago)) throw new AppError('Indica cómo pagó al recibir: efectivo, Yape, Plin o en partes.');
+    if (!METODOS_CONTRAENTREGA.includes(metodo_pago)) throw new AppError('Indica cómo pagó al recibir: efectivo, Yape, Plin, tarjeta o en partes.');
     const numeros = require('../utils/operacion');
     op = numeros.limpiar(metodo_pago, operacion);
     await numeros.noRepetidas([{ metodo: metodo_pago, operacion: op }]);
@@ -204,9 +205,10 @@ async function entregar(ventaId, usuarioId, { metodo_pago, operacion, partes } =
     if (!ahora || ahora.estado_pago === 'Cancelado') throw new AppError('Ese pedido se anuló.', 409);
     if (ahora.entrega !== 'En camino') throw new AppError('Ese pedido ya se entregó.', 409);
     if (cobra) {
+      // Si lo cobró un repartidor del gimnasio, el efectivo lo tiene él hasta su rendición (rendicionService)
       const [p] = await conn.query(
-        "UPDATE pagos SET estado = 'Pagado', metodo_pago = ?, operacion = ?, canal = 'Presencial', fecha_pago = NOW(), registrado_por = ? WHERE id = ? AND estado = 'Pendiente'",
-        [metodo_pago, op, usuarioId, v.pago_id]);
+        "UPDATE pagos SET estado = 'Pagado', metodo_pago = ?, operacion = ?, canal = 'Presencial', fecha_pago = NOW(), registrado_por = ?, repartidor_id = ? WHERE id = ? AND estado = 'Pendiente'",
+        [metodo_pago, op, usuarioId, v.repartidor_id || null, v.pago_id]);
       if (!p.affectedRows) throw new AppError('El pago de ese pedido cambió mientras tanto. Actualiza la lista.', 409);
       if (partesLimpias) await require('../utils/pagoPartes').guardarPartes((sql, params) => conn.query(sql, params), v.pago_id, partesLimpias);
     }
@@ -226,13 +228,14 @@ async function pedidosDeClienta(clienteId) {
             v.costo_envio, v.contraentrega, v.repartidor, v.repartidor_id, v.listo_en IS NOT NULL AS listo, v.destino_lat IS NOT NULL AS con_mapa,
             DATE_FORMAT(v.enviado_en, '%Y-%m-%d %H:%i') AS enviado_en,
             DATE_FORMAT(v.entregado_en, '%Y-%m-%d %H:%i') AS entregado_en, p.comprobante, p.estado AS estado_pago,
+            EXISTS (SELECT 1 FROM fotos_entrega f WHERE f.venta_id = v.id) AS con_foto,
             (v.tipo_entrega = 'Delivery' AND v.contraentrega = 1 AND p.estado = 'Pendiente' AND v.entrega = 'Por enviar' AND v.listo_en IS NULL) AS cancelable,
             (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' × ', pr.nombre) ORDER BY d.id SEPARATOR ', ') FROM ventas_detalle d JOIN productos pr ON pr.id = d.producto_id WHERE d.venta_id = v.id) AS productos
        FROM ventas v JOIN pagos p ON p.id = v.pago_id
       WHERE v.cliente_id = ? AND v.entrega <> 'Inmediata' AND p.estado <> 'Cancelado'
       ORDER BY v.fecha_venta DESC LIMIT 20`, [clienteId]);
   return filas.map(f => ({
-    ...f, total: Number(f.total), costo_envio: Number(f.costo_envio), contraentrega: !!f.contraentrega, listo: !!f.listo, con_mapa: !!f.con_mapa, cancelable: !!f.cancelable,
+    ...f, total: Number(f.total), costo_envio: Number(f.costo_envio), contraentrega: !!f.contraentrega, listo: !!f.listo, con_mapa: !!f.con_mapa, cancelable: !!f.cancelable, con_foto: !!f.con_foto,
     pasos: PASOS[f.tipo_entrega] || PASOS.Recojo
   }));
 }
@@ -258,4 +261,24 @@ async function cancelarPorClienta(ventaId, clienteIds) {
   return { id: v.id, cancelado: true };
 }
 
-module.exports = { cancelarPorClienta, config, guardarConfig, distritoDeLaZona, DISTRITOS_POR_DEFECTO, costoEnvio, validarEnvio, puntoMapa, enviar, entregar, pedidosDeClienta, METODOS_CONTRAENTREGA };
+// ---------- Foto de la entrega ----------
+// La toma el repartidor al entregar (obligatoria en su portal). La ven recepción (Delivery) y la clienta (Mi cuenta).
+async function guardarFotoEntrega(ventaId, buffer) {
+  const foto = await require('../utils/imagen').fotoJpeg(buffer);
+  await pool.query('INSERT INTO fotos_entrega (venta_id, foto) VALUES (?, ?) ON DUPLICATE KEY UPDATE foto = VALUES(foto)', [Number(ventaId), foto]);
+  return { id: Number(ventaId) };
+}
+async function tieneFotoEntrega(ventaId) {
+  const [[f]] = await pool.query('SELECT 1 AS si FROM fotos_entrega WHERE venta_id = ?', [Number(ventaId) || 0]);
+  return !!f;
+}
+// clienteIds: si llega, solo devuelve la foto si el pedido es de una de esas cuentas (Mi cuenta)
+async function fotoEntrega(ventaId, clienteIds = null) {
+  if (clienteIds && !clienteIds.length) return null;
+  const [[f]] = await pool.query(
+    `SELECT f.foto FROM fotos_entrega f JOIN ventas v ON v.id = f.venta_id WHERE f.venta_id = ?${clienteIds ? ' AND v.cliente_id IN (?)' : ''}`,
+    clienteIds ? [Number(ventaId) || 0, clienteIds] : [Number(ventaId) || 0]);
+  return f ? f.foto : null;
+}
+
+module.exports = { guardarFotoEntrega, tieneFotoEntrega, fotoEntrega, cancelarPorClienta, config, guardarConfig, distritoDeLaZona, DISTRITOS_POR_DEFECTO, costoEnvio, validarEnvio, puntoMapa, enviar, entregar, pedidosDeClienta, METODOS_CONTRAENTREGA };

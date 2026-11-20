@@ -346,6 +346,7 @@
           <p class="mc-sub mb-0">${detalle} ${pago}</p>
           ${contacto && p.entrega !== 'Entregado' ? `<p class="mc-sub mb-0 mt-1">¿Dudas con tu pedido? <a href="${esc(contacto.href)}"${contacto.nueva ? ' target="_blank" rel="noopener"' : ''}><i class="bi ${contacto.icono}"></i> ${esc(contacto.texto)}</a></p>` : ''}
           ${p.cancelable ? `<div class="mc-cancelar-pedido mt-2" data-cancelar-pedido="${Number(p.id)}"><button type="button" class="btn btn-sm btn-outline-secondary" data-paso="preguntar">Cancelar pedido</button></div>` : ''}
+          ${p.con_foto && p.entrega === 'Entregado' ? `<details class="mc-foto-entrega mt-2"><summary class="mc-sub"><i class="bi bi-camera"></i> Ver la foto de la entrega</summary><img src="/api/publico/mi-cuenta/pedidos/${Number(p.id)}/foto-entrega" alt="Foto de la entrega de tu pedido" loading="lazy" class="img-fluid rounded mt-2" style="max-height:320px"></details>` : ''}
           ${enVivo}
         </div>`;
       }).join('');

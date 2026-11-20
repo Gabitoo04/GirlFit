@@ -26,7 +26,7 @@ module.exports = {
   async registrarEgreso(req, res, next) {
     try {
       const r = await caja.registrarEgreso(req.body || {}, req.session.userId);
-      await bitacoraService.desdeReq(req, 'EGRESO_CAJA', `Registró una salida de efectivo de S/ ${r.monto.toFixed(2)} (${r.categoria}): ${r.motivo}`,
+      await bitacoraService.desdeReq(req, 'EGRESO_CAJA', `Registró un gasto de S/ ${r.monto.toFixed(2)} del ${r.fecha.split('-').reverse().join('/')} (${r.categoria}, ${r.medio}): ${r.motivo}`,
         { modulo: 'caja', entidad: 'egresos_caja', entidad_id: r.id, detalle: r });
       res.status(201).json(r);
     } catch (e) { next(e); }
@@ -36,9 +36,25 @@ module.exports = {
     try {
       const motivo = (req.body || {}).motivo;
       const r = await caja.anularEgreso(req.params.id, motivo, req.session.userId);
-      await bitacoraService.desdeReq(req, 'ANULACION', `Anuló la salida de efectivo de S/ ${r.monto.toFixed(2)} (${r.categoria}): ${String(motivo || '').trim()}`,
+      await bitacoraService.desdeReq(req, 'ANULACION', `Anuló el gasto de S/ ${r.monto.toFixed(2)} (${r.categoria}): ${String(motivo || '').trim()}`,
         { modulo: 'caja', entidad: 'egresos_caja', entidad_id: r.id });
       res.json({ success: true, ...r });
+    } catch (e) { next(e); }
+  },
+
+  async gastos(req, res, next) {
+    try { res.json(await caja.gastos({ mes: req.query.mes, categoria: req.query.categoria })); } catch (e) { next(e); }
+  },
+
+  async subirFotoEgreso(req, res, next) {
+    try { res.json(await caja.guardarFotoEgreso(req.params.id, req.body)); } catch (e) { next(e); }
+  },
+
+  async verFotoEgreso(req, res, next) {
+    try {
+      const foto = await caja.fotoEgreso(req.params.id);
+      if (!foto) return res.status(404).end();
+      res.set('Cache-Control', 'private, max-age=86400').type('jpeg').send(foto);
     } catch (e) { next(e); }
   }
 };

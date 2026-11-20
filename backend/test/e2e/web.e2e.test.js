@@ -443,6 +443,13 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     assert.equal(await portal.$$eval(`${tarjeta} button`, bs => bs.find(b => /Entregado/.test(b.textContent)).disabled), true);
     const operacion = String(Math.floor(1e7 + Math.random() * 9e7));
     await portal.type(`${tarjeta} input[aria-label="Número de operación"]`, operacion);
+    // Sin la foto de la entrega tampoco: la toma y se sube sola
+    assert.equal(await portal.$$eval(`${tarjeta} button`, bs => bs.find(b => /Entregado/.test(b.textContent)).disabled), true, 'falta la foto');
+    const fotoEntrega = require('path').join(require('os').tmpdir(), `entrega-${v.id}.jpg`);
+    require('fs').writeFileSync(fotoEntrega, await require('sharp')({ create: { width: 800, height: 600, channels: 3, background: '#88aa55' } }).jpeg().toBuffer());
+    await (await portal.$(`${tarjeta} input[data-foto-entrega]`)).uploadFile(fotoEntrega);
+    await portal.waitForSelector(`${tarjeta} .rp-foto-previa`, { timeout: 10000 });
+    await portal.waitForFunction((t) => !([...document.querySelectorAll(`${t} button`)].find(b => /Entregado/.test(b.textContent)) || {}).disabled, { timeout: 10000 }, tarjeta);
     await portal.$$eval(`${tarjeta} button`, bs => bs.find(b => /Entregado/.test(b.textContent)).click());
     await cuenta.waitForFunction(() => /Entregado/.test((document.querySelector('#mcPedidos .mc-paso.actual') || {}).innerText || ''), { timeout: 10000 });
     assert.equal(await cuenta.evaluate(() => window.__sinRecargar), true, 'Mi cuenta no se recargó');
@@ -450,6 +457,8 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     assert.equal(await staff.$(fila), null, 'ya no está en el tablero');
     const [[pago]] = await e.ctx.pool.query('SELECT p.estado, p.metodo_pago, p.operacion FROM ventas v JOIN pagos p ON p.id = v.pago_id WHERE v.id = ?', [v.id]);
     assert.deepEqual([pago.estado, pago.metodo_pago, pago.operacion], ['Pagado', 'Yape', operacion]);
+    // La socia ve la foto de la entrega en Mi cuenta
+    await cuenta.waitForSelector(`#mcPedidos [data-pedido="${v.id}"] .mc-foto-entrega`, { timeout: 10000 });
     assert.deepEqual(staff.erroresJS, []);
     assert.deepEqual(cuenta.erroresJS, []);
     assert.deepEqual(portal.erroresJS, []);

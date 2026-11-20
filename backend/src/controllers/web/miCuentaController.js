@@ -229,6 +229,12 @@ module.exports = {
     if (!s) return res.status(404).json({ error: 'No encontramos ese pedido en tu cuenta.' });
     res.json(s);
   }),
+  // Foto que tomó el repartidor al entregar (solo de los pedidos de sus cuentas)
+  fotoEntrega: manejar(async (req, res) => {
+    const foto = await require('../../services/deliveryService').fotoEntrega(req.params.id, req.session.cuentas || []);
+    if (!foto) return res.status(404).end();
+    res.set('Cache-Control', 'private, max-age=86400').type('jpeg').send(foto);
+  }),
   fotoRepartidor: manejar(async (req, res) => {
     const foto = await require('../../services/repartidorService').fotoParaClienta(req.params.id, req.session.cuentas || []);
     if (!foto) return res.status(404).end();

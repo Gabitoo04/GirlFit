@@ -158,8 +158,9 @@ describe('Delivery', () => {
     const op = String(Math.floor(1e7 + Math.random() * 9e7));
     const mal = await admin.post(`/api/ventas/${v.id}/entregar`, { metodo_pago: 'Mixto', partes: [{ metodo_pago: 'Efectivo', monto: 1 }, { metodo_pago: 'Yape', monto: 1, operacion: op }] });
     assert.equal(mal.status, 400, 'no suma el total');
-    const tarjeta = await admin.post(`/api/ventas/${v.id}/entregar`, { metodo_pago: 'Mixto', partes: [{ metodo_pago: 'Efectivo', monto: 1 }, { metodo_pago: 'Tarjeta', monto: +(total - 1).toFixed(2) }] });
-    assert.equal(tarjeta.status, 400, 'al recibir no hay tarjeta');
+    // Al recibir: efectivo, Yape, Plin o tarjeta (POS del repartidor); transferencia no
+    const transferencia = await admin.post(`/api/ventas/${v.id}/entregar`, { metodo_pago: 'Mixto', partes: [{ metodo_pago: 'Efectivo', monto: 1 }, { metodo_pago: 'Transferencia', monto: +(total - 1).toFixed(2), operacion: 'ABC123456' }] });
+    assert.equal(transferencia.status, 400, 'al recibir no hay transferencia');
     const ok = await admin.post(`/api/ventas/${v.id}/entregar`, { metodo_pago: 'Mixto', partes: [{ metodo_pago: 'Efectivo', monto: 5 }, { metodo_pago: 'Yape', monto: +(total - 5).toFixed(2), operacion: op }] });
     assert.equal(ok.status, 200, JSON.stringify(ok.datos));
     v = await ventaDe(r.datos.comprobante);

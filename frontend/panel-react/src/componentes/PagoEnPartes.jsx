@@ -40,12 +40,12 @@ export async function pedirCobroAlRecibir({ titulo = 'Pedido entregado', texto, 
   const r = await Swal.fire({
     title: titulo, icon: 'question',
     html: `<p class="mb-2">${texto}</p>
-      <select id="cobro_metodo" class="form-select mb-2" aria-label="Cómo pagó"><option value="">Elige cómo pagó</option><option>Efectivo</option><option>Yape</option><option>Plin</option>${total ? '<option value="Mixto">En partes (efectivo + Yape o Plin)</option>' : ''}</select>
+      <select id="cobro_metodo" class="form-select mb-2" aria-label="Cómo pagó"><option value="">Elige cómo pagó</option><option>Efectivo</option><option>Yape</option><option>Plin</option><option value="Tarjeta">Tarjeta (POS)</option>${total ? '<option value="Mixto">En partes (efectivo + Yape, Plin o tarjeta)</option>' : ''}</select>
       <input id="cobro_operacion" class="form-control d-none" maxlength="40" autocomplete="off" placeholder="N.º de operación (sale en su comprobante)">
       <div id="cobro_partes" class="d-none text-start">
         <div class="input-group mb-2"><span class="input-group-text" style="min-width:96px">Efectivo</span><input id="cobro_efectivo" class="form-control" inputmode="decimal" placeholder="S/ 0.00"></div>
-        <div class="input-group mb-2"><select id="cobro_otro" class="form-select" style="max-width:96px"><option>Yape</option><option>Plin</option></select><input id="cobro_otro_monto" class="form-control" inputmode="decimal" placeholder="S/ 0.00"></div>
-        <input id="cobro_otro_op" class="form-control" maxlength="40" autocomplete="off" placeholder="N.º de operación del Yape o Plin">
+        <div class="input-group mb-2"><select id="cobro_otro" class="form-select" style="max-width:96px"><option>Yape</option><option>Plin</option><option value="Tarjeta">Tarjeta</option></select><input id="cobro_otro_monto" class="form-control" inputmode="decimal" placeholder="S/ 0.00"></div>
+        <input id="cobro_otro_op" class="form-control" maxlength="40" autocomplete="off" placeholder="N.º de operación (solo Yape o Plin)">
         <small class="text-muted d-block mt-1">Las dos partes deben sumar ${total ? 'S/ ' + Number(total).toFixed(2) : 'el total'}.</small>
       </div>`,
     didOpen: () => {

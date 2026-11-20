@@ -6,7 +6,9 @@
 // Ve SOLO sus pedidos: En espera (asignado, aún no listo), Listos (puede recogerlos), En camino y Entregados hoy,
 // y su Historial: cuántos entregó (hoy, semana, mes y total) y la lista de los entregados.
 //   - "Lo recogí": el pedido pasa a En camino y desde ahí su ubicación se ve en el mapa de la clienta.
-//   - "Entregado": si es contraentrega, anota cómo le pagaron (efectivo, Yape o Plin).
+//   - "Entregado": primero toma una foto de la entrega (obligatoria: la ven el gimnasio y la clienta); si es
+//     contraentrega, anota cómo le pagaron (efectivo, Yape, Plin, tarjeta o en partes).
+//   - Arriba ve lo que cobró hoy y el efectivo que debe entregar en el gimnasio (rendición).
 // Tiempo real (WebSocket): los cambios de recepción llegan por "/web" (área 'delivery'); su ubicación sale por
 // "/delivery" cada pocos segundos mientras lleva pedidos (el celular pide permiso; necesita https o localhost).
 import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
@@ -26,6 +28,31 @@ async function pedir(url, cuerpo) {
     });
   } catch (e) { return { ok: false, status: 0, datos: { error: 'Sin conexión. Revisa tus datos o el wifi.' } }; }
   return { ok: r.ok, status: r.status, datos: await r.json().catch(() => ({})) };
+}
+
+// Foto de la entrega: se achica en el celular (máx. 1280 px) para gastar pocos datos y se sube como JPG
+function achicarFoto(archivo, lado = 1280) {
+  return new Promise((ok, mal) => {
+    const img = new Image();
+    const url = URL.createObjectURL(archivo);
+    img.onload = () => {
+      const k = Math.min(1, lado / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => (b ? ok(b) : mal(new Error('No se pudo leer la foto'))), 'image/jpeg', 0.8);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); ok(archivo); }; // formato que el navegador no dibuja (HEIC): va tal cual
+    img.src = url;
+  });
+}
+async function subirFoto(url, archivo) {
+  try {
+    const blob = await achicarFoto(archivo);
+    const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': blob.type || 'application/octet-stream' }, body: blob });
+    return { ok: r.ok, datos: await r.json().catch(() => ({})) };
+  } catch (e) { return { ok: false, datos: { error: 'Sin conexión. Revisa tus datos o el wifi.' } }; }
 }
 
 function Logo() {
@@ -107,23 +134,38 @@ const FILTROS = [['Listo', 'Listos'], ['En espera', 'En espera'], ['En camino', 
 
 function Pedido({ p, yo, alActuar }) {
   const [abierto, setAbierto] = useState(p.etapa === 'En camino');
+  const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [metodo, setMetodo] = useState('');
   const [operacion, setOperacion] = useState(''); // Yape o Plin: el número de operación de su comprobante
   const conOperacion = metodo === 'Yape' || metodo === 'Plin';
+  // Foto de la entrega (obligatoria antes de "Entregado")
+  const [foto, setFoto] = useState(null); // vista previa local
+  const [subiendo, setSubiendo] = useState(false);
+  const conFoto = p.tiene_foto || !!foto;
+  async function elegirFoto(ev) {
+    const archivo = ev.target.files && ev.target.files[0];
+    ev.target.value = '';
+    if (!archivo) return;
+    setSubiendo(true); setError('');
+    const r = await subirFoto(`/api/repartidor/pedidos/${p.id}/foto`, archivo);
+    setSubiendo(false);
+    if (r.ok) setFoto(f => { if (f) URL.revokeObjectURL(f); return URL.createObjectURL(archivo); });
+    else setError(r.datos.error || 'No se pudo subir la foto');
+  }
   // Misma regla que el servidor (backend/src/utils/operacion.js): solo números (Yape 6 a 10, Plin 6 a 12), nada de 111111
   const opValida = (m, v) => { const x = String(v || '').replace(/[\s-]/g, ''); return (m === 'Plin' ? /^\d{6,12}$/ : /^\d{6,10}$/).test(x) && !/^(.)\1+$/.test(x); };
   const operacionOk = !conOperacion || opValida(metodo, operacion);
-  // En partes: efectivo + Yape o Plin (las dos partes suman lo que hay que cobrar)
+  // En partes: efectivo + Yape, Plin o tarjeta (las dos partes suman lo que hay que cobrar)
   const [efectivo, setEfectivo] = useState('');
   const [otro, setOtro] = useState('Yape');
   const cent = (v) => Math.round((Number(String(v).replace(',', '.')) || 0) * 100);
   const restoOtro = Math.max(0, cent(p.por_cobrar) - cent(efectivo)) / 100;
-  const partesOk = metodo === 'Mixto' && cent(efectivo) > 0 && cent(efectivo) < cent(p.por_cobrar) && opValida(otro, operacion);
+  const otroConOp = otro !== 'Tarjeta';
+  const partesOk = metodo === 'Mixto' && cent(efectivo) > 0 && cent(efectivo) < cent(p.por_cobrar) && (!otroConOp || opValida(otro, operacion));
   const cuerpoCobro = metodo === 'Mixto'
-    ? { metodo_pago: 'Mixto', partes: [{ metodo_pago: 'Efectivo', monto: cent(efectivo) / 100 }, { metodo_pago: otro, monto: restoOtro, operacion }] }
+    ? { metodo_pago: 'Mixto', partes: [{ metodo_pago: 'Efectivo', monto: cent(efectivo) / 100 }, { metodo_pago: otro, monto: restoOtro, ...(otroConOp ? { operacion } : {}) }] }
     : { metodo_pago: metodo, ...(conOperacion ? { operacion } : {}) };
-  const [error, setError] = useState('');
   // siguiente: a qué filtro pasa el pedido (así no desaparece de la vista)
   async function hacer(url, cuerpo = {}, siguiente) {
     setOcupado(true); setError('');
@@ -168,7 +210,7 @@ function Pedido({ p, yo, alActuar }) {
           <>
             {p.por_cobrar > 0 ? (
               <select className="form-select mb-2" aria-label="Cómo te pagó" value={metodo} onChange={e => setMetodo(e.target.value)}>
-                <option value="">¿Cómo te pagó?</option><option>Efectivo</option><option>Yape</option><option>Plin</option><option value="Mixto">En partes (efectivo + Yape o Plin)</option>
+                <option value="">¿Cómo te pagó?</option><option>Efectivo</option><option>Yape</option><option>Plin</option><option value="Tarjeta">Tarjeta (POS)</option><option value="Mixto">En partes (efectivo + otro)</option>
               </select>
             ) : null}
             {p.por_cobrar > 0 && metodo === 'Mixto' ? (
@@ -176,17 +218,25 @@ function Pedido({ p, yo, alActuar }) {
                 <div className="input-group mb-2"><span className="input-group-text">Efectivo S/</span>
                   <input className="form-control" inputMode="decimal" aria-label="Monto en efectivo" placeholder="0.00" value={efectivo} onChange={e => setEfectivo(e.target.value.replace(/[^\d.,]/g, ''))} /></div>
                 <div className="input-group mb-2">
-                  <select className="form-select" style={{ maxWidth: 100 }} aria-label="Yape o Plin" value={otro} onChange={e => setOtro(e.target.value)}><option>Yape</option><option>Plin</option></select>
+                  <select className="form-select" style={{ maxWidth: 110 }} aria-label="Yape, Plin o tarjeta" value={otro} onChange={e => setOtro(e.target.value)}><option>Yape</option><option>Plin</option><option value="Tarjeta">Tarjeta</option></select>
                   <span className="input-group-text">S/ {restoOtro.toFixed(2)}</span></div>
-                <input className="form-control" aria-label="Número de operación" maxLength={40} autoComplete="off" inputMode="numeric"
-                  placeholder={`N.º de operación del ${otro}`} value={operacion} onChange={e => setOperacion(e.target.value)} />
+                {otroConOp ? <input className="form-control" aria-label="Número de operación" maxLength={40} autoComplete="off" inputMode="numeric"
+                  placeholder={`N.º de operación del ${otro}`} value={operacion} onChange={e => setOperacion(e.target.value)} /> : null}
               </div>
             ) : null}
             {p.por_cobrar > 0 && conOperacion ? (
               <input className="form-control mb-2" aria-label="Número de operación" maxLength={40} autoComplete="off" inputMode="numeric"
                 placeholder={`N.º de operación del ${metodo} (en su comprobante)`} value={operacion} onChange={e => setOperacion(e.target.value)} />
             ) : null}
-            <button className="btn btn-success w-100 fw-bold" disabled={ocupado || (p.por_cobrar > 0 && (!metodo || (metodo === 'Mixto' ? !partesOk : !operacionOk)))}
+            <div className="rp-foto-entrega mb-2">
+              {foto ? <img src={foto} alt="Foto de la entrega" className="rp-foto-previa" /> : null}
+              <label className={`btn w-100 ${conFoto ? 'btn-outline-secondary btn-sm' : 'btn-outline-dark fw-bold'}`}>
+                <input type="file" accept="image/*" capture="environment" hidden onChange={elegirFoto} disabled={subiendo} data-foto-entrega={p.id} />
+                <i className="fas fa-camera me-2"></i>{subiendo ? 'Subiendo foto…' : conFoto ? 'Foto lista · tomar otra' : 'Tomar foto de la entrega'}
+              </label>
+              {!conFoto ? <div className="small text-muted mt-1">Obligatoria: el pedido en manos de la clienta o en la puerta.</div> : null}
+            </div>
+            <button className="btn btn-success w-100 fw-bold" disabled={ocupado || subiendo || !conFoto || (p.por_cobrar > 0 && (!metodo || (metodo === 'Mixto' ? !partesOk : !operacionOk)))}
               onClick={() => hacer(`/api/repartidor/pedidos/${p.id}/entregar`, p.por_cobrar > 0 ? cuerpoCobro : {}, 'Entregado')}>
               <i className="fas fa-check me-2"></i>Entregado
             </button>
@@ -294,8 +344,10 @@ function Portal({ perfil, alSalir, alCambiarPin }) {
   const [filtro, setFiltro] = useState('Listo');
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0); // cambia con cada aviso en vivo: el historial se vuelve a pedir
+  const [cuentas, setCuentas] = useState(null); // lo cobrado hoy y lo que debe rendir
   const cargar = useCallback(async () => {
     setVersion(v => v + 1);
+    pedir('/api/repartidor/rendicion').then(r => { if (r.ok) setCuentas(r.datos); });
     const r = await pedir('/api/repartidor/pedidos');
     if (r.status === 401) return alSalir();
     if (r.ok) { setPedidos(r.datos); setError(''); } else setError(r.datos.error || 'No se pudo cargar');
@@ -336,6 +388,14 @@ function Portal({ perfil, alSalir, alCambiarPin }) {
         <button type="button" className="btn btn-sm btn-light" onClick={salir} title="Salir"><i className="fas fa-sign-out-alt"></i></button>
       </header>
       {enCamino ? <div className={`rp-gps ${aviso ? 'mal' : 'ok'}`}><i className={`fas ${aviso ? 'fa-location-slash' : 'fa-location-arrow'} me-2`}></i>{aviso || 'Compartiendo tu ubicación con la clienta'}</div> : null}
+      {cuentas && (cuentas.por_rendir.pedidos > 0 || cuentas.hoy.entregados > 0) ? (
+        <div className="rp-rendicion" id="rp-rendicion">
+          {cuentas.por_rendir.efectivo > 0
+            ? <div className="fw-bold"><i className="fas fa-hand-holding-usd me-2"></i>Entrega en el gimnasio: {soles(cuentas.por_rendir.efectivo)} en efectivo</div>
+            : <div className="fw-bold"><i className="fas fa-check-circle me-2"></i>No debes efectivo al gimnasio</div>}
+          <div className="small">Hoy: {cuentas.hoy.entregados} {cuentas.hoy.entregados === 1 ? 'entrega' : 'entregas'} · Yape/Plin {soles(cuentas.hoy.yape_plin)} · Tarjeta {soles(cuentas.hoy.tarjeta)} · Efectivo {soles(cuentas.hoy.efectivo)}</div>
+        </div>
+      ) : null}
       <nav className="rp-filtros" role="tablist">
         {FILTROS.map(([id, texto]) => {
           const n = lista.filter(p => p.etapa === id).length;

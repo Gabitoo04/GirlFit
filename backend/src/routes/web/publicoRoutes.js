@@ -81,6 +81,7 @@ router.get('/mi-cuenta/asistencias', miCuenta.asistencias);
 router.get('/mi-cuenta/pedidos', miCuenta.pedidos);
 // Seguimiento del delivery en el mapa (la ubicación en vivo llega por WebSocket) y la foto de quien lo lleva
 router.get('/mi-cuenta/pedidos/:id/seguimiento', miCuenta.seguimiento);
+router.get('/mi-cuenta/pedidos/:id/foto-entrega', miCuenta.fotoEntrega);
 router.post('/mi-cuenta/pedidos/:id/cancelar', miCuenta.cancelarPedido); // solo por pagar al recibir y antes de que esté listo
 router.get('/mi-cuenta/repartidor/:id/foto', miCuenta.fotoRepartidor);
 router.post('/mi-cuenta/pagos/:id/enlace', miCuenta.enlaceVoucher);

@@ -172,6 +172,55 @@ CREATE TABLE `clientes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
+-- Gastos del local: foto del recibo (opcional)
+--
+DROP TABLE IF EXISTS `egresos_fotos`;
+CREATE TABLE `egresos_fotos` (
+  `egreso_id` int(11) NOT NULL,
+  `foto` mediumblob NOT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`egreso_id`),
+  CONSTRAINT `fk_egresos_fotos_egreso` FOREIGN KEY (`egreso_id`) REFERENCES `egresos_caja` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Foto que toma el repartidor al entregar un pedido (la ven recepción y la clienta)
+--
+DROP TABLE IF EXISTS `fotos_entrega`;
+CREATE TABLE `fotos_entrega` (
+  `venta_id` int(11) NOT NULL,
+  `foto` mediumblob NOT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`venta_id`),
+  CONSTRAINT `fk_fotos_entrega_venta` FOREIGN KEY (`venta_id`) REFERENCES `ventas` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Rendición del repartidor: entrega en recepción el efectivo cobrado al entregar (contraentrega)
+--
+DROP TABLE IF EXISTS `rendiciones_repartidor`;
+CREATE TABLE `rendiciones_repartidor` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `repartidor_id` int(11) NOT NULL,
+  `fecha` date NOT NULL,
+  `pedidos` int(11) NOT NULL DEFAULT 0,
+  `yape_plin` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `tarjeta` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `efectivo_esperado` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `efectivo_recibido` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `diferencia` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `observaciones` varchar(500) DEFAULT NULL,
+  `recibido_por` int(11) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_rendiciones_fecha` (`fecha`),
+  KEY `idx_rendiciones_repartidor` (`repartidor_id`,`fecha`),
+  KEY `fk_rendiciones_usuario` (`recibido_por`),
+  CONSTRAINT `fk_rendiciones_repartidor` FOREIGN KEY (`repartidor_id`) REFERENCES `repartidores` (`id`),
+  CONSTRAINT `fk_rendiciones_usuario` FOREIGN KEY (`recibido_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
 -- Foto de perfil de la clienta (Mi perfil de la app): la ve ella y recepción. Al quitarla, foto = NULL y quitada_en
 --
 DROP TABLE IF EXISTS `fotos_perfil`;
@@ -614,11 +663,15 @@ CREATE TABLE `pagos` (
   `operacion` varchar(40) DEFAULT NULL,
   `fecha_pago` datetime NOT NULL DEFAULT current_timestamp(),
   `registrado_por` int(11) DEFAULT NULL,
+  `repartidor_id` int(11) DEFAULT NULL,
+  `rendicion_id` int(11) DEFAULT NULL,
   `anulado_motivo` varchar(255) DEFAULT NULL,
   `anulado_por` int(11) DEFAULT NULL,
   `anulado_en` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `membresia_id` (`membresia_id`),
+  KEY `idx_pagos_rendicion` (`repartidor_id`,`rendicion_id`),
+  KEY `fk_pagos_rendicion` (`rendicion_id`),
   KEY `pagos_ibfk_3` (`cliente_id`),
   KEY `fk_pagos_anulado_por` (`anulado_por`),
   KEY `fk_pagos_registrado_por` (`registrado_por`),
@@ -627,6 +680,8 @@ CREATE TABLE `pagos` (
   KEY `idx_pagos_operacion` (`operacion`),
   CONSTRAINT `fk_pagos_anulado_por` FOREIGN KEY (`anulado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_pagos_registrado_por` FOREIGN KEY (`registrado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_pagos_repartidor` FOREIGN KEY (`repartidor_id`) REFERENCES `repartidores` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_pagos_rendicion` FOREIGN KEY (`rendicion_id`) REFERENCES `rendiciones_repartidor` (`id`) ON DELETE SET NULL,
   CONSTRAINT `pagos_ibfk_2` FOREIGN KEY (`membresia_id`) REFERENCES `clientes_membresias` (`id`) ON DELETE SET NULL,
   CONSTRAINT `pagos_ibfk_3` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1309,7 +1364,8 @@ CREATE TABLE `egresos_caja` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `fecha` date NOT NULL,
   `monto` decimal(10,2) NOT NULL,
-  `categoria` enum('Compra','Pago a proveedor','Retiro del dueño','Devolución a clienta','Otro') NOT NULL DEFAULT 'Otro',
+  `categoria` enum('Compra','Pago a proveedor','Retiro del dueño','Devolución a clienta','Luz','Agua','Alquiler','Internet y teléfono','Sueldos','Mantenimiento','Pago a repartidor','Otro') NOT NULL DEFAULT 'Otro',
+  `medio` enum('Efectivo de caja','Yape/Plin','Transferencia','Tarjeta') NOT NULL DEFAULT 'Efectivo de caja',
   `motivo` varchar(200) NOT NULL,
   `estado` enum('Activo','Anulado') NOT NULL DEFAULT 'Activo',
   `registrado_por` int(11) DEFAULT NULL,
@@ -1319,6 +1375,7 @@ CREATE TABLE `egresos_caja` (
   `anulado_motivo` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_egresos_fecha` (`fecha`,`estado`),
+  KEY `idx_egresos_medio` (`medio`,`fecha`,`estado`),
   KEY `fk_egresos_registrado` (`registrado_por`),
   KEY `fk_egresos_anulado` (`anulado_por`),
   CONSTRAINT `fk_egresos_registrado` FOREIGN KEY (`registrado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,

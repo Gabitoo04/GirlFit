@@ -10,7 +10,7 @@ const crypto = require('crypto');
 const { io: conectar } = require('socket.io-client');
 const { iniciar } = require('./helpers/entorno');
 
-let ctx, admin, web, producto, foto;
+let ctx, admin, web, producto, foto, jpgEntrega;
 const sufijo = () => crypto.randomBytes(3).toString('hex');
 const dniNuevo = () => String(73000000 + Math.floor(Math.random() * 999999));
 const celularNuevo = () => '9' + String(10000000 + Math.floor(Math.random() * 89999999));
@@ -78,6 +78,7 @@ before(async () => {
   await admin.put('/api/delivery/config', { activo: true, costo: '8.50', gratis_desde: '1000' });
   const jpg = await require('sharp')({ create: { width: 60, height: 60, channels: 3, background: '#f192b9' } }).jpeg().toBuffer();
   foto = `data:image/jpeg;base64,${jpg.toString('base64')}`;
+  jpgEntrega = await require('sharp')({ create: { width: 1600, height: 900, channels: 3, background: '#88aa55' } }).jpeg().toBuffer();
 });
 after(() => ctx.cerrar());
 
@@ -217,6 +218,12 @@ describe('Portal del repartidor', () => {
     assert.equal((await yo.portal.post(`/api/repartidor/pedidos/${ventaId}/recoger`)).status, 200);
     assert.equal((await admin.post(`/api/delivery/pedidos/${ventaId}/asignar`, { repartidor_id: otro.id })).status, 409, 'ya salió: no se reasigna');
 
+    const sinFoto = await yo.portal.post(`/api/repartidor/pedidos/${ventaId}/entregar`, { metodo_pago: 'Yape', operacion: op() });
+    assert.equal(sinFoto.status, 400);
+    assert.match(sinFoto.datos.error, /foto de la entrega/, 'sin foto no se marca entregado');
+    assert.equal((await otro.portal.binario(`/api/repartidor/pedidos/${ventaId}/foto`, jpgEntrega, 'image/jpeg')).status, 403, 'el otro no sube fotos a pedidos ajenos');
+    assert.equal((await yo.portal.binario(`/api/repartidor/pedidos/${ventaId}/foto`, Buffer.from('no es una imagen, solo texto de relleno '.repeat(5)), 'image/jpeg')).status, 400);
+    assert.equal((await yo.portal.binario(`/api/repartidor/pedidos/${ventaId}/foto`, jpgEntrega, 'image/jpeg')).status, 200);
     const sinMetodo = await yo.portal.post(`/api/repartidor/pedidos/${ventaId}/entregar`, {});
     assert.equal(sinMetodo.status, 400);
     assert.equal((await yo.portal.post(`/api/repartidor/pedidos/${ventaId}/entregar`, { metodo_pago: 'Yape', operacion: op() })).status, 200);
@@ -355,5 +362,99 @@ describe('Condiciones para repartidores', () => {
       // Vacío = vuelven las de por defecto
       assert.match((await admin.put('/api/delivery/config', { ...antes, condiciones_repartidor: '  ' })).datos.condiciones_repartidor, /SOAT/);
     } finally { await admin.put('/api/delivery/config', antes); }
+  });
+});
+
+// Pedido del 20/11/2026: foto de la entrega y rendición del efectivo que cobra el repartidor
+describe('Foto de la entrega y rendición del repartidor', () => {
+  // Lleva un pedido contraentrega hasta "En camino" con el repartidor dado
+  async function enCamino(yo) {
+    const pedido = await pedidoDeClienta();
+    await admin.post(`/api/delivery/pedidos/${pedido.ventaId}/asignar`, { repartidor_id: yo.id });
+    await admin.post(`/api/delivery/pedidos/${pedido.ventaId}/listo`);
+    assert.equal((await yo.portal.post(`/api/repartidor/pedidos/${pedido.ventaId}/recoger`)).status, 200);
+    assert.equal((await yo.portal.binario(`/api/repartidor/pedidos/${pedido.ventaId}/foto`, jpgEntrega, 'image/jpeg')).status, 200);
+    return pedido;
+  }
+  const esperado = async () => (await admin.get('/api/caja')).datos.actual;
+
+  it('la foto se achica, la ve recepción y SOLO la dueña del pedido en Mi cuenta', async () => {
+    const yo = await nuevoRepartidor();
+    const { ventaId, cuenta } = await enCamino(yo);
+    assert.equal((await yo.portal.post(`/api/repartidor/pedidos/${ventaId}/entregar`, { metodo_pago: 'Tarjeta' })).status, 200, 'acepta tarjeta (POS) al recibir');
+    const panel = await admin.crudo(`/api/delivery/pedidos/${ventaId}/foto-entrega`);
+    assert.equal(panel.headers.get('content-type'), 'image/jpeg');
+    const meta = await require('sharp')(Buffer.from(await panel.arrayBuffer())).metadata();
+    assert.ok(meta.width <= 1280 && meta.height <= 1280, 'se guarda achicada');
+    const [ped] = (await cuenta.get('/api/publico/mi-cuenta/pedidos')).datos.filter(p => p.id === ventaId);
+    assert.equal(ped.con_foto, true);
+    assert.equal((await cuenta.crudo(`/api/publico/mi-cuenta/pedidos/${ventaId}/foto-entrega`)).status, 200);
+    const ajena = await pedidoDeClienta();
+    assert.equal((await ajena.cuenta.crudo(`/api/publico/mi-cuenta/pedidos/${ventaId}/foto-entrega`)).status, 404, 'otra clienta no la ve');
+    assert.equal((await ctx.cliente().crudo(`/api/publico/mi-cuenta/pedidos/${ventaId}/foto-entrega`)).status, 404);
+    const [lista] = (await admin.get('/api/delivery/pedidos')).datos.filter(p => p.id === ventaId);
+    assert.equal(lista.tiene_foto, true);
+  });
+
+  it('el efectivo queda en manos del repartidor hasta que recepción recibe su rendición; Yape y tarjeta no se rinden en efectivo', async (t) => {
+    // Otra prueba (negocio) cierra la caja de hoy: la rendición necesita la caja abierta
+    const hoy = require('../src/utils/constantes').fechaLocal();
+    const [[cierre]] = await ctx.pool.query('SELECT id FROM cierres_caja WHERE fecha = ?', [hoy]);
+    if (cierre) {
+      await ctx.pool.query("UPDATE cierres_caja SET fecha = '2000-01-02' WHERE id = ?", [cierre.id]);
+      t.after(() => ctx.pool.query('UPDATE cierres_caja SET fecha = ? WHERE id = ?', [hoy, cierre.id]));
+    }
+    const yo = await nuevoRepartidor();
+    const antes = await esperado();
+    const a = await enCamino(yo);
+    const b = await enCamino(yo);
+    const c = await enCamino(yo);
+    const total = async (id) => Number((await ctx.pool.query('SELECT total FROM ventas WHERE id = ?', [id]))[0][0].total);
+    const [ta, tb, tc] = [await total(a.ventaId), await total(b.ventaId), await total(c.ventaId)];
+    assert.equal((await yo.portal.post(`/api/repartidor/pedidos/${a.ventaId}/entregar`, { metodo_pago: 'Efectivo' })).status, 200);
+    assert.equal((await yo.portal.post(`/api/repartidor/pedidos/${b.ventaId}/entregar`, { metodo_pago: 'Yape', operacion: op() })).status, 200);
+    const mitad = Math.round(tc * 50) / 100;
+    const mixto = await yo.portal.post(`/api/repartidor/pedidos/${c.ventaId}/entregar`, { metodo_pago: 'Mixto', partes: [{ metodo_pago: 'Efectivo', monto: mitad }, { metodo_pago: 'Tarjeta', monto: Math.round((tc - mitad) * 100) / 100 }] });
+    assert.equal(mixto.status, 200, JSON.stringify(mixto.datos));
+    const efectivo = Math.round((ta + mitad) * 100) / 100;
+
+    // La caja no lo cuenta todavía: lo muestra "en manos de repartidores"
+    let caja = await esperado();
+    assert.equal(caja.esperadoEfectivo, antes.esperadoEfectivo, 'el efectivo del repartidor no está en la caja');
+    assert.ok(caja.enManosRepartidores >= efectivo);
+
+    // Su portal: lo que cobró hoy y lo que debe
+    const suyo = (await yo.portal.get('/api/repartidor/rendicion')).datos;
+    assert.deepEqual([suyo.hoy.entregados, suyo.por_rendir.pedidos, suyo.por_rendir.efectivo, suyo.por_rendir.yape_plin, suyo.por_rendir.tarjeta],
+      [3, 3, efectivo, tb, Math.round((tc - mitad) * 100) / 100]);
+
+    // Recepción: pendiente por repartidor y detalle con sus pedidos
+    const [pend] = (await admin.get('/api/delivery/rendiciones/pendientes')).datos.filter(x => x.repartidor_id === yo.id);
+    assert.equal(pend.efectivo, efectivo);
+    const det = (await admin.get(`/api/delivery/rendiciones/pendientes/${yo.id}`)).datos;
+    assert.deepEqual(det.pedidos.map(p => p.id).sort(), [a.ventaId, b.ventaId, c.ventaId].sort());
+
+    // Si falta dinero hay que explicarlo
+    const sinMotivo = await admin.post(`/api/delivery/rendiciones/${yo.id}/recibir`, { efectivo_recibido: efectivo - 1 });
+    assert.equal(sinMotivo.status, 400);
+    assert.match(sinMotivo.datos.error, /explica la diferencia/);
+    const r = await admin.post(`/api/delivery/rendiciones/${yo.id}/recibir`, { efectivo_recibido: efectivo - 1, observaciones: 'dio vuelto de más' });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.deepEqual([r.datos.pedidos, r.datos.diferencia], [3, -1]);
+    assert.equal((await admin.post(`/api/delivery/rendiciones/${yo.id}/recibir`, { efectivo_recibido: 0 })).status, 409, 'ya no debe nada');
+
+    // Ahora sí entra a la caja de hoy (lo contado)
+    caja = await esperado();
+    assert.equal(caja.esperadoEfectivo, Math.round((antes.esperadoEfectivo + efectivo - 1) * 100) / 100);
+    assert.ok(caja.rendiciones.some(x => x.id === r.datos.id));
+    assert.equal((await yo.portal.get('/api/repartidor/rendicion')).datos.por_rendir.efectivo, 0);
+
+    // Historial por día y de rendiciones
+    const h = (await admin.get(`/api/delivery/rendiciones/historial?repartidor_id=${yo.id}`)).datos;
+    assert.deepEqual([h.dias.length, h.dias[0].entregados, h.dias[0].efectivo, h.dias[0].debe], [1, 3, efectivo, 0]);
+    assert.deepEqual([h.rendiciones.length, h.rendiciones[0].efectivo_recibido, h.rendiciones[0].observaciones], [1, efectivo - 1, 'dio vuelto de más']);
+    assert.equal((await admin.get(`/api/delivery/rendiciones/${r.datos.id}`)).datos.pedidos.length, 3);
+    const dia = (await admin.get(`/api/delivery/rendiciones/dia?repartidor_id=${yo.id}&fecha=${h.dias[0].dia}`)).datos;
+    assert.equal(dia.pedidos.every(p => p.rendido && p.tiene_foto), true);
   });
 });

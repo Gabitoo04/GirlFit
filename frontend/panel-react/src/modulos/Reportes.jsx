@@ -220,13 +220,13 @@ export default function Reportes({ sesion, ir }) {
   let kpis = null, graficos = null, porMetodo = null, porTipo = null, horaPico = null;
   if (ingresos && ingresos.ing) {
     const { ing, asis, previo, agrupado } = ingresos;
-    const promedio = (r) => (r.cantidad ? r.total / r.cantidad : 0);
     kpis = (
       <>
         <Indicador titulo="Ingresos cobrados" valor={soles(ing.resumen.total)} detalle={`${ing.resumen.cantidad} pago(s)`}
           comparacion={<Comparacion actual={Number(ing.resumen.total)} previo={Number(previo.ing.resumen.total)} />} />
-        <Indicador titulo="Pago promedio" valor={soles(promedio(ing.resumen))} detalle="lo que paga cada clienta por cobro"
-          comparacion={<Comparacion actual={promedio(ing.resumen)} previo={promedio(previo.ing.resumen)} />} />
+        <Indicador titulo="Gastos del local" valor={soles(ing.gastos ? ing.gastos.total : 0)}
+          detalle={`quedan ${soles(Number(ing.resumen.total) - Number(ing.gastos ? ing.gastos.total : 0))} (ingresos − gastos)`}
+          comparacion={<Comparacion actual={Number(ing.gastos ? ing.gastos.total : 0)} previo={Number(previo.ing.gastos ? previo.ing.gastos.total : 0)} malo />} />
         <Indicador titulo="Asistencias" valor={Number(asis.resumen.ingresos || 0)} detalle={`${asis.resumen.clientas || 0} clienta(s) distintas`}
           comparacion={<Comparacion actual={Number(asis.resumen.ingresos || 0)} previo={Number(previo.asis.resumen.ingresos || 0)} />} />
         <Indicador titulo="Ingresos denegados" valor={Number(asis.resumen.denegados || 0)} detalle="llegaron con la membresía vencida o congelada"

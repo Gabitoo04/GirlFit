@@ -1,7 +1,12 @@
 // =============================================
 // GIRL FIT - Cierre de caja diario
 // =============================================
-// El sistema calcula lo esperado: efectivo cobrado en recepción menos las salidas de efectivo (egresos) del día.
+// El sistema calcula lo esperado: efectivo cobrado en recepción, más el efectivo que los repartidores rindieron ese
+// día, menos las salidas de efectivo (egresos pagados con efectivo de la caja) del día.
+// El efectivo que cobra un repartidor del gimnasio al entregar (pagos.repartidor_id) no está en la caja hasta que lo
+// rinde (rendicionService): mientras tanto se muestra aparte como "en manos de repartidores".
+// Gastos del local (luz, agua, alquiler...): de cualquier fecha y pagados con cualquier medio; solo los de
+// "Efectivo de caja" restan del cierre.
 // Quien cierra declara el efectivo contado y queda registrada la diferencia. Un cierre por día.
 // Si después del cierre se anula o registra un pago de ese día, el cierre lo señala.
 // Cada cobro tiene un medio: Efectivo, POS (tarjeta en recepción), Yape/Plin (Yape, Plin o transferencia en
@@ -18,7 +23,10 @@ const redondear = (n) => Math.round(Number(n || 0) * 100) / 100;
 const MEDIOS = ['Efectivo', 'POS', 'Yape/Plin', 'Online'];
 const MEDIO_SQL = `CASE WHEN p.canal = 'En línea' THEN 'Online' WHEN p.metodo_pago = 'Mixto' THEN 'En partes' WHEN p.metodo_pago = 'Efectivo' THEN 'Efectivo'
   WHEN p.metodo_pago = 'Tarjeta' THEN 'POS' ELSE 'Yape/Plin' END`;
-const CATEGORIAS_EGRESO = ['Compra', 'Pago a proveedor', 'Retiro del dueño', 'Devolución a clienta', 'Otro'];
+const CATEGORIAS_EGRESO = ['Luz', 'Agua', 'Alquiler', 'Internet y teléfono', 'Sueldos', 'Mantenimiento', 'Pago a repartidor',
+  'Compra', 'Pago a proveedor', 'Retiro del dueño', 'Devolución a clienta', 'Otro'];
+const MEDIOS_EGRESO = ['Efectivo de caja', 'Yape/Plin', 'Transferencia', 'Tarjeta'];
+const EFECTIVO_CAJA = 'Efectivo de caja';
 
 function validarFecha(fecha) {
   fecha = fecha || fechaLocal();
@@ -53,17 +61,32 @@ async function calcular(fecha) {
     `SELECT e.id, e.monto, e.categoria, e.motivo, e.estado, e.creado_en, e.anulado_en, e.anulado_motivo,
             u.nombre AS registrado_por, ua.nombre AS anulado_por
        FROM egresos_caja e LEFT JOIN usuarios u ON u.id = e.registrado_por LEFT JOIN usuarios ua ON ua.id = e.anulado_por
-      WHERE e.fecha = ? ORDER BY e.id`, [fecha]);
+      WHERE e.fecha = ? AND e.medio = ? ORDER BY e.id`, [fecha, EFECTIVO_CAJA]);
+  // Efectivo cobrado por repartidores ese día (lo tienen ellos hasta rendirlo) y lo que rindieron ese día
+  const [[{ efectivoRepartidores }]] = await pool.query(
+    `SELECT COALESCE(SUM(p.monto), 0) efectivoRepartidores FROM ${PAGOS_POR_METODO} p
+      WHERE ${rangoDia} AND p.estado = 'Pagado' AND p.metodo_pago = 'Efectivo' AND p.repartidor_id IS NOT NULL`, [fecha, fecha]);
+  const [rendiciones] = await pool.query(
+    `SELECT r.id, r.efectivo_recibido, r.pedidos, DATE_FORMAT(r.creado_en, '%H:%i') hora, CONCAT(rp.nombres, ' ', rp.apellidos) repartidor
+       FROM rendiciones_repartidor r JOIN repartidores rp ON rp.id = r.repartidor_id WHERE r.fecha = ? ORDER BY r.id`, [fecha]);
+  const [[{ enManos }]] = await pool.query(
+    `SELECT COALESCE(SUM(p.monto), 0) enManos FROM ${PAGOS_POR_METODO} p
+      WHERE p.estado = 'Pagado' AND p.metodo_pago = 'Efectivo' AND p.repartidor_id IS NOT NULL AND p.rendicion_id IS NULL`);
 
   const totalCobrado = redondear(porMetodo.reduce((s, m) => s + Number(m.total), 0));
   const porMedio = MEDIOS.map(m => { const f = medios.find(x => x.medio === m); return { medio: m, cantidad: f ? Number(f.cantidad) : 0, total: redondear(f ? f.total : 0) }; });
-  // En la caja física solo está el efectivo cobrado en recepción, menos lo que se sacó (egresos activos)
-  const efectivoCobrado = porMedio.find(m => m.medio === 'Efectivo').total;
+  // En la caja física está el efectivo cobrado en recepción y el que rindieron los repartidores, menos lo que se sacó
+  const efectivoCobrado = redondear(porMedio.find(m => m.medio === 'Efectivo').total - Number(efectivoRepartidores));
+  const totalRendido = redondear(rendiciones.reduce((t, r) => t + Number(r.efectivo_recibido), 0));
   const totalEgresos = redondear(egresos.filter(e => e.estado === 'Activo').reduce((t, e) => t + Number(e.monto), 0));
   return {
     fecha,
-    esperadoEfectivo: redondear(efectivoCobrado - totalEgresos),
+    esperadoEfectivo: redondear(efectivoCobrado + totalRendido - totalEgresos),
     efectivoCobrado,
+    totalRendido,
+    rendiciones: rendiciones.map(r => ({ ...r, efectivo_recibido: redondear(r.efectivo_recibido) })),
+    efectivoRepartidores: redondear(efectivoRepartidores),
+    enManosRepartidores: fecha === fechaLocal() ? redondear(enManos) : null,
     totalEgresos,
     egresos: egresos.map(e => ({ ...e, monto: redondear(e.monto) })),
     porMedio,
@@ -111,7 +134,7 @@ async function cerrar({ fecha, declarado_efectivo, observaciones }, usuarioId) {
       `INSERT INTO cierres_caja (fecha, esperado_efectivo, declarado_efectivo, diferencia, total_cobrado, totales, observaciones, cerrado_por)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [actual.fecha, actual.esperadoEfectivo, redondear(declarado), diferencia, actual.totalCobrado,
-       JSON.stringify({ porMetodo: actual.porMetodo, porMedio: actual.porMedio, porUsuario: actual.porUsuario, anulados: actual.anulados.length, efectivoCobrado: actual.efectivoCobrado, totalEgresos: actual.totalEgresos }), observaciones || null, usuarioId]
+       JSON.stringify({ porMetodo: actual.porMetodo, porMedio: actual.porMedio, porUsuario: actual.porUsuario, anulados: actual.anulados.length, efectivoCobrado: actual.efectivoCobrado, totalRendido: actual.totalRendido, totalEgresos: actual.totalEgresos }), observaciones || null, usuarioId]
     );
     return { id: r.insertId, fecha: actual.fecha, esperadoEfectivo: actual.esperadoEfectivo, declarado: redondear(declarado), diferencia, totalCobrado: actual.totalCobrado };
   } catch (e) {
@@ -130,45 +153,102 @@ async function historial(q) {
   return filas;
 }
 
-// ---------- Salidas de efectivo (egresos) ----------
-// Solo del día de hoy y mientras la caja de hoy siga abierta (después del cierre ya no cuadraría)
-async function cajaAbiertaHoy() {
+// ---------- Salidas de efectivo y gastos del local (egresos) ----------
+// Con efectivo de la caja: solo del día de hoy y mientras la caja de hoy siga abierta (después del cierre ya no
+// cuadraría). Con Yape/Plin, transferencia o tarjeta: de cualquier fecha hasta hoy (no tocan el cierre).
+async function cajaAbiertaHoy(que = 'registrar ni anular salidas de efectivo') {
   const hoy = fechaLocal();
   const [[cierre]] = await pool.query('SELECT id FROM cierres_caja WHERE fecha = ?', [hoy]);
-  if (cierre) throw new AppError('La caja de hoy ya está cerrada: ya no se pueden registrar ni anular salidas de efectivo.', 409);
+  if (cierre) throw new AppError(`La caja de hoy ya está cerrada: ya no se pueden ${que}.`, 409);
   return hoy;
 }
 
-async function registrarEgreso({ monto, categoria, motivo }, usuarioId) {
+async function registrarEgreso({ monto, categoria, motivo, medio, fecha }, usuarioId) {
   const validar = require('../utils/validar');
-  const hoy = await cajaAbiertaHoy();
+  medio = medio || EFECTIVO_CAJA;
+  if (!MEDIOS_EGRESO.includes(medio)) throw new AppError('Elige cómo se pagó.');
   const valor = validar.monto(monto, { campo: 'El monto', min: 0, max: 100000 });
   if (!(valor > 0)) throw new AppError('El monto debe ser mayor a 0.');
-  if (!CATEGORIAS_EGRESO.includes(categoria)) throw new AppError('Elige el tipo de salida.');
-  const texto = validar.textoLibre(motivo, { campo: 'El motivo', obligatorio: true, max: 200, real: true });
-  if (texto.length < 4) throw new AppError('Explica en pocas palabras para qué se sacó el dinero.');
-  // No se puede sacar más efectivo del que hay en la caja
-  const { esperadoEfectivo } = await calcular(hoy);
-  if (valor > esperadoEfectivo) throw new AppError(`En la caja solo debería haber ${'S/ ' + esperadoEfectivo.toFixed(2)} en efectivo.`);
-  const [r] = await pool.query('INSERT INTO egresos_caja (fecha, monto, categoria, motivo, registrado_por) VALUES (?, ?, ?, ?, ?)',
-    [hoy, redondear(valor), categoria, texto, usuarioId]);
-  return { id: r.insertId, fecha: hoy, monto: redondear(valor), categoria, motivo: texto };
+  if (!CATEGORIAS_EGRESO.includes(categoria)) throw new AppError('Elige el tipo de gasto.');
+  const texto = validar.textoLibre(motivo, { campo: 'El detalle', obligatorio: true, max: 200, real: true });
+  if (texto.length < 4) throw new AppError('Explica en pocas palabras para qué fue el dinero.');
+  let dia;
+  if (medio === EFECTIVO_CAJA) {
+    dia = await cajaAbiertaHoy();
+    if (fecha && fecha !== dia) throw new AppError('Con efectivo de la caja solo se anotan gastos de hoy (el efectivo de otros días ya se contó en su cierre).');
+    // No se puede sacar más efectivo del que hay en la caja
+    const { esperadoEfectivo } = await calcular(dia);
+    if (valor > esperadoEfectivo) throw new AppError(`En la caja solo debería haber ${'S/ ' + esperadoEfectivo.toFixed(2)} en efectivo.`);
+  } else {
+    dia = fecha || fechaLocal();
+    if (FECHA.test(dia) && dia > fechaLocal()) throw new AppError('La fecha del gasto no puede ser futura.');
+    dia = validar.fecha(dia, { campo: 'La fecha del gasto', tipo: 'filtro' });
+  }
+  const [r] = await pool.query('INSERT INTO egresos_caja (fecha, monto, categoria, medio, motivo, registrado_por) VALUES (?, ?, ?, ?, ?, ?)',
+    [dia, redondear(valor), categoria, medio, texto, usuarioId]);
+  return { id: r.insertId, fecha: dia, monto: redondear(valor), categoria, medio, motivo: texto };
 }
 
 async function anularEgreso(id, motivo, usuarioId) {
-  const hoy = await cajaAbiertaHoy();
   const texto = String(motivo || '').trim().slice(0, 255);
-  if (texto.length < 4) throw new AppError('Indica por qué se anula la salida.');
-  const [[e]] = await pool.query("SELECT id, fecha, monto, categoria, estado, DATE_FORMAT(fecha, '%Y-%m-%d') AS dia FROM egresos_caja WHERE id = ?", [id]);
-  if (!e) throw new AppError('Salida no encontrada.', 404);
-  if (e.estado !== 'Activo') throw new AppError('Esa salida ya estaba anulada.');
-  if (e.dia !== hoy) throw new AppError('Solo se pueden anular salidas de hoy.');
+  if (texto.length < 4) throw new AppError('Indica por qué se anula.');
+  const [[e]] = await pool.query("SELECT id, fecha, monto, categoria, medio, estado, DATE_FORMAT(fecha, '%Y-%m-%d') AS dia FROM egresos_caja WHERE id = ?", [id]);
+  if (!e) throw new AppError('Gasto no encontrado.', 404);
+  if (e.estado !== 'Activo') throw new AppError('Ese gasto ya estaba anulado.');
+  if (e.medio === EFECTIVO_CAJA) {
+    const hoy = await cajaAbiertaHoy();
+    if (e.dia !== hoy) throw new AppError('Las salidas de efectivo de la caja solo se pueden anular el mismo día.');
+  }
   await pool.query("UPDATE egresos_caja SET estado = 'Anulado', anulado_por = ?, anulado_en = NOW(), anulado_motivo = ? WHERE id = ?", [usuarioId, texto, id]);
   return { id: Number(id), monto: Number(e.monto), categoria: e.categoria };
+}
+
+// Gastos del local de un mes ('AAAA-MM'): lista, total por tipo y por medio (los anulados se listan pero no suman)
+async function gastos({ mes, categoria } = {}) {
+  const hoy = fechaLocal();
+  mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(mes || '')) ? mes : hoy.slice(0, 7);
+  if (mes > hoy.slice(0, 7)) throw new AppError('Ese mes todavía no llega.');
+  const desde = `${mes}-01`;
+  const filtros = ['e.fecha >= ?', 'e.fecha < (? + INTERVAL 1 MONTH)'];
+  const params = [desde, desde];
+  if (categoria) {
+    if (!CATEGORIAS_EGRESO.includes(categoria)) throw new AppError('Tipo de gasto inválido.');
+    filtros.push('e.categoria = ?'); params.push(categoria);
+  }
+  const [filas] = await pool.query(
+    `SELECT e.id, DATE_FORMAT(e.fecha, '%Y-%m-%d') fecha, e.monto, e.categoria, e.medio, e.motivo, e.estado, e.anulado_motivo,
+            u.nombre AS registrado_por, ua.nombre AS anulado_por, f.egreso_id IS NOT NULL AS tiene_foto,
+            (e.medio <> ? OR (e.fecha = ? AND NOT EXISTS (SELECT 1 FROM cierres_caja c WHERE c.fecha = e.fecha))) AS anulable
+       FROM egresos_caja e LEFT JOIN usuarios u ON u.id = e.registrado_por LEFT JOIN usuarios ua ON ua.id = e.anulado_por
+       LEFT JOIN egresos_fotos f ON f.egreso_id = e.id
+      WHERE ${filtros.join(' AND ')} ORDER BY e.fecha DESC, e.id DESC`, [EFECTIVO_CAJA, hoy, ...params]);
+  const activos = filas.filter(f => f.estado === 'Activo');
+  const sumarPor = (campo) => Object.entries(activos.reduce((m, f) => { m[f[campo]] = (m[f[campo]] || 0) + Number(f.monto); return m; }, {}))
+    .map(([nombre, total]) => ({ nombre, total: redondear(total) })).sort((a, b) => b.total - a.total);
+  return {
+    mes,
+    total: redondear(activos.reduce((t, f) => t + Number(f.monto), 0)),
+    porCategoria: sumarPor('categoria'),
+    porMedio: sumarPor('medio'),
+    gastos: filas.map(f => ({ ...f, monto: redondear(f.monto), tiene_foto: !!f.tiene_foto, anulable: f.estado === 'Activo' && !!f.anulable }))
+  };
+}
+
+// Foto del recibo (opcional): se achica y se guarda sin metadatos
+async function guardarFotoEgreso(id, buffer) {
+  const [[e]] = await pool.query("SELECT id FROM egresos_caja WHERE id = ? AND estado = 'Activo'", [Number(id) || 0]);
+  if (!e) throw new AppError('Gasto no encontrado.', 404);
+  const foto = await require('../utils/imagen').fotoJpeg(buffer);
+  await pool.query('INSERT INTO egresos_fotos (egreso_id, foto) VALUES (?, ?) ON DUPLICATE KEY UPDATE foto = VALUES(foto), creado_en = NOW()', [e.id, foto]);
+  return { id: e.id };
+}
+async function fotoEgreso(id) {
+  const [[f]] = await pool.query('SELECT foto FROM egresos_fotos WHERE egreso_id = ?', [Number(id) || 0]);
+  return f ? f.foto : null;
 }
 
 // Salidas y cierre comparten candado: dos salidas a la vez no gastan el mismo efectivo y ninguna queda después del cierre
 const { conCandado } = require('../utils/candado');
 const enCaja = (fn) => (...a) => conCandado('caja', () => fn(...a));
-module.exports = { MEDIOS, MEDIO_SQL, CATEGORIAS_EGRESO, calcular, obtener, cerrar: enCaja(cerrar), historial,
-  registrarEgreso: enCaja(registrarEgreso), anularEgreso: enCaja(anularEgreso) };
+module.exports = { MEDIOS, MEDIO_SQL, CATEGORIAS_EGRESO, MEDIOS_EGRESO, calcular, obtener, cerrar: enCaja(cerrar), historial,
+  registrarEgreso: enCaja(registrarEgreso), anularEgreso: enCaja(anularEgreso), gastos, guardarFotoEgreso, fotoEgreso, cajaAbiertaHoy };

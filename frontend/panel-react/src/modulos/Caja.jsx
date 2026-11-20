@@ -3,7 +3,8 @@
 // =============================================
 // Pantalla guiada en 3 pasos: 1) revisar lo cobrado (por medio: Efectivo, POS, Yape/Plin, Online), 2) escribir el
 // efectivo contado, 3) cerrar. La diferencia se ve grande y con color. Las salidas de efectivo (egresos) del día se
-// anotan aquí con su motivo y se restan de lo que debe haber en la caja.
+// anotan aquí con su motivo y se restan de lo que debe haber en la caja. El efectivo que rinden los repartidores
+// (Delivery → Rendiciones) se suma el día que se recibe. Pestaña Gastos: gastos del local de cualquier fecha (CajaGastos.jsx).
 // Misma API que el módulo antiguo (/api/caja, /api/caja/historial, /api/caja/cerrar).
 // Tiempo real: un pago, venta o anulación (áreas 'cuentas' y 'productos') actualiza los montos del día.
 import { useCallback, useEffect, useState } from 'react';
@@ -20,8 +21,9 @@ import { puede } from '../nucleo/sesion';
 import './Caja.css';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 import { rangoFecha } from '../nucleo/fechas';
+import CajaGastos, { CATEGORIAS_GASTO } from './CajaGastos.jsx';
 
-const CATEGORIAS = ['Compra', 'Pago a proveedor', 'Retiro del dueño', 'Devolución a clienta', 'Otro'];
+const CATEGORIAS = CATEGORIAS_GASTO;
 const ayer = () => { const d = new Date(); d.setDate(d.getDate() - 1); return hoyTexto(d); };
 
 // Resultado del conteo: cuadra (verde), sobra (ámbar) o falta (rojo)
@@ -38,6 +40,7 @@ const htmlDiferencia = (dif) => {
 };
 
 export default function Caja({ sesion, ir }) {
+  const [pestana, setPestana] = useState('cierre'); // cierre | gastos
   const [fecha, setFecha] = useState(hoyTexto());
   const [datos, setDatos] = useState(null); // respuesta de /api/caja (null = cargando)
   const [falla, setFalla] = useState('');
@@ -111,7 +114,7 @@ export default function Caja({ sesion, ir }) {
     const r = await Swal.fire({
       title: 'Registrar salida de efectivo',
       html: `<div class="text-start">
-        <p class="small text-muted mb-2">En la caja debería haber <b>${soles(esperado)}</b>. Lo que saques se resta de ahí.</p>
+        <p class="small text-muted mb-2">En la caja debería haber <b>${soles(esperado)}</b>. Lo que saques se resta de ahí. (Gastos pagados por Yape, transferencia o tarjeta: pestaña Gastos del local.)</p>
         <label class="form-label small fw-bold mb-1" for="egr_monto">Monto (S/)</label>
         <input id="egr_monto" class="form-control mb-2" inputmode="decimal" placeholder="Ej.: 25.00" autocomplete="off">
         <label class="form-label small fw-bold mb-1" for="egr_cat">Tipo de salida</label>
@@ -131,7 +134,7 @@ export default function Caja({ sesion, ir }) {
         if (!(monto > 0)) { Swal.showValidationMessage('Escribe el monto'); return false; }
         if (monto > esperado) { Swal.showValidationMessage(`En la caja solo debería haber ${soles(esperado)}`); return false; }
         if (motivo.length < 4) { Swal.showValidationMessage('Escribe para qué se sacó el dinero'); return false; }
-        return { monto, categoria: document.getElementById('egr_cat').value, motivo };
+        return { monto, categoria: document.getElementById('egr_cat').value, motivo, medio: 'Efectivo de caja' };
       }
     });
     if (!r.isConfirmed) return;
@@ -154,6 +157,17 @@ export default function Caja({ sesion, ir }) {
   const pagHistorial = usePaginaLocal(historial);
   return (
     <Pagina titulo="Cierre de Caja" icono="fa-cash-register" sesion={sesion} ir={ir}>
+      <ul className="nav nav-pills mb-3" role="tablist">
+        {[['cierre', 'fa-cash-register', 'Cierre del día'], ['gastos', 'fa-file-invoice-dollar', 'Gastos del local']].map(([id, icono, texto]) => (
+          <li key={id} className="nav-item" role="presentation">
+            <button type="button" role="tab" aria-selected={pestana === id} className={`nav-link${pestana === id ? ' active' : ''}`} id={`caja-tab-${id}`} onClick={() => setPestana(id)}>
+              <i className={`fas ${icono} me-2`}></i>{texto}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {pestana === 'gastos' ? <CajaGastos cajaHoyCerrada={esHoy && !!c} /> : null}
+      <div hidden={pestana !== 'cierre'}>
       {/* Día y estado */}
       <div className="mb-3">
         <div className="d-flex flex-wrap align-items-center gap-2">
@@ -241,7 +255,8 @@ export default function Caja({ sesion, ir }) {
             <div className="table-container h-100 caja-paso">
               <div className="caja-paso-titulo"><span>2</span>Cuenta el efectivo de la caja</div>
               <div className="caja-esperado">Debe haber <strong>{soles(esperado)}</strong></div>
-              {a.totalEgresos ? <div className="small text-muted mb-2">Efectivo cobrado {soles(a.efectivoCobrado)} − salidas {soles(a.totalEgresos)}</div> : null}
+              {a.totalEgresos || a.totalRendido ? <div className="small text-muted mb-2" id="caja_desglose">Efectivo cobrado {soles(a.efectivoCobrado)}{a.totalRendido ? <> + rendido por repartidores {soles(a.totalRendido)}</> : null}{a.totalEgresos ? <> − salidas {soles(a.totalEgresos)}</> : null}</div> : null}
+              {a.enManosRepartidores ? <div className="small text-warning-emphasis mb-2" id="caja_en_manos"><i className="fas fa-motorcycle me-1"></i>Los repartidores tienen {soles(a.enManosRepartidores)} en efectivo por rendir: no está en la caja hasta que lo recibas en Delivery → Rendiciones.</div> : null}
               <CampoNumero etiqueta="Efectivo contado en caja (S/)" valor={declarado} alCambiar={setDeclarado} decimales={2} min={0} clase="" id="caja_declarado" placeholder="Ej.: 350.00" />
             </div>
           </div>
@@ -346,6 +361,7 @@ export default function Caja({ sesion, ir }) {
           </table>
         </div>
           <ControlesPagina lista={pagHistorial} />
+      </div>
       </div>
     </Pagina>
   );
