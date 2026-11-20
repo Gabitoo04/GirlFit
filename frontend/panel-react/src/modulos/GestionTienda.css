@@ -2,6 +2,9 @@
 .gt-ico { color: #AD5577; width: 18px; margin-right: 6px; }
 .gt-logos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .gt-logo { border: 1.5px solid #EEE7DF; border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.gt-logo { position: relative; }
+.gt-logo.en-uso { border-color: #AD5577; box-shadow: 0 0 0 2px rgba(173, 85, 119, .18); }
+.gt-logo-uso { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: #AD5577; color: #fff; font-size: .72rem; font-weight: 700; padding: 2px 10px; border-radius: 999px; white-space: nowrap; z-index: 1; }
 .gt-logo-img { width: 100%; aspect-ratio: 4/3; border-radius: 10px; background: #2E2E2E; display: flex; align-items: center; justify-content: center; padding: 10px; }
 .gt-logo-img img { max-width: 85%; max-height: 75%; object-fit: contain; }
 .gt-yape { background: #FDF0F5; border-radius: 14px; padding: 12px; }

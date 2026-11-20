@@ -37,6 +37,12 @@ describe('Logo activo en el panel, la web y los correos', () => {
     const despues = await email.logo();
     assert.ok(despues && !despues.equals(antes), 'los correos usan el logo nuevo');
     assert.ok(require('../src/services/configWebService').leer().logo_version, 'queda la versión del logo');
+    // La galería dice cuál está en uso (el panel lo marca "En uso") y la versión para la vista previa
+    const g = await admin.get('/api/logos');
+    assert.equal(g.status, 200);
+    assert.ok(g.datos.logos.includes(subida.datos.filename));
+    assert.equal(g.datos.activo, subida.datos.filename);
+    assert.ok(g.datos.version > 0);
   });
 
   it('activar un archivo que no existe o con otra ruta no hace nada', async () => {

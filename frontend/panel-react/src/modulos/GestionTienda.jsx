@@ -23,7 +23,7 @@ const mensajeDe = (e) => (e.estado ? e.message : 'Error de conexión');
 
 export default function GestionTienda({ sesion, ir }) {
   // ----- Logos -----
-  const [logos, setLogos] = useState(null); // null = cargando, 'error' = falló
+  const [logos, setLogos] = useState(null); // { logos, activo, version }; null = cargando, 'error' = falló
   const [logoNuevo, setLogoNuevo] = useState(null); // data URL del archivo elegido
   const archivoLogo = useRef(null);
   // ----- Enlaces y contacto -----
@@ -115,9 +115,12 @@ export default function GestionTienda({ sesion, ir }) {
       const d = await api('/api/logos/set_active', { metodo: 'POST', cuerpo: { filename: archivo } });
       if (!d.success) return toast(d.error || 'Error', 'error');
       toast('Logotipo activo actualizado!');
+      // Al instante: marca el nuevo como "En uso" y la vista previa lo muestra (versión nueva, no el guardado)
+      const v = Date.now();
+      setLogos(l => (l && l.logos ? { ...l, activo: archivo, version: v } : l));
       // Refrescar el logo del menú y el ícono de la pestaña
-      document.querySelectorAll('.logo-sidebar').forEach(img => { img.src = '/img/logo.png?v=' + Date.now(); });
-      document.querySelectorAll('link[rel="icon"]').forEach(l => { l.href = '/img/logo.png?v=' + Date.now(); });
+      document.querySelectorAll('.logo-sidebar').forEach(img => { img.src = '/img/logo.png?v=' + v; });
+      document.querySelectorAll('link[rel="icon"]').forEach(l => { l.href = '/img/logo.png?v=' + v; });
     } catch (e) { toast(mensajeDe(e), 'error'); }
   }
 
@@ -202,7 +205,8 @@ export default function GestionTienda({ sesion, ir }) {
     xhr.send(archivo);
   }
 
-  const [version] = useState(() => Date.now());
+  // Versión del logo activo (cambia al elegir otro): la vista previa pide la imagen nueva y no la guardada
+  const version = logos && logos.version ? logos.version : 0;
   const enlacesPrevia = [['fab fa-whatsapp', config.whatsapp ? 'WhatsApp' : ''], ['fab fa-instagram', config.instagram ? 'Instagram' : ''], ['fas fa-phone', config.telefono], ['fas fa-envelope', config.correo]].filter(x => x[1]);
   const activos = (videos || []).filter(v => v.activo);
 
@@ -232,16 +236,22 @@ export default function GestionTienda({ sesion, ir }) {
             ) : null}
             <div id="galeriaLogos" className="gt-logos">
               {logos === null ? <div className="text-secondary small">Cargando galería...</div>
-                : logos === 'error' || !Array.isArray(logos) ? <div className="text-danger small">Error cargando galería.</div>
-                  : !logos.length ? <div className="text-secondary small">Aún no hay logos en la galería. Sube el primero con "Subir otro".</div>
-                    : logos.map(f => (
-                      <div className="gt-logo" key={f}>
-                        <div className="gt-logo-img"><img src={`/img/logos/${f}`} alt="" /></div>
-                        <AccionesFila
-                          acciones={[{ texto: 'Usar', icono: 'fa-check', onClick: () => usarLogo(String(f)) }]}
-                          menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminarLogo(String(f)) }]} />
-                      </div>
-                    ))}
+                : logos === 'error' || !logos || !Array.isArray(logos.logos) ? <div className="text-danger small">Error cargando galería.</div>
+                  : !logos.logos.length ? <div className="text-secondary small">Aún no hay logos en la galería. Sube el primero con "Subir otro".</div>
+                    : logos.logos.map(f => {
+                      const enUso = f === logos.activo;
+                      return (
+                        <div className={`gt-logo${enUso ? ' en-uso' : ''}`} key={f}>
+                          {enUso ? <span className="gt-logo-uso"><i className="fas fa-check-circle me-1"></i>En uso</span> : null}
+                          <div className="gt-logo-img"><img src={`/img/logos/${f}`} alt="" /></div>
+                          <AccionesFila
+                            acciones={[enUso
+                              ? { texto: 'En uso', icono: 'fa-check', clase: 'btn-success', deshabilitado: true, titulo: 'Este es el logo que se ve ahora en el sistema, la web y los correos', onClick: () => {} }
+                              : { texto: 'Usar', icono: 'fa-check', onClick: () => usarLogo(String(f)) }]}
+                            menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminarLogo(String(f)) }]} />
+                        </div>
+                      );
+                    })}
             </div>
           </div>
 
@@ -330,7 +340,7 @@ export default function GestionTienda({ sesion, ir }) {
           </div>
         </div>
 
-        <VistaPrevia>
+        <VistaPrevia versionLogo={version}>
           {() => (
             <>
               <div className="gt-previa-inicio">

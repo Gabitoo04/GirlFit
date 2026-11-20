@@ -64,7 +64,8 @@ export function EditorWeb({ id, titulo, alGuardar, alCancelar, alEliminar, guard
 }
 
 // Vista previa con la barra de la web arriba. children(movil) dibuja la sección.
-export function VistaPrevia({ children }) {
+// versionLogo: al cambiar el logo, la imagen se vuelve a pedir (sin ella el navegador muestra el anterior guardado)
+export function VistaPrevia({ children, versionLogo }) {
   const [movil, setMovil] = useState(false);
   return (
     <aside className="gf-web-previa">
@@ -77,7 +78,7 @@ export function VistaPrevia({ children }) {
       </div>
       <div className={`gf-web-marco${movil ? ' movil' : ''}`}>
         <div className="gf-web-barra">
-          <img src="/img/logo.png" alt="GIRL FIT" />
+          <img src={`/img/logo.png${versionLogo ? `?v=${versionLogo}` : ''}`} alt="GIRL FIT" />
           <span className="flex-grow-1"></span>
           {!movil ? <span className="gf-web-barra-enlaces"><span>Espacios</span><span>Membresías</span><span>Locales</span><span>Tienda</span></span> : null}
           <span className="gf-web-barra-boton">Inscríbete</span>

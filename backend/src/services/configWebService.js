@@ -34,8 +34,21 @@ function archivoLogo(nombre) {
 // Solo el nombre del archivo: evita rutas como ../../app.js
 const rutaLogo = (nombre) => path.join(LOGOS_DIR, path.basename(String(nombre || '')));
 
+// Galería de logos, cuál está en uso y su versión (para que la vista previa no muestre el anterior guardado).
+// El activo se reconoce comparando el archivo con logo.png (activarLogo lo copia tal cual): así funciona también con
+// el logo que ya estaba puesto antes de esta función, sin guardar nada aparte. activo = null si no es de la galería.
 function listarLogos() {
-  return fs.readdirSync(LOGOS_DIR).filter(f => /\.(png|jpe?g)$/i.test(f));
+  const logos = fs.readdirSync(LOGOS_DIR).filter(f => /\.(png|jpe?g)$/i.test(f));
+  let activo = null;
+  if (fs.existsSync(LOGO_ACTIVO)) {
+    const actual = fs.readFileSync(LOGO_ACTIVO);
+    activo = logos.find(f => {
+      const ruta = path.join(LOGOS_DIR, f);
+      return fs.statSync(ruta).size === actual.length && fs.readFileSync(ruta).equals(actual);
+    }) || null;
+  }
+  const version = leer().logo_version || (fs.existsSync(LOGO_ACTIVO) ? Math.round(fs.statSync(LOGO_ACTIVO).mtimeMs) : 0);
+  return { logos, activo, version };
 }
 
 function subirLogo(base64) {
