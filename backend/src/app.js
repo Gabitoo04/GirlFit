@@ -9,6 +9,13 @@ const app = express();
 // por IP o decir 127.0.0.1 y pasar por la laptop del gimnasio (que siempre tiene acceso al panel).
 app.set('trust proxy', 'loopback');
 
+// Compresión de las respuestas (Brotli si el navegador lo acepta; si no, gzip): JavaScript, CSS, HTML y JSON pesan
+// entre 3 y 5 veces menos, lo que se nota en celulares con datos y por el túnel. Solo tipos de texto: las fotos,
+// el APK y los PDF ya vienen comprimidos. Brotli en calidad 4: casi tan chico como el máximo y mucho más rápido.
+const compression = require('compression');
+const zlib = require('zlib');
+app.use(compression({ brotli: { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } } }));
+
 // Cabeceras de seguridad estándar (clickjacking, rastreo de tipos, referer, etc.).
 // COOP permite ventanas emergentes (validación bancaria de Mercado Pago).
 const helmet = require('helmet');
