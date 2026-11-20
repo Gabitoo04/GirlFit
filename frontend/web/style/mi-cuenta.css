@@ -280,3 +280,4 @@
   .mc-memb-dias b{ font-size:36px; }
   .mc-panel .mc-tarjeta{ padding:20px; border-radius:24px; }
 }
+.mc-editar-datos{ margin-top:16px; display:flex; align-items:center; gap:6px; cursor:pointer; }

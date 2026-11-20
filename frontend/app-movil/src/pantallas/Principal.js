@@ -182,12 +182,17 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
         {PESTANAS.map(p => {
           const activa = pestana === p.id;
           return (
-            <Pressable key={p.id} onPress={() => setPestana(p.id)} style={({ pressed }) => [estilos.boton, pressed && { opacity: 0.5 }]}
+            <Pressable key={p.id} onPress={() => setPestana(p.id)} style={estilos.boton}
+              android_ripple={{ color: colores.rosaSuave, borderless: true, radius: 30 }}
               accessibilityRole="tab" accessibilityLabel={p.texto} accessibilityState={{ selected: activa }}>
-              <View style={[estilos.fondoIcono, activa && estilos.fondoActivo]}>
+              {/* Al presionar: onda redonda (Android) y el ícono se achica un poco. Antes bajaba la opacidad y en Android
+                  el fondo redondeado se veía cuadrado mientras se presionaba */}
+              {({ pressed }) => (<>
+              <View style={[estilos.fondoIcono, activa && estilos.fondoActivo, pressed && { transform: [{ scale: 0.9 }] }]}>
                 <Ionicons name={activa ? p.icono : p.icono + '-outline'} size={21} color={activa ? colores.rosa : colores.gris} />
               </View>
               <Text style={[estilos.textoPestana, activa && estilos.activo]}>{p.texto}</Text>
+              </>)}
             </Pressable>
           );
         })}
@@ -225,7 +230,7 @@ const crearEstilos = () => StyleSheet.create({
     elevation: 10, shadowColor: colores.rosaOscuro, shadowOpacity: 0.28, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }
   },
   boton: { flex: 1, alignItems: 'center', justifyContent: 'center', height: '100%' },
-  fondoIcono: { paddingHorizontal: 14, paddingVertical: 3, borderRadius: 14 },
+  fondoIcono: { paddingHorizontal: 16, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' }, // píldora
   fondoActivo: { backgroundColor: colores.fondo },
   textoPestana: { fontSize: 11, color: colores.gris, marginTop: 2, fontWeight: '600' },
   activo: { color: colores.rosa, fontWeight: '800' },

@@ -63,6 +63,10 @@ export const miCuenta = {
   pedirCodigo: (usuario) => api('/api/publico/mi-cuenta/codigo', { usuario }),
   crearClave: (usuario, codigo, password) => api('/api/publico/mi-cuenta/clave', { usuario, codigo, password, app: true }),
   resumen: (clienteId) => api('/api/publico/mi-cuenta' + (clienteId ? `?cliente=${clienteId}` : '')),
+  // Cambiar su correo y su celular: si cambia el correo, primero se confirma con un código que le llega
+  pedirCodigoCorreo: (correo) => api('/api/publico/correo/codigo', { correo }),
+  verificarCorreo: (correo, codigo) => api('/api/publico/correo/verificar', { correo, codigo }),
+  guardarDatos: (clienteId, cuerpo) => api('/api/publico/mi-cuenta/datos', { ...cuerpo, cliente_id: clienteId }),
   clases: (clienteId) => api('/api/publico/mi-cuenta/clases' + (clienteId ? `?cliente=${clienteId}` : '')),
   reservar: (clienteId, clase_id, fecha) => api('/api/publico/mi-cuenta/reservas', { cliente_id: clienteId, clase_id, fecha }),
   cancelar: (clienteId, reservaId) => api(`/api/publico/mi-cuenta/reservas/${reservaId}/cancelar`, { cliente_id: clienteId }),

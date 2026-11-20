@@ -37,6 +37,7 @@ export default function MiPerfil({ visible, datos, token, alCerrar, actualizar, 
   const aviso = useAviso();
   const [subiendo, setSubiendo] = useState(false);
   const [eliminando, setEliminando] = useState(false); // ventana para eliminar la cuenta
+  const [editando, setEditando] = useState(false); // ventana para cambiar correo y celular
   const paleta = paletaElegida();
 
   async function elegirFoto() {
@@ -122,10 +123,19 @@ export default function MiPerfil({ visible, datos, token, alCerrar, actualizar, 
 
           {/* Datos */}
           <Tarjeta titulo="Tus datos">
-            {[['mail-outline', datos.correo || 'Sin correo'], ['call-outline', datos.celular || 'Sin celular']].map(([icono, texto]) => (
-              <View key={icono} style={estilos.dato}><Ionicons name={icono} size={18} color={colores.gris} /><Text style={estilos.textoDato}>{texto}</Text></View>
+            {[['person-outline', 'Nombre', datos.nombre], ['card-outline', 'DNI', datos.documento || '-'],
+              ...(datos.apoderado ? [['people-outline', 'Apoderado', datos.apoderado.nombre], ['mail-outline', 'Correo', datos.apoderado.correo || 'Sin correo']]
+                : [['mail-outline', 'Correo', datos.correo || 'Sin correo'], ['call-outline', 'Celular', datos.celular || 'Sin celular']])].map(([icono, k, texto]) => (
+              <View key={k} style={estilos.dato}>
+                <Ionicons name={icono} size={18} color={colores.rosa} />
+                <Text style={estilos.claveDato}>{k}</Text>
+                <Text style={estilos.textoDato}>{texto}</Text>
+              </View>
             ))}
-            <Text style={estilos.nota}>Para cambiar tus datos, acércate a recepción.</Text>
+            {datos.apoderado
+              ? <Text style={estilos.nota}>Los datos de contacto son los de tu apoderado. Para cambiarlos, acércate a recepción.</Text>
+              : <Boton texto="Cambiar mi correo o celular" secundario onPress={() => setEditando(true)} style={{ marginTop: 8 }} />}
+            <Text style={[estilos.nota, { marginTop: 6 }]}>Tu nombre y tu DNI solo se corrigen en recepción.</Text>
           </Tarjeta>
 
           {/* Legal y sesión */}
@@ -142,7 +152,75 @@ export default function MiPerfil({ visible, datos, token, alCerrar, actualizar, 
           <Text style={[estilos.nota, { textAlign: 'center' }]}>GIRL FIT · versión {VERSION}</Text>
         </ScrollView>
         <EliminarCuenta visible={eliminando} datos={datos} alCerrar={() => setEliminando(false)} alEliminar={alEliminar} />
+        <EditarDatos visible={editando} datos={datos} alCerrar={() => setEditando(false)} alGuardar={() => { setEditando(false); aviso('Datos actualizados'); if (actualizar) actualizar(); }} />
       </View>
+    </Modal>
+  );
+}
+
+// Ventana para cambiar el correo y el celular. Si cambia el correo, le llega un código al correo nuevo para
+// confirmar que es suyo (con ese correo entra a Mi cuenta y recupera su contraseña).
+function EditarDatos({ visible, datos, alCerrar, alGuardar }) {
+  const [correo, setCorreo] = useState('');
+  const [celular, setCelular] = useState('');
+  const [codigo, setCodigo] = useState('');
+  const [paso, setPaso] = useState('datos'); // datos | codigo
+  const [error, setError] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  useEffect(() => {
+    if (visible) { setCorreo(datos.correo || ''); setCelular(datos.celular || ''); setCodigo(''); setPaso('datos'); setError(''); }
+  }, [visible, datos.correo, datos.celular]);
+  const limpio = correo.trim().toLowerCase();
+  const cambiaCorreo = limpio !== String(datos.correo || '').toLowerCase();
+  const correoOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(limpio);
+  const celularOk = /^9\d{8}$/.test(celular);
+
+  async function guardar(verificacion) {
+    await miCuenta.guardarDatos(datos.id, { correo: limpio, telefono: celular, verificacion });
+    alGuardar();
+  }
+  async function continuar() {
+    setError(''); setEnviando(true);
+    try {
+      if (paso === 'datos') {
+        if (cambiaCorreo) { await miCuenta.pedirCodigoCorreo(limpio); setPaso('codigo'); }
+        else await guardar();
+      } else {
+        const v = await miCuenta.verificarCorreo(limpio, codigo);
+        await guardar(v.verificacion);
+      }
+    } catch (e) { setError(e.message || 'No se pudo guardar.'); }
+    finally { setEnviando(false); }
+  }
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={alCerrar}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={estilos.fondoVentana}>
+        <View style={estilos.ventana}>
+          <Text style={estilos.tituloVentana}>{paso === 'datos' ? 'Cambiar mis datos' : 'Revisa tu correo'}</Text>
+          {paso === 'datos' ? (
+            <>
+              <Text style={estilos.etiqueta}>Correo</Text>
+              <TextInput value={correo} onChangeText={setCorreo} keyboardType="email-address" autoCapitalize="none" autoComplete="email" style={estilos.campo} placeholder="tu@correo.com" placeholderTextColor={colores.inactivo} />
+              <Text style={estilos.notaIzq}>Con este correo entras y recuperas tu contraseña. Si lo cambias, te enviaremos un código para confirmarlo.</Text>
+              <Text style={estilos.etiqueta}>Celular</Text>
+              <TextInput value={celular} onChangeText={(t) => setCelular(t.replace(/\D/g, '').slice(0, 9))} keyboardType="number-pad" maxLength={9} style={estilos.campo} placeholder="9XXXXXXXX" placeholderTextColor={colores.inactivo} />
+            </>
+          ) : (
+            <>
+              <Text style={estilos.textoVentana}>Enviamos un código de 6 números a <Text style={{ fontWeight: '800' }}>{limpio}</Text>. Escríbelo aquí:</Text>
+              <TextInput value={codigo} onChangeText={(t) => setCodigo(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} autoComplete="sms-otp"
+                style={[estilos.campo, { fontSize: 24, letterSpacing: 8, textAlign: 'center', fontWeight: '800' }]} placeholder="000000" placeholderTextColor={colores.inactivo} />
+            </>
+          )}
+          {error ? <MensajeError texto={error} /> : null}
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+            <Boton texto={paso === 'codigo' ? 'Atrás' : 'Cancelar'} secundario onPress={paso === 'codigo' ? () => { setPaso('datos'); setError(''); } : alCerrar} style={{ flex: 1 }} />
+            <Boton texto={paso === 'codigo' ? 'Confirmar' : cambiaCorreo ? 'Continuar' : 'Guardar'} onPress={continuar} cargando={enviando}
+              deshabilitado={paso === 'datos' ? !(correoOk && celularOk) : codigo.length !== 6} style={{ flex: 1 }} />
+          </View>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -212,7 +290,9 @@ const crearEstilos = () => StyleSheet.create({
   nombrePaleta: { fontSize: 12.5, color: colores.texto, fontWeight: '600' },
   check: { position: 'absolute', top: 4, right: 4 },
   dato: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
-  textoDato: { fontSize: 15, color: colores.texto, flexShrink: 1 },
+  claveDato: { fontSize: 13.5, color: colores.gris, width: 78 },
+  textoDato: { fontSize: 15, color: colores.texto, flexShrink: 1, flex: 1, textAlign: 'right', fontWeight: '700' },
+  notaIzq: { fontSize: 12.5, color: colores.gris, lineHeight: 18 },
   enlace: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11 },
   textoEnlace: { fontSize: 15, fontWeight: '700', color: colores.rosa },
   eliminar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12 },

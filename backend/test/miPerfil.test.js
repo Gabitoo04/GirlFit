@@ -143,3 +143,41 @@ describe('Eliminar la cuenta (30 días para arrepentirse)', () => {
     assert.match(r.datos.error, /pedido en camino/);
   });
 });
+
+// Pedido del 20/11/2026: la socia cambia su correo y su celular (el nombre y el DNI solo en recepción)
+describe('Mi perfil: cambiar correo y celular', () => {
+  it('cambia el celular directo; el correo nuevo pide el código; no acepta el de otra clienta; ve su DNI y nombre', async () => {
+    const c = await ctx.crearClienta({ conMembresia: true });
+    const otra = await ctx.crearClienta();
+    await ctx.pool.query('UPDATE clientes SET correo = ?, telefono = ? WHERE id = ?', [`antes${c.dni}@gmail.com`, '987000111', c.id]);
+    await ctx.pool.query('UPDATE clientes SET correo = ? WHERE id = ?', [`otra${otra.dni}@gmail.com`, otra.id]);
+    const web = ctx.cliente();
+    assert.equal((await ctx.entrarMiCuenta(web, c.dni)).status, 200);
+    const yo = (await web.get('/api/publico/mi-cuenta')).datos;
+    assert.equal(yo.documento, c.dni, 've su DNI');
+    assert.ok(yo.nombre);
+
+    assert.equal((await ctx.cliente().post('/api/publico/mi-cuenta/datos', { cliente_id: c.id, correo: 'x@gmail.com', telefono: '987000222' })).status, 401, 'sin sesión no');
+    const malCel = await web.post('/api/publico/mi-cuenta/datos', { cliente_id: c.id, correo: `antes${c.dni}@gmail.com`, telefono: '12345' });
+    assert.equal(malCel.status, 400);
+    const cel = await web.post('/api/publico/mi-cuenta/datos', { cliente_id: c.id, correo: `antes${c.dni}@gmail.com`, telefono: '987000222' });
+    assert.deepEqual([cel.status, cel.datos.celular, cel.datos.cambios], [200, '987000222', ['celular']]);
+
+    const nuevo = `nuevo${c.dni}@gmail.com`;
+    const sinCodigo = await web.post('/api/publico/mi-cuenta/datos', { cliente_id: c.id, correo: nuevo, telefono: '987000222' });
+    assert.equal(sinCodigo.status, 403, 'el correo nuevo se confirma con un código');
+    const ajeno = await web.post('/api/publico/mi-cuenta/datos', { cliente_id: c.id, correo: `otra${otra.dni}@gmail.com`, telefono: '987000222' });
+    assert.equal(ajeno.status, 409, 'no puede usar el correo de otra clienta');
+
+    await web.post('/api/publico/correo/codigo', { correo: nuevo });
+    const v = (await web.post('/api/publico/correo/verificar', { correo: nuevo, codigo: '123456' })).datos.verificacion;
+    const ok = await web.post('/api/publico/mi-cuenta/datos', { cliente_id: c.id, correo: nuevo, telefono: '987000222', verificacion: v });
+    assert.equal(ok.status, 200, JSON.stringify(ok.datos));
+    const [[fila]] = await ctx.pool.query('SELECT correo, telefono, documento, nombre, correo_verificado FROM clientes WHERE id = ?', [c.id]);
+    assert.deepEqual([fila.correo, fila.telefono, fila.documento, !!fila.correo_verificado], [nuevo, '987000222', c.dni, true]);
+    // Nombre y DNI no cambian aunque se manden
+    await web.post('/api/publico/mi-cuenta/datos', { cliente_id: c.id, correo: nuevo, telefono: '987000222', nombre: 'Otra Persona', documento: '11111111' });
+    const [[igual]] = await ctx.pool.query('SELECT nombre, documento FROM clientes WHERE id = ?', [c.id]);
+    assert.deepEqual([igual.nombre, igual.documento], [fila.nombre, c.dni]);
+  });
+});

@@ -120,6 +120,8 @@ router.post('/inscripcion', limiteFallos, limitePagos, web.inscribir);
 router.post('/renovacion', limiteFallos, limitePagos, web.renovar);
 // Renovar desde Mi cuenta (web o app) con la sesión abierta: paga en línea sin volver a escribir su DNI
 router.post('/mi-cuenta/renovar', limitePagos, miCuenta.renovar);
+// Cambiar su correo y su celular (el nombre y el DNI solo en recepción)
+router.post('/mi-cuenta/datos', limiteFallos, miCuenta.actualizarDatos);
 router.post('/pedido', limiteFallos, limitePagos, web.comprar);
 // Precio del carrito para quien compra (con el descuento de socia si le toca), antes de pagar
 router.post('/pedido/cotizar', limiteFallos, web.cotizarPedido);

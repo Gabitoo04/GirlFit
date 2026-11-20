@@ -229,6 +229,14 @@ module.exports = {
     if (!s) return res.status(404).json({ error: 'No encontramos ese pedido en tu cuenta.' });
     res.json(s);
   }),
+  // Cambiar su correo y su celular (el correo nuevo, confirmado con el código que le llegó)
+  actualizarDatos: manejar(async (req, res) => {
+    const b = req.body || {};
+    const id = permitida(req, b.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    const r = await miCuenta.actualizarContacto(id, { correo: b.correo, telefono: b.telefono, verificacion: b.verificacion });
+    res.json({ correo: r.correo, celular: r.celular, cambios: r.cambios });
+  }),
   // Renovar su membresía en línea (o la de una menor a su cargo): el cobro y el registro son los de la página Membresías
   renovar: manejar(async (req, res) => {
     const b = req.body || {};

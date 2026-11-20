@@ -206,12 +206,14 @@
 
     const ap = d.apoderado;
     const fila = (icono, k, v, clase = '') => `<div class="mc-dato"><i class="bi ${icono}"></i><span>${k}</span><b class="${clase}">${v}</b></div>`;
-    $('mcDatos').innerHTML = (ap
+    $('mcDatos').innerHTML = fila('bi-person', 'Nombre completo', esc(d.nombre)) + fila('bi-credit-card-2-front', 'DNI', esc(d.documento || '-')) + (ap
       ? fila('bi-people', 'Apoderado', `${esc(ap.nombre)} (${esc((ap.parentesco || '').toLowerCase())})`) + fila('bi-envelope', 'Correo', esc(ap.correo || '-')) +
         fila('bi-camera', 'Aviso con foto en cada ingreso', ap.aviso_ingreso ? 'Activado' : 'No activado', ap.aviso_ingreso ? 'ok' : '')
       : fila('bi-envelope', 'Correo', esc(d.correo || '-')) + fila('bi-phone', 'Celular', esc(d.celular || '-'))) +
       fila('bi-person-bounding-box', 'Ingreso con rostro o huella', d.biometria ? 'Autorizado' : 'No autorizado', d.biometria ? 'ok' : '') +
-      '<p class="mc-sub mt-3 mb-0">¿Algún dato está mal? Acércate a recepción para corregirlo.</p>';
+      (ap ? '<p class="mc-sub mt-3 mb-0">Los datos de contacto son los de tu apoderado. Para cambiarlos, o si tu nombre o DNI están mal, acércate a recepción.</p>'
+        : `<button type="button" class="mc-renovar-suave mc-editar-datos" data-editar-datos><i class="bi bi-pencil"></i> Cambiar mi correo o celular</button>
+           <p class="mc-sub mt-2 mb-0">Tu nombre y tu DNI solo se corrigen en recepción.</p>`);
   }
 
   // Tarjeta oscura de la membresía (con el logo, días restantes y barra) y al lado sus beneficios y cómo entra
@@ -247,6 +249,55 @@
         : '<p class="mc-vacio"><i class="bi bi-stars"></i> Aquí verás los beneficios de tu membresía.</p>'}
       <div class="mc-acceso"><i class="bi ${d.biometria ? 'bi-person-bounding-box' : 'bi-credit-card-2-front'}"></i>${d.biometria ? 'Entras con tu rostro o tu huella.' : 'Entras con tu DNI en recepción.'} Este mes: <b>${Number(d.asistencias_mes) || 0}</b> ingreso${Number(d.asistencias_mes) === 1 ? '' : 's'}.</div>`;
   }
+
+  // ---------- Cambiar su correo y su celular (el nombre y el DNI solo en recepción) ----------
+  // Si cambia el correo, le llega un código al correo nuevo para confirmar que es suyo (con él entra a Mi cuenta).
+  async function editarDatos() {
+    if (!window.Swal || !ultimoResumen) return;
+    const d = ultimoResumen;
+    const colores = { confirmButtonColor: '#AD5577', cancelButtonColor: '#6c757d' };
+    const f = await Swal.fire({
+      title: 'Cambiar mis datos', ...colores, showCancelButton: true, confirmButtonText: 'Guardar', cancelButtonText: 'Cancelar', focusConfirm: false,
+      html: `<div class="text-start">
+        <label class="form-label fw-bold small mb-1" for="mcEdCorreo">Correo</label>
+        <input id="mcEdCorreo" type="email" class="form-control mb-1" maxlength="100" autocomplete="email" value="${esc(d.correo || '')}">
+        <small class="mc-sub d-block mb-3">Con este correo entras a Mi cuenta y recuperas tu contraseña. Si lo cambias, te enviaremos un código para confirmarlo.</small>
+        <label class="form-label fw-bold small mb-1" for="mcEdCelular">Celular</label>
+        <input id="mcEdCelular" class="form-control" inputmode="numeric" maxlength="9" autocomplete="tel" value="${esc(d.celular || '')}">
+      </div>`,
+      didOpen: () => { const c = document.getElementById('mcEdCelular'); c.addEventListener('input', () => { c.value = c.value.replace(/\D/g, '').slice(0, 9); }); },
+      preConfirm: () => {
+        const correo = document.getElementById('mcEdCorreo').value.trim().toLowerCase();
+        const telefono = document.getElementById('mcEdCelular').value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo)) { Swal.showValidationMessage('Escribe un correo válido'); return false; }
+        if (!/^9\d{8}$/.test(telefono)) { Swal.showValidationMessage('El celular debe tener 9 números y empezar con 9'); return false; }
+        return { correo, telefono };
+      }
+    });
+    if (!f.isConfirmed) return;
+    const { correo, telefono } = f.value;
+    let verificacion;
+    if (correo !== String(d.correo || '').toLowerCase()) {
+      try { await api('/api/publico/correo/codigo', { correo }); } catch (e) { Swal.fire({ icon: 'error', title: 'No se pudo enviar el código', text: e.message, ...colores }); return; }
+      const c = await Swal.fire({
+        title: 'Revisa tu correo', ...colores, showCancelButton: true, confirmButtonText: 'Confirmar', cancelButtonText: 'Cancelar', showLoaderOnConfirm: true,
+        html: `Enviamos un código de 6 números a <b>${esc(correo)}</b>. Escríbelo aquí:`,
+        input: 'text', inputAttributes: { inputmode: 'numeric', maxlength: 6, autocomplete: 'one-time-code', 'aria-label': 'Código' },
+        preConfirm: async (codigo) => {
+          try { return (await api('/api/publico/correo/verificar', { correo, codigo })).verificacion; }
+          catch (e) { Swal.showValidationMessage(esc(e.message)); return false; }
+        }
+      });
+      if (!c.isConfirmed) return;
+      verificacion = c.value;
+    }
+    try {
+      const r = await api('/api/publico/mi-cuenta/datos', { cliente_id: actual, correo, telefono, verificacion });
+      Swal.fire({ icon: 'success', title: r.cambios.length ? 'Datos actualizados' : 'Sin cambios', ...colores, timer: 2200, showConfirmButton: false });
+      cargar(actual).catch(() => {});
+    } catch (e) { Swal.fire({ icon: 'error', title: 'No se pudo guardar', text: e.message, ...colores }); }
+  }
+  $('mcDatos').addEventListener('click', (e) => { if (e.target.closest('[data-editar-datos]')) editarDatos(); });
 
   // ---------- Historial de pagos con váucher en PDF (10 por página) ----------
   let pagina = 1;

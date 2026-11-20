@@ -148,7 +148,7 @@ const DIAS = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Vierne
 
 async function resumen(clienteId) {
   const [[c]] = await pool.query(
-    `SELECT id, nombre, correo, telefono, consentimiento_biometrico, apoderado_nombre, apoderado_parentesco, apoderado_correo, aviso_ingreso_apoderado,
+    `SELECT id, nombre, documento, correo, telefono, consentimiento_biometrico, apoderado_nombre, apoderado_parentesco, apoderado_correo, aviso_ingreso_apoderado,
             TIMESTAMPDIFF(YEAR, fecha_nacimiento, CURDATE()) AS edad
      FROM clientes WHERE id = ? AND estado = 'Activo'`, [clienteId]);
   if (!c) throw new AppError('Tu cuenta no está disponible. Acércate a recepción.', 404);
@@ -195,7 +195,7 @@ async function resumen(clienteId) {
   const { pagos } = await historialPagos(clienteId, { pagina: 1 });
 
   return {
-    id: c.id, nombre: c.nombre, correo: c.correo, celular: c.telefono, biometria: !!c.consentimiento_biometrico,
+    id: c.id, nombre: c.nombre, documento: c.documento, correo: c.correo, celular: c.telefono, biometria: !!c.consentimiento_biometrico,
     apoderado: c.apoderado_nombre && c.edad !== null && c.edad < 18
       ? { nombre: c.apoderado_nombre, parentesco: c.apoderado_parentesco, correo: c.apoderado_correo, aviso_ingreso: !!c.aviso_ingreso_apoderado } : null,
     membresia, rutina, asistencias_mes: Number(mes), asistencias,
@@ -330,4 +330,29 @@ async function sesionVigente(ids, desdeMs) {
   return Number(n) === ids.length;
 }
 
-module.exports = { cerrarSesiones, sesionVigente, solicitarCodigo, crearClave, ingresar, resumen, sesion, cuentas, enmascarar, cuentasDe, historialPagos, historialAsistencias, datosVoucher, enlaceVoucher, leerEnlaceVoucher, MAX_INTENTOS };
+// La socia cambia su correo y su celular desde Mi cuenta (web o app). El nombre y el DNI no: se corrigen en recepción.
+// El correo nuevo se confirma con el código que le llega (con él entra y recupera su contraseña) y no puede ser el
+// de otra clienta. La cuenta de una menor usa los datos de su apoderado: esos se cambian en recepción.
+async function actualizarContacto(clienteId, { correo, telefono, verificacion } = {}) {
+  const validar = require('../utils/validar');
+  const [[c]] = await pool.query(
+    `SELECT id, correo, telefono, apoderado_nombre, TIMESTAMPDIFF(YEAR, fecha_nacimiento, CURDATE()) AS edad
+       FROM clientes WHERE id = ? AND estado = 'Activo'`, [clienteId]);
+  if (!c) throw new AppError('Tu cuenta no está disponible. Acércate a recepción.', 404);
+  if (c.apoderado_nombre && c.edad !== null && c.edad < 18) throw new AppError('Los datos de contacto de una menor son los de su apoderado: para cambiarlos, acércate a recepción.', 403);
+  const tel = validar.celular(telefono, { campo: 'El celular', obligatorio: true });
+  const nuevo = validar.correo(correo, { campo: 'El correo', obligatorio: true });
+  const cambiaCorreo = String(c.correo || '').toLowerCase() !== nuevo;
+  if (!cambiaCorreo && tel === c.telefono) return { correo: c.correo, celular: c.telefono, cambios: [] };
+  if (cambiaCorreo) {
+    const [[otra]] = await pool.query("SELECT id FROM clientes WHERE LOWER(correo) = ? AND id <> ? AND estado <> 'Eliminado' LIMIT 1", [nuevo, c.id]);
+    if (otra) throw new AppError('Ese correo ya lo usa otra cuenta del gimnasio. Escribe otro o acércate a recepción.', 409);
+    await require('./verificacionCorreoService').exigirToken(nuevo, verificacion);
+  }
+  await pool.query(`UPDATE clientes SET correo = ?, telefono = ?${cambiaCorreo ? ', correo_verificado = 1' : ''} WHERE id = ?`, [nuevo, tel, c.id]);
+  require('../sockets/web').avisarWeb(['cuentas', 'clientes']);
+  const cambios = [cambiaCorreo ? 'correo' : null, tel !== c.telefono ? 'celular' : null].filter(Boolean);
+  return { correo: nuevo, celular: tel, cambios, antes: { correo: c.correo, celular: c.telefono } };
+}
+
+module.exports = { actualizarContacto, cerrarSesiones, sesionVigente, solicitarCodigo, crearClave, ingresar, resumen, sesion, cuentas, enmascarar, cuentasDe, historialPagos, historialAsistencias, datosVoucher, enlaceVoucher, leerEnlaceVoucher, MAX_INTENTOS };
