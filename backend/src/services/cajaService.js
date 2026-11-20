@@ -3,8 +3,9 @@
 // =============================================
 // El sistema calcula lo esperado: efectivo cobrado en recepción, más el efectivo que los repartidores rindieron ese
 // día, menos las salidas de efectivo (egresos pagados con efectivo de la caja) del día.
-// El efectivo que cobra un repartidor del gimnasio al entregar (pagos.repartidor_id) no está en la caja hasta que lo
-// rinde (rendicionService): mientras tanto se muestra aparte como "en manos de repartidores".
+// El efectivo que cobra un repartidor del gimnasio al entregar (pagos.repartidor_id) lo entrega en recepción ese
+// mismo día (rendicionService) y entra a la caja como lo contado en la rendición. La caja no se cierra mientras
+// algún repartidor tenga efectivo sin rendir.
 // Gastos del local (luz, agua, alquiler...): de cualquier fecha y pagados con cualquier medio; solo los de
 // "Efectivo de caja" restan del cierre.
 // Quien cierra declara el efectivo contado y queda registrada la diferencia. Un cierre por día.
@@ -69,9 +70,12 @@ async function calcular(fecha) {
   const [rendiciones] = await pool.query(
     `SELECT r.id, r.efectivo_recibido, r.pedidos, DATE_FORMAT(r.creado_en, '%H:%i') hora, CONCAT(rp.nombres, ' ', rp.apellidos) repartidor
        FROM rendiciones_repartidor r JOIN repartidores rp ON rp.id = r.repartidor_id WHERE r.fecha = ? ORDER BY r.id`, [fecha]);
-  const [[{ enManos }]] = await pool.query(
-    `SELECT COALESCE(SUM(p.monto), 0) enManos FROM ${PAGOS_POR_METODO} p
-      WHERE p.estado = 'Pagado' AND p.metodo_pago = 'Efectivo' AND p.repartidor_id IS NOT NULL AND p.rendicion_id IS NULL`);
+  // Efectivo cobrado por repartidores hasta ese día que todavía no rinden (bloquea el cierre)
+  const [porRendir] = await pool.query(
+    `SELECT r.id, CONCAT(r.nombres, ' ', r.apellidos) AS repartidor, SUM(p.monto) AS efectivo FROM ${PAGOS_POR_METODO} p
+       JOIN repartidores r ON r.id = p.repartidor_id
+      WHERE p.estado = 'Pagado' AND p.metodo_pago = 'Efectivo' AND p.rendicion_id IS NULL AND p.fecha_pago < (? + INTERVAL 1 DAY)
+      GROUP BY r.id ORDER BY r.nombres`, [fecha]);
 
   const totalCobrado = redondear(porMetodo.reduce((s, m) => s + Number(m.total), 0));
   const porMedio = MEDIOS.map(m => { const f = medios.find(x => x.medio === m); return { medio: m, cantidad: f ? Number(f.cantidad) : 0, total: redondear(f ? f.total : 0) }; });
@@ -86,7 +90,7 @@ async function calcular(fecha) {
     totalRendido,
     rendiciones: rendiciones.map(r => ({ ...r, efectivo_recibido: redondear(r.efectivo_recibido) })),
     efectivoRepartidores: redondear(efectivoRepartidores),
-    enManosRepartidores: fecha === fechaLocal() ? redondear(enManos) : null,
+    porRendir: porRendir.map(r => ({ id: r.id, repartidor: r.repartidor, efectivo: redondear(r.efectivo) })),
     totalEgresos,
     egresos: egresos.map(e => ({ ...e, monto: redondear(e.monto) })),
     porMedio,
@@ -122,6 +126,9 @@ async function obtener(fecha) {
 
 async function cerrar({ fecha, declarado_efectivo, observaciones }, usuarioId) {
   const actual = await calcular(fecha);
+  if (actual.porRendir.length) {
+    throw new AppError(`Antes de cerrar la caja recibe la rendición de ${actual.porRendir.map(r => `${r.repartidor} (S/ ${r.efectivo.toFixed(2)})`).join(', ')} en Delivery → Rendiciones.`, 409);
+  }
   if (declarado_efectivo === '' || declarado_efectivo == null) throw new AppError('Indica el efectivo contado en caja (0 o más).');
   const declarado = require('../utils/validar').monto(declarado_efectivo, { campo: 'El efectivo contado', min: 0, permiteMin: true, max: 1000000 });
   const diferencia = redondear(declarado - actual.esperadoEfectivo);

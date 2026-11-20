@@ -4,7 +4,8 @@
 // Cuando la clienta paga al recibir (contraentrega), el repartidor del gimnasio cobra con efectivo, Yape/Plin o
 // tarjeta (POS). Yape/Plin y tarjeta ya llegan a la cuenta del gimnasio; el efectivo lo tiene él hasta que lo
 // entrega en recepción ("rendición"). pagos.repartidor_id = quién lo cobró; pagos.rendicion_id = en qué rendición
-// quedó. La caja suma ese efectivo el día en que se rinde (cajaService).
+// quedó. El repartidor rinde el mismo día, antes del cierre: la caja no se cierra con efectivo sin rendir y suma lo
+// contado en la rendición (cajaService).
 // El repartidor rinde todo el efectivo cobrado: lo que el gimnasio le paga por sus envíos se anota aparte como gasto.
 // Recepción cuenta el efectivo y pulsa "Recibir rendición"; si no cuadra, explica la diferencia.
 const { pool } = require('../config/db');

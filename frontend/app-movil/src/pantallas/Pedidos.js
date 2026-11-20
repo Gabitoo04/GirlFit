@@ -139,6 +139,24 @@ function MapaPedido({ pedido }) {
   );
 }
 
+// Foto que tomó el repartidor al entregar: se abre al tocar (así no se descarga si no la quiere ver)
+function FotoEntrega({ pedido }) {
+  const [abierta, setAbierta] = useState(false);
+  const [token, setToken] = useState(null);
+  useEffect(() => { if (abierta && !token) leerToken().then(setToken); }, [abierta, token]);
+  return (
+    <View style={{ marginTop: 8 }}>
+      <Pressable onPress={() => setAbierta(a => !a)} hitSlop={6}>
+        <Text style={estilos.enlace}>📷 {abierta ? 'Ocultar la foto de la entrega' : 'Ver la foto de la entrega'}</Text>
+      </Pressable>
+      {abierta && token ? (
+        <Image style={estilos.fotoEntrega} resizeMode="cover"
+          source={{ uri: `${API_URL}/api/publico/mi-cuenta/pedidos/${pedido.id}/foto-entrega`, headers: { Authorization: `Bearer ${token}` } }} />
+      ) : null}
+    </View>
+  );
+}
+
 export default function Pedidos({ clienteId, recargarAviso }) {
   const [pedidos, setPedidos] = useState(null);
   const [contacto, setContacto] = useState(null);
@@ -195,6 +213,7 @@ export default function Pedidos({ clienteId, recargarAviso }) {
             {p.tipo_entrega === 'Delivery' ? `📍 ${p.direccion_envio || ''}${p.distrito_envio ? ', ' + p.distrito_envio : ''}` : '🏪 Recógelo en recepción con tu DNI'}
           </Text>
           {p.contraentrega && p.estado_pago === 'Pendiente' ? <View style={{ marginTop: 6 }}><Etiqueta texto={`Pagas ${soles(p.total)} al recibir`} tipo="aviso" /></View> : null}
+          {p.con_foto && p.entrega === 'Entregado' ? <FotoEntrega pedido={p} /> : null}
           {contacto && p.entrega !== 'Entregado' ? (
             <Pressable onPress={() => Linking.openURL(contacto.url).catch(() => {})} hitSlop={6}>
               <Text style={estilos.enlace}>¿Dudas con tu pedido? {contacto.texto}</Text>
@@ -228,6 +247,7 @@ const crearEstilos = () => StyleSheet.create({
   pasoTexto: { fontSize: 12, color: colores.gris, marginTop: 6, textAlign: 'center' },
   rep: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   repFoto: { width: 46, height: 46, borderRadius: 23 },
+  fotoEntrega: { width: '100%', height: 220, borderRadius: 12, marginTop: 8, backgroundColor: '#eee' },
   repSinFoto: { backgroundColor: colores.rosaSuave, alignItems: 'center', justifyContent: 'center' },
   mapa: { height: 260, borderRadius: 14, overflow: 'hidden', marginTop: 10, borderWidth: 1, borderColor: colores.borde }
 });

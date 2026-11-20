@@ -89,7 +89,7 @@ export default function DeliveryRendiciones({ repartidores }) {
     try {
       const r = await api(`/api/delivery/rendiciones/${rindiendo.repartidor.id}/recibir`, { metodo: 'POST', cuerpo: { efectivo_recibido: recibido, observaciones: obs } });
       setRindiendo(null);
-      toast(`Rendición recibida: ${soles(r.recibido)} en efectivo entra a la caja de hoy`);
+      toast(`Rendición recibida: ${soles(r.recibido)} en efectivo se suma a la caja de hoy`);
       cargarPendientes(); cargarHistorial();
     } catch (e) { Swal.fire('Atención', mensaje(e), 'warning'); }
     setGuardando(false);
@@ -141,7 +141,7 @@ export default function DeliveryRendiciones({ repartidores }) {
             </tbody>
           </table>
         </div>
-        <small className="text-muted d-block mt-2">Yape/Plin y tarjeta ya llegan a la cuenta del gimnasio: solo el efectivo se entrega en recepción y entra a la caja el día que se recibe.</small>
+        <small className="text-muted d-block mt-2">Yape/Plin y tarjeta ya llegan a la cuenta del gimnasio: solo el efectivo se entrega en recepción, el mismo día y antes de cerrar la caja (la caja no se cierra con rendiciones pendientes).</small>
       </div>
 
       {/* Historial por día */}

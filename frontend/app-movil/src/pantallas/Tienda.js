@@ -430,7 +430,7 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
                   <Text style={[estilos.etiqueta, { marginTop: 14 }]}>¿Cómo pagas?</Text>
                   <Opciones valor={pagoAlRecibir ? 'recibir' : 'linea'} alCambiar={(v) => setPagoAlRecibir(v === 'recibir')} opciones={[
                     { id: 'linea', texto: 'Ahora, con tarjeta o Yape' },
-                    { id: 'recibir', texto: 'Al recibir', detalle: 'Efectivo, Yape o Plin al repartidor' }
+                    { id: 'recibir', texto: 'Al recibir', detalle: 'Efectivo, Yape, Plin o tarjeta al repartidor' }
                   ]} />
                 </View>
               ) : <Text style={[estilos.gris, { marginTop: 10 }]}>Pagas ahora con tarjeta o Yape y lo recoges en recepción con tu DNI.</Text>}

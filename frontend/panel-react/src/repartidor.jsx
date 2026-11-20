@@ -391,7 +391,7 @@ function Portal({ perfil, alSalir, alCambiarPin }) {
       {cuentas && (cuentas.por_rendir.pedidos > 0 || cuentas.hoy.entregados > 0) ? (
         <div className="rp-rendicion" id="rp-rendicion">
           {cuentas.por_rendir.efectivo > 0
-            ? <div className="fw-bold"><i className="fas fa-hand-holding-usd me-2"></i>Entrega en el gimnasio: {soles(cuentas.por_rendir.efectivo)} en efectivo</div>
+            ? <div className="fw-bold"><i className="fas fa-hand-holding-usd me-2"></i>Entrega hoy en el gimnasio: {soles(cuentas.por_rendir.efectivo)} en efectivo</div>
             : <div className="fw-bold"><i className="fas fa-check-circle me-2"></i>No debes efectivo al gimnasio</div>}
           <div className="small">Hoy: {cuentas.hoy.entregados} {cuentas.hoy.entregados === 1 ? 'entrega' : 'entregas'} · Yape/Plin {soles(cuentas.hoy.yape_plin)} · Tarjeta {soles(cuentas.hoy.tarjeta)} · Efectivo {soles(cuentas.hoy.efectivo)}</div>
         </div>

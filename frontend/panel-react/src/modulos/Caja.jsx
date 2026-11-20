@@ -203,6 +203,13 @@ export default function Caja({ sesion, ir }) {
         ) : null}
       </div>
 
+      {!c && a && a.porRendir && a.porRendir.length ? (
+        <div className="alert alert-warning d-flex flex-wrap align-items-center gap-2 py-2" id="caja_por_rendir" role="status">
+          <i className="fas fa-motorcycle"></i>
+          <span className="flex-grow-1"><b>Falta recibir la rendición de {a.porRendir.map(r => `${r.repartidor} (${soles(r.efectivo)})`).join(', ')}.</b> Recíbela antes de cerrar la caja: ese efectivo se suma a lo que debe haber.</span>
+          <button type="button" className="btn btn-sm btn-dark fw-bold" onClick={() => ir('/delivery')}>Ir a Delivery</button>
+        </div>
+      ) : null}
       {c ? (
         /* Caja ya cerrada: resumen del cierre */
         <div className={`table-container mb-3 caja-cerrada ${estadoDiferencia(c.diferencia).clase}`}>
@@ -256,7 +263,7 @@ export default function Caja({ sesion, ir }) {
               <div className="caja-paso-titulo"><span>2</span>Cuenta el efectivo de la caja</div>
               <div className="caja-esperado">Debe haber <strong>{soles(esperado)}</strong></div>
               {a.totalEgresos || a.totalRendido ? <div className="small text-muted mb-2" id="caja_desglose">Efectivo cobrado {soles(a.efectivoCobrado)}{a.totalRendido ? <> + rendido por repartidores {soles(a.totalRendido)}</> : null}{a.totalEgresos ? <> − salidas {soles(a.totalEgresos)}</> : null}</div> : null}
-              {a.enManosRepartidores ? <div className="small text-warning-emphasis mb-2" id="caja_en_manos"><i className="fas fa-motorcycle me-1"></i>Los repartidores tienen {soles(a.enManosRepartidores)} en efectivo por rendir: no está en la caja hasta que lo recibas en Delivery → Rendiciones.</div> : null}
+
               <CampoNumero etiqueta="Efectivo contado en caja (S/)" valor={declarado} alCambiar={setDeclarado} decimales={2} min={0} clase="" id="caja_declarado" placeholder="Ej.: 350.00" />
             </div>
           </div>
@@ -270,7 +277,7 @@ export default function Caja({ sesion, ir }) {
               </div>
               <Campo etiqueta={dif !== 0 && hayConteo ? 'Motivo de la diferencia (obligatorio)' : 'Observaciones (opcional)'} valor={observaciones} alCambiar={setObservaciones}
                 maxLength={500} placeholder="Ej.: faltó sencillo, se dio vuelto de más..." id="caja_observaciones" />
-              <button type="submit" className="btn btn-gym fw-bold w-100" id="btn-cerrar-caja" disabled={cerrando || !hayConteo}>
+              <button type="submit" className="btn btn-gym fw-bold w-100" id="btn-cerrar-caja" disabled={cerrando || !hayConteo || !!(a.porRendir && a.porRendir.length)}>
                 <i className="fas fa-lock me-2"></i>{cerrando ? 'Cerrando…' : 'Cerrar caja del día'}
               </button>
               <small className="text-muted d-block mt-2">Un cierre no se puede modificar después.</small>

@@ -418,10 +418,13 @@ describe('Foto de la entrega y rendición del repartidor', () => {
     assert.equal(mixto.status, 200, JSON.stringify(mixto.datos));
     const efectivo = Math.round((ta + mitad) * 100) / 100;
 
-    // La caja no lo cuenta todavía: lo muestra "en manos de repartidores"
+    // Hasta que lo rinde, la caja lo señala y no deja cerrar
     let caja = await esperado();
-    assert.equal(caja.esperadoEfectivo, antes.esperadoEfectivo, 'el efectivo del repartidor no está en la caja');
-    assert.ok(caja.enManosRepartidores >= efectivo);
+    assert.equal(caja.esperadoEfectivo, antes.esperadoEfectivo, 'se suma recién con la rendición (lo contado)');
+    assert.equal(caja.porRendir.find(x => x.id === yo.id).efectivo, efectivo);
+    const intento = await admin.post('/api/caja/cerrar', { declarado_efectivo: caja.esperadoEfectivo });
+    assert.equal(intento.status, 409, 'no se cierra con rendiciones pendientes');
+    assert.match(intento.datos.error, /recibe la rendición de Carlos Alberto/);
 
     // Su portal: lo que cobró hoy y lo que debe
     const suyo = (await yo.portal.get('/api/repartidor/rendicion')).datos;
@@ -447,6 +450,7 @@ describe('Foto de la entrega y rendición del repartidor', () => {
     caja = await esperado();
     assert.equal(caja.esperadoEfectivo, Math.round((antes.esperadoEfectivo + efectivo - 1) * 100) / 100);
     assert.ok(caja.rendiciones.some(x => x.id === r.datos.id));
+    assert.equal(caja.porRendir.some(x => x.id === yo.id), false);
     assert.equal((await yo.portal.get('/api/repartidor/rendicion')).datos.por_rendir.efectivo, 0);
 
     // Historial por día y de rendiciones
