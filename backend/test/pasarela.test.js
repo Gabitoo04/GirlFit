@@ -213,6 +213,27 @@ describe('Renovación web', () => {
     assert.equal((await admin.get(`/api/auditoria/pagos/${tx.pago_id}/verificar`)).datos.coincide, true);
   });
 
+  it('desde Mi cuenta: renueva con su sesión (sin DNI), solo sus cuentas; sin sesión no cobra', async () => {
+    const s = await socia({ conMembresia: true });
+    const cuenta = ctx.cliente();
+    assert.equal((await ctx.entrarMiCuenta(cuenta, s.dni)).status, 200);
+    const sinSesion = await ctx.cliente().post('/api/publico/mi-cuenta/renovar', { cliente_id: s.id, plan_id: plan.id, token: await token(), clave: clave() });
+    assert.equal(sinSesion.status, 401);
+    const otra = await socia();
+    const ajena = await cuenta.post('/api/publico/mi-cuenta/renovar', { cliente_id: otra.id, plan_id: plan.id, token: await token(), clave: clave() });
+    assert.equal(ajena.status, 401, 'no renueva una cuenta que no es suya');
+    const k = clave();
+    const r = await cuenta.post('/api/publico/mi-cuenta/renovar', { cliente_id: s.id, plan_id: plan.id, token: await token(), clave: k });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    const [[esperado]] = await ctx.pool.query("SELECT DATE_FORMAT(CURDATE() + INTERVAL 31 DAY, '%Y-%m-%d') d");
+    assert.equal(r.datos.inicio, esperado.d, 'empieza al terminar la vigente');
+    const [tx] = await transacciones(k);
+    const [[pago]] = await ctx.pool.query('SELECT cliente_id, canal, estado FROM pagos WHERE id = ?', [tx.pago_id]);
+    assert.deepEqual([pago.cliente_id, pago.canal, pago.estado], [s.id, 'En línea', 'Pagado']);
+    const repetido = await cuenta.post('/api/publico/mi-cuenta/renovar', { cliente_id: s.id, plan_id: plan.id, token: await token(), clave: k });
+    assert.equal(repetido.datos.comprobante, r.datos.comprobante, 'la misma clave no cobra dos veces');
+  });
+
   it('con datos que no coinciden no cobra', async () => {
     const s = await socia();
     const k = clave();

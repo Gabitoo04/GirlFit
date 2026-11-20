@@ -239,7 +239,19 @@ async function inscribir(data, ip) {
 async function renovar(data) {
   const previo = await yaPagado(data.clave);
   if (previo) return previo;
-  const cliente = await identificarSocia(data);
+  return renovarCliente(await identificarSocia(data), data);
+}
+
+// Desde Mi cuenta (web o app): la socia ya entró con su sesión, no hace falta pedirle DNI y celular otra vez
+async function renovarCuenta(clienteId, data) {
+  const previo = await yaPagado(data.clave);
+  if (previo) return previo;
+  const cliente = await Cliente.findOne({ where: { id: clienteId, estado: 'Activo' } });
+  if (!cliente) throw new AppError(NO_COINCIDE, 404);
+  return renovarCliente(cliente, data);
+}
+
+async function renovarCliente(cliente, data) {
   const plan = await planActivo(data.plan_id);
   const compra = { cliente_id: cliente.id, plan_id: plan.id };
   const r = await cobrarYRegistrar(
@@ -426,4 +438,5 @@ async function resumenPago(pagoId) {
   return p ? { comprobante: p.comprobante, monto: Number(p.monto), concepto: p.concepto, inicio: p.inicio, vence: p.vence } : {};
 }
 
-module.exports = { planes, productos, consultarSocia, revisarInscripcion, inscribir, renovar, comprar, cotizarPedido, cotizarEnApp, comprarEnApp, coincideConDni, REGISTRAR, CONFIRMAR, COTIZAR };
+module.exports = {
+  renovarCuenta, planes, productos, consultarSocia, revisarInscripcion, inscribir, renovar, comprar, cotizarPedido, cotizarEnApp, comprarEnApp, coincideConDni, REGISTRAR, CONFIRMAR, COTIZAR };

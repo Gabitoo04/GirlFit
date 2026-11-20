@@ -24,7 +24,7 @@ const AREAS = [
   // Solo viaja el nombre del área: cada página abierta vuelve a pedir SU resumen con su propia sesión.
   [/^\/api\/(rutinas|pagos|membresias|clientes|inscripcion|asistencias|ventas)/, ['cuentas']], // ventas: seguimiento del pedido
   [/^\/api\/publico\/webhooks/, ['pedidos']],                         // pago en línea confirmado por la pasarela: el pedido pasa a pagado en Delivery
-  [/^\/api\/publico\/(inscripcion|renovacion|pedido|webhooks)/, ['cuentas']]
+  [/^\/api\/publico\/(inscripcion|renovacion|pedido|webhooks|mi-cuenta\/renovar)/, ['cuentas']]
 ];
 
 let canal = null;

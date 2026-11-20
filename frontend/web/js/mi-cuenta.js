@@ -161,7 +161,7 @@
 
     const m = d.membresia;
     $('mcMembresia').innerHTML = !m
-      ? '<p class="mc-vacio">Aún no tienes una membresía. <a href="membresias.html">Elige una membresía</a>.</p>'
+      ? '<p class="mc-vacio">Aún no tienes una membresía.</p><button type="button" class="btn-inscribete mc-renovar" data-renovar><i class="bi bi-gem"></i><span>Elegir mi membresía</span></button>'
       : `<div class="mc-membresia">
           <div>
             <span class="mc-etiqueta ${SITUACION[m.situacion] || ''}">${esc(m.situacion)}</span>
@@ -173,7 +173,8 @@
         </div>
         ${m.beneficios && m.beneficios.length ? `<details class="mc-beneficios"><summary><i class="bi bi-stars"></i> Tus beneficios (${m.beneficios.length})</summary>
           <ul>${m.beneficios.map(b => `<li><i class="bi bi-check-circle-fill"></i>${esc(b)}</li>`).join('')}</ul></details>` : ''}
-        ${m.situacion === 'Vigente' ? '' : '<a class="btn-inscribete mc-renovar" href="membresias.html"><i class="bi bi-arrow-repeat"></i><span>Renovar mi membresía</span></a>'}`;
+        <button type="button" class="${m.situacion === 'Vigente' ? 'mc-renovar-suave' : 'btn-inscribete'} mc-renovar" data-renovar><i class="bi bi-arrow-repeat"></i><span>Renovar membresía</span></button>
+        <p class="mc-sub mb-0 mt-2">Paga en línea con tarjeta o Yape${m.situacion === 'Vencida' ? '' : ': la renovación empieza al terminar la actual, no pierdes días'}.</p>`;
 
     const r = d.rutina;
     $('mcRutina').innerHTML = !r
@@ -379,6 +380,46 @@
       setTimeout(cargarPedidos, 4000);
     }
   });
+
+  // ---------- Renovar en línea desde Mi cuenta (sin ir al gimnasio) ----------
+  // Elige la membresía, ve desde cuándo empieza y paga con tarjeta o Yape (Mercado Pago, pagoOnline.js). El cobro y el
+  // registro son los mismos de la página Membresías; la sesión de Mi cuenta reemplaza al DNI y el celular.
+  async function renovarEnLinea() {
+    if (!window.Swal || !window.PagoOnline) return;
+    const m = ultimoResumen && ultimoResumen.membresia;
+    let planes;
+    try { planes = await api('/api/publico/planes'); } catch (e) { Swal.fire('No se pudo cargar', e.message, 'error'); return; }
+    if (!planes.length) { Swal.fire('Sin membresías', 'Por ahora no hay membresías disponibles en línea. Acércate a recepción.', 'info'); return; }
+    const precio = (p) => Number(p.precio); // ya viene con la oferta aplicada (precio_normal = sin oferta)
+    const actualId = m && (planes.find(p => p.nombre === m.plan) || {}).id;
+    const elegido = await Swal.fire({
+      title: m ? 'Renovar membresía' : 'Elige tu membresía',
+      html: `<div class="mc-planes text-start" role="radiogroup" aria-label="Membresías">${planes.map(p => `
+        <label class="mc-plan"><input type="radio" name="mcPlan" value="${Number(p.id)}" ${p.id === actualId ? 'checked' : ''}>
+          <span class="mc-plan-info"><strong>${esc(p.nombre)}</strong><small>${p.duracion_dias ? Number(p.duracion_dias) + ' días' : ''}${p.precio_normal ? ' · en oferta' : ''}</small></span>
+          <span class="mc-plan-precio">${p.precio_normal ? `<s>${soles(p.precio_normal)}</s> ` : ''}${soles(precio(p))}</span></label>`).join('')}</div>`,
+      showCancelButton: true, confirmButtonColor: '#AD5577', cancelButtonColor: '#6c757d', confirmButtonText: 'Continuar', cancelButtonText: 'Cancelar', focusConfirm: false,
+      preConfirm: () => { const r = document.querySelector('input[name="mcPlan"]:checked'); if (!r) { Swal.showValidationMessage('Elige una membresía'); return false; } return Number(r.value); }
+    });
+    if (!elegido.isConfirmed) return;
+    const plan = planes.find(p => p.id === elegido.value);
+    const sigue = m && m.situacion !== 'Vencida';
+    const ok = await Swal.fire({
+      icon: 'info', title: plan.nombre,
+      html: `${sigue ? `Tu membresía actual vence el <b>${fecha(m.vence)}</b>. La nueva empieza al día siguiente: no pierdes días.` : 'Tu nueva membresía empieza hoy.'}<br><br>Total: <b>${soles(precio(plan))}</b>`,
+      showCancelButton: true, confirmButtonColor: '#AD5577', cancelButtonColor: '#6c757d', confirmButtonText: `Pagar ${soles(precio(plan))}`, cancelButtonText: 'Cancelar'
+    });
+    if (!ok.isConfirmed) return;
+    const r = await PagoOnline.pagar({
+      url: '/api/publico/mi-cuenta/renovar', cuerpo: { cliente_id: actual, plan_id: plan.id },
+      monto: precio(plan), concepto: `Renovación ${plan.nombre}`, email: (ultimoResumen && ultimoResumen.correo) || ''
+    });
+    if (!r) return;
+    if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', (r.datos && r.datos.error) || 'Intenta nuevamente.', 'error'); return; }
+    Swal.fire({ icon: 'success', confirmButtonColor: '#AD5577', title: '¡Membresía renovada!', html: `Vigente del <b>${fecha(r.datos.inicio)}</b> al <b>${fecha(r.datos.vence)}</b>.<br>Comprobante: <b>${esc(r.datos.comprobante || '')}</b><br><small>Si tienes correo registrado, te enviamos el comprobante.</small>` });
+    cargar(actual).catch(() => {});
+  }
+  $('mcMembresia').addEventListener('click', (e) => { if (e.target.closest('[data-renovar]')) renovarEnLinea(); });
 
   // ---------- Guía de cada ejercicio: fotos, pasos y músculos que trabaja ----------
   const modal = () => bootstrap.Modal.getOrCreateInstance($('mcGuia'));

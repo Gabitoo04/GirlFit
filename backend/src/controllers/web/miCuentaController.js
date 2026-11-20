@@ -229,6 +229,13 @@ module.exports = {
     if (!s) return res.status(404).json({ error: 'No encontramos ese pedido en tu cuenta.' });
     res.json(s);
   }),
+  // Renovar su membresía en línea (o la de una menor a su cargo): el cobro y el registro son los de la página Membresías
+  renovar: manejar(async (req, res) => {
+    const b = req.body || {};
+    const id = permitida(req, b.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/webService').renovarCuenta(id, b));
+  }),
   // Foto que tomó el repartidor al entregar (solo de los pedidos de sus cuentas)
   fotoEntrega: manejar(async (req, res) => {
     const foto = await require('../../services/deliveryService').fotoEntrega(req.params.id, req.session.cuentas || []);

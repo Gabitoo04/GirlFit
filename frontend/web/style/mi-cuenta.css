@@ -169,3 +169,16 @@
 .mc-filtros{ display:flex; flex-wrap:wrap; gap:.4rem; margin-bottom:.7rem; }
 .mc-filtro{ border:1px solid var(--border-soft-2); background:var(--bg-panel); color:var(--pink-dark); border-radius:30px; padding:.3rem .85rem; font-size:.82rem; font-weight:600; }
 .mc-filtro.activo{ background:var(--pink-dark); border-color:var(--pink-dark); color:#fff; }
+
+/* Renovar en línea desde Mi cuenta */
+.mc-renovar{ margin-top:1rem; display:inline-flex; gap:.4rem; align-items:center; cursor:pointer; }
+.mc-renovar-suave{ border:1.5px solid var(--pink-dark); background:transparent; color:var(--pink-dark); border-radius:30px; padding:.6rem 1.3rem; font-weight:800; width:100%; justify-content:center; }
+.mc-renovar-suave:hover{ background:var(--pink-tint); }
+.mc-planes{ display:grid; gap:.5rem; }
+.mc-plan{ display:flex; align-items:center; gap:.7rem; border:1.5px solid var(--border-soft-2); border-radius:14px; padding:.7rem .9rem; cursor:pointer; }
+.mc-plan:has(input:checked){ border-color:var(--pink-dark); background:var(--pink-tint); }
+.mc-plan input{ accent-color:var(--pink-dark); }
+.mc-plan-info{ flex:1; display:flex; flex-direction:column; }
+.mc-plan-info small{ color:var(--text-muted); }
+.mc-plan-precio{ font-weight:800; color:var(--pink-dark); white-space:nowrap; }
+.mc-plan-precio s{ color:var(--text-muted); font-weight:400; font-size:.85em; }
