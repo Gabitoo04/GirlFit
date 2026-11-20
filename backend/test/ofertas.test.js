@@ -114,3 +114,32 @@ describe('Ofertas por horas (fecha y hora de fin)', () => {
     assert.equal(r.status, 200, JSON.stringify(r.datos));
   });
 });
+
+describe('Fin de oferta en tiempo real', () => {
+  it('cuando termina una oferta se avisa a las pantallas abiertas (sin recargar)', async () => {
+    const web = require('../src/sockets/web');
+    const vigilante = require('../src/services/finOfertasService');
+    const original = web.avisarWeb;
+    const avisos = [];
+    web.avisarWeb = (areas) => avisos.push(areas);
+    try {
+      const oferta = Math.round(Number(producto.precio) * 0.5 * 100) / 100;
+      // Termina en ~3 s: vale hasta el minuto de oferta_hasta incluido, o sea hasta oferta_hasta + 1 minuto
+      await ctx.pool.query('UPDATE productos SET precio_oferta = ?, oferta_hasta = NOW() - INTERVAL 57 SECOND WHERE id = ?', [oferta, producto.id]);
+      await ctx.pool.query('UPDATE membresias SET precio_oferta = NULL, oferta_hasta = NULL WHERE precio_oferta IS NOT NULL');
+      await ctx.pool.query('UPDATE productos SET precio_oferta = NULL, oferta_hasta = NULL WHERE precio_oferta IS NOT NULL AND id <> ?', [producto.id]);
+      const fin = await vigilante.proximoFin();
+      assert.ok(fin.productos >= 0 && fin.productos <= 4, JSON.stringify(fin));
+      assert.equal(fin.planes, null);
+      vigilante.iniciar();
+      const limite = Date.now() + 10000;
+      while (!avisos.length && Date.now() < limite) await new Promise(r => setTimeout(r, 200));
+      assert.deepEqual(avisos[0], ['productos', 'portada'], 'avisa a productos (panel, tienda web y app) y al carrusel');
+      const p = (await admin.get('/api/productos')).datos.find(x => x.id === producto.id);
+      assert.equal(p.en_oferta, false, 'en ese momento ya cobra el precio normal');
+    } finally {
+      vigilante.detener();
+      web.avisarWeb = original;
+    }
+  });
+});

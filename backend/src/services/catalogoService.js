@@ -38,7 +38,9 @@ async function listar() {
 async function crear(data) {
   const datos = soloCampos(data, CAMPOS);
   validar(datos, true);
-  return Membresia.create(datos);
+  const plan = await Membresia.create(datos);
+  require('./finOfertasService').reprogramar(); // por si trae oferta con hora de fin
+  return plan;
 }
 
 // Devuelve el plan actualizado y los cambios (para la bitácora)
@@ -48,6 +50,7 @@ async function actualizar(id, data) {
   const datos = soloCampos(data, CAMPOS);
   validar(datos, false, plan.precio, plan.oferta_hasta);
   await plan.update(datos);
+  require('./finOfertasService').reprogramar(); // la oferta pudo cambiar su hora de fin
   return { plan, cambios: diferencias(antes, plan.toJSON(), CAMPOS) };
 }
 

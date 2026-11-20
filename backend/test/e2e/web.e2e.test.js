@@ -185,7 +185,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     }
     // Una sede nueva aparece en Locales mientras la página está abierta
     await page.goto(e.base + '/paginaweb/pages/locales.html', { waitUntil: 'networkidle2' });
-    await page.waitForFunction(() => window.io, { timeout: 8000 }); await nav.esperar(800);
+    await nav.esperarTiempoReal(page);
     await page.evaluate(() => { window.__sinRecargar = true; });
     const sede = await admin.post('/api/sedes', { nombre: 'Sede Tiempo Real', direccion: 'Av. En Vivo 123', latitud: -12.05, longitud: -77.04 });
     assert.equal(sede.status, 201);
@@ -252,7 +252,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     const page = await nav.pagina(e);
     await page.goto(e.base + '/paginaweb/pages/index.html', { waitUntil: 'networkidle2' });
     await page.waitForSelector('#aforoWeb:not(.d-none)', { timeout: 8000 });
-    await page.waitForFunction(() => window.io, { timeout: 8000 }); await nav.esperar(800);
+    await nav.esperarTiempoReal(page);
     await page.evaluate(() => { window.__sinRecargar = true; });
     const leer = () => page.$eval('#aforoWeb', x => Number((x.innerText.match(/(\d+) persona/) || [])[1]));
     const antes = await leer();
@@ -267,7 +267,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
   it('logo: al activar otro en el sistema, la web abierta lo cambia sin recargar', async () => {
     const page = await nav.pagina(e);
     await page.goto(e.base + '/paginaweb/pages/index.html', { waitUntil: 'networkidle2' });
-    await page.waitForFunction(() => window.io, { timeout: 8000 }); await nav.esperar(800);
+    await nav.esperarTiempoReal(page);
     await page.evaluate(() => { window.__sinRecargar = true; });
     assert.equal(await page.$eval('.brand-logo', x => x.getAttribute('src')), '/img/logo-web.png');
     const png = await require('sharp')({ create: { width: 400, height: 200, channels: 4, background: { r: 30, g: 140, b: 60, alpha: 1 } } }).png().toBuffer();
@@ -392,7 +392,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await entrarWeb(cuenta, s);
     await cuenta.waitForSelector('#mcPedidos .mc-paso.actual', { timeout: 8000 });
     assert.match(await cuenta.$eval('#mcPedidos .mc-paso.actual', x => x.innerText), /Preparando/);
-    await cuenta.waitForFunction(() => window.io, { timeout: 8000 }); await nav.esperar(800);
+    await nav.esperarTiempoReal(cuenta);
     await cuenta.evaluate(() => { window.__sinRecargar = true; });
 
     // Recepción, en el módulo Delivery (tablero): elige al repartidor (pasa a "En espera") y lo marca listo
@@ -558,18 +558,20 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     const page = await nav.pagina(e);
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
     await entrarWeb(page, s);
-    await page.waitForSelector('#mcPanel:not(.d-none)', { timeout: 8000 });
-    await page.waitForFunction(() => window.io, { timeout: 8000 }); await nav.esperar(800); // WebSocket conectado
+    await page.waitForSelector('#mcPanel:not(.d-none)', { timeout: 20000 });
+    // Espera a que el WebSocket esté conectado de verdad (antes se esperaba 0,8 s a ojo y, con la PC cargada,
+    // la rutina se asignaba antes de conectar: el aviso se perdía y la prueba fallaba de vez en cuando)
+    await nav.esperarTiempoReal(page);
     await page.evaluate(() => { window.__sinRecargar = true; });
     assert.match(await page.$eval('#mcRutina', x => x.innerText), /Aún no tienes una rutina/);
     // La entrenadora le asigna una rutina desde el sistema
     const rutina = (await admin.post('/api/rutinas', { nombre: 'Rutina En Vivo', dias_semana: 'Lunes', grupos_musculares: 'Piernas',
       ejercicios: JSON.stringify([{ diaSemana: 1, musculos: [{ nombre: 'Glúteos', ejercicios: ['Sentadilla con barra'] }] }]), estado: 'Activa' })).datos;
     assert.equal((await admin.post('/api/rutinas/asignaciones', { rutina_id: rutina.id, cliente_id: s.id })).status, 201);
-    await page.waitForFunction(() => document.getElementById('mcRutina').innerText.includes('Rutina En Vivo'), { timeout: 8000 });
+    await page.waitForFunction(() => document.getElementById('mcRutina').innerText.includes('Rutina En Vivo'), { timeout: 20000 });
     // Y registra su asistencia en recepción
     assert.equal((await admin.post('/api/asistencias/registrar', { cliente_id: s.id, metodo: 'Manual' })).status, 200);
-    await page.waitForFunction(() => document.getElementById('mcAsistMes').textContent === '1', { timeout: 8000 });
+    await page.waitForFunction(() => document.getElementById('mcAsistMes').textContent === '1', { timeout: 20000 });
     assert.equal(await page.evaluate(() => window.__sinRecargar), true, 'la página no se recargó');
     assert.deepEqual(page.erroresJS, []);
     await page.cerrar();

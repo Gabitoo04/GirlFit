@@ -62,6 +62,12 @@ async function login(page, base, quien = 'admin') {
 }
 
 const textoAlerta = (page) => page.$eval('.swal2-popup', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+// Espera a que la web esté conectada en tiempo real (WebSocket "/web"), en la página o en su marco (la portada
+// se muestra dentro de uno). Antes se esperaba 0,8 s a ojo: con la PC cargada, el cambio llegaba antes de conectar.
+const esperarTiempoReal = (page, timeout = 20000) => page.waitForFunction(() => window.GF_tiempoRealConectado === true
+  || [...document.querySelectorAll('iframe')].some(f => { try { return f.contentWindow.GF_tiempoRealConectado === true; } catch (e) { return false; } }),
+{ timeout });
+
 // Si se acaba el tiempo, el error dice qué ventana había en pantalla (p. ej. "Registrando tu pedido…"),
 // para saber si el servidor tardó o si salió otra cosa
 const esperarTitulo = (page, re, timeout = 15000) =>
@@ -100,4 +106,4 @@ async function aceptarTerminosWeb(page) {
   await page.waitForFunction(() => document.getElementById('w_terminos').checked);
 }
 
-module.exports = { preparar, pagina, login, cerrar, esperar, textoAlerta, esperarTitulo, rutaNavegador, lectorHuellaVirtual, aceptarTerminosWeb };
+module.exports = { preparar, pagina, login, cerrar, esperar, textoAlerta, esperarTitulo, esperarTiempoReal, rutaNavegador, lectorHuellaVirtual, aceptarTerminosWeb };

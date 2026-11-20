@@ -161,8 +161,9 @@ document.addEventListener('DOMContentLoaded', function () {
       const socket = window.io('/web', { transports: ['websocket', 'polling'] });
       let seCorto = false;
       socket.on('actualizado', function (d) { actualizar(Array.isArray(d && d.areas) ? d.areas : TODAS); });
-      socket.on('disconnect', function () { seCorto = true; });
-      socket.on('connect', function () { if (seCorto) { seCorto = false; actualizar(TODAS); } });
+      // GF_tiempoRealConectado: si ya llegan los avisos (lo usan las pruebas para no adivinar cuándo conectó)
+      socket.on('disconnect', function () { seCorto = true; window.GF_tiempoRealConectado = false; });
+      socket.on('connect', function () { window.GF_tiempoRealConectado = true; if (seCorto) { seCorto = false; actualizar(TODAS); } });
     };
     if (window.io) return iniciar();
     const s = document.createElement('script');

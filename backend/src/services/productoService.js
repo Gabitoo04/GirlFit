@@ -83,6 +83,7 @@ class ProductoService {
     validar(datos, true);
     const producto = await ProductoRepository.create(datos);
     require('./stockService').revisar(); // nace con poco stock: avisa
+    require('./finOfertasService').reprogramar(); // por si trae oferta con hora de fin
     return producto;
   }
   async update(id, data) {
@@ -99,6 +100,7 @@ class ProductoService {
     validar(datos, false, actual ? actual.precio : undefined, actual ? actual.oferta_hasta : null);
     const producto = await ProductoRepository.update(id, datos);
     require('./stockService').revisar(); // repuesto (se vuelve a poder avisar) o bajó a mano
+    require('./finOfertasService').reprogramar(); // la oferta pudo cambiar su hora de fin
     return producto;
   }
   async delete(id) {

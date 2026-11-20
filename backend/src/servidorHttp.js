@@ -16,6 +16,7 @@ function iniciarServidorHttp(app, puerto, alIniciar, { tareas = true } = {}) {
   iniciarSocketDelivery(io, app.get('sessionMiddleware')); // ubicación en vivo del repartidor
   servidor.listen(puerto, () => {
     if (tareas) require('./services/tareasProgramadas').iniciarTareas();
+    if (tareas) require('./services/finOfertasService').iniciar(); // pantallas al día cuando termina una oferta
     if (alIniciar) alIniciar();
   });
   return { servidor, io };
