@@ -131,6 +131,7 @@ export default function Pagos({ sesion, ir, ruta }) {
   const [pago, setPago] = useState(null); // pago del formulario abierto (null = cerrado)
   const [renovar, setRenovar] = useState(null); // datos de la ventana de renovación (null = cerrada)
   const [resumen, setResumen] = useState(null); // { d } o { error } de la previsualización
+  const [actualDe, setActualDe] = useState(null); // { clienteId, m } membresía actual de la clienta elegida al renovar (m = null: no tiene)
   const [resumenListo, setResumenListo] = useState(false);
   const [procesando, setProcesando] = useState(false);
   useEffect(() => { if (lista.error) toast(lista.error, 'error'); }, [lista.error]);
@@ -227,6 +228,24 @@ export default function Pagos({ sesion, ir, ruta }) {
   const cambioId = renovar && renovar.cambio ? renovar.cambio.id : null;
 
   // Sin selección en la lista, la clienta queda sin marcar
+
+  // Al elegir la clienta se ve al instante qué membresía tiene ahora (antes solo salía después de elegir la nueva)
+  const renovando = !!renovar && !(renovar && renovar.cambio);
+  useEffect(() => {
+    if (!renovando || !clienteSel) { setActualDe(null); return undefined; }
+    let vigente = true;
+    setActualDe({ clienteId: clienteSel, m: undefined }); // cargando
+    api(`/api/membresias/historial/${encodeURIComponent(clienteSel)}`)
+      .then(filas => { if (vigente) setActualDe({ clienteId: clienteSel, m: (filas || []).find(f => f.principal) || null }); })
+      .catch(() => { if (vigente) setActualDe(null); });
+    return () => { vigente = false; };
+  }, [renovando, clienteSel]);
+  const actual = actualDe && actualDe.clienteId === clienteSel ? actualDe.m : undefined;
+  const diasHasta = (texto) => {
+    const [a, m, d] = String(texto).slice(0, 10).split('-').map(Number);
+    const hoy = new Date();
+    return Math.round((Date.UTC(a, m - 1, d) - Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) / 86400000);
+  };
 
   // Muestra "Inicia / Vence" calculado por el servidor antes de cobrar
   const abierta = !!renovar;
@@ -401,12 +420,34 @@ export default function Pagos({ sesion, ir, ruta }) {
                   <div className="small text-muted">Tiene: {renovar.cambio.tipo}. Se cambia por la que elijas, vence contando desde hoy y la nueva se cobra aparte.</div>
                 </div>
               ) : <BuscadorCliente id="renovar_cliente" idBuscar="renovar_buscar" etiqueta="Clienta" valor={renovar.clienteId} alCambiar={(v) => ponerR('clienteId')(v)} />}
+              {!renovar.cambio && clienteSel ? (
+                <div id="renovar_actual" className="alert alert-light border py-2 small mb-3">
+                  {actual === undefined ? <span className="text-muted">Buscando su membresía actual…</span>
+                    : !actual ? <span><i className="fas fa-circle-info me-1 text-muted"></i>No tiene membresías todavía: la nueva empieza hoy.</span>
+                      : (() => {
+                        const dias = diasHasta(actual.fecha_vencimiento);
+                        const estado = { vigente: ['ok', 'Vigente'], porvencer: ['aviso', 'Por vencer'], vencida: ['error', 'Vencida'], congelada: ['neutro', 'Congelada'], anulada: ['error', 'Anulada'] }[actual.situacion] || ['neutro', actual.situacion];
+                        return (
+                          <div className="d-flex flex-wrap align-items-center gap-2">
+                            <span className="text-muted">Tiene ahora:</span>
+                            <b>{actual.tipo}</b>
+                            <Estado tipo={estado[0]}>{estado[1]}</Estado>
+                            <span className="text-muted">
+                              {actual.situacion === 'vencida' ? `venció el ${fmt(actual.fecha_vencimiento)}`
+                                : actual.situacion === 'anulada' ? `anulada (vencía el ${fmt(actual.fecha_vencimiento)})`
+                                  : `hasta el ${fmt(actual.fecha_vencimiento)} (${dias === 0 ? 'vence hoy' : `${dias} día${dias === 1 ? '' : 's'}`})`}
+                            </span>
+                          </div>
+                        );
+                      })()}
+                </div>
+              ) : null}
               <div className="mb-3">
                 <label className="form-label fw-bold" htmlFor="renovar_plan">{renovar.cambio ? 'Nueva membresía' : 'Membresía'}</label>
                 <select className="form-select" id="renovar_plan" required value={renovar.planId} onChange={(e) => ponerR('planId')(e.target.value)}>
                   <option value="">Selecciona una membresía...</option>
                   {renovar.planes.map(p => (
-                    <option key={p.id} value={String(p.id)}>{p.nombre} — S/ {parseFloat(p.precio_vigente ?? p.precio).toFixed(2)}{p.en_oferta ? ' (oferta)' : ''} ({p.duracion_dias} días)</option>
+                    <option key={p.id} value={String(p.id)}>{p.nombre} — S/ {parseFloat(p.precio_vigente ?? p.precio).toFixed(2)}{p.en_oferta ? ' (oferta)' : ''} ({p.duracion_dias} días){actual && actual.tipo === p.nombre ? ' · la que tiene' : ''}</option>
                   ))}
                 </select>
               </div>

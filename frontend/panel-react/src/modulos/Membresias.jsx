@@ -517,9 +517,10 @@ export default function Membresias({ sesion, ir, ruta }) {
               <Campo id="plan_nombre" etiqueta="Nombre de la membresía *" valor={plan.nombre} alCambiar={ponerP('nombre')} obligatorio placeholder="Ej.: Mensual" clase="mb-3" />
               <CampoNumero id="plan_precio" etiqueta="Precio (S/.) *" valor={plan.precio} alCambiar={ponerP('precio')} decimales={2} min={0} obligatorio placeholder="Ej.: 120.00" clase="mb-3" />
               <Selector id="plan_meses" etiqueta="Duración *" valor={plan.meses} alCambiar={ponerP('meses')} opciones={DURACIONES} required clase="mb-3" />
-              <CampoNumero id="plan_congelar" etiqueta={`Días que se puede congelar (0 a ${MAX_DIAS_CONGELAR}; 0 = no se congela)`} valor={plan.dias_congelamiento}
+              <CampoNumero id="plan_congelar" etiqueta="Días de congelación de membresía" valor={plan.dias_congelamiento}
                 alCambiar={(v) => ponerP('dias_congelamiento')(v === '' ? '' : String(Math.min(MAX_DIAS_CONGELAR, Number(v))))}
-                min={0} max={MAX_DIAS_CONGELAR} maxLength={2} clase="mb-3" />
+                min={0} max={MAX_DIAS_CONGELAR} maxLength={2} clase="mb-3"
+                ayuda={`Máximo hasta ${MAX_DIAS_CONGELAR} días. Pon 0 si esta membresía no se puede congelar.`} />
               <Selector id="plan_estado" etiqueta="Estado de la membresía" valor={plan.estado} alCambiar={ponerP('estado')} clase="mb-3"
                 opciones={[{ valor: 'Activo', texto: 'Activo (a la venta)' }, { valor: 'Inactivo', texto: 'Inactivo (oculto)' }]} />
               <div className="mb-3">

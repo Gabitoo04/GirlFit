@@ -44,7 +44,7 @@ export function Campo({ etiqueta, valor, alCambiar, validar, solo, obligatorio =
 }
 
 // Número sin "e", "+" ni decimales/negativos de más. La rueda del mouse no cambia el valor.
-export function CampoNumero({ etiqueta, valor, alCambiar, decimales = 0, negativos = false, min, max, obligatorio = false, clase = 'mb-2', ...resto }) {
+export function CampoNumero({ etiqueta, valor, alCambiar, decimales = 0, negativos = false, min, max, obligatorio = false, clase = 'mb-2', ayuda, ...resto }) {
   const automatico = useId();
   const id = resto.id || automatico; // si el módulo pasa su propio id, la etiqueta también lo usa
   const v = String(valor ?? '');
@@ -61,6 +61,7 @@ export function CampoNumero({ etiqueta, valor, alCambiar, decimales = 0, negativ
       <input id={id} ref={ref} type="text" inputMode={decimales ? 'decimal' : 'numeric'} className={`form-control${mostrar ? ' is-invalid' : ''}`}
         value={v} onChange={(e) => alCambiar(limpiarNumero(e.target.value, { decimales, negativos }))} onBlur={marcar} required={obligatorio} {...resto} />
       {mostrar ? <div className="invalid-feedback">{error}</div> : null}
+      {ayuda ? <small className="text-muted d-block">{ayuda}</small> : null}
     </div>
   );
 }
