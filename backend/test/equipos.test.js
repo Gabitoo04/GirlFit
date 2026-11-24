@@ -32,7 +32,7 @@ describe('Equipos autorizados para el panel', () => {
 
   it('desde fuera: web, app y Mi cuenta abiertas; panel y API interna bloqueados', async () => {
     const v = deFuera();
-    for (const u of ['/app/', '/paginaweb/pages/index.html', '/api/publico/app', '/api/publico/aforo', '/api/config_web', '/equipo', '/img/app/girlfit-512.png']) {
+    for (const u of ['/app/', '/paginaweb/pages/index.html', '/api/publico/app', '/api/publico/aforo', '/api/config_web', '/equipo', '/img/app/girlfit-512.png', '/vendor/sweetalert2/sweetalert2.all.min.js', '/vendor/bootstrap/css/bootstrap.min.css']) {
       assert.equal((await v.get(u)).status, 200, u);
     }
     const login = await v.get('/login');

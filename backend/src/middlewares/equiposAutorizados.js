@@ -10,7 +10,7 @@ const { limitarSolicitudes } = require('./limitarIntentos');
 const LIBRE = [
   /^\/paginaweb\//, /^\/web\/?$/, /^\/app(\/|$)/, /^\/api\/publico(\/|$)/, /^\/\.well-known\//,
   /^\/repartidor\/?$/, /^\/api\/repartidor(\/|$)/, /^\/panel-app\/assets\//,
-  /^\/(img|css|js)\//, /^\/socket\.io\//, /^\/sw\.js$/, /^\/manifest\.webmanifest$/, /^\/favicon\.ico$/, /^\/equipo\/?$/
+  /^\/(img|css|js|vendor)\//,/^\/socket\.io\//, /^\/sw\.js$/, /^\/manifest\.webmanifest$/, /^\/favicon\.ico$/, /^\/equipo\/?$/
 ];
 const esLibre = (req) => LIBRE.some(re => re.test(req.path)) || (req.method === 'GET' && req.path === '/api/config_web'); // contacto del pie de la web
 
