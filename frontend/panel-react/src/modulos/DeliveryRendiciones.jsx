@@ -54,6 +54,10 @@ export default function DeliveryRendiciones({ repartidores }) {
   const [fallaHist, setFallaHist] = useState('');
   const [rindiendo, setRindiendo] = useState(null); // { repartidor, resumen, pedidos }
   const [recibido, setRecibido] = useState('');
+  const [conYape, setConYape] = useState(false); // rinde una parte por Yape/Plin a la cuenta del gimnasio
+  const [porYape, setPorYape] = useState('');
+  const [efectivoEditado, setEfectivoEditado] = useState(false); // si recepción corrigió el efectivo a mano, ya no se recalcula
+  const [operacion, setOperacion] = useState('');
   const [obs, setObs] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [detalle, setDetalle] = useState(null); // { titulo, pedidos }
@@ -73,23 +77,32 @@ export default function DeliveryRendiciones({ repartidores }) {
   useTiempoReal(['delivery', 'caja', 'pedidos'], () => { cargarPendientes(); cargarHistorial(); });
 
   async function abrirRendir(p) {
-    setRecibido(''); setObs('');
+    // Lo normal es que entregue todo: el efectivo viene lleno con lo que debe (se corrige solo si trae otra cosa)
+    setRecibido(Number(p.efectivo || 0).toFixed(2)); setObs(''); setConYape(false); setPorYape(''); setOperacion(''); setEfectivoEditado(false);
     setRindiendo({ repartidor: { id: p.repartidor_id, nombre: p.repartidor }, resumen: p, pedidos: null });
-    try { setRindiendo(await api(`/api/delivery/rendiciones/pendientes/${p.repartidor_id}`)); }
+    try { const d = await api(`/api/delivery/rendiciones/pendientes/${p.repartidor_id}`); setRindiendo(d); setRecibido(Number(d.resumen.efectivo || 0).toFixed(2)); }
     catch (e) { setRindiendo(null); Swal.fire('Atención', mensaje(e), 'warning'); }
   }
   const debe = rindiendo ? Number(rindiendo.resumen.efectivo) : 0;
-  const dif = recibido === '' ? null : Math.round((Number(recibido) - debe) * 100) / 100;
+  const yape = conYape ? Number(porYape || 0) : 0;
+  // Mientras no lo corrija a mano, el efectivo es lo que debe menos lo que rindió por Yape/Plin
+  const restoEnEfectivo = (y) => Math.max(0, Math.round((debe - y) * 100) / 100).toFixed(2);
+  const cambiarConYape = (v) => { setConYape(v); if (!efectivoEditado) setRecibido(restoEnEfectivo(v ? Number(porYape || 0) : 0)); };
+  const cambiarPorYape = (v) => { setPorYape(v); if (!efectivoEditado) setRecibido(restoEnEfectivo(Number(v || 0))); };
+  const dif = recibido === '' && !yape ? null : Math.round((Number(recibido || 0) + yape - debe) * 100) / 100;
+  const operacionLimpia = operacion.replace(/[\s-]/g, '');
+  const operacionOk = /^\d{6,12}$/.test(operacionLimpia) && !/^(.)\1+$/.test(operacionLimpia);
 
   async function recibir(ev) {
     ev.preventDefault();
-    if (recibido === '') { Swal.fire('Falta el conteo', 'Escribe cuánto efectivo te entregó (0 si no trae efectivo).', 'warning'); return; }
-    if (dif !== 0 && obs.trim().length < 5) { Swal.fire('Falta explicar la diferencia', 'El efectivo no cuadra: escribe el motivo.', 'warning'); return; }
+    if (recibido === '') { Swal.fire('Falta el conteo', 'Escribe cuánto efectivo te entregó (0 si todo lo rindió por Yape/Plin).', 'warning'); return; }
+    if (yape > 0 && !operacionOk) { Swal.fire('Falta el número de operación', 'Escribe el número de operación del Yape/Plin que hizo el repartidor (solo números, de 6 a 12).', 'warning'); return; }
+    if (dif !== 0 && obs.trim().length < 5) { Swal.fire('Falta explicar la diferencia', 'Lo rendido no cuadra: escribe el motivo.', 'warning'); return; }
     setGuardando(true);
     try {
-      const r = await api(`/api/delivery/rendiciones/${rindiendo.repartidor.id}/recibir`, { metodo: 'POST', cuerpo: { efectivo_recibido: recibido, observaciones: obs } });
+      const r = await api(`/api/delivery/rendiciones/${rindiendo.repartidor.id}/recibir`, { metodo: 'POST', cuerpo: { efectivo_recibido: recibido, ...(yape > 0 ? { yape_recibido: porYape, yape_operacion: operacionLimpia } : {}), observaciones: obs } });
       setRindiendo(null);
-      toast(`Rendición recibida: ${soles(r.recibido)} en efectivo se suma a la caja de hoy`);
+      toast(`Rendición recibida: ${soles(r.recibido)} en efectivo se suma a la caja de hoy${r.yape_recibido ? ` y ${soles(r.yape_recibido)} llegaron por Yape/Plin` : ''}`);
       cargarPendientes(); cargarHistorial();
     } catch (e) { Swal.fire('Atención', mensaje(e), 'warning'); }
     setGuardando(false);
@@ -198,7 +211,7 @@ export default function DeliveryRendiciones({ repartidores }) {
                       <td><NombrePersona nombre={x.repartidor} /></td>
                       <td className="text-end">{x.pedidos}</td>
                       <td className="text-end">{soles(x.efectivo_esperado)}</td>
-                      <td className="text-end fw-bold">{soles(x.efectivo_recibido)}</td>
+                      <td className="text-end fw-bold">{soles(x.efectivo_recibido)}{x.yape_recibido ? <div className="small text-muted fw-normal" title={x.yape_operacion ? `Operación ${x.yape_operacion}` : ''}>+ {soles(x.yape_recibido)} Yape/Plin</div> : null}</td>
                       <td>{x.diferencia === 0 ? <span className="caja-etiqueta cuadra">Cuadra</span>
                         : <span className={`caja-etiqueta ${x.diferencia > 0 ? 'sobra' : 'falta'}`} title={x.observaciones || ''}>{x.diferencia > 0 ? 'Sobran' : 'Faltan'} {soles(Math.abs(x.diferencia))}</span>}
                         {x.observaciones ? <div className="small text-muted">{x.observaciones}</div> : null}</td>
@@ -224,12 +237,25 @@ export default function DeliveryRendiciones({ repartidores }) {
                 </div>
                 <TablaPedidos pedidos={rindiendo.pedidos} verFoto={setFoto} />
                 <div className="row g-3 mt-1">
-                  <div className="col-md-5"><CampoNumero etiqueta="Efectivo que te entregó (S/)" valor={recibido} alCambiar={setRecibido} decimales={2} min={0} clase="" id="rn-recibido" placeholder={debe.toFixed(2)} /></div>
+                  <div className="col-md-5">
+                    <CampoNumero etiqueta="Efectivo que te entregó (S/)" valor={recibido} alCambiar={(v) => { setRecibido(v); setEfectivoEditado(true); }} decimales={2} min={0} clase="" id="rn-recibido" placeholder={(conYape ? Math.max(0, debe - yape) : debe).toFixed(2)} />
+                    <div className="form-check mt-2">
+                      <input className="form-check-input" type="checkbox" id="rn-con-yape" checked={conYape} onChange={e => cambiarConYape(e.target.checked)} />
+                      <label className="form-check-label small" htmlFor="rn-con-yape">Una parte la rindió por Yape/Plin al gimnasio</label>
+                    </div>
+                  </div>
                   <div className="col-md-7">
                     <div className={`caja-resultado ${dif === null ? 'vacio' : dif === 0 ? 'cuadra' : dif > 0 ? 'sobra' : 'falta'}`} id="rn-diferencia" style={{ minHeight: 0 }}>
                       {dif === null ? <span>Cuenta el efectivo para ver si cuadra</span> : dif === 0 ? <span>Cuadra exacto</span> : <span>{dif > 0 ? 'Sobran' : 'Faltan'} {soles(Math.abs(dif))}</span>}
                     </div>
+                    {conYape && dif !== null ? <small className="text-muted d-block mt-1" id="rn-suma">Efectivo {soles(Number(recibido || 0))} + Yape/Plin {soles(yape)} = {soles(Number(recibido || 0) + yape)} de {soles(debe)}</small> : null}
                   </div>
+                  {conYape ? (
+                    <>
+                      <div className="col-md-5"><CampoNumero etiqueta="Por Yape/Plin (S/)" valor={porYape} alCambiar={cambiarPorYape} decimales={2} min={0} clase="" id="rn-yape" placeholder="0.00" /></div>
+                      <div className="col-md-7"><Campo etiqueta="N.º de operación del Yape/Plin" valor={operacion} alCambiar={setOperacion} maxLength={14} id="rn-operacion" placeholder="Sale en el comprobante del repartidor" /></div>
+                    </>
+                  ) : null}
                   <div className="col-12"><Campo etiqueta={dif ? 'Motivo de la diferencia (obligatorio)' : 'Observaciones (opcional)'} valor={obs} alCambiar={setObs} maxLength={500} id="rn-obs" placeholder="Ej.: dio vuelto de más en el pedido #120" /></div>
                 </div>
               </>

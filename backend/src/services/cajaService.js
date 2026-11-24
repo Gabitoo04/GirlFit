@@ -68,7 +68,7 @@ async function calcular(fecha) {
     `SELECT COALESCE(SUM(p.monto), 0) efectivoRepartidores FROM ${PAGOS_POR_METODO} p
       WHERE ${rangoDia} AND p.estado = 'Pagado' AND p.metodo_pago = 'Efectivo' AND p.repartidor_id IS NOT NULL`, [fecha, fecha]);
   const [rendiciones] = await pool.query(
-    `SELECT r.id, r.efectivo_recibido, r.pedidos, DATE_FORMAT(r.creado_en, '%H:%i') hora, CONCAT(rp.nombres, ' ', rp.apellidos) repartidor
+    `SELECT r.id, r.efectivo_recibido, r.yape_recibido, r.pedidos, DATE_FORMAT(r.creado_en, '%H:%i') hora, CONCAT(rp.nombres, ' ', rp.apellidos) repartidor
        FROM rendiciones_repartidor r JOIN repartidores rp ON rp.id = r.repartidor_id WHERE r.fecha = ? ORDER BY r.id`, [fecha]);
   // Efectivo cobrado por repartidores hasta ese día que todavía no rinden (bloquea el cierre)
   const [porRendir] = await pool.query(
@@ -82,13 +82,16 @@ async function calcular(fecha) {
   // En la caja física está el efectivo cobrado en recepción y el que rindieron los repartidores, menos lo que se sacó
   const efectivoCobrado = redondear(porMedio.find(m => m.medio === 'Efectivo').total - Number(efectivoRepartidores));
   const totalRendido = redondear(rendiciones.reduce((t, r) => t + Number(r.efectivo_recibido), 0));
+  // Lo que rindieron por Yape/Plin a la cuenta del gimnasio: no está en la caja física (solo se informa)
+  const rendidoPorYape = redondear(rendiciones.reduce((t, r) => t + Number(r.yape_recibido || 0), 0));
   const totalEgresos = redondear(egresos.filter(e => e.estado === 'Activo').reduce((t, e) => t + Number(e.monto), 0));
   return {
     fecha,
     esperadoEfectivo: redondear(efectivoCobrado + totalRendido - totalEgresos),
     efectivoCobrado,
     totalRendido,
-    rendiciones: rendiciones.map(r => ({ ...r, efectivo_recibido: redondear(r.efectivo_recibido) })),
+    rendidoPorYape,
+    rendiciones: rendiciones.map(r => ({ ...r, efectivo_recibido: redondear(r.efectivo_recibido), yape_recibido: redondear(r.yape_recibido) })),
     efectivoRepartidores: redondear(efectivoRepartidores),
     porRendir: porRendir.map(r => ({ id: r.id, repartidor: r.repartidor, efectivo: redondear(r.efectivo) })),
     totalEgresos,

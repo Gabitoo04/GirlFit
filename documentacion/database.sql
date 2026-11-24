@@ -208,6 +208,8 @@ CREATE TABLE `rendiciones_repartidor` (
   `tarjeta` decimal(10,2) NOT NULL DEFAULT 0.00,
   `efectivo_esperado` decimal(10,2) NOT NULL DEFAULT 0.00,
   `efectivo_recibido` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `yape_recibido` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `yape_operacion` varchar(20) DEFAULT NULL,
   `diferencia` decimal(10,2) NOT NULL DEFAULT 0.00,
   `observaciones` varchar(500) DEFAULT NULL,
   `recibido_por` int(11) DEFAULT NULL,

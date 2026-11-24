@@ -263,6 +263,7 @@ export default function Caja({ sesion, ir }) {
               <div className="caja-paso-titulo"><span>2</span>Cuenta el efectivo de la caja</div>
               <div className="caja-esperado">Debe haber <strong>{soles(esperado)}</strong></div>
               {a.totalEgresos || a.totalRendido ? <div className="small text-muted mb-2" id="caja_desglose">Efectivo cobrado {soles(a.efectivoCobrado)}{a.totalRendido ? <> + rendido por repartidores {soles(a.totalRendido)}</> : null}{a.totalEgresos ? <> − salidas {soles(a.totalEgresos)}</> : null}</div> : null}
+              {a.rendidoPorYape ? <div className="small text-muted mb-2" id="caja_rendido_yape">Además, repartidores rindieron {soles(a.rendidoPorYape)} por Yape/Plin a la cuenta del gimnasio (no está en la caja física).</div> : null}
 
               <CampoNumero etiqueta="Efectivo contado en caja (S/)" valor={declarado} alCambiar={setDeclarado} decimales={2} min={0} clase="" id="caja_declarado" placeholder="Ej.: 350.00" />
             </div>

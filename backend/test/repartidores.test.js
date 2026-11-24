@@ -476,6 +476,46 @@ describe('Foto de la entrega y rendición del repartidor', () => {
     assert.equal(dia.pedidos.every(p => p.rendido && p.tiene_foto), true);
   });
 
+  it('rinde en partes: una parte en efectivo y otra por Yape/Plin al gimnasio; cuadra con la suma y a la caja solo entra el efectivo', async (t) => {
+    const hoy = require('../src/utils/constantes').fechaLocal();
+    const [[cierre]] = await ctx.pool.query('SELECT id FROM cierres_caja WHERE fecha = ?', [hoy]);
+    if (cierre) {
+      await ctx.pool.query("UPDATE cierres_caja SET fecha = '2000-01-03' WHERE id = ?", [cierre.id]);
+      t.after(() => ctx.pool.query('UPDATE cierres_caja SET fecha = ? WHERE id = ?', [hoy, cierre.id]));
+    }
+    const yo = await nuevoRepartidor();
+    const a = await enCamino(yo);
+    const b = await enCamino(yo);
+    for (const x of [a, b]) assert.equal((await yo.portal.post(`/api/repartidor/pedidos/${x.ventaId}/entregar`, { metodo_pago: 'Efectivo' })).status, 200);
+    const debe = (await admin.get(`/api/delivery/rendiciones/pendientes/${yo.id}`)).datos.resumen.efectivo;
+    const antes = await esperado();
+    const enEfectivo = Math.round(debe * 50) / 100;
+    const enYape = Math.round((debe - enEfectivo) * 100) / 100;
+    const url = `/api/delivery/rendiciones/${yo.id}/recibir`;
+    // El Yape necesita su número de operación
+    const sinOp = await admin.post(url, { efectivo_recibido: enEfectivo, yape_recibido: enYape });
+    assert.equal(sinOp.status, 400);
+    assert.match(sinOp.datos.error, /número de operación/);
+    assert.equal((await admin.post(url, { efectivo_recibido: enEfectivo, yape_recibido: enYape, yape_operacion: '111111' })).status, 400, 'todos iguales no');
+    // Solo el efectivo no cuadra: falta explicar
+    assert.equal((await admin.post(url, { efectivo_recibido: enEfectivo })).status, 400);
+    const operacion = op();
+    const r = await admin.post(url, { efectivo_recibido: enEfectivo, yape_recibido: enYape, yape_operacion: operacion });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.deepEqual([r.datos.recibido, r.datos.yape_recibido, r.datos.diferencia], [enEfectivo, enYape, 0], 'cuadra con efectivo + Yape/Plin');
+    // A la caja física solo entra el efectivo; el Yape se informa aparte
+    const caja = await esperado();
+    assert.equal(caja.esperadoEfectivo, Math.round((antes.esperadoEfectivo + enEfectivo) * 100) / 100);
+    assert.equal(caja.rendidoPorYape, Math.round(((antes.rendidoPorYape || 0) + enYape) * 100) / 100);
+    const h = (await admin.get(`/api/delivery/rendiciones/historial?repartidor_id=${yo.id}`)).datos;
+    assert.deepEqual([h.rendiciones[0].efectivo_recibido, h.rendiciones[0].yape_recibido, h.rendiciones[0].yape_operacion], [enEfectivo, enYape, operacion]);
+    // La misma operación no sirve en otra rendición
+    const c = await enCamino(yo);
+    assert.equal((await yo.portal.post(`/api/repartidor/pedidos/${c.ventaId}/entregar`, { metodo_pago: 'Efectivo' })).status, 200);
+    const repetida = await admin.post(url, { efectivo_recibido: 0, yape_recibido: 1, yape_operacion: operacion, observaciones: 'prueba repetida' });
+    assert.equal(repetida.status, 409);
+  });
+
   it('historial del repartidor en el panel: resumen, por día, lo que lleva ahora y pedidos paginados con búsqueda', async () => {
     const yo = await nuevoRepartidor();
     const a = await enCamino(yo);

@@ -54,7 +54,7 @@ router.get('/rendiciones/:id', json((req) => rendiciones.detalle(req.params.id))
 router.post('/rendiciones/:id/recibir', json(async (req, body) => {
   const r = await rendiciones.rendir(req.params.id, body, req.session.userId);
   const dif = r.diferencia ? ` (${r.diferencia < 0 ? 'faltaron' : 'sobraron'} S/ ${Math.abs(r.diferencia).toFixed(2)})` : '';
-  await anotar(req, 'RENDICION', `Recibió la rendición de ${r.repartidor}: ${r.pedidos} pedido(s), efectivo S/ ${r.recibido.toFixed(2)} de S/ ${r.efectivo.toFixed(2)}${dif}; Yape/Plin S/ ${r.yape_plin.toFixed(2)}, tarjeta S/ ${r.tarjeta.toFixed(2)}`, 'rendiciones_repartidor', r.id);
+  await anotar(req, 'RENDICION', `Recibió la rendición de ${r.repartidor}: ${r.pedidos} pedido(s), efectivo S/ ${r.recibido.toFixed(2)}${r.yape_recibido ? ` + Yape/Plin S/ ${r.yape_recibido.toFixed(2)}` : ''} de S/ ${r.efectivo.toFixed(2)}${dif}; cobrado por Yape/Plin S/ ${r.yape_plin.toFixed(2)}, tarjeta S/ ${r.tarjeta.toFixed(2)}`, 'rendiciones_repartidor', r.id);
   return r;
 }));
 

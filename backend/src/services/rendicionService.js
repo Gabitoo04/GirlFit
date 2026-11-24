@@ -66,13 +66,25 @@ async function repartidor(id) {
   return r;
 }
 
-// Recepción recibe el efectivo: todo lo pendiente del repartidor queda en esta rendición
-async function rendir(repartidorId, { efectivo_recibido, observaciones } = {}, usuarioId) {
+// Recepción recibe el efectivo: todo lo pendiente del repartidor queda en esta rendición. Puede rendir una parte por
+// Yape/Plin a la cuenta del gimnasio (yape_recibido + número de operación): cuadra con efectivo + Yape/Plin, pero a la
+// caja física solo entra el efectivo.
+async function rendir(repartidorId, { efectivo_recibido, yape_recibido, yape_operacion, observaciones } = {}, usuarioId) {
   const caja = require('./cajaService');
   const hoy = await caja.cajaAbiertaHoy('recibir rendiciones de repartidores (se suman a la caja de hoy)');
   const r = await repartidor(repartidorId);
   if (efectivo_recibido === '' || efectivo_recibido == null) throw new AppError('Indica cuánto efectivo te entregó (0 o más).');
   const recibido = redondear(validar.monto(efectivo_recibido, { campo: 'El efectivo recibido', min: 0, permiteMin: true, max: 100000 }));
+  const porYape = yape_recibido === '' || yape_recibido == null ? 0
+    : redondear(validar.monto(yape_recibido, { campo: 'Lo rendido por Yape/Plin', min: 0, permiteMin: true, max: 100000 }));
+  const operacionYape = porYape > 0 ? String(yape_operacion || '').replace(/[\s-]/g, '') : null;
+  if (porYape > 0 && (!/^\d{6,12}$/.test(operacionYape) || /^(.)\1+$/.test(operacionYape))) {
+    throw new AppError('Escribe el número de operación del Yape/Plin que te hizo el repartidor (solo números, de 6 a 12).');
+  }
+  if (operacionYape) {
+    const [[ya]] = await pool.query('SELECT id FROM rendiciones_repartidor WHERE yape_operacion = ? LIMIT 1', [operacionYape]);
+    if (ya) throw new AppError('Ese número de operación ya se usó en otra rendición. Revisa el comprobante del repartidor.', 409);
+  }
   const obs = String(observaciones || '').trim().slice(0, 500);
   const conn = await pool.getConnection();
   try {
@@ -84,18 +96,19 @@ async function rendir(repartidorId, { efectivo_recibido, observaciones } = {}, u
     const ids = pagos.map(p => p.id);
     const [[s]] = await conn.query(`SELECT ${SUMAS} FROM ${PAGOS_POR_METODO} pm WHERE pm.id IN (?)`, [ids]);
     const n = numeros(s);
-    const diferencia = redondear(recibido - n.efectivo);
+    const diferencia = redondear(recibido + porYape - n.efectivo);
     if (diferencia !== 0 && (validar.textoLibre(obs, { campo: 'El motivo de la diferencia', max: 500 }) || '').length < 5) {
-      throw new AppError(`Debía entregar S/ ${n.efectivo.toFixed(2)} en efectivo y anotaste S/ ${recibido.toFixed(2)}: explica la diferencia en observaciones.`);
+      const anotado = porYape > 0 ? `S/ ${(recibido + porYape).toFixed(2)} (efectivo S/ ${recibido.toFixed(2)} + Yape/Plin S/ ${porYape.toFixed(2)})` : `S/ ${recibido.toFixed(2)}`;
+      throw new AppError(`Debía rendir S/ ${n.efectivo.toFixed(2)} y anotaste ${anotado}: explica la diferencia en observaciones.`);
     }
     const [ins] = await conn.query(
-      `INSERT INTO rendiciones_repartidor (repartidor_id, fecha, pedidos, yape_plin, tarjeta, efectivo_esperado, efectivo_recibido, diferencia, observaciones, recibido_por)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [r.id, hoy, ids.length, n.yape_plin, n.tarjeta, n.efectivo, recibido, diferencia, obs || null, usuarioId]);
+      `INSERT INTO rendiciones_repartidor (repartidor_id, fecha, pedidos, yape_plin, tarjeta, efectivo_esperado, efectivo_recibido, yape_recibido, yape_operacion, diferencia, observaciones, recibido_por)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [r.id, hoy, ids.length, n.yape_plin, n.tarjeta, n.efectivo, recibido, porYape, operacionYape, diferencia, obs || null, usuarioId]);
     await conn.query('UPDATE pagos SET rendicion_id = ? WHERE id IN (?)', [ins.insertId, ids]);
     await conn.commit();
     avisar();
-    return { id: ins.insertId, repartidor: r.nombre, fecha: hoy, pedidos: ids.length, ...n, recibido, diferencia };
+    return { id: ins.insertId, repartidor: r.nombre, fecha: hoy, pedidos: ids.length, ...n, recibido, yape_recibido: porYape, diferencia };
   } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
 }
 
@@ -123,11 +136,11 @@ async function historial({ desde, hasta, repartidor_id } = {}) {
   const [rendiciones] = await pool.query(
     `SELECT x.id, DATE_FORMAT(x.fecha, '%Y-%m-%d') AS fecha, DATE_FORMAT(x.creado_en, '%H:%i') AS hora, x.repartidor_id,
             CONCAT(r.nombres, ' ', r.apellidos) AS repartidor, x.pedidos, x.yape_plin, x.tarjeta, x.efectivo_esperado, x.efectivo_recibido,
-            x.diferencia, x.observaciones, u.nombre AS recibido_por
+            x.yape_recibido, x.yape_operacion, x.diferencia, x.observaciones, u.nombre AS recibido_por
        FROM rendiciones_repartidor x JOIN repartidores r ON r.id = x.repartidor_id LEFT JOIN usuarios u ON u.id = x.recibido_por
       WHERE x.fecha >= ? AND x.fecha <= ? ${repartidor_id ? 'AND x.repartidor_id = ?' : ''}
       ORDER BY x.id DESC`, params);
-  const dinero = ['yape_plin', 'tarjeta', 'efectivo_esperado', 'efectivo_recibido', 'diferencia'];
+  const dinero = ['yape_plin', 'tarjeta', 'efectivo_esperado', 'efectivo_recibido', 'yape_recibido', 'diferencia'];
   return {
     desde, hasta,
     dias: filas.map(f => ({ dia: f.dia, repartidor_id: f.repartidor_id, repartidor: f.repartidor, entregados: Number(f.entregados), ...numeros(f), debe: redondear(f.debe) })),
