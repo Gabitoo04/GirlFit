@@ -94,6 +94,56 @@ function exportar(reporte, { desde, hasta, agrupar, diasVencer, mesesRetencion, 
 }
 const BotonExcel = ({ onClick, texto = 'Excel' }) => <button type="button" className="rep-excel" onClick={onClick} title="Descargar en Excel"><i className="fas fa-download"></i>{texto}</button>;
 
+// Productos vendidos en el período: ranking por unidades, con lo vendido en el local y en la tienda web, de a 10
+function ProductosVendidos({ datos, alDescargar }) {
+  const pagina = usePaginaLocal(datos && datos.filas);
+  const r = datos && datos.resumen;
+  const tope = datos && datos.filas && datos.filas.length ? datos.filas[0].unidades : 1;
+  return (
+    <div className="rep-tarjeta" id="rep_productos">
+      <div className="d-flex align-items-center gap-2">
+        <span className="rep-titulo flex-grow-1">Productos vendidos</span>
+        <BotonExcel onClick={alDescargar} />
+      </div>
+      <span className="rep-ayuda">Unidades de cada producto en el período, de la más vendida a la menos. "Local" = vendido en recepción; "Web" = pedidos de la página web o la app (recojo o delivery). Los pagos anulados no cuentan.</span>
+      {datos && datos.falla ? <div className="text-danger small py-2">{datos.falla}</div>
+        : !datos ? [0, 1, 2].map(i => <span key={i} className="gf-hueso" style={{ height: 44, borderRadius: 12 }}></span>)
+          : !datos.filas.length ? <div className="rep-vacio"><i className="fas fa-box-open"></i>No se vendieron productos en el período</div>
+            : (
+              <>
+                <div className="rep-minis" id="rep_productos_resumen">
+                  <div className="rep-mini"><span>Unidades</span><b>{r.unidades}</b><small>{r.productos} producto(s)</small></div>
+                  <div className="rep-mini"><span>Vendido</span><b>{soles(r.monto)}</b></div>
+                  <div className="rep-mini"><span>En el local</span><b>{r.unidades_local}</b><small>{soles(r.monto_local)}</small></div>
+                  <div className="rep-mini"><span>Tienda web</span><b>{r.unidades_web}</b><small>{soles(r.monto_web)}</small></div>
+                </div>
+                <div className="table-responsive">
+                  <table className="table table-sm align-middle mb-0">
+                    <thead><tr><th>#</th><th>Producto</th><th className="text-end">Unidades</th><th className="text-end">Local</th><th className="text-end">Web</th><th className="text-end">Vendido</th></tr></thead>
+                    <tbody id="rep_productos_filas">
+                      {pagina.filas.map((f, i) => (
+                        <tr key={f.id}>
+                          <td className="text-muted">{(pagina.datos.pagina - 1) * pagina.datos.por_pagina + i + 1}</td>
+                          <td style={{ minWidth: 200 }}>
+                            <div className="fw-semibold">{f.nombre}</div>
+                            <div className="rep-barra" style={{ height: 6, borderRadius: 4, background: '#F6E3EC', marginTop: 4 }}><div style={{ width: `${Math.max(4, Math.round(f.unidades / tope * 100))}%`, height: '100%', borderRadius: 4, background: ROSA }}></div></div>
+                          </td>
+                          <td className="text-end fw-bold">{f.unidades}</td>
+                          <td className="text-end">{f.unidades_local}</td>
+                          <td className="text-end">{f.unidades_web}</td>
+                          <td className="text-end">{soles(f.monto)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {pagina.datos.paginas > 1 ? <ControlesPagina lista={pagina} /> : null}
+              </>
+            )}
+    </div>
+  );
+}
+
 // Lista de clientas por contactar, de a 10 por página
 function ListaContactos({ lista, falla, vacio, children }) {
   const pagina = usePaginaLocal(lista);
@@ -145,6 +195,7 @@ export default function Reportes({ sesion, ir }) {
   const [mesesRetencion, setMesesRetencion] = useState('6');
   const [diasNoRenovaron, setDiasNoRenovaron] = useState('60');
 
+  const [productos, setProductos] = useState(null); // { desde, hasta, filas, resumen } o { falla }
   const [ingresos, setIngresos] = useState(null);   // { ing, asis, previo: { ing, asis } } o { falla }
   const [vencer, setVencer] = useState(null);
   const [inactivas, setInactivas] = useState(null);
@@ -181,7 +232,12 @@ export default function Reportes({ sesion, ir }) {
     try { setNoRenovaron({ datos: (await api(`/api/reportes/no-renovaron?dias=${dias}`)).filas }); } catch (e) { setNoRenovaron({ falla: e.message || 'Error cargando el reporte' }); }
   }, []);
 
+  const cargarProductos = useCallback(async (desde, hasta) => {
+    try { setProductos(await api(`/api/reportes/productos?desde=${desde}&hasta=${hasta}`)); } catch (e) { setProductos({ falla: e.message || 'Error cargando el reporte' }); }
+  }, []);
+
   // Todo se aplica solo al cambiar (sin botón Actualizar)
+  useEffect(() => { cargarProductos(rango.desde, rango.hasta); }, [rango, cargarProductos]);
   useEffect(() => { cargarIngresos(rango.desde, rango.hasta, agrupar); }, [rango, agrupar, cargarIngresos]);
   useEffect(() => { cargarVencer(diasVencer); }, [diasVencer, cargarVencer]);
   useEffect(() => { cargarInactivas(diasInactivas); }, [diasInactivas, cargarInactivas]);
@@ -191,6 +247,7 @@ export default function Reportes({ sesion, ir }) {
   useTiempoReal(['cuentas', 'productos'], () => {
     const a = actual.current;
     cargarIngresos(a.desde, a.hasta, a.agrupar);
+    cargarProductos(a.desde, a.hasta);
     cargarVencer(a.diasVencer);
     cargarInactivas(a.diasInactivas);
     cargarRetencion(a.mesesRetencion);
@@ -380,6 +437,8 @@ export default function Reportes({ sesion, ir }) {
             <div id="rep_por_metodo" hidden={desglose !== 'metodo'}>{porMetodo}</div>
           </div>
         </div>
+
+        <ProductosVendidos datos={productos} alDescargar={() => descargar('productos')} />
 
         <div className="rep-fila">
           {/* Horas pico */}

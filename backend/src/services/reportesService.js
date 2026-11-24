@@ -60,6 +60,31 @@ async function asistencias(q) {
   return { desde, hasta, porDia, porHora, porDiaSemana, resumen };
 }
 
+// Productos vendidos en el período (pagos cobrados): unidades y monto de cada producto, separados entre la venta en el
+// local (recepción, entrega 'Inmediata') y la tienda web/app (recojo o delivery). Un pago anulado no cuenta.
+async function productos(q) {
+  const { desde, hasta } = rango(q);
+  const [filas] = await pool.query(
+    `SELECT pr.id, pr.nombre, pr.categoria,
+            SUM(d.cantidad) AS unidades, SUM(d.subtotal) AS monto,
+            SUM(IF(v.entrega = 'Inmediata', d.cantidad, 0)) AS unidades_local,
+            SUM(IF(v.entrega = 'Inmediata', 0, d.cantidad)) AS unidades_web,
+            SUM(IF(v.entrega = 'Inmediata', d.subtotal, 0)) AS monto_local,
+            SUM(IF(v.entrega = 'Inmediata', 0, d.subtotal)) AS monto_web,
+            COUNT(DISTINCT v.id) AS ventas
+       FROM ventas_detalle d JOIN ventas v ON v.id = d.venta_id JOIN pagos p ON p.id = v.pago_id JOIN productos pr ON pr.id = d.producto_id
+      WHERE p.estado = 'Pagado' AND p.fecha_pago >= ? AND p.fecha_pago < (? + INTERVAL 1 DAY)
+      GROUP BY pr.id ORDER BY unidades DESC, monto DESC, pr.nombre`, [desde, hasta]);
+  const n = (x) => Math.round(Number(x || 0) * 100) / 100;
+  const lista = filas.map(f => ({ id: f.id, nombre: f.nombre, categoria: f.categoria, ventas: Number(f.ventas),
+    unidades: Number(f.unidades), monto: n(f.monto), unidades_local: Number(f.unidades_local), unidades_web: Number(f.unidades_web),
+    monto_local: n(f.monto_local), monto_web: n(f.monto_web) }));
+  const suma = (k) => lista.reduce((t, f) => t + f[k], 0);
+  return { desde, hasta, filas: lista,
+    resumen: { productos: lista.length, unidades: suma('unidades'), monto: n(suma('monto')), unidades_local: suma('unidades_local'),
+      unidades_web: suma('unidades_web'), monto_local: n(suma('monto_local')), monto_web: n(suma('monto_web')) } };
+}
+
 // Membresías que vencen en los próximos N días y aún no se renovaron
 async function porVencer(q) {
   const dias = Math.min(Math.max(parseInt(q.dias, 10) || 7, 0), 90);
@@ -168,6 +193,12 @@ const EXPORTACIONES = {
     return { nombre: 'reporte_retencion', csv: generarCSV([['Mes', r => r.mes], ['Vencieron', r => r.vencieron], ['Renovaron', r => r.renovaron],
       ['No renovaron', r => r.no_renovaron], ['Tasa de renovación %', r => r.tasa ?? '-'], ['Clientas nuevas', r => r.nuevas]], d.porMes) };
   },
+  productos: async (q) => {
+    const d = await productos(q);
+    return { nombre: `reporte_productos_${d.desde}_${d.hasta}`, csv: generarCSV([['Producto', r => r.nombre], ['Categoría', r => r.categoria || ''],
+      ['Unidades', r => r.unidades], ['En el local', r => r.unidades_local], ['Tienda web', r => r.unidades_web],
+      ['Total S/', r => r.monto.toFixed(2)], ['Local S/', r => r.monto_local.toFixed(2)], ['Web S/', r => r.monto_web.toFixed(2)]], d.filas) };
+  },
   inactivas: async (q) => {
     const d = await inactivas(q);
     return { nombre: 'reporte_clientas_inactivas', csv: generarCSV([['Clienta', r => r.nombre], ['DNI', r => r.documento], ['Teléfono', r => r.telefono], ['Correo', r => r.correo],
@@ -176,4 +207,4 @@ const EXPORTACIONES = {
 };
 const exportar = (reporte, q) => (EXPORTACIONES[reporte] ? EXPORTACIONES[reporte](q) : null);
 
-module.exports = { ingresos, asistencias, porVencer, inactivas, retencion, noRenovaron, exportar };
+module.exports = { ingresos, productos, asistencias, porVencer, inactivas, retencion, noRenovaron, exportar };

@@ -4,6 +4,7 @@ const router = require('../../utils/router').crearRouter(); // ids revisados (ut
 const reportes = require('../../controllers/panel/reportesController');
 
 router.get('/ingresos', reportes.ingresos);
+router.get('/productos', reportes.productos);
 router.get('/asistencias', reportes.asistencias);
 router.get('/por-vencer', reportes.porVencer);
 router.get('/inactivas', reportes.inactivas);

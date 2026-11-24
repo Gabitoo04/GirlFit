@@ -9,6 +9,7 @@ const consulta = (fn) => json((req) => fn(req.query));
 
 module.exports = {
   ingresos: consulta(reportes.ingresos),
+  productos: consulta(reportes.productos),
   asistencias: consulta(reportes.asistencias),
   porVencer: consulta(reportes.porVencer),
   retencion: consulta(reportes.retencion),
