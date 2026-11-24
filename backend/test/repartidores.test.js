@@ -396,6 +396,20 @@ describe('Foto de la entrega y rendición del repartidor', () => {
     assert.equal(lista.tiene_foto, true);
   });
 
+  it('Entregados por fecha: trae los de ese día aunque sean de hace más de una semana y rechaza fechas inválidas', async () => {
+    const yo = await nuevoRepartidor();
+    const { ventaId } = await enCamino(yo);
+    assert.equal((await yo.portal.post(`/api/repartidor/pedidos/${ventaId}/entregar`, { metodo_pago: 'Tarjeta' })).status, 200);
+    await ctx.pool.query("UPDATE ventas SET entregado_en = '2026-10-05 15:20:00' WHERE id = ?", [ventaId]);
+    const ese = await admin.get('/api/delivery/entregados?fecha=2026-10-05');
+    assert.equal(ese.status, 200);
+    assert.ok(ese.datos.some(p => p.id === ventaId && p.etapa === 'Entregado'));
+    assert.ok(!(await admin.get('/api/delivery/entregados?fecha=2026-10-06')).datos.some(p => p.id === ventaId), 'otro día no');
+    assert.ok(!(await admin.get('/api/delivery/pedidos')).datos.some(p => p.id === ventaId), 'el tablero solo trae la última semana');
+    assert.equal((await admin.get('/api/delivery/entregados?fecha=ayer')).status, 400);
+    assert.equal((await ctx.cliente().get('/api/delivery/entregados?fecha=2026-10-05')).status, 401, 'sin sesión no');
+  });
+
   it('el efectivo queda en manos del repartidor hasta que recepción recibe su rendición; Yape y tarjeta no se rinden en efectivo', async (t) => {
     // Otra prueba (negocio) cierra la caja de hoy: la rendición necesita la caja abierta
     const hoy = require('../src/utils/constantes').fechaLocal();

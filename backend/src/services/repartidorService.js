@@ -332,6 +332,16 @@ const armar = (f) => ({ ...f, total: Number(f.total), costo_envio: Number(f.cost
   // Lo que cobra al llegar (contraentrega sin pagar)
   por_cobrar: f.contraentrega && f.estado_pago === 'Pendiente' ? Number(f.total) : 0, etapa: etapa(f) });
 
+// Panel: los pedidos de delivery entregados un día cualquiera (Entregados → elegir fecha)
+async function entregadosDelDia(fecha) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha || '')) || Number.isNaN(Date.parse(fecha))) throw new AppError('Elige una fecha válida.', 400);
+  const [filas] = await pool.query(`${SELECT_PEDIDO}
+    WHERE v.tipo_entrega = 'Delivery' AND p.estado <> 'Cancelado' AND v.entrega = 'Entregado'
+      AND v.entregado_en >= ? AND v.entregado_en < (? + INTERVAL 1 DAY)
+    ORDER BY v.entregado_en DESC`, [fecha, fecha]);
+  return filas.map(armar);
+}
+
 // Panel: todos los pedidos de delivery sin entregar y los entregados de los últimos 7 días
 async function pedidosPanel() {
   const [filas] = await pool.query(`${SELECT_PEDIDO}
@@ -487,5 +497,5 @@ async function fotoParaClienta(repartidorId, clienteIds) {
 module.exports = {
   PIN_INICIAL, LARGO_PIN, VEHICULOS, postular, postulaciones, aceptar, rechazar, fotoPostulacion, crear,
   listar, actualizar, reiniciarPin, eliminar, foto, ingresar, deSesion, cambiarPin, perfil,
-  pedidosPanel, pedidosDe, historialDe, asignar, marcarListo, recoger, fotoEntrega, entregar, guardarUbicacion, seguimiento, fotoParaClienta
+  pedidosPanel, entregadosDelDia, pedidosDe, historialDe, asignar, marcarListo, recoger, fotoEntrega, entregar, guardarUbicacion, seguimiento, fotoParaClienta
 };

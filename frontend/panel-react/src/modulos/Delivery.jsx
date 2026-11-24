@@ -21,6 +21,7 @@ import { api, soles } from '../nucleo/api';
 import { confirmar, escaparHTML, pedirMotivo, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto, reducirFoto } from '../nucleo/util';
+import { rangoFecha } from '../nucleo/fechas';
 import { pedirCobroAlRecibir } from '../componentes/PagoEnPartes.jsx';
 import DeliveryRendiciones, { FotoEntrega } from './DeliveryRendiciones.jsx';
 import DeliveryHistorial from './DeliveryHistorial.jsx';
@@ -61,6 +62,8 @@ export default function Delivery({ sesion, ir }) {
   const [buscarEntregado, setBuscarEntregado] = useState('');
   const [repEntregado, setRepEntregado] = useState(''); // filtro de Entregados por repartidor
   const [diaEntregado, setDiaEntregado] = useState(hoyTexto()); // filtro de Entregados por día de la entrega ('todos' = 7 días)
+  const [fechaEscrita, setFechaEscrita] = useState(hoyTexto()); // lo que se escribe en "Otra fecha" (se aplica cuando está completa)
+  const [entregadosAntes, setEntregadosAntes] = useState(null); // los de una fecha anterior a la semana (se piden al servidor)
   const [repHistorial, setRepHistorial] = useState(null); // repartidor elegido en Historial
 
   // ---------- Pedidos ----------
@@ -103,6 +106,16 @@ export default function Delivery({ sesion, ir }) {
   }, []);
 
   useEffect(() => { cargarPedidos(); cargarRepartidores(); cargarConfig(); }, [cargarPedidos, cargarRepartidores, cargarConfig]);
+  // Entregados de una fecha fuera de la semana que ya trae el tablero: se piden aparte (y se renuevan con el tiempo real)
+  const haceUnaSemana = (() => { const d = new Date(); d.setDate(d.getDate() - 7); return hoyTexto(d); })();
+  const fechaAntigua = diaEntregado !== 'todos' && diaEntregado < haceUnaSemana ? diaEntregado : '';
+  useEffect(() => {
+    if (!fechaAntigua) { setEntregadosAntes(null); return; }
+    let vigente = true;
+    setEntregadosAntes(null);
+    api(`/api/delivery/entregados?fecha=${fechaAntigua}`).then(l => { if (vigente) setEntregadosAntes(l); }).catch(e => { if (vigente) { setEntregadosAntes([]); setFalla(mensaje(e)); } });
+    return () => { vigente = false; };
+  }, [fechaAntigua, pedidos]);
   useEffect(() => { cargarPostulaciones(); }, [cargarPostulaciones]);
   useTiempoReal(['delivery', 'pedidos'], () => { cargarPedidos(); cargarRepartidores(); cargarPostulaciones(); });
 
@@ -376,7 +389,8 @@ export default function Delivery({ sesion, ir }) {
       <div hidden={pestana !== 'entregados'}>
         {(() => {
           const t = buscarEntregado.trim().toLowerCase();
-          const delRepartidor = lista.filter(p => p.etapa === 'Entregado')
+          const base = fechaAntigua ? (entregadosAntes || []) : lista.filter(p => p.etapa === 'Entregado');
+          const delRepartidor = base
             .filter(p => !repEntregado || (repEntregado === 'otros' ? !p.repartidor_id : String(p.repartidor_id) === repEntregado))
             .filter(p => !t || [p.id, p.cliente, p.distrito_envio, p.repartidor, p.productos].join(' ').toLowerCase().includes(t));
           // Días de reparto: Hoy y Ayer siempre; los demás de la semana solo si tienen entregas
@@ -387,13 +401,16 @@ export default function Delivery({ sesion, ir }) {
             const d = new Date(); d.setDate(d.getDate() - i);
             const id = hoyTexto(d);
             const n = delRepartidor.filter(p => diaDe(p) === id).length;
+            if (fechaAntigua) continue;
             if (i < 2 || n) dias.push({ id, texto: i === 0 ? 'Hoy' : i === 1 ? 'Ayer' : `${DIAS_SEMANA[d.getDay()]} ${id.slice(8, 10)}/${id.slice(5, 7)}`, n });
           }
-          dias.push({ id: 'todos', texto: 'Los 7 días', n: delRepartidor.length });
+          if (fechaAntigua) dias.unshift({ id: 'hoy', texto: 'Hoy' }, { id: 'todos', texto: 'Los 7 días' });
+          else dias.push({ id: 'todos', texto: 'Los 7 días', n: delRepartidor.length });
+          const fechaLarga = (f) => { const d = new Date(f + 'T12:00:00'); return `${DIAS_SEMANA[d.getDay()]} ${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`; };
           const entregados = delRepartidor.filter(p => diaEntregado === 'todos' || diaDe(p) === diaEntregado)
             .sort((a, b) => String(b.entregado_en).localeCompare(String(a.entregado_en)));
           const diaElegido = dias.find(d => d.id === diaEntregado);
-          const nombreDia = diaEntregado === 'todos' ? 'en 7 días' : diaElegido ? (diaElegido.texto === 'Hoy' || diaElegido.texto === 'Ayer' ? diaElegido.texto.toLowerCase() : `el ${diaElegido.texto}`) : '';
+          const nombreDia = diaEntregado === 'todos' ? 'en 7 días' : fechaAntigua ? `el ${fechaLarga(fechaAntigua)}` : diaElegido ? (diaElegido.texto === 'Hoy' || diaElegido.texto === 'Ayer' ? diaElegido.texto.toLowerCase() : `el ${diaElegido.texto}`) : '';
           const total = entregados.reduce((s2, p) => s2 + Number(p.total || 0), 0);
           return (
             <>
@@ -409,9 +426,15 @@ export default function Delivery({ sesion, ir }) {
                 </select>
                 <div className="dl-buscar"><Buscador id="buscador-entregados" placeholder="Buscar por clienta, N.º, distrito o repartidor" valor={buscarEntregado} alCambiar={setBuscarEntregado} /></div>
               </div>
-              <div className="mb-3" id="dl-entregados-dia"><FiltrosRapidos opciones={dias} valor={diaEntregado} alCambiar={setDiaEntregado} /></div>
+              <div className="d-flex flex-wrap align-items-center gap-2 mb-3" id="dl-entregados-dia">
+                <FiltrosRapidos opciones={dias} valor={diaEntregado} alCambiar={(id) => { const d = id === 'hoy' ? hoyTexto() : id; setDiaEntregado(d); setFechaEscrita(d === 'todos' ? '' : d); }} />
+                <label className="small d-flex align-items-center gap-2 mb-0">Otra fecha
+                  <input type="date" {...rangoFecha('filtro')} max={hoyTexto()} className="form-control form-control-sm" id="dl-entregados-fecha" style={{ width: 'auto' }}
+                    value={fechaEscrita} onChange={e => { const v = e.target.value; setFechaEscrita(v); if (v >= e.target.min && v <= hoyTexto()) setDiaEntregado(v); }} />
+                </label>
+              </div>
               <div className="dl-entregados" id="dl-entregados">
-                {pedidos === null ? <div className="gf-hueso" style={{ height: 160, borderRadius: 16 }}></div>
+                {pedidos === null || (fechaAntigua && entregadosAntes === null) ? <div className="gf-hueso" style={{ height: 160, borderRadius: 16 }}></div>
                   : !entregados.length ? <div className="dl-columna-vacia">{t ? 'No hay entregados con esa búsqueda' : diaEntregado === 'todos' ? 'Todavía no hay pedidos entregados en los últimos 7 días' : `No hubo entregas ${nombreDia}`}</div>
                     : entregados.map(tarjetaPedido)}
               </div>

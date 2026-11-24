@@ -19,6 +19,7 @@ const enviarFoto = (buscar) => manejar(async (req, res) => {
 
 // ---------- Pedidos ----------
 router.get('/pedidos', json(() => repartidores.pedidosPanel()));
+router.get('/entregados', json((req) => repartidores.entregadosDelDia(req.query.fecha)));
 router.post('/pedidos/:id/asignar', json(async (req, body) => {
   const r = await repartidores.asignar(req.params.id, body.repartidor_id ? Number(body.repartidor_id) : null);
   await anotar(req, 'MODIFICACION', r.repartidor ? `Asignó el pedido #${r.id} a ${r.repartidor}` : `Quitó el repartidor del pedido #${r.id}`, 'ventas', r.id);
