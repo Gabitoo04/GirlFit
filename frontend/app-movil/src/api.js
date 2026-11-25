@@ -98,6 +98,7 @@ export const miCuenta = {
   eliminarFoto: (clienteId, id) => api(`/api/publico/mi-cuenta/fotos-progreso/${id}/eliminar`, { cliente_id: clienteId }),
   // Tienda dentro de la app: catálogo, costo del envío, precio con su descuento de socia y el pedido
   productos: () => api('/api/publico/productos'),
+  combos: () => api('/api/publico/combos'),
   delivery: () => api('/api/publico/delivery'),
   cotizarTienda: (clienteId, cuerpo) => api('/api/publico/mi-cuenta/tienda/cotizar', { ...cuerpo, cliente_id: clienteId }),
   pedirTienda: (clienteId, cuerpo) => api('/api/publico/mi-cuenta/tienda/pedido', { ...cuerpo, cliente_id: clienteId }),

@@ -56,7 +56,11 @@ class VentaRepository {
       centimosDescuento += Math.round(descuento * 100) * cantidad;
       lineas.push({ id: producto.id, nombre: producto.nombre, cantidad, precio, descuento, descuento_socias: Number(producto.descuento_socias) || 0 });
     }
-    return { total: centimos / 100, descuento: centimosDescuento / 100, socia, lineas };
+    // Combos: si el carrito trae los productos de un combo, su descuento sale solo
+    const combos = require('../services/combosService');
+    const c = combos.aplicar(lineas, await combos.listar({ soloVigentes: true }));
+    return { total: (centimos - Math.round(c.descuento * 100)) / 100, descuento: centimosDescuento / 100, socia, lineas,
+      descuento_combos: c.descuento, combos: c.aplicados };
   }
 
   // Total del carrito con precios y stock de la BD (para cobrar en línea antes de registrar)
@@ -86,6 +90,10 @@ class VentaRepository {
         centimos += Math.round(precio * 100) * cantidad;
         items.push({ id: producto.id, cantidad, precio, descuento });
       }
+      // Combos (mismo cálculo que al cotizar): se descuentan del total y se reparten entre sus productos
+      const combosService = require('../services/combosService');
+      const combos = combosService.aplicar(items, await combosService.listar({ soloVigentes: true }));
+      centimos -= Math.round(combos.descuento * 100);
       const subtotal = centimos / 100; // sumado en céntimos: sin decimales de más ni redondeos
       const costoEnvio = envio ? Number(envio.costo) || 0 : 0;
       const montoTotal = (centimos + Math.round(costoEnvio * 100)) / 100; // productos + envío
@@ -112,12 +120,12 @@ class VentaRepository {
 
       // 3. Insertar en ventas
       const [ventaId] = await sequelize.query(
-        `INSERT INTO ventas (cliente_id, pago_id, total, entrega, tipo_entrega, direccion_envio, distrito_envio, referencia_envio, celular_envio, destino_lat, destino_lng, costo_envio, contraentrega, paga_con, clave_pedido)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO ventas (cliente_id, pago_id, total, entrega, tipo_entrega, direccion_envio, distrito_envio, referencia_envio, celular_envio, destino_lat, destino_lng, costo_envio, descuento_combo, combos_texto, contraentrega, paga_con, clave_pedido)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         { replacements: [cliente_id, pagoId, montoTotal, envio ? 'Por enviar' : entrega, envio ? 'Delivery' : 'Recojo',
           envio ? envio.direccion : null, envio ? envio.distrito : null, envio ? envio.referencia : null, envio ? envio.celular : null,
           envio && envio.lat !== undefined ? envio.lat : null, envio && envio.lng !== undefined ? envio.lng : null,
-          costoEnvio, envio && envio.contraentrega ? 1 : 0,
+          costoEnvio, combos.descuento, combosService.texto(combos.aplicados), envio && envio.contraentrega ? 1 : 0,
           // Paga con (vuelto): solo si alcanza para el total calculado aquí
           envio && envio.contraentrega && Number(envio.paga_con) > montoTotal ? Number(envio.paga_con) : null, envio && envio.clave ? envio.clave : null], type: QueryTypes.INSERT, transaction: t }
       );
@@ -125,8 +133,9 @@ class VentaRepository {
       // 4. Insertar detalles y descontar stock
       for (const item of items) {
         await sequelize.query(
-          "INSERT INTO ventas_detalle (venta_id, producto_id, cantidad, precio_unitario, subtotal, descuento_socia) VALUES (?, ?, ?, ?, ?, ?)",
-          { replacements: [ventaId, item.id, item.cantidad, item.precio, Math.round(item.precio * 100) * item.cantidad / 100, Math.round(item.descuento * 100) * item.cantidad / 100], type: QueryTypes.INSERT, transaction: t }
+          "INSERT INTO ventas_detalle (venta_id, producto_id, cantidad, precio_unitario, subtotal, descuento_socia, descuento_combo) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          { replacements: [ventaId, item.id, item.cantidad, item.precio, Math.round(item.precio * 100) * item.cantidad / 100, Math.round(item.descuento * 100) * item.cantidad / 100,
+            combos.porProducto.get(item.id) || 0], type: QueryTypes.INSERT, transaction: t }
         );
 
         // Solo descuenta si alcanza: el stock nunca queda negativo
@@ -139,7 +148,7 @@ class VentaRepository {
 
       await t.commit();
       require('../services/stockService').revisar(); // ¿algún producto llegó a su mínimo? (no se espera)
-      return { montoTotal, subtotal, costoEnvio, pagoId, ventaId, items };
+      return { montoTotal, subtotal, costoEnvio, pagoId, ventaId, items, descuentoCombos: combos.descuento, combos: combos.aplicados };
     } catch (error) {
       await t.rollback();
       throw error;

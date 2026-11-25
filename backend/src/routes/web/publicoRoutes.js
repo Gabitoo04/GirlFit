@@ -15,6 +15,8 @@ const limitePagos = limitarSolicitudes({ max: Number(process.env.WEB_LIMITE_PAGO
 // Catálogo
 router.get('/planes', web.planes);
 router.get('/productos', web.productos);
+// Combos con descuento vigentes (la tienda los muestra y el carrito los aplica solo)
+router.get('/combos', async (req, res, next) => { try { res.json(await require('../../services/combosService').publicos()); } catch (e) { next(e); } });
 router.get('/productos/:id/foto/:n', web.fotoProducto); // con caché de un año (la versión va en ?v=)
 router.get('/sedes', web.sedes);
 router.get('/entrenadoras', web.entrenadoras);

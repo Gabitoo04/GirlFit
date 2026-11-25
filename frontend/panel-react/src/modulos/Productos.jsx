@@ -18,6 +18,7 @@ import { errorDe } from '../nucleo/validar';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { reducirFoto } from '../nucleo/util';
 import './Productos.css';
+import ProductosCombos from './ProductosCombos.jsx';
 import BuscadorCliente from '../componentes/BuscadorCliente.jsx';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 import FinOferta, { errorFinOferta, finOfertaACampo, textoFinOferta } from '../componentes/FinOferta.jsx';
@@ -95,6 +96,8 @@ export default function Productos({ sesion, ir, ruta }) {
   const [metodo, setMetodo] = useState('Yape');
   const [partes, setPartes] = useState(partesIniciales);
   const [operacion, setOperacion] = useState('');
+  const [nCombos, setNCombos] = useState(null); // cuántos combos hay (para el filtro "Combos")
+  useEffect(() => { api('/api/combos').then(l => setNCombos(l.length)).catch(() => {}); }, []);
   const [cotizacion, setCotizacion] = useState(null); // total del servidor para la clienta elegida (descuento de socia)
   const [pagando, setPagando] = useState(false);
   const archivoFotos = useRef(null);
@@ -313,12 +316,14 @@ export default function Productos({ sesion, ir, ruta }) {
             { id: 'bajo', texto: 'Stock bajo', n: nBajos, tipo: 'aviso' },
             { id: 'agotados', texto: 'Agotados', n: nAgotados, tipo: 'error' },
             { id: 'venta', texto: 'A la venta', n: nVenta },
-            { id: 'ocultos', texto: 'Pausados', n: nOcultos }
+            { id: 'ocultos', texto: 'Pausados', n: nOcultos },
+            { id: 'combos', texto: 'Combos', n: nCombos ?? undefined }
           ]} />
         ) : null}
       </div>
 
-      {!verTienda ? (
+      {!verTienda && filtro === 'combos' ? <ProductosCombos productos={productos} alContar={setNCombos} /> : null}
+      {!verTienda && filtro !== 'combos' ? (
         <div id="admin-view">
           <div className="prod-grilla" id="tabla-productos">
             {falla ? <div className="text-danger text-center py-4">Error al cargar: {falla}</div>
@@ -365,7 +370,7 @@ export default function Productos({ sesion, ir, ruta }) {
           </div>
           <ControlesPagina lista={pagProductos} />
         </div>
-      ) : (
+      ) : verTienda ? (
         <div id="cliente-view">
           <div className="row g-4" id="tienda-grid">
             {!lista.filter(p => p.estado === 'Activo' && p.stock > 0 && (modoVenta || p.categoria === 'Suplementos')).length ? (
@@ -401,7 +406,7 @@ export default function Productos({ sesion, ir, ruta }) {
             <div className="cart-badge" id="cart-count">{cantidadCarrito}</div>
           </div>
         </div>
-      )}
+      ) : null}
 
       {/* Crear / editar producto */}
       <Offcanvas show={!!editando} onHide={() => setEditando(null)} placement="end" className="prod-panel">
@@ -519,9 +524,14 @@ export default function Productos({ sesion, ir, ruta }) {
           <div className="d-flex justify-content-between fw-bold fs-5 mb-3">
             <span>Total a pagar:</span>
             <span id="carrito-total" style={{ color: 'var(--gf-pink)' }}>
-              {cotizacion && cotizacion.descuento > 0 ? <s className="text-muted fs-6 me-2">S/. {dinero(total)}</s> : null}S/. {dinero(totalCobrar)}
+              {cotizacion && (cotizacion.descuento > 0 || cotizacion.descuento_combos > 0) ? <s className="text-muted fs-6 me-2">S/. {dinero(total)}</s> : null}S/. {dinero(totalCobrar)}
             </span>
           </div>
+          {cotizacion && cotizacion.combos && cotizacion.combos.length ? (
+            <div id="carrito-combos" className="alert alert-warning py-2 small">
+              {cotizacion.combos.map(c => <div key={c.id}><i className="fas fa-layer-group me-1"></i>{c.nombre}{c.veces > 1 ? ` ×${c.veces}` : ''}: <b>−S/. {dinero(c.descuento)}</b></div>)}
+            </div>
+          ) : null}
           <BuscadorCliente id="carrito_cliente" etiqueta="Cliente" valor={clienteId} alCambiar={(v) => setClienteId(v)} />
           {cotizacion && cotizacion.socia && cotizacion.descuento > 0
             ? <div id="carrito-socia" className="alert alert-success py-2 small"><i className="fas fa-id-card me-1"></i>Socia con membresía vigente: ahorra <b>S/. {dinero(cotizacion.descuento)}</b></div>

@@ -305,6 +305,7 @@
   // ====================== TIENDA ======================
   const CLAVE_CARRITO = 'girlfit_carrito_web';
   let _productos = [];
+  let _combos = []; // combos con descuento vigentes: el carrito los aplica solo
   let carrito = [];
   try { carrito = JSON.parse(localStorage.getItem(CLAVE_CARRITO) || '[]'); } catch (e) { carrito = []; }
   // Clave del pedido por pagar al recibir: la misma mientras el carrito no cambie. Si el internet falla a mitad del envío
@@ -320,7 +321,8 @@
     if (!grid.dataset.cargado) grid.innerHTML = '<div class="text-center text-muted py-5">Cargando productos...</div>';
     grid.dataset.cargado = '1';
     try {
-      _productos = await api('/api/publico/productos');
+      [_productos, _combos] = await Promise.all([api('/api/publico/productos'), api('/api/publico/combos').catch(() => [])]);
+      pintarCombos(grid);
       // Quitar del carrito lo que ya no está disponible y ajustar cantidades al stock
       carrito = carrito.filter(i => _productos.some(p => p.id === i.id)).map(i => ({ ...i, cantidad: Math.min(i.cantidad, _productos.find(p => p.id === i.id).stock) }));
       guardarCarrito();
@@ -343,6 +345,54 @@
     } catch (e) {
       grid.innerHTML = `<div class="text-center text-danger py-5">${escaparHTML(e.message)}</div>`;
     }
+  }
+
+  // Combos (pedido del docente): "creatina + guantes = total - oferta". Se muestran arriba de los productos y
+  // "Agregar combo" pone todos sus productos en el carrito; el descuento lo calcula el servidor al pagar.
+  function pintarCombos(grid) {
+    let caja = document.getElementById('combosTienda');
+    if (!caja) {
+      caja = document.createElement('div');
+      caja.id = 'combosTienda';
+      grid.parentNode.insertBefore(caja, grid);
+    }
+    const visibles = _combos.filter(c => c.disponible && c.productos.every(p => _productos.some(x => x.id === p.id)));
+    caja.innerHTML = visibles.length ? `<h5 class="combos-titulo"><i class="bi bi-stars"></i> Combos con descuento</h5>
+      <div class="row g-3 mb-4">${visibles.map(c => {
+        const foto = (_productos.find(x => x.id === c.productos[0].id) || {}).imagen;
+        return `<div class="col-12 col-md-6 col-lg-4"><div class="combo-card h-100 d-flex gap-3" data-combo="${Number(c.id)}">
+          <div class="combo-img">${foto ? `<img src="${escaparHTML(foto)}" alt="" loading="lazy">` : '<i class="bi bi-bag-heart"></i>'}</div>
+          <div class="flex-grow-1 d-flex flex-column">
+            <h6 class="mb-1">${escaparHTML(c.nombre)}</h6>
+            <div class="small text-muted mb-2">${c.productos.map(p => `${p.cantidad} × ${escaparHTML(p.nombre)}`).join(' + ')}</div>
+            <div class="mt-auto d-flex justify-content-between align-items-center gap-2">
+              <span><s class="producto-normal">${soles(c.precio_normal)}</s> <span class="producto-precio">${soles(c.precio_combo)}</span></span>
+              <button class="btn btn-sm btn-agregar-combo" data-web="agregarCombo" data-id="${Number(c.id)}">Agregar combo</button>
+            </div>
+            <span class="combo-ahorro">Ahorras ${soles(c.descuento)}${c.vigente_hasta ? ` · hasta el ${fecha(c.vigente_hasta)}` : ''}</span>
+          </div></div></div>`;
+      }).join('')}</div><h5 class="combos-titulo">Todos los productos</h5>` : '';
+  }
+  function agregarCombo(id) {
+    const c = _combos.find(x => x.id === id);
+    if (!c) return;
+    const falta = c.productos.find(p => { const prod = _productos.find(x => x.id === p.id); const ya = (carrito.find(x => x.id === p.id) || { cantidad: 0 }).cantidad; return !prod || ya + p.cantidad > prod.stock; });
+    if (falta) return Swal.fire({ toast: true, position: 'top-end', timer: 2600, showConfirmButton: false, icon: 'info', title: `No hay más unidades de ${falta.nombre}` });
+    c.productos.forEach(p => { const i = carrito.find(x => x.id === p.id); if (i) i.cantidad += p.cantidad; else carrito.push({ id: p.id, cantidad: p.cantidad }); });
+    guardarCarrito();
+    Swal.fire({ toast: true, position: 'top-end', timer: 2000, showConfirmButton: false, icon: 'success', title: `${c.nombre} agregado: ahorras ${soles(c.descuento)}` });
+  }
+  // Mismo cálculo que el servidor (combosService.aplicar), para mostrar el ahorro en el carrito antes de pagar
+  function combosDelCarrito() {
+    const quedan = new Map(carrito.map(i => [i.id, i.cantidad]));
+    const aplicados = [];
+    [..._combos].sort((a, b) => b.descuento - a.descuento).forEach(c => {
+      const veces = Math.min(...c.productos.map(p => Math.floor((quedan.get(p.id) || 0) / p.cantidad)));
+      if (!(veces > 0)) return;
+      c.productos.forEach(p => quedan.set(p.id, quedan.get(p.id) - p.cantidad * veces));
+      aplicados.push({ nombre: c.nombre, veces, descuento: Math.round(c.descuento * veces * 100) / 100 });
+    });
+    return aplicados;
   }
 
   function pintarBotonCarrito() {
@@ -377,7 +427,8 @@
           <div class="fw-bold small text-end" style="width:80px">${soles(p.precio * i.cantidad)}</div>
         </div>`;
     }).join('')}
-      <div class="d-flex justify-content-between fs-5 fw-bold mt-3"><span>Total</span><span>${soles(totalCarrito())}</span></div>
+      ${combosDelCarrito().map(c => `<div class="d-flex justify-content-between small mt-2 text-success fw-bold"><span><i class="bi bi-stars"></i> ${escaparHTML(c.nombre)}${c.veces > 1 ? ` ×${c.veces}` : ''}</span><span>−${soles(c.descuento)}</span></div>`).join('')}
+      <div class="d-flex justify-content-between fs-5 fw-bold mt-3"><span>Total</span><span>${soles(Math.max(0, totalCarrito() - combosDelCarrito().reduce((t, c) => t + c.descuento, 0)))}</span></div>
       <div class="small text-muted mt-1"><i class="bi bi-shop"></i> Recojo en recepción del gimnasio presentando tu DNI.</div></div>`;
   }
 
@@ -633,6 +684,7 @@
     try { q = await api('/api/publico/mi-cuenta/tienda/cotizar', cuerpo); } catch (e) { await Swal.fire('No se pudo continuar', escaparHTML(e.message), 'error'); return pagarCarrito(); }
     const detalle = [
       q.socia ? `Precio de socia: ahorras <b>${soles(q.descuento)}</b>` : '',
+      ...(q.combos || []).map(c => `${escaparHTML(c.nombre)}${c.veces > 1 ? ` ×${c.veces}` : ''}: ahorras <b>${soles(c.descuento)}</b>`),
       datos.entrega === 'Delivery' ? `Envío: <b>${q.envio > 0 ? soles(q.envio) : 'gratis'}</b>` : 'Recojo en el gimnasio: <b>gratis</b>'
     ].filter(Boolean).join('<br>');
     clavePedido = clavePedido || nuevaClave();
@@ -779,6 +831,7 @@
     try { q = await api('/api/publico/pedido/cotizar', cuerpo); } catch (e) { await Swal.fire('No se pudo continuar', escaparHTML(e.message), 'error'); return pagarCarrito(); }
     const detalle = [
       q.socia ? `Precio de socia: ahorras <b>${soles(q.descuento)}</b>` : '',
+      ...(q.combos || []).map(c => `${escaparHTML(c.nombre)}${c.veces > 1 ? ` ×${c.veces}` : ''}: ahorras <b>${soles(c.descuento)}</b>`),
       f.value.entrega === 'Delivery' ? `Envío: <b>${q.envio > 0 ? soles(q.envio) : 'gratis'}</b>` : 'Recojo en el gimnasio: <b>gratis</b>'
     ].filter(Boolean).join('<br>');
     if (f.value.contraentrega) {
@@ -813,7 +866,7 @@
     cargarTienda();
   }
 
-  window.GirlfitWeb = { inscribir, renovar, agregar, verCarrito };
+  window.GirlfitWeb = { inscribir, renovar, agregar, agregarCombo, verCarrito };
   // Botones con data-web="accion" (y data-id): sin onclick en el HTML, que la política CSP bloquea
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-web]');

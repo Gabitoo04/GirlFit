@@ -126,6 +126,8 @@ class PdfService {
         fila('Vigencia', `Del ${p.membresia.inicio} al ${p.membresia.vence}`);
       }
       for (const d of p.productos || []) fila(`${d.cantidad} × ${d.nombre}`, soles(d.subtotal));
+      if (p.descuento_combo > 0) fila('Descuento por combo', `−${soles(p.descuento_combo)}`);
+      if (p.envio > 0) fila('Envío', soles(p.envio));
       fila('Medio de pago', p.canal === 'En línea' ? `${p.metodo_pago} (en línea)` : p.metodo_pago);
       fila('Referencia', p.referencia);
       linea();

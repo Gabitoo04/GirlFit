@@ -91,11 +91,11 @@ async function productos(q) {
   const { desde, hasta } = rango(q);
   const [filas] = await pool.query(
     `SELECT pr.id, pr.nombre, pr.categoria,
-            SUM(d.cantidad) AS unidades, SUM(d.subtotal) AS monto,
+            SUM(d.cantidad) AS unidades, SUM((d.subtotal - d.descuento_combo)) AS monto,
             SUM(IF(v.entrega = 'Inmediata', d.cantidad, 0)) AS unidades_local,
             SUM(IF(v.entrega = 'Inmediata', 0, d.cantidad)) AS unidades_web,
-            SUM(IF(v.entrega = 'Inmediata', d.subtotal, 0)) AS monto_local,
-            SUM(IF(v.entrega = 'Inmediata', 0, d.subtotal)) AS monto_web,
+            SUM(IF(v.entrega = 'Inmediata', (d.subtotal - d.descuento_combo), 0)) AS monto_local,
+            SUM(IF(v.entrega = 'Inmediata', 0, (d.subtotal - d.descuento_combo))) AS monto_web,
             COUNT(DISTINCT v.id) AS ventas
        FROM ventas_detalle d JOIN ventas v ON v.id = d.venta_id JOIN pagos p ON p.id = v.pago_id JOIN productos pr ON pr.id = d.producto_id
       WHERE p.estado = 'Pagado' AND p.fecha_pago >= ? AND p.fecha_pago < (? + INTERVAL 1 DAY)

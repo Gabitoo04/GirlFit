@@ -393,7 +393,7 @@ function pagaCon(valor, total) {
 // comprar(): sin correo verificado no responde, así la tienda no revela quién es socia.
 // El envío gratis se mide con el precio normal: el descuento de socia nunca le quita el envío gratis (la tienda
 // muestra "envío gratis" con el precio normal antes de saber si es socia)
-const precioNormal = (c) => (Math.round(c.total * 100) + Math.round((c.descuento || 0) * 100)) / 100;
+const precioNormal = (c) => (Math.round(c.total * 100) + Math.round((c.descuento || 0) * 100) + Math.round((c.descuento_combos || 0) * 100)) / 100;
 
 // Distrito elegido al cotizar (el costo del envío depende del distrito); sin distrito, el costo general
 const distritoCotizado = (data) => (data.envio && typeof data.envio.distrito === 'string' ? data.envio.distrito.slice(0, 80) : '');
@@ -412,7 +412,8 @@ async function cotizarPedido(data) {
   const existente = await clienteParaCompra(data);
   const c = await require('../repositories/ventaRepository').cotizar(carrito, existente ? existente.id : null);
   const envio = data.entrega === 'Delivery' ? require('./deliveryService').costoEnvio(precioNormal(c), distritoCotizado(data)) : 0;
-  return { subtotal: c.total, envio, total: (Math.round(c.total * 100) + Math.round(envio * 100)) / 100, descuento: c.descuento, socia: c.socia && c.descuento > 0 };
+  return { subtotal: (Math.round(c.total * 100) + Math.round((c.descuento_combos || 0) * 100)) / 100, envio, total: (Math.round(c.total * 100) + Math.round(envio * 100)) / 100, descuento: c.descuento, socia: c.socia && c.descuento > 0,
+    descuento_combos: c.descuento_combos || 0, combos: c.combos || [] };
 }
 
 // ---------- Tienda de la app (socia con su sesión de Mi cuenta) ----------
@@ -433,7 +434,8 @@ async function cotizarEnApp(clienteId, data) {
   const carrito = carritoDe(data);
   const c = await require('../repositories/ventaRepository').cotizar(carrito, (await clientaDeLaApp(clienteId)).id);
   const envio = data.entrega === 'Delivery' ? require('./deliveryService').costoEnvio(precioNormal(c), distritoCotizado(data)) : 0;
-  return { subtotal: c.total, envio, total: (Math.round(c.total * 100) + Math.round(envio * 100)) / 100, descuento: c.descuento, socia: c.socia && c.descuento > 0 };
+  return { subtotal: (Math.round(c.total * 100) + Math.round((c.descuento_combos || 0) * 100)) / 100, envio, total: (Math.round(c.total * 100) + Math.round(envio * 100)) / 100, descuento: c.descuento, socia: c.socia && c.descuento > 0,
+    descuento_combos: c.descuento_combos || 0, combos: c.combos || [] };
 }
 
 async function comprarEnApp(clienteId, data) {

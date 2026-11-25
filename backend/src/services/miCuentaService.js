@@ -285,7 +285,9 @@ async function datosVoucher(clienteId, pagoId) {
   const [productos] = await pool.query(
     `SELECT d.cantidad, pr.nombre, d.subtotal FROM ventas v JOIN ventas_detalle d ON d.venta_id = v.id JOIN productos pr ON pr.id = d.producto_id
      WHERE v.pago_id = ? ORDER BY d.id`, [p.id]);
+  const [[venta]] = await pool.query('SELECT costo_envio, descuento_combo, combos_texto FROM ventas WHERE pago_id = ? LIMIT 1', [p.id]);
   return {
+    envio: venta ? Number(venta.costo_envio) : 0, descuento_combo: venta ? Number(venta.descuento_combo) : 0, combos: venta ? venta.combos_texto : null,
     ...p, monto: Number(p.monto), comprobante: p.comprobante || 'GF-' + String(p.id).padStart(6, '0'),
     membresia: p.tipo ? { tipo: p.tipo, inicio: fechaPe(p.inicio), vence: fechaPe(p.vence) } : null,
     productos: productos.map(d => ({ cantidad: d.cantidad, nombre: d.nombre, subtotal: Number(d.subtotal) }))

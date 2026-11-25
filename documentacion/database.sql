@@ -1282,6 +1282,46 @@ CREATE TABLE `notificaciones_leidas` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `combos`
+--
+
+DROP TABLE IF EXISTS `combos`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `combos` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(100) NOT NULL,
+  `descuento` decimal(10,2) NOT NULL,
+  `vigente_hasta` date DEFAULT NULL,
+  `estado` enum('Activo','Inactivo','Eliminado') NOT NULL DEFAULT 'Activo',
+  `creado_por` int(11) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_combos_estado` (`estado`),
+  KEY `fk_combos_creado_por` (`creado_por`),
+  CONSTRAINT `fk_combos_creado_por` FOREIGN KEY (`creado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `combos_productos`
+--
+
+DROP TABLE IF EXISTS `combos_productos`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `combos_productos` (
+  `combo_id` int(11) NOT NULL,
+  `producto_id` int(11) NOT NULL,
+  `cantidad` tinyint(4) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`combo_id`,`producto_id`),
+  KEY `fk_combos_productos_producto` (`producto_id`),
+  CONSTRAINT `fk_combos_productos_combo` FOREIGN KEY (`combo_id`) REFERENCES `combos` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_combos_productos_producto` FOREIGN KEY (`producto_id`) REFERENCES `productos` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `ventas`
 --
 
@@ -1302,6 +1342,8 @@ CREATE TABLE `ventas` (
   `destino_lat` decimal(9,6) DEFAULT NULL,
   `destino_lng` decimal(9,6) DEFAULT NULL,
   `costo_envio` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `descuento_combo` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `combos_texto` varchar(255) DEFAULT NULL,
   `contraentrega` tinyint(1) NOT NULL DEFAULT 0,
   `paga_con` decimal(10,2) DEFAULT NULL,
   `clave_pedido` varchar(64) DEFAULT NULL,
@@ -1348,6 +1390,7 @@ CREATE TABLE `ventas_detalle` (
   `precio_unitario` decimal(10,2) NOT NULL,
   `subtotal` decimal(10,2) NOT NULL,
   `descuento_socia` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `descuento_combo` decimal(10,2) NOT NULL DEFAULT 0.00,
   PRIMARY KEY (`id`),
   KEY `venta_id` (`venta_id`),
   KEY `ventas_detalle_ibfk_2` (`producto_id`),

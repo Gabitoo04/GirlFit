@@ -8,7 +8,7 @@
 // Qué áreas de la web cambian según la API que se modificó (POST, PUT o DELETE con éxito)
 const AREAS = [
   [/^\/api\/catalogo/, ['planes', 'portada']],                         // planes y sus ofertas (carrusel automático)
-  [/^\/api\/(productos|ventas|pagos)/, ['productos', 'portada']],     // precios, ofertas y stock (una venta o anulación lo cambia)
+  [/^\/api\/(productos|ventas|pagos|combos)/, ['productos', 'portada']],     // precios, ofertas y stock (una venta o anulación lo cambia)
   [/^\/api\/publico\/pedido/, ['productos', 'pedidos']],               // compra en la tienda web: baja el stock y aparece en Delivery al instante
   [/^\/api\/publico\/mi-cuenta\/tienda\/pedido/, ['productos', 'cuentas', 'pedidos']], // compra en la tienda de la app
   [/^\/api\/sedes/, ['sedes', 'entrenadoras', 'espacios']],           // las entrenadoras y espacios muestran su sede

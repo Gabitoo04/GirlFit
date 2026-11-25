@@ -461,6 +461,9 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
                 <View style={{ gap: 6 }}>
                   {cotizacion.socia ? <View style={estilos.filaResumen}><Text style={estilos.textoVerde}>Precio de socia: ahorras</Text><Text style={estilos.textoVerde}>{soles(cotizacion.descuento)}</Text></View> : null}
                   <View style={estilos.filaResumen}><Text style={estilos.texto}>Productos</Text><Text style={estilos.texto}>{soles(cotizacion.subtotal)}</Text></View>
+                  {(cotizacion.combos || []).map(c => (
+                    <View key={c.id} style={estilos.filaResumen}><Text style={[estilos.textoVerde, { flex: 1 }]}>{c.nombre}{c.veces > 1 ? ` ×${c.veces}` : ''}</Text><Text style={estilos.textoVerde}>−{soles(c.descuento)}</Text></View>
+                  ))}
                   <View style={estilos.filaResumen}>
                     <Text style={estilos.texto}>{entrega === 'Delivery' ? 'Envío' : 'Recojo en el gimnasio'}</Text>
                     <Text style={estilos.texto}>{cotizacion.envio > 0 ? soles(cotizacion.envio) : 'Gratis'}</Text>
@@ -507,12 +510,14 @@ export default function Tienda({ clienteId, datos, recargarAviso, alCambiarBolsa
   const [carrito, setCarrito] = useState([]); // [{ id, cantidad }]
   const [abierto, setAbierto] = useState(false);
   const [categoria, setCategoria] = useState('Todas');
+  const [combos, setCombos] = useState([]); // combos con descuento vigentes (el carrito los aplica solo)
   const aviso = useAviso();
 
   const cargar = useCallback(async () => {
     try {
-      const lista = await miCuenta.productos();
+      const [lista, cs] = await Promise.all([miCuenta.productos(), miCuenta.combos().catch(() => [])]);
       setProductos(lista);
+      setCombos(cs);
       setError('');
       // Lo que ya no está disponible sale del carrito y las cantidades no pasan del stock
       setCarrito(c => c.filter(i => lista.some(p => p.id === i.id)).map(i => ({ ...i, cantidad: Math.min(i.cantidad, lista.find(p => p.id === i.id).stock) })).filter(i => i.cantidad > 0));
@@ -523,6 +528,17 @@ export default function Tienda({ clienteId, datos, recargarAviso, alCambiarBolsa
   useEffect(() => { setCarrito([]); }, [clienteId]);
 
   const agregar = (id) => { setCarrito(c => (c.some(i => i.id === id) ? c : [...c, { id, cantidad: 1 }])); aviso('Agregado a tu bolsa'); };
+  // Combo: pone todos sus productos en la bolsa (el descuento lo calcula el servidor en el resumen)
+  const agregarCombo = (combo) => {
+    const falta = combo.productos.find(p => { const prod = (productos || []).find(x => x.id === p.id); const ya = (carrito.find(i => i.id === p.id) || { cantidad: 0 }).cantidad; return !prod || ya + p.cantidad > prod.stock; });
+    if (falta) { aviso(`No hay más unidades de ${falta.nombre}`); return; }
+    setCarrito(c => {
+      const nuevo = c.map(i => ({ ...i }));
+      combo.productos.forEach(p => { const i = nuevo.find(x => x.id === p.id); if (i) i.cantidad += p.cantidad; else nuevo.push({ id: p.id, cantidad: p.cantidad }); });
+      return nuevo;
+    });
+    aviso(`${combo.nombre} agregado: ahorras ${soles(combo.descuento)}`);
+  };
   const cambiar = (id, d) => setCarrito(c => c.map(i => {
     if (i.id !== id) return i;
     const p = (productos || []).find(x => x.id === id);
@@ -553,6 +569,7 @@ export default function Tienda({ clienteId, datos, recargarAviso, alCambiarBolsa
   const total = carrito.reduce((s, i) => { const p = (productos || []).find(x => x.id === i.id); return s + (p ? p.precio * i.cantidad : 0); }, 0);
   const categorias = ['Todas', ...new Set((productos || []).map(p => p.categoria).filter(Boolean))];
   const visibles = (productos || []).filter(p => categoria === 'Todas' || p.categoria === categoria);
+  const combosVisibles = combos.filter(c => c.disponible && c.productos.every(p => (productos || []).some(x => x.id === p.id)));
 
   return (
     <View>
@@ -570,6 +587,27 @@ export default function Tienda({ clienteId, datos, recargarAviso, alCambiarBolsa
           <MensajeError texto={error} />
           <Cargando listo={!!productos || !!error} tipo="tienda">
           {productos && !productos.length ? <Tarjeta titulo="Productos"><Text style={estilos.gris}>Pronto tendremos productos disponibles.</Text></Tarjeta> : null}
+          {combosVisibles.length ? (
+            <View style={{ marginBottom: 12 }}>
+              <Text style={estilos.tituloCombos}>Combos con descuento</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                {combosVisibles.map(c => (
+                  <View key={c.id} style={estilos.combo}>
+                    <Text style={estilos.nombreProducto} numberOfLines={2}>{c.nombre}</Text>
+                    <Text style={estilos.gris} numberOfLines={3}>{c.productos.map(p => `${p.cantidad} × ${p.nombre}`).join(' + ')}</Text>
+                    <View style={[estilos.filaPrecio, { marginTop: 8 }]}>
+                      <Text style={estilos.precioNormal}>{soles(c.precio_normal)}</Text>
+                      <Text style={estilos.precio}>{soles(c.precio_combo)}</Text>
+                    </View>
+                    <Text style={estilos.ahorroCombo}>Ahorras {soles(c.descuento)}</Text>
+                    <Pressable onPress={() => agregarCombo(c)} style={({ pressed }) => [estilos.botonCombo, pressed && { opacity: 0.85 }]} accessibilityRole="button">
+                      <Text style={estilos.textoBotonCombo}>Agregar combo</Text>
+                    </Pressable>
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
           {categorias.length > 2 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
               {categorias.map(c => (
@@ -614,6 +652,11 @@ const crearEstilos = () => StyleSheet.create({
   chipActivo: { backgroundColor: colores.texto },
   textoChip: { color: colores.rosaOscuro, fontWeight: '700', fontSize: 13 },
   grilla: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  tituloCombos: { fontSize: 16, fontWeight: '900', color: colores.texto, marginBottom: 8 },
+  combo: { width: 220, backgroundColor: '#fff', borderRadius: 20, padding: 12, borderWidth: 2, borderColor: colores.rosaSuave },
+  ahorroCombo: { alignSelf: 'flex-start', marginTop: 6, fontSize: 12, fontWeight: '800', color: '#7A5200', backgroundColor: '#FFF1D0', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
+  botonCombo: { marginTop: 10, backgroundColor: colores.rosa, borderRadius: 18, paddingVertical: 8, alignItems: 'center' },
+  textoBotonCombo: { color: '#fff', fontWeight: '800' },
   producto: { width: '48.5%', backgroundColor: '#fff', borderRadius: 20, marginBottom: 12, padding: 10 },
   fotoProducto: { aspectRatio: 1, borderRadius: 14, backgroundColor: colores.rosaSuave, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 8 },
   foto: { width: '100%', height: '100%' },

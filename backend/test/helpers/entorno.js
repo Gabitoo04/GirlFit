@@ -73,6 +73,7 @@ async function iniciar() {
       get: (u) => pedir('GET', u),
       post: (u, c) => pedir('POST', u, c ?? {}),
       put: (u, c) => pedir('PUT', u, c ?? {}),
+      patch: (u, c) => pedir('PATCH', u, c ?? {}),
       del: (u, c) => pedir('DELETE', u, c),
       async login(quien = 'admin') {
         const { correo, password } = CREDENCIALES[quien];

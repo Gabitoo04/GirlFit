@@ -338,6 +338,7 @@ app.use('/api/catalogo', catalogoRoutes);
 app.use('/api/inscripcion', requireOpcion('inscripcion'), inscripcionRoutes);
 app.use('/api/pagos', requireOpcion('pagos', 'historial_ventas'), pagosRoutes);
 app.use('/api/productos', requireOpcion('productos', 'gestion_tienda'), productosRoutes);
+app.use('/api/combos', requireOpcion('productos', 'gestion_tienda'), require('./routes/panel/combosRoutes'));
 app.use('/api/ventas', requireOpcion('productos', 'historial_ventas', 'tienda_online'), ventaRoutes);
 app.use('/api/rutinas', requireOpcion('rutinas'), rutinasRoutes);
 app.use('/api/clases', requireOpcion('clases'), require('./routes/panel/clasesRoutes'));
