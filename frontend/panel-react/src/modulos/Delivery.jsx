@@ -27,6 +27,10 @@ import DeliveryRendiciones, { FotoEntrega } from './DeliveryRendiciones.jsx';
 import DeliveryHistorial from './DeliveryHistorial.jsx';
 import './Delivery.css';
 
+// Duración en minutos para leer de un vistazo: "45 min", "1 h 05 min"
+const duracion = (m) => (m === null || m === undefined ? '—' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`);
+const promedioDe = (lista, tramo) => { const v = lista.map(p => p.demora && p.demora[tramo]).filter(x => x !== null && x !== undefined); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+
 const PESTANAS = [['pedidos', 'fa-box', 'Pedidos'], ['entregados', 'fa-check-circle', 'Entregados'], ['historial', 'fa-chart-line', 'Historial'], ['rendiciones', 'fa-hand-holding-usd', 'Rendiciones'], ['repartidores', 'fa-motorcycle', 'Repartidores'], ['postulaciones', 'fa-user-plus', 'Postulaciones'], ['config', 'fa-sliders-h', 'Configuración']];
 const ETAPAS = {
   'Sin repartidor': { tipo: 'error', icono: 'fa-user-slash' },
@@ -259,6 +263,12 @@ export default function Delivery({ sesion, ir }) {
       {p.etapa === 'En espera' ? <button type="button" className="btn btn-gym btn-sm fw-bold w-100" onClick={() => listo(p)}><i className="fas fa-box me-1"></i>Marcar listo</button> : null}
       {p.etapa === 'Listo' ? <div className="small text-muted">Listo{p.listo_en ? ` desde las ${p.listo_en}` : ''}: el repartidor lo recoge.</div> : null}
       {p.etapa === 'En camino' ? <button type="button" className="btn btn-outline-success btn-sm fw-bold w-100" onClick={() => entregar(p)}><i className="fas fa-check me-1"></i>Entregado</button> : null}
+      {p.etapa === 'Entregado' && p.demora ? (
+        <div className="dl-demora" data-demora={p.id}>
+          <div><i className="fas fa-stopwatch me-1"></i>Llegó en <b>{duracion(p.demora.total)}</b></div>
+          <div className="small text-muted">{[p.demora.preparar !== null ? `preparar ${duracion(p.demora.preparar)}` : null, p.demora.recoger !== null ? `esperar al repartidor ${duracion(p.demora.recoger)}` : null, p.demora.camino !== null ? `camino ${duracion(p.demora.camino)}` : null].filter(Boolean).join(' · ')}</div>
+        </div>
+      ) : null}
       {p.etapa === 'Entregado' && p.tiene_foto ? <button type="button" className="btn btn-link btn-sm p-0 text-start" onClick={() => setFotoPedido(p)}><i className="fas fa-camera me-1"></i>Ver foto de la entrega</button> : null}
       {p.entrega === 'Por enviar' ? (
         <div className="d-flex gap-3 small">
@@ -420,6 +430,8 @@ export default function Delivery({ sesion, ir }) {
                 <div className="dl-resumen mb-0">
                   <div><i className="fas fa-check-circle"></i><span>Entregados {nombreDia}</span><b>{entregados.length}</b></div>
                   <div><i className="fas fa-coins"></i><span>Vendido</span><b>{soles(total)}</b></div>
+                  <div id="dl-demora-promedio" title="Desde que la clienta hizo el pedido hasta que lo recibió"><i className="fas fa-stopwatch"></i><span>Demora promedio{repEntregado ? '' : ' (todos)'}</span><b>{duracion(promedioDe(entregados, 'total'))}</b>
+                    {promedioDe(entregados, 'camino') !== null ? <small className="text-muted">camino {duracion(promedioDe(entregados, 'camino'))}</small> : null}</div>
                 </div>
                 <select className="form-select ms-auto" id="dl-entregados-repartidor" aria-label="Repartidor" style={{ width: 'auto' }} value={repEntregado} onChange={e => setRepEntregado(e.target.value)}>
                   <option value="">Todos los repartidores</option>

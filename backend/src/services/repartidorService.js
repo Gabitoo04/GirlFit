@@ -325,12 +325,21 @@ const SELECT_PEDIDO = `
          DATE_FORMAT(v.fecha_venta, '%Y-%m-%d %H:%i') AS fecha, DATE_FORMAT(v.listo_en, '%H:%i') AS listo_en,
          DATE_FORMAT(v.enviado_en, '%H:%i') AS enviado_en, DATE_FORMAT(v.entregado_en, '%Y-%m-%d %H:%i') AS entregado_en,
          p.estado AS estado_pago, p.metodo_pago, p.comprobante, EXISTS (SELECT 1 FROM fotos_entrega fe WHERE fe.venta_id = v.id) AS tiene_foto,
+         TIMESTAMPDIFF(MINUTE, v.fecha_venta, v.entregado_en) AS min_total, TIMESTAMPDIFF(MINUTE, v.fecha_venta, v.listo_en) AS min_preparar,
+         TIMESTAMPDIFF(MINUTE, v.listo_en, v.enviado_en) AS min_recoger, TIMESTAMPDIFF(MINUTE, v.enviado_en, v.entregado_en) AS min_camino,
          (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' × ', pr.nombre) ORDER BY d.id SEPARATOR ', ') FROM ventas_detalle d JOIN productos pr ON pr.id = d.producto_id WHERE d.venta_id = v.id) AS productos
     FROM ventas v JOIN pagos p ON p.id = v.pago_id JOIN clientes c ON c.id = v.cliente_id`;
 const armar = (f) => ({ ...f, total: Number(f.total), costo_envio: Number(f.costo_envio), contraentrega: !!f.contraentrega, tiene_foto: !!f.tiene_foto,
   destino_lat: f.destino_lat === null ? null : Number(f.destino_lat), destino_lng: f.destino_lng === null ? null : Number(f.destino_lng),
   // Lo que cobra al llegar (contraentrega sin pagar)
-  por_cobrar: f.contraentrega && f.estado_pago === 'Pendiente' ? Number(f.total) : 0, etapa: etapa(f), ...vuelto(f) });
+  por_cobrar: f.contraentrega && f.estado_pago === 'Pendiente' ? Number(f.total) : 0, etapa: etapa(f), ...vuelto(f), demora: demora(f) });
+// Cuánto demoró un pedido entregado (minutos): en total desde que la clienta lo pidió hasta que llegó, y por tramos
+// (preparar en el gimnasio, esperar a que el repartidor lo recoja y el camino). null si falta algún momento.
+function demora(f) {
+  const n = (x) => (x === null || x === undefined || Number(x) < 0 ? null : Number(x));
+  if (n(f.min_total) === null) return null;
+  return { total: n(f.min_total), preparar: n(f.min_preparar), recoger: n(f.min_recoger), camino: n(f.min_camino) };
+}
 // Vuelto: la clienta dijo con cuánto pagará en efectivo (null = exacto o con Yape/Plin/tarjeta)
 function vuelto(f) {
   const con = f.contraentrega && f.paga_con !== null && f.paga_con !== undefined ? Number(f.paga_con) : null;

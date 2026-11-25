@@ -35,6 +35,7 @@
 .dl-resumen > div i { color: #AD5577; }
 .dl-resumen > div span { font-size: 13.5px; color: #6B6762; font-weight: 700; }
 .dl-resumen > div b { font-size: 15px; }
+.dl-demora { background: #F8F5F0; border-radius: 10px; padding: 6px 9px; font-size: 13.5px; }
 .dl-resumen-vivo { margin-left: auto; font-size: 13px; font-weight: 700; color: #6B6762; }
 
 /* Entregados: historial aparte con las mismas tarjetas, en una grilla */

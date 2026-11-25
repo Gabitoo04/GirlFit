@@ -370,4 +370,18 @@ describe('Delivery: tiempo real y compra con la sesión abierta', () => {
     const sinVuelto = (await admin.get('/api/delivery/pedidos')).datos.find(x => x.id === vBase.id);
     assert.deepEqual([sinVuelto.paga_con, sinVuelto.vuelto], [null, null], 'paga exacto: sin vuelto');
   });
+
+  it('demora: cada pedido entregado dice cuánto tardó en total y por tramos (preparar, esperar al repartidor, camino)', async () => {
+    const r = await pedir({ entrega: 'Delivery', envio, contraentrega: true });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    const v = await ventaDe(r.datos.comprobante);
+    const buscar = async () => (await admin.get('/api/delivery/pedidos')).datos.find(x => x.id === v.id);
+    assert.equal((await buscar()).demora, null, 'sin entregar todavía no hay demora');
+    await ctx.pool.query(`UPDATE ventas SET fecha_venta = NOW() - INTERVAL 75 MINUTE, listo_en = NOW() - INTERVAL 55 MINUTE,
+      enviado_en = NOW() - INTERVAL 40 MINUTE, entregado_en = NOW(), entrega = 'Entregado' WHERE id = ?`, [v.id]);
+    assert.deepEqual((await buscar()).demora, { total: 75, preparar: 20, recoger: 15, camino: 40 });
+    // Enviado con otra persona (sin "listo"): solo los tramos que se conocen
+    await ctx.pool.query('UPDATE ventas SET listo_en = NULL WHERE id = ?', [v.id]);
+    assert.deepEqual((await buscar()).demora, { total: 75, preparar: null, recoger: null, camino: 40 });
+  });
 });

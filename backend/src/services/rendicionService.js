@@ -229,6 +229,7 @@ async function historialRepartidor(repartidorId, { desde, hasta, pagina = 1, bus
             IF(p.repartidor_id IS NULL, NULL, p.metodo_pago) AS metodo_pago, p.rendicion_id IS NOT NULL AS rendido,
             DATE_FORMAT(v.enviado_en, '%Y-%m-%d %H:%i') AS salio, DATE_FORMAT(v.entregado_en, '%Y-%m-%d %H:%i') AS entregado_en,
             TIMESTAMPDIFF(MINUTE, v.enviado_en, v.entregado_en) AS minutos,
+            TIMESTAMPDIFF(MINUTE, v.fecha_venta, v.entregado_en) AS minutos_total,
             EXISTS (SELECT 1 FROM fotos_entrega f WHERE f.venta_id = v.id) AS tiene_foto,
             (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' × ', pr.nombre) ORDER BY d.id SEPARATOR ', ') FROM ventas_detalle d JOIN productos pr ON pr.id = d.producto_id WHERE d.venta_id = v.id) AS productos
        ${lista} ORDER BY v.entregado_en DESC, v.id DESC LIMIT ? OFFSET ?`, [...paramsLista, POR_PAGINA, (pag - 1) * POR_PAGINA]);
