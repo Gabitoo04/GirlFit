@@ -112,12 +112,14 @@ class VentaRepository {
 
       // 3. Insertar en ventas
       const [ventaId] = await sequelize.query(
-        `INSERT INTO ventas (cliente_id, pago_id, total, entrega, tipo_entrega, direccion_envio, distrito_envio, referencia_envio, celular_envio, destino_lat, destino_lng, costo_envio, contraentrega, clave_pedido)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO ventas (cliente_id, pago_id, total, entrega, tipo_entrega, direccion_envio, distrito_envio, referencia_envio, celular_envio, destino_lat, destino_lng, costo_envio, contraentrega, paga_con, clave_pedido)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         { replacements: [cliente_id, pagoId, montoTotal, envio ? 'Por enviar' : entrega, envio ? 'Delivery' : 'Recojo',
           envio ? envio.direccion : null, envio ? envio.distrito : null, envio ? envio.referencia : null, envio ? envio.celular : null,
           envio && envio.lat !== undefined ? envio.lat : null, envio && envio.lng !== undefined ? envio.lng : null,
-          costoEnvio, envio && envio.contraentrega ? 1 : 0, envio && envio.clave ? envio.clave : null], type: QueryTypes.INSERT, transaction: t }
+          costoEnvio, envio && envio.contraentrega ? 1 : 0,
+          // Paga con (vuelto): solo si alcanza para el total calculado aquí
+          envio && envio.contraentrega && Number(envio.paga_con) > montoTotal ? Number(envio.paga_con) : null, envio && envio.clave ? envio.clave : null], type: QueryTypes.INSERT, transaction: t }
       );
 
       // 4. Insertar detalles y descontar stock
@@ -149,7 +151,7 @@ class VentaRepository {
   async pedidosWeb() {
     return await sequelize.query(
       `SELECT v.id, v.fecha_venta, v.total, v.entrega, v.tipo_entrega, v.direccion_envio, v.distrito_envio, v.referencia_envio, v.celular_envio,
-              v.costo_envio, v.contraentrega, v.repartidor, v.enviado_en, v.entregado_en, v.recordatorio_en,
+              v.costo_envio, v.contraentrega, v.paga_con, v.repartidor, v.enviado_en, v.entregado_en, v.recordatorio_en,
               DATEDIFF(NOW(), v.fecha_venta) AS dias, p.id AS pago_id, p.comprobante, p.estado AS estado_pago, p.metodo_pago,
               c.nombre AS cliente, c.documento, c.telefono, u.nombre AS entregado_por,
               (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' × ', pr.nombre) SEPARATOR ', ') FROM ventas_detalle d JOIN productos pr ON pr.id = d.producto_id WHERE d.venta_id = v.id) AS productos

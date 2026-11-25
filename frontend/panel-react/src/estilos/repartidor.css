@@ -36,6 +36,7 @@ body.rp-body { margin: 0; min-height: 100vh; background: var(--rp-fondo); color:
 .rp-etapa.en-espera { background: #fff4d6; color: #8a6200; }
 .rp-etapa.en-camino { background: #fdf0f5; color: #8A2F57; }
 .rp-cobrar { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: #fff4d6; color: #6b4d00; font-size: .9rem; }
+.rp-vuelto { margin-top: 4px; padding-top: 4px; border-top: 1px dashed #e6cf8f; }
 /* Historial: cifras de entregas, periodo y lista */
 #rp-historial { display: flex; flex-direction: column; gap: 12px; }
 .rp-resumen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }

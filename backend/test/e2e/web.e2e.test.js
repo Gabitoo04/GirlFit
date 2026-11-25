@@ -363,9 +363,20 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
       [s.dni, 'Jr. Las Flores 456, dpto 201', 'José Leonardo Ortiz', 'Casa verde', true]);
     await page.click('.swal2-confirm');
     await nav.esperarTitulo(page, /Confirmar pedido/); // el correo ya verificado no pide otro código
+    // ¿Con cuánto pagas? Elige un billete más grande: ve su vuelto
+    await page.waitForSelector('#w_paga_con_1');
+    await page.click('#w_paga_con_1');
+    await page.waitForFunction(() => /Vuelto: S\/ /.test(document.getElementById('w_vuelto').textContent));
+    // "Otro monto" menor que el total: no deja seguir
+    const ultima = await page.$$eval('[name="w_paga_con"]', xs => xs.length - 1);
+    await page.click(`#w_paga_con_${ultima}`);
+    await page.type('#w_paga_con_otro', '1');
+    await page.click('.swal2-confirm');
+    assert.match(await nav.textoAlerta(page), /el total es/);
+    await page.click('#w_paga_con_1');
     await page.click('.swal2-confirm');
     await nav.esperarTitulo(page, /Pedido recibido|No se pudo/, 40000); // en GitHub la máquina es lenta: a veces pasaba de 15 s
-    assert.match(await nav.textoAlerta(page), /al recibirlo/);
+    assert.match(await nav.textoAlerta(page), /al recibirlo con S\/ [\d.]+ \(vuelto S\/ /);
     // La dirección queda guardada en su navegador (sin DNI ni correo) para el próximo pedido
     const guardada = await page.evaluate(() => JSON.parse(localStorage.getItem('gf_ultima_entrega')));
     assert.equal(guardada.direccion, 'Jr. Las Flores 456, dpto 201');
@@ -429,6 +440,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     const tarjeta = `#rp-lista [data-pedido="${v.id}"]`;
     await portal.waitForSelector(tarjeta, { timeout: 10000 });
     assert.match(await portal.$eval(tarjeta, x => x.innerText), /Cobra al entregar: S\/ /);
+    assert.match(await portal.$eval(tarjeta, x => x.innerText), /lleva S\/ [\d.]+ de vuelto/, 've el vuelto que debe llevar');
     await portal.$$eval(`${tarjeta} button`, bs => bs.find(b => /Lo recogí/.test(b.textContent)).click());
 
     // La socia ve "En camino", quién lo lleva y su ubicación en vivo en el mapa

@@ -434,7 +434,7 @@
         const detalle = p.tipo_entrega === 'Delivery'
           ? `<i class="bi bi-geo-alt"></i> ${esc(p.direccion_envio || '')}, ${esc(p.distrito_envio || '')}${p.entrega === 'En camino' && p.repartidor ? ` · lo lleva ${esc(p.repartidor)}` : ''}`
           : '<i class="bi bi-shop"></i> Recógelo en recepción con tu DNI';
-        const pago = p.contraentrega && p.estado_pago === 'Pendiente' ? `<span class="mc-etiqueta aviso">Pagas ${soles(p.total)} al recibir</span>` : '';
+        const pago = p.contraentrega && p.estado_pago === 'Pendiente' ? `<span class="mc-etiqueta aviso">Pagas ${soles(p.total)} al recibir${p.vuelto > 0 ? ` · con ${soles(p.paga_con)} (vuelto ${soles(p.vuelto)})` : ''}</span>` : '';
         return `<div class="mc-pedido" data-pedido="${Number(p.id)}">
           <div class="d-flex justify-content-between flex-wrap gap-2"><strong>${esc(p.comprobante || 'Pedido')} · ${fecha(p.fecha)}</strong><span>${soles(p.total)}${p.costo_envio > 0 ? ` <small class="mc-sub">(envío ${soles(p.costo_envio)})</small>` : ''}</span></div>
           <p class="mc-sub mb-1">${esc(p.productos || '')}</p>

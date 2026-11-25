@@ -184,7 +184,8 @@ function Pedido({ p, yo, alActuar }) {
         </div>
         <span className={`rp-etapa ${p.etapa.replace(' ', '-').toLowerCase()}`}>{p.etapa}</span>
       </header>
-      {p.por_cobrar > 0 ? <div className="rp-cobrar"><i className="fas fa-hand-holding-usd me-1"></i>Cobra al entregar: <b>{soles(p.por_cobrar)}</b></div>
+      {p.por_cobrar > 0 ? <div className="rp-cobrar"><i className="fas fa-hand-holding-usd me-1"></i>Cobra al entregar: <b>{soles(p.por_cobrar)}</b>
+        {p.vuelto > 0 ? <div className="rp-vuelto" data-vuelto={p.id}><i className="fas fa-coins me-1"></i>Paga con {soles(p.paga_con)} en efectivo: lleva <b>{soles(p.vuelto)}</b> de vuelto</div> : null}</div>
         : <div className="small text-success mt-1"><i className="fas fa-check-circle me-1"></i>Ya está pagado</div>}
       {abierto ? (
         <div className="mt-2">

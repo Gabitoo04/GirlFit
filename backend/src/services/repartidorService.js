@@ -320,7 +320,7 @@ function etapa(v) {
 }
 
 const SELECT_PEDIDO = `
-  SELECT v.id, v.cliente_id, c.nombre AS cliente, v.total, v.costo_envio, v.contraentrega, v.entrega, v.repartidor, v.repartidor_id,
+  SELECT v.id, v.cliente_id, c.nombre AS cliente, v.total, v.costo_envio, v.contraentrega, v.paga_con, v.entrega, v.repartidor, v.repartidor_id,
          v.direccion_envio, v.distrito_envio, v.referencia_envio, v.celular_envio, v.destino_lat, v.destino_lng,
          DATE_FORMAT(v.fecha_venta, '%Y-%m-%d %H:%i') AS fecha, DATE_FORMAT(v.listo_en, '%H:%i') AS listo_en,
          DATE_FORMAT(v.enviado_en, '%H:%i') AS enviado_en, DATE_FORMAT(v.entregado_en, '%Y-%m-%d %H:%i') AS entregado_en,
@@ -330,7 +330,12 @@ const SELECT_PEDIDO = `
 const armar = (f) => ({ ...f, total: Number(f.total), costo_envio: Number(f.costo_envio), contraentrega: !!f.contraentrega, tiene_foto: !!f.tiene_foto,
   destino_lat: f.destino_lat === null ? null : Number(f.destino_lat), destino_lng: f.destino_lng === null ? null : Number(f.destino_lng),
   // Lo que cobra al llegar (contraentrega sin pagar)
-  por_cobrar: f.contraentrega && f.estado_pago === 'Pendiente' ? Number(f.total) : 0, etapa: etapa(f) });
+  por_cobrar: f.contraentrega && f.estado_pago === 'Pendiente' ? Number(f.total) : 0, etapa: etapa(f), ...vuelto(f) });
+// Vuelto: la clienta dijo con cuánto pagará en efectivo (null = exacto o con Yape/Plin/tarjeta)
+function vuelto(f) {
+  const con = f.contraentrega && f.paga_con !== null && f.paga_con !== undefined ? Number(f.paga_con) : null;
+  return { paga_con: con, vuelto: con === null ? null : Math.round((con - Number(f.total)) * 100) / 100 };
+}
 
 // Panel: los pedidos de delivery entregados un día cualquiera (Entregados → elegir fecha)
 async function entregadosDelDia(fecha) {
@@ -494,7 +499,7 @@ async function fotoParaClienta(repartidorId, clienteIds) {
   return v ? foto(repartidorId) : null;
 }
 
-module.exports = {
+module.exports = { vuelto,
   PIN_INICIAL, LARGO_PIN, VEHICULOS, postular, postulaciones, aceptar, rechazar, fotoPostulacion, crear,
   listar, actualizar, reiniciarPin, eliminar, foto, ingresar, deSesion, cambiarPin, perfil,
   pedidosPanel, entregadosDelDia, pedidosDe, historialDe, asignar, marcarListo, recoger, fotoEntrega, entregar, guardarUbicacion, seguimiento, fotoParaClienta

@@ -337,4 +337,37 @@ describe('Delivery: tiempo real y compra con la sesión abierta', () => {
     } finally { s.close(); }
     assert.equal((await ctx.cliente().post('/api/publico/mi-cuenta/tienda/pedido', { ...cuerpo, clave: crypto.randomUUID() })).status, 401, 'sin sesión no');
   });
+
+  it('vuelto: la clienta dice con cuánto paga en efectivo; el panel y el repartidor ven el vuelto que deben llevar', async () => {
+    // Un pedido sin "paga con" da el total (mismo producto y distrito para todos)
+    const base = await pedir({ entrega: 'Delivery', envio, contraentrega: true });
+    assert.equal(base.status, 200, JSON.stringify(base.datos));
+    const total = base.datos.monto;
+    assert.equal((await ventaDe(base.datos.comprobante)).paga_con, null, 'sin decir nada = exacto');
+
+    const poco = await pedir({ entrega: 'Delivery', envio, contraentrega: true, paga_con: total - 1 });
+    assert.equal(poco.status, 400);
+    assert.match(poco.datos.error, /no alcanza/);
+    const mucho = await pedir({ entrega: 'Delivery', envio, contraentrega: true, paga_con: total + 250 });
+    assert.equal(mucho.status, 400);
+    assert.match(mucho.datos.error, /máximo S\/ 200 de vuelto/);
+    assert.equal((await pedir({ entrega: 'Delivery', envio, contraentrega: true, paga_con: 'abc' })).status, 400);
+    const exacto = await pedir({ entrega: 'Delivery', envio, contraentrega: true, paga_con: total });
+    assert.equal((await ventaDe(exacto.datos.comprobante)).paga_con, null, 'igual al total = exacto');
+    // Pagado en línea: el "paga con" no se guarda
+    const enLinea = await pedir({ entrega: 'Delivery', envio, token: await tokenTarjeta(), paga_con: total + 50 });
+    assert.equal(enLinea.status, 200, JSON.stringify(enLinea.datos));
+    assert.equal((await ventaDe(enLinea.datos.comprobante)).paga_con, null);
+
+    const con = Math.ceil(total / 100) * 100 === total ? total + 100 : Math.ceil(total / 100) * 100;
+    const r = await pedir({ entrega: 'Delivery', envio, contraentrega: true, paga_con: con });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    const v = await ventaDe(r.datos.comprobante);
+    assert.equal(Number(v.paga_con), con);
+    const p = (await admin.get('/api/delivery/pedidos')).datos.find(x => x.id === v.id);
+    assert.deepEqual([p.paga_con, p.vuelto], [con, Math.round((con - total) * 100) / 100]);
+    const vBase = await ventaDe(base.datos.comprobante);
+    const sinVuelto = (await admin.get('/api/delivery/pedidos')).datos.find(x => x.id === vBase.id);
+    assert.deepEqual([sinVuelto.paga_con, sinVuelto.vuelto], [null, null], 'paga exacto: sin vuelto');
+  });
 });

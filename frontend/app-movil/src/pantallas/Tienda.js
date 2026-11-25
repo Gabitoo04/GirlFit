@@ -85,6 +85,13 @@ function Distritos({ valor, distritos, alCambiar, textoCosto = () => '' }) {
   );
 }
 
+// Vuelto del delivery: montos con los que podría pagar en efectivo (el billete que cubre el total), máx. S/ 200 de vuelto
+function billetesPara(total) {
+  const t = Math.round(Number(total) * 100);
+  const montos = [10, 20, 50, 100, 200].map(b => Math.ceil(t / (b * 100)) * b * 100).filter(m => m > t && m - t <= 20000);
+  return [...new Set(montos)].sort((a, b) => a - b).slice(0, 4).map(m => m / 100);
+}
+
 // Compara distritos sin tildes ni mayúsculas ("Monsefu" = "Monsefú")
 const claveDistrito = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -170,6 +177,8 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
   const [delivery, setDelivery] = useState(null);
   const [entrega, setEntrega] = useState('Recojo');
   const [pagoAlRecibir, setPagoAlRecibir] = useState(false);
+  const [pagaCon, setPagaCon] = useState(''); // '' = exacto o con Yape/Plin/tarjeta; un monto; 'otro' = lo escribe
+  const [pagaConOtro, setPagaConOtro] = useState('');
   const [envio, setEnvio] = useState({ direccion: '', distrito: '', referencia: '', celular: datos.celular || '' });
   const [punto, setPunto] = useState(null);
   const [ayudaMapa, setAyudaMapa] = useState('Toca el mapa en tu casa, o escribe la dirección y el distrito para ubicarla.');
@@ -337,10 +346,13 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
     clave.current = clave.current || nuevaClave();
     const cuerpo = { ...cuerpoBase(), clave: clave.current };
     if (entrega === 'Delivery' && pagoAlRecibir) {
+      const con = pagaCon === 'otro' ? Number(String(pagaConOtro).replace(',', '.')) : Number(pagaCon) || null;
+      if (pagaCon === 'otro' && !(con >= cotizacion.total)) { setError(`Escribe con cuánto pagarás: el total es ${soles(cotizacion.total)}.`); return; }
+      if (con) cuerpo.paga_con = con;
       setEnviando(true);
       try {
         const r = await miCuenta.pedirTienda(clienteId, cuerpo);
-        terminado({ comprobante: r.comprobante, monto: r.monto, alRecibir: true });
+        terminado({ comprobante: r.comprobante, monto: r.monto, alRecibir: true, pagaCon: con });
       } catch (e) { setError(e.message); }
       setEnviando(false);
       return;
@@ -370,6 +382,11 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
     });
   }
   const alRecibir = entrega === 'Delivery' && pagoAlRecibir;
+  const totalPedido = cotizacion ? cotizacion.total : 0;
+  // Si cambia el total, el monto elegido ya no sirve: vuelve a "exacto"
+  useEffect(() => { setPagaCon(''); setPagaConOtro(''); }, [totalPedido]);
+  const conOtro = Number(String(pagaConOtro).replace(',', '.'));
+  const vueltoOtro = pagaCon === 'otro' && conOtro > totalPedido ? Math.round((conOtro - totalPedido) * 100) / 100 : 0;
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={cerrar}>
@@ -451,6 +468,26 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
                   <View style={[estilos.filaResumen, estilos.filaTotal]}><Text style={estilos.total}>Total</Text><Text style={estilos.total}>{soles(cotizacion.total)}</Text></View>
                 </View>
               ) : null}
+              {cotizacion && alRecibir ? (
+                <View style={{ marginTop: 12 }}>
+                  <Text style={estilos.etiqueta}>¿Con cuánto pagas?</Text>
+                  <Text style={estilos.gris}>Si pagas en efectivo con un billete más grande, el repartidor lleva tu vuelto.</Text>
+                  <View style={estilos.fichas}>
+                    {[{ id: '', texto: 'Exacto o con Yape/Plin/tarjeta' }, ...billetesPara(cotizacion.total).map(m => ({ id: String(m), texto: soles(m) })), { id: 'otro', texto: 'Otro monto' }].map(o => {
+                      const activa = pagaCon === o.id;
+                      return (
+                        <Pressable key={o.id || 'exacto'} onPress={() => setPagaCon(o.id)} style={[estilos.ficha, activa && estilos.fichaActiva]} accessibilityRole="radio" accessibilityState={{ checked: activa }}>
+                          <Text style={[estilos.fichaTexto, activa && { color: '#fff' }]}>{o.texto}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {pagaCon === 'otro' ? <Campo etiqueta="Pagaré con (S/)" value={pagaConOtro} maxLength={7} keyboardType="decimal-pad" placeholder="Ej.: 200"
+                    onChangeText={t => setPagaConOtro(t.replace(/[^\d.,]/g, ''))} /> : null}
+                  {pagaCon && pagaCon !== 'otro' ? <Text style={[estilos.texto, { marginTop: 6 }]}>Vuelto: <Text style={{ fontWeight: '700' }}>{soles(Math.round((Number(pagaCon) - cotizacion.total) * 100) / 100)}</Text></Text> : null}
+                  {vueltoOtro ? <Text style={[estilos.texto, { marginTop: 6 }]}>Vuelto: <Text style={{ fontWeight: '700' }}>{soles(vueltoOtro)}</Text></Text> : null}
+                </View>
+              ) : null}
               <MensajeError texto={error} />
               <Boton texto={cotizacion ? (alRecibir ? `Hacer el pedido · pagas ${soles(cotizacion.total)} al recibir` : `Pagar ${soles(cotizacion.total)}`) : 'Calculando…'}
                 cargando={enviando} deshabilitado={!cotizacion} onPress={pedir} />
@@ -498,7 +535,7 @@ export default function Tienda({ clienteId, datos, recargarAviso, alCambiarBolsa
     cargar();
     if (!r) return;
     const detalle = r.alRecibir
-      ? `Pagas ${soles(r.monto)} al recibirlo. Te avisamos cuando salga y cuando llegue.`
+      ? `Pagas ${soles(r.monto)} al recibirlo${r.pagaCon > r.monto ? ` con ${soles(r.pagaCon)} (vuelto ${soles(Math.round((r.pagaCon - r.monto) * 100) / 100)})` : ''}. Te avisamos cuando salga y cuando llegue.`
       : r.delivery
         ? `Pagaste ${soles(r.monto)}. Te lo llevamos a tu dirección: síguelo aquí en Mis pedidos.`
         : `Pagaste ${soles(r.monto)}. Recógelo en recepción presentando tu DNI.`;

@@ -212,7 +212,7 @@ export default function Pedidos({ clienteId, recargarAviso }) {
           <Text style={estilos.texto}>
             {p.tipo_entrega === 'Delivery' ? `📍 ${p.direccion_envio || ''}${p.distrito_envio ? ', ' + p.distrito_envio : ''}` : '🏪 Recógelo en recepción con tu DNI'}
           </Text>
-          {p.contraentrega && p.estado_pago === 'Pendiente' ? <View style={{ marginTop: 6 }}><Etiqueta texto={`Pagas ${soles(p.total)} al recibir`} tipo="aviso" /></View> : null}
+          {p.contraentrega && p.estado_pago === 'Pendiente' ? <View style={{ marginTop: 6 }}><Etiqueta texto={`Pagas ${soles(p.total)} al recibir${p.vuelto > 0 ? ` · con ${soles(p.paga_con)} (vuelto ${soles(p.vuelto)})` : ''}`} tipo="aviso" /></View> : null}
           {p.con_foto && p.entrega === 'Entregado' ? <FotoEntrega pedido={p} /> : null}
           {contacto && p.entrega !== 'Entregado' ? (
             <Pressable onPress={() => Linking.openURL(contacto.url).catch(() => {})} hitSlop={6}>

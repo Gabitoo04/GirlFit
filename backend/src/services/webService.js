@@ -123,7 +123,7 @@ const REGISTRAR = {
     const v = await ventaService.procesarVenta(id, carrito, metodo, null, null, { canal: 'En línea', entrega: envio ? 'Por enviar' : 'Por recoger', envio });
     await verificacion.marcarCliente(id, correo);
     if (!cliente_id) await correoCambiado(cambio, datos_nueva.documento, datos_nueva.correo);
-    await notificaciones.ventaWeb('pedido', v.pagoId, `${carrito.reduce((n, i) => n + Number(i.cantidad || 0), 0)} producto(s)${envio ? (envio.contraentrega ? ' · delivery, paga al recibir' : ' · delivery') : ''}`);
+    await notificaciones.ventaWeb('pedido', v.pagoId, `${carrito.reduce((n, i) => n + Number(i.cantidad || 0), 0)} producto(s)${envio ? (envio.contraentrega ? ` · delivery, paga al recibir${envio.paga_con ? ` con S/ ${Number(envio.paga_con).toFixed(2)}` : ''}` : ' · delivery') : ''}`);
     return { pago: { id: v.pagoId, cliente_id: id }, venta: v };
   }
 };
@@ -336,6 +336,7 @@ async function registrarCompra(data, carrito, existente, correoVerificado) {
   // Delivery: dirección y costo del envío (gratis desde el monto configurado); contraentrega = paga al recibir
   const envio = armarEnvio(data, precioNormal(cot));
   const total = (Math.round(subtotal * 100) + Math.round((envio ? envio.costo : 0) * 100)) / 100;
+  if (envio && envio.contraentrega) envio.paga_con = pagaCon(data.paga_con, total);
   const datosNueva = existente ? null : validar.datosClienta(data);
   const nombre = existente ? existente.nombre : datosNueva.nombre;
   const correo = correoVerificado;
@@ -372,6 +373,19 @@ async function registrarCompra(data, carrito, existente, correoVerificado) {
   const resumen = { ...(await resumenPago(r.transaccion.pago_id)), referencia: r.transaccion.referencia, repetido: r.repetido };
   if (!r.repetido) CONFIRMAR.pedido(r.transaccion.pago_id, compra);
   return resumen;
+}
+
+// Vuelto del delivery: con cuánto pagará en efectivo la clienta que paga al recibir ("compra S/ 150 y paga con S/ 200").
+// Vacío o igual al total = paga exacto (o con Yape, Plin o tarjeta): null. El vuelto máximo es S/ 200 (un billete).
+const VUELTO_MAXIMO = 200;
+function pagaCon(valor, total) {
+  if (valor === undefined || valor === null || valor === '') return null;
+  const n = Number(String(valor).replace(',', '.'));
+  if (!isFinite(n) || n <= 0) throw new AppError('Escribe con cuánto pagarás en efectivo (por ejemplo 200).');
+  const c = Math.round(n * 100), t = Math.round(total * 100);
+  if (c < t) throw new AppError(`Con S/ ${(c / 100).toFixed(2)} no alcanza: el total es S/ ${(t / 100).toFixed(2)}.`);
+  if (c - t > VUELTO_MAXIMO * 100) throw new AppError(`El repartidor lleva como máximo S/ ${VUELTO_MAXIMO} de vuelto. Elige un monto más cercano al total (S/ ${(t / 100).toFixed(2)}).`);
+  return c === t ? null : c / 100;
 }
 
 // Precio del carrito antes de pagar. Con el correo ya verificado y el DNI de una socia (con el mismo celular o

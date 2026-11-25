@@ -146,7 +146,7 @@ export default function Delivery({ sesion, ir }) {
   async function entregar(p) {
     let cobro = {};
     if (p.por_cobrar > 0) {
-      cobro = await pedirCobroAlRecibir({ titulo: '¿El pedido ya llegó a la clienta?', texto: `Cobro al recibir: <b>${escaparHTML(soles(p.por_cobrar))}</b>. ¿Cómo pagó?`, boton: 'Entregado y cobrado', total: Number(p.por_cobrar) });
+      cobro = await pedirCobroAlRecibir({ titulo: '¿El pedido ya llegó a la clienta?', texto: `Cobro al recibir: <b>${escaparHTML(soles(p.por_cobrar))}</b>.${p.vuelto > 0 ? ` Pagaba con ${escaparHTML(soles(p.paga_con))} (vuelto ${escaparHTML(soles(p.vuelto))}).` : ''} ¿Cómo pagó?`, boton: 'Entregado y cobrado', total: Number(p.por_cobrar) });
       if (!cobro) return;
     } else if (!(await confirmar({ titulo: '¿El pedido ya llegó a la clienta?', boton: 'Sí, entregado', icono: 'question' }))) return;
     accion(`/api/delivery/pedidos/${p.id}/entregar`, cobro, 'Pedido entregado');
@@ -249,6 +249,7 @@ export default function Delivery({ sesion, ir }) {
       <div className="d-flex align-items-center gap-2"><span className="monto flex-grow-1">{soles(p.total)}</span>
         {p.por_cobrar > 0 ? <Estado tipo="aviso" icono="fa-hand-holding-usd">Cobrar al recibir</Estado>
           : p.estado_pago === 'Pagado' ? <Estado tipo="ok" icono="fa-check">Pagado</Estado> : <Estado tipo="error" icono="fa-clock">Pago sin aprobar</Estado>}</div>
+      {p.por_cobrar > 0 && p.vuelto > 0 ? <div className="dl-vuelto" data-vuelto={p.id}><i className="fas fa-coins me-1"></i>Paga con {soles(p.paga_con)}: llevar <b>{soles(p.vuelto)}</b> de vuelto</div> : null}
       {p.entrega === 'Por enviar' ? (
         <select className="form-select form-select-sm" aria-label={`Repartidor del pedido ${p.id}`} value={p.repartidor_id || ''} onChange={e => asignar(p, e.target.value)}>
           <option value="">— Elegir repartidor —</option>
@@ -355,6 +356,7 @@ export default function Delivery({ sesion, ir }) {
                             <span className="monto">{soles(p.total)}</span>
                             <div>{p.por_cobrar > 0 ? <Estado tipo="aviso" icono="fa-hand-holding-usd">Cobrar al recibir</Estado>
                               : p.estado_pago === 'Pagado' ? <Estado tipo="ok" icono="fa-check">Pagado</Estado> : <Estado tipo="error" icono="fa-clock">Pago sin aprobar</Estado>}</div>
+                            {p.por_cobrar > 0 && p.vuelto > 0 ? <div className="dl-vuelto"><i className="fas fa-coins me-1"></i>Paga con {soles(p.paga_con)} · vuelto <b>{soles(p.vuelto)}</b></div> : null}
                           </td>
                           <td><Etapa etapa={p.etapa} />{p.listo_en && p.etapa === 'Listo' ? <div className="small text-muted">desde las {p.listo_en}</div> : null}{p.enviado_en && p.etapa === 'En camino' ? <div className="small text-muted">salió {p.enviado_en}</div> : null}</td>
                           <td style={{ minWidth: 190 }}>

@@ -1303,6 +1303,7 @@ CREATE TABLE `ventas` (
   `destino_lng` decimal(9,6) DEFAULT NULL,
   `costo_envio` decimal(10,2) NOT NULL DEFAULT 0.00,
   `contraentrega` tinyint(1) NOT NULL DEFAULT 0,
+  `paga_con` decimal(10,2) DEFAULT NULL,
   `clave_pedido` varchar(64) DEFAULT NULL,
   `repartidor` varchar(100) DEFAULT NULL,
   `repartidor_id` int(11) DEFAULT NULL,

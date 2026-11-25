@@ -16,6 +16,7 @@
 .dl-columna-vacia { padding: 24px 8px; text-align: center; font-size: 13px; color: #6B6762; font-weight: 700; }
 .dl-tarjeta { background: #fff; border: 1px solid #EEE7DF; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 7px; animation: dl-entra .25s ease; }
 .dl-tarjeta { min-width: 0; overflow-wrap: anywhere; }
+.dl-vuelto { background: #FFF6E0; color: #7A5200; border-radius: 10px; padding: 5px 9px; font-size: 13px; }
 .dl-tarjeta .nombre-persona { max-width: 100%; }
 .dl-tarjeta .nombre-persona-texto { white-space: normal; } /* nombres largos bajan de línea en vez de salirse */
 .dl-repartidor > span { min-width: 0; }

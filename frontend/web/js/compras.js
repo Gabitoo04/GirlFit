@@ -583,6 +583,48 @@
     }
   }
 
+  // Confirmación del pedido que paga al recibir, con "¿Con cuánto pagas?" (vuelto del delivery). Devuelve null si
+  // eligió corregir, o { paga_con } (null = exacto o con Yape, Plin o tarjeta). Máximo S/ 200 de vuelto.
+  function billetesPara(total) {
+    const t = Math.round(Number(total) * 100);
+    const montos = [10, 20, 50, 100, 200].map(b => Math.ceil(t / (b * 100)) * b * 100).filter(m => m > t && m - t <= 20000);
+    return [...new Set(montos)].sort((a, b) => a - b).slice(0, 4).map(m => m / 100);
+  }
+  async function confirmarAlRecibir(detalle, total, textoCorregir) {
+    const opciones = [['', 'Exacto, o con Yape, Plin o tarjeta'], ...billetesPara(total).map(m => [String(m), `Efectivo con ${soles(m)}`]), ['otro', 'Efectivo con otro monto']];
+    const r = await Swal.fire({
+      icon: 'question', title: 'Confirmar pedido',
+      html: `${detalle}<br>Total a pagar al recibir: <b>${soles(total)}</b>
+        <div class="text-start mt-3"><div class="fw-bold small mb-1">¿Con cuánto pagas?</div>
+        <div class="small text-muted mb-2">Si pagas en efectivo con un billete más grande, el repartidor lleva tu vuelto.</div>
+        ${opciones.map(([v, t], i) => `<div class="form-check"><input class="form-check-input" type="radio" name="w_paga_con" id="w_paga_con_${i}" value="${v}"${i === 0 ? ' checked' : ''}>
+          <label class="form-check-label small" for="w_paga_con_${i}">${t}</label></div>`).join('')}
+        <input id="w_paga_con_otro" class="form-control mt-2 d-none" inputmode="decimal" maxlength="7" placeholder="Pagaré con S/ ...">
+        <div id="w_vuelto" class="small fw-bold mt-2"></div></div>`,
+      showCancelButton: true, confirmButtonText: 'Hacer el pedido', cancelButtonText: textoCorregir, focusConfirm: false,
+      didOpen: (popup) => {
+        const otro = popup.querySelector('#w_paga_con_otro');
+        const mostrar = () => {
+          const v = (popup.querySelector('[name="w_paga_con"]:checked') || {}).value || '';
+          otro.classList.toggle('d-none', v !== 'otro');
+          const con = v === 'otro' ? Number(otro.value.replace(',', '.')) : Number(v);
+          popup.querySelector('#w_vuelto').textContent = con > total ? `Vuelto: ${soles(Math.round((con - total) * 100) / 100)}` : '';
+        };
+        popup.querySelectorAll('[name="w_paga_con"]').forEach(x => x.addEventListener('change', () => { mostrar(); if (x.value === 'otro' && x.checked) otro.focus(); }));
+        otro.addEventListener('input', () => { otro.value = otro.value.replace(/[^\d.,]/g, ''); mostrar(); });
+      },
+      preConfirm: () => {
+        const v = (document.querySelector('[name="w_paga_con"]:checked') || {}).value || '';
+        if (v !== 'otro') return { paga_con: v ? Number(v) : null };
+        const con = Number(document.getElementById('w_paga_con_otro').value.replace(',', '.'));
+        if (!(con >= total)) return Swal.showValidationMessage(`Escribe con cuánto pagarás: el total es ${soles(total)}.`);
+        if (con - total > 200) return Swal.showValidationMessage('El repartidor lleva como máximo S/ 200 de vuelto. Elige un monto más cercano al total.');
+        return { paga_con: con > total ? con : null };
+      }
+    });
+    return r.isConfirmed ? r.value : null;
+  }
+
   // Compra con la sesión de Mi cuenta abierta: misma ruta que la app (/mi-cuenta/tienda), sin pedir DNI ni código de correo
   async function comprarConSesion(sesion, datos) {
     const cuerpo = { cliente_id: sesion.id, carrito: carrito.map(i => ({ id: i.id, cantidad: i.cantidad })), entrega: datos.entrega,
@@ -595,14 +637,13 @@
     ].filter(Boolean).join('<br>');
     clavePedido = clavePedido || nuevaClave();
     if (datos.contraentrega) {
-      const ok = await Swal.fire({ icon: 'question', title: 'Confirmar pedido', html: `${detalle}<br>Total a pagar al recibir: <b>${soles(q.total)}</b><br><small class="text-muted">Efectivo, Yape, Plin o tarjeta al repartidor.</small>`,
-        showCancelButton: true, confirmButtonText: 'Hacer el pedido', cancelButtonText: 'Corregir' });
-      if (!ok.isConfirmed) return pagarCarrito();
+      const ok = await confirmarAlRecibir(detalle, q.total, 'Corregir');
+      if (!ok) return pagarCarrito();
       Swal.fire({ title: 'Registrando tu pedido…', text: 'No cierres esta página.', allowOutsideClick: false, allowEscapeKey: false, didOpen: () => Swal.showLoading() });
       try {
-        const r = await api('/api/publico/mi-cuenta/tienda/pedido', { ...cuerpo, clave: clavePedido });
+        const r = await api('/api/publico/mi-cuenta/tienda/pedido', { ...cuerpo, clave: clavePedido, ...(ok.paga_con ? { paga_con: ok.paga_con } : {}) });
         carrito = []; guardarCarrito(); borrador = null; clavePedido = null; recordarEntrega(datos.envio);
-        Swal.fire({ icon: 'success', title: '¡Pedido recibido!', html: `Pedido <b>${escaparHTML(r.comprobante || '')}</b>. Pagas <b>${soles(r.monto)}</b> al recibirlo.<br><br>Síguelo en <b>Mi cuenta</b>: te avisamos cuando salga y cuando llegue.` });
+        Swal.fire({ icon: 'success', title: '¡Pedido recibido!', html: `Pedido <b>${escaparHTML(r.comprobante || '')}</b>. Pagas <b>${soles(r.monto)}</b> al recibirlo${ok.paga_con ? ` con ${soles(ok.paga_con)} (vuelto ${soles(Math.round((ok.paga_con - r.monto) * 100) / 100)})` : ''}.<br><br>Síguelo en <b>Mi cuenta</b>: te avisamos cuando salga y cuando llegue.` });
       } catch (e) { await Swal.fire('No se pudo completar', escaparHTML(e.message), 'error'); cargarTienda(); return pagarCarrito(); }
       cargarTienda();
       return undefined;
@@ -741,18 +782,14 @@
       f.value.entrega === 'Delivery' ? `Envío: <b>${q.envio > 0 ? soles(q.envio) : 'gratis'}</b>` : 'Recojo en el gimnasio: <b>gratis</b>'
     ].filter(Boolean).join('<br>');
     if (f.value.contraentrega) {
-      const ok = await Swal.fire({
-        icon: 'question', title: 'Confirmar pedido',
-        html: `${detalle}<br>Total a pagar al recibir: <b>${soles(q.total)}</b><br><small class="text-muted">Efectivo, Yape, Plin o tarjeta al repartidor.</small>`,
-        showCancelButton: true, confirmButtonText: 'Hacer el pedido', cancelButtonText: 'Corregir mis datos'
-      });
-      if (!ok.isConfirmed) return pagarCarrito();
+      const ok = await confirmarAlRecibir(detalle, q.total, 'Corregir mis datos');
+      if (!ok) return pagarCarrito();
       clavePedido = clavePedido || nuevaClave();
       Swal.fire({ title: 'Registrando tu pedido…', text: 'No cierres esta página.', allowOutsideClick: false, allowEscapeKey: false, didOpen: () => Swal.showLoading() });
       try {
-        const r = await api('/api/publico/pedido', { ...cuerpo, clave: clavePedido });
+        const r = await api('/api/publico/pedido', { ...cuerpo, clave: clavePedido, ...(ok.paga_con ? { paga_con: ok.paga_con } : {}) });
         carrito = []; guardarCarrito(); borrador = null; recordarEntrega(f.value.envio);
-        Swal.fire({ icon: 'success', title: '¡Pedido recibido!', html: `Pedido <b>${escaparHTML(r.comprobante || '')}</b>. Pagas <b>${soles(r.monto)}</b> al recibirlo.<br><br>Síguelo en <b>Mi cuenta</b>: te avisamos cuando salga y cuando llegue.` });
+        Swal.fire({ icon: 'success', title: '¡Pedido recibido!', html: `Pedido <b>${escaparHTML(r.comprobante || '')}</b>. Pagas <b>${soles(r.monto)}</b> al recibirlo${ok.paga_con ? ` con ${soles(ok.paga_con)} (vuelto ${soles(Math.round((ok.paga_con - r.monto) * 100) / 100)})` : ''}.<br><br>Síguelo en <b>Mi cuenta</b>: te avisamos cuando salga y cuando llegue.` });
       } catch (e) { await Swal.fire('No se pudo completar', escaparHTML(e.message), 'error'); cargarTienda(); return pagarCarrito(); }
       cargarTienda();
       return;
