@@ -145,7 +145,7 @@ class PagoService {
     motivo = String(motivo || '').trim();
     if (motivo.length < 5) throw new AppError('Indica el motivo de la anulación (mínimo 5 caracteres).');
 
-    return await sequelize.transaction(async (t) => {
+    const resultado = await sequelize.transaction(async (t) => {
       const pago = await Pago.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
       if (!pago) throw new AppError('Pago no encontrado.', 404);
       if (pago.estado === 'Cancelado') throw new AppError('Este pago ya está anulado.');
@@ -179,6 +179,9 @@ class PagoService {
 
       return { pago, membresiaCancelada, cambioDeshecho, stockDevuelto: detalles, reembolso, notasCredito };
     });
+    // Era la inscripción de una amiga invitada: se quitan los días de "Trae a tu amiga"
+    await require('./referidosService').revertirPorPago(Number(id)).catch(e => console.error('Trae a tu amiga (anulación):', e.message));
+    return resultado;
   }
 }
 

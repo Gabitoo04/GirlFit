@@ -7,6 +7,7 @@ import { miCuenta } from '../api';
 import { Boton, Cargando, MensajeError, Tarjeta, Text, useAviso } from '../componentes';
 import { colores, alCambiarPaleta } from '../tema';
 import FotosProgreso from './FotosProgreso';
+import Comunidad from './Comunidad';
 
 const DURACIONES = [30, 45, 60, 90];
 const semanaCorta = (f) => { const [, m, d] = f.split('-').map(Number); return `${d}/${m}`; };
@@ -82,6 +83,7 @@ export default function Progreso({ clienteId, recargarAviso }) {
               })}
             </View>
           </Tarjeta>
+          <Comunidad clienteId={clienteId} recargarAviso={recargarAviso} />
           <FotosProgreso clienteId={clienteId} recargarAviso={recargarAviso} />
           <MensajeError texto={error} />
         </View>

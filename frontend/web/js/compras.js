@@ -197,6 +197,45 @@
     });
   }
 
+  // "Trae a tu amiga": el enlace que comparte una socia trae ?amiga=CODIGO. Se recuerda en esta pestaña (no es un dato
+  // personal: es el código de invitación) para ponerlo solo en la inscripción.
+  const codigoAmiga = () => { try { return sessionStorage.getItem('gf_amiga') || ''; } catch (e) { return ''; } };
+  (function guardarCodigoAmiga() {
+    const c = new URLSearchParams(location.search).get('amiga');
+    if (c) try { sessionStorage.setItem('gf_amiga', c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12)); } catch (e) { /* sin almacenamiento */ }
+  })();
+  let esperaAmiga = null;
+  function revisarAmiga() {
+    clearTimeout(esperaAmiga);
+    const aviso = document.getElementById('w_amiga_aviso');
+    const c = val('w_amiga');
+    if (!aviso) return;
+    if (c.length < 4) { aviso.textContent = ''; return; }
+    esperaAmiga = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/publico/amiga/${encodeURIComponent(c)}`).then(x => x.json().then(d => ({ ok: x.ok, d })));
+        aviso.className = `small fw-bold ${r.ok ? 'text-success' : 'text-danger'}`;
+        aviso.textContent = r.ok ? `Te invitó ${r.d.nombre}: al pagar empiezas con +${r.d.dias_amiga} días gratis (y ella también gana días).` : (r.d.error || 'Ese código no existe.');
+      } catch (e) { aviso.textContent = ''; }
+    }, 350);
+  }
+  // Llegó con el enlace de una amiga: un aviso arriba de las membresías
+  async function avisoInvitacion() {
+    const c = codigoAmiga();
+    const zona = document.getElementById('planesGrid') || document.querySelector('.planes-grid');
+    if (!c || !zona || document.getElementById('gf-invitacion')) return;
+    try {
+      const r = await fetch(`/api/publico/amiga/${encodeURIComponent(c)}`);
+      if (!r.ok) return;
+      const d = await r.json();
+      const caja = document.createElement('div');
+      caja.id = 'gf-invitacion';
+      caja.className = 'gf-invitacion';
+      caja.innerHTML = `<i class="bi bi-heart-fill"></i><div><b>${escaparHTML(d.nombre)} te invitó a GIRL FIT</b><br><span>Inscríbete con su código <b>${escaparHTML(d.codigo)}</b> y empieza con <b>+${Number(d.dias_amiga)} días gratis</b>.</span></div>`;
+      zona.parentNode.insertBefore(caja, zona);
+    } catch (e) { /* sin aviso */ }
+  }
+
   async function inscribir(planId) {
     const plan = _planes.find(p => p.id === planId);
     if (!plan) return;
@@ -209,6 +248,8 @@
           ${campo('w_cel', 'Celular', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}
           ${campo('w_correo', 'Correo (te enviamos la confirmación)', 'type="email" maxlength="150"')}
           ${campo('w_nac', 'Fecha de nacimiento', `type="date" min="${haceAnios(110)}" max="${haceAnios(18)}"`)}
+          ${campo('w_amiga', '¿Te invitó una amiga? Su código (opcional)', `maxlength="12" autocomplete="off" style="text-transform:uppercase" value="${escaparHTML(codigoAmiga())}"`)}
+          <div class="small fw-bold" id="w_amiga_aviso"></div>
           <div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="w_terminos">
             <label class="form-check-label small" for="w_terminos">Leí y acepto los <a href="#" data-ver-terminos>términos y condiciones</a> y la <a href="#" data-ver-terminos>política de privacidad</a>, y declaro estar apta para hacer ejercicio (te enviamos una copia por correo).</label></div>
           <div class="alert alert-info small mt-3 mb-0"><i class="bi bi-person-bounding-box"></i> En tu primera visita registramos tu rostro en recepción para que entres sin carné (es opcional y necesita tu autorización).</div>
@@ -216,6 +257,9 @@
       showCancelButton: true, confirmButtonText: 'Continuar al pago', cancelButtonText: 'Cancelar', focusConfirm: false,
       didOpen: () => {
         soloDigitos(['w_dni', 'w_cel']);
+        const amiga = document.getElementById('w_amiga');
+        amiga.addEventListener('input', () => { amiga.value = amiga.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); revisarAmiga(); });
+        revisarAmiga();
         // El visto se marca solo aceptando en la ventana de términos (los enlaces también la abren)
         const visto = document.getElementById('w_terminos');
         const abrir = async (e) => {
@@ -227,6 +271,7 @@
       },
       preConfirm: () => {
         const d = { documento: val('w_dni'), nombres: val('w_nombres'), apellidos: val('w_apellidos'), telefono: val('w_cel'), correo: val('w_correo'), fecha_nacimiento: val('w_nac') };
+        if (val('w_amiga')) d.codigo_amiga = val('w_amiga');
         d.nombre = `${d.nombres} ${d.apellidos}`.trim();
         const error = revisar({ dni: d.documento, nombres: d.nombres, apellidos: d.apellidos, celular: d.telefono, correo: d.correo });
         if (error) return Swal.showValidationMessage(error);
@@ -878,7 +923,7 @@
     const accion = b && window.GirlfitWeb[b.dataset.web];
     if (accion) accion(b.dataset.id !== undefined ? Number(b.dataset.id) : undefined);
   });
-  document.addEventListener('DOMContentLoaded', () => { cargarPlanes(); cargarTienda(); pintarBotonCarrito(); });
+  document.addEventListener('DOMContentLoaded', () => { cargarPlanes(); cargarTienda(); pintarBotonCarrito(); avisoInvitacion(); });
   // Tiempo real (script.js): el sistema cambió planes o productos (precio, oferta, stock)
   document.addEventListener('gf:actualizado', (e) => {
     const areas = (e.detail && e.detail.areas) || [];

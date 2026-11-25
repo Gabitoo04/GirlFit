@@ -203,6 +203,7 @@
     pagina = 1;
     cargarPagos();
     cargarPedidos();
+    cargarComunidad();
 
     const ap = d.apoderado;
     const fila = (icono, k, v, clase = '') => `<div class="mc-dato"><i class="bi ${icono}"></i><span>${k}</span><b class="${clase}">${v}</b></div>`;
@@ -411,6 +412,46 @@
     if (tel.replace(/\D/g, '').length >= 6) return { href: 'tel:' + tel.replace(/[^\d+]/g, ''), texto: `Llámanos al ${tel}`, icono: 'bi-telephone' };
     return null;
   }).catch(() => null));
+  // Retos y amigas: su racha (semanas seguidas con N visitas), los retos con su avance, sus cupones para canjear en
+  // recepción y su código de "Trae a tu amiga" para compartir
+  async function cargarComunidad() {
+    const caja = $('mcComunidad');
+    if (!caja) return;
+    let d;
+    try { d = await api(`/api/publico/mi-cuenta/comunidad?cliente=${encodeURIComponent(actual)}`); } catch (e) { caja.innerHTML = `<div class="mc-tarjeta"><p class="text-danger mb-0">${esc(e.message)}</p></div>`; return; }
+    const r = d.racha;
+    const cupones = d.cupones.filter(c => c.estado === 'Disponible' && !c.vencido);
+    const a = d.amigas || {};
+    caja.innerHTML = `
+      <div class="row g-3">
+        <div class="col-md-6"><div class="mc-tarjeta mc-racha">
+          <h4><i class="bi bi-fire"></i>Tu racha</h4>
+          <div class="mc-racha-n"><span>${r.semanas}</span> ${r.semanas === 1 ? 'semana' : 'semanas'} seguidas</div>
+          <p class="mc-sub mb-1">Esta semana: <b>${r.esta_semana} de ${r.meta_semana}</b> visitas${r.esta_semana >= r.meta_semana ? ' ✔' : ''}. Tu mejor racha: ${r.mejor} ${r.mejor === 1 ? 'semana' : 'semanas'}.</p>
+          <p class="mc-sub mb-0">Cuenta cada semana en que vienes ${r.meta_semana} veces o más. Descansar entre días no la corta.</p>
+        </div></div>
+        <div class="col-md-6"><div class="mc-tarjeta">
+          <h4><i class="bi bi-gift"></i>Mis premios</h4>
+          ${cupones.length ? cupones.map(c => `<div class="mc-cupon"><div><b>${esc(c.premio)}</b><div class="mc-sub">${esc(c.reto)}${c.vence ? ` · canjéalo hasta el ${fecha(c.vence)}` : ''}</div></div><code>${esc(c.codigo)}</code></div>`).join('')
+            : '<p class="mc-sub mb-0">Cumple un reto y aquí aparece tu cupón. Muéstralo en recepción para recibir tu premio.</p>'}
+        </div></div>
+        ${d.retos.length ? `<div class="col-12"><div class="mc-tarjeta"><h4><i class="bi bi-trophy"></i>Retos</h4>
+          ${d.retos.map(x => `<div class="mc-reto"><div class="d-flex justify-content-between gap-2"><b>${esc(x.nombre)}</b><span class="mc-sub">${x.valor}/${x.meta}</span></div>
+            <div class="mc-reto-barra"><div style="width:${Math.round(x.valor * 100 / x.meta)}%"></div></div>
+            <div class="mc-sub">Premio: ${esc(x.premio)}${x.cumplido ? ' · <b class="text-success">¡Logrado!</b>' : ''}</div></div>`).join('')}
+        </div></div>` : ''}
+        ${a.activo ? `<div class="col-12"><div class="mc-tarjeta mc-amigas">
+          <h4><i class="bi bi-heart"></i>Trae a tu amiga</h4>
+          <p class="mb-2">Si una amiga se inscribe con tu código, <b>tú ganas ${a.dias_invita} días</b> y <b>ella empieza con ${a.dias_amiga} días extra</b>.</p>
+          <div class="mc-codigo-amiga"><code>${esc(a.codigo)}</code>
+            <a class="btn btn-sm mc-btn-wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`¡Entrena conmigo en GIRL FIT! Inscríbete con mi código ${a.codigo} y empiezas con ${a.dias_amiga} días gratis: ${a.enlace}`)}"><i class="bi bi-whatsapp"></i> Compartir</a>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-copiar="${esc(a.enlace)}"><i class="bi bi-link-45deg"></i> Copiar enlace</button></div>
+          <p class="mc-sub mt-2 mb-0">${a.amigas.length ? `Invitaste a ${a.amigas.length}: ${a.amigas.map(x => esc(x.nombre)).join(', ')} · ganaste ${a.dias_ganados} días` : 'Todavía no invitas a nadie.'}${a.dias_a_favor ? ` · tienes <b>${a.dias_a_favor} días a favor</b> para tu próxima membresía` : ''}</p>
+        </div></div>` : ''}
+      </div>`;
+    const copiar = caja.querySelector('[data-copiar]');
+    if (copiar) copiar.addEventListener('click', async () => { try { await navigator.clipboard.writeText(copiar.dataset.copiar); copiar.innerHTML = '<i class="bi bi-check2"></i> Copiado'; } catch (e) { /* sin portapapeles */ } });
+  }
   async function cargarPedidos() {
     const tarjeta = $('mcPedidosTarjeta');
     try {
@@ -737,6 +778,7 @@
     if ($('mcPanel').classList.contains('d-none')) return;
     if (areas.includes('contacto')) { contactoP = null; cargarPedidos(); } // cambiaron el WhatsApp o el teléfono
     if (areas.includes('cuentas')) cargar(actual).catch(() => {});
+    else if (areas.includes('comunidad')) cargarComunidad(); // activaron un reto o canjearon un premio
     else if (areas.includes('clases')) cargarClases(); // otra clienta reservó o canceló: cambian los cupos
   });
 })();

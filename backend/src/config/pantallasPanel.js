@@ -3,7 +3,7 @@
 // Una prueba (test/pantallasPanel.test.js) avisa si esta lista y el menú dejan de coincidir.
 module.exports = Object.freeze([
   'dashboard',
-  'inscripcion', 'clientes', 'membresias', 'asistencia_live', 'asistencias', 'rutinas', 'clases',
+  'inscripcion', 'clientes', 'membresias', 'asistencia_live', 'asistencias', 'rutinas', 'clases', 'comunidad',
   'pagos', 'productos', 'historial_ventas', 'tienda_online', 'delivery', 'caja',
   'carrusel', 'gestion_tienda', 'sedes', 'entrenadoras', 'espacios',
   'reportes', 'auditoria', 'reclamaciones',

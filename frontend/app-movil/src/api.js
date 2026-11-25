@@ -71,6 +71,7 @@ export const miCuenta = {
   reservar: (clienteId, clase_id, fecha) => api('/api/publico/mi-cuenta/reservas', { cliente_id: clienteId, clase_id, fecha }),
   cancelar: (clienteId, reservaId) => api(`/api/publico/mi-cuenta/reservas/${reservaId}/cancelar`, { cliente_id: clienteId }),
   progreso: (clienteId) => api('/api/publico/mi-cuenta/progreso' + (clienteId ? `?cliente=${clienteId}` : '')),
+  comunidad: (clienteId) => api(`/api/publico/mi-cuenta/comunidad?cliente=${clienteId}`), // racha, retos, cupones y Trae a tu amiga
   marcarEntrenamiento: (clienteId, minutos) => api('/api/publico/mi-cuenta/entrenamientos', { cliente_id: clienteId, minutos }),
   deshacerEntrenamiento: (clienteId) => api('/api/publico/mi-cuenta/entrenamientos/deshacer', { cliente_id: clienteId }),
   // Historial de pagos (10 por página) y enlace de 10 minutos para descargar el váucher en el navegador

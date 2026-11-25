@@ -62,6 +62,10 @@ class InscripcionService {
       ? { medio: 'Página web (correo verificado)', correo: data.correo }
       : await require('./aceptacionTerminosService').exigir({ ...data, apoderado_correo: apoderado.apoderado_correo });
 
+    // "Trae a tu amiga": el código (si lo trae) debe existir y ser para alguien que se inscribe por primera vez
+    const referidos = require('./referidosService');
+    const amiga = await referidos.validarParaInscripcion(data.codigo_amiga, data.documento);
+
     const t = await sequelize.transaction();
     let nuevoCliente;
     try {
@@ -137,7 +141,9 @@ class InscripcionService {
         transaction: t
       });
       const fechaInicio = vigente ? sumarDias(vigente.fecha_vencimiento, 1) : fechaLocal();
-      const fechaFin = sumarDias(fechaInicio, dias);
+      // Días a favor (ganados por traer amigas cuando no tenía membresía): se suman a esta
+      const regalo = await referidos.usarDiasAFavor(nuevoCliente.id, t);
+      const fechaFin = sumarDias(fechaInicio, dias + regalo);
 
       const nuevaMembresia = await ClienteMembresia.create({
         cliente_id: nuevoCliente.id,
@@ -147,7 +153,8 @@ class InscripcionService {
         fecha_inicio: fechaInicio,
         fecha_vencimiento: fechaFin,
         estado: 'Activa',
-        observaciones: vigente ? `Reinscripción (continúa tras la vigente hasta ${vigente.fecha_vencimiento})` : null
+        observaciones: [vigente ? `Reinscripción (continúa tras la vigente hasta ${vigente.fecha_vencimiento})` : null,
+          regalo ? `+${regalo} días a favor por "Trae a tu amiga"` : null].filter(Boolean).join(' | ') || null
       }, { transaction: t });
 
       const nuevoPago = await Pago.create({
@@ -195,6 +202,9 @@ class InscripcionService {
       }
       await t.commit();
       galeria.invalidar(nuevoCliente.id); // La nueva clienta ya puede ser reconocida en la asistencia en vivo
+      // La invitó una amiga: las dos ganan sus días (la inscripción ya está pagada)
+      if (amiga) await referidos.registrar({ referidoraId: amiga.id, referidaId: nuevoCliente.id, pagoId: nuevoPago.id, membresiaId: nuevaMembresia.id })
+        .catch(e => console.error('Trae a tu amiga:', e.message));
       // Dictó el código que llegó a SU correo: queda verificado
       if (aceptacion.correo && aceptacion.correo === nuevoCliente.correo) await require('./verificacionCorreoService').marcarCliente(nuevoCliente.id, nuevoCliente.correo);
 

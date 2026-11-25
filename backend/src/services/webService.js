@@ -103,10 +103,10 @@ const notificaciones = require('./notificacionesService');
 // Se ejecuta al aprobarse el cobro: en el momento, o más tarde si el pago quedó en revisión
 // (pagosPendientesService). Por eso reciben solo datos guardables en la BD, nunca objetos de la petición.
 const REGISTRAR = {
-  async inscripcion({ datos, fecha_nacimiento, plan_nombre, ip }, metodo) {
+  async inscripcion({ datos, fecha_nacimiento, plan_nombre, ip, codigo_amiga }, metodo) {
     const cambio = await revisarEliminada(datos.documento, datos.correo, datos.telefono); // si falla tras cobrar, se reembolsa solo
     const res = await inscripcionService.procesarInscripcionCompleta(
-      { ...datos, fecha_nacimiento, membresia_tipo: plan_nombre, metodo_pago: metodo }, null, { canal: 'En línea', ip });
+      { ...datos, fecha_nacimiento, membresia_tipo: plan_nombre, metodo_pago: metodo, codigo_amiga }, null, { canal: 'En línea', ip });
     await verificacion.marcarCliente(res.cliente.id, datos.correo);
     await correoCambiado(cambio, datos.documento, datos.correo);
     await notificaciones.ventaWeb('inscripcion', res.pago && res.pago.id, plan_nombre); // campana del panel
@@ -220,14 +220,16 @@ async function revisarInscripcion(data) {
   const activa = await Cliente.findOne({ where: { documento: datos.documento, estado: 'Activo' } });
   if (activa) throw new AppError('Ese DNI ya está registrado como socia. Usa la opción "Ya soy socia, renovar".');
   await revisarEliminada(datos.documento, datos.correo, datos.telefono);
-  return { plan, datos, fecha };
+  // "Trae a tu amiga": el código se revisa ANTES de cobrar (un código malo no debe dejar un cobro sin inscripción)
+  const amiga = await require('./referidosService').validarParaInscripcion(data.codigo_amiga, datos.documento);
+  return { plan, datos, fecha, codigo_amiga: amiga ? amiga.codigo : null };
 }
 
 async function inscribir(data, ip) {
   const previo = await yaPagado(data.clave);
   if (previo) return previo;
-  const { plan, datos, fecha } = await revisarInscripcion(data);
-  const compra = { datos, fecha_nacimiento: fecha, plan_id: plan.id, plan_nombre: plan.nombre, ip };
+  const { plan, datos, fecha, codigo_amiga } = await revisarInscripcion(data);
+  const compra = { datos, fecha_nacimiento: fecha, plan_id: plan.id, plan_nombre: plan.nombre, ip, codigo_amiga };
   const r = await cobrarYRegistrar(
     { clave: data.clave, token: data.token, pago: data.pago, email: datos.correo, monto: precioVigente(plan), concepto: `Inscripción web - ${plan.nombre} (${datos.nombre})`,
       pendiente: { tipo: 'inscripcion', datos: compra } },

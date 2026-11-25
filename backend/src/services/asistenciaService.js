@@ -84,6 +84,8 @@ class AsistenciaService {
 
       // Menor con aviso autorizado: correo al apoderado con la hora (y la foto, si fue facial). No se espera.
       if (estadoLogico === 'Aprobado') {
+        // Rachas y retos: ¿con esta visita ganó un premio? (no se espera)
+        require('./retosService').evaluar(cliente_id).catch(e => console.error('Retos:', e.message));
         const aviso = require('./apoderadoService').avisarIngreso(resultado.insertId, cliente_id, { metodo, foto });
         if (process.env.CORREO_SIMULADO === '1') await aviso; // correo simulado (pruebas): se espera para poder revisarlo
       }

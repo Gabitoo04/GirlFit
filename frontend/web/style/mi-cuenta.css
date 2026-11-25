@@ -281,3 +281,14 @@
   .mc-panel .mc-tarjeta{ padding:20px; border-radius:24px; }
 }
 .mc-editar-datos{ margin-top:16px; display:flex; align-items:center; gap:6px; cursor:pointer; }
+/* Retos y amigas */
+.mc-racha-n{ font-size:1.05rem; font-weight:700; margin-bottom:.4rem; }
+.mc-racha-n span{ font-size:2.6rem; font-weight:900; color:var(--pink); line-height:1; margin-right:.2rem; }
+.mc-cupon{ display:flex; justify-content:space-between; align-items:center; gap:10px; border:2px dashed #F2B8CF; border-radius:14px; padding:.6rem .8rem; margin-bottom:.6rem; }
+.mc-cupon code, .mc-codigo-amiga code{ background:#FDF0F5; color:#8A2F57; border-radius:8px; padding:.3rem .6rem; font-weight:800; letter-spacing:.12em; font-size:1rem; }
+.mc-reto{ margin-bottom:.9rem; }
+.mc-reto-barra{ height:9px; background:#F1E7EC; border-radius:6px; overflow:hidden; margin:.3rem 0; }
+.mc-reto-barra > div{ height:100%; background:linear-gradient(90deg,var(--pink),var(--pink-dark)); border-radius:6px; }
+.mc-codigo-amiga{ display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.mc-btn-wa{ background:#25D366; color:#fff; font-weight:700; }
+.mc-btn-wa:hover{ color:#fff; filter:brightness(1.05); }

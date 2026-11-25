@@ -15,6 +15,16 @@ const limitePagos = limitarSolicitudes({ max: Number(process.env.WEB_LIMITE_PAGO
 // Catálogo
 router.get('/planes', web.planes);
 router.get('/productos', web.productos);
+// "Trae a tu amiga": de quién es un código (solo su primer nombre) y cuántos días gana la amiga. Con límite de fallos.
+router.get('/amiga/:codigo', limiteFallos, async (req, res, next) => {
+  try {
+    const referidos = require('../../services/referidosService');
+    const c = referidos.config();
+    const d = c.activo ? await referidos.duenaDe(req.params.codigo) : null;
+    if (!d) return res.status(404).json({ error: 'Ese código de amiga no existe.' });
+    res.json({ codigo: d.codigo, nombre: d.nombre, dias_amiga: c.dias_amiga });
+  } catch (e) { next(e); }
+});
 // Combos con descuento vigentes (la tienda los muestra y el carrito los aplica solo)
 router.get('/combos', async (req, res, next) => { try { res.json(await require('../../services/combosService').publicos()); } catch (e) { next(e); } });
 router.get('/productos/:id/foto/:n', web.fotoProducto); // con caché de un año (la versión va en ?v=)
@@ -81,6 +91,7 @@ router.post('/mi-cuenta/entrenamientos/deshacer', miCuenta.deshacerEntrenamiento
 router.get('/mi-cuenta/pagos', miCuenta.pagos);
 router.get('/mi-cuenta/asistencias', miCuenta.asistencias);
 router.get('/mi-cuenta/pedidos', miCuenta.pedidos);
+router.get('/mi-cuenta/comunidad', miCuenta.comunidad);
 // Seguimiento del delivery en el mapa (la ubicación en vivo llega por WebSocket) y la foto de quien lo lleva
 router.get('/mi-cuenta/pedidos/:id/seguimiento', miCuenta.seguimiento);
 router.get('/mi-cuenta/pedidos/:id/foto-entrega', miCuenta.fotoEntrega);

@@ -1,0 +1,17 @@
+/* Comunidad: tarjetas, retos, ranking y cupones */
+.com-tarjeta { background: #fff; border: 1px solid #EEE7DF; border-radius: 20px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.com-tarjeta thead th { font-size: 12px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: #6B6762; }
+.com-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; align-items: start; }
+.com-codigo { letter-spacing: .25em; font-weight: 800; }
+.com-cupon { background: #FDF0F5; color: #8A2F57; border-radius: 8px; padding: 3px 8px; font-weight: 800; letter-spacing: .08em; }
+.com-retos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.com-reto { background: #fff; border: 1px solid #EEE7DF; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 7px; }
+.com-reto.apagado { opacity: .65; }
+.com-premio { background: #FFF1D0; color: #7A5200; border-radius: 10px; padding: 5px 9px; font-weight: 700; font-size: 14px; align-self: flex-start; }
+.com-ranking { list-style: none; padding: 0; margin: 6px 0 0; }
+.com-ranking li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #F3EEE8; font-size: 14px; }
+.com-puesto { width: 24px; height: 24px; border-radius: 50%; background: #FDF0F5; color: #AD5577; font-weight: 800; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.com-cifras { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.com-cifras > div { background: #F8F5F0; border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; }
+.com-cifras span { font-size: 12px; font-weight: 700; color: #6B6762; }
+.com-cifras b { font-size: 20px; font-weight: 900; }

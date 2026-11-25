@@ -14,7 +14,8 @@ export const GRUPOS = [
     ['tienda_online', 'fa-globe-americas', 'Tienda online'],
     ['delivery', 'fa-truck', 'Delivery'], ['caja', 'fa-cash-register', 'Cierre de Caja']]],
   ['Clientas', 'fa-users', [
-    ['membresias', 'fa-id-card', 'Membresías'], ['clases', 'fa-calendar-alt', 'Clases'], ['rutinas', 'fa-dumbbell', 'Rutinas']]],
+    ['membresias', 'fa-id-card', 'Membresías'], ['clases', 'fa-calendar-alt', 'Clases'], ['rutinas', 'fa-dumbbell', 'Rutinas'],
+    ['comunidad', 'fa-heart', 'Comunidad']]],
   ['Página Web', 'fa-globe', [
     ['carrusel', 'fa-photo-film', 'Carrusel del inicio'],
     ['gestion_tienda', 'fa-store', 'Gestión de Tienda'], ['sedes', 'fa-map-marker-alt', 'Sedes'],
@@ -72,6 +73,7 @@ export const REACT = {
   historial_ventas: cargable(() => import('../modulos/HistorialVentas.jsx')),
   delivery: cargable(() => import('../modulos/Delivery.jsx')),
   tienda_online: cargable(() => import('../modulos/TiendaOnline.jsx')),
+  comunidad: cargable(() => import('../modulos/Comunidad.jsx')),
   reportes: cargable(() => import('../modulos/Reportes.jsx')),
   gestion_tienda: cargable(() => import('../modulos/GestionTienda.jsx')),
   productos: cargable(() => import('../modulos/Productos.jsx')),

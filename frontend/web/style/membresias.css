@@ -88,3 +88,6 @@
 .btn-plan.btn-plan-claro:hover{ background:#fff; color:#2E2E2E; filter:none; }
 @media (max-width: 767px){ .plan-card.plan-recomendada{ transform:none; } .plan-card.plan-recomendada:hover{ transform:translateY(-4px); } }
 @media (prefers-reduced-motion: reduce){ .plan-card, .plan-card:hover{ transition:none; transform:none; } }
+/* "Trae a tu amiga": aviso al llegar con el enlace de una socia */
+.gf-invitacion{ display:flex; gap:14px; align-items:center; background:#fff; border:2px solid #FFD1E3; border-radius:18px; padding:14px 18px; margin:0 auto 22px; max-width:720px; box-shadow:0 2px 12px rgba(101,12,53,.08); }
+.gf-invitacion > i{ font-size:1.8rem; color:var(--pink); }

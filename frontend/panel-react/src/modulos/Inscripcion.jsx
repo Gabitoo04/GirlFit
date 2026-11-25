@@ -45,7 +45,7 @@ const VACIO = {
   tipo: 'adulto', documento: '', nombres: '', apellidos: '', telefono: '', correo: '', direccion: '', fecha_nacimiento: '',
   reniecNombre: false, reniecFecha: false, marcaReniec: '',
   ap_nombres: '', ap_apellidos: '', apoderado_documento: '', apoderado_parentesco: '', ap_otro: false, apoderado_correo: '', apoderado_telefono: '', aviso_ingreso_apoderado: false,
-  membresia_tipo: '', monto_pago: '', metodo_pago: '', operacion: '', partes: partesIniciales(),
+  membresia_tipo: '', monto_pago: '', metodo_pago: '', operacion: '', partes: partesIniciales(), codigo_amiga: '',
   consentimiento: false, medio: 'codigo', correo_terminos: '', codigo_terminos: '', acepta_terminos: false
 };
 
@@ -56,6 +56,32 @@ const VACIO = {
 const PASOS = ['Datos', 'Membresía y pago', 'Términos', 'Biometría'];
 const METODOS = [['Efectivo', 'fa-money-bill-wave', 'Efectivo'], ['Yape', 'fa-mobile-alt', 'Yape'], ['Plin', 'fa-mobile-alt', 'Plin'],
   ['Tarjeta', 'fa-credit-card', 'Tarjeta (POS)'], ['Mixto', 'fa-layer-group', 'En partes']];
+
+// "Trae a tu amiga": si la nueva clienta trae el código de una socia, las dos ganan días gratis al pagar
+function CodigoAmiga({ valor, alCambiar }) {
+  const [quien, setQuien] = useState(null); // null | { nombre, dias_amiga } | { error }
+  useEffect(() => {
+    const c = valor.trim();
+    if (c.length < 4) { setQuien(null); return undefined; }
+    let vigente = true;
+    const espera = setTimeout(() => {
+      api(`/api/comunidad/amiga/${encodeURIComponent(c)}`)
+        .then(d => { if (vigente) setQuien(d.activo === false ? { error: '"Trae a tu amiga" está pausado: no dará días.' } : d); })
+        .catch(e => { if (vigente) setQuien({ error: e.message || 'Ese código no existe.' }); });
+    }, 350);
+    return () => { vigente = false; clearTimeout(espera); };
+  }, [valor]);
+  return (
+    <div className="row mt-3">
+      <div className="col-md-6">
+        <label className="form-label" htmlFor="insc_codigo_amiga">¿La invitó una amiga? <span className="text-muted fw-normal">(código, opcional)</span></label>
+        <input id="insc_codigo_amiga" className="form-control text-uppercase" maxLength={12} autoComplete="off" placeholder="Ej.: ANA7K2Q" value={valor} onChange={e => alCambiar(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+        {quien && quien.error ? <small className="text-danger d-block mt-1" id="insc_amiga_aviso">{quien.error}</small>
+          : quien ? <small className="text-success fw-bold d-block mt-1" id="insc_amiga_aviso"><i className="fas fa-heart me-1"></i>La invitó {quien.nombre}: al pagar, las dos ganan días gratis (ella +{quien.dias_amiga}).</small> : null}
+      </div>
+    </div>
+  );
+}
 
 export default function Inscripcion({ sesion, ir }) {
   const [f, setF] = useState(VACIO);
@@ -435,6 +461,7 @@ export default function Inscripcion({ sesion, ir }) {
       metodo_pago: f.metodo_pago,
       ...(f.metodo_pago === 'Mixto' ? { partes: partesParaEnviar(f.partes) } : {}),
       ...(necesitaOperacion(f.metodo_pago) ? { operacion: f.operacion } : {}),
+      ...(f.codigo_amiga.trim() ? { codigo_amiga: f.codigo_amiga.trim() } : {}),
       patrones_faciales: descriptores.current, // array de vectores
       fecha_nacimiento: f.fecha_nacimiento,
       acepta: f.consentimiento,
@@ -696,6 +723,7 @@ export default function Inscripcion({ sesion, ir }) {
               </div>
               {f.metodo_pago === 'Mixto' ? <div className="mt-3"><PartesPago idBase="insc_parte" total={Number(f.monto_pago || 0)} partes={f.partes} alCambiar={poner('partes')} /></div> : null}
               <div className="row mt-3"><CampoOperacion id="insc_operacion" metodo={f.metodo_pago} valor={f.operacion} alCambiar={poner('operacion')} clase="col-md-6 mb-0" /></div>
+              <CodigoAmiga valor={f.codigo_amiga} alCambiar={poner('codigo_amiga')} />
             </div>
 
             {/* ===== Paso 3: términos (obligatorio: es el contrato del servicio) ===== */}

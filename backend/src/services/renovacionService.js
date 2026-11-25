@@ -42,10 +42,15 @@ class RenovacionService {
     const pagoPartes = require('../utils/pagoPartes');
 
     return await sequelize.transaction(async (t) => {
-      const { cliente, plan, inicio, vencimiento, membresiaActual, precio } = await this.calcular(cliente_id, plan_id, t);
+      const calculo = await this.calcular(cliente_id, plan_id, t);
+      const { cliente, plan, inicio, membresiaActual, precio } = calculo;
+      let { vencimiento } = calculo;
       // Pago en partes (solo en recepción): las partes deben sumar justo el precio
       const cobro = await pagoPartes.metodoYPartes(metodo_pago, partes, precio, { canal, operacion });
 
+      // Días a favor por "Trae a tu amiga" (los ganó sin membresía vigente): se suman a esta y vuelven a 0
+      const regalo = await require('./referidosService').usarDiasAFavor(cliente.id, t);
+      if (regalo) vencimiento = require('../utils/constantes').sumarDias(vencimiento, regalo);
       const membresia = await ClienteMembresia.create({
         cliente_id: cliente.id,
         catalogo_id: plan.id,
@@ -54,7 +59,7 @@ class RenovacionService {
         fecha_inicio: inicio,
         fecha_vencimiento: vencimiento,
         estado: 'Activa',
-        observaciones: membresiaActual ? `Renovación (continúa tras la vigente hasta ${membresiaActual.vence})` : 'Renovación'
+        observaciones: (membresiaActual ? `Renovación (continúa tras la vigente hasta ${membresiaActual.vence})` : 'Renovación') + (regalo ? ` | +${regalo} días a favor por "Trae a tu amiga"` : '')
       }, { transaction: t });
 
       const pago = await Pago.create({

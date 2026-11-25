@@ -115,6 +115,13 @@ module.exports = {
     if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
     res.json(await require('../../services/deliveryService').pedidosDeClienta(id));
   }),
+  // Comunidad: su código de "Trae a tu amiga" (con el enlace para compartir), su racha, los retos y sus cupones
+  comunidad: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    const base = require('../../services/fotosPublicasService').baseDe(req) || `${req.protocol}://${req.get('host')}`;
+    res.json({ amigas: await require('../../services/referidosService').deClienta(id, base), ...(await require('../../services/retosService').deClienta(id)) });
+  }),
   // Rutinas propias: la socia arma las suyas (desde cero o con una plantilla del gimnasio), aparte de la de su entrenadora
   rutinasPropias: manejar(async (req, res) => {
     const id = permitida(req, req.query.cliente);

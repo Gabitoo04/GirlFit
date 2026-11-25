@@ -22,7 +22,7 @@
 <link href="/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="/vendor/bootstrap-icons/bootstrap-icons.min.css">
 <link rel="stylesheet" href="../style/styles.css?v=20261117">
-<link rel="stylesheet" href="../style/mi-cuenta.css?v=20261120c">
+<link rel="stylesheet" href="../style/mi-cuenta.css?v=20261125b">
 </head>
 <body>
 
@@ -144,6 +144,7 @@
         <button type="button" role="tab" data-tab="progreso"><i class="bi bi-graph-up-arrow"></i>Mi progreso</button>
         <button type="button" role="tab" data-tab="clases"><i class="bi bi-calendar-heart"></i>Clases</button>
         <button type="button" role="tab" data-tab="asistencias"><i class="bi bi-calendar-check"></i>Asistencias</button>
+        <button type="button" role="tab" data-tab="comunidad"><i class="bi bi-heart"></i>Retos y amigas</button>
         <button type="button" role="tab" data-tab="pagos"><i class="bi bi-receipt"></i>Pagos</button>
         <button type="button" role="tab" data-tab="pedidos" class="d-none"><i class="bi bi-truck"></i>Mis pedidos<span class="mc-tab-n d-none" id="mcPedidosN"></span></button>
       </nav>
@@ -179,6 +180,10 @@
           <div class="mc-cifra-grande"><b id="mcAsistMes"></b><span>ingresos este mes</span></div>
           <div id="mcAsistencias"></div>
         </div>
+      </section>
+
+      <section class="mc-seccion" data-seccion="comunidad" role="tabpanel" aria-label="Retos y amigas" hidden>
+        <div id="mcComunidad"></div>
       </section>
 
       <section class="mc-seccion" data-seccion="pagos" role="tabpanel" aria-label="Pagos" hidden>
@@ -282,6 +287,6 @@
 <script src="/js/mapaCuerpo.js?v=20261014"></script>
 <script src="../js/mapaDelivery.js?v=20261119"></script>
 <script src="/js/pagoOnline.js?v=20261104"></script>
-<script src="../js/mi-cuenta.js?v=20261125"></script>
+<script src="../js/mi-cuenta.js?v=20261125b"></script>
 </body>
 </html>

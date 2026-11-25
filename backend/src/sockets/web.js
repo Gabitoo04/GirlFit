@@ -9,6 +9,7 @@
 const AREAS = [
   [/^\/api\/catalogo/, ['planes', 'portada']],                         // planes y sus ofertas (carrusel automático)
   [/^\/api\/(productos|ventas|pagos|combos)/, ['productos', 'portada']],     // precios, ofertas y stock (una venta o anulación lo cambia)
+  [/^\/api\/comunidad/, ['comunidad', 'cuentas']],                   // retos, premios canjeados y días de regalo (app y panel)
   [/^\/api\/publico\/pedido/, ['productos', 'pedidos']],               // compra en la tienda web: baja el stock y aparece en Delivery al instante
   [/^\/api\/publico\/mi-cuenta\/tienda\/pedido/, ['productos', 'cuentas', 'pedidos']], // compra en la tienda de la app
   [/^\/api\/sedes/, ['sedes', 'entrenadoras', 'espacios']],           // las entrenadoras y espacios muestran su sede
