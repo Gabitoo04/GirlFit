@@ -225,7 +225,7 @@ const PASOS = { Recojo: ['Por recoger', 'Entregado'], Delivery: ['Por enviar', '
 async function pedidosDeClienta(clienteId) {
   const [filas] = await pool.query(
     `SELECT v.id, DATE_FORMAT(v.fecha_venta, '%Y-%m-%d %H:%i') AS fecha, v.total, v.entrega, v.tipo_entrega, v.direccion_envio, v.distrito_envio,
-            v.costo_envio, v.contraentrega, v.paga_con, v.repartidor, v.repartidor_id, v.listo_en IS NOT NULL AS listo, v.destino_lat IS NOT NULL AS con_mapa,
+            v.costo_envio, v.referencia_envio, v.destino_lat, v.destino_lng, v.contraentrega, v.paga_con, v.repartidor, v.repartidor_id, v.listo_en IS NOT NULL AS listo, v.destino_lat IS NOT NULL AS con_mapa,
             DATE_FORMAT(v.enviado_en, '%Y-%m-%d %H:%i') AS enviado_en,
             DATE_FORMAT(v.entregado_en, '%Y-%m-%d %H:%i') AS entregado_en, p.comprobante, p.estado AS estado_pago,
             EXISTS (SELECT 1 FROM fotos_entrega f WHERE f.venta_id = v.id) AS con_foto,

@@ -613,20 +613,24 @@
     }
   }
 
-  // La dirección del último delivery (solo en este navegador, sin DNI ni correo): el próximo pedido ya la trae puesta.
-  // Se marca como llenada sola, así si toca otro punto del mapa se reemplaza.
-  const CLAVE_ENTREGA = 'gf_ultima_entrega';
-  function recordarEntrega(envio) {
-    try { localStorage.setItem(CLAVE_ENTREGA, JSON.stringify({ direccion: envio.direccion, distrito: envio.distrito, referencia: envio.referencia, lat: envio.lat, lng: envio.lng })); } catch (e) { /* sin almacenamiento */ }
-  }
-  function usarUltimaEntrega() {
+  // La dirección del último delivery: SOLO para quien inició sesión en Mi cuenta, tomada de sus propios pedidos en el
+  // servidor. Nunca se guarda en el navegador: en un equipo compartido otra persona vería la dirección (antes se
+  // guardaba en localStorage y aparecía a cualquiera; se borra lo que haya quedado).
+  try { localStorage.removeItem('gf_ultima_entrega'); } catch (e) { /* sin almacenamiento */ }
+  let sesionTienda = null; // la de Mi cuenta mientras está abierto el formulario del pedido
+  const recordarEntrega = () => {}; // ya no se guarda nada en el navegador
+  async function usarUltimaEntrega() {
+    if (!sesionTienda || !mapaEntrega) return;
     let u = null;
-    try { u = JSON.parse(localStorage.getItem(CLAVE_ENTREGA) || 'null'); } catch (e) { u = null; }
-    if (!u || !u.direccion || !mapaEntrega) return;
+    try {
+      const pedidos = await api(`/api/publico/mi-cuenta/pedidos?cliente=${encodeURIComponent(sesionTienda.id)}`);
+      u = (pedidos || []).find(p => p.tipo_entrega === 'Delivery' && p.direccion_envio);
+    } catch (e) { u = null; }
+    if (!u) return;
     const poner = (id, v) => { const el = document.getElementById(id); if (el && v && !el.value) { el.value = v; el.dataset.auto = v; } };
-    poner('w_dir', u.direccion); poner('w_distrito', enZona(u.distrito)); poner('w_ref', u.referencia);
-    if (isFinite(u.lat) && isFinite(u.lng) && u.lat !== null) {
-      mapaEntrega.ponerEn(u.lat, u.lng).then(() => {
+    poner('w_dir', u.direccion_envio); poner('w_distrito', enZona(u.distrito_envio)); poner('w_ref', u.referencia_envio);
+    if (u.destino_lat !== null && u.destino_lat !== undefined && isFinite(u.destino_lat) && isFinite(u.destino_lng)) {
+      mapaEntrega.ponerEn(Number(u.destino_lat), Number(u.destino_lng)).then(() => {
         pinDeLaClienta = true;
         const ayuda = document.getElementById('w_mapa_ayuda');
         if (ayuda) ayuda.textContent = 'Pusimos la dirección de tu último pedido. Si esta vez es otra, cámbiala o toca el mapa en el nuevo lugar.';
@@ -723,6 +727,7 @@
     let sesion = null;
     try { sesion = await api('/api/publico/mi-cuenta/sesion'); } catch (e) { sesion = null; }
     if (!sesion || !sesion.id) sesion = null;
+    sesionTienda = sesion;
     const f = await Swal.fire({
       title: sesion ? 'Tu pedido' : 'Tus datos',
       html: `<div class="text-start">

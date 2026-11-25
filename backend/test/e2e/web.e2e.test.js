@@ -377,11 +377,9 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.click('.swal2-confirm');
     await nav.esperarTitulo(page, /Pedido recibido|No se pudo/, 40000); // en GitHub la máquina es lenta: a veces pasaba de 15 s
     assert.match(await nav.textoAlerta(page), /al recibirlo con S\/ [\d.]+ \(vuelto S\/ /);
-    // La dirección queda guardada en su navegador (sin DNI ni correo) para el próximo pedido
-    const guardada = await page.evaluate(() => JSON.parse(localStorage.getItem('gf_ultima_entrega')));
-    assert.equal(guardada.direccion, 'Jr. Las Flores 456, dpto 201');
-    assert.ok(guardada.lat && guardada.lng && !guardada.dni && !guardada.correo);
-    // Siguiente pedido: al elegir delivery ya trae su dirección y su punto
+    // Privacidad: la dirección NO se guarda en el navegador (en un equipo compartido otra persona la vería)
+    assert.equal(await page.evaluate(() => localStorage.getItem('gf_ultima_entrega')), null);
+    // Siguiente pedido sin sesión de Mi cuenta: el formulario de delivery viene vacío
     await page.click('.swal2-confirm'); await nav.esperar(800);
     await page.waitForSelector('#productosGrid .btn-agregar');
     await page.click('#productosGrid .btn-agregar');
@@ -390,9 +388,9 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.click('.btn-carrito-flotante');
     await nav.esperarTitulo(page, /carrito/); await page.click('.swal2-confirm');
     await page.waitForSelector('#w_delivery'); await page.click('#w_delivery');
-    await page.waitForSelector('#w_mapa .gf-pin', { timeout: 20000 });
-    assert.deepEqual(await page.evaluate(() => [document.getElementById('w_dir').value, document.getElementById('w_distrito').value]), ['Jr. Las Flores 456, dpto 201', 'José Leonardo Ortiz']);
-    await page.waitForFunction(() => /último pedido/.test(document.getElementById('w_mapa_ayuda').textContent));
+    await page.waitForSelector('#w_mapa.leaflet-container', { timeout: 20000 });
+    await nav.esperar(800);
+    assert.deepEqual(await page.evaluate(() => [document.getElementById('w_dir').value, document.getElementById('w_ref').value]), ['', ''], 'sin sesión no aparece la dirección de nadie');
     await page.click('.swal2-cancel');
     assert.deepEqual(page.erroresJS, []);
     await page.cerrar();
