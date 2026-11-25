@@ -60,4 +60,31 @@ describe('Reportes: productos vendidos', () => {
     // Solo con permiso de Reportes
     assert.equal((await ctx.cliente().get(`/api/reportes/productos?desde=${hoy}&hasta=${hoy}`)).status, 401);
   });
+
+  it('balance de ingresos: separa membresías, tienda en el local y tienda online, con su % y por día', async () => {
+    const hoy = require('../src/utils/constantes').fechaLocal();
+    const leer = async () => (await admin.get(`/api/reportes/ingresos?desde=${hoy}&hasta=${hoy}`)).datos;
+    const grupo = (d, g) => (d.balance.grupos.find(x => x.grupo === g) || { total: 0 }).total;
+    const antes = await leer();
+    const c = await ctx.crearClienta({});
+    const prod = await nuevoProducto('Shaker balance', '40.00');
+    assert.equal((await admin.post('/api/ventas', { cliente_id: c.id, carrito: [{ id: prod, cantidad: 1 }], metodo_pago: 'Efectivo' })).status, 200);
+    await pedidoWeb(c.id, prod, 2, 40);
+    await pedidoWeb(c.id, prod, 9, 40, 'Cancelado');
+    await ctx.pool.query("INSERT INTO pagos (cliente_id, monto, concepto, metodo_pago, estado, canal) VALUES (?, 120, 'Renovación - Membresía mensual', 'Efectivo', 'Pagado', 'Presencial')", [c.id]);
+    await ctx.pool.query("INSERT INTO pagos (cliente_id, monto, concepto, metodo_pago, estado, canal) VALUES (?, 30, 'Cambio de membresía - Membresía por 2 meses', 'Efectivo', 'Pagado', 'Presencial')", [c.id]);
+    const d = await leer();
+    const sube = (g) => Math.round((grupo(d, g) - grupo(antes, g)) * 100) / 100;
+    assert.deepEqual([sube('Membresías'), sube('Tienda en el local'), sube('Tienda online')], [150, 40, 80]);
+    assert.ok(d.balance.grupos.every(g => g.porcentaje >= 0 && g.porcentaje <= 100));
+    const sumaGrupos = d.balance.grupos.reduce((t, g) => t + g.total, 0);
+    assert.equal(Math.round(sumaGrupos * 100), Math.round(Number(d.resumen.total) * 100), 'las partes suman el total cobrado');
+    const delDia = d.balance.porPeriodo.find(p => p.periodo === hoy);
+    assert.equal(delDia['Tienda online'], grupo(d, 'Tienda online'));
+    // "¿Por qué pagaron?" ya no junta la tienda en una sola "Venta"
+    const tipos = d.porTipo.map(t => t.tipo);
+    assert.ok(tipos.includes('Tienda en el local') && tipos.includes('Tienda online') && !tipos.includes('Venta'));
+    const csv = await (await admin.crudo(`/api/reportes/ingresos/exportar?desde=${hoy}&hasta=${hoy}`)).text();
+    assert.match(csv, /Tienda online S\//);
+  });
 });

@@ -19,11 +19,22 @@ function rango(q) {
   return { desde, hasta };
 }
 
+// La venta en recepción (entrega 'Inmediata') es la tienda en el local; recojo o delivery es la tienda online (web/app)
 const TIPO_PAGO = `CASE
-    WHEN EXISTS (SELECT 1 FROM ventas v WHERE v.pago_id = p.id) THEN 'Venta'
+    WHEN EXISTS (SELECT 1 FROM ventas v WHERE v.pago_id = p.id AND v.entrega = 'Inmediata') THEN 'Tienda en el local'
+    WHEN EXISTS (SELECT 1 FROM ventas v WHERE v.pago_id = p.id) THEN 'Tienda online'
     WHEN p.concepto LIKE 'Inscrip%' THEN 'Inscripción'
     WHEN p.concepto LIKE 'Renovaci%' THEN 'Renovación'
+    WHEN p.concepto LIKE 'Cambio de membres%' THEN 'Cambio de membresía'
+    WHEN p.concepto LIKE '%membres%' THEN 'Membresía'
     ELSE 'Otro' END`;
+// Balance del negocio: membresías (inscripción + renovación) frente a la tienda (local y online)
+const GRUPO_PAGO = `CASE
+    WHEN EXISTS (SELECT 1 FROM ventas v WHERE v.pago_id = p.id AND v.entrega = 'Inmediata') THEN 'Tienda en el local'
+    WHEN EXISTS (SELECT 1 FROM ventas v WHERE v.pago_id = p.id) THEN 'Tienda online'
+    WHEN p.concepto LIKE 'Inscrip%' OR p.concepto LIKE 'Renovaci%' OR p.concepto LIKE '%membres%' THEN 'Membresías'
+    ELSE 'Otro' END`;
+const GRUPOS = ['Membresías', 'Tienda en el local', 'Tienda online', 'Otro'];
 
 // Solo pagos cobrados (los anulados y pendientes no son ingresos)
 async function ingresos(q) {
@@ -38,10 +49,24 @@ async function ingresos(q) {
   const [porMetodo] = await pool.query(`SELECT p.metodo_pago AS metodo, COUNT(*) cantidad, SUM(p.monto) total ${base.replace('FROM pagos p', `FROM ${PAGOS_POR_METODO} p`)} GROUP BY p.metodo_pago ORDER BY total DESC`, params);
   const [porTipo] = await pool.query(`SELECT ${TIPO_PAGO} AS tipo, COUNT(*) cantidad, SUM(p.monto) total ${base} GROUP BY tipo ORDER BY total DESC`, params);
   const [[resumen]] = await pool.query(`SELECT COUNT(*) cantidad, COALESCE(SUM(p.monto), 0) total ${base}`, params);
+  // Balance: cuánto deja cada parte del negocio en total y en cada día/mes
+  const [filasBalance] = await pool.query(`SELECT ${periodo} AS periodo, ${GRUPO_PAGO} AS grupo, COUNT(*) cantidad, SUM(p.monto) total ${base} GROUP BY periodo, grupo ORDER BY periodo`, params);
+  const totalGeneral = Number(resumen.total) || 0;
+  const balance = {
+    grupos: GRUPOS.map(g => {
+      const filas = filasBalance.filter(f => f.grupo === g);
+      const total = filas.reduce((t, f) => t + Number(f.total), 0);
+      return { grupo: g, cantidad: filas.reduce((t, f) => t + Number(f.cantidad), 0), total, porcentaje: totalGeneral ? Math.round(total * 1000 / totalGeneral) / 10 : 0 };
+    }).filter(g => g.grupo !== 'Otro' || g.cantidad),
+    porPeriodo: [...new Set(filasBalance.map(f => f.periodo))].map(per => ({
+      periodo: per,
+      ...Object.fromEntries(GRUPOS.map(g => [g, Number((filasBalance.find(f => f.periodo === per && f.grupo === g) || {}).total || 0)]))
+    }))
+  };
   // Gastos del local del mismo período (Caja -> Gastos; los anulados no cuentan)
   const [[gastos]] = await pool.query(
     "SELECT COUNT(*) cantidad, COALESCE(SUM(monto), 0) total FROM egresos_caja WHERE estado = 'Activo' AND fecha >= ? AND fecha <= ?", params);
-  return { desde, hasta, agrupar, porPeriodo, porMetodo, porTipo, resumen, gastos: { cantidad: Number(gastos.cantidad), total: Number(gastos.total) } };
+  return { desde, hasta, agrupar, porPeriodo, porMetodo, porTipo, balance, resumen, gastos: { cantidad: Number(gastos.cantidad), total: Number(gastos.total) } };
 }
 
 async function asistencias(q) {
@@ -172,7 +197,9 @@ const { generarCSV } = require('../utils/csv');
 const EXPORTACIONES = {
   ingresos: async (q) => {
     const d = await ingresos(q);
-    return { nombre: 'reporte_ingresos', csv: generarCSV([[d.agrupar === 'mes' ? 'Mes' : 'Día', r => r.periodo], ['Pagos', r => r.cantidad], ['Total S/', r => Number(r.total).toFixed(2)]], d.porPeriodo) };
+    const parte = (r, g) => ((d.balance.porPeriodo.find(b => b.periodo === r.periodo) || {})[g] || 0).toFixed(2);
+    return { nombre: 'reporte_ingresos', csv: generarCSV([[d.agrupar === 'mes' ? 'Mes' : 'Día', r => r.periodo], ['Pagos', r => r.cantidad], ['Total S/', r => Number(r.total).toFixed(2)],
+      ['Membresías S/', r => parte(r, 'Membresías')], ['Tienda en el local S/', r => parte(r, 'Tienda en el local')], ['Tienda online S/', r => parte(r, 'Tienda online')]], d.porPeriodo) };
   },
   asistencias: async (q) => {
     const d = await asistencias(q);

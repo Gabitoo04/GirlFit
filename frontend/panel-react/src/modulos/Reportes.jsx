@@ -95,6 +95,56 @@ function exportar(reporte, { desde, hasta, agrupar, diasVencer, mesesRetencion, 
 const BotonExcel = ({ onClick, texto = 'Excel' }) => <button type="button" className="rep-excel" onClick={onClick} title="Descargar en Excel"><i className="fas fa-download"></i>{texto}</button>;
 
 // Productos vendidos en el período: ranking por unidades, con lo vendido en el local y en la tienda web, de a 10
+// Balance del negocio: cuánto deja cada parte (membresías, tienda en el local y tienda online) y cómo cambia en el tiempo
+const COLOR_GRUPO = { 'Membresías': ROSA, 'Tienda en el local': '#F2A7C3', 'Tienda online': '#6E2C49', 'Otro': GRIS };
+const AYUDA_GRUPO = { 'Membresías': 'inscripciones, renovaciones y cambios', 'Tienda en el local': 'ventas en recepción', 'Tienda online': 'web y app: recojo y delivery', 'Otro': 'otros cobros' };
+function BalanceNegocio({ ing, agrupado }) {
+  if (!ing) return null;
+  const { grupos, porPeriodo } = ing.balance;
+  const hay = grupos.some(g => g.total > 0);
+  const tienda = grupos.filter(g => g.grupo.startsWith('Tienda')).reduce((t, g) => t + g.total, 0);
+  const membresias = (grupos.find(g => g.grupo === 'Membresías') || { total: 0 }).total;
+  const config = {
+    type: 'bar',
+    data: {
+      labels: porPeriodo.map(p => agrupado === 'mes' ? nombreMes(p.periodo) : fecha(p.periodo).slice(0, 5)),
+      datasets: grupos.map(g => ({ label: g.grupo, data: porPeriodo.map(p => p[g.grupo] || 0), backgroundColor: COLOR_GRUPO[g.grupo], borderRadius: 3, maxBarThickness: 38, stack: 'total' }))
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: { tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${soles(c.raw)}` } } },
+      scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, grid: { color: BORDE }, border: { display: false } } }
+    }
+  };
+  return (
+    <div className="rep-tarjeta" id="rep_balance">
+      <span className="rep-titulo">Membresías y tienda</span>
+      <span className="rep-ayuda">Cuánto dejó cada parte del negocio en el período (los pagos anulados no cuentan).</span>
+      {!hay ? <div className="rep-vacio"><i className="fas fa-scale-balanced"></i>Sin ingresos en el período</div> : (
+        <>
+          <div className="rep-minis" id="rep_balance_grupos">
+            {grupos.map(g => (
+              <div key={g.grupo} className="rep-mini" style={{ borderLeft: `5px solid ${COLOR_GRUPO[g.grupo]}` }}>
+                <span>{g.grupo}</span><b>{soles(g.total)}</b><small>{g.porcentaje}% · {g.cantidad} pago(s) · {AYUDA_GRUPO[g.grupo]}</small>
+              </div>
+            ))}
+          </div>
+          <div className="rep-proporcion" aria-hidden="true">
+            {grupos.filter(g => g.total > 0).map(g => <div key={g.grupo} title={`${g.grupo}: ${g.porcentaje}%`} style={{ width: `${g.porcentaje}%`, background: COLOR_GRUPO[g.grupo] }}></div>)}
+          </div>
+          <span className="small fw-bold" id="rep_balance_frase">
+            {tienda && membresias ? (membresias >= tienda
+              ? <>Las membresías dejaron {soles(membresias - tienda)} más que la tienda (local + online).</>
+              : <>La tienda (local + online) dejó {soles(tienda - membresias)} más que las membresías.</>)
+              : tienda ? 'En el período solo hubo ingresos de la tienda.' : 'En el período solo hubo ingresos de membresías.'}
+          </span>
+          <GraficoRep id="grafico_balance" config={config} alto={220} />
+        </>
+      )}
+    </div>
+  );
+}
+
 function ProductosVendidos({ datos, alDescargar }) {
   const pagina = usePaginaLocal(datos && datos.filas);
   const r = datos && datos.resumen;
@@ -437,6 +487,8 @@ export default function Reportes({ sesion, ir }) {
             <div id="rep_por_metodo" hidden={desglose !== 'metodo'}>{porMetodo}</div>
           </div>
         </div>
+
+        <BalanceNegocio ing={ingresos && ingresos.ing} agrupado={ingresos && ingresos.agrupado} />
 
         <ProductosVendidos datos={productos} alDescargar={() => descargar('productos')} />
 

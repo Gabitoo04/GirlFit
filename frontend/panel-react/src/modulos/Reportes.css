@@ -24,6 +24,8 @@
 .rep-excel { border: 1.5px solid #EEE7DF; background: #fff; color: #2E2E2E; border-radius: 12px; padding: 6px 11px; font-size: 12.5px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; }
 .rep-excel:hover { border-color: #AD5577; color: #AD5577; }
 
+.rep-proporcion { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: #EFE9E1; }
+.rep-proporcion > div { height: 100%; transition: width .3s ease; }
 .rep-barra-fila { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
 .rep-barra { height: 10px; background: #EFE9E1; border-radius: 5px; overflow: hidden; }
 .rep-barra > div { height: 100%; background: #AD5577; border-radius: 0 4px 4px 0; transition: width .3s ease; }
