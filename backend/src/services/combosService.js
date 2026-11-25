@@ -3,8 +3,9 @@
 // =============================================
 // "Creatina + guantes = total - oferta". Un combo junta productos (cada uno con su cantidad) y un descuento en
 // soles. Si el carrito trae esos productos, el descuento sale solo, una vez por cada combo completo, en la web, la
-// app y el carrito del panel. Se descuenta sobre el precio que ya tiene cada producto (oferta o precio de socia) y
-// nunca deja un combo en cero. Si dos combos se pisan, se aplica primero el de mayor descuento.
+// app y el carrito del panel. No se suma a la oferta ni al precio de socia: el combo se calcula sobre el precio normal
+// y la clienta paga lo más barato (el combo, o sus productos con oferta/precio de socia), como con las ofertas.
+// Nunca deja un combo en cero. Si dos combos se pisan, se aplica primero el de mayor descuento.
 // Eliminar = estado 'Eliminado' (borrado lógico: las ventas pasadas lo siguen nombrando en combos_texto).
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
@@ -26,12 +27,16 @@ async function listar({ soloVigentes = false } = {}) {
        FROM combos_productos cp JOIN productos p ON p.id = cp.producto_id WHERE cp.combo_id IN (?) ORDER BY cp.combo_id, p.nombre`, [combos.map(c => c.id)]);
   const lista = combos.map(c => {
     const productos = items.filter(i => i.combo_id === c.id).map(i => ({
-      id: i.producto_id, nombre: i.nombre, cantidad: i.cantidad, precio: precioVigente(i), activo: i.estado === 'Activo', stock: i.stock
+      id: i.producto_id, nombre: i.nombre, cantidad: i.cantidad, base: Number(i.precio), precio: precioVigente(i), activo: i.estado === 'Activo', stock: i.stock
     }));
-    const normal = productos.reduce((t, p) => t + centimos(p.precio) * p.cantidad, 0) / 100;
+    // Precio normal (sin ofertas) y lo que costarían hoy sueltos (con sus ofertas)
+    const normal = productos.reduce((t, p) => t + centimos(p.base) * p.cantidad, 0) / 100;
+    const hoy = productos.reduce((t, p) => t + centimos(p.precio) * p.cantidad, 0) / 100;
     const descuento = Number(c.descuento);
+    const precioCombo = Math.max(0, Math.round((normal - descuento) * 100) / 100);
     return {
-      ...c, descuento, productos, precio_normal: normal, precio_combo: Math.max(0, Math.round((normal - descuento) * 100) / 100),
+      ...c, descuento, productos, precio_normal: normal, precio_combo: precioCombo, precio_hoy: hoy,
+      ahorro: Math.max(0, Math.round((hoy - precioCombo) * 100) / 100),
       vencido: !!(c.vigente_hasta && c.vigente_hasta < fechaLocal()), completo: productos.every(p => p.activo)
     };
   });
@@ -41,10 +46,11 @@ async function listar({ soloVigentes = false } = {}) {
 // Lo que ve la clienta en la web y la app (sin datos internos)
 async function publicos() {
   return (await listar({ soloVigentes: true })).map(c => ({
-    id: c.id, nombre: c.nombre, descuento: c.descuento, precio_normal: c.precio_normal, precio_combo: c.precio_combo, vigente_hasta: c.vigente_hasta,
+    // Frente a lo que cuestan hoy sueltos (si una oferta ya es más barata, el combo no se muestra)
+    id: c.id, nombre: c.nombre, descuento: c.ahorro, precio_normal: c.precio_hoy, precio_combo: Math.min(c.precio_hoy, c.precio_combo), vigente_hasta: c.vigente_hasta,
     disponible: c.productos.every(p => p.stock >= p.cantidad),
     productos: c.productos.map(p => ({ id: p.id, nombre: p.nombre, cantidad: p.cantidad, precio: p.precio }))
-  }));
+  })).filter(c => c.descuento > 0);
 }
 
 function limpiar(d = {}) {
@@ -69,7 +75,7 @@ function limpiar(d = {}) {
 async function revisarProductos(productos, descuento) {
   const [filas] = await pool.query("SELECT id, nombre, precio, precio_oferta, oferta_hasta FROM productos WHERE id IN (?) AND estado = 'Activo'", [productos.map(p => p.id)]);
   if (filas.length !== productos.length) throw new AppError('Algún producto del combo no existe o no está activo.');
-  const normal = productos.reduce((t, p) => t + centimos(precioVigente(filas.find(f => f.id === p.id))) * p.cantidad, 0);
+  const normal = productos.reduce((t, p) => t + centimos(filas.find(f => f.id === p.id).precio) * p.cantidad, 0); // precio normal, sin ofertas
   if (centimos(descuento) >= normal) throw new AppError(`El descuento debe ser menor que el precio de los productos (S/ ${(normal / 100).toFixed(2)}).`);
 }
 
@@ -101,21 +107,26 @@ async function cambiarEstado(id, estado) {
   return c;
 }
 
-// Descuento de combos para las líneas de un carrito ya con sus precios: lineas = [{ id, cantidad, precio }].
+// Descuento de combos para las líneas de un carrito ya con sus precios: lineas = [{ id, cantidad, precio, base }]
+// (precio = lo que se cobra hoy, con oferta o precio de socia; base = precio normal). No se suman: el combo sale del
+// precio normal y solo se aplica si queda más barato; su "descuento" es lo que ahorra frente a pagarlos sueltos.
 // Devuelve el total descontado, los combos aplicados y cuánto le toca a cada producto (para el detalle de la venta).
 function aplicar(lineas, combos) {
   const quedan = new Map(lineas.map(l => [l.id, l.cantidad]));
   const precio = new Map(lineas.map(l => [l.id, centimos(l.precio)]));
+  const base = new Map(lineas.map(l => [l.id, centimos(l.base !== undefined ? l.base : l.precio)]));
   const porProducto = new Map();
   const aplicados = [];
   let total = 0;
   for (const c of [...combos].sort((a, b) => b.descuento - a.descuento)) {
     const veces = Math.min(...c.productos.map(p => Math.floor((quedan.get(p.id) || 0) / p.cantidad)));
     if (!(veces > 0)) continue;
-    // Sobre lo que se cobra hoy por esos productos: el combo nunca queda en cero
+    // Lo más barato entre el combo (desde el precio normal, nunca en cero) y los productos sueltos con su descuento
     const valor = c.productos.reduce((t, p) => t + precio.get(p.id) * p.cantidad, 0);
-    const porVez = Math.min(centimos(c.descuento), valor - 1);
-    if (porVez <= 0) continue;
+    const valorBase = c.productos.reduce((t, p) => t + base.get(p.id) * p.cantidad, 0);
+    const precioCombo = valorBase - Math.min(centimos(c.descuento), valorBase - 1);
+    const porVez = valor - precioCombo;
+    if (porVez <= 0) continue; // sueltos ya salen igual o más baratos
     c.productos.forEach(p => quedan.set(p.id, quedan.get(p.id) - p.cantidad * veces));
     // Reparto del descuento entre sus productos, según lo que pesa cada uno (el último se lleva el redondeo)
     let repartido = 0;

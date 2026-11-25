@@ -74,6 +74,29 @@ describe('Combos', () => {
     assert.ok(Number(detalle.find(d => d.producto_id === creatina).descuento_combo) > Number(detalle.find(d => d.producto_id === guantes).descuento_combo), 'según lo que pesa cada uno');
   });
 
+  it('no se suma al precio de socia ni a la oferta: se cobra lo más barato', async () => {
+    // Socia con 10% en los dos productos: creatina 90 y guantes 27 (117 sueltos)
+    await admin.put(`/api/productos/${creatina}`, { descuento_socias: 10 });
+    await admin.put(`/api/productos/${guantes}`, { descuento_socias: 10 });
+    const socia = await ctx.crearClienta({ conMembresia: true });
+    const cot = async () => (await admin.post('/api/ventas/cotizar', { cliente_id: socia.id, carrito: [{ id: creatina, cantidad: 1 }, { id: guantes, cantidad: 1 }] })).datos;
+    // Combo de 15 (130 - 15 = 115): más barato que 117 → paga 115 y el combo figura con lo que ahorra extra (2)
+    let q = await cot();
+    assert.deepEqual([q.total, q.descuento_combos], [115, 2]);
+    // Combo de 5 (125): sueltos con precio de socia salen más baratos → paga 117, sin combo
+    await admin.put(`/api/combos/${combo.id}`, { nombre: 'Combo Fuerza prueba', productos: [{ id: creatina, cantidad: 1 }, { id: guantes, cantidad: 1 }], descuento: 5 });
+    q = await cot();
+    assert.deepEqual([q.total, q.descuento_combos, q.combos.length], [117, 0, 0]);
+    // Oferta en la creatina (80): sueltos 110 < combo 125 → la web no lo muestra
+    await admin.put(`/api/productos/${creatina}`, { descuento_socias: 0, precio_oferta: '80.00' });
+    await admin.put(`/api/productos/${guantes}`, { descuento_socias: 0 });
+    assert.equal((await ctx.cliente().get('/api/publico/combos')).datos.some(x => x.id === combo.id), false, 'si la oferta es más barata no se muestra');
+    const otra = await ctx.crearClienta({});
+    assert.equal((await admin.post('/api/ventas/cotizar', { cliente_id: otra.id, carrito: [{ id: creatina, cantidad: 1 }, { id: guantes, cantidad: 1 }] })).datos.total, 110);
+    await admin.put(`/api/productos/${creatina}`, { precio_oferta: '' });
+    await admin.put(`/api/combos/${combo.id}`, { nombre: 'Combo Fuerza prueba', productos: [{ id: creatina, cantidad: 1 }, { id: guantes, cantidad: 1 }], descuento: 15 });
+  });
+
   it('pausado, vencido o eliminado no se aplica; editar cambia el descuento', async () => {
     const c = await ctx.crearClienta({});
     const carrito = [{ id: creatina, cantidad: 1 }, { id: guantes, cantidad: 1 }];

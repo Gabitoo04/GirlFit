@@ -54,7 +54,7 @@ class VentaRepository {
       const { precio, descuento } = precioDe(producto, socia);
       centimos += Math.round(precio * 100) * cantidad;
       centimosDescuento += Math.round(descuento * 100) * cantidad;
-      lineas.push({ id: producto.id, nombre: producto.nombre, cantidad, precio, descuento, descuento_socias: Number(producto.descuento_socias) || 0 });
+      lineas.push({ id: producto.id, nombre: producto.nombre, cantidad, precio, base: Number(producto.precio), descuento, descuento_socias: Number(producto.descuento_socias) || 0 });
     }
     // Combos: si el carrito trae los productos de un combo, su descuento sale solo
     const combos = require('../services/combosService');
@@ -88,7 +88,7 @@ class VentaRepository {
         // Con la oferta vigente o, si es socia, con su descuento (el menor de los dos)
         const { precio, descuento } = precioDe(producto, socia);
         centimos += Math.round(precio * 100) * cantidad;
-        items.push({ id: producto.id, cantidad, precio, descuento });
+        items.push({ id: producto.id, cantidad, precio, base: Number(producto.precio), descuento });
       }
       // Combos (mismo cálculo que al cotizar): se descuentan del total y se reparten entre sus productos
       const combosService = require('../services/combosService');

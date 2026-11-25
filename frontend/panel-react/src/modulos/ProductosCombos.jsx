@@ -29,7 +29,7 @@ export default function ProductosCombos({ productos, alContar }) {
   useTiempoReal(['productos'], cargar);
 
   const activos = (productos || []).filter(p => p.estado === 'Activo');
-  const precioDe = (id) => { const p = activos.find(x => String(x.id) === String(id)); return p ? Number(p.precio_vigente ?? p.precio) : 0; };
+  const precioDe = (id) => { const p = activos.find(x => String(x.id) === String(id)); return p ? Number(p.precio) : 0; }; // precio normal: el combo no se suma a las ofertas
   const normal = editando ? editando.productos.reduce((t, p) => t + centimos(precioDe(p.id)) * (Number(p.cantidad) || 0), 0) / 100 : 0;
   const conDescuento = Math.max(0, Math.round((normal - Number(editando ? editando.descuento || 0 : 0)) * 100) / 100);
 
@@ -70,7 +70,7 @@ export default function ProductosCombos({ productos, alContar }) {
   return (
     <div id="combos-vista">
       <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-        <p className="small text-muted mb-0 flex-grow-1">Si el carrito trae todos los productos de un combo, el descuento sale solo en la web, la app y aquí en Vender productos (una vez por cada combo completo).</p>
+        <p className="small text-muted mb-0 flex-grow-1">Si el carrito trae todos los productos de un combo, el descuento sale solo en la web, la app y aquí en Vender productos (una vez por cada combo completo). No se suma a las ofertas ni al precio de socia: se cobra lo más barato.</p>
         <button type="button" className="btn btn-gym fw-bold" id="btn-nuevo-combo" onClick={() => abrir(null)}><i className="fas fa-plus me-2"></i>Nuevo combo</button>
       </div>
       {falla ? <div className="text-danger py-3">{falla}</div>
@@ -84,8 +84,9 @@ export default function ProductosCombos({ productos, alContar }) {
                       <b className="flex-grow-1">{c.nombre}</b>
                       {c.estado !== 'Activo' ? <Estado tipo="neutro">Pausado</Estado> : c.vencido ? <Estado tipo="error">Venció</Estado> : !c.completo ? <Estado tipo="aviso">Un producto está pausado</Estado> : <Estado tipo="ok">Activo</Estado>}
                     </div>
-                    <ul className="combo-productos">{c.productos.map(p => <li key={p.id}>{p.cantidad} × {p.nombre} <span className="text-muted">({soles(p.precio)})</span></li>)}</ul>
+                    <ul className="combo-productos">{c.productos.map(p => <li key={p.id}>{p.cantidad} × {p.nombre} <span className="text-muted">({soles(p.base)})</span></li>)}</ul>
                     <div className="combo-precio"><s className="text-muted">{soles(c.precio_normal)}</s> <b>{soles(c.precio_combo)}</b> <span className="combo-ahorro">ahorra {soles(c.descuento)}</span></div>
+                    {c.ahorro < c.descuento ? <div className="small text-warning-emphasis">{c.ahorro > 0 ? `Con las ofertas de hoy, el combo ahorra ${soles(c.ahorro)}` : 'Hoy las ofertas de sus productos ya salen más baratas: el combo no se aplica'}</div> : null}
                     <div className="small text-muted">{c.vigente_hasta ? `Válido hasta el ${fecha(c.vigente_hasta)}` : 'Sin fecha de fin'}</div>
                     <AccionesFila acciones={[{ texto: 'Editar', icono: 'fa-pen', onClick: () => abrir(c) }]}
                       menu={[{ texto: c.estado === 'Activo' ? 'Pausar' : 'Activar', icono: c.estado === 'Activo' ? 'fa-pause' : 'fa-play', onClick: () => cambiarEstado(c) },
@@ -106,7 +107,7 @@ export default function ProductosCombos({ productos, alContar }) {
                 <div key={i} className="d-flex gap-2 mb-2">
                   <select className="form-select" aria-label={`Producto ${i + 1}`} data-combo-producto={i} value={p.id} onChange={e => ponerProducto(i, 'id', e.target.value)}>
                     <option value="">— Elegir producto —</option>
-                    {activos.map(x => <option key={x.id} value={x.id} disabled={editando.productos.some((o, j) => j !== i && String(o.id) === String(x.id))}>{x.nombre} · {soles(x.precio_vigente ?? x.precio)}</option>)}
+                    {activos.map(x => <option key={x.id} value={x.id} disabled={editando.productos.some((o, j) => j !== i && String(o.id) === String(x.id))}>{x.nombre} · {soles(x.precio)}</option>)}
                   </select>
                   <input className="form-control" style={{ width: 80 }} inputMode="numeric" aria-label={`Cantidad del producto ${i + 1}`} value={p.cantidad} onChange={e => ponerProducto(i, 'cantidad', e.target.value.replace(/\D/g, '').slice(0, 2))} />
                   <button type="button" className="btn btn-outline-danger" aria-label="Quitar" disabled={editando.productos.length <= 1} onClick={() => setEditando(e => ({ ...e, productos: e.productos.filter((_, j) => j !== i) }))}><i className="fas fa-times"></i></button>
