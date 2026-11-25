@@ -66,6 +66,42 @@ class ClienteService {
     };
   }
 
+  // Historial de la ficha: todas sus membresías (con lo pagado por cada una) y todos sus pagos, del más reciente al más
+  // antiguo. Los pagos en partes muestran cada método; los anulados se ven marcados pero no suman.
+  async historial(id) {
+    const c = await buscarActiva(id);
+    const { detalleMetodo } = require('../utils/pagoPartes');
+    const [[membresias], [pagos]] = await Promise.all([
+      pool.query(`SELECT cm.id, cm.tipo, cm.precio, DATE_FORMAT(cm.fecha_inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(cm.fecha_vencimiento, '%Y-%m-%d') AS vence,
+          CASE WHEN cm.estado = 'Cancelada' THEN 'Cancelada'
+            WHEN EXISTS (SELECT 1 FROM congelamientos g WHERE g.membresia_id = cm.id AND g.estado = 'Activo' AND g.desde <= CURDATE() AND g.hasta >= CURDATE()) THEN 'Congelada'
+            WHEN cm.fecha_inicio > CURDATE() THEN 'Por empezar'
+            WHEN cm.fecha_vencimiento >= CURDATE() THEN 'Activa'
+            ELSE 'Vencida' END AS estado,
+          (SELECT COALESCE(SUM(p.monto), 0) FROM pagos p WHERE p.membresia_id = cm.id AND p.estado = 'Pagado') AS pagado
+        FROM clientes_membresias cm WHERE cm.cliente_id = ? ORDER BY cm.fecha_inicio DESC, cm.id DESC LIMIT 200`, [c.id]),
+      pool.query(`SELECT p.id, p.fecha_pago, p.concepto, p.monto, p.metodo_pago, ${detalleMetodo('p')} AS metodo_detalle, p.canal, p.estado,
+          p.comprobante, p.anulado_motivo,
+          CASE WHEN EXISTS (SELECT 1 FROM ventas v WHERE v.pago_id = p.id AND v.tipo_entrega = 'Delivery') THEN 'Delivery'
+            WHEN EXISTS (SELECT 1 FROM ventas v WHERE v.pago_id = p.id) THEN 'Tienda'
+            WHEN p.concepto LIKE 'Compra%' THEN IF(p.concepto LIKE '%delivery%', 'Delivery', 'Tienda')
+            WHEN p.membresia_id IS NOT NULL OR p.concepto LIKE '%membres%' THEN 'Membresía' ELSE 'Otro' END AS tipo
+        FROM pagos p WHERE p.cliente_id = ? ORDER BY p.fecha_pago DESC, p.id DESC LIMIT 500`, [c.id])
+    ]);
+    const suma = (lista) => Math.round(lista.reduce((t, x) => t + Number(x.monto), 0) * 100) / 100;
+    return {
+      membresias: membresias.map(m => ({ ...m, precio: Number(m.precio), pagado: Number(m.pagado) })),
+      pagos: pagos.map(p => ({ ...p, monto: Number(p.monto) })),
+      resumen: {
+        membresias: membresias.filter(m => m.estado !== 'Cancelada').length,
+        pagado: suma(pagos.filter(p => p.estado === 'Pagado')),
+        en_membresias: suma(pagos.filter(p => p.estado === 'Pagado' && p.tipo === 'Membresía')),
+        en_tienda: suma(pagos.filter(p => p.estado === 'Pagado' && p.tipo !== 'Membresía' && p.tipo !== 'Otro')),
+        pendiente: suma(pagos.filter(p => p.estado === 'Pendiente'))
+      }
+    };
+  }
+
   // ids: con una página se cuentan solo sus clientas (no toda la base)
   async conBiometria(clientes, ids = null) {
     const [{ patrones, huellas }, rutinas] = await Promise.all([

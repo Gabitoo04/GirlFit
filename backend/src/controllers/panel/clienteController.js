@@ -144,6 +144,14 @@ class ClienteController {
       next(error);
     }
   }
+  // GET /api/clientes/:id/historial: todas sus membresías y pagos (ficha lateral)
+  async historial(req, res, next) {
+    try {
+      res.json(await clienteService.historial(req.params.id));
+    } catch (error) {
+      next(error);
+    }
+  }
   // GET /api/clientes/:id/foto: foto de perfil que la clienta subió en su app
   async fotoPerfil(req, res, next) {
     try {

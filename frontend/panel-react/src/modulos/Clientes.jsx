@@ -26,6 +26,7 @@ import { registrarHuella, mensajeErrorHuella } from '../nucleo/huella';
 import { SOLO } from '../nucleo/validar';
 import { dividirNombre, edadDesde, unirNombre } from '../nucleo/util';
 import './Clientes.css';
+import HistorialClienta from './HistorialClienta.jsx';
 
 const MAYORIA_EDAD = 18;
 
@@ -84,15 +85,21 @@ export default function Clientes({ sesion, ir, ruta }) {
   const [ficha, setFicha] = useState(null); // clienta abierta en la ficha lateral (null = cerrada)
   const [detalle, setDetalle] = useState(null); // datos extra de la ficha (asistencias, socia desde)
   const recargar = lista.recargar;
-  const recargarFicha = () => { if (ficha) api(`/api/clientes/${ficha.id}/ficha`).then(setDetalle).catch(() => {}); };
+  const [historial, setHistorial] = useState(null); // membresías y pagos de la clienta abierta
+  const recargarFicha = () => {
+    if (!ficha) return;
+    api(`/api/clientes/${ficha.id}/ficha`).then(setDetalle).catch(() => {});
+    api(`/api/clientes/${ficha.id}/historial`).then(setHistorial).catch(() => {});
+  };
   useTiempoReal(['cuentas'], () => { recargar(); recargarFicha(); });
   const puede = (m) => sesion.opciones === null || sesion.opciones.includes(m);
 
   // La ficha muestra siempre la versión más reciente de la clienta (la lista se recarga en tiempo real)
   const enFicha = ficha ? (lista.filas.find(x => x.id === ficha.id) || ficha) : null;
   function abrirFicha(c) {
-    setFicha(c); setDetalle(null);
+    setFicha(c); setDetalle(null); setHistorial(null);
     api(`/api/clientes/${c.id}/ficha`).then(setDetalle).catch(() => setDetalle({ error: true }));
+    api(`/api/clientes/${c.id}/historial`).then(setHistorial).catch(() => setHistorial({ error: true }));
   }
 
   const [editando, setEditando] = useState(null); // formulario de edición (null = cerrado)
@@ -609,6 +616,8 @@ export default function Clientes({ sesion, ir, ruta }) {
               )}
           </section>
 
+          <HistorialClienta key={c.id} datos={historial} />
+
           <section>
             <h6 className="cli-ficha-titulo">Rostro y huella</h6>
             <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
@@ -648,7 +657,7 @@ export default function Clientes({ sesion, ir, ruta }) {
 
   return (
     <Pagina titulo="Gestión de Clientes" icono="fa-users" sesion={sesion} ir={ir}
-      ayuda="Toca a una clienta para ver su membresía, sus asistencias y su rostro o huella."
+      ayuda="Toca a una clienta para ver su membresía, sus asistencias, su historial de pagos y su rostro o huella."
       acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => ir('/inscripcion')}><i className="fas fa-user-plus me-2"></i>Inscribir clienta</button>}>
       <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
         <div className="cli-buscador"><Buscador id="buscador-clientes" placeholder="Buscar por nombre, DNI o celular" valor={lista.q} alCambiar={lista.buscar} /></div>
