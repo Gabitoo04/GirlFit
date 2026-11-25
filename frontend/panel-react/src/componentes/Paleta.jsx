@@ -8,7 +8,7 @@ import { puede } from '../nucleo/sesion';
 // Otras formas de llamar a lo que hay dentro de cada módulo (así se encuentra aunque no sepa el nombre del módulo)
 const ALIAS = [
   ['pagos', 'Cobrar o registrar un pago'], ['pagos', 'Renovar membresía'], ['pagos', 'Comprobantes de Yape por revisar'], ['pagos', 'Anular un pago'], ['pagos', 'Nota de venta'],
-  ['historial_ventas', 'Pedidos web por recoger'], ['historial_ventas', 'Ventas de la tienda'],
+  ['tienda_online', 'Pedidos web por recoger'], ['tienda_online', 'Pedidos online de la web y la app'], ['historial_ventas', 'Ventas de la tienda'],
   ['caja', 'Salidas de efectivo'], ['caja', 'Cuadrar caja del día'],
   ['delivery', 'Repartidores'], ['delivery', 'Postulaciones de repartidores'], ['delivery', 'Costo del envío'],
   ['asistencia_live', 'Cámara de ingreso'], ['asistencia_live', 'Reconocimiento facial'], ['asistencias', 'Marcar asistencia a mano'],

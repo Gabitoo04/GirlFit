@@ -133,7 +133,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
 
     const staff = await nav.pagina(e);
     await nav.login(staff, e.base);
-    await staff.goto(e.base + '/historial_ventas', { waitUntil: 'domcontentloaded' });
+    await staff.goto(e.base + '/tienda_online', { waitUntil: 'domcontentloaded' });
     await staff.waitForFunction((nv) => [...document.querySelectorAll('#tabla-pedidos-web tr')].some(r => r.innerText.includes(nv)), { timeout: 15000 }, nv);
     const fila = await staff.$$eval('#tabla-pedidos-web tr', (t, nv) => (t.find(r => r.innerText.includes(nv)) || {}).innerText || '', nv);
     assert.match(fila, /Por recoger/);

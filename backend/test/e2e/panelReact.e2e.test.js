@@ -8,7 +8,7 @@ const path = require('path');
 const nav = require('./navegador');
 
 const PANTALLAS = ['dashboard', 'inscripcion', 'clientes', 'membresias', 'asistencia_live', 'asistencias', 'rutinas', 'clases',
-  'pagos', 'productos', 'historial_ventas', 'delivery', 'caja', 'carrusel', 'gestion_tienda', 'sedes', 'entrenadoras', 'espacios',
+  'pagos', 'productos', 'historial_ventas', 'tienda_online', 'delivery', 'caja', 'carrusel', 'gestion_tienda', 'sedes', 'entrenadoras', 'espacios',
   'reportes', 'auditoria', 'reclamaciones', 'usuarios', 'perfiles', 'configuracion'];
 // Módulos registrados en REACT (frontend/panel-react/src/nucleo/modulos.js)
 function modulosReact() {

@@ -1483,6 +1483,7 @@ INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (21,'C
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (22,'Libro de Reclamaciones','reclamaciones','fas fa-book','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (23,'Clases','clases','fas fa-calendar-alt','Activo');
 INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (24,'Delivery','delivery','fas fa-truck','Activo');
+INSERT INTO `opciones` (`id`, `nombre`, `ruta`, `icono`, `estado`) VALUES (25,'Tienda online','tienda_online','fas fa-globe-americas','Activo');
 /*!40000 ALTER TABLE `opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -1530,6 +1531,8 @@ INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,20);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,21);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,24);
 INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,24);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (1,25);
+INSERT INTO `perfil_opciones` (`perfil_id`, `opcion_id`) VALUES (4,25);
 /*!40000 ALTER TABLE `perfil_opciones` ENABLE KEYS */;
 UNLOCK TABLES;
 

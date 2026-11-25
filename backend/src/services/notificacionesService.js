@@ -44,7 +44,7 @@ async function datosPago(pagoId) {
 const VENTAS_WEB = {
   inscripcion: { icono: 'inscripcion', titulo: (p) => `🎉 ${p.nombre} se unió a GIRL FIT`, tipo: 'Inscripción web', opcion: 'pagos', enlace: '/pagos' },
   renovacion: { icono: 'renovacion', titulo: (p) => `${p.nombre} renovó su membresía`, tipo: 'Renovación web', opcion: 'pagos', enlace: '/pagos' },
-  pedido: { icono: 'pedido', titulo: (p) => `${p.nombre} hizo un pedido web`, tipo: 'Por recoger', opcion: 'historial_ventas', enlace: '/historial_ventas' }
+  pedido: { icono: 'pedido', titulo: (p) => `${p.nombre} hizo un pedido web`, tipo: 'Por recoger', opcion: 'tienda_online', enlace: '/tienda_online' }
 };
 async function ventaWeb(tipo, pagoId, detalleExtra = '') {
   const v = VENTAS_WEB[tipo];

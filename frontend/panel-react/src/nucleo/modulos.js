@@ -11,6 +11,7 @@ export const GRUPOS = [
     ['asistencia_live', 'fa-camera', 'Asistencia Facial'], ['asistencias', 'fa-clipboard-check', 'Asistencias']]],
   ['Ventas', 'fa-cash-register', [
     ['pagos', 'fa-money-bill-wave', 'Pagos'], ['historial_ventas', 'fa-receipt', 'Historial Ventas'], ['productos', 'fa-box', 'Productos'],
+    ['tienda_online', 'fa-globe-americas', 'Tienda online'],
     ['delivery', 'fa-truck', 'Delivery'], ['caja', 'fa-cash-register', 'Cierre de Caja']]],
   ['Clientas', 'fa-users', [
     ['membresias', 'fa-id-card', 'Membresías'], ['clases', 'fa-calendar-alt', 'Clases'], ['rutinas', 'fa-dumbbell', 'Rutinas']]],
@@ -70,6 +71,7 @@ export const REACT = {
   auditoria: cargable(() => import('../modulos/Auditoria.jsx')),
   historial_ventas: cargable(() => import('../modulos/HistorialVentas.jsx')),
   delivery: cargable(() => import('../modulos/Delivery.jsx')),
+  tienda_online: cargable(() => import('../modulos/TiendaOnline.jsx')),
   reportes: cargable(() => import('../modulos/Reportes.jsx')),
   gestion_tienda: cargable(() => import('../modulos/GestionTienda.jsx')),
   productos: cargable(() => import('../modulos/Productos.jsx')),

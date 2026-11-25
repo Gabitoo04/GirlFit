@@ -8,14 +8,13 @@
 // Mismas rutas y mensajes que el módulo antiguo (frontend/panel/js/historial_ventas.js).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
-import { AccionesFila, Buscador, Estado, EstadoVacio, FiltrosRapidos, NombrePersona, TarjetasCargando } from '../componentes/Ui.jsx';
+import { Buscador, Estado, EstadoVacio, FiltrosRapidos, NombrePersona, TarjetasCargando } from '../componentes/Ui.jsx';
 import { api } from '../nucleo/api';
-import { confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
+import { toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import { hoyTexto } from '../nucleo/util';
-import { pedirCobroAlRecibir } from '../componentes/PagoEnPartes.jsx';
 import './HistorialVentas.css';
-import { ControlesPagina, usePaginaLocal, usePaginado } from '../componentes/Paginado.jsx';
+import { ControlesPagina, usePaginado } from '../componentes/Paginado.jsx';
 import { rangoFecha } from '../nucleo/fechas';
 
 // Períodos rápidos: llenan Desde y Hasta
@@ -35,7 +34,6 @@ const soles = (n) => `S/ ${Number(n || 0).toFixed(2)}`;
 
 export default function HistorialVentas({ sesion, ir }) {
   const [pedidos, setPedidos] = useState(null); // null = aún no hay datos (el bloque se oculta)
-  const [fallaPedidos, setFallaPedidos] = useState('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
   // Una página de pagos (del más reciente al más antiguo) con los totales de cada mes del filtro (meses=1)
@@ -43,10 +41,7 @@ export default function HistorialVentas({ sesion, ir }) {
   useEffect(() => { if (lista.error) toast('Error al cargar el historial', 'error'); }, [lista.error]);
 
   const cargarPedidos = useCallback(async () => {
-    try {
-      setPedidos(await api('/api/ventas/pedidos-web'));
-      setFallaPedidos('');
-    } catch (e) { setFallaPedidos(e.message || 'No se pudieron cargar los pedidos web'); }
+    try { setPedidos(await api('/api/ventas/pedidos-web')); } catch (e) { setPedidos(null); }
   }, []);
 
   useEffect(() => { cargarPedidos(); }, [cargarPedidos]);
@@ -60,7 +55,6 @@ export default function HistorialVentas({ sesion, ir }) {
 
   // La página llega ordenada de más reciente a más antiguo; se agrupa por mes
   const pagVentas = lista;
-  const pagPedidos = usePaginaLocal(pedidos);
   const grupos = useMemo(() => {
     const mapa = new Map();
     pagVentas.filas.forEach(v => {
@@ -75,71 +69,24 @@ export default function HistorialVentas({ sesion, ir }) {
   // Total y cantidad de cada mes con TODOS sus pagos (no solo los de la página que se ve): los calcula el servidor
   const resumenMes = useMemo(() => new Map(((lista.datos && lista.datos.meses) || []).map(m => [m.mes, { n: m.n, total: m.cobrado }])), [lista.datos]);
 
-  // Recojo: se entrega en recepción (el delivery tiene su propio módulo, aunque esto también sirve para un delivery en camino)
-  async function entregar(p) {
-    const id = Number(p.id);
-    let cuerpo = {};
-    if (p.tipo_entrega === 'Delivery' && p.contraentrega && p.estado_pago === 'Pendiente') {
-      cuerpo = await pedirCobroAlRecibir({ texto: `Cobra <b>S/ ${Number(p.total).toFixed(2)}</b> a ${escaparHTML(p.cliente)}. ¿Cómo pagó al recibir?`, total: Number(p.total) });
-      if (!cuerpo) return;
-    } else {
-      const texto = p.tipo_entrega === 'Delivery' ? '¿El pedido ya llegó a la clienta?' : '¿Verificaste el DNI de la clienta y le entregaste los productos?';
-      const si = await confirmar({ icono: 'question', titulo: 'Entregar pedido', texto, boton: 'Sí, entregado' });
-      if (!si) return;
-    }
-    try {
-      await api(`/api/ventas/${id}/entregar`, { metodo: 'POST', cuerpo });
-      toast('Pedido entregado');
-      cargarPedidos();
-    } catch (e) { error('Error', e.message || 'No se pudo marcar como entregado'); }
-  }
-
   const pendientes = pedidos ? pedidos.filter(p => p.entrega === 'Por recoger').length : 0;
   const porEnviar = pedidos ? pedidos.filter(p => p.entrega === 'Por enviar').length : 0;
   const enCamino = pedidos ? pedidos.filter(p => p.entrega === 'En camino').length : 0;
   const atrasados = pedidos ? pedidos.filter(p => p.entrega === 'Por recoger' && p.dias >= 7).length : 0;
   const mesActual = hoyTexto(new Date()).slice(0, 7);
-  const mostrarBloque = !!fallaPedidos || (pedidos !== null && pedidos.length > 0);
 
   return (
     <Pagina titulo="Historial de Ventas y Transacciones" icono="fa-file-invoice-dollar" sesion={sesion} ir={ir}
-      ayuda="Todos los pagos por mes y los pedidos de la web que se recogen en recepción. Los de delivery se manejan en el módulo Delivery."
+      ayuda="Todos los pagos por mes. Los pedidos de la página web y la app se atienden en Tienda online."
       acciones={<button type="button" className="btn btn-gym fw-bold" onClick={() => ir('/pagos')}><i className="fas fa-plus me-2"></i>Registrar un pago</button>}>
-      {/* Pedidos de la página web para recoger en recepción */}
-      <div className={`hv-pedidos mb-4${mostrarBloque ? '' : ' d-none'}`} id="bloque-pedidos-web">
-        <h5 className="hv-pedidos-titulo"><i className="fas fa-bag-shopping"></i><span className="flex-grow-1">Pedidos web para recoger en recepción</span><span id="pedidos-pendientes-badge">{pendientes ? <Estado tipo={atrasados ? 'error' : 'aviso'}>{`${pendientes} por recoger${atrasados ? ` · ${atrasados} con más de 7 días` : ''}`}</Estado> : null}{porEnviar ? <span className="ms-1"><Estado tipo="aviso">{`${porEnviar} delivery por enviar`}</Estado></span> : null}{enCamino ? <span className="ms-1"><Estado tipo="neutro">{`${enCamino} en camino`}</Estado></span> : null}</span></h5>
-        <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0">
-            <thead><tr><th>Fecha</th><th className="d-none d-md-table-cell">N.º venta</th><th>Clienta</th><th className="d-none d-md-table-cell">Productos</th><th className="text-end">Total</th><th>Estado</th><th></th></tr></thead>
-            <tbody id="tabla-pedidos-web">
-              {fallaPedidos ? <tr><td colSpan={7} className="text-danger text-center">{fallaPedidos}</td></tr>
-                : pagPedidos.filas.map(p => (
-                  <tr key={p.id}>
-                    <td className="text-nowrap">{new Date(p.fecha_venta).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}</td>
-                    <td className="text-nowrap d-none d-md-table-cell">{p.comprobante || '-'}</td>
-                    <td><NombrePersona nombre={p.cliente} /><div className="small text-muted">DNI {p.documento || 'S/D'}{p.telefono ? ' · ' + p.telefono : ''}</div></td>
-                    <td className="small d-none d-md-table-cell">{p.productos || ''}
-                      {p.tipo_entrega === 'Delivery' ? <div className="text-muted mt-1"><i className="fas fa-truck me-1"></i>{p.direccion_envio}, {p.distrito_envio}{p.referencia_envio ? ` (${p.referencia_envio})` : ''}{p.celular_envio ? ` · ${p.celular_envio}` : ''}</div> : null}</td>
-                    <td className="text-end monto text-nowrap">{soles(p.total)}
-                      {Number(p.costo_envio) > 0 ? <div className="small text-muted">incluye envío S/ {Number(p.costo_envio).toFixed(2)}</div> : null}
-                      {p.contraentrega && p.estado_pago === 'Pendiente' ? <div className="small text-danger fw-bold">Cobrar al entregar</div> : null}</td>
-                    <td>{p.entrega === 'Por recoger'
-                      ? (p.dias >= 7
-                        ? <><Estado tipo="error">Sin recoger hace {p.dias} días</Estado><div className="small text-danger">Llámala o anula el pago en Pagos (se reembolsa)</div></>
-                        : <><Estado tipo="aviso">Por recoger</Estado><div className="small text-muted">{p.dias ? 'hace ' + p.dias + ' día(s)' : 'hoy'}{p.recordatorio_en ? ' · recordatorio enviado' : ''}</div></>)
-                      : p.entrega === 'Por enviar' ? <><Estado tipo="aviso">Delivery · Por enviar</Estado><div className="small text-muted">{p.dias ? 'hace ' + p.dias + ' día(s)' : 'hoy'}</div></>
-                        : p.entrega === 'En camino' ? <><Estado tipo="neutro">En camino</Estado><div className="small text-muted">con {p.repartidor}</div></>
-                          : <><Estado tipo="ok">Entregado</Estado><div className="small text-muted">{p.entregado_por || ''}{p.tipo_entrega === 'Delivery' && p.repartidor ? ` · llevó ${p.repartidor}` : ''}</div></>}</td>
-                    <td className="text-end">{p.entrega === 'Por recoger' ? <AccionesFila acciones={[{ texto: 'Entregar', icono: 'fa-hand-holding', clase: 'btn-gym fw-bold', onClick: () => entregar(p) }]} />
-                      : p.tipo_entrega === 'Delivery' && p.entrega !== 'Entregado' ? <AccionesFila acciones={[{ texto: 'Ver en Delivery', icono: 'fa-truck', clase: 'btn-outline-primary', onClick: () => ir('/delivery') }]} /> : null}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
+      {/* Los pedidos de la web y la app se atienden en Tienda online */}
+      {(pendientes || porEnviar || enCamino) && (sesion.opciones === null || sesion.opciones.includes('tienda_online')) ? (
+        <div className="hv-pedidos mb-4" id="aviso-tienda-online">
+          <h5 className="hv-pedidos-titulo mb-0"><i className="fas fa-globe-americas"></i><span className="flex-grow-1">Pedidos de la tienda online
+            <span className="ms-2">{pendientes ? <Estado tipo={atrasados ? 'error' : 'aviso'}>{`${pendientes} por recoger`}</Estado> : null}{porEnviar + enCamino ? <span className="ms-1"><Estado tipo="neutro">{`${porEnviar + enCamino} de delivery en curso`}</Estado></span> : null}</span></span>
+            <button type="button" className="btn btn-gym btn-sm fw-bold" onClick={() => ir('/tienda_online')}>Ver en Tienda online</button></h5>
         </div>
-          <ControlesPagina lista={pagPedidos} />
-        <small className="text-muted d-block mt-2">Recojo: verifica el DNI de la clienta al entregar. Los pedidos de delivery (repartidor, listo, en camino) se manejan en el módulo Delivery.</small>
-      </div>
+      ) : null}
 
       <div>
         <div className="d-flex flex-wrap gap-3 align-items-end mb-3">
