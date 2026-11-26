@@ -82,6 +82,9 @@ router.post('/mi-cuenta/clave', limiteFallos, miCuenta.clave);
 router.get('/mi-cuenta', miCuenta.resumen);
 router.get('/mi-cuenta/sesion', miCuenta.sesion);
 router.post('/mi-cuenta/salir', miCuenta.salir);
+// Notificaciones push de la app: registrar este celular (sus cuentas) o dejar de recibir
+router.post('/mi-cuenta/push', limiteFallos, miCuenta.registrarPush);
+router.post('/mi-cuenta/push/quitar', miCuenta.quitarPush);
 // Reservas de clases grupales (con la sesión de Mi cuenta)
 router.get('/mi-cuenta/clases', miCuenta.clases);
 router.post('/mi-cuenta/reservas', limiteFallos, miCuenta.reservar);

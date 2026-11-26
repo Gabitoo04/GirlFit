@@ -3,7 +3,7 @@
 // ingresar antes, la recupera; después se borran sus datos).
 // Se abre tocando el avatar de la cabecera (Principal.js).
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { API_URL, VERSION } from '../config';
 import { Boton, MensajeError, Tarjeta, Text, TextInput, useAviso, useTeclado } from '../componentes';
 import { subirArchivo } from '../subidas';
 import { colores, alCambiarPaleta, ORDEN_PALETAS, PALETAS, paletaElegida, radio } from '../tema';
+import { avisosActivados, cambiarAvisos } from '../notificaciones';
 
 const fechaLarga = (texto) => String(texto || '').slice(0, 10).split('-').reverse().join('/');
 
@@ -39,6 +40,17 @@ export default function MiPerfil({ visible, datos, token, alCerrar, actualizar, 
   const [eliminando, setEliminando] = useState(false); // ventana para eliminar la cuenta
   const [editando, setEditando] = useState(false); // ventana para cambiar correo y celular
   const paleta = paletaElegida();
+  // Avisos del gimnasio (clase nueva, pedido en camino, rutina nueva...): se apagan o prenden aquí
+  const [avisos, setAvisos] = useState(true);
+  useEffect(() => { avisosActivados().then(setAvisos); }, []);
+  async function alternarAvisos(si) {
+    setAvisos(si);
+    const ok = await cambiarAvisos(si);
+    if (si && !ok) {
+      setAvisos(false);
+      Alert.alert('No se pudieron activar', 'Permite las notificaciones de GIRL FIT en los ajustes del celular y vuelve a intentarlo.');
+    }
+  }
 
   async function elegirFoto() {
     const permiso = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -118,6 +130,18 @@ export default function MiPerfil({ visible, datos, token, alCerrar, actualizar, 
                   </Pressable>
                 );
               })}
+            </View>
+          </Tarjeta>
+
+          {/* Avisos del gimnasio */}
+          <Tarjeta titulo="Avisos">
+            <View style={estilos.filaAvisos}>
+              <View style={{ flex: 1 }}>
+                <Text style={estilos.tituloAvisos}>Avisos del gimnasio</Text>
+                <Text style={estilos.textoAvisos}>Clases nuevas, cambios en tus reservas, tu pedido en camino y rutinas nuevas.</Text>
+              </View>
+              <Switch value={avisos} onValueChange={alternarAvisos} trackColor={{ true: colores.rosa, false: colores.separador }} thumbColor="#fff"
+                accessibilityLabel="Avisos del gimnasio" />
             </View>
           </Tarjeta>
 
@@ -290,6 +314,9 @@ const crearEstilos = () => StyleSheet.create({
   nombre: { fontSize: 18, fontWeight: '800', color: colores.texto, textAlign: 'center' },
   nota: { fontSize: 12.5, color: colores.gris, textAlign: 'center', lineHeight: 18 },
   paletas: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  filaAvisos: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tituloAvisos: { fontWeight: '800', color: colores.texto, fontSize: 15 },
+  textoAvisos: { color: colores.gris, fontSize: 13, marginTop: 2 },
   paleta: { width: '31%', flexGrow: 1, borderWidth: 2, borderColor: colores.separador, borderRadius: 16, padding: 10, alignItems: 'center', gap: 6 },
   muestras: { flexDirection: 'row', gap: 4 },
   muestra: { width: 18, height: 18, borderRadius: 9 },

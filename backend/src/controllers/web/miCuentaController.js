@@ -316,6 +316,14 @@ module.exports = {
     res.send(pdf);
   }),
 
+  // Notificaciones push: el celular avisa su token de Expo; recibe los avisos de todas las cuentas de la sesión
+  registrarPush: manejar(async (req, res) => {
+    const ids = req.session.cuentas || [];
+    if (!ids.length) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    const b = req.body || {};
+    res.json(await require('../../services/pushService').registrar(ids, b.token, b.plataforma));
+  }),
+  quitarPush: manejar(async (req, res) => res.json(await require('../../services/pushService').quitar((req.body || {}).token))),
   salir: manejarBase(async (req, res) => {
     delete req.session.cuentas;
     await dispositivo.olvidar(req, res); // este celular ya no entra solo

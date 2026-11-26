@@ -148,6 +148,17 @@ function puntoMapa(lat, lng) {
 }
 
 // ---------- Recepción ----------
+// Notificación en la app de la clienta: su pedido salió o llegó (sin esperar: no frena la entrega)
+function avisarClienta(ventaId, entrega) {
+  pool.query('SELECT cliente_id FROM ventas WHERE id = ?', [Number(ventaId)]).then(([[x]]) => {
+    if (!x || !x.cliente_id) return;
+    const aviso = entrega === 'En camino'
+      ? { titulo: '🛵 Tu pedido está en camino', cuerpo: 'Ya salió del gimnasio. Síguelo en vivo en la app (Tienda → Mis pedidos).' }
+      : { titulo: '✅ Tu pedido llegó', cuerpo: '¡Gracias por tu compra en GIRL FIT! Disfrútalo.' };
+    return require('./pushService').aClientes([x.cliente_id], { ...aviso, datos: { pestana: 'tienda' } });
+  }).catch(e => console.error('[delivery] aviso a la clienta:', e.message));
+}
+
 async function venta(ventaId) {
   const [[v]] = await pool.query(
     `SELECT v.id, v.entrega, v.tipo_entrega, v.contraentrega, v.total, v.pago_id, v.repartidor_id, p.estado AS estado_pago
@@ -170,6 +181,7 @@ async function enviar(ventaId, repartidor, usuarioId) {
     [quien, usuarioId, v.id]);
   if (!r.affectedRows) throw new AppError('Ese pedido cambió mientras tanto (se canceló o ya salió). Actualiza la lista.', 409);
   avisar();
+  avisarClienta(v.id, 'En camino');
   return { id: v.id, entrega: 'En camino', repartidor: quien };
 }
 
@@ -216,6 +228,7 @@ async function entregar(ventaId, usuarioId, { metodo_pago, operacion, partes } =
     await conn.commit();
   } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
   avisar();
+  avisarClienta(v.id, 'Entregado');
   return { id: v.id, entrega: 'Entregado', cobrado: !!v.contraentrega };
 }
 
@@ -281,4 +294,4 @@ async function fotoEntrega(ventaId, clienteIds = null) {
   return f ? f.foto : null;
 }
 
-module.exports = { guardarFotoEntrega, tieneFotoEntrega, fotoEntrega, cancelarPorClienta, config, guardarConfig, distritoDeLaZona, DISTRITOS_POR_DEFECTO, costoEnvio, validarEnvio, puntoMapa, enviar, entregar, pedidosDeClienta, METODOS_CONTRAENTREGA };
+module.exports = { guardarFotoEntrega, tieneFotoEntrega, fotoEntrega, cancelarPorClienta, config, guardarConfig, distritoDeLaZona, DISTRITOS_POR_DEFECTO, costoEnvio, validarEnvio, puntoMapa, enviar, entregar, pedidosDeClienta, METODOS_CONTRAENTREGA, avisarClienta };

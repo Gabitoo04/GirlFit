@@ -84,6 +84,8 @@ class RutinaService {
     const id = await asignaciones.asignar({ clienteId, rutinaId: rutina.id, desde, vence, observaciones, usuarioId });
     // Menor sin correo propio: la rutina le llega a su apoderado
     if (clienta.correo || clienta.apoderado_correo) this.enviarRutina(clienta, rutina, observaciones, vence).catch(e => console.error('[rutinas] correo:', e.message));
+    // Notificación en la app: ya puede ver su rutina nueva
+    require('./pushService').aClientes([clienteId], { titulo: '🏋️ Tienes una rutina nueva', cuerpo: `${rutina.nombre}: ábrela en la pestaña Rutina.`, datos: { pestana: 'rutina' } });
     return { id, cliente: clienta.nombre, rutina: rutina.nombre, vence };
   }
 

@@ -22,6 +22,8 @@ process.env.WEB_LIMITE_CORREOS_IP = '100000';
 // Las pruebas nunca consultan RENIEC de verdad (consultaDni.test.js y privacidadWeb.test.js simulan al proveedor)
 for (const k of ['FACTILIZA_TOKEN', 'APISPERU_TOKEN', 'DECOLECTA_TOKEN']) process.env[k] = '';
 process.env.CORREO_SIMULADO = '1'; // los correos no salen: quedan en emailService.enviados
+process.env.PUSH_SIMULADO = '1'; // las notificaciones de la app no salen: quedan en pushService.enviados
+process.env.MP_WEBHOOK_SECRET = ''; // la clave del .env local no aplica: cada prueba de la firma pone la suya
 process.env.VERIFICACION_CODIGO_FIJO = '123456';
 process.env.LOG_DIR = require('os').tmpdir() + '/girlfit-pruebas-logs'; // los errores de las pruebas no ensucian logs/
 process.env.URL_FIJA = 'false'; // las pruebas abren cada pantalla directo; la URL fija tiene su propia prueba

@@ -89,11 +89,21 @@ async function revisarCruces(datos, d, id = null) {
   }
 }
 
+// "📅 Nueva clase: Zumba" · "sábado 30 de noviembre a las 9:00 · Resérvala en la app" (sin esperar: no frena el panel)
+function avisarClaseNueva(c) {
+  const push = require('./pushService');
+  const cuando = c.fecha ? fechaTexto(c.fecha) : `todos los ${DIAS[c.dia_semana].toLowerCase()}`;
+  push.sociasVigentes().then(ids => push.aClientes(ids, {
+    titulo: `📅 Nueva clase: ${c.nombre}`, cuerpo: `${cuando} a las ${String(c.hora_inicio).slice(0, 5)} · Resérvala en la app`, datos: { pestana: 'clases' }
+  })).catch(e => console.error('[clases] aviso de clase nueva:', e.message));
+}
+
 async function crear(d) {
   const datos = datosClase(d);
   await revisarCruces(datos, d);
   const [r] = await pool.query('INSERT INTO clases SET ?', [datos]);
   avisar(['clases']);
+  if (datos.estado !== 'Inactiva') avisarClaseNueva(datos); // notificación en la app a las socias con membresía vigente
   return { id: r.insertId, ...datos };
 }
 
@@ -109,7 +119,7 @@ async function actualizar(id, d) {
   let reservas_canceladas = 0, ascendidas = 0;
   if (cambioHorario || datos.estado === 'Inactiva') {
     const [futuras] = await pool.query(
-      `SELECT r.id, r.fecha, cl.nombre, cl.correo, cl.apoderado_correo FROM reservas_clases r JOIN clientes cl ON cl.id = r.cliente_id
+      `SELECT r.id, r.fecha, r.cliente_id, cl.nombre, cl.correo, cl.apoderado_correo FROM reservas_clases r JOIN clientes cl ON cl.id = r.cliente_id
        WHERE r.clase_id = ? AND r.estado <> 'Cancelada' AND r.fecha >= CURDATE()`, [id]);
     if (futuras.length) await pool.query("UPDATE reservas_clases SET estado = 'Cancelada', cancelado_en = NOW() WHERE id IN (?)", [futuras.map(x => x.id)]);
     const motivo = datos.estado === 'Inactiva' ? 'ya no se dictará por ahora' : 'cambió de horario: vuelve a reservar en Mi cuenta';
@@ -136,7 +146,7 @@ async function ascenderEspera(claseId, cupos, nombre) {
       const libres = cupos - Number(n);
       if (libres > 0) {
         [subidas] = await conn.query(
-          `SELECT r.id, cl.nombre, cl.correo, cl.apoderado_correo FROM reservas_clases r JOIN clientes cl ON cl.id = r.cliente_id
+          `SELECT r.id, r.cliente_id, cl.nombre, cl.correo, cl.apoderado_correo FROM reservas_clases r JOIN clientes cl ON cl.id = r.cliente_id
             WHERE r.clase_id = ? AND r.fecha = ? AND r.estado = 'En espera' AND cl.estado = 'Activo'
             ORDER BY r.creado_en, r.id LIMIT ? FOR UPDATE`, [claseId, fecha, libres]);
         if (subidas.length) await conn.query("UPDATE reservas_clases SET estado = 'Reservada' WHERE id IN (?)", [subidas.map(x => x.id)]);
@@ -154,7 +164,7 @@ async function eliminar(id) {
   const [[c]] = await pool.query("SELECT * FROM clases WHERE id = ? AND estado <> 'Eliminada'", [id]);
   if (!c) throw new AppError('Clase no encontrada.', 404);
   const [futuras] = await pool.query(
-    `SELECT r.id, r.fecha, cl.nombre, cl.correo, cl.apoderado_correo FROM reservas_clases r JOIN clientes cl ON cl.id = r.cliente_id
+    `SELECT r.id, r.fecha, r.cliente_id, cl.nombre, cl.correo, cl.apoderado_correo FROM reservas_clases r JOIN clientes cl ON cl.id = r.cliente_id
      WHERE r.clase_id = ? AND r.estado <> 'Cancelada' AND r.fecha >= CURDATE()`, [id]);
   await pool.query("UPDATE clases SET estado = 'Eliminada' WHERE id = ?", [id]);
   if (futuras.length) await pool.query("UPDATE reservas_clases SET estado = 'Cancelada', cancelado_en = NOW() WHERE id IN (?)", [futuras.map(f => f.id)]);
@@ -308,7 +318,9 @@ async function reservasDeSesion(claseId, fecha) {
 // ---------- Correos ----------
 const esc = (t) => require('../utils/html').escaparHtml(t);
 const fechaTexto = (f) => { const [a, m, d] = f.split('-').map(Number); return new Date(a, m - 1, d).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' }); };
+// Aviso a la clienta: notificación en la app (si la tiene) y correo
 function correo(cl, asunto, texto) {
+  if (cl.cliente_id) require('./pushService').aClientes([cl.cliente_id], { titulo: asunto, cuerpo: texto.replace(/<[^>]+>/g, ''), datos: { pestana: 'clases' } });
   const destino = cl.correo || cl.apoderado_correo;
   if (!destino) return;
   emailService.enviar({ to: destino, subject: `${asunto} · GIRL FIT`, html: emailService.plantilla(asunto, `<p>Hola, ${esc(String(cl.nombre).split(' ')[0])}:</p><p>${texto}</p>`) })

@@ -16,6 +16,7 @@ import Progreso from './Progreso';
 import Tienda from './Tienda';
 import MiPerfil, { Avatar } from './MiPerfil';
 import { leerToken } from '../api';
+import { alTocarAviso } from '../notificaciones';
 import { colores, alCambiarPaleta } from '../tema';
 import { API_URL, VERSION } from '../config';
 import { io } from 'socket.io-client';
@@ -41,6 +42,8 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
   const [pestana, setPestana] = useState(recordado.pestana);
   const [perfilAbierto, setPerfilAbierto] = useState(recordado.perfil);
   useEffect(() => { recordado.pestana = pestana; recordado.perfil = perfilAbierto; }, [pestana, perfilAbierto]);
+  // Tocar un aviso del gimnasio abre su pestaña (clase nueva -> Clases, rutina nueva -> Rutina, pedido -> Tienda)
+  useEffect(() => alTocarAviso((p) => { if (PESTANAS.some(x => x.id === p)) { setPerfilAbierto(false); setPestana(p); } }), []);
   const [token, setToken] = useState(null); // para pedir la foto de perfil al servidor
   useEffect(() => { leerToken().then(setToken).catch(() => {}); }, []);
   const [refrescando, setRefrescando] = useState(false);

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "859467413301",
+    "project_id": "girl-fit",
+    "storage_bucket": "girl-fit.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:859467413301:android:1f9cb67c234108fbb1fe7c",
+        "android_client_info": {
+          "package_name": "pe.girlfit.movil"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD2EZ31Hj7gTfWvOutdb75bbRWu_TCYvu0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

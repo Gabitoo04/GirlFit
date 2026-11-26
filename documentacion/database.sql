@@ -1197,6 +1197,24 @@ CREATE TABLE `mi_cuenta_claves` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `push_dispositivos`
+--
+
+DROP TABLE IF EXISTS `push_dispositivos`;
+CREATE TABLE `push_dispositivos` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `cliente_id` int(11) NOT NULL,
+  `token` varchar(200) NOT NULL,
+  `plataforma` varchar(20) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  `usado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_push_token_cliente` (`token`,`cliente_id`),
+  KEY `idx_push_cliente` (`cliente_id`),
+  CONSTRAINT `fk_push_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
 -- Table structure for table `mi_cuenta_dispositivos`
 --
 

@@ -451,6 +451,7 @@ async function recoger(r, ventaId) {
       WHERE v.id = ? AND v.entrega = 'Por enviar' AND p.estado <> 'Cancelado'`, [v.id]);
   if (!u.affectedRows) throw new AppError('Ese pedido se canceló: no lo lleves.', 409);
   avisar();
+  require('./deliveryService').avisarClienta(v.id, 'En camino'); // notificación en la app de la clienta
   return { id: v.id, entrega: 'En camino' };
 }
 

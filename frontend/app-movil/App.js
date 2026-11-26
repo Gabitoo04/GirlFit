@@ -15,7 +15,7 @@ import { miCuenta, leerToken, borrarToken } from './src/api';
 import Ingreso from './src/pantallas/Ingreso';
 import Principal from './src/pantallas/Principal';
 import { Esqueleto, EsqueletoPantalla, PantallaSinConexion, ProveedorAvisos, useEsqueleto } from './src/componentes';
-import { programarMembresia } from './src/notificaciones';
+import { programarMembresia, registrarPush, quitarPush } from './src/notificaciones';
 import { useAvisoActualizacion } from './src/actualizacion';
 import { ProveedorSubidas } from './src/subidas';
 import { colores, alCambiarPaleta, aplicarPaleta, paletaElegida } from './src/tema';
@@ -86,6 +86,9 @@ export default function App() {
     })();
   }, [cargarCuenta, cambiarPaleta]);
 
+  // Avisos del gimnasio (push): al entrar a la cuenta se registra este celular en el servidor
+  useEffect(() => { if (estado === 'cuenta') registrarPush(); }, [estado]);
+
   // Sin conexión: se reintenta sola cada 15 s (la clienta no tiene que hacer nada)
   useEffect(() => {
     if (estado !== 'sin-conexion') return undefined;
@@ -94,6 +97,7 @@ export default function App() {
   }, [estado, cargarCuenta]);
 
   async function salir() {
+    await quitarPush(); // este celular deja de recibir los avisos de esta cuenta
     await miCuenta.salir().catch(() => {}); // el servidor anula el token
     await volverAlIngreso();
   }
