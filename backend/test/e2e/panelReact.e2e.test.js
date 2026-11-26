@@ -61,7 +61,8 @@ describe('Panel React', { skip: (!nav.rutaNavegador() && 'No se encontró Edge n
       await page.waitForSelector('.panel-modulo #btn-toggle-sidebar');
       const antes = await ancho();
       await page.click('.panel-modulo #btn-toggle-sidebar');
-      await nav.esperar(400);
+      // Espera a que termine de moverse (con la máquina cargada 400 ms a veces no alcanzaban)
+      for (let i = 0; i < 25 && (await ancho()) === antes; i++) await nav.esperar(200);
       assert.notEqual(await ancho(), antes, 'el ☰ no movió el menú');
       await page.click('.panel-modulo #btn-toggle-sidebar');
       await nav.esperar(400);
@@ -75,7 +76,7 @@ describe('Panel React', { skip: (!nav.rutaNavegador() && 'No se encontró Edge n
         assert.equal(await marco.$eval('.sidebar', s => getComputedStyle(s).display), 'none', 'el módulo antiguo esconde su menú');
         const a = await ancho();
         await marco.click('#btn-toggle-sidebar');
-        await nav.esperar(400);
+        for (let i = 0; i < 25 && (await ancho()) === a; i++) await nav.esperar(200);
         assert.notEqual(await ancho(), a, 'el ☰ del módulo antiguo no movió el menú');
         await marco.click('#btn-toggle-sidebar');
       }

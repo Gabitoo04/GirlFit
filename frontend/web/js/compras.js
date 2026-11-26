@@ -292,10 +292,16 @@
     // se le avisa ahora y no escribe su tarjeta en vano.
     const cuerpo = { ...f.value, plan_id: plan.id, acepta_terminos: true, verificacion };
     Swal.fire({ title: 'Revisando tus datos…', html: 'Comprobamos tu nombre con tu DNI.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-    try { await api('/api/publico/inscripcion/revisar', cuerpo); } catch (e) { Swal.fire('Revisa tus datos', escaparHTML(e.message), 'warning'); return; }
+    let revision;
+    try { revision = await api('/api/publico/inscripcion/revisar', cuerpo); } catch (e) { Swal.fire('Revisa tus datos', escaparHTML(e.message), 'warning'); return; }
+    // Vino con su pase de invitada: el descuento ya está en el precio
+    if (revision.descuento_invitada > 0) {
+      const ok = await Swal.fire({ icon: 'success', title: '¡Tienes tu descuento de invitada!', html: `Ahorras <b>${soles(revision.descuento_invitada)}</b>: pagas <b>${soles(revision.precio)}</b> en vez de ${soles(plan.precio)}.`, showCancelButton: true, confirmButtonText: 'Continuar al pago', cancelButtonText: 'Cancelar' });
+      if (!ok.isConfirmed) return;
+    }
     const r = await PagoOnline.pagar({
       url: '/api/publico/inscripcion', cuerpo,
-      monto: plan.precio, concepto: `Inscripción ${plan.nombre}`, email: f.value.correo
+      monto: revision.precio || plan.precio, concepto: `Inscripción ${plan.nombre}`, email: f.value.correo
     });
     if (!r) return;
     if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', r.datos.error || 'Intenta nuevamente.', 'error'); return; }
@@ -725,6 +731,57 @@
     return r.isConfirmed ? r.value : null;
   }
 
+  // ====================== PASE DE INVITADA ======================
+  // Un día gratis para quien todavía no es socia: con su correo verificado, una vez por persona. Ese día la reciben en
+  // recepción con su DNI; al día siguiente le llega un descuento para inscribirse.
+  let _pase = null;
+  async function configPase() {
+    if (!_pase) { try { _pase = await api('/api/publico/pase'); } catch (e) { _pase = { activo: false }; } }
+    return _pase;
+  }
+  async function pase() {
+    const c = await configPase();
+    if (!c.activo) return Swal.fire('Pase de invitada', 'Por ahora no estamos dando pases. Escríbenos y te ayudamos.', 'info');
+    const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    const opciones = Array.from({ length: c.dias + 1 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); const v = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return [v, i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : `${DIAS[d.getDay()]} ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`]; });
+    const f = await Swal.fire({
+      title: 'Prueba un día gratis',
+      html: `<div class="text-start">
+          <p class="small text-muted">Ven a conocernos sin pagar. Es un pase por persona, para quien todavía no es socia.${c.descuento > 0 ? ` Si te gusta, al día siguiente te enviamos un <b>descuento de ${soles(c.descuento)}</b> para inscribirte.` : ''}</p>
+          ${campo('w_dni', 'DNI', 'inputmode="numeric" maxlength="8"')}
+          ${camposNombre()}
+          ${campo('w_cel', 'Celular', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}
+          ${campo('w_correo', 'Correo (ahí te llega tu pase)', 'type="email" maxlength="150"')}
+          <label class="form-label small mb-1 mt-2" for="w_dia">¿Qué día vienes?</label>
+          <select id="w_dia" class="form-select">${opciones.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>
+        </div>`,
+      showCancelButton: true, confirmButtonText: 'Pedir mi pase', cancelButtonText: 'Cancelar', focusConfirm: false,
+      didOpen: () => soloDigitos(['w_dni', 'w_cel']),
+      preConfirm: () => {
+        const d = { documento: val('w_dni'), nombres: val('w_nombres'), apellidos: val('w_apellidos'), telefono: val('w_cel'), correo: val('w_correo'), fecha_visita: val('w_dia') };
+        d.nombre = `${d.nombres} ${d.apellidos}`.trim();
+        const error = revisar({ dni: d.documento, nombres: d.nombres, apellidos: d.apellidos, celular: d.telefono, correo: d.correo });
+        if (error) return Swal.showValidationMessage(error);
+        return d;
+      }
+    });
+    if (!f.isConfirmed) return;
+    const verificacion = await verificarCorreo(f.value.correo);
+    if (!verificacion) return;
+    try {
+      const r = await api('/api/publico/pase', { ...f.value, verificacion });
+      Swal.fire({ icon: 'success', title: '¡Te esperamos!', html: `Tu día gratis es el <b>${escaparHTML(r.fecha_texto)}</b>.<br>Acércate a recepción con tu DNI. Te enviamos el pase a tu correo.` });
+    } catch (e) { Swal.fire('No se pudo', escaparHTML(e.message), 'warning'); }
+  }
+  // Botón visible solo si el gimnasio da pases; con ?pase=1 (enlace del inicio) se abre solo
+  document.addEventListener('DOMContentLoaded', async () => {
+    const b = document.getElementById('btnPase');
+    if (!b) return;
+    const c = await configPase();
+    b.classList.toggle('d-none', !c.activo);
+    if (c.activo && new URLSearchParams(location.search).get('pase') === '1') pase();
+  });
+
   // Compra con la sesión de Mi cuenta abierta: misma ruta que la app (/mi-cuenta/tienda), sin pedir DNI ni código de correo
   async function comprarConSesion(sesion, datos) {
     const cuerpo = { cliente_id: sesion.id, carrito: carrito.map(i => ({ id: i.id, cantidad: i.cantidad })), entrega: datos.entrega,
@@ -916,7 +973,7 @@
     cargarTienda();
   }
 
-  window.GirlfitWeb = { inscribir, renovar, agregar, agregarCombo, verCarrito };
+  window.GirlfitWeb = { inscribir, renovar, agregar, agregarCombo, verCarrito, pase };
   // Botones con data-web="accion" (y data-id): sin onclick en el HTML, que la política CSP bloquea
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-web]');

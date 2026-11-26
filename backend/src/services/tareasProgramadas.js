@@ -76,6 +76,9 @@ async function cadaHora() {
   const avisos = await require('./avisosService').procesarAvisosAutomaticos().catch(() => null);
   if (avisos && (avisos.enviados || avisos.errores)) await anotar(`Correos de aviso de vencimiento de membresía: ${avisos.enviados} enviados${avisos.errores ? `, ${avisos.errores} con error` : ''}`, 'membresias');
   await recordarPedidosSinRecoger();
+  // Pase de invitada: al día siguiente de su visita, el correo con el descuento para inscribirse
+  const ofertas = await require('./pasesService').enviarOfertas().catch(e => { console.error('[tareas] Error en ofertas de invitadas:', e.message); return 0; });
+  if (ofertas) await anotar(`Correos de oferta a invitadas que vinieron ayer: ${ofertas}`, 'comunidad');
   await require('./stockService').revisar(); // stock bajo (por si cambió fuera de una venta)
   await require('./notificacionesService').porVencer(require('../utils/constantes').fechaLocal()); // campana: vencen hoy o mañana
   await require('./notificacionesService').rutinasPorRenovar(require('../utils/constantes').fechaLocal()); // rutinas en su fecha límite

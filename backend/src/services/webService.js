@@ -225,13 +225,20 @@ async function revisarInscripcion(data) {
   return { plan, datos, fecha, codigo_amiga: amiga ? amiga.codigo : null };
 }
 
+// Antes de pedir la tarjeta: precio final (con el descuento de invitada si vino con su pase)
+async function precioInscripcion(data) {
+  const { plan, datos } = await revisarInscripcion(data);
+  const r = await require('./pasesService').precioConOferta(precioVigente(plan), datos.documento);
+  return { ok: true, precio: r.precio, descuento_invitada: r.oferta ? r.oferta.descuento : 0 };
+}
+
 async function inscribir(data, ip) {
   const previo = await yaPagado(data.clave);
   if (previo) return previo;
   const { plan, datos, fecha, codigo_amiga } = await revisarInscripcion(data);
   const compra = { datos, fecha_nacimiento: fecha, plan_id: plan.id, plan_nombre: plan.nombre, ip, codigo_amiga };
   const r = await cobrarYRegistrar(
-    { clave: data.clave, token: data.token, pago: data.pago, email: datos.correo, monto: precioVigente(plan), concepto: `Inscripción web - ${plan.nombre} (${datos.nombre})`,
+    { clave: data.clave, token: data.token, pago: data.pago, email: datos.correo, monto: (await require('./pasesService').precioConOferta(precioVigente(plan), datos.documento)).precio, concepto: `Inscripción web - ${plan.nombre} (${datos.nombre})`,
       pendiente: { tipo: 'inscripcion', datos: compra } },
     (metodo) => REGISTRAR.inscripcion(compra, metodo));
   return { ...(await resumenPago(r.transaccion.pago_id)), referencia: r.transaccion.referencia, repetido: r.repetido };
@@ -456,5 +463,5 @@ async function resumenPago(pagoId) {
   return p ? { comprobante: p.comprobante, monto: Number(p.monto), concepto: p.concepto, inicio: p.inicio, vence: p.vence } : {};
 }
 
-module.exports = {
+module.exports = { precioInscripcion,
   renovarCuenta, planes, productos, consultarSocia, revisarInscripcion, inscribir, renovar, comprar, cotizarPedido, cotizarEnApp, comprarEnApp, coincideConDni, REGISTRAR, CONFIRMAR, COTIZAR };

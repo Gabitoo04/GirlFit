@@ -142,6 +142,18 @@ export default function Inscripcion({ sesion, ir }) {
   useEffect(() => { cargarPlanes(); }, [cargarPlanes]);
   useTiempoReal(['planes'], cargarPlanes);
 
+  // ====== PASE DE INVITADA: descuento al inscribirse (vino con su pase y está dentro de sus 48 horas) ======
+  const [ofertaPase, setOfertaPase] = useState(null);
+  useEffect(() => {
+    const dni = String(f.documento || '').trim();
+    if (!/^\d{8}$/.test(dni)) { setOfertaPase(null); return undefined; }
+    let vigente = true;
+    api(`/api/comunidad/pases/oferta/${dni}`).then(r => { if (vigente) setOfertaPase(r.oferta); }).catch(() => { if (vigente) setOfertaPase(null); });
+    return () => { vigente = false; };
+  }, [f.documento]);
+  // Lo que se cobra: el precio de la membresía menos el descuento de invitada (nunca menos de S/ 1)
+  const montoCobrar = f.monto_pago === '' ? '' : (ofertaPase ? Math.max(1, Math.round((Number(f.monto_pago) - ofertaPase.descuento) * 100) / 100).toFixed(2) : f.monto_pago);
+
   // ====== PRECIOS AUTOMÁTICOS ======
   const elegirPlan = (valor) => {
     const p = planes.find(x => x.valor === valor);
@@ -457,7 +469,7 @@ export default function Inscripcion({ sesion, ir }) {
       correo: f.correo.trim(),
       direccion: f.direccion.trim(),
       membresia_tipo: f.membresia_tipo,
-      monto_pago: f.monto_pago,
+      monto_pago: montoCobrar,
       metodo_pago: f.metodo_pago,
       ...(f.metodo_pago === 'Mixto' ? { partes: partesParaEnviar(f.partes) } : {}),
       ...(necesitaOperacion(f.metodo_pago) ? { operacion: f.operacion } : {}),
@@ -483,7 +495,7 @@ export default function Inscripcion({ sesion, ir }) {
     const problemaOperacion = errorOperacion(f.metodo_pago, f.operacion);
     if (problemaOperacion) { Swal.fire('Falta el número de operación', problemaOperacion, 'warning'); return; }
     if (f.metodo_pago === 'Mixto') {
-      const problemaPartes = errorPartes(f.monto_pago, f.partes);
+      const problemaPartes = errorPartes(montoCobrar, f.partes);
       if (problemaPartes) { Swal.fire('Revisa el pago en partes', problemaPartes, 'warning'); return; }
     }
 
@@ -508,7 +520,7 @@ export default function Inscripcion({ sesion, ir }) {
       const result = await api('/api/inscripcion', { metodo: 'POST', cuerpo: datosRegistro });
       if (result.success) {
         cerrarRegistroFacialSplit();
-        setLista({ nombre, membresia: f.membresia_tipo, monto: f.monto_pago, metodo: f.metodo_pago === 'Mixto' ? 'en partes' : f.metodo_pago,
+        setLista({ nombre, membresia: f.membresia_tipo, monto: montoCobrar, metodo: f.metodo_pago === 'Mixto' ? 'en partes' : f.metodo_pago,
           correo: conApoderado ? f.apoderado_correo.trim() : f.correo.trim(), biometria: descriptores.current.length > 0 || huella.current });
       } else {
         Swal.fire('Error', result.error || 'No se pudo completar la inscripción', 'error');
@@ -555,7 +567,7 @@ export default function Inscripcion({ sesion, ir }) {
       if (!f.metodo_pago) return 'Elige el método de pago.';
       const op = errorOperacion(f.metodo_pago, f.operacion);
       if (op) return op;
-      return f.metodo_pago === 'Mixto' ? (errorPartes(f.monto_pago, f.partes) || '') : '';
+      return f.metodo_pago === 'Mixto' ? (errorPartes(montoCobrar, f.partes) || '') : '';
     }
     if (n === 3) {
       if (f.medio === 'hoja') return f.acepta_terminos ? '' : 'Marca que firmó la hoja de términos.';
@@ -700,6 +712,7 @@ export default function Inscripcion({ sesion, ir }) {
             {/* ===== Paso 2: membresía y pago ===== */}
             <div className={`insc-paso-cuerpo${oculto(2)}`} id="paso-pago">
               <h5 className="insc-titulo" id="titulo-membresia">Membresía y pago</h5>
+              {ofertaPase ? <div className="alert alert-success py-2 small"><i className="fas fa-ticket-alt me-1"></i>Vino con su <b>pase de invitada</b>: tiene <b>S/ {ofertaPase.descuento.toFixed(2)} de descuento</b> (vale hasta el {ofertaPase.hasta.slice(8, 10)}/{ofertaPase.hasta.slice(5, 7)} a las {ofertaPase.hasta.slice(11, 16)}). Ya está restado del total.</div> : null}
               <div className="insc-opciones insc-planes" role="radiogroup" aria-label="Membresía" id="membresia_tipo">
                 {planes.map(p => (
                   <button key={p.valor} type="button" role="radio" aria-checked={f.membresia_tipo === p.valor} data-plan={p.valor}
@@ -721,7 +734,7 @@ export default function Inscripcion({ sesion, ir }) {
                   ))}
                 </div>
               </div>
-              {f.metodo_pago === 'Mixto' ? <div className="mt-3"><PartesPago idBase="insc_parte" total={Number(f.monto_pago || 0)} partes={f.partes} alCambiar={poner('partes')} /></div> : null}
+              {f.metodo_pago === 'Mixto' ? <div className="mt-3"><PartesPago idBase="insc_parte" total={Number(montoCobrar || 0)} partes={f.partes} alCambiar={poner('partes')} /></div> : null}
               <div className="row mt-3"><CampoOperacion id="insc_operacion" metodo={f.metodo_pago} valor={f.operacion} alCambiar={poner('operacion')} clase="col-md-6 mb-0" /></div>
               <CodigoAmiga valor={f.codigo_amiga} alCambiar={poner('codigo_amiga')} />
             </div>
@@ -841,7 +854,8 @@ export default function Inscripcion({ sesion, ir }) {
             <div><dt>Método</dt><dd>{metodoTexto || '—'}</dd></div>
             <div><dt>Términos</dt><dd>{faltaEnPaso(3) ? 'Pendiente' : f.medio === 'hoja' ? 'Hoja firmada' : 'Código al correo'}</dd></div>
           </dl>
-          <div className="insc-resumen-total"><span>Total</span><b id="monto_pago">S/ {Number(f.monto_pago || 0).toFixed(2)}</b></div>
+          <div className="insc-resumen-total"><span>Total</span><b id="monto_pago">S/ {Number(montoCobrar || 0).toFixed(2)}</b></div>
+          {ofertaPase ? <div className="small text-success fw-bold" id="insc_oferta_pase"><i className="fas fa-ticket-alt me-1"></i>Descuento de invitada: −S/ {ofertaPase.descuento.toFixed(2)}</div> : null}
         </aside>
       </div>
     </Pagina>

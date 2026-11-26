@@ -29,7 +29,7 @@ module.exports = {
 
   inscribir: responder((req, body) => web.inscribir(body, req.ip)),
   // Antes de pedir la tarjeta: nombres y fecha con RENIEC, correo verificado, que no sea socia (sin cobrar)
-  revisarInscripcion: responder(async (req, body) => { await web.revisarInscripcion(body); return { ok: true }; }),
+  revisarInscripcion: responder((req, body) => web.precioInscripcion(body)), // también dice el precio final (descuento de invitada)
   renovar: responder((req, body) => web.renovar(body)),
   comprar: responder((req, body) => web.comprar(body)),
   cotizarPedido: responder((req, body) => web.cotizarPedido(body)),

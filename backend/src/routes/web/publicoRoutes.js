@@ -15,6 +15,9 @@ const limitePagos = limitarSolicitudes({ max: Number(process.env.WEB_LIMITE_PAGO
 // Catálogo
 router.get('/planes', web.planes);
 router.get('/productos', web.productos);
+// Pase de invitada: si está activo, cuántos días de anticipación y el descuento; y pedirlo (con correo verificado)
+router.get('/pase', (req, res) => { const c = require('../../services/pasesService').config(); res.json({ activo: c.activo, dias: c.dias, descuento: c.descuento }); });
+router.post('/pase', limiteFallos, async (req, res, next) => { try { res.json(await require('../../services/pasesService').pedir(req.body || {})); } catch (e) { next(e); } });
 // "Trae a tu amiga": de quién es un código (solo su primer nombre) y cuántos días gana la amiga. Con límite de fallos.
 router.get('/amiga/:codigo', limiteFallos, async (req, res, next) => {
   try {

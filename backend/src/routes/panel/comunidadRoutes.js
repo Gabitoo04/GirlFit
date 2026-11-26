@@ -59,4 +59,20 @@ router.post('/premios/canjear', solo, json(async (req) => {
   return r;
 }));
 
+// ---------- Pase de invitada ----------
+const pases = require('../../services/pasesService');
+router.get('/pases', solo, json((req) => pases.listar({ q: req.query.q })));
+router.post('/pases/:id/usar', solo, json(async (req) => {
+  const r = await pases.usar(req.params.id, req.session.userId);
+  await bitacora.desdeReq(req, 'MODIFICACION', `Registró el ingreso de la invitada ${r.nombre} (pase de un día)`, auditoria('pases_invitada', r.id));
+  return r;
+}));
+router.put('/pases/config', solo, json(async (req) => {
+  const c = pases.guardarConfig(req.body || {});
+  await bitacora.desdeReq(req, 'MODIFICACION', `Configuró el pase de invitada: ${c.activo ? `descuento de S/ ${c.descuento.toFixed(2)} para inscribirse` : 'pausado'}`, auditoria('pases_invitada', null));
+  return c;
+}));
+// Inscripción en recepción: ¿este DNI tiene descuento de invitada?
+router.get('/pases/oferta/:dni', requireOpcion('inscripcion', 'comunidad'), json(async (req) => ({ oferta: await pases.ofertaPara(String(req.params.dni || '').replace(/\D/g, '').slice(0, 12)) })));
+
 module.exports = router;

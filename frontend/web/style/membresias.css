@@ -91,3 +91,9 @@
 /* "Trae a tu amiga": aviso al llegar con el enlace de una socia */
 .gf-invitacion{ display:flex; gap:14px; align-items:center; background:#fff; border:2px solid #FFD1E3; border-radius:18px; padding:14px 18px; margin:0 auto 22px; max-width:720px; box-shadow:0 2px 12px rgba(101,12,53,.08); }
 .gf-invitacion > i{ font-size:1.8rem; color:var(--pink); }
+.btn-borde{ background:transparent;
+  display:inline-flex; align-items:center; gap:.4rem;
+  border:2px solid var(--gray-dark); color:var(--gray-dark);
+  font-weight:700; padding:.75rem 1.6rem; border-radius:30px; transition:.2s;
+}
+.btn-borde:hover{ background:var(--gray-dark); color:#fff; }

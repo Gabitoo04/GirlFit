@@ -32,11 +32,15 @@ export default function Comunidad({ sesion, ir }) {
   const [guardando, setGuardando] = useState(false);
   const [diasSemana, setDiasSemana] = useState('');
   const [cfgAmiga, setCfgAmiga] = useState(null);
+  const [pases, setPases] = useState(null);
+  const [buscarPase, setBuscarPase] = useState('');
+  const [cfgPase, setCfgPase] = useState(null);
 
   const cargar = useCallback(async () => {
     try {
-      const [p, r, f] = await Promise.all([api('/api/comunidad/premios'), api('/api/comunidad/retos'), api('/api/comunidad/referidos')]);
-      setPremios(p); setRetos(r); setReferidos(f);
+      const [p, r, f, ps] = await Promise.all([api('/api/comunidad/premios'), api('/api/comunidad/retos'), api('/api/comunidad/referidos'), api('/api/comunidad/pases')]);
+      setPremios(p); setRetos(r); setReferidos(f); setPases(ps);
+      setCfgPase(c => c || { activo: ps.config.activo, descuento: String(ps.config.descuento) });
       setDiasSemana(d => d || String(r.config.visitas_semana));
       setCfgAmiga(c => c || { activo: f.config.activo, dias_invita: String(f.config.dias_invita), dias_amiga: String(f.config.dias_amiga) });
     } catch (e) { toast(e.message || 'No se pudo cargar Comunidad', 'error'); }
@@ -45,6 +49,15 @@ export default function Comunidad({ sesion, ir }) {
   useTiempoReal(['comunidad', 'cuentas'], cargar);
 
   const disponibles = (premios || []).filter(p => p.estado === 'Disponible');
+  const listaPases = (pases ? pases.filas : []).filter(p => !buscarPase.trim() || p.documento.startsWith(buscarPase.trim()) || p.nombre.toLowerCase().includes(buscarPase.trim().toLowerCase()));
+  const pagPases = usePaginaLocal(listaPases);
+  async function usarPase(p) {
+    if (!(await confirmar({ icono: 'question', titulo: 'Registrar ingreso', texto: `¿Verificaste el DNI ${p.documento} de ${p.nombre}? El pase vale una sola vez.`, boton: 'Sí, entra' }))) return;
+    try { await api(`/api/comunidad/pases/${p.id}/usar`, { metodo: 'POST' }); toast(`Bienvenida, ${p.nombre.split(' ')[0]}: ingreso registrado`); cargar(); } catch (e) { error('No se pudo', e.message); }
+  }
+  async function guardarPase() {
+    try { await api('/api/comunidad/pases/config', { metodo: 'PUT', cuerpo: cfgPase }); toast('Pase de invitada actualizado'); cargar(); } catch (e) { error('No se guardó', e.message); }
+  }
   const pagPremios = usePaginaLocal(premios);
   const pagReferidos = usePaginaLocal(referidos && referidos.filas);
 
@@ -101,7 +114,8 @@ export default function Comunidad({ sesion, ir }) {
         <FiltrosRapidos valor={pestana} alCambiar={setPestana} opciones={[
           { id: 'canjear', texto: 'Canjear premio', n: premios ? disponibles.length : undefined, tipo: disponibles.length ? 'aviso' : '' },
           { id: 'retos', texto: 'Retos y racha', n: retos ? activos : undefined },
-          { id: 'amigas', texto: 'Trae a tu amiga', n: referidos ? referidos.resumen.inscritas : undefined }
+          { id: 'amigas', texto: 'Trae a tu amiga', n: referidos ? referidos.resumen.inscritas : undefined },
+          { id: 'pases', texto: 'Pases de invitada', n: pases ? pases.resumen.hoy : undefined, tipo: pases && pases.resumen.hoy ? 'aviso' : '' }
         ]} />
       </div>
 
@@ -230,6 +244,52 @@ export default function Comunidad({ sesion, ir }) {
             </table>
           </div>
           <ControlesPagina lista={pagReferidos} />
+        </div>
+      </div>
+
+      {/* ---------- Pases de invitada ---------- */}
+      <div hidden={pestana !== 'pases'}>
+        <div className="com-fila mb-3">
+          <div className="com-tarjeta">
+            <b>Cómo funciona</b>
+            <p className="small text-muted mb-2">Quien todavía no es socia pide en la web un día gratis (con su correo verificado, uno por persona) y elige el día. Ese día la buscas aquí por su DNI y registras su ingreso. Al día siguiente le llega un correo con este descuento para inscribirse en las siguientes 48 horas; sale solo al inscribirse con su DNI.</p>
+            {cfgPase ? (
+              <div className="d-flex align-items-end gap-2 flex-wrap">
+                <CampoNumero etiqueta="Descuento para inscribirse (S/)" id="com_pase_descuento" valor={cfgPase.descuento} alCambiar={(v) => setCfgPase(c => ({ ...c, descuento: v }))} decimales={2} min={0} clase="mb-0" />
+                <div className="form-check mb-2"><input className="form-check-input" type="checkbox" id="com_pase_activo" checked={cfgPase.activo} onChange={e => setCfgPase(c => ({ ...c, activo: e.target.checked }))} /><label className="form-check-label" htmlFor="com_pase_activo">Activo en la web</label></div>
+                <button type="button" className="btn btn-outline-dark fw-bold" onClick={guardarPase}>Guardar</button>
+              </div>
+            ) : null}
+          </div>
+          <div className="com-tarjeta">
+            <b>Resultados</b>
+            {pases ? <div className="com-cifras"><div><span>Vienen hoy</span><b>{pases.resumen.hoy}</b></div><div><span>Próximos días</span><b>{pases.resumen.proximos}</b></div>
+              <div><span>Vinieron</span><b>{pases.resumen.vinieron}</b></div><div><span>Se inscribieron</span><b>{pases.resumen.inscritas}</b></div></div> : null}
+          </div>
+        </div>
+        <div className="com-tarjeta">
+          <input className="form-control mb-2" style={{ maxWidth: 360 }} id="com_buscar_pase" inputMode="search" placeholder="Buscar por DNI o nombre" value={buscarPase} onChange={e => setBuscarPase(e.target.value)} />
+          <div className="table-responsive">
+            <table className="table table-hover align-middle mb-0">
+              <thead><tr><th>Invitada</th><th>Día</th><th>Contacto</th><th>Estado</th><th></th></tr></thead>
+              <tbody id="tabla-pases">
+                {pases === null ? <tr><td colSpan={5}><span className="gf-hueso d-block" style={{ height: 40 }}></span></td></tr>
+                  : !listaPases.length ? <tr><td colSpan={5} className="text-center text-muted py-4">{buscarPase ? 'Nadie con ese DNI o nombre pidió un pase.' : 'Todavía nadie pidió un pase de invitada.'}</td></tr>
+                    : pagPases.filas.map(p => (
+                      <tr key={p.id} data-pase={p.id}>
+                        <td><NombrePersona nombre={p.nombre} /><div className="small text-muted">DNI {p.documento}</div></td>
+                        <td className="small text-nowrap">{p.es_hoy ? <b>Hoy</b> : fecha(p.fecha_visita)}</td>
+                        <td className="small">{p.telefono}<div className="text-muted">{p.correo}</div></td>
+                        <td>{p.estado === 'Usado' ? <><Estado tipo="ok">Vino</Estado><div className="small text-muted">{fecha(p.usado_en)}{p.inscrita ? ' · se inscribió' : p.oferta_hasta ? ` · oferta hasta ${fecha(p.oferta_hasta)}` : ''}</div></>
+                          : p.estado === 'Vencido' ? <Estado tipo="neutro">No vino</Estado> : p.estado === 'Cancelado' ? <Estado tipo="error">Cancelado</Estado>
+                            : p.es_hoy ? <Estado tipo="aviso">Viene hoy</Estado> : <Estado tipo="info">Reservado</Estado>}</td>
+                        <td className="text-end">{p.estado === 'Reservado' && p.es_hoy ? <AccionesFila acciones={[{ texto: 'Registrar ingreso', icono: 'fa-door-open', clase: 'btn-gym fw-bold', onClick: () => usarPase(p) }]} /> : null}</td>
+                      </tr>
+                    ))}
+              </tbody>
+            </table>
+          </div>
+          <ControlesPagina lista={pagPases} />
         </div>
       </div>
 

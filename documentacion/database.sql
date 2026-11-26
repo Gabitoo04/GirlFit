@@ -1406,6 +1406,38 @@ CREATE TABLE `premios_ganados` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
+-- Table structure for table `pases_invitada`
+--
+
+DROP TABLE IF EXISTS `pases_invitada`;
+CREATE TABLE `pases_invitada` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `documento` varchar(12) NOT NULL,
+  `nombre` varchar(150) NOT NULL,
+  `telefono` varchar(15) NOT NULL,
+  `correo` varchar(150) NOT NULL,
+  `fecha_visita` date NOT NULL,
+  `estado` enum('Reservado','Usado','Vencido','Cancelado') NOT NULL DEFAULT 'Reservado',
+  `usado_en` datetime DEFAULT NULL,
+  `usado_por` int(11) DEFAULT NULL,
+  `descuento` decimal(10,2) DEFAULT NULL,
+  `oferta_enviada_en` datetime DEFAULT NULL,
+  `oferta_hasta` datetime DEFAULT NULL,
+  `cliente_id` int(11) DEFAULT NULL,
+  `pago_id` int(11) DEFAULT NULL,
+  `creado_en` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_pases_documento` (`documento`),
+  UNIQUE KEY `uq_pases_correo` (`correo`),
+  UNIQUE KEY `uq_pases_telefono` (`telefono`),
+  KEY `idx_pases_visita` (`fecha_visita`,`estado`),
+  KEY `fk_pases_usado_por` (`usado_por`),
+  KEY `fk_pases_cliente` (`cliente_id`),
+  CONSTRAINT `fk_pases_usado_por` FOREIGN KEY (`usado_por`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_pases_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
 -- Table structure for table `ventas`
 --
 

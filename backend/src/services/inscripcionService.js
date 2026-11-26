@@ -129,6 +129,9 @@ class InscripcionService {
       if (!plan) throw new AppError('La membresía seleccionada no existe o está inactivo.');
       const dias = plan.duracion_dias;
       data.monto_pago = precioVigente(plan); // con la oferta vigente, si la hay
+      // Vino con un pase de invitada: su descuento para inscribirse (48 horas tras el correo)
+      const conPase = await require('./pasesService').precioConOferta(data.monto_pago, data.documento);
+      data.monto_pago = conPase.precio;
       // Pago en partes: las partes deben sumar justo el precio
       const cobro = await pagoPartes.metodoYPartes(data.metodo_pago, data.partes, data.monto_pago, { canal, operacion: data.operacion });
 
@@ -154,7 +157,8 @@ class InscripcionService {
         fecha_vencimiento: fechaFin,
         estado: 'Activa',
         observaciones: [vigente ? `Reinscripción (continúa tras la vigente hasta ${vigente.fecha_vencimiento})` : null,
-          regalo ? `+${regalo} días a favor por "Trae a tu amiga"` : null].filter(Boolean).join(' | ') || null
+          regalo ? `+${regalo} días a favor por "Trae a tu amiga"` : null,
+          conPase.oferta ? `Descuento de invitada: S/ ${conPase.oferta.descuento.toFixed(2)}` : null].filter(Boolean).join(' | ') || null
       }, { transaction: t });
 
       const nuevoPago = await Pago.create({
@@ -202,6 +206,7 @@ class InscripcionService {
       }
       await t.commit();
       galeria.invalidar(nuevoCliente.id); // La nueva clienta ya puede ser reconocida en la asistencia en vivo
+      if (conPase.oferta) await require('./pasesService').marcarInscrita(conPase.oferta.id, nuevoCliente.id, nuevoPago.id).catch(() => {});
       // La invitó una amiga: las dos ganan sus días (la inscripción ya está pagada)
       if (amiga) await referidos.registrar({ referidoraId: amiga.id, referidaId: nuevoCliente.id, pagoId: nuevoPago.id, membresiaId: nuevaMembresia.id })
         .catch(e => console.error('Trae a tu amiga:', e.message));
