@@ -5,6 +5,14 @@ name: Pruebas
 on:
   push:
     branches: [main, v3.1-correcciones]
+    # Sin pruebas cuando el cambio es solo de la app del celular, del kit del servidor o de documentación: estas
+    # pruebas no revisan nada de eso y cada corrida gasta ~7 minutos del cupo mensual gratis de GitHub Actions.
+    paths-ignore:
+      - 'frontend/app-movil/**'
+      - 'deploy/**'
+      - 'documentacion/**'
+      - '**/*.md'
+      - '.github/workflows/apk.yml'
   pull_request:
     branches: [main]
 
