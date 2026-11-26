@@ -22,7 +22,7 @@
 <link href="/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="/vendor/bootstrap-icons/bootstrap-icons.min.css">
 <link rel="stylesheet" href="../style/styles.css?v=20261126">
-<link rel="stylesheet" href="../style/mi-cuenta.css?v=20261125c">
+<link rel="stylesheet" href="../style/mi-cuenta.css?v=20261126c">
 </head>
 <body>
 
@@ -136,39 +136,34 @@
       </div>
       <div id="mcCuentas" class="mc-cuentas d-none"></div>
 
-      <!-- Pestañas -->
+      <!-- Pestañas: 5 grupos (antes eran 9) para encontrar todo rápido en el celular -->
       <nav class="mc-tabs" id="mcTabs" role="tablist" aria-label="Secciones de Mi cuenta">
-        <button type="button" role="tab" data-tab="membresia"><i class="bi bi-gem"></i>Membresía</button>
-        <button type="button" role="tab" data-tab="datos"><i class="bi bi-person-vcard"></i>Datos</button>
-        <button type="button" role="tab" data-tab="rutina"><i class="bi bi-clipboard2-pulse"></i>Rutina</button>
-        <button type="button" role="tab" data-tab="progreso"><i class="bi bi-graph-up-arrow"></i>Mi progreso</button>
+        <button type="button" role="tab" data-tab="inicio"><i class="bi bi-gem"></i>Inicio</button>
+        <button type="button" role="tab" data-tab="entrenar"><i class="bi bi-clipboard2-pulse"></i>Entrenar</button>
         <button type="button" role="tab" data-tab="clases"><i class="bi bi-calendar-heart"></i>Clases</button>
-        <button type="button" role="tab" data-tab="asistencias"><i class="bi bi-calendar-check"></i>Asistencias</button>
-        <button type="button" role="tab" data-tab="comunidad"><i class="bi bi-heart"></i>Retos y amigas</button>
-        <button type="button" role="tab" data-tab="pagos"><i class="bi bi-receipt"></i>Pagos</button>
-        <button type="button" role="tab" data-tab="pedidos" class="d-none"><i class="bi bi-truck"></i>Mis pedidos<span class="mc-tab-n d-none" id="mcPedidosN"></span></button>
+        <button type="button" role="tab" data-tab="compras"><i class="bi bi-receipt"></i>Pagos y pedidos<span class="mc-tab-n d-none" id="mcPedidosN"></span></button>
+        <button type="button" role="tab" data-tab="perfil"><i class="bi bi-person-vcard"></i>Mi perfil</button>
       </nav>
 
-      <section class="mc-seccion" data-seccion="membresia" role="tabpanel" aria-label="Membresía">
+      <!-- Inicio: membresía (con Renovar) y asistencias -->
+      <section class="mc-seccion" data-seccion="inicio" role="tabpanel" aria-label="Inicio">
         <div class="mc-memb-grid">
           <div id="mcMembresia"></div>
           <div class="mc-tarjeta" id="mcMembExtra"></div>
         </div>
-      </section>
-
-      <section class="mc-seccion" data-seccion="datos" role="tabpanel" aria-label="Datos" hidden>
-        <div class="mc-tarjeta mc-angosta">
-          <div id="mcDatos"></div>
-          <button type="button" id="mcEliminarAbrir" class="mc-eliminar"><i class="bi bi-trash3"></i>Eliminar mi cuenta</button>
+        <h2 class="mc-titulo-grupo"><i class="bi bi-calendar-check"></i>Mis asistencias</h2>
+        <div class="mc-tarjeta">
+          <div class="mc-cifra-grande"><b id="mcAsistMes"></b><span>ingresos este mes</span></div>
+          <div id="mcAsistencias"></div>
         </div>
       </section>
 
-      <section class="mc-seccion" data-seccion="rutina" role="tabpanel" aria-label="Rutina" hidden>
+      <!-- Entrenar: ciclo, rutina y progreso -->
+      <section class="mc-seccion" data-seccion="entrenar" role="tabpanel" aria-label="Entrenar" hidden>
         <div id="mcCiclo"></div>
+        <h2 class="mc-titulo-grupo"><i class="bi bi-clipboard2-pulse"></i>Mi rutina</h2>
         <div class="mc-tarjeta"><div id="mcRutina"></div></div>
-      </section>
-
-      <section class="mc-seccion" data-seccion="progreso" role="tabpanel" aria-label="Mi progreso" hidden>
+        <h2 class="mc-titulo-grupo"><i class="bi bi-graph-up-arrow"></i>Mi progreso</h2>
         <div id="mcProgreso"></div>
       </section>
 
@@ -176,25 +171,26 @@
         <div id="mcClases"></div>
       </section>
 
-      <section class="mc-seccion" data-seccion="asistencias" role="tabpanel" aria-label="Asistencias" hidden>
-        <div class="mc-tarjeta">
-          <div class="mc-cifra-grande"><b id="mcAsistMes"></b><span>ingresos este mes</span></div>
-          <div id="mcAsistencias"></div>
+      <!-- Pagos y pedidos: los pedidos de la tienda aparecen solo si tiene alguno -->
+      <section class="mc-seccion" data-seccion="compras" role="tabpanel" aria-label="Pagos y pedidos" hidden>
+        <div id="mcPedidosTarjeta" class="d-none">
+          <h2 class="mc-titulo-grupo mt-0"><i class="bi bi-truck"></i>Mis pedidos</h2>
+          <p class="mc-sub mb-3">Sigue tu pedido: se actualiza solo cuando sale del gimnasio y cuando llega.</p>
+          <div id="mcPedidos"></div>
         </div>
-      </section>
-
-      <section class="mc-seccion" data-seccion="comunidad" role="tabpanel" aria-label="Retos y amigas" hidden>
-        <div id="mcComunidad"></div>
-      </section>
-
-      <section class="mc-seccion" data-seccion="pagos" role="tabpanel" aria-label="Pagos" hidden>
+        <h2 class="mc-titulo-grupo"><i class="bi bi-receipt"></i>Mis pagos</h2>
         <div class="mc-tarjeta"><div id="mcPagos"></div></div>
       </section>
 
-      <section class="mc-seccion" data-seccion="pedidos" role="tabpanel" aria-label="Mis pedidos" hidden>
-        <div id="mcPedidosTarjeta" class="d-none">
-          <p class="mc-sub mb-3">Sigue tu pedido: se actualiza solo cuando sale del gimnasio y cuando llega.</p>
-          <div id="mcPedidos"></div>
+      <!-- Mi perfil: datos, retos y amigas, y eliminar la cuenta -->
+      <section class="mc-seccion" data-seccion="perfil" role="tabpanel" aria-label="Mi perfil" hidden>
+        <div class="mc-tarjeta mc-angosta">
+          <div id="mcDatos"></div>
+        </div>
+        <h2 class="mc-titulo-grupo"><i class="bi bi-heart"></i>Retos y amigas</h2>
+        <div id="mcComunidad"></div>
+        <div class="mc-angosta mt-3">
+          <button type="button" id="mcEliminarAbrir" class="mc-eliminar"><i class="bi bi-trash3"></i>Eliminar mi cuenta</button>
         </div>
       </section>
     </div>
@@ -288,6 +284,6 @@
 <script src="/js/mapaCuerpo.js?v=20261014"></script>
 <script src="../js/mapaDelivery.js?v=20261119"></script>
 <script src="/js/pagoOnline.js?v=20261104"></script>
-<script src="../js/mi-cuenta.js?v=20261125d"></script>
+<script src="../js/mi-cuenta.js?v=20261126d"></script>
 </body>
 </html>

@@ -206,7 +206,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
     await entrarWeb(page, s);
     await page.waitForSelector('#mcPanel:not(.d-none)', { timeout: 8000 });
-    await page.click('#mcTabs [data-tab="rutina"]'); // Mi cuenta va por pestañas
+    await page.click('#mcTabs [data-tab="entrenar"]'); // Mi cuenta va por pestañas
     await page.$eval('.mc-dia', d => { d.open = true; });
     await page.click('.mc-ejercicio[data-ejercicio="Sentadilla con barra"]');
     await page.waitForSelector('#mcGuia.show .mc-guia-fotos img', { timeout: 8000 });
@@ -403,9 +403,9 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await cuenta.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
     await entrarWeb(cuenta, s);
     // La pestaña "Mis pedidos" aparece con su pedido (y un contador de los que aún no llegan)
-    await cuenta.waitForSelector('#mcTabs [data-tab="pedidos"]:not(.d-none)', { timeout: 8000 });
+    await cuenta.waitForSelector('#mcPedidosTarjeta:not(.d-none)', { timeout: 8000 });
     assert.equal(await cuenta.$eval('#mcPedidosN', x => x.textContent), '1');
-    await cuenta.click('#mcTabs [data-tab="pedidos"]');
+    await cuenta.click('#mcTabs [data-tab="compras"]');
     await cuenta.waitForSelector('#mcPedidos .mc-paso.actual', { visible: true, timeout: 8000 });
     assert.match(await cuenta.$eval('#mcPedidos .mc-paso.actual', x => x.innerText), /Preparando/);
     await nav.esperarTiempoReal(cuenta);
@@ -505,8 +505,8 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     const page = await nav.pagina(e);
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
     await entrarWeb(page, s);
-    await page.waitForSelector('#mcTabs [data-tab="rutina"]', { visible: true, timeout: 15000 });
-    await page.click('#mcTabs [data-tab="rutina"]');
+    await page.waitForSelector('#mcTabs [data-tab="entrenar"]', { visible: true, timeout: 15000 });
+    await page.click('#mcTabs [data-tab="entrenar"]');
     await page.waitForSelector('.mc-ciclo-invitar', { visible: true, timeout: 10000 });
     await page.click('.mc-ciclo-invitar');
     await page.waitForSelector('#mcCicloForm');
@@ -523,8 +523,8 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
     await entrarWeb(page, s);
     const caja = `[data-cancelar-pedido="${v.id}"]`;
-    await page.waitForSelector('#mcTabs [data-tab="pedidos"]:not(.d-none)', { timeout: 15000 });
-    await page.click('#mcTabs [data-tab="pedidos"]');
+    await page.waitForSelector('#mcPedidosTarjeta:not(.d-none)', { timeout: 15000 });
+    await page.click('#mcTabs [data-tab="compras"]');
     await page.waitForSelector(`${caja} button`, { visible: true, timeout: 15000 });
     await page.click(`${caja} button`); // Cancelar pedido
     await page.waitForSelector(`${caja} [data-paso="no"]`);
@@ -550,8 +550,8 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
       : req.continue());
     await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
     await entrarWeb(page, s);
-    await page.waitForSelector('#mcTabs [data-tab="pedidos"]:not(.d-none)', { timeout: 8000 });
-    await page.click('#mcTabs [data-tab="pedidos"]');
+    await page.waitForSelector('#mcPedidosTarjeta:not(.d-none)', { timeout: 8000 });
+    await page.click('#mcTabs [data-tab="compras"]');
     await page.waitForFunction(() => /No tenemos su ubicación en vivo/.test((document.querySelector('.mc-rep') || {}).innerText || ''), { timeout: 15000 });
     assert.match(await page.$eval('.mc-rep', x => x.innerText), /Mototaxi de Don José/);
     // Con el WhatsApp del gimnasio configurado, el pedido muestra cómo escribirle

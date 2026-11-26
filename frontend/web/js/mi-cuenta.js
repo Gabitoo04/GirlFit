@@ -134,25 +134,28 @@
     } finally { ocupado(boton, false, 'Eliminar'); }
   });
 
-  // ---------- Pestañas (diseño del prototipo): Membresía, Datos, Rutina, Mi progreso, Clases, Asistencias, Pagos, Mis pedidos ----------
+  // ---------- Pestañas: Inicio (membresía y asistencias), Entrenar (ciclo, rutina y progreso), Clases,
+  // Pagos y pedidos, Mi perfil (datos y retos). Antes eran 9; los nombres viejos guardados se llevan a su grupo.
   // La pestaña elegida se recuerda en esta pestaña del navegador (si recarga, vuelve a la misma).
-  const leerTab = () => { try { return sessionStorage.getItem('gf_mc_tab') || 'membresia'; } catch (e) { return 'membresia'; } };
+  const GRUPO = { membresia: 'inicio', asistencias: 'inicio', rutina: 'entrenar', progreso: 'entrenar', pagos: 'compras', pedidos: 'compras', datos: 'perfil', comunidad: 'perfil' };
+  const leerTab = () => { let t = 'inicio'; try { t = sessionStorage.getItem('gf_mc_tab') || 'inicio'; } catch (e) { /* sin almacenamiento */ } return GRUPO[t] || t; };
   let tabActual = leerTab();
   function irTab(t, guardar = true) {
+    t = GRUPO[t] || t;
     const boton = document.querySelector(`#mcTabs [data-tab="${t}"]`);
-    if (!boton || boton.classList.contains('d-none')) t = 'membresia';
+    if (!boton || boton.classList.contains('d-none')) t = 'inicio';
     tabActual = t;
     if (guardar) { try { sessionStorage.setItem('gf_mc_tab', t); } catch (e) { /* sin almacenamiento */ } }
     document.querySelectorAll('#mcTabs [data-tab]').forEach(b => { const si = b.dataset.tab === t; b.classList.toggle('activa', si); b.setAttribute('aria-selected', si); });
     document.querySelectorAll('#mcPanel [data-seccion]').forEach(sec => { sec.hidden = sec.dataset.seccion !== t; });
     // Un mapa que se dibujó escondido necesita volver a medirse al mostrarse
-    if (t === 'pedidos') setTimeout(() => seguidores.forEach(x => { x.ajustar(); }), 50);
+    if (t === 'compras') setTimeout(() => seguidores.forEach(x => { x.ajustar(); }), 50);
   }
   $('mcTabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
     if (b) { irTab(b.dataset.tab); b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }
   });
-  irTab(tabActual, false); // "Mis pedidos" aparece cuando cargan sus pedidos: ahí se vuelve a ella si era la elegida
+  irTab(tabActual, false);
 
   // ---------- Panel ----------
   const SITUACION = { 'Vigente': 'ok', 'Por vencer': 'aviso', 'Congelada': 'info', 'Vencida': 'mal' };
@@ -498,15 +501,12 @@
       abrirMapas(pedidos);
     } catch (err) { tarjeta.classList.add('d-none'); pestanaPedidos([]); }
   }
-  // La pestaña "Mis pedidos" solo aparece si tiene pedidos; el número cuenta los que todavía no le llegan
+  // "Mis pedidos" (dentro de Pagos y pedidos) solo aparece si tiene pedidos; el número de la pestaña cuenta los que
+  // todavía no le llegan
   function pestanaPedidos(pedidos) {
-    const b = document.querySelector('#mcTabs [data-tab="pedidos"]');
-    b.classList.toggle('d-none', !pedidos.length);
     const activos = pedidos.filter(p => p.entrega !== 'Entregado').length;
     $('mcPedidosN').textContent = activos;
     $('mcPedidosN').classList.toggle('d-none', !activos);
-    if (!pedidos.length && tabActual === 'pedidos') irTab('membresia', false);
-    else if (pedidos.length && leerTab() === 'pedidos' && tabActual !== 'pedidos') irTab('pedidos');
   }
 
   // Cancelar un pedido por pagar al recibir mientras se prepara: primero pregunta, luego cancela
@@ -530,46 +530,15 @@
     }
   });
 
-  // ---------- Renovar en línea desde Mi cuenta (sin ir al gimnasio) ----------
-  // Elige la membresía, ve desde cuándo empieza y paga con tarjeta o Yape (Mercado Pago, pagoOnline.js). El cobro y el
-  // registro son los mismos de la página Membresías; la sesión de Mi cuenta reemplaza al DNI y el celular.
-  const diaSiguiente = (f) => { const d = new Date(String(f).slice(0, 10) + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); }; // fecha AAAA-MM-DD + 1 día
-  async function renovarEnLinea() {
-    if (!window.Swal || !window.PagoOnline) return;
-    const m = ultimoResumen && ultimoResumen.membresia;
-    let planes;
-    try { planes = await api('/api/publico/planes'); } catch (e) { Swal.fire('No se pudo cargar', e.message, 'error'); return; }
-    if (!planes.length) { Swal.fire('Sin membresías', 'Por ahora no hay membresías disponibles en línea. Acércate a recepción.', 'info'); return; }
-    const precio = (p) => Number(p.precio); // ya viene con la oferta aplicada (precio_normal = sin oferta)
-    const actualId = m && (planes.find(p => p.nombre === m.plan) || {}).id;
-    const elegido = await Swal.fire({
-      title: m ? 'Renovar membresía' : 'Elige tu membresía',
-      html: `<div class="mc-planes text-start" role="radiogroup" aria-label="Membresías">${planes.map(p => `
-        <label class="mc-plan"><input type="radio" name="mcPlan" value="${Number(p.id)}" ${p.id === actualId ? 'checked' : ''}>
-          <span class="mc-plan-info"><strong>${esc(p.nombre)}</strong><small>${p.duracion_dias ? Number(p.duracion_dias) + ' días' : ''}${p.precio_normal ? ' · en oferta' : ''}</small></span>
-          <span class="mc-plan-precio">${p.precio_normal ? `<s>${soles(p.precio_normal)}</s> ` : ''}${soles(precio(p))}</span></label>`).join('')}</div>`,
-      showCancelButton: true, confirmButtonColor: '#AD5577', cancelButtonColor: '#6c757d', confirmButtonText: 'Continuar', cancelButtonText: 'Cancelar', focusConfirm: false,
-      preConfirm: () => { const r = document.querySelector('input[name="mcPlan"]:checked'); if (!r) { Swal.showValidationMessage('Elige una membresía'); return false; } return Number(r.value); }
-    });
-    if (!elegido.isConfirmed) return;
-    const plan = planes.find(p => p.id === elegido.value);
-    const sigue = m && m.situacion !== 'Vencida';
-    const ok = await Swal.fire({
-      icon: 'info', title: plan.nombre,
-      html: `${sigue ? `Tu membresía actual sigue vigente hasta el <b>${fecha(m.vence)}</b>. La nueva se suma a continuación y empieza el <b>${fecha(diaSiguiente(m.vence))}</b>, así no pierdes ningún día.` : 'Tu nueva membresía empieza hoy.'}<br><br>Total: <b>${soles(precio(plan))}</b>`,
-      showCancelButton: true, confirmButtonColor: '#AD5577', cancelButtonColor: '#6c757d', confirmButtonText: `Pagar ${soles(precio(plan))}`, cancelButtonText: 'Cancelar'
-    });
-    if (!ok.isConfirmed) return;
-    const r = await PagoOnline.pagar({
-      url: '/api/publico/mi-cuenta/renovar', cuerpo: { cliente_id: actual, plan_id: plan.id },
-      monto: precio(plan), concepto: `Renovación ${plan.nombre}`, email: (ultimoResumen && ultimoResumen.correo) || ''
-    });
-    if (!r) return;
-    if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', (r.datos && r.datos.error) || 'Intenta nuevamente.', 'error'); return; }
-    Swal.fire({ icon: 'success', confirmButtonColor: '#AD5577', title: '¡Membresía renovada!', html: `Vigente del <b>${fecha(r.datos.inicio)}</b> al <b>${fecha(r.datos.vence)}</b>.<br>Comprobante: <b>${esc(r.datos.comprobante || '')}</b><br><small>Si tienes correo registrado, te enviamos el comprobante.</small>` });
-    cargar(actual).catch(() => {});
+  // ---------- Renovar: lleva a Membresías, que ya la reconoce por su sesión ----------
+  // Allí elige la membresía y solo paga (sin DNI ni datos). Se recuerda qué cuenta estaba viendo (propia o de una
+  // menor a su cargo) para proponerla primero.
+  function irARenovar() {
+    try { sessionStorage.setItem('girlfit_cuenta_renovar', String(actual)); } catch (e) { /* sin almacenamiento */ }
+    const destino = 'membresias.html#planesGrid';
+    if (!(window.GF && GF.navegar && GF.navegar(destino))) window.location.assign(destino);
   }
-  $('mcMembresia').addEventListener('click', (e) => { if (e.target.closest('[data-renovar]')) renovarEnLinea(); });
+  $('mcMembresia').addEventListener('click', (e) => { if (e.target.closest('[data-renovar]')) irARenovar(); });
 
   // ---------- Guía de cada ejercicio: fotos, pasos y músculos que trabaja ----------
   const modal = () => bootstrap.Modal.getOrCreateInstance($('mcGuia'));

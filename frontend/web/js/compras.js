@@ -147,6 +147,12 @@
             </div>
           </div>`;
       }).join('');
+      // Con Mi cuenta abierta ya sabemos quién es: un solo botón por membresía, sin formulario de datos
+      sesionMiCuenta().then((s) => {
+        if (!s) return;
+        grid.querySelectorAll('[data-web="inscribir"]').forEach(b => { b.textContent = 'Elegir esta membresía'; });
+        grid.querySelectorAll('.plan-renovar').forEach(b => b.classList.add('d-none'));
+      });
     } catch (e) {
       grid.innerHTML = `<div class="text-center text-danger py-5">${escaparHTML(e.message)}</div>`;
     }
@@ -236,9 +242,60 @@
     } catch (e) { /* sin aviso */ }
   }
 
+  const diaSiguiente = (f) => { const d = new Date(String(f).slice(0, 10) + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); }; // fecha AAAA-MM-DD + 1 día
+
+  // ---------- Con Mi cuenta abierta: la web ya sabe quién es ----------
+  // Sesión de Mi cuenta (o null). La misma que usa la tienda para comprar sin volver a escribir los datos.
+  async function sesionMiCuenta() {
+    try { const s = await api('/api/publico/mi-cuenta/sesion'); return s && s.id ? s : null; } catch (e) { return null; }
+  }
+  // Renovar sin DNI ni celular: elige para quién (si tiene menores a cargo), ve desde cuándo empieza y paga con tarjeta o
+  // Yape. El cobro y el registro son los de Mi cuenta (/api/publico/mi-cuenta/renovar).
+  async function renovarConSesion(plan, sesion) {
+    const cuentas = sesion.cuentas || [];
+    let id = sesion.id;
+    let preferida = null; // la cuenta que estaba viendo en Mi cuenta al tocar "Renovar"
+    try { preferida = Number(sessionStorage.getItem('girlfit_cuenta_renovar')) || null; } catch (e) { /* sin almacenamiento */ }
+    if (cuentas.length > 1) {
+      const el = await Swal.fire({
+        title: '¿Para quién es la membresía?', input: 'radio',
+        inputOptions: Object.fromEntries(cuentas.map(c => [String(c.id), escaparHTML(c.nombre)])),
+        inputValue: String(cuentas.some(c => c.id === preferida) ? preferida : sesion.id),
+        showCancelButton: true, confirmButtonText: 'Continuar', cancelButtonText: 'Cancelar',
+        inputValidator: (v) => (!v ? 'Elige una cuenta' : undefined)
+      });
+      if (!el.isConfirmed) return;
+      id = Number(el.value);
+    }
+    Swal.fire({ title: 'Un momento…', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    let d;
+    try { d = await api(`/api/publico/mi-cuenta?cliente=${encodeURIComponent(id)}`); } catch (e) { Swal.fire('No pudimos abrir tu cuenta', escaparHTML(e.message), 'error'); return; }
+    const m = d.membresia;
+    const sigue = m && m.situacion !== 'Vencida';
+    const ok = await Swal.fire({
+      icon: 'info', title: escaparHTML(plan.nombre),
+      html: `<div class="gf-comprando text-start"><i class="bi bi-person-check"></i><span>Para <b>${escaparHTML(String(d.nombre || '').trim())}</b><small>Con tu sesión de Mi cuenta: no tienes que escribir tus datos.</small></span></div>
+        <div class="mt-3">${sigue
+          ? `Tu membresía <b>${escaparHTML(m.plan)}</b> sigue vigente hasta el <b>${fecha(m.vence)}</b>.<br>La nueva se suma a continuación y empieza el <b>${fecha(diaSiguiente(m.vence))}</b>, así no pierdes ningún día.`
+          : 'Tu nueva membresía empieza hoy.'}</div>
+        <div class="mt-3">Total: <b>${soles(plan.precio)}</b></div>`,
+      showCancelButton: true, confirmButtonText: `Pagar ${soles(plan.precio)}`, cancelButtonText: 'Cancelar'
+    });
+    if (!ok.isConfirmed) return;
+    const r = await PagoOnline.pagar({
+      url: '/api/publico/mi-cuenta/renovar', cuerpo: { cliente_id: id, plan_id: plan.id },
+      monto: plan.precio, concepto: `Renovación ${plan.nombre}`, email: d.correo || ''
+    });
+    if (!r) return;
+    if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', (r.datos && r.datos.error) || 'Intenta nuevamente.', 'error'); return; }
+    Swal.fire({ icon: 'success', title: '¡Membresía renovada!', html: `Vigente del <b>${fecha(r.datos.inicio)}</b> al <b>${fecha(r.datos.vence)}</b>.<br>Comprobante: <b>${escaparHTML(r.datos.comprobante || '')}</b><br><small>Si tienes correo registrado, te enviamos el comprobante. Lo ves también en Mi cuenta.</small>` });
+  }
+
   async function inscribir(planId) {
     const plan = _planes.find(p => p.id === planId);
     if (!plan) return;
+    const sesion = await sesionMiCuenta();
+    if (sesion) return renovarConSesion(plan, sesion); // ya es socia y entró a Mi cuenta: no se vuelve a inscribir
     const f = await Swal.fire({
       title: 'Inscripción',
       html: `<div class="text-start">
@@ -313,10 +370,11 @@
     });
   }
 
-  const diaSiguiente = (f) => { const d = new Date(String(f).slice(0, 10) + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); }; // fecha AAAA-MM-DD + 1 día
   async function renovar(planId) {
     const plan = _planes.find(p => p.id === planId);
     if (!plan) return;
+    const sesion = await sesionMiCuenta();
+    if (sesion) return renovarConSesion(plan, sesion);
     const f = await Swal.fire({
       title: 'Renovar membresía',
       html: `<div class="text-start">
