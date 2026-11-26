@@ -49,3 +49,8 @@ export function reducirFoto(archivo, { lado = 1200, maxMB = 15, calidad = 0.82, 
     img.src = URL.createObjectURL(archivo);
   });
 }
+
+// Cargo del personal según su género (pedido del usuario: hay entrenadores y un recepcionista hombres). Los perfiles se
+// llaman como siempre ("Entrenadora"); solo cambia cómo se muestra.
+const MASCULINO = { Entrenadora: 'Entrenador', Administradora: 'Administrador', Cajera: 'Cajero' };
+export const cargo = (perfil, genero) => (genero === 'Masculino' && MASCULINO[perfil]) || perfil || '';

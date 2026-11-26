@@ -35,7 +35,7 @@ const MODULOS = {
   auth: 'Acceso al sistema', asistencias: 'Asistencias', caja: 'Cierre de caja', carrusel: 'Carrusel', clases: 'Clases', clientes: 'Clientas',
   configuracion: 'Configuración', gestion_tienda: 'Gestión de tienda', inscripcion: 'Inscripción', membresias: 'Membresías', pagos: 'Pagos',
   perfiles: 'Perfiles', productos: 'Productos', reclamaciones: 'Reclamaciones', reportes: 'Reportes', rutinas: 'Rutinas', usuarios: 'Usuarios',
-  sedes: 'Sedes', entrenadoras: 'Entrenadoras', espacios: 'Espacios', equipos: 'Equipos', personal: 'Personal', cuentas: 'Cuentas'
+  sedes: 'Sedes', entrenadoras: 'Equipo de entrenamiento', espacios: 'Espacios', equipos: 'Equipos', personal: 'Personal', cuentas: 'Cuentas'
 };
 // Ícono y color de cada evento (lista de actividad, como el prototipo)
 const ICONO_ACCION = {

@@ -1,6 +1,7 @@
 // Menú del avatar (arriba a la derecha): turno del día, Mi perfil y Cerrar sesión. Misma apariencia y
 // comportamiento que el panel antiguo (frontend/panel/js/menu.js, clases gf-usuario-*).
 // "Mi perfil": foto, mis datos, contraseña y mis horas (componentes/MiPerfil.jsx).
+import { cargo } from '../nucleo/util';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import MiPerfil from './MiPerfil.jsx';
 import { api } from '../nucleo/api';
@@ -79,7 +80,7 @@ export default function MenuUsuario({ sesion }) {
   return (
     <div className={`gf-usuario${abierto ? ' abierto' : ''}`} ref={caja}>
       <button type="button" className="gf-usuario-btn" aria-haspopup="menu" aria-expanded={abierto} title="Mi cuenta" onClick={() => setAbierto(a => !a)}>
-        <span className="gf-usuario-texto"><span className="user-display-name">{sesion.nombre}</span><span className="user-display-profile">{sesion.perfil}</span></span>
+        <span className="gf-usuario-texto"><span className="user-display-name">{sesion.nombre}</span><span className="user-display-profile">{cargo(sesion.perfil, sesion.genero)}</span></span>
         <Avatar foto={foto} nombre={sesion.nombre} />
         <i className="fas fa-chevron-down gf-usuario-flecha" aria-hidden="true"></i>
       </button>
@@ -87,7 +88,7 @@ export default function MenuUsuario({ sesion }) {
         <div className="gf-usuario-menu" role="menu">
           <div className="gf-usuario-cabecera">
             <Avatar foto={foto} nombre={sesion.nombre} grande />
-            <div><strong className="user-display-name">{sesion.nombre}</strong><small className="user-display-profile">{sesion.perfil}</small></div>
+            <div><strong className="user-display-name">{sesion.nombre}</strong><small className="user-display-profile">{cargo(sesion.perfil, sesion.genero)}</small></div>
           </div>
           {turno && (turno.abierto || turno.minutos_hoy) ? (
             <div className={`gf-usuario-turno${enTurno ? ' activo' : ''}`}>

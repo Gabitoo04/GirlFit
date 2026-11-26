@@ -39,6 +39,13 @@ function datosUsuario(data) {
   };
 }
 
+// Género del personal: solo Femenino o Masculino (por defecto Femenino)
+function generoDe(v) {
+  if (v === undefined || v === null || v === '') return 'Femenino';
+  if (!['Femenino', 'Masculino'].includes(v)) throw new AppError('Elige el género: Femenino o Masculino.');
+  return v;
+}
+
 class UsuarioService {
   async obtenerUsuarios() {
     return await usuarioRepository.findAll();
@@ -65,6 +72,7 @@ class UsuarioService {
       dni: data.dni || null,
       celular: data.celular || null,
       contrato_planta: data.contrato_planta === true,
+      genero: generoDe(data.genero),
       estado: data.estado || 'Activo'
     });
 
@@ -91,6 +99,7 @@ class UsuarioService {
       estado: data.estado
     };
     if (typeof data.contrato_planta === 'boolean') payload.contrato_planta = data.contrato_planta;
+    if (data.genero !== undefined) payload.genero = generoDe(data.genero);
 
     // Actualizar contraseña solo si el admin escribe una nueva
     if (data.password && data.password.trim() !== '') {

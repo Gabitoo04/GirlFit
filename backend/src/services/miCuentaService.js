@@ -174,8 +174,9 @@ async function resumen(clienteId) {
 
   // Rutina asignada (con los ejercicios por día si se armó con el armador)
   const [[r]] = await pool.query(
-    `SELECT r.nombre, r.dias_semana, r.grupos_musculares, r.ejercicios, a.observaciones, DATE_FORMAT(a.desde, '%Y-%m-%d') AS desde, DATE_FORMAT(a.vence, '%Y-%m-%d') AS vence
-     FROM cliente_rutinas a JOIN rutinas r ON r.id = a.rutina_id
+    `SELECT r.nombre, r.dias_semana, r.grupos_musculares, r.ejercicios, a.observaciones, DATE_FORMAT(a.desde, '%Y-%m-%d') AS desde, DATE_FORMAT(a.vence, '%Y-%m-%d') AS vence,
+            u.nombre AS asigno, u.genero AS asigno_genero
+     FROM cliente_rutinas a JOIN rutinas r ON r.id = a.rutina_id LEFT JOIN usuarios u ON u.id = a.asignado_por
      WHERE a.cliente_id = ? AND a.estado = 'Activa' ORDER BY a.desde DESC LIMIT 1`, [clienteId]);
   let rutina = null;
   if (r) {
@@ -184,7 +185,7 @@ async function resumen(clienteId) {
       const lista = JSON.parse(r.ejercicios || '');
       if (Array.isArray(lista)) dias = lista.sort((a, b) => a.diaSemana - b.diaSemana).map(d => ({ dia: DIAS[d.diaSemana] || 'Día', musculos: (d.musculos || []).map(x => ({ nombre: x.nombre, ejercicios: x.ejercicios || [] })) }));
     } catch (e) { dias = null; }
-    rutina = { nombre: r.nombre, dias_semana: r.dias_semana, enfoque: r.grupos_musculares, indicaciones: r.observaciones, desde: r.desde, vence: r.vence, vencida: !!(r.vence && r.vence < hoy), dias, texto: dias ? null : r.ejercicios };
+    rutina = { entrenador: r.asigno ? { nombre: String(r.asigno).split(/\s+/)[0], genero: r.asigno_genero } : null, nombre: r.nombre, dias_semana: r.dias_semana, enfoque: r.grupos_musculares, indicaciones: r.observaciones, desde: r.desde, vence: r.vence, vencida: !!(r.vence && r.vence < hoy), dias, texto: dias ? null : r.ejercicios };
   }
 
   const [asistencias] = await pool.query(

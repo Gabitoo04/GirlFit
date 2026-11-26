@@ -73,7 +73,7 @@ export default function Entrenadoras({ sesion, ir }) {
       await api(id ? `/api/entrenadoras/${id}` : '/api/entrenadoras', { metodo: id ? 'PUT' : 'POST', cuerpo: datos });
       ed.guardado(id);
       setFoto(undefined);
-      toast('Entrenadora guardada');
+      toast('Guardado');
       await cargar();
     } catch (e) { advertencia('Revisa los datos', e.message); }
     setGuardando(false);
@@ -81,11 +81,11 @@ export default function Entrenadoras({ sesion, ir }) {
 
   async function eliminar() {
     const e = editando;
-    const si = await confirmar({ titulo: 'Eliminar entrenadora', html: `¿Eliminar a <b>${escaparHTML(e.nombre)}</b>? Dejará de verse en la web.`, boton: 'Eliminar', peligro: true });
+    const si = await confirmar({ titulo: 'Eliminar del equipo', html: `¿Eliminar a <b>${escaparHTML(e.nombre)}</b>? Dejará de verse en la web.`, boton: 'Eliminar', peligro: true });
     if (!si) return;
     try {
       await api(`/api/entrenadoras/${e.id}`, { metodo: 'DELETE' });
-      toast('Entrenadora eliminada');
+      toast('Eliminado del equipo');
       ed.setEditando(null);
       cargar();
     } catch (err) { error('Error', err.message); }
@@ -128,17 +128,17 @@ export default function Entrenadoras({ sesion, ir }) {
   const visibles = previa.filter(e => e.estado === 'Activo' || (editando && (e.id === editando.id || e.id === 'nuevo')));
 
   return (
-    <Pagina titulo="Entrenadoras" icono="fa-user-tie" sesion={sesion} ir={ir}>
+    <Pagina titulo="Equipo de entrenamiento" icono="fa-user-tie" sesion={sesion} ir={ir}>
       <div className="gf-web">
         <div className="gf-web-izq">
-          <ListaWeb id="grid-entrenadoras" titulo="Equipo en la web" ayuda="Solo se ven las que actives" forma="redonda"
+          <ListaWeb id="grid-entrenadoras" titulo="Equipo en la web" ayuda="Solo se ven los que actives" forma="redonda"
             items={items} cargando={lista === null} falla={falla} ocupado={ocupado}
-            vacio="Aún no hay entrenadoras. Agrégalas para que se vean en la página web."
+            vacio="Aún no hay nadie en el equipo. Agrega a los entrenadores y entrenadoras para que se vean en la página web."
             elegido={editando && editando.id} alElegir={ed.elegir} alMover={mover} alVisible={cambiarVisible}
-            textoAgregar="Agregar entrenadora" alAgregar={ed.agregar} />
+            textoAgregar="Agregar al equipo" alAgregar={ed.agregar} />
 
           {editando ? (
-            <EditorWeb id="editor-entrenadora" titulo={editando.id ? 'Editar entrenadora' : 'Nueva entrenadora'} alGuardar={guardar} alCancelar={ed.cancelar}
+            <EditorWeb id="editor-entrenadora" titulo={editando.id ? `Editar ${editando.genero === 'Masculino' ? 'entrenador' : 'entrenadora'}` : 'Nueva persona del equipo'} alGuardar={guardar} alCancelar={ed.cancelar}
               alEliminar={editando.id ? eliminar : null} guardando={guardando}>
               <div className="gf-web-foto">
                 <div className="gf-web-foto-caja" style={{ width: 84, height: 105, background: fotoVista ? '#FCE4EE' : undefined }}>
@@ -180,7 +180,7 @@ export default function Entrenadoras({ sesion, ir }) {
         <VistaPrevia>
           {(movil) => (visibles.length ? (
             <div className="gf-web-previa-cuerpo">
-              <h4>Entrenadoras</h4>
+              <h4>Equipo de entrenamiento</h4>
               <div className="esp-previa" style={{ gridTemplateColumns: `repeat(${movil ? 1 : 2}, minmax(0, 1fr))` }}>
                 {visibles.map(e => (
                   <div key={e.id} className={`esp-previa-item ent-previa${editando && (e.id === editando.id || e.id === 'nuevo') ? ' gf-web-anillo' : ''}${e.estado === 'Activo' ? '' : ' oculto'}`}>
@@ -198,7 +198,7 @@ export default function Entrenadoras({ sesion, ir }) {
         </VistaPrevia>
       </div>
 
-      <Recortador foto={porRecortar} proporcion={4 / 5} ancho={800} titulo="Encuadra la foto de la entrenadora"
+      <Recortador foto={porRecortar} proporcion={4 / 5} ancho={800} titulo="Encuadra la foto"
         alCancelar={() => setPorRecortar(null)} alListo={(recorte) => { setFoto(recorte); setPorRecortar(null); }} />
     </Pagina>
   );

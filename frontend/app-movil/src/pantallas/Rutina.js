@@ -42,12 +42,15 @@ function DiasRutina({ dias, verGuia, inicial = 0 }) {
   ));
 }
 
+// La pestaña dice quién la armó, según su género (hay entrenadores y entrenadoras)
+const tituloGimnasio = (r) => (r && r.entrenador ? (r.entrenador.genero === 'Masculino' ? 'De mi entrenador' : 'De mi entrenadora') : 'Del gimnasio');
+
 // ---------- Rutina de la entrenadora ----------
 function DeMiEntrenadora({ r, verGuia, irAMisRutinas }) {
   if (!r) {
     return (
-      <Tarjeta titulo="De mi entrenadora">
-        <Text style={estilos.gris}>Aún no tienes una rutina asignada. Pídesela a tu entrenadora en el gimnasio.</Text>
+      <Tarjeta titulo="Del gimnasio">
+        <Text style={estilos.gris}>Aún no tienes una rutina asignada. Pídela al equipo de entrenamiento en el gimnasio.</Text>
         <Boton texto="Mientras, arma la tuya" secundario onPress={irAMisRutinas} />
       </Tarjeta>
     );
@@ -56,13 +59,14 @@ function DeMiEntrenadora({ r, verGuia, irAMisRutinas }) {
     <View>
       <Tarjeta titulo="Tu rutina">
         <Text style={estilos.nombre}>{r.nombre}</Text>
+        {r.entrenador ? <Text style={estilos.gris}>Te la armó {r.entrenador.genero === 'Masculino' ? 'tu entrenador' : 'tu entrenadora'} {r.entrenador.nombre}</Text> : null}
         <View style={estilos.detalle}>
           <Text style={estilos.textoDetalle}>Desde el {fecha(r.desde)}{r.vence && !r.vencida ? ` · vigente hasta el ${fecha(r.vence)}` : ''}</Text>
           {r.dias_semana ? <Text style={estilos.textoDetalle}>Días: {r.dias_semana}</Text> : null}
           {r.enfoque ? <Text style={estilos.textoDetalle}>Enfoque: {r.enfoque}</Text> : null}
         </View>
         {r.vencida ? (
-          <Text style={estilos.vencida}>Tu rutina venció el {fecha(r.vence)}. Pídele a tu entrenadora una nueva para seguir avanzando.</Text>
+          <Text style={estilos.vencida}>Tu rutina venció el {fecha(r.vence)}. Pídele {r.entrenador ? `${r.entrenador.genero === 'Masculino' ? 'a tu entrenador' : 'a tu entrenadora'} ${r.entrenador.nombre}` : 'al equipo de entrenamiento'} una nueva para seguir avanzando.</Text>
         ) : null}
         {r.indicaciones ? <Text style={estilos.indicaciones}>{r.indicaciones}</Text> : null}
       </Tarjeta>
@@ -317,7 +321,7 @@ function MisRutinas({ clienteId, verGuia, recargarAviso }) {
         <Tarjeta style={{ alignItems: 'center', paddingVertical: 28 }}>
           <View style={estilos.circuloVacio}><Ionicons name="barbell-outline" size={28} color={colores.rosa} /></View>
           <Text style={estilos.tituloVacio}>Arma tu propia rutina</Text>
-          <Text style={[estilos.gris, { textAlign: 'center' }]}>Elige los días y los ejercicios, o parte de una plantilla del gimnasio. Si quieres una rutina hecha por una profesional, pídesela a tu entrenadora.</Text>
+          <Text style={[estilos.gris, { textAlign: 'center' }]}>Elige los días y los ejercicios, o parte de una plantilla del gimnasio. Si quieres una rutina hecha por un profesional, pídela al equipo de entrenamiento.</Text>
           <Boton texto="Crear mi rutina" icono="add" onPress={() => setEligiendo(true)} style={{ alignSelf: 'stretch' }} />
         </Tarjeta>
       ) : <Boton texto="Crear mi rutina" icono="add" onPress={() => setEligiendo(true)} style={{ marginTop: 0, marginBottom: 12 }} />}
@@ -366,7 +370,7 @@ export default function Rutina({ datos, recargarAviso }) {
 
   return (
     <View>
-      <Segmentado opciones={[['entrenadora', 'De mi entrenadora'], ['mias', 'Mis rutinas']]} valor={parte} alCambiar={setParte} />
+      <Segmentado opciones={[['entrenadora', tituloGimnasio(datos.rutina)], ['mias', 'Mis rutinas']]} valor={parte} alCambiar={setParte} />
 
       {parte === 'entrenadora'
         ? <DeMiEntrenadora r={datos.rutina} verGuia={verGuia} irAMisRutinas={() => setParte('mias')} />

@@ -12,6 +12,8 @@
     if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch(() => {});
   }
   const $ = (id) => document.getElementById(id);
+  // A quién pedirle la rutina: a quien se la armó (con su género) o al equipo
+  const quienRutina = (r) => (r && r.entrenador ? `${r.entrenador.genero === 'Masculino' ? 'a tu entrenador' : 'a tu entrenadora'} ${esc(r.entrenador.nombre)}` : 'al equipo de entrenamiento');
   const esc = (t) => String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fecha = (f) => (f ? String(f).slice(0, 10).split('-').reverse().join('/') : '-');
   const soles = (n) => 'S/ ' + Number(n || 0).toFixed(2);
@@ -186,10 +188,10 @@
     pintarMembresia(m, d);
     const r = d.rutina;
     $('mcRutina').innerHTML = !r
-      ? '<p class="mc-vacio">Aún no tienes una rutina asignada. Pídesela a tu entrenadora en el gimnasio.</p>'
-      : `<h3>${esc(r.nombre)}</h3>
+      ? '<p class="mc-vacio">Aún no tienes una rutina asignada. Pídela al equipo de entrenamiento en el gimnasio.</p>'
+      : `<h3>${esc(r.nombre)}</h3>${r.entrenador ? `<p class="mc-sub mb-1"><i class="bi bi-person-check"></i> Te la armó ${r.entrenador.genero === 'Masculino' ? 'tu entrenador' : 'tu entrenadora'} ${esc(r.entrenador.nombre)}</p>` : ''}
         <p class="mc-sub">${esc(r.dias_semana || '')}${r.enfoque ? ' · ' + esc(r.enfoque) : ''} · desde el ${fecha(r.desde)}${r.vence && !r.vencida ? ` · <strong>vigente hasta el ${fecha(r.vence)}</strong>` : ''}</p>
-        ${r.vencida ? `<p class="mc-aviso-vence"><i class="bi bi-hourglass-bottom"></i> Tu rutina venció el ${fecha(r.vence)}. Pídele a tu entrenadora una nueva para seguir avanzando.</p>` : ''}
+        ${r.vencida ? `<p class="mc-aviso-vence"><i class="bi bi-hourglass-bottom"></i> Tu rutina venció el ${fecha(r.vence)}. Pídele ${quienRutina(r)} una nueva para seguir avanzando.</p>` : ''}
         ${r.indicaciones ? `<p class="mc-nota"><i class="bi bi-chat-heart"></i> ${esc(r.indicaciones)}</p>` : ''}
         ${r.dias ? `<div class="mc-dias-rutina">${r.dias.map(dia => `
           <details class="mc-dia"><summary>${esc(dia.dia)}</summary>
@@ -582,7 +584,7 @@
           <div>
             <p><strong>Trabaja:</strong> ${esc(g.musculo)}${g.secundarios.length ? `<br><span class="mc-sub">También: ${esc(g.secundarios.join(', '))}</span>` : ''}</p>
             <p><strong>Equipo:</strong> ${esc(g.equipo || '-')}</p>
-            ${g.pasos ? `<ol class="mc-guia-pasos">${g.pasos.map(p => `<li>${esc(p)}</li>`).join('')}</ol>` : '<p class="mc-sub">Pide a tu entrenadora que te muestre la técnica la primera vez.</p>'}
+            ${g.pasos ? `<ol class="mc-guia-pasos">${g.pasos.map(p => `<li>${esc(p)}</li>`).join('')}</ol>` : '<p class="mc-sub">Pide en el gimnasio que te muestren la técnica la primera vez.</p>'}
           </div>
         </div>
         ${g.fuente_fotos ? `<p class="mc-sub mc-guia-fuente">Fotos: ${esc(g.fuente_fotos)}.</p>` : ''}`;
@@ -772,7 +774,7 @@
   $('mcCuentas').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) cargar(b.dataset.id).catch(() => {}); });
   // Si ya había ingresado (la sesión dura 2 horas), se muestra el panel directo
   cargar().catch(() => {});
-  // Tiempo real: la entrenadora asigna una rutina, se registra un pago o una asistencia -> el panel se actualiza solo
+  // Tiempo real: le asignan una rutina, se registra un pago o una asistencia -> el panel se actualiza solo
   document.addEventListener('gf:actualizado', (e) => {
     const areas = (e.detail && e.detail.areas) || [];
     if ($('mcPanel').classList.contains('d-none')) return;

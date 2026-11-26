@@ -64,7 +64,7 @@ document.addEventListener('DOMContentLoaded', function () {
       equipo = lista;
       // Título según el equipo: si hay entrenadores hombres, uno neutro
       const titulo = document.querySelector('.page-header-gf h1');
-      if (titulo) titulo.textContent = lista.some(function (t) { return t.genero === 'Masculino'; }) ? 'Nuestro equipo de entrenamiento' : 'Entrenadoras certificadas';
+      if (titulo) titulo.textContent = 'Nuestro equipo de entrenamiento';
       entrenadorasGrid.innerHTML = lista.map(function (t, i) {
         return `
         <div class="col-6 col-md-4 col-lg-3">

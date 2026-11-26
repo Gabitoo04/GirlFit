@@ -82,7 +82,7 @@ class AuthController {
         // Misma fuente que usa el backend para autorizar (perfil y opciones activos)
         const rutasPermitidas = [...await obtenerRutasPerfil(req.session.userPerfil)];
         // Avatar: la foto de perfil (versión para que el navegador no muestre una vieja)
-        const [[f]] = await require('../../config/db').pool.query('SELECT foto IS NOT NULL AS tiene_foto, foto_version FROM usuarios WHERE id = ?', [req.session.userId]);
+        const [[f]] = await require('../../config/db').pool.query('SELECT foto IS NOT NULL AS tiene_foto, foto_version, genero FROM usuarios WHERE id = ?', [req.session.userId]);
         
         res.json({
           loggedIn: true,
@@ -91,6 +91,7 @@ class AuthController {
             nombre: req.session.userNombre,
             correo: req.session.userCorreo,
             perfil: req.session.userPerfil,
+            genero: f ? f.genero : 'Femenino', // para decir "Entrenador" o "Entrenadora"
             opciones: rutasPermitidas,
             foto: f && f.tiene_foto ? `/api/mi-perfil/foto/${req.session.userId}?v=${f.foto_version}` : null
           }

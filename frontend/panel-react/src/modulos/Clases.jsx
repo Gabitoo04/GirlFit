@@ -204,7 +204,7 @@ export default function Clases({ sesion, ir }) {
           <div className="table-container mb-4">
             <div className="table-responsive">
               <table className="table table-hover align-middle mb-0">
-                <thead className="table-active"><tr><th>Fecha</th><th>Horario</th><th>Clase</th><th className="d-none d-md-table-cell">Entrenadora</th><th className="d-none d-lg-table-cell">Sede</th><th>Cupos</th><th>Estado</th><th></th></tr></thead>
+                <thead className="table-active"><tr><th>Fecha</th><th>Horario</th><th>Clase</th><th className="d-none d-md-table-cell">Quién la dicta</th><th className="d-none d-lg-table-cell">Sede</th><th>Cupos</th><th>Estado</th><th></th></tr></thead>
                 <tbody>
                   {deUnDia.map(c => (
                     <tr key={c.id}>
@@ -231,7 +231,7 @@ export default function Clases({ sesion, ir }) {
       <div className="table-container">
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0">
-            <thead className="table-active"><tr><th>Día</th><th>Horario</th><th>Clase</th><th className="d-none d-md-table-cell">Entrenadora</th><th className="d-none d-lg-table-cell">Sede</th><th className="d-none d-md-table-cell">Duración</th><th>Cupos</th><th>Estado</th><th></th></tr></thead>
+            <thead className="table-active"><tr><th>Día</th><th>Horario</th><th>Clase</th><th className="d-none d-md-table-cell">Quién la dicta</th><th className="d-none d-lg-table-cell">Sede</th><th className="d-none d-md-table-cell">Duración</th><th>Cupos</th><th>Estado</th><th></th></tr></thead>
             <tbody id="tabla-clases">
               {fallaClases ? <tr><td colSpan={9} className="text-center text-danger py-4">{fallaClases}</td></tr>
                 : semanales === null ? <FilasCargando columnas={9} />
@@ -278,7 +278,7 @@ export default function Clases({ sesion, ir }) {
                 <div className="col-6"><Campo etiqueta="Hora de inicio" tipo="time" valor={editando.hora} alCambiar={poner('hora')} obligatorio clase="" /></div>
                 <div className="col-6"><CampoNumero etiqueta="Duración (min)" valor={editando.duracion} alCambiar={poner('duracion')} min={15} max={240} maxLength={3} obligatorio clase="" /></div>
                 <div className="col-6"><CampoNumero etiqueta="Cupos" valor={editando.cupos} alCambiar={poner('cupos')} min={1} max={500} obligatorio clase="" /></div>
-                <div className="col-6"><Selector etiqueta="Entrenadora" valor={editando.entrenadora} alCambiar={poner('entrenadora')} opciones={opcionesDe(entrenadoras)} clase="" /></div>
+                <div className="col-6"><Selector etiqueta="Quién la dicta" valor={editando.entrenadora} alCambiar={poner('entrenadora')} opciones={opcionesDe(entrenadoras)} clase="" /></div>
                 <div className="col-6"><Selector etiqueta="Sede" valor={editando.sede} alCambiar={poner('sede')} opciones={opcionesDe(sedes)} clase="" /></div>
                 <div className="col-6"><Selector etiqueta="Estado" valor={editando.estado} alCambiar={poner('estado')} opciones={['Activa', 'Inactiva']} clase="" /></div>
               </div>

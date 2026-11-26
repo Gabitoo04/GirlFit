@@ -183,7 +183,7 @@ describe('Panel React: flujos de los módulos', { skip: (!nav.rutaNavegador() &&
       await page.click('#editor-entrenadora button[type=submit]');
       await nav.esperar(400);
       assert.ok(await page.$('#editor-entrenadora .is-invalid'), 'nombre muy corto en rojo');
-      assert.equal(await page.$eval('#editor-entrenadora .gf-web-titulo', t => t.textContent), 'Nueva entrenadora', 'no se guardó');
+      assert.equal(await page.$eval('#editor-entrenadora .gf-web-titulo', t => t.textContent), 'Nueva persona del equipo', 'no se guardó');
       assert.equal((await admin.get('/api/entrenadoras')).datos.filter(x => x.nombre === 'An').length, 0, 'tampoco llegó al servidor');
       assert.deepEqual(page.erroresJS, []);
     } finally { await page.cerrar(); }

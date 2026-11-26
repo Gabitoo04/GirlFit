@@ -55,7 +55,7 @@ export default function Sedes({ sesion, ir }) {
 
   async function eliminar() {
     const s = editando;
-    const si = await confirmar({ titulo: 'Eliminar sede', html: `¿Eliminar <b>${escaparHTML(s.nombre)}</b>? Dejará de verse en la web y sus entrenadoras quedarán sin sede.`, boton: 'Eliminar', peligro: true });
+    const si = await confirmar({ titulo: 'Eliminar sede', html: `¿Eliminar <b>${escaparHTML(s.nombre)}</b>? Dejará de verse en la web y su equipo de entrenamiento quedará sin sede.`, boton: 'Eliminar', peligro: true });
     if (!si) return;
     try {
       await api(`/api/sedes/${s.id}`, { metodo: 'DELETE' });
@@ -93,7 +93,7 @@ export default function Sedes({ sesion, ir }) {
 
   const items = (sedes || []).map(s => ({
     id: s.id, titulo: s.nombre, icono: 'fas fa-map-marker-alt', visible: s.estado === 'Activo',
-    detalle: [s.direccion, `${s.entrenadoras || 0} ${Number(s.entrenadoras) === 1 ? 'entrenadora' : 'entrenadoras'}`, conMapa(s) ? null : 'sin mapa'].filter(Boolean).join(' · ')
+    detalle: [s.direccion, `${s.entrenadoras || 0} ${Number(s.entrenadoras) === 1 ? 'persona del equipo' : 'personas del equipo'}`, conMapa(s) ? null : 'sin mapa'].filter(Boolean).join(' · ')
   }));
   const previa = (sedes || []).map(s => (editando && s.id === editando.id ? { ...s, ...editando } : s));
   if (editando && !editando.id) previa.push({ ...editando, id: 'nuevo' });

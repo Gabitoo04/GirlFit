@@ -18,7 +18,7 @@ import { hoyTexto, reducirFoto } from '../nucleo/util';
 import './Carrusel.css';
 import { rangoFecha } from '../nucleo/fechas';
 
-const DESTINOS = { membresias: 'Membresías', tienda: 'Tienda', espacios: 'Espacios', entrenadoras: 'Entrenadoras', locales: 'Locales' };
+const DESTINOS = { membresias: 'Membresías', tienda: 'Tienda', espacios: 'Espacios', entrenadoras: 'Equipo', locales: 'Locales' };
 const VACIA = { id: null, titulo: '', texto: '', boton_texto: '', boton_destino: '', desde: '', hasta: '', orden: '0', estado: 'Activo', completa: false, foto: null, encuadre: '50% 50%' };
 const fecha = (f) => (f ? f.split('-').reverse().join('/') : '');
 

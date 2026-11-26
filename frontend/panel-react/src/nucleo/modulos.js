@@ -19,7 +19,7 @@ export const GRUPOS = [
   ['Página Web', 'fa-globe', [
     ['carrusel', 'fa-photo-film', 'Carrusel del inicio'],
     ['gestion_tienda', 'fa-store', 'Gestión de Tienda'], ['sedes', 'fa-map-marker-alt', 'Sedes'],
-    ['entrenadoras', 'fa-user-tie', 'Entrenadoras'], ['espacios', 'fa-images', 'Espacios']]],
+    ['entrenadoras', 'fa-user-tie', 'Equipo de entrenamiento'], ['espacios', 'fa-images', 'Espacios']]],
   ['Administración', 'fa-user-shield', [
     ['reportes', 'fa-chart-line', 'Reportes'], ['auditoria', 'fa-shield-alt', 'Auditoría'], ['reclamaciones', 'fa-book', 'Libro de Reclamaciones'],
     ['usuarios', 'fa-users', 'Usuarios'], ['perfiles', 'fa-id-badge', 'Perfiles'], ['configuracion', 'fa-cog', 'Configuración']]]
@@ -37,7 +37,7 @@ export const SECCIONES = [
   { texto: 'Asistencias', icono: 'fa-clipboard-check', sinPestanas: true, pestanas: [['asistencia_live', 'Cámara'], ['asistencias', 'Manual']] },
   { texto: 'Ventas', icono: 'fa-money-bill-wave', pestanas: [['pagos', 'Cobros'], ['historial_ventas', 'Historial de ventas']] },
   { texto: 'Página web', icono: 'fa-globe', pestanas: [['carrusel', 'Carrusel'], ['espacios', 'Espacios'], ['sedes', 'Sedes'],
-    ['entrenadoras', 'Entrenadoras'], ['gestion_tienda', 'Inicio y contacto']] },
+    ['entrenadoras', 'Equipo'], ['gestion_tienda', 'Inicio y contacto']] },
   { texto: 'Personal y permisos', icono: 'fa-user-shield', pestanas: [['usuarios', 'Personal'], ['perfiles', 'Perfiles']] },
   { texto: 'Auditoría y reclamos', icono: 'fa-shield-alt', pestanas: [['auditoria', 'Auditoría'], ['reclamaciones', 'Libro de Reclamaciones']] }
 ];

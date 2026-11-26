@@ -19,13 +19,13 @@ import { AccionesFila, Buscador, Estado, FilaVacia, NombrePersona, FilasCargando
 import { api } from '../nucleo/api';
 import { confirmar, error, escaparHTML, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
-import { dividirNombre, hoyTexto, unirNombre } from '../nucleo/util';
+import { dividirNombre, hoyTexto, unirNombre, cargo } from '../nucleo/util';
 import './Usuarios.css';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 import { rangoFecha } from '../nucleo/fechas';
 import { registrarHuella, mensajeErrorHuella } from '../nucleo/huella';
 
-const VACIO = { id: null, nombres: '', apellidos: '', dni: '', celular: '', correo: '', password: '', perfil: '', estado: 'Activo', contrato_planta: false };
+const VACIO = { id: null, nombres: '', apellidos: '', dni: '', celular: '', correo: '', password: '', perfil: '', genero: 'Femenino', estado: 'Activo', contrato_planta: false };
 
 // Cómo se marcó cada registro del personal
 const COMO = {
@@ -88,14 +88,14 @@ export default function Usuarios({ sesion, ir }) {
   const abrir = (u) => {
     if (!u) { setEditando({ ...VACIO, perfil: perfiles.length ? perfiles[0].nombre : '' }); return; }
     const partes = dividirNombre(u.nombre);
-    setEditando({ id: u.id, nombre: u.nombre, huellas: Number(u.huellas) || 0, nombres: partes.nombres, apellidos: partes.apellidos, dni: u.dni || '', celular: u.celular || '', correo: u.correo || '', password: '', perfil: u.perfil, estado: u.estado, contrato_planta: !!u.contrato_planta });
+    setEditando({ id: u.id, nombre: u.nombre, huellas: Number(u.huellas) || 0, nombres: partes.nombres, apellidos: partes.apellidos, dni: u.dni || '', celular: u.celular || '', correo: u.correo || '', password: '', perfil: u.perfil, genero: u.genero || 'Femenino', estado: u.estado, contrato_planta: !!u.contrato_planta });
   };
   const poner = (campo) => (valor) => setEditando(e => ({ ...e, [campo]: valor }));
 
   async function guardar(ev) {
     ev.preventDefault();
-    const { id, nombres, apellidos, correo, perfil, dni, celular, estado, password, contrato_planta } = editando;
-    const data = { nombre: unirNombre(nombres, apellidos), correo, perfil, dni, celular, estado, contrato_planta: !!contrato_planta };
+    const { id, nombres, apellidos, correo, perfil, genero, dni, celular, estado, password, contrato_planta } = editando;
+    const data = { nombre: unirNombre(nombres, apellidos), correo, perfil, genero, dni, celular, estado, contrato_planta: !!contrato_planta };
     if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/.test(data.nombre)) {
       toast('El nombre solo puede contener letras y espacios', 'error');
       return;
@@ -271,7 +271,7 @@ export default function Usuarios({ sesion, ir }) {
                         </div>
                       </div>
                       <div className="d-flex flex-wrap gap-1">
-                        <span className="usu-chip perfil"><i className="far fa-id-card"></i>{item.perfil}</span>
+                        <span className="usu-chip perfil"><i className="far fa-id-card"></i>{cargo(item.perfil, item.genero)}</span>
                         <span className={`usu-chip usu-huella ${conHuella ? 'si' : 'no'}`} title={conHuella ? 'Marca su turno con la huella' : 'Marca su turno a mano desde Mi perfil'}><i className="fas fa-fingerprint"></i>{conHuella ? 'Con huella' : 'Sin huella'}</span>
                         {item.contrato_planta ? <span className="usu-chip info" title="Contrato en planta 100%: entrena gratis fuera de su turno">Planta</span> : null}
                         {item.dni ? <span className="usu-chip">DNI {item.dni}</span> : null}
@@ -351,7 +351,7 @@ export default function Usuarios({ sesion, ir }) {
                     : !datos.filas.length ? <FilaVacia columnas={7} icono="fa-clock" texto="Sin registros en este período" detalle="Cuando alguien marque su turno aparecerá aquí." accion={{ texto: 'Agregar registro', icono: 'fa-plus', onClick: abrirAgregar }} />
                       : pagTurnos.filas.map(f => (
                         <tr key={f.id}>
-                          <td><div className="d-flex align-items-center gap-2"><Avatar u={f} clase="mini" /><NombrePersona nombre={f.nombre} /><small className="text-muted d-none d-md-inline">{f.perfil}</small></div></td>
+                          <td><div className="d-flex align-items-center gap-2"><Avatar u={f} clase="mini" /><NombrePersona nombre={f.nombre} /><small className="text-muted d-none d-md-inline">{cargo(f.perfil, f.genero)}</small></div></td>
                           <td>{fechaCorta(f.fecha)}</td>
                           <td>{f.entrada}</td>
                           <td>{f.tipo !== 'Entrenamiento' && f.salida ? f.salida : <span className="text-muted">—</span>}</td>
@@ -394,10 +394,19 @@ export default function Usuarios({ sesion, ir }) {
                 {editando.id ? <div id="pwd-help" className="form-text">Deja en blanco si no deseas cambiarla.</div> : null}
               </div>
               <div>
+                <span className="form-label d-block">Género</span>
+                <div className="d-flex flex-wrap gap-2" role="radiogroup" aria-label="Género" id="u-genero">
+                  {[['Femenino', 'Mujer'], ['Masculino', 'Hombre']].map(([v, t]) => (
+                    <button key={v} type="button" role="radio" aria-checked={editando.genero === v} className={`usu-opcion${editando.genero === v ? ' activo' : ''}`} onClick={() => poner('genero')(v)}>{t}</button>
+                  ))}
+                </div>
+                <small className="text-muted">Para decir "Entrenador" o "Entrenadora" en el panel y en la app de las clientas.</small>
+              </div>
+              <div>
                 <span className="form-label d-block">Perfil</span>
                 <div className="d-flex flex-wrap gap-2" role="radiogroup" aria-label="Perfil">
                   {(perfiles.some(p => p.nombre === editando.perfil) || !editando.perfil ? perfiles.map(p => p.nombre) : [editando.perfil, ...perfiles.map(p => p.nombre)]).map(n => (
-                    <button key={n} type="button" role="radio" aria-checked={editando.perfil === n} className={`usu-opcion${editando.perfil === n ? ' activo' : ''}`} onClick={() => poner('perfil')(n)}>{n}</button>
+                    <button key={n} type="button" role="radio" aria-checked={editando.perfil === n} className={`usu-opcion${editando.perfil === n ? ' activo' : ''}`} onClick={() => poner('perfil')(n)}>{cargo(n, editando.genero)}</button>
                   ))}
                 </div>
               </div>
@@ -437,7 +446,7 @@ export default function Usuarios({ sesion, ir }) {
                   <div className="mb-2">
                     <label className="form-label small fw-semibold mb-1" htmlFor="ap-f-usuario">Trabajador</label>
                     <select className="form-select" id="ap-f-usuario" value={registro.usuario_id} onChange={ponerReg('usuario_id')}>
-                      {personal.map(u => <option key={u.id} value={u.id}>{u.nombre} ({u.perfil})</option>)}
+                      {personal.map(u => <option key={u.id} value={u.id}>{u.nombre} ({cargo(u.perfil, u.genero)})</option>)}
                     </select>
                   </div>
                   <div className="mb-2">
