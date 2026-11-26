@@ -32,7 +32,7 @@ async function main() {
 
   const hash = await bcrypt.hash(password, 10);
   await pool.execute("INSERT INTO usuarios (nombre, correo, password_hash, perfil, estado) VALUES (?, ?, ?, 'Admin', 'Activo')", [nombre, correo, hash]);
-  console.log(`Usuario Admin creado: ${correo}. Ya puedes iniciar sesión en http://localhost:${process.env.PORT || 3000}/login`);
+  console.log(`Usuario Admin creado: ${correo}. Ya puedes iniciar sesión en ${(process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, '')}/login`);
 }
 
 main()
