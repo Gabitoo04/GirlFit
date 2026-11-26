@@ -1,0 +1,41 @@
+# Despliegue automático al servidor de prueba (girlfit-gym.duckdns.org).
+# Corre solo cuando las Pruebas de main terminan en verde, o a mano con "Run workflow" en la pestaña Actions.
+# La llave de GitHub en el servidor solo puede ejecutar deploy/actualizar.sh (command= en authorized_keys):
+# aunque se filtrara, no sirve para entrar al servidor ni para correr otra cosa.
+name: Desplegar
+
+on:
+  workflow_run:
+    workflows: [Pruebas]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: desplegar
+  cancel-in-progress: false
+
+jobs:
+  desplegar:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Actualizar el servidor
+        env:
+          LLAVE: ${{ secrets.SERVIDOR_SSH_KEY }}
+          HUELLA: ${{ secrets.SERVIDOR_KNOWN_HOSTS }}
+          SERVIDOR: ${{ secrets.SERVIDOR_HOST }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$LLAVE" > ~/.ssh/despliegue && chmod 600 ~/.ssh/despliegue
+          printf '%s\n' "$HUELLA" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/despliegue -o BatchMode=yes -o ConnectTimeout=20 "$SERVIDOR"
+
+      - name: Comprobar que la web responde
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS -o /dev/null https://girlfit-gym.duckdns.org/; then echo "La web responde."; exit 0; fi
+            sleep 5
+          done
+          echo "La web no responde después de actualizar." && exit 1
