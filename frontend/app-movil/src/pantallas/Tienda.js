@@ -181,7 +181,7 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
   const [pagaConOtro, setPagaConOtro] = useState('');
   const [envio, setEnvio] = useState({ direccion: '', distrito: '', referencia: '', celular: datos.celular || '' });
   const [punto, setPunto] = useState(null);
-  const [ayudaMapa, setAyudaMapa] = useState('Toca el mapa en tu casa, o escribe la dirección y el distrito para ubicarla.');
+  const [ayudaMapa, setAyudaMapa] = useState('Si quieres, toca el mapa en tu casa para que el repartidor llegue más rápido. Con la dirección escrita basta.');
   const [cotizacion, setCotizacion] = useState(null);
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -328,7 +328,7 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
     if (envio.direccion.trim().length < 8) return 'Escribe la dirección completa (calle, número y, si tiene, departamento).';
     if (!envio.distrito.trim()) return 'Elige tu distrito.';
     if (!CELULAR.test(envio.celular.trim())) return 'El celular para la entrega debe tener 9 dígitos y empezar con 9.';
-    if (!punto) return 'Marca en el mapa el punto exacto de entrega, así el repartidor llega sin perderse.';
+    // El punto del mapa es opcional: solo ayuda al repartidor. Con la dirección escrita basta.
     return '';
   }
 
@@ -438,7 +438,7 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
                     onChangeText={t => setEnvio(e => ({ ...e, referencia: t }))} />
                   <Campo etiqueta="Celular para la entrega" value={envio.celular} maxLength={9} keyboardType="number-pad" placeholder="9XXXXXXXX"
                     onChangeText={t => setEnvio(e => ({ ...e, celular: t.replace(/\D/g, '') }))} />
-                  <Text style={[estilos.etiqueta, { marginTop: 14 }]}>Punto exacto de entrega</Text>
+                  <Text style={[estilos.etiqueta, { marginTop: 14 }]}>Ubicación en el mapa <Text style={estilos.gris}>(opcional, para guiar al repartidor)</Text></Text>
                   <View style={estilos.mapa}>
                     <WebView ref={mapa} originWhitelist={['*']} source={{ html: HTML_ELEGIR }} javaScriptEnabled nestedScrollEnabled setSupportMultipleWindows={false} onLoadEnd={alCargarMapa}
                       onMessage={(e) => { try { const p = JSON.parse(e.nativeEvent.data); if (isFinite(p.lat) && isFinite(p.lng)) alMarcar(p); } catch (err) { /* nada */ } }} />

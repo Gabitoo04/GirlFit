@@ -847,7 +847,7 @@
             <label class="form-check-label small" for="w_delivery">Delivery a domicilio (${textoEnvio(delivery, total)})</label></div>
           <div id="w_zona_delivery" class="d-none">
             <button type="button" class="btn btn-outline-dark w-100 fw-bold mt-2 mb-2" id="w_mi_ubicacion"><i class="bi bi-crosshair me-2"></i>Usar mi ubicación actual</button>
-            <div class="small text-muted text-center mb-1">o escribe tu calle y elige de la lista</div>
+            <div class="small text-muted text-center mb-1">o escribe tu dirección aquí abajo</div>
             <div class="gf-dir-caja">
               ${campo('w_dir', 'Dirección (calle, número, dpto.)', 'maxlength="200" autocomplete="off" placeholder="Ej.: San Pedro 450"')}
               <div id="w_sugerencias" class="gf-sugerencias d-none" role="listbox" aria-label="Direcciones sugeridas"></div>
@@ -856,9 +856,9 @@
               <div class="col-6">${campo('w_cel_envio', 'Celular para la entrega', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}</div></div>
             <div class="small text-muted mt-1">El delivery llega a ${escaparHTML((delivery.distritos || []).join(', '))}.</div>
             ${campo('w_ref', 'Referencia (opcional)', 'maxlength="200" placeholder="Ej.: frente al parque"')}
-            <div class="fw-bold small mt-2 mb-1">Punto exacto de entrega</div>
+            <div class="fw-bold small mt-2 mb-1">Ubicación en el mapa <span class="fw-normal text-muted">(opcional, para guiar al repartidor)</span></div>
             <div id="w_mapa" class="gf-mapa-web" role="region" aria-label="Mapa del punto de entrega"></div>
-            <div class="small text-muted mt-1" id="w_mapa_ayuda">Escribe tu dirección y la ubicamos, o toca el mapa en tu casa. Así el repartidor llega sin perderse.</div>
+            <div class="small text-muted mt-1" id="w_mapa_ayuda">Si quieres, toca el mapa en tu casa para que el repartidor llegue más rápido. Con la dirección escrita basta.</div>
             <div class="fw-bold small mt-3 mb-1">¿Cómo pagas?</div>
             <div class="form-check"><input class="form-check-input" type="radio" name="w_pago" id="w_pago_linea" value="linea" checked>
               <label class="form-check-label small" for="w_pago_linea">Ahora, con tarjeta</label></div>
@@ -919,9 +919,9 @@
           if (d.envio.direccion.length < 8) return Swal.showValidationMessage('Escribe la dirección completa (calle, número y, si tiene, departamento).');
           if (!d.envio.distrito) return Swal.showValidationMessage('Escribe el distrito.');
           if (!REGLAS.celular[0].test(d.envio.celular)) return Swal.showValidationMessage('El celular para la entrega debe tener 9 dígitos y empezar con 9.');
+          // El punto del mapa es opcional: solo ayuda al repartidor a llegar. Con la dirección escrita basta.
           const punto = mapaEntrega && mapaEntrega.punto();
-          if (!punto) return Swal.showValidationMessage('Marca en el mapa el punto exacto de entrega (toca el mapa o usa "Mi ubicación").');
-          d.envio.lat = punto.lat; d.envio.lng = punto.lng;
+          if (punto) { d.envio.lat = punto.lat; d.envio.lng = punto.lng; }
           d.contraentrega = document.getElementById('w_pago_recibir').checked;
         }
         return d;

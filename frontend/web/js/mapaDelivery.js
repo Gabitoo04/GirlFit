@@ -44,8 +44,10 @@
     // se entera, quedan cuadros grises y el punto fuera de la vista. Se reajusta cada vez que cambia de tamaño.
     // Si el mapa ya se cerró (la ventana se quitó), no se toca: Leaflet falla con "_leaflet_pos"
     const vivo = function () { return m._loaded && m._mapPane && contenedor.isConnected; };
+    // Dos medidas extra: al terminar de abrirse la ventana y un poco después (celulares lentos, teclado que aparece)
     const primera = setTimeout(function () { if (vivo()) { m.invalidateSize(); m.fire('gf-ajuste'); } }, 250);
-    m.on('unload', function () { clearTimeout(primera); });
+    const segunda = setTimeout(function () { if (vivo()) { m.invalidateSize(); m.fire('gf-ajuste'); } }, 900);
+    m.on('unload', function () { clearTimeout(primera); clearTimeout(segunda); });
     if (window.ResizeObserver) {
       let espera = null;
       const observador = new ResizeObserver(function () {
@@ -69,7 +71,8 @@
         pin = L.marker(latlng, { icon: icono(L, 'destino'), draggable: true }).addTo(mapa);
         pin.on('dragend', function () { quitarCirculo(); poner(L, pin.getLatLng(), false); });
       } else pin.setLatLng(latlng);
-      if (centrar) mapa.setView(latlng, 17);
+      // Antes de centrar se vuelve a medir el mapa: si la ventana cambió de tamaño sin avisar, quedaban cuadros en blanco
+      if (centrar) { mapa.invalidateSize(); mapa.setView(latlng, 17); }
       if (alCambiar) alCambiar(punto, info || {});
     };
     const listo = leaflet().then(function (L) {
