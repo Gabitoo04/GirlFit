@@ -144,12 +144,17 @@ describe('App de las clientas (/app)', () => {
     const archivo = path.join(os.tmpdir(), `girlfit-prueba-${Date.now()}.apk`);
     try {
       delete process.env.APK_ARCHIVO;
-      assert.deepEqual(await (await fetch(ctx.base + '/api/publico/app')).json(), { android: false, tamano_mb: null, web: '/app/' });
+      assert.deepEqual(await (await fetch(ctx.base + '/api/publico/app')).json(), { android: false, tamano_mb: null, version: null, web: '/app/' });
       assert.equal((await fetch(ctx.base + '/app/girlfit.apk')).status, 404);
 
       fs.writeFileSync(archivo, Buffer.alloc(2 * 1048576, 1));
       process.env.APK_ARCHIVO = archivo;
-      assert.deepEqual(await (await fetch(ctx.base + '/api/publico/app')).json(), { android: true, tamano_mb: 2, web: '/app/' });
+      assert.deepEqual(await (await fetch(ctx.base + '/api/publico/app')).json(), { android: true, tamano_mb: 2, version: null, web: '/app/' });
+      // La versión publicada (la deja recibir-apk.sh junto al APK) la usa la app para avisar "Hay una nueva versión"
+      fs.writeFileSync(archivo + '.version', '1.2.21\n');
+      assert.equal((await (await fetch(ctx.base + '/api/publico/app')).json()).version, '1.2.21');
+      fs.writeFileSync(archivo + '.version', '<script>');
+      assert.equal((await (await fetch(ctx.base + '/api/publico/app')).json()).version, null, 'una versión rara no se entrega');
       const r = await fetch(ctx.base + '/app/girlfit.apk');
       assert.equal(r.status, 200);
       assert.equal(r.headers.get('content-type'), 'application/vnd.android.package-archive');
@@ -158,6 +163,7 @@ describe('App de las clientas (/app)', () => {
     } finally {
       if (antes === undefined) delete process.env.APK_ARCHIVO; else process.env.APK_ARCHIVO = antes;
       fs.rmSync(archivo, { force: true });
+      fs.rmSync(archivo + '.version', { force: true });
     }
   });
 
