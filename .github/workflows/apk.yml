@@ -65,9 +65,10 @@ jobs:
           LLAVE: ${{ secrets.SERVIDOR_SSH_KEY }}
           HUELLA: ${{ secrets.SERVIDOR_KNOWN_HOSTS }}
           SERVIDOR: ${{ secrets.SERVIDOR_HOST }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "$LLAVE" > ~/.ssh/despliegue && chmod 600 ~/.ssh/despliegue
           printf '%s\n' "$HUELLA" > ~/.ssh/known_hosts
-          # La llave solo puede correr actualizar.sh: con "apk" recibe el archivo por la entrada y lo publica
-          ssh -i ~/.ssh/despliegue -o BatchMode=yes -o ConnectTimeout=20 "$SERVIDOR" apk < "$RUNNER_TEMP/girlfit.apk"
+          # La llave solo puede correr actualizar.sh: con "apk <versión>" recibe el archivo por la entrada y lo publica
+          ssh -i ~/.ssh/despliegue -o BatchMode=yes -o ConnectTimeout=20 "$SERVIDOR" "apk $VERSION" < "$RUNNER_TEMP/girlfit.apk"

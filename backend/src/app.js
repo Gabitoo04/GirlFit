@@ -198,9 +198,14 @@ app.get('/app/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.
 const apkDisponible = () => {
   try { const st = process.env.APK_ARCHIVO && fs.statSync(process.env.APK_ARCHIVO); return st && st.isFile() ? st : null; } catch (e) { return null; }
 };
+// Versión del APK publicado: la deja recibir-apk.sh en "<APK_ARCHIVO>.version". La app la compara con la suya para
+// avisar "Hay una nueva versión" (frontend/app-movil/src/actualizacion.js).
+const versionApk = () => {
+  try { const v = fs.readFileSync(process.env.APK_ARCHIVO + '.version', 'utf8').trim(); return /^\d{1,3}\.\d{1,3}\.\d{1,4}$/.test(v) ? v : null; } catch (e) { return null; }
+};
 app.get('/api/publico/app', (req, res) => {
   const st = apkDisponible();
-  res.set('Cache-Control', 'no-cache').json({ android: !!st, tamano_mb: st ? +(st.size / 1048576).toFixed(1) : null, web: '/app/' });
+  res.set('Cache-Control', 'no-cache').json({ android: !!st, tamano_mb: st ? +(st.size / 1048576).toFixed(1) : null, version: st ? versionApk() : null, web: '/app/' });
 });
 app.get('/app/girlfit.apk', (req, res) => {
   if (!apkDisponible()) return res.status(404).type('text').send('La app todavía no está disponible para descargar.');

@@ -16,6 +16,7 @@ import Ingreso from './src/pantallas/Ingreso';
 import Principal from './src/pantallas/Principal';
 import { Esqueleto, EsqueletoPantalla, PantallaSinConexion, ProveedorAvisos, useEsqueleto } from './src/componentes';
 import { programarMembresia } from './src/notificaciones';
+import { useAvisoActualizacion } from './src/actualizacion';
 import { ProveedorSubidas } from './src/subidas';
 import { colores, alCambiarPaleta, aplicarPaleta, paletaElegida } from './src/tema';
 
@@ -27,6 +28,7 @@ export default function App() {
   const [estado, setEstado] = useState('cargando');
   const [datos, setDatos] = useState(null);
   const [mensaje, setMensaje] = useState({ titulo: '', texto: '' });
+  useAvisoActualizacion(); // "Hay una nueva versión" si la web ya ofrece un APK más nuevo
 
   // Cuentas ya abiertas (apoderados con varios hijos): cambiar entre ellas es inmediato y se actualiza por detrás
   const cache = useRef({});
