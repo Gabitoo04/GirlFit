@@ -66,7 +66,9 @@ async function main() {
       const zip = path.join(temporal, `${paquete}.zip`);
       console.log(`↓ Descargando ${paquete}...`);
       await descargar(`${RELEASE}/${paquete}.zip`, zip);
-      execFileSync(rutaTar(), ['-xf', zip, '-C', temporal]);
+      // Windows: su tar abre .zip. Linux: el tar de GNU no, se usa unzip.
+      if (process.platform === 'win32') execFileSync(rutaTar(), ['-xf', zip, '-C', temporal]);
+      else execFileSync('unzip', ['-o', '-q', zip, '-d', temporal]);
       fs.mkdirSync(destinoPaquete, { recursive: true });
       for (const a of archivos) {
         const origen = buscar(temporal, a);

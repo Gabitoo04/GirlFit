@@ -32,7 +32,7 @@ fi
 
 paso "Paquetes del sistema"
 apt-get update -y
-apt-get install -y git curl ca-certificates gnupg ufw fail2ban mariadb-server mariadb-client debian-keyring debian-archive-keyring apt-transport-https
+apt-get install -y git curl unzip ca-certificates gnupg ufw fail2ban mariadb-server mariadb-client debian-keyring debian-archive-keyring apt-transport-https
 
 paso "Node.js 24"
 if ! node -v 2>/dev/null | grep -q '^v24'; then
