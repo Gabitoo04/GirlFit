@@ -138,8 +138,17 @@ sed "s/__DOMINIO__/$DOMINIO/" $DIR/deploy/Caddyfile > /etc/caddy/Caddyfile
 systemctl reload caddy || systemctl restart caddy
 
 paso "Cortafuegos (solo SSH, HTTP y HTTPS)"
-ufw allow OpenSSH >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null
-ufw --force enable >/dev/null
+if [[ -f /etc/iptables/rules.v4 ]] && grep -q REJECT /etc/iptables/rules.v4; then
+  # Imágenes de Oracle Cloud: traen sus propias reglas de iptables (ufw choca con ellas). Se abren 80 y 443 antes del REJECT.
+  for p in 443 80; do
+    iptables -C INPUT -p tcp --dport $p -m state --state NEW -j ACCEPT 2>/dev/null ||
+      iptables -I INPUT 5 -p tcp --dport $p -m state --state NEW -j ACCEPT
+  done
+  netfilter-persistent save >/dev/null
+else
+  ufw allow OpenSSH >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null
+  ufw --force enable >/dev/null
+fi
 
 paso "Respaldo diario 23:30 y permiso para que actualizar.sh reinicie el servicio"
 echo "30 23 * * * $APP_USER cd $DIR && npm run respaldo >> $DIR/backups/respaldos.log 2>&1" > /etc/cron.d/girlfit-respaldo
