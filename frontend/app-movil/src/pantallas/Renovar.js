@@ -10,6 +10,8 @@ import { Boton, MensajeError, fecha, soles, Text } from '../componentes';
 import { colores, alCambiarPaleta } from '../tema';
 import { PagoEnLinea } from './Tienda';
 
+const diaSiguiente = (f) => { const d = new Date(String(f).slice(0, 10) + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); }; // fecha AAAA-MM-DD + 1 día
+
 export default function Renovar({ visible, cerrar, datos }) {
   const bordes = useSafeAreaInsets();
   const m = datos.membresia;
@@ -89,7 +91,7 @@ export default function Renovar({ visible, cerrar, datos }) {
             <View style={estilos.resumen}>
               <Ionicons name="calendar-outline" size={18} color={colores.rosaOscuro} />
               <Text style={estilos.resumenTexto}>
-                {sigue ? `Tu membresía actual vence el ${fecha(m.vence)}. La nueva empieza al día siguiente: no pierdes días.` : 'Tu nueva membresía empieza hoy.'}
+                {sigue ? `Tu membresía actual sigue vigente hasta el ${fecha(m.vence)}. La nueva se suma a continuación y empieza el ${fecha(diaSiguiente(m.vence))}, así no pierdes ningún día.` : 'Tu nueva membresía empieza hoy.'}
               </Text>
             </View>
           ) : null}

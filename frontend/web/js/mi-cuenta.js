@@ -533,6 +533,7 @@
   // ---------- Renovar en línea desde Mi cuenta (sin ir al gimnasio) ----------
   // Elige la membresía, ve desde cuándo empieza y paga con tarjeta o Yape (Mercado Pago, pagoOnline.js). El cobro y el
   // registro son los mismos de la página Membresías; la sesión de Mi cuenta reemplaza al DNI y el celular.
+  const diaSiguiente = (f) => { const d = new Date(String(f).slice(0, 10) + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); }; // fecha AAAA-MM-DD + 1 día
   async function renovarEnLinea() {
     if (!window.Swal || !window.PagoOnline) return;
     const m = ultimoResumen && ultimoResumen.membresia;
@@ -555,7 +556,7 @@
     const sigue = m && m.situacion !== 'Vencida';
     const ok = await Swal.fire({
       icon: 'info', title: plan.nombre,
-      html: `${sigue ? `Tu membresía actual vence el <b>${fecha(m.vence)}</b>. La nueva empieza al día siguiente: no pierdes días.` : 'Tu nueva membresía empieza hoy.'}<br><br>Total: <b>${soles(precio(plan))}</b>`,
+      html: `${sigue ? `Tu membresía actual sigue vigente hasta el <b>${fecha(m.vence)}</b>. La nueva se suma a continuación y empieza el <b>${fecha(diaSiguiente(m.vence))}</b>, así no pierdes ningún día.` : 'Tu nueva membresía empieza hoy.'}<br><br>Total: <b>${soles(precio(plan))}</b>`,
       showCancelButton: true, confirmButtonColor: '#AD5577', cancelButtonColor: '#6c757d', confirmButtonText: `Pagar ${soles(precio(plan))}`, cancelButtonText: 'Cancelar'
     });
     if (!ok.isConfirmed) return;

@@ -313,6 +313,7 @@
     });
   }
 
+  const diaSiguiente = (f) => { const d = new Date(String(f).slice(0, 10) + 'T12:00:00'); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); }; // fecha AAAA-MM-DD + 1 día
   async function renovar(planId) {
     const plan = _planes.find(p => p.id === planId);
     if (!plan) return;
@@ -339,7 +340,7 @@
     const ok = await Swal.fire({
       icon: 'info', title: `Hola, ${escaparHTML(socia.nombre)}`,
       html: socia.membresia
-        ? `Tu membresía <b>${escaparHTML(socia.membresia.tipo)}</b> vence el <b>${fecha(socia.membresia.vence)}</b>.<br>La renovación empieza al día siguiente: no pierdes días.`
+        ? `Tu membresía <b>${escaparHTML(socia.membresia.tipo)}</b> sigue vigente hasta el <b>${fecha(socia.membresia.vence)}</b>.<br>La nueva se suma a continuación y empieza el <b>${fecha(diaSiguiente(socia.membresia.vence))}</b>, así no pierdes ningún día.`
         : 'No tienes una membresía vigente: la nueva empieza hoy.',
       showCancelButton: true, confirmButtonText: `Pagar ${soles(plan.precio)}`, cancelButtonText: 'Cancelar'
     });
