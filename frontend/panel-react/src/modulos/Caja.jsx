@@ -22,6 +22,7 @@ import './Caja.css';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 import { rangoFecha } from '../nucleo/fechas';
 import CajaGastos, { CATEGORIAS_GASTO } from './CajaGastos.jsx';
+import CajaPlanilla from './CajaPlanilla.jsx';
 
 const CATEGORIAS = CATEGORIAS_GASTO;
 const ayer = () => { const d = new Date(); d.setDate(d.getDate() - 1); return hoyTexto(d); };
@@ -40,7 +41,7 @@ const htmlDiferencia = (dif) => {
 };
 
 export default function Caja({ sesion, ir }) {
-  const [pestana, setPestana] = useState('cierre'); // cierre | gastos
+  const [pestana, setPestana] = useState('cierre'); // cierre | gastos | planilla
   const [fecha, setFecha] = useState(hoyTexto());
   const [datos, setDatos] = useState(null); // respuesta de /api/caja (null = cargando)
   const [falla, setFalla] = useState('');
@@ -158,7 +159,8 @@ export default function Caja({ sesion, ir }) {
   return (
     <Pagina titulo="Cierre de Caja" icono="fa-cash-register" sesion={sesion} ir={ir}>
       <ul className="nav nav-pills mb-3" role="tablist">
-        {[['cierre', 'fa-cash-register', 'Cierre del día'], ['gastos', 'fa-file-invoice-dollar', 'Gastos del local']].map(([id, icono, texto]) => (
+        {[['cierre', 'fa-cash-register', 'Cierre del día'], ['gastos', 'fa-file-invoice-dollar', 'Gastos del local'],
+          ...(sesion.opciones === null || (sesion.opciones || []).includes('usuarios') ? [['planilla', 'fa-users', 'Planilla del personal']] : [])].map(([id, icono, texto]) => (
           <li key={id} className="nav-item" role="presentation">
             <button type="button" role="tab" aria-selected={pestana === id} className={`nav-link${pestana === id ? ' active' : ''}`} id={`caja-tab-${id}`} onClick={() => setPestana(id)}>
               <i className={`fas ${icono} me-2`}></i>{texto}
@@ -167,6 +169,7 @@ export default function Caja({ sesion, ir }) {
         ))}
       </ul>
       {pestana === 'gastos' ? <CajaGastos cajaHoyCerrada={esHoy && !!c} /> : null}
+      {pestana === 'planilla' ? <CajaPlanilla cajaHoyCerrada={esHoy && !!c} /> : null}
       <div hidden={pestana !== 'cierre'}>
       {/* Día y estado */}
       <div className="mb-3">
