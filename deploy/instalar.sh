@@ -150,10 +150,8 @@ else
   ufw --force enable >/dev/null
 fi
 
-paso "Respaldo diario 23:30 y permiso para que actualizar.sh reinicie el servicio"
+paso "Respaldo diario 23:30"
 echo "30 23 * * * $APP_USER cd $DIR && npm run respaldo >> $DIR/backups/respaldos.log 2>&1" > /etc/cron.d/girlfit-respaldo
-echo "$APP_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart girlfit, /usr/bin/systemctl status girlfit" > /etc/sudoers.d/girlfit
-chmod 440 /etc/sudoers.d/girlfit
 
 echo
 echo "============================================================"
@@ -164,4 +162,4 @@ echo "  1. Completar claves:   sudo -u girlfit nano $ENV   y luego   sudo system
 echo "  2. Primer Admin:       cd $DIR && sudo -u girlfit npm run crear-admin -- \"Nombre Apellido\" correo@gmail.com Clave1234"
 echo "  3. Autorizar equipo:   cd $DIR && sudo -u girlfit npm run codigo-equipo -- \"Laptop recepción\"   → escribirlo en https://$DOMINIO/equipo"
 echo "  Ver qué pasa:          sudo journalctl -u girlfit -f"
-echo "  Actualizar después:    sudo -u girlfit bash $DIR/deploy/actualizar.sh"
+echo "  Actualizar después:    sudo bash $DIR/deploy/actualizar.sh"
