@@ -10,6 +10,8 @@
 set -euo pipefail
 if [[ $EUID -ne 0 ]]; then echo "Córrelo con sudo:  sudo bash /opt/girlfit/deploy/actualizar.sh"; exit 1; fi
 cd /opt/girlfit
+# La llave de GitHub solo puede correr este script: con "apk" publica el APK que llega por la entrada (workflow apk.yml)
+if [[ "${1:-}" == "apk" ]]; then exec bash /opt/girlfit/deploy/recibir-apk.sh; fi
 como() { sudo -u girlfit -H "$@"; }
 
 echo "==> Respaldo de la base"

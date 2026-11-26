@@ -1,0 +1,73 @@
+# APK de la app de las clientas, compilado en GitHub (sin gastar el cupo mensual de EAS en la nube).
+# Se lanza a mano: Actions -> "APK de la app" -> Run workflow. Usa la cuenta de Expo (secreto EXPO_TOKEN) solo para
+# la clave de firma y el número de versión, así el APK se instala encima del anterior. Al terminar lo sube al
+# servidor (la web lo ofrece al instante) y lo deja también como archivo descargable en la corrida.
+name: APK de la app
+
+on:
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: 'Subirlo al servidor al terminar'
+        type: boolean
+        default: true
+
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: frontend/app-movil
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/app-movil/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Dependencias
+        run: npm ci --no-audit --no-fund
+
+      - name: Versión
+        id: version
+        run: echo "version=$(node -p "require('./app.json').expo.version")" >> "$GITHUB_OUTPUT"
+
+      - name: Compilar el APK
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npx --yes eas-cli build --platform android --profile preview --local --non-interactive --output "$RUNNER_TEMP/girlfit.apk"
+          test "$(head -c 2 "$RUNNER_TEMP/girlfit.apk")" = "PK"
+          ls -lh "$RUNNER_TEMP/girlfit.apk"
+
+      - name: Guardar el APK en la corrida
+        uses: actions/upload-artifact@v4
+        with:
+          name: GIRL FIT ${{ steps.version.outputs.version }}
+          path: ${{ runner.temp }}/girlfit.apk
+          retention-days: 30
+
+      - name: Subirlo al servidor
+        if: inputs.publicar
+        env:
+          LLAVE: ${{ secrets.SERVIDOR_SSH_KEY }}
+          HUELLA: ${{ secrets.SERVIDOR_KNOWN_HOSTS }}
+          SERVIDOR: ${{ secrets.SERVIDOR_HOST }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$LLAVE" > ~/.ssh/despliegue && chmod 600 ~/.ssh/despliegue
+          printf '%s\n' "$HUELLA" > ~/.ssh/known_hosts
+          # La llave solo puede correr actualizar.sh: con "apk" recibe el archivo por la entrada y lo publica
+          ssh -i ~/.ssh/despliegue -o BatchMode=yes -o ConnectTimeout=20 "$SERVIDOR" apk < "$RUNNER_TEMP/girlfit.apk"
