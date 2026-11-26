@@ -314,8 +314,8 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     assert.equal(await page.$eval('#w_cel_envio', x => x.value), celular, 'propone su celular para la entrega');
     await page.type('#w_dir', 'Jr. Las Flores 456, dpto 201'); await page.select('#w_distrito', 'José Leonardo Ortiz'); await page.type('#w_ref', 'Casa verde');
     await page.click('#w_pago_recibir');
-    await page.click('.swal2-confirm');
-    assert.match(await nav.textoAlerta(page), /Marca en el mapa/, 'sin el punto del mapa no deja seguir');
+    // El mapa es opcional (solo guía al repartidor): con la dirección escrita basta. Aquí igual lo marca.
+    assert.match(await nav.textoAlerta(page), /opcional, para guiar al repartidor/, 'el mapa se ofrece como opcional');
     await page.waitForSelector('#w_mapa.leaflet-container', { timeout: 20000 });
     // Nominatim falso: el punto marcado está en "Jr. Las Flores", José Leonardo Ortiz (Chiclayo)
     const falso = require('http').createServer((req, res) => {
