@@ -1,0 +1,8 @@
+# GIRL FIT - Caddy saca y renueva solo el certificado HTTPS del dominio.
+# Pasa todo (incluido el tiempo real por WebSocket) al sistema en el puerto 3000.
+__DOMINIO__ {
+	reverse_proxy localhost:3000
+	request_body {
+		max_size 25MB
+	}
+}
