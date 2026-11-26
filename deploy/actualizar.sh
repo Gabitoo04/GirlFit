@@ -2,7 +2,8 @@
 # =============================================
 # GIRL FIT - Actualizar el servidor con lo último de GitHub (main)
 # =============================================
-# Uso (por SSH):  sudo bash /opt/girlfit/deploy/actualizar.sh
+# Uso (por SSH):  sudo bash /opt/girlfit/deploy/actualizar.sh            (lo último de main)
+#                 sudo bash /opt/girlfit/deploy/actualizar.sh <commit>   (hasta ese commit; lo usa GitHub Actions)
 # Hace: respaldo de la base → baja los cambios → instala dependencias si cambiaron → migraciones pendientes
 # → compila el panel → reinicia (unos segundos sin servicio). Si algo falla, se detiene sin reiniciar.
 # Corre como administrador (para reiniciar el servicio); todo lo demás lo hace el usuario girlfit.
@@ -16,7 +17,17 @@ como npm run respaldo --silent
 
 ANTES=$(como git rev-parse HEAD)
 echo "==> Bajando cambios"
-como git pull --ff-only
+como git fetch --quiet origin main
+# Despliegue automático: GitHub pasa el commit que pasó las pruebas y solo se sube hasta ese, nunca uno sin probar.
+# Sin commit (a mano), se sube lo último de main.
+COMMIT="${1:-}"
+if [[ -n "$COMMIT" ]]; then
+  if [[ ! "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then echo "Commit no válido."; exit 1; fi
+  if como git merge-base --is-ancestor "$COMMIT" HEAD; then echo "Ese commit ya está en el servidor."; exit 0; fi
+  como git merge --ff-only --quiet "$COMMIT"
+else
+  como git merge --ff-only --quiet origin/main
+fi
 DESPUES=$(como git rev-parse HEAD)
 if [[ "$ANTES" == "$DESPUES" ]]; then echo "No hay cambios nuevos."; exit 0; fi
 como git log --oneline "$ANTES..$DESPUES"

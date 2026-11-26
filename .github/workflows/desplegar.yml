@@ -26,11 +26,13 @@ jobs:
           LLAVE: ${{ secrets.SERVIDOR_SSH_KEY }}
           HUELLA: ${{ secrets.SERVIDOR_KNOWN_HOSTS }}
           SERVIDOR: ${{ secrets.SERVIDOR_HOST }}
+          # El commit que pasó las pruebas (a mano: el de main en ese momento)
+          COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "$LLAVE" > ~/.ssh/despliegue && chmod 600 ~/.ssh/despliegue
           printf '%s\n' "$HUELLA" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/despliegue -o BatchMode=yes -o ConnectTimeout=20 "$SERVIDOR"
+          ssh -i ~/.ssh/despliegue -o BatchMode=yes -o ConnectTimeout=20 "$SERVIDOR" "$COMMIT"
 
       - name: Comprobar que la web responde
         run: |
