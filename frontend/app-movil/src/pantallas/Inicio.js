@@ -9,12 +9,11 @@ import { miCuenta } from '../api';
 import { Aparecer, Boton, Esqueleto, Etiqueta, MensajeError, Tarjeta, fecha, soles, Text } from '../componentes';
 import { colores, alCambiarPaleta } from '../tema';
 import ComprobanteYape from './ComprobanteYape';
+import Renovar from './Renovar';
 
-// Renovar: abre la página de Membresías de la web (Mercado Pago ya funciona ahí) en una pestaña del navegador
-// dentro de la app. La socia elige la membresía y toca "Ya soy socia, renovar". Al cerrar la pestaña, la app se
-// actualiza sola (al volver a primer plano y por el aviso en tiempo real del servidor).
+// Renovar: se elige la membresía y se paga dentro de la app (Renovar.js); el Inicio se actualiza solo por el aviso en
+// tiempo real del servidor. El navegador interno queda para el váucher en PDF.
 const navegador = (url) => WebBrowser.openBrowserAsync(url, { toolbarColor: colores.rosa, controlsColor: '#ffffff', showTitle: true });
-const renovar = () => navegador(API_URL + '/paginaweb/pages/membresias.html').catch(() => {});
 
 const TIPO_SITUACION = { Vigente: 'ok', 'Por vencer': 'aviso', Congelada: 'neutro', Vencida: 'error' };
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -126,6 +125,7 @@ function ProximaClase({ clienteId, recargarAviso, irA }) {
 export default function Inicio({ datos, recargarAviso, irA }) {
   const m = datos.membresia;
   const [verBeneficios, setVerBeneficios] = useState(false);
+  const [renovando, setRenovando] = useState(false);
 
   // Historial de pagos por periodo, de a pocos (como las asistencias)
   const [periodoPagos, setPeriodoPagos] = useState('todo');
@@ -199,8 +199,9 @@ export default function Inicio({ datos, recargarAviso, irA }) {
             ) : null}
           </View>
         ) : <Text style={estilos.gris}>Aún no tienes una membresía.</Text>}
-        {m ? <Boton texto="Renovar membresía" secundario={m.situacion === 'Vigente'} onPress={renovar} /> : null}
+        <Boton texto={m ? 'Renovar membresía' : 'Elegir mi membresía'} secundario={!!m && m.situacion === 'Vigente'} onPress={() => setRenovando(true)} />
       </Tarjeta>
+      <Renovar visible={renovando} cerrar={() => setRenovando(false)} datos={datos} />
 
       <ProximaClase clienteId={datos.id} recargarAviso={recargarAviso} irA={irA} />
 

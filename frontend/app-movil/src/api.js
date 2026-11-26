@@ -107,6 +107,7 @@ export const miCuenta = {
   productos: () => api('/api/publico/productos'),
   combos: () => api('/api/publico/combos'),
   delivery: () => api('/api/publico/delivery'),
+  planes: () => api('/api/publico/planes'), // membresías a la venta (para renovar en la app)
   cotizarTienda: (clienteId, cuerpo) => api('/api/publico/mi-cuenta/tienda/cotizar', { ...cuerpo, cliente_id: clienteId }),
   pedirTienda: (clienteId, cuerpo) => api('/api/publico/mi-cuenta/tienda/pedido', { ...cuerpo, cliente_id: clienteId }),
   // Calle y distrito de un punto del mapa, y al revés (el punto de una dirección escrita)

@@ -141,8 +141,8 @@ function TarjetaProducto({ p, enCarrito, agregar, cambiar }) {
 }
 
 // Formulario de pago (tarjeta o Yape) de la web en un WebView. Recibe el pedido antes de cargar y devuelve el
-// resultado con postMessage: { ok, datos } · { pendiente } · { cancelado }.
-function PagoEnLinea({ pago, alTerminar }) {
+// resultado con postMessage: { ok, datos } · { pendiente } · { cancelado }. También lo usa Renovar (pago.url).
+export function PagoEnLinea({ pago, alTerminar }) {
   const bordes = useSafeAreaInsets();
   const [token, setToken] = useState(null);
   useEffect(() => { leerToken().then(setToken); }, []);
