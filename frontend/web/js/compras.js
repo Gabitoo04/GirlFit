@@ -908,7 +908,7 @@
             <button type="button" class="btn btn-outline-dark w-100 fw-bold mt-2 mb-2" id="w_mi_ubicacion"><i class="bi bi-crosshair me-2"></i>Usar mi ubicación actual</button>
             <div class="small text-muted text-center mb-1">o escribe tu dirección aquí abajo</div>
             <div class="gf-dir-caja">
-              ${campo('w_dir', 'Dirección (calle, número, dpto.)', 'maxlength="200" autocomplete="off" placeholder="Ej.: San Pedro 450"')}
+              ${campo('w_dir', 'Dirección (calle, número, dpto.)', 'maxlength="200" autocomplete="off" placeholder="Ej.: Av. Las Palmeras 123, dpto. 201"')}
               <div id="w_sugerencias" class="gf-sugerencias d-none" role="listbox" aria-label="Direcciones sugeridas"></div>
             </div>
             <div class="row g-2"><div class="col-6"><label class="form-label small mb-1 mt-2" for="w_distrito">Distrito</label><select id="w_distrito" class="form-select"><option value="">Elige tu distrito</option>${(delivery.distritos || []).map(x => `<option value="${escaparHTML(x)}">${escaparHTML(textoDistrito(delivery, x, total))}</option>`).join('')}</select></div>

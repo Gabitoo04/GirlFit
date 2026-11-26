@@ -418,7 +418,7 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
                 <View>
                   <Boton texto="Usar mi ubicación actual" textoCargando="Buscando tu ubicación…" cargando={ubicando} icono="locate" secundario onPress={usarMiUbicacion} style={{ marginTop: 12 }} />
                   <Text style={[estilos.gris, { textAlign: 'center', marginTop: 6 }]}>o escribe tu calle y elige de la lista</Text>
-                  <Campo etiqueta="Dirección (calle, número, dpto.)" value={envio.direccion} maxLength={200} placeholder="Ej.: San Pedro 450" autoCorrect={false}
+                  <Campo etiqueta="Dirección (calle, número, dpto.)" value={envio.direccion} maxLength={200} placeholder="Ej.: Av. Las Palmeras 123, dpto. 201" autoCorrect={false}
                     onChangeText={escribirDireccion} onEndEditing={() => setTimeout(ubicarDireccion, 300)} />
                   {sugerencias.length ? (
                     <View style={estilos.sugerencias}>
