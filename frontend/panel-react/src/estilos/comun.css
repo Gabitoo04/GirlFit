@@ -150,6 +150,23 @@ a[role="link"]:not([href]) { cursor: pointer; }
 .gf-notif-cabecera{ display:flex; justify-content:space-between; align-items:center; padding:.8rem 1rem; border-bottom:1px solid #f0f0f3; }
 .gf-notif-todas{ border:0; background:none; color:var(--gf-pink, #e85a8c); font-size:.78rem; font-weight:600; padding:0; }
 .gf-notif-todas[hidden]{ display:none; }
+/* Sonido y avisos de Windows: se activan o apagan desde la campana */
+.gf-notif-ajustes{ display:flex; flex-wrap:wrap; gap:.4rem; padding:.55rem 1rem; border-bottom:1px solid #f0f0f3; background:#fcfcfd; }
+.gf-notif-ajuste{ display:inline-flex; align-items:center; gap:.4rem; border:1px solid #e9e9ef; background:#fff; border-radius:999px; padding:.25rem .7rem; font-size:.76rem; font-weight:600; color:#555; }
+.gf-notif-ajuste:hover{ border-color:var(--gf-pink, #e85a8c); color:var(--gf-pink, #e85a8c); }
+.gf-notif-ajuste[aria-pressed="false"]{ color:#999; }
+/* Aviso emergente de lo nuevo (pedido, inscripción, delivery...): arriba a la derecha en cualquier pantalla */
+.gf-aviso-nuevo-zona{ position:fixed; top:72px; right:16px; z-index:2000; display:flex; flex-direction:column; gap:.5rem; width:360px; max-width:calc(100vw - 24px); }
+.gf-aviso-nuevo{ display:flex; align-items:flex-start; gap:.7rem; background:#fff; border-radius:14px; padding:.8rem .9rem; box-shadow:0 12px 32px rgba(0,0,0,.16), 0 0 0 1px rgba(0,0,0,.04); border-left:5px solid var(--gf-pink, #e85a8c); animation:gf-aviso-entra .35s cubic-bezier(.2,.8,.2,1); }
+.gf-aviso-nuevo.tipo-pedido, .gf-aviso-nuevo.tipo-inscripcion, .gf-aviso-nuevo.tipo-renovacion, .gf-aviso-nuevo.tipo-comprobante{ border-left-color:#198754; }
+.gf-aviso-nuevo.tipo-reclamo, .gf-aviso-nuevo.tipo-stock{ border-left-color:#dc3545; }
+.gf-aviso-nuevo-texto{ flex:1; min-width:0; display:flex; flex-direction:column; gap:.15rem; font-size:.86rem; }
+.gf-aviso-nuevo-texto small{ color:#666; }
+.gf-aviso-nuevo-acciones{ display:flex; align-items:center; gap:.3rem; }
+.gf-aviso-nuevo-ver{ border:0; background:var(--gf-pink, #e85a8c); color:#fff; border-radius:999px; padding:.3rem .8rem; font-size:.78rem; font-weight:700; }
+.gf-aviso-nuevo-cerrar{ border:0; background:none; color:#999; padding:.2rem .35rem; }
+@keyframes gf-aviso-entra{ from{ opacity:0; transform:translateX(30px); } to{ opacity:1; transform:none; } }
+@media (max-width:576px){ .gf-aviso-nuevo-zona{ right:12px; left:12px; width:auto; top:64px; } }
 .gf-notif-lista{ max-height:420px; overflow-y:auto; }
 .gf-notif-item{ display:flex; gap:.7rem; padding:.75rem 1rem; text-decoration:none; color:#333; border-bottom:1px solid #f6f6f8; cursor:pointer; }
 .gf-notif-item:hover{ background:#faf7f9; color:#333; }
