@@ -4,13 +4,13 @@
 // Pago: al recibir (solo delivery) se registra directo; con tarjeta o Yape se abre el mismo formulario seguro de la
 // web (Mercado Pago) dentro de un WebView, en /app/pago.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Location from 'expo-location';
 import { leerToken, miCuenta } from '../api';
-import { Boton, Cargando, MensajeError, Segmentado, Tarjeta, soles, Text, TextInput, useAviso } from '../componentes';
+import { Boton, Cargando, MensajeError, Segmentado, Tarjeta, soles, Text, TextInput, useAviso, useTeclado } from '../componentes';
 import { colores, radio, alCambiarPaleta } from '../tema';
 import { API_URL } from '../config';
 import Pedidos from './Pedidos';
@@ -174,6 +174,7 @@ export function PagoEnLinea({ pago, alTerminar }) {
 // Carrito y pedido: productos y cantidades, cómo lo recibe, cómo paga y el total que calcula el servidor
 function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambiar, vaciar, alPedir }) {
   const bordes = useSafeAreaInsets();
+  const teclado = useTeclado(); // la dirección, la referencia y el celular no quedan tapados por el teclado
   const [delivery, setDelivery] = useState(null);
   const [entrega, setEntrega] = useState('Recojo');
   const [pagoAlRecibir, setPagoAlRecibir] = useState(false);
@@ -395,7 +396,8 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
           <Text style={estilos.tituloModal}>Tu carrito</Text>
           <Pressable onPress={cerrar} hitSlop={10} accessibilityLabel="Cerrar"><Ionicons name="close" size={26} color={colores.texto} /></Pressable>
         </View>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 30 + bordes.bottom }} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={teclado.ref} onScroll={teclado.onScroll} scrollEventThrottle={16} keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ padding: 16, paddingBottom: 30 + bordes.bottom + (Platform.OS === 'android' ? teclado.abajo : 0) }}>
           <Tarjeta titulo="Productos">
             {!lineas.length ? <Text style={estilos.gris}>Tu carrito está vacío.</Text> : null}
             {lineas.map(i => (

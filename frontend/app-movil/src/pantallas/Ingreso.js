@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { miCuenta, guardarToken } from '../api';
-import { Boton, MensajeError, Text, TextInput } from '../componentes';
+import { Boton, MensajeError, Text, TextInput, useTeclado } from '../componentes';
 import { colores, alCambiarPaleta } from '../tema';
 import { VERSION } from '../config';
 
@@ -39,6 +39,7 @@ function CampoClave({ value, onChangeText, placeholder, nueva }) {
 // paso: 'entrar' (DNI o correo + contraseña) | 'pedir' (pedir el código) | 'crear' (código + contraseña nueva)
 export default function Ingreso({ alIngresar }) {
   const bordes = useSafeAreaInsets(); // espacio de la barra de estado del celular
+  const teclado = useTeclado(); // el teclado no tapa "Repite la contraseña" y se puede deslizar
   const [paso, setPaso] = useState('entrar');
   const [usuario, setUsuario] = useState('');
   const [clave, setClave] = useState('');
@@ -86,7 +87,8 @@ export default function Ingreso({ alIngresar }) {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={[estilos.contenedor, { paddingTop: bordes.top + 20 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={teclado.ref} onScroll={teclado.onScroll} scrollEventThrottle={16} keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[estilos.contenedor, { paddingTop: bordes.top + 20 }, Platform.OS === 'android' && { paddingBottom: teclado.abajo }]}>
         <Image source={require('../../assets/logo-recortado.png')} style={estilos.logo} resizeMode="contain" accessibilityLabel="GIRL FIT" />
         <Text style={estilos.subtitulo}>Tu membresía, tu rutina, tus clases y tu progreso.</Text>
 

@@ -3,7 +3,7 @@
 // Rediseño de Claude Design: letra Nunito, tarjetas blancas sin borde, esqueletos de carga, avisos ("toasts") y
 // pantalla/aviso de sin conexión.
 import { createContext, forwardRef, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text as TextoRN, TextInput as CampoRN, View } from 'react-native';
+import { ActivityIndicator, Animated, Dimensions, Easing, Keyboard, Pressable, StyleSheet, Text as TextoRN, TextInput as CampoRN, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colores, fuente, radio, alCambiarPaleta } from './tema';
@@ -180,6 +180,36 @@ export function EsqueletoPantalla({ tipo }) {
 }
 
 // true recién si la carga tarda más de 200 ms: así una respuesta rápida no hace parpadear el esqueleto
+// Formularios con teclado (Android, pantalla de borde a borde): la ventana no se achica al abrir el teclado, así que el
+// campo de abajo quedaba tapado y no se podía deslizar. Este gancho agrega abajo el alto del teclado (para poder
+// deslizar) y sube la vista hasta el campo en foco. Uso: const t = useTeclado();
+//   <ScrollView ref={t.ref} onScroll={t.onScroll} scrollEventThrottle={16} contentContainerStyle={[..., { paddingBottom: t.abajo }]}>
+export function useTeclado(extra = 24) {
+  const ref = useRef(null);
+  const posicion = useRef(0);
+  const [alto, setAlto] = useState(0);
+  useEffect(() => {
+    const mostrar = Keyboard.addListener('keyboardDidShow', (e) => {
+      const teclado = (e && e.endCoordinates && e.endCoordinates.height) || 0;
+      setAlto(teclado);
+      // Espera a que se agregue el espacio de abajo y lleva el campo en foco a la parte visible
+      setTimeout(() => {
+        const campo = CampoRN.State && CampoRN.State.currentlyFocusedInput && CampoRN.State.currentlyFocusedInput();
+        if (!campo || !campo.measure || !ref.current) return;
+        campo.measure((x, y, ancho, altoCampo, px, py) => {
+          const visibleHasta = Dimensions.get('window').height - teclado - 16;
+          const sobra = py + altoCampo - visibleHasta;
+          if (sobra > 0) ref.current.scrollTo({ y: posicion.current + sobra + 12, animated: true });
+        });
+      }, 80);
+    });
+    const ocultar = Keyboard.addListener('keyboardDidHide', () => setAlto(0));
+    return () => { mostrar.remove(); ocultar.remove(); };
+  }, []);
+  const onScroll = useCallback((e) => { posicion.current = e.nativeEvent.contentOffset.y; }, []);
+  return { ref, onScroll, abajo: alto + extra };
+}
+
 export function useEsqueleto(cargando) {
   const [mostrar, setMostrar] = useState(false);
   useEffect(() => {

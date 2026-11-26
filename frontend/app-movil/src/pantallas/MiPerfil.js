@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { leerToken, miCuenta } from '../api';
 import { API_URL, VERSION } from '../config';
-import { Boton, MensajeError, Tarjeta, Text, TextInput, useAviso } from '../componentes';
+import { Boton, MensajeError, Tarjeta, Text, TextInput, useAviso, useTeclado } from '../componentes';
 import { subirArchivo } from '../subidas';
 import { colores, alCambiarPaleta, ORDEN_PALETAS, PALETAS, paletaElegida, radio } from '../tema';
 
@@ -193,9 +193,12 @@ function EditarDatos({ visible, datos, alCerrar, alGuardar }) {
     finally { setEnviando(false); }
   }
 
+  // Android: la ventana sube por encima del teclado (si no, tapaba los campos)
+  const teclado = useTeclado(0);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={alCerrar}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={estilos.fondoVentana}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[estilos.fondoVentana, Platform.OS === 'android' && { paddingBottom: 20 + teclado.abajo }]}>
         <View style={estilos.ventana}>
           <Text style={estilos.tituloVentana}>{paso === 'datos' ? 'Cambiar mis datos' : 'Revisa tu correo'}</Text>
           {paso === 'datos' ? (
@@ -250,9 +253,12 @@ function EliminarCuenta({ visible, datos, alCerrar, alEliminar }) {
     } finally { setEnviando(false); }
   }
 
+  // Android: la ventana sube por encima del teclado (si no, tapaba los campos)
+  const teclado = useTeclado(0);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={alCerrar}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={estilos.fondoVentana}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[estilos.fondoVentana, Platform.OS === 'android' && { paddingBottom: 20 + teclado.abajo }]}>
         <View style={estilos.ventana}>
           <Text style={estilos.tituloVentana}>Eliminar mi cuenta</Text>
           <Text style={estilos.textoVentana}>
