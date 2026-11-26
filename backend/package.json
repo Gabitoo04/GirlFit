@@ -17,7 +17,8 @@
     "crear-admin": "node tools/crear-admin.js",
     "benchmark-facial": "node tools/benchmark-facial.js",
     "descargar-modelos": "node tools/descargar-modelos.js",
-    "test:e2e": "node test/preparar-bd-prueba.js && node --test --test-concurrency=1 \"test/e2e/*.e2e.test.js\""
+    "test:e2e": "node test/preparar-bd-prueba.js && node --test --test-concurrency=1 \"test/e2e/*.e2e.test.js\"",
+    "codigo-equipo": "node tools/codigo-equipo.js"
   },
   "keywords": [],
   "author": "",
