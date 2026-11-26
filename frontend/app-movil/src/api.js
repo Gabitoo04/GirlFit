@@ -72,6 +72,12 @@ export const miCuenta = {
   cancelar: (clienteId, reservaId) => api(`/api/publico/mi-cuenta/reservas/${reservaId}/cancelar`, { cliente_id: clienteId }),
   progreso: (clienteId) => api('/api/publico/mi-cuenta/progreso' + (clienteId ? `?cliente=${clienteId}` : '')),
   comunidad: (clienteId) => api(`/api/publico/mi-cuenta/comunidad?cliente=${clienteId}`), // racha, retos, cupones y Trae a tu amiga
+  // Rutina según su ciclo (solo lo ve ella): fase de hoy, activarlo/ajustar, "me llegó el periodo", corregir y borrar todo
+  ciclo: (clienteId) => api(`/api/publico/mi-cuenta/ciclo?cliente=${clienteId}`),
+  guardarCiclo: (clienteId, cuerpo) => api('/api/publico/mi-cuenta/ciclo', { ...cuerpo, cliente_id: clienteId }),
+  registrarPeriodo: (clienteId, fecha) => api('/api/publico/mi-cuenta/ciclo/periodo', { cliente_id: clienteId, fecha }),
+  quitarPeriodo: (clienteId, fecha) => api('/api/publico/mi-cuenta/ciclo/periodo/quitar', { cliente_id: clienteId, fecha }),
+  borrarCiclo: (clienteId) => api('/api/publico/mi-cuenta/ciclo/borrar', { cliente_id: clienteId }),
   marcarEntrenamiento: (clienteId, minutos) => api('/api/publico/mi-cuenta/entrenamientos', { cliente_id: clienteId, minutos }),
   deshacerEntrenamiento: (clienteId) => api('/api/publico/mi-cuenta/entrenamientos/deshacer', { cliente_id: clienteId }),
   // Historial de pagos (10 por página) y enlace de 10 minutos para descargar el váucher en el navegador

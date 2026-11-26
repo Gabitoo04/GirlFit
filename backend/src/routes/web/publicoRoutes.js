@@ -95,6 +95,12 @@ router.get('/mi-cuenta/pagos', miCuenta.pagos);
 router.get('/mi-cuenta/asistencias', miCuenta.asistencias);
 router.get('/mi-cuenta/pedidos', miCuenta.pedidos);
 router.get('/mi-cuenta/comunidad', miCuenta.comunidad);
+// Rutina según su ciclo (datos de salud, solo de ella): ver la fase, activarlo, "me llegó el periodo", corregir y borrar todo
+router.get('/mi-cuenta/ciclo', miCuenta.ciclo);
+router.post('/mi-cuenta/ciclo', miCuenta.guardarCiclo);
+router.post('/mi-cuenta/ciclo/periodo', miCuenta.registrarPeriodo);
+router.post('/mi-cuenta/ciclo/periodo/quitar', miCuenta.quitarPeriodo);
+router.post('/mi-cuenta/ciclo/borrar', miCuenta.borrarCiclo);
 // Seguimiento del delivery en el mapa (la ubicación en vivo llega por WebSocket) y la foto de quien lo lleva
 router.get('/mi-cuenta/pedidos/:id/seguimiento', miCuenta.seguimiento);
 router.get('/mi-cuenta/pedidos/:id/foto-entrega', miCuenta.fotoEntrega);

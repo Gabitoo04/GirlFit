@@ -62,7 +62,7 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
     socket.on('actualizado', (d) => {
       const areas = (d && d.areas) || [];
       if (areas.includes('cuentas')) actualizarRef.current();
-      if (['cuentas', 'clases', 'pedidos', 'productos'].some(a => areas.includes(a))) setAviso(n => n + 1);
+      if (['cuentas', 'clases', 'pedidos', 'productos', 'ciclo'].some(a => areas.includes(a))) setAviso(n => n + 1);
     });
     const alVolver = AppState.addEventListener('change', (estado) => {
       if (estado === 'active') { actualizarRef.current(); setAviso(n => n + 1); }

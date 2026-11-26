@@ -292,3 +292,29 @@
 .mc-codigo-amiga{ display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
 .mc-btn-wa{ background:#25D366; color:#fff; font-weight:700; }
 .mc-btn-wa:hover{ color:#fff; filter:brightness(1.05); }
+
+/* Rutina según el ciclo (arriba de la rutina). Colores fijos por fase. */
+#mcCiclo:empty{ display:none; }
+#mcCiclo{ margin-bottom:14px; }
+.mc-ciclo{ border:2px solid var(--border-soft-2); }
+.mc-ciclo h3{ margin:0; font-size:1.1rem; font-weight:900; }
+.mc-ciclo-invitar{ width:100%; display:flex; align-items:center; gap:12px; text-align:left; background:#fff; border:1px solid var(--border-soft-2); border-radius:20px; padding:14px 16px; color:inherit; cursor:pointer; }
+.mc-ciclo-invitar:hover{ border-color:var(--pink); }
+.mc-ciclo-circulo{ flex:none; width:46px; height:46px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-size:1.2rem; font-weight:900; }
+.mc-ciclo-cabeza{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.mc-ciclo-cabeza > div{ flex:1; min-width:140px; }
+.mc-ciclo-pastilla{ font-size:.8rem; font-weight:800; padding:.3rem .7rem; border-radius:14px; }
+.mc-ciclo-barra{ position:relative; display:flex; gap:2px; height:10px; margin-top:14px; }
+.mc-ciclo-barra span{ border-radius:5px; }
+.mc-ciclo-barra i{ position:absolute; top:-4px; width:4px; height:18px; margin-left:-2px; border-radius:2px; background:var(--text-dark, #2b1d24); }
+.mc-ciclo-ideas summary{ color:var(--pink-dark); font-weight:700; cursor:pointer; font-size:.9rem; margin:.3rem 0; }
+.mc-ciclo-ideas ul{ list-style:none; padding:0; margin:0 0 .5rem; }
+.mc-ciclo-ideas li{ margin:.3rem 0; }
+.mc-ciclo-acciones{ display:flex; gap:18px; margin-top:12px; padding-top:10px; border-top:1px solid var(--border-soft-2); }
+.mc-enlace{ background:none; border:0; padding:0; color:var(--pink-dark); font-weight:700; font-size:.9rem; cursor:pointer; display:inline-flex; align-items:center; gap:5px; }
+.mc-ciclo-form{ display:flex; flex-direction:column; gap:12px; margin-top:10px; }
+.mc-ciclo-form label{ display:flex; flex-direction:column; gap:4px; font-weight:600; }
+.mc-ciclo-form input{ max-width:220px; border:1px solid var(--border-soft-2); border-radius:12px; padding:.5rem .7rem; }
+.mc-ciclo-registros > div{ display:flex; justify-content:space-between; padding:.45rem 0; border-bottom:1px solid var(--border-soft-2); max-width:320px; }
+.mc-ciclo-botones{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.mc-ciclo-aviso{ font-size:.78rem; margin:0; }

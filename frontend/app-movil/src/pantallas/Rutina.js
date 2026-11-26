@@ -11,6 +11,7 @@ import { miCuenta } from '../api';
 import { Boton, EsqueletoPantalla, MensajeError, Segmentado, Tarjeta, fecha, Text, TextInput, useAviso, useEsqueleto } from '../componentes';
 import { colores, alCambiarPaleta } from '../tema';
 import { API_URL } from '../config';
+import Ciclo from './Ciclo';
 
 const DIAS = [[1, 'Lun', 'Lunes'], [2, 'Mar', 'Martes'], [3, 'Mié', 'Miércoles'], [4, 'Jue', 'Jueves'], [5, 'Vie', 'Viernes'], [6, 'Sáb', 'Sábado'], [7, 'Dom', 'Domingo']];
 const nombreDia = (n) => (DIAS.find(d => d[0] === n) || [0, '', 'Día'])[2];
@@ -370,6 +371,7 @@ export default function Rutina({ datos, recargarAviso }) {
 
   return (
     <View>
+      <Ciclo clienteId={datos.id} recargarAviso={recargarAviso} />
       <Segmentado opciones={[['entrenadora', tituloGimnasio(datos.rutina)], ['mias', 'Mis rutinas']]} valor={parte} alCambiar={setParte} />
 
       {parte === 'entrenadora'

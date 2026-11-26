@@ -206,6 +206,7 @@
     cargarPagos();
     cargarPedidos();
     cargarComunidad();
+    cargarCiclo();
 
     const ap = d.apoderado;
     const fila = (icono, k, v, clase = '') => `<div class="mc-dato"><i class="bi ${icono}"></i><span>${k}</span><b class="${clase}">${v}</b></div>`;
@@ -594,6 +595,113 @@
   }
   $('mcRutina').addEventListener('click', (e) => { const b = e.target.closest('[data-ejercicio]'); if (b) verGuia(b.dataset.ejercicio); });
 
+  // ---------- Rutina según su ciclo (arriba de la rutina): fase de hoy, intensidad e ideas. Solo lo ve ella ----------
+  const COLOR_FASE = { menstrual: '#D9466B', folicular: '#E8892B', ovulatoria: '#C99A06', lutea: '#7B61B8' };
+  const SUAVE_FASE = { menstrual: '#FCE8EE', folicular: '#FDF0E2', ovulatoria: '#FBF3D5', lutea: '#EFEAF8' };
+  const DIAS_C = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  const corta = (f) => { const [a, m, d] = f.split('-').map(Number); return `${DIAS_C[new Date(a, m - 1, d).getDay()]} ${d}/${m}`; };
+  const hoyTexto = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  let ciclo = null;
+  let modoCiclo = null; // null | 'activar' | 'periodo' | 'ajustes'
+  let cicloDe = null; // de qué cuenta es (un apoderado puede cambiar de cuenta)
+  async function cargarCiclo() {
+    if (modoCiclo && cicloDe === actual) return; // está llenando el formulario: no se le borra lo que escribe
+    try { ciclo = await api('/api/publico/mi-cuenta/ciclo' + (actual ? '?cliente=' + encodeURIComponent(actual) : '')); cicloDe = actual; modoCiclo = null; pintarCiclo(); } catch (e) { $('mcCiclo').innerHTML = ''; }
+  }
+  function formularioCiclo() {
+    const d = ciclo;
+    const hoy = hoyTexto();
+    const min = (() => { const x = new Date(); x.setDate(x.getDate() - 90); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; })();
+    const lim = d.limites;
+    const titulo = { activar: 'Entrena según tu ciclo', periodo: 'Me llegó el periodo', ajustes: 'Ajustes de tu ciclo' }[modoCiclo];
+    return `<div class="mc-tarjeta mc-ciclo"><h3>${titulo}</h3>
+      ${modoCiclo === 'activar' ? '<p class="mc-sub">Te decimos qué intensidad te conviene cada día. <strong>Solo lo ves tú</strong>: el gimnasio no ve estos datos.</p>' : ''}
+      <form id="mcCicloForm" class="mc-ciclo-form">
+        ${modoCiclo !== 'ajustes' ? `<label>${modoCiclo === 'activar' ? '¿Cuándo empezó tu último periodo? <span class="mc-sub">(si no te acuerdas, déjalo vacío)</span>' : '¿Qué día empezó?'}
+          <input type="date" name="inicio" min="${min}" max="${hoy}" value="${hoy}" ${modoCiclo === 'periodo' ? 'required' : ''}></label>` : ''}
+        ${modoCiclo !== 'periodo' ? `<label>¿Cada cuántos días te llega? <span class="mc-sub">(si no sabes, deja 28)</span>
+            <input type="number" name="duracion_ciclo" min="${lim.ciclo.min}" max="${lim.ciclo.max}" value="${d.duracion_ciclo || 28}" required></label>
+          <label>¿Cuántos días te dura?
+            <input type="number" name="duracion_periodo" min="${lim.periodo.min}" max="${lim.periodo.max}" value="${d.duracion_periodo || 5}" required></label>
+          ${d.aprendido ? `<p class="mc-sub">Con tus registros, tu ciclo dura unos ${d.ciclo_promedio} días: usamos ese número.</p>` : ''}` : ''}
+        ${modoCiclo === 'ajustes' && d.registros && d.registros.length ? `<div class="mc-ciclo-registros"><strong>Tus últimos periodos</strong>
+          ${d.registros.map(f => `<div><span>${corta(f)}</span><button type="button" class="mc-enlace" data-quitar-periodo="${f}">Quitar</button></div>`).join('')}</div>` : ''}
+        <p class="mc-mensaje" id="mcCicloMsg"></p>
+        <div class="mc-ciclo-botones">
+          <button type="submit" class="mc-clase-btn">${modoCiclo === 'activar' ? 'Activar' : 'Guardar'}</button>
+          <button type="button" class="mc-clase-btn cancelar" data-ciclo-modo="">Cancelar</button>
+        </div>
+        ${modoCiclo === 'ajustes' ? '<button type="button" class="mc-eliminar" data-borrar-ciclo><i class="bi bi-trash3"></i>Dejar de usarlo y borrar mis datos</button>' : ''}
+        <p class="mc-sub mc-ciclo-aviso">${esc(d.aviso)}</p>
+      </form></div>`;
+  }
+  function pintarCiclo() {
+    const caja = $('mcCiclo');
+    const d = ciclo;
+    if (!d) { caja.innerHTML = ''; return; }
+    if (modoCiclo) { caja.innerHTML = formularioCiclo(); return; }
+    if (!d.activo) {
+      caja.innerHTML = `<button type="button" class="mc-ciclo-invitar" data-ciclo-modo="activar">
+        <span class="mc-ciclo-circulo" style="background:${COLOR_FASE.menstrual}"><i class="bi bi-flower1"></i></span>
+        <span><strong>Entrena según tu ciclo</strong><span class="mc-sub d-block">Te decimos qué intensidad te conviene cada día. Solo lo ves tú.</span></span>
+        <i class="bi bi-chevron-right ms-auto"></i></button>`;
+      return;
+    }
+    const f = d.fase;
+    if (!f) {
+      caja.innerHTML = `<div class="mc-tarjeta mc-ciclo"><h3>Tu ciclo</h3><p class="mc-sub">Anota el día en que te llegue el periodo y te mostramos tu fase.</p>
+        <div class="mc-ciclo-botones"><button type="button" class="mc-clase-btn" data-ciclo-modo="periodo"><i class="bi bi-droplet"></i> Me llegó el periodo</button>
+        <button type="button" class="mc-enlace" data-ciclo-modo="ajustes">Ajustes</button></div></div>`;
+      return;
+    }
+    const total = d.tramos.reduce((s, t) => s + (t.hasta - t.desde + 1), 0);
+    caja.innerHTML = `<div class="mc-tarjeta mc-ciclo" style="border-color:${SUAVE_FASE[f.clave]}">
+      <div class="mc-ciclo-cabeza">
+        <span class="mc-ciclo-circulo" style="background:${COLOR_FASE[f.clave]}">${d.dia}</span>
+        <div><h3>${esc(f.nombre)}</h3><span class="mc-sub">Día ${d.dia_real} de tu ciclo</span></div>
+        <span class="mc-ciclo-pastilla" style="background:${SUAVE_FASE[f.clave]};color:${COLOR_FASE[f.clave]}">Intensidad ${esc(f.intensidad.toLowerCase())}</span>
+      </div>
+      <div class="mc-ciclo-barra" aria-label="Fases de tu ciclo">
+        ${d.tramos.map(t => `<span title="${esc(t.nombre)}: días ${t.desde} a ${t.hasta}" style="flex:${t.hasta - t.desde + 1};background:${t.clave === f.clave ? COLOR_FASE[t.clave] : SUAVE_FASE[t.clave]}"></span>`).join('')}
+        <i style="left:${Math.min(99, ((d.dia - 0.5) * 100) / total)}%"></i>
+      </div>
+      <p class="mt-2 mb-1">${esc(f.consejo)}</p>
+      <details class="mc-ciclo-ideas"><summary>Ideas para hoy</summary>
+        <ul>${f.ideas.map(x => `<li><i class="bi bi-check-circle-fill" style="color:${COLOR_FASE[f.clave]}"></i> ${esc(x)}</li>`).join('')}</ul></details>
+      <p class="mc-sub mb-0">${d.retraso ? `Tu periodo podría llegar en cualquier momento (${d.retraso} ${d.retraso === 1 ? 'día' : 'días'} después de lo esperado). Anótalo cuando empiece.`
+        : `Próximo periodo: aprox. el ${corta(d.proximo_periodo)}${d.dias_para_proximo ? ` (en ${d.dias_para_proximo} ${d.dias_para_proximo === 1 ? 'día' : 'días'})` : ''}.`}</p>
+      <div class="mc-ciclo-acciones">
+        <button type="button" class="mc-enlace" data-ciclo-modo="periodo"><i class="bi bi-droplet"></i> Me llegó el periodo</button>
+        <button type="button" class="mc-enlace" data-ciclo-modo="ajustes"><i class="bi bi-sliders"></i> Ajustes</button>
+      </div></div>`;
+  }
+  $('mcCiclo').addEventListener('click', async (e) => {
+    const m = e.target.closest('[data-ciclo-modo]');
+    if (m) { modoCiclo = m.dataset.cicloModo || null; pintarCiclo(); return; }
+    const q = e.target.closest('[data-quitar-periodo]');
+    const borrar = e.target.closest('[data-borrar-ciclo]');
+    if (q && confirm(`¿Quitar el periodo del ${corta(q.dataset.quitarPeriodo)}?`)) {
+      try { ciclo = await api('/api/publico/mi-cuenta/ciclo/periodo/quitar', { cliente_id: actual, fecha: q.dataset.quitarPeriodo }); pintarCiclo(); } catch (err) { mensaje('mcCicloMsg', err.message); }
+    } else if (borrar && confirm('Se borran tus registros del ciclo para siempre. ¿Continuar?')) {
+      try { ciclo = await api('/api/publico/mi-cuenta/ciclo/borrar', { cliente_id: actual }); modoCiclo = null; pintarCiclo(); mostrarAviso('Se borraron tus datos del ciclo'); } catch (err) { mensaje('mcCicloMsg', err.message); }
+    }
+  });
+  $('mcCiclo').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const datos = Object.fromEntries(new FormData(e.target));
+    const boton = e.target.querySelector('[type=submit]');
+    boton.disabled = true;
+    try {
+      const modo = modoCiclo;
+      ciclo = modo === 'periodo'
+        ? await api('/api/publico/mi-cuenta/ciclo/periodo', { cliente_id: actual, fecha: datos.inicio })
+        : await api('/api/publico/mi-cuenta/ciclo', { cliente_id: actual, duracion_ciclo: Number(datos.duracion_ciclo), duracion_periodo: Number(datos.duracion_periodo), ...(datos.inicio ? { inicio: datos.inicio } : {}) });
+      modoCiclo = null;
+      pintarCiclo();
+      mostrarAviso({ activar: 'Listo: tu rutina sigue tu ciclo', periodo: 'Periodo anotado', ajustes: 'Ajustes guardados' }[modo]);
+    } catch (err) { boton.disabled = false; mensaje('mcCicloMsg', err.message); }
+  });
+
   // ---------- Mi progreso: "Hice mi entrenamiento de hoy", racha y calorías aproximadas ----------
   // Calorías ≈ MET (entrenamiento con pesas moderado: 5) × peso (kg) × horas. El peso solo se guarda en este
   // dispositivo (localStorage); si no lo pone, se usan 60 kg. Siempre se muestra como aproximado.
@@ -781,6 +889,7 @@
     if (areas.includes('contacto')) { contactoP = null; cargarPedidos(); } // cambiaron el WhatsApp o el teléfono
     if (areas.includes('cuentas')) cargar(actual).catch(() => {});
     else if (areas.includes('comunidad')) cargarComunidad(); // activaron un reto o canjearon un premio
+    if (areas.includes('ciclo')) cargarCiclo(); // lo anotó en la app o en otro dispositivo
     else if (areas.includes('clases')) cargarClases(); // otra clienta reservó o canceló: cambian los cupos
   });
 })();

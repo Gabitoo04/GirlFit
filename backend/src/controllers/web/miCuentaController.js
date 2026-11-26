@@ -122,6 +122,32 @@ module.exports = {
     const base = require('../../services/fotosPublicasService').baseDe(req) || `${req.protocol}://${req.get('host')}`;
     res.json({ amigas: await require('../../services/referidosService').deClienta(id, base), ...(await require('../../services/retosService').deClienta(id)) });
   }),
+  // Rutina según su ciclo: fase de hoy y sugerencias. Datos de salud: solo de su sesión (el panel no los ve)
+  ciclo: manejar(async (req, res) => {
+    const id = permitida(req, req.query.cliente);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/cicloService').deClienta(id));
+  }),
+  guardarCiclo: manejar(async (req, res) => {
+    const id = permitida(req, req.body && req.body.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/cicloService').guardar(id, req.body || {}));
+  }),
+  registrarPeriodo: manejar(async (req, res) => {
+    const id = permitida(req, req.body && req.body.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/cicloService').registrarInicio(id, req.body && req.body.fecha));
+  }),
+  quitarPeriodo: manejar(async (req, res) => {
+    const id = permitida(req, req.body && req.body.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/cicloService').quitarInicio(id, req.body && req.body.fecha));
+  }),
+  borrarCiclo: manejar(async (req, res) => {
+    const id = permitida(req, req.body && req.body.cliente_id);
+    if (!id) return res.status(401).json({ error: 'Ingresa con tu documento.' });
+    res.json(await require('../../services/cicloService').borrar(id));
+  }),
   // Rutinas propias: la socia arma las suyas (desde cero o con una plantilla del gimnasio), aparte de la de su entrenadora
   rutinasPropias: manejar(async (req, res) => {
     const id = permitida(req, req.query.cliente);

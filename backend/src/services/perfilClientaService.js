@@ -124,6 +124,7 @@ async function borrarDatos(clienteId) {
     await conn.query("UPDATE clientes_membresias SET estado = 'Cancelada', observaciones = CONCAT(IFNULL(CONCAT(observaciones, ' | '), ''), 'La clienta eliminó su cuenta') WHERE cliente_id = ? AND estado = 'Activa'", [c.id]);
     await conn.query('DELETE FROM patrones_faciales WHERE cliente_id = ?', [c.id]); // biometría: se borra de verdad
     await conn.query('DELETE FROM credenciales_huella_clientes WHERE cliente_id = ?', [c.id]);
+    await require('./cicloService').borrar(c.id, conn); // su ciclo (datos de salud): se borra de verdad
     await conn.query('UPDATE fotos_perfil SET foto = NULL, quitada_en = NOW() WHERE cliente_id = ?', [c.id]);
     const [fotos] = await conn.query("SELECT archivo FROM fotos_progreso WHERE cliente_id = ? AND estado = 'Activa'", [c.id]);
     archivosProgreso.push(...fotos.map(f => f.archivo));

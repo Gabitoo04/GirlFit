@@ -500,6 +500,23 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     return { s, v };
   }
 
+  it('Mi cuenta: la socia activa la rutina según su ciclo y ve su fase (solo con su sesión)', async () => {
+    const s = await e.ctx.crearClienta({ conMembresia: true });
+    const page = await nav.pagina(e);
+    await page.goto(e.base + '/paginaweb/pages/mi-cuenta.html', { waitUntil: 'networkidle2' });
+    await entrarWeb(page, s);
+    await page.waitForSelector('#mcTabs [data-tab="rutina"]', { visible: true, timeout: 15000 });
+    await page.click('#mcTabs [data-tab="rutina"]');
+    await page.waitForSelector('.mc-ciclo-invitar', { visible: true, timeout: 10000 });
+    await page.click('.mc-ciclo-invitar');
+    await page.waitForSelector('#mcCicloForm');
+    await page.click('#mcCicloForm [type=submit]'); // con hoy como inicio: día 1, menstruación
+    await page.waitForSelector('.mc-ciclo-cabeza', { timeout: 10000 });
+    assert.match(await page.$eval('.mc-ciclo-cabeza h3', el => el.textContent), /Menstruación/);
+    assert.deepEqual(page.erroresJS, []);
+    await page.cerrar();
+  });
+
   it('Mi cuenta: la socia cancela su pedido por pagar al recibir mientras se prepara', async () => {
     const { s, v } = await sociaConPedido();
     const page = await nav.pagina(e);
