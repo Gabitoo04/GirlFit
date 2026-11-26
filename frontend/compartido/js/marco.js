@@ -81,9 +81,9 @@
   };
 })();
 
-// App instalable (PWA): registra el service worker (backend/src/app.js -> /sw.js). Si el servidor está
-// apagado, la app muestra cómo encenderlo en vez del error del navegador.
-if ('serviceWorker' in navigator && window.isSecureContext) {
+// App instalable: el service worker del PANEL (/sw.js) solo se registra en el sistema. La web pública no lo registra,
+// para que el navegador no ofrezca instalar el panel a las clientas (la app de ellas es /app, con su propio /app/sw.js).
+if ('serviceWorker' in navigator && window.isSecureContext && !/^\/(web|paginaweb)/.test(location.pathname)) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
 

@@ -129,6 +129,14 @@ describe('App de las clientas (/app)', () => {
     assert.match(html, /<base href="\/paginaweb\/pages\/">/);
     assert.match(html, /rel="manifest" href="\/app\/manifest.webmanifest"/);
     assert.match(html, /id="mcRecordar"/);
+    // La web pública (/web) nunca ofrece instalar la app del panel del personal: si la instalan, es la de las clientas
+    const antesUrl = process.env.URL_FIJA;
+    process.env.URL_FIJA = 'true';
+    try {
+      const web = await (await fetch(ctx.base + '/web', { headers: { 'Sec-Fetch-Dest': 'document' } })).text();
+      assert.match(web, /rel="manifest" href="\/app\/manifest.webmanifest"/, 'la web ofrece la app de las clientas');
+      assert.doesNotMatch(web, /rel="manifest" href="\/manifest.webmanifest"/, 'la web no ofrece la app del panel');
+    } finally { if (antesUrl === undefined) delete process.env.URL_FIJA; else process.env.URL_FIJA = antesUrl; }
 
     const m = await (await fetch(ctx.base + '/app/manifest.webmanifest')).json();
     assert.equal(m.start_url, '/app/');

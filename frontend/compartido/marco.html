@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GIRL FIT</title>
   <link rel="icon" href="/img/favicon.png" type="image/png">
-  <link rel="manifest" href="/manifest.webmanifest">
+  <!-- Esta página envuelve la WEB (/web): si alguien la "instala" desde el navegador, debe ser la app de las clientas
+       (Mi cuenta, /app/), nunca la del panel del personal (antes ofrecía "GIRL FIT · Sistema", que abría el login). -->
+  <link rel="manifest" href="/app/manifest.webmanifest">
   <meta name="theme-color" content="#AD5577">
   <link rel="apple-touch-icon" href="/img/app/girlfit-192.png">
   <!-- URL fija: el sistema se ve siempre como /dashboard y la página web como /web.
@@ -20,7 +22,7 @@
     #marcoCarga { position: fixed; top: 0; left: 0; height: 3px; width: 0; background: #AD5577; z-index: 10; opacity: 0; }
     #marcoCarga.activa { opacity: 1; width: 85%; transition: width 4s cubic-bezier(.1,.7,.3,1); }
   </style>
-  <script src="/js/marco.js?v=20261020sin" defer></script>
+  <script src="/js/marco.js?v=20261126" defer></script>
 </head>
 <body>
   <div id="marcoCarga"></div>
