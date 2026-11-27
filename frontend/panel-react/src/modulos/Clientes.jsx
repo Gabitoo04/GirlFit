@@ -185,6 +185,32 @@ export default function Clientes({ sesion, ir, ruta }) {
     setGuardando(false);
   }
 
+  // Derecho de cancelación (Ley 29733): la clienta pide en recepción que borren sus datos. Se confirma escribiendo su DNI
+  // (mirándolo en su documento). La fila queda como "Eliminado" con sus pagos sin nombre; los datos personales se vacían.
+  async function borrarDatosAPedido(c) {
+    const r = await Swal.fire({
+      icon: 'warning', title: 'Borrar los datos de la clienta',
+      html: `<div class="text-start small">
+          <p>Hazlo solo si <b>${escaparHTML(c.nombre)}</b> lo pidió (derecho de cancelación, Ley 29733). <b>No se puede deshacer.</b></p>
+          <p class="mb-1"><b>Se borra:</b> nombre, DNI, correo, celular, dirección, fecha de nacimiento, apoderado, foto, fotos de progreso,
+            rostro, huella, datos del ciclo y su acceso a Mi cuenta y a la app. Sus membresías activas se cancelan.</p>
+          <p class="mb-2"><b>Se conserva sin su nombre:</b> los pagos y las notas de venta (la ley obliga a guardarlos).</p>
+          <label class="form-label fw-bold mb-1" for="gf_dni_borrar">Para confirmar, escribe su DNI (míralo en su documento)</label>
+        </div>`,
+      input: 'text', inputAttributes: { id: 'gf_dni_borrar', inputmode: 'numeric', maxlength: 12, autocomplete: 'off' },
+      showCancelButton: true, confirmButtonText: 'Borrar sus datos', cancelButtonText: 'Cancelar', confirmButtonColor: '#d33', focusCancel: true,
+      inputValidator: (v) => (!String(v || '').trim() ? 'Escribe el DNI de la clienta' : undefined),
+      showLoaderOnConfirm: true,
+      preConfirm: async (dni) => {
+        try { return await api(`/api/clientes/${c.id}/borrar-datos`, { metodo: 'POST', cuerpo: { documento: String(dni).trim() } }); }
+        catch (e) { Swal.showValidationMessage(e.estado ? errorDelServidor(e, e.message) : 'Error de conexión'); return false; }
+      }
+    });
+    if (!r.isConfirmed) return;
+    toast('Datos borrados', 'success');
+    recargar();
+  }
+
   async function eliminarCliente(c) {
     const ok = await confirmar({
       titulo: 'Eliminar clienta', peligro: true, boton: 'Sí, eliminar',
@@ -537,6 +563,7 @@ export default function Clientes({ sesion, ir, ruta }) {
     { texto: 'Verificar correo', icono: 'fa-envelope', oculto: !c.correo || !!c.correo_verificado, onClick: () => verificarCorreoCliente(c) },
     { texto: 'Borrar datos biométricos', icono: 'fa-eraser', onClick: () => limpiarPatronesRapido(c.id) },
     { separador: true },
+    { texto: 'Borrar sus datos (lo pidió)', icono: 'fa-user-slash', peligro: true, onClick: () => borrarDatosAPedido(c) },
     { texto: 'Eliminar clienta', icono: 'fa-trash', peligro: true, onClick: () => eliminarCliente(c) }
   ];
 

@@ -123,6 +123,7 @@ async function borrarDatos(clienteId) {
     await require('./miCuentaService').cerrarSesiones(c.id, conn);
     await conn.query("UPDATE clientes_membresias SET estado = 'Cancelada', observaciones = CONCAT(IFNULL(CONCAT(observaciones, ' | '), ''), 'La clienta eliminó su cuenta') WHERE cliente_id = ? AND estado = 'Activa'", [c.id]);
     await conn.query('DELETE FROM patrones_faciales WHERE cliente_id = ?', [c.id]); // biometría: se borra de verdad
+    await conn.query('DELETE FROM push_dispositivos WHERE cliente_id = ?', [c.id]); // celulares con avisos de la app
     await conn.query('DELETE FROM credenciales_huella_clientes WHERE cliente_id = ?', [c.id]);
     await require('./cicloService').borrar(c.id, conn); // su ciclo (datos de salud): se borra de verdad
     await conn.query('UPDATE fotos_perfil SET foto = NULL, quitada_en = NOW() WHERE cliente_id = ?', [c.id]);
@@ -150,6 +151,24 @@ async function borrarDatos(clienteId) {
   return true;
 }
 
+// Recepción, a pedido de la clienta (derecho de cancelación, Ley 29733): borra sus datos al momento, sin los 30 días.
+// Para confirmar, recepción escribe el DNI de la clienta (lo ve en su documento: así no se borra a otra por error).
+// Lo mismo que el borrado automático: datos personales, fotos, biometría, ciclo y direcciones; los pagos y notas de
+// venta quedan sin su nombre (se deben conservar por ley). Sus membresías activas se cancelan.
+async function borrarAPedido(clienteId, { documento } = {}) {
+  const [[c]] = await pool.query("SELECT id, documento, estado FROM clientes WHERE id = ? AND estado IN ('Activo', 'Inactivo')", [Number(clienteId)]);
+  if (!c) throw new AppError('No encontramos a esa clienta (o sus datos ya se borraron).', 404);
+  const escrito = String(documento || '').replace(/\s/g, '');
+  if (!c.documento) throw new AppError('Esta clienta no tiene DNI registrado: para confirmar, regístralo primero en Editar datos.', 409);
+  if (escrito !== String(c.documento)) throw new AppError('El DNI escrito no coincide con el de la clienta. Revísalo en su documento.');
+  const [[enCurso]] = await pool.query("SELECT COUNT(*) AS n FROM ventas WHERE cliente_id = ? AND entrega IN ('Por enviar', 'En camino')", [c.id]);
+  if (Number(enCurso.n)) throw new AppError('Tiene un pedido de delivery sin entregar. Entrégalo o cancélalo antes de borrar sus datos.', 409);
+  await pool.query("UPDATE clientes SET estado = 'Inactivo', eliminacion_pedida_en = NOW() WHERE id = ?", [c.id]);
+  await borrarDatos(c.id);
+  require('../sockets/web').avisarWeb(['clientes', 'cuentas']);
+  return { ok: true, id: c.id };
+}
+
 // Tarea del servidor (cada hora): borra las cuentas cuyo plazo de 30 días ya pasó. Si recepción la reactivó desde el
 // panel (estado 'Activo'), no se toca.
 async function borrarVencidas() {
@@ -165,4 +184,4 @@ async function borrarVencidas() {
   return n;
 }
 
-module.exports = { PALETAS, DIAS_PARA_ARREPENTIRSE, perfil, guardarPaleta, guardarFoto, quitarFoto, foto, versionFoto, pedirEliminacion, recuperarSiPidio, borrarDatos, borrarVencidas };
+module.exports = { PALETAS, DIAS_PARA_ARREPENTIRSE, perfil, guardarPaleta, guardarFoto, quitarFoto, foto, versionFoto, pedirEliminacion, recuperarSiPidio, borrarDatos, borrarAPedido, borrarVencidas };

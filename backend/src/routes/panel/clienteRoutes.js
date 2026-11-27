@@ -12,6 +12,8 @@ router.delete('/:id', requireOpcion('clientes'), clienteController.eliminar);
 router.post('/:id/patrones', requireOpcion('clientes'), clienteController.agregarPatrones);
 router.delete('/:id/patrones', requireOpcion('clientes'), clienteController.borrarPatrones);
 router.delete('/:id/huellas', requireOpcion('clientes'), clienteController.borrarHuellas);
+// Borrar todos sus datos personales a pedido de la clienta (derecho de cancelación, Ley 29733)
+router.post('/:id/borrar-datos', requireOpcion('clientes'), clienteController.borrarDatosAPedido);
 router.post('/:id/huellas/opciones', requireOpcion('clientes'), clienteController.opcionesHuella);
 router.post('/:id/huellas', requireOpcion('clientes'), clienteController.agregarHuella);
 router.get('/:id/ficha', requireOpcion('clientes'), clienteController.ficha);

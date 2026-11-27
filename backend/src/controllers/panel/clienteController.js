@@ -53,6 +53,18 @@ class ClienteController {
     }
   }
 
+  // Derecho de cancelación (Ley 29733): la clienta lo pide en recepción y se borran sus datos al momento. La bitácora
+  // guarda solo el número interno (no su nombre ni su DNI: justamente se están borrando).
+  async borrarDatosAPedido(req, res, next) {
+    try {
+      const r = await require('../../services/perfilClientaService').borrarAPedido(req.params.id, req.body || {});
+      await registro(req, 'ELIMINACION', `Borró los datos personales de la clienta #${r.id} a su pedido (derecho de cancelación, Ley 29733)`, r.id, {});
+      res.json(r);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   // ---------- Biometría ----------
   async agregarPatrones(req, res, next) {
     try {
