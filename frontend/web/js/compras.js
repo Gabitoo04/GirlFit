@@ -107,8 +107,9 @@
         const dif = Number(base.precio) * meses - Number(p.precio);
         return dif >= 0.01 ? { mes: Number(p.precio) / meses, dif } : null;
       };
-      // Recomendada: la que más socias eligen (la marca el servidor sin dar números); si no hay datos, la de mejor precio
-      const recomendada = _planes.find(p => p.mas_elegida) || mejor;
+      // Recomendada: la que marcó el gimnasio en el panel; si no marcó ninguna, la que más socias eligen (la marca el
+      // servidor sin dar números); si no hay datos, la de mejor precio
+      const recomendada = _planes.find(p => p.recomendada) || _planes.find(p => p.mas_elegida) || mejor;
       // Nombre corto y grande ("Membresía por 3 meses" -> "3 meses"); el nombre completo va debajo
       const corto = (n) => { const t = String(n || '').replace(/^membres[ií]a\s+(por\s+|de\s+)?/i, '').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : n; };
       const perfil = (d, nombre) => (/interdiar/i.test(nombre) ? ['bi-calendar2-week', '3 días por semana, a tu ritmo']
@@ -125,7 +126,7 @@
         const beneficios = String(p.beneficios || '').split(/\r?\n|;/).map(b => b.trim()).filter(b => b && !/^(aun|aún|no hay|sin) /i.test(b));
         const periodo = p.duracion_dias === 30 ? '/ mes' : `/ ${p.duracion_dias} días`;
         const porDia = Number(p.duracion_dias) > 1 ? `${soles(Number(p.precio) / Number(p.duracion_dias))} al día` : '';
-        const cinta = esRecomendada ? `<span class="plan-cinta"><i class="bi bi-star-fill"></i> RECOMENDADA · ${p.mas_elegida ? 'La más elegida' : 'Mejor precio'}</span>` : '';
+        const cinta = esRecomendada ? `<span class="plan-cinta"><i class="bi bi-star-fill"></i> RECOMENDADA${p.recomendada ? '' : ` · ${p.mas_elegida ? 'La más elegida' : 'Mejor precio'}`}</span>` : '';
         const insignia = p.precio_normal ? '<span class="plan-badge">EN OFERTA</span>' : (esMejor ? '<span class="plan-badge">MEJOR PRECIO</span>' : '');
         return `
           <div class="col-md-6 col-lg-4 d-flex justify-content-center">

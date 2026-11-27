@@ -27,7 +27,7 @@ const DURACIONES = [
   { valor: '90', texto: '3 Meses' }, { valor: '180', texto: '6 Meses' }, { valor: '365', texto: '1 Año' }
 ];
 const MAX_DIAS_CONGELAR = 30; // tope general en días calendario; cada membresía tiene el suyo (dias_congelamiento)
-const PLAN_VACIO = { id: '', nombre: '', precio: '', precio_oferta: '', oferta_hasta: '', meses: '30', dias_congelamiento: '0', estado: 'Activo', beneficios: '' };
+const PLAN_VACIO = { id: '', nombre: '', precio: '', precio_oferta: '', oferta_hasta: '', meses: '30', dias_congelamiento: '0', estado: 'Activo', beneficios: '', en_web: true, recomendada: false };
 
 // Las fechas de la BD llegan como 'AAAA-MM-DD': no usar new Date(texto) (se toma en UTC y en Perú sale un día antes)
 function diasHasta(texto) {
@@ -150,7 +150,8 @@ export default function Membresias({ sesion, ir, ruta }) {
     const cercana = DURACIONES.map(o => parseInt(o.valor, 10)).reduce((a, b) => (Math.abs(b - dias) < Math.abs(a - dias) ? b : a));
     setPlan({
       id: p.id, nombre: p.nombre, precio: String(p.precio ?? ''), precio_oferta: String(p.precio_oferta || ''),
-      oferta_hasta: finOfertaACampo(p.oferta_hasta), oferta_original: p.oferta_hasta || '', meses: String(cercana), dias_congelamiento: String(p.dias_congelamiento ?? 0), estado: p.estado || 'Activo', beneficios: p.beneficios || ''
+      oferta_hasta: finOfertaACampo(p.oferta_hasta), oferta_original: p.oferta_hasta || '', meses: String(cercana), dias_congelamiento: String(p.dias_congelamiento ?? 0), estado: p.estado || 'Activo', beneficios: p.beneficios || '',
+      en_web: p.en_web !== false, recomendada: !!p.recomendada
     });
   };
   const volverGestor = () => setPlan(null);
@@ -166,16 +167,31 @@ export default function Membresias({ sesion, ir, ruta }) {
       toast(e.message || 'No se pudo cambiar', 'error');
     }
   }
+  // Interruptor "En la web y la app": apagado = promoción solo para el local (se vende en recepción, no en línea)
+  async function cambiarWeb(p) {
+    const nuevo = p.en_web === false;
+    setCatalogo(l => l.map(x => (x.id === p.id ? { ...x, en_web: nuevo, recomendada: nuevo ? x.recomendada : false } : x)));
+    try {
+      await api(`/api/catalogo/${p.id}`, { metodo: 'PUT', cuerpo: { en_web: nuevo } });
+      toast(nuevo ? 'Ahora se ve y se vende en la web y la app' : 'Solo en el local: ya no se ve en la web ni en la app');
+      cargarCatalogo();
+    } catch (e) {
+      setCatalogo(l => l.map(x => (x.id === p.id ? { ...x, en_web: p.en_web, recomendada: p.recomendada } : x)));
+      toast(e.message || 'No se pudo cambiar', 'error');
+    }
+  }
   const ponerP = (campo) => (valor) => setPlan(p => ({ ...p, [campo]: valor }));
 
   async function guardarPlan(ev) {
     ev.preventDefault();
-    const { id, nombre, precio, precio_oferta, oferta_hasta, meses, dias_congelamiento, beneficios, estado } = plan;
+    const { id, nombre, precio, precio_oferta, oferta_hasta, meses, dias_congelamiento, beneficios, estado, en_web, recomendada } = plan;
+    if (recomendada && !en_web) return Swal.fire('Recomendada', 'La recomendada tiene que verse en la web. Activa "Mostrar en la web y la app" o quita la recomendación.', 'info');
     { const e = errorDe('nombreCosa', nombre, true); if (e) return Swal.fire('Nombre de la membresía', e, 'info'); }
     { const e = errorFinOferta(oferta_hasta, plan.oferta_original); if (e) return Swal.fire('Fin de la oferta', e, 'info'); }
     const cuerpo = {
       nombre, precio, precio_oferta: precio_oferta || null, oferta_hasta: oferta_hasta || null,
-      duracion_dias: parseInt(meses, 10) || 30, dias_congelamiento: Math.min(MAX_DIAS_CONGELAR, parseInt(dias_congelamiento, 10) || 0), beneficios, estado
+      duracion_dias: parseInt(meses, 10) || 30, dias_congelamiento: Math.min(MAX_DIAS_CONGELAR, parseInt(dias_congelamiento, 10) || 0), beneficios, estado,
+      en_web: !!en_web, recomendada: !!recomendada
     };
     try {
       await api(id ? `/api/catalogo/${id}` : '/api/catalogo', { metodo: id ? 'PUT' : 'POST', cuerpo });
@@ -441,7 +457,11 @@ export default function Membresias({ sesion, ir, ruta }) {
                     const meses = Math.max(1, Math.round((p.duracion_dias || 30) / 30));
                     return (
                       <article key={p.id} className={`mb-plan-tarjeta${activa ? '' : ' pausada'}`}>
-                        {maximo > 0 && p.socias_activas === maximo ? <span className="mb-etiqueta">Más elegida</span> : null}
+                        <div className="mb-etiquetas">
+                          {p.recomendada ? <span className="mb-etiqueta"><i className="fas fa-star me-1"></i>Recomendada en la web</span>
+                            : maximo > 0 && p.socias_activas === maximo ? <span className="mb-etiqueta">Más elegida</span> : null}
+                          {p.en_web === false ? <span className="mb-etiqueta mb-solo-local"><i className="fas fa-store me-1"></i>Solo en el local</span> : null}
+                        </div>
                         <div className="d-flex justify-content-between align-items-start gap-2">
                           <span className="mb-plan-nombre">{p.nombre}</span>
                           <span className="mb-plan-dias">{p.duracion_dias} días</span>
@@ -461,6 +481,11 @@ export default function Membresias({ sesion, ir, ruta }) {
                           <input type="checkbox" checked={activa} onChange={() => cambiarVenta(p)} aria-label={`${p.nombre} a la venta`} />
                           <span className="prod-switch-pista"></span>
                           <span>A la venta</span>
+                        </label>
+                        <label className="prod-switch mb-switch" title="Apágalo para promociones solo del local: se vende en recepción pero no aparece en la web ni en la app">
+                          <input type="checkbox" checked={p.en_web !== false} disabled={!activa} onChange={() => cambiarWeb(p)} aria-label={`${p.nombre} en la web y la app`} />
+                          <span className="prod-switch-pista"></span>
+                          <span>En la web y la app</span>
                         </label>
                         <button type="button" className="btn btn-outline-dark fw-bold w-100" onClick={() => abrirEditarPlan(p)}><i className="fas fa-edit me-2"></i>Editar membresía</button>
                       </article>
@@ -523,6 +548,20 @@ export default function Membresias({ sesion, ir, ruta }) {
                 ayuda={`Máximo hasta ${MAX_DIAS_CONGELAR} días. Pon 0 si esta membresía no se puede congelar.`} />
               <Selector id="plan_estado" etiqueta="Estado de la membresía" valor={plan.estado} alCambiar={ponerP('estado')} clase="mb-3"
                 opciones={[{ valor: 'Activo', texto: 'Activo (a la venta)' }, { valor: 'Inactivo', texto: 'Inactivo (oculto)' }]} />
+              <div className="mb-3">
+                <div className="form-check form-switch mb-2">
+                  <input className="form-check-input" type="checkbox" role="switch" id="plan_en_web" checked={!!plan.en_web}
+                    onChange={(e) => setPlan(p => ({ ...p, en_web: e.target.checked, recomendada: e.target.checked ? p.recomendada : false }))} />
+                  <label className="form-check-label" htmlFor="plan_en_web">Mostrar en la web y la app</label>
+                  <div className="small text-muted">Apágalo para promociones solo del local: se vende en recepción, pero no en línea.</div>
+                </div>
+                <div className="form-check form-switch">
+                  <input className="form-check-input" type="checkbox" role="switch" id="plan_recomendada" checked={!!plan.recomendada} disabled={!plan.en_web}
+                    onChange={(e) => ponerP('recomendada')(e.target.checked)} />
+                  <label className="form-check-label" htmlFor="plan_recomendada">Recomendada en la web</label>
+                  <div className="small text-muted">Se destaca con la etiqueta RECOMENDADA. Solo una a la vez: si marcas esta, se quita de la otra. Sin ninguna, la web destaca la más elegida.</div>
+                </div>
+              </div>
               <div className="mb-3">
                 <label className="form-label" htmlFor="plan_beneficios">Beneficios (uno por línea)</label>
                 <textarea id="plan_beneficios" className="form-control" rows={3} value={plan.beneficios} placeholder={'Ej.:\nAcceso total a pesas y cardio\nUso de duchas y lockers'} onChange={(e) => ponerP('beneficios')(e.target.value)}></textarea>

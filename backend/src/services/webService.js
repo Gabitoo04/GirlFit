@@ -27,15 +27,18 @@ function publicarPrecio(item) {
   const { precio_oferta, oferta_hasta, precio_vigente, en_oferta, ...resto } = c;
   return { ...resto, precio: precio_vigente, ...(en_oferta ? { precio_normal: Number(item.precio), oferta_hasta: hasta || null } : {}) };
 }
-// La web marca "la más elegida" (la que más socias tienen vigente) sin publicar cuántas son
+// Solo las que el panel deja vender en la web (en_web): las promociones "solo en el local" no se publican.
+// La destacada: la que el panel marcó como recomendada; si no hay, "la más elegida" (la que más socias tienen
+// vigente, sin publicar cuántas son).
 async function planes() {
   const [filas] = await pool.query(
-    "SELECT id, nombre, precio, precio_oferta, oferta_hasta, duracion_dias, beneficios FROM membresias WHERE estado = 'Activo' ORDER BY duracion_dias, precio");
+    "SELECT id, nombre, precio, precio_oferta, oferta_hasta, duracion_dias, beneficios, recomendada FROM membresias WHERE estado = 'Activo' AND en_web = 1 ORDER BY duracion_dias, precio");
+  if (filas.some(f => f.recomendada)) return filas.map(({ recomendada, ...f }) => ({ ...publicarPrecio(f), ...(recomendada ? { recomendada: true } : {}) }));
   const [conteo] = await pool.query(
     "SELECT tipo, COUNT(DISTINCT cliente_id) AS n FROM clientes_membresias WHERE estado = 'Activa' AND fecha_vencimiento >= CURDATE() GROUP BY tipo");
   const porNombre = new Map(conteo.map(c => [String(c.tipo).toLowerCase(), Number(c.n)]));
   const maximo = Math.max(0, ...filas.map(f => porNombre.get(String(f.nombre).toLowerCase()) || 0));
-  return filas.map(f => ({ ...publicarPrecio(f), ...(maximo > 0 && (porNombre.get(String(f.nombre).toLowerCase()) || 0) === maximo ? { mas_elegida: true } : {}) }));
+  return filas.map(({ recomendada, ...f }) => ({ ...publicarPrecio(f), ...(maximo > 0 && (porNombre.get(String(f.nombre).toLowerCase()) || 0) === maximo ? { mas_elegida: true } : {}) }));
 }
 
 // base: dirección del servidor para las fotos ('' = misma página; la app del celular necesita la completa)
@@ -92,7 +95,7 @@ async function planActivo(planId) {
   const id = Number(planId);
   // Sin plan, o con un objeto o una lista en su lugar, no se consulta la base (antes se caía con un error 500)
   if (!Number.isInteger(id) || id < 1 || id > 2147483647) throw new AppError('Elige una membresía.');
-  const plan = await Membresia.findOne({ where: { id, estado: 'Activo' } });
+  const plan = await Membresia.findOne({ where: { id, estado: 'Activo', en_web: true } }); // las "solo en el local" no se venden en línea
   if (!plan) throw new AppError('La membresía elegida ya no está disponible. Recarga la página.');
   return plan;
 }

@@ -7,7 +7,7 @@ const { conPrecioVigente, validarOferta } = require('../utils/constantes');
 const { monto, entero, nombreCosa } = require('../utils/validar');
 const { diferencias } = require('./bitacoraService');
 
-const CAMPOS = ['nombre', 'precio', 'precio_oferta', 'oferta_hasta', 'duracion_dias', 'dias_congelamiento', 'beneficios', 'estado'];
+const CAMPOS = ['nombre', 'precio', 'precio_oferta', 'oferta_hasta', 'duracion_dias', 'dias_congelamiento', 'beneficios', 'en_web', 'recomendada', 'estado'];
 
 function validar(datos, esNuevo, precioActual, hastaActual = null) {
   validarOferta(datos, precioActual, AppError, hastaActual);
@@ -16,6 +16,16 @@ function validar(datos, esNuevo, precioActual, hastaActual = null) {
   if (datos.duracion_dias !== undefined || esNuevo) datos.duracion_dias = entero(datos.duracion_dias, { campo: 'La duración (días)', min: 1, max: 3650 });
   if (datos.dias_congelamiento !== undefined || esNuevo) datos.dias_congelamiento = entero(datos.dias_congelamiento, { campo: 'Los días de congelamiento', min: 0, max: 30, porDefecto: 0 });
   if (datos.estado !== undefined && !['Activo', 'Inactivo'].includes(datos.estado)) throw new AppError('Estado inválido.');
+  for (const k of ['en_web', 'recomendada']) {
+    if (datos[k] !== undefined && typeof datos[k] !== 'boolean') throw new AppError(k === 'en_web' ? 'Indica si se vende en la web.' : 'Indica si es la recomendada.');
+  }
+  if (datos.recomendada && datos.en_web === false) throw new AppError('La recomendada debe verse en la web: activa "Mostrar en la web y la app" o quita la recomendación.');
+}
+
+// Solo una recomendada: al marcar una, las demás dejan de serlo
+async function unicaRecomendada(id) {
+  await Membresia.update({ recomendada: false }, { where: { recomendada: true } });
+  await Membresia.update({ recomendada: true }, { where: { id } });
 }
 
 async function buscar(id) {
@@ -39,6 +49,7 @@ async function crear(data) {
   const datos = soloCampos(data, CAMPOS);
   validar(datos, true);
   const plan = await Membresia.create(datos);
+  if (datos.recomendada) await unicaRecomendada(plan.id);
   require('./finOfertasService').reprogramar(); // por si trae oferta con hora de fin
   return plan;
 }
@@ -48,8 +59,10 @@ async function actualizar(id, data) {
   const plan = await buscar(id);
   const antes = plan.toJSON();
   const datos = soloCampos(data, CAMPOS);
+  if (datos.en_web === false && datos.recomendada === undefined) datos.recomendada = false; // deja de verse en la web: tampoco se recomienda
   validar(datos, false, plan.precio, plan.oferta_hasta);
   await plan.update(datos);
+  if (datos.recomendada) { await unicaRecomendada(plan.id); await plan.reload(); }
   require('./finOfertasService').reprogramar(); // la oferta pudo cambiar su hora de fin
   return { plan, cambios: diferencias(antes, plan.toJSON(), CAMPOS) };
 }

@@ -626,6 +626,8 @@ CREATE TABLE `membresias` (
   `duracion_dias` int(11) NOT NULL DEFAULT 30,
   `dias_congelamiento` smallint(6) NOT NULL DEFAULT 0,
   `beneficios` text DEFAULT NULL,
+  `en_web` tinyint(1) NOT NULL DEFAULT 1,
+  `recomendada` tinyint(1) NOT NULL DEFAULT 0,
   `estado` enum('Activo','Inactivo','Eliminado') DEFAULT 'Activo',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
