@@ -123,7 +123,29 @@ async function listar(usuarioId, perfil) {
   const [[c]] = await pool.query(
     `SELECT COUNT(*) AS n FROM notificaciones n LEFT JOIN notificaciones_leidas l ON l.notificacion_id = n.id AND l.usuario_id = ?
      WHERE l.leida_en IS NULL AND n.eliminado_en IS NULL AND n.creado_en >= NOW() - INTERVAL ? DAY${f.sql}`, [usuarioId, DIAS_VISIBLES, ...f.params]);
-  return { no_leidas: Number(c.n), notificaciones: filas.map(n => ({ ...n, leida: !!n.leida })) };
+  // No leídos por módulo (para el circulito del menú lateral): "/pagos" -> pagos, "/reportes?x" -> reportes
+  const [grupos] = await pool.query(
+    `SELECT n.enlace, COUNT(*) AS n FROM notificaciones n LEFT JOIN notificaciones_leidas l ON l.notificacion_id = n.id AND l.usuario_id = ?
+     WHERE l.leida_en IS NULL AND n.eliminado_en IS NULL AND n.enlace IS NOT NULL AND n.creado_en >= NOW() - INTERVAL ? DAY${f.sql}
+     GROUP BY n.enlace`, [usuarioId, DIAS_VISIBLES, ...f.params]);
+  const por_modulo = {};
+  for (const g of grupos) {
+    const modulo = moduloDe(g.enlace);
+    if (modulo) por_modulo[modulo] = (por_modulo[modulo] || 0) + Number(g.n);
+  }
+  return { no_leidas: Number(c.n), notificaciones: filas.map(n => ({ ...n, leida: !!n.leida })), por_modulo };
+}
+const moduloDe = (enlace) => { const m = /^\/([a-z0-9_-]+)/i.exec(String(enlace || '')); return m ? m[1].toLowerCase() : null; };
+
+// Al entrar a un módulo, sus avisos quedan leídos (el circulito del menú y la campana bajan solos)
+async function marcarModulo(usuarioId, perfil, modulo) {
+  const m = String(modulo || '').toLowerCase();
+  if (!/^[a-z0-9_-]{1,60}$/.test(m)) return;
+  const f = await filtroPermisos(perfil);
+  await pool.query(
+    `INSERT IGNORE INTO notificaciones_leidas (notificacion_id, usuario_id)
+     SELECT n.id, ? FROM notificaciones n WHERE n.eliminado_en IS NULL AND n.creado_en >= NOW() - INTERVAL ? DAY
+       AND (n.enlace = ? OR n.enlace LIKE ?)${f.sql}`, [usuarioId, DIAS_VISIBLES, '/' + m, '/' + m + '?%', ...f.params]);
 }
 
 async function marcarLeida(usuarioId, id) {
@@ -136,4 +158,4 @@ async function marcarTodas(usuarioId, perfil) {
      SELECT n.id, ? FROM notificaciones n WHERE n.eliminado_en IS NULL AND n.creado_en >= NOW() - INTERVAL ? DAY${f.sql}`, [usuarioId, DIAS_VISIBLES, ...f.params]);
 }
 
-module.exports = { crear, ventaWeb, stockBajo, porVencer, rutinasPorRenovar, reclamoNuevo, permanencia, listar, marcarLeida, marcarTodas };
+module.exports = { crear, ventaWeb, stockBajo, porVencer, rutinasPorRenovar, reclamoNuevo, permanencia, listar, marcarLeida, marcarTodas, marcarModulo };

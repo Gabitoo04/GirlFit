@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../nucleo/api';
 import { useTiempoReal } from '../nucleo/tiempoReal';
+import { ponerAvisos, alLeerModulo } from '../nucleo/avisosModulos';
 import { sonar, sonidoActivado, cambiarSonido, avisoSistema, puedeAvisarSistema, permisoSistema, pedirPermisoSistema } from '../nucleo/sonido';
 
 const SEGUNDOS_TARJETA = 10;
@@ -51,6 +52,7 @@ export default function Campana({ ir }) {
         nuevos.slice(0, 3).forEach(x => avisoSistema(x.titulo, x.detalle, () => { if (x.enlace) irRef.current(x.enlace); }));
       }
     }
+    ponerAvisos(d); // circulitos del menú lateral
     setDatos(d);
   }, []);
   const cargar = useCallback(() => api('/api/notificaciones').then(pintar).catch(() => {}), [pintar]);
@@ -61,6 +63,7 @@ export default function Campana({ ir }) {
     return () => clearInterval(t);
   }, [cargar]);
   useTiempoReal(['notificaciones'], cargar);
+  useEffect(() => alLeerModulo(pintar), [pintar]); // entró a un módulo: sus avisos ya están leídos
 
   // Las tarjetas se van solas a los 10 segundos (pasar el mouse por encima no las cierra)
   useEffect(() => {

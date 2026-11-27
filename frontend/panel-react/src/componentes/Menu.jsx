@@ -5,6 +5,10 @@ import { useEffect, useRef } from 'react';
 import { GRUPOS, MODULOS, seccionDe } from '../nucleo/modulos';
 import { puede } from '../nucleo/sesion';
 import { cambiarModoMenu, modoMenu } from '../nucleo/menuLateral';
+import { useAvisosModulos } from '../nucleo/avisosModulos';
+
+// Circulito con los avisos sin leer de ese módulo (pedido web, renovación, reclamo...): se va al entrar al módulo
+const Circulito = ({ n }) => (n > 0 ? <span className="gf-menu-aviso" aria-label={`${n} aviso${n === 1 ? '' : 's'} nuevo${n === 1 ? '' : 's'}`}>{n > 9 ? '9+' : n}</span> : null);
 
 // Enlace sin dirección visible (la barra de estado no muestra la ruta). Ctrl+clic o clic central: nueva pestaña.
 function Enlace({ ruta, activo, ir, className = '', children }) {
@@ -25,6 +29,7 @@ function Enlace({ ruta, activo, ir, className = '', children }) {
 
 export default function Menu({ sesion, actual, ir, abrirBuscador }) {
   const grupoActual = MODULOS[actual] && MODULOS[actual].grupo;
+  const avisos = useAvisosModulos();
   const caja = useRef(null);
 
   // Mantener la posición del menú (también al volver a abrir el panel)
@@ -63,12 +68,14 @@ export default function Menu({ sesion, actual, ir, abrirBuscador }) {
             return (
               <Enlace key={ruta} ruta={primera} ir={ir} activo={!!seccionDe(actual) && seccionDe(actual) === sec}>
                 <i className={`fas ${sec.icono} me-2`}></i> {sec.texto}
+                <Circulito n={sec.pestanas.reduce((t, [p]) => t + (puede(sesion, p) ? avisos[p] || 0 : 0), 0)} />
               </Enlace>
             );
           }
           return (
             <Enlace key={ruta} ruta={ruta} ir={ir} activo={ruta === actual}>
               <i className={`fas ${icono} me-2`}></i> {texto}
+              <Circulito n={avisos[ruta] || 0} />
             </Enlace>
           );
         });

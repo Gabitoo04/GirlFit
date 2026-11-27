@@ -5,6 +5,7 @@ import { useNavegacion } from './nucleo/navegacion';
 import { pantallaDe } from './nucleo/modulos';
 import { alternarMenu, cerrarMenu, recienAsomado } from './nucleo/menuLateral';
 import { useConexion, useTiempoReal } from './nucleo/tiempoReal';
+import { useAvisosModulos, leerAvisosDe } from './nucleo/avisosModulos';
 import Menu from './componentes/Menu.jsx';
 import Contenido from './componentes/Contenido.jsx';
 import Paleta from './componentes/Paleta.jsx';
@@ -21,6 +22,12 @@ function Panel({ sesion }) {
   const { ruta, ir } = useNavegacion(sesion);
   const zona = useRef(null);
   const [buscando, setBuscando] = useState(false); // buscador rápido (Ctrl+K)
+
+  // Circulitos del menú: al estar en un módulo, sus avisos quedan leídos (también los que llegan mientras está ahí)
+  const avisos = useAvisosModulos();
+  const pantalla = pantallaDe(ruta);
+  const pendientesAqui = avisos[pantalla] || 0;
+  useEffect(() => { if (pendientesAqui) leerAvisosDe(pantalla); }, [pantalla, pendientesAqui]);
 
   // Ctrl+K (o Cmd+K) abre el buscador desde cualquier módulo
   useEffect(() => {

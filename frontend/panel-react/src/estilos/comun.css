@@ -150,6 +150,12 @@ a[role="link"]:not([href]) { cursor: pointer; }
 .gf-notif-cabecera{ display:flex; justify-content:space-between; align-items:center; padding:.8rem 1rem; border-bottom:1px solid #f0f0f3; }
 .gf-notif-todas{ border:0; background:none; color:var(--gf-pink, #e85a8c); font-size:.78rem; font-weight:600; padding:0; }
 .gf-notif-todas[hidden]{ display:none; }
+/* Circulito de avisos nuevos en cada módulo del menú lateral */
+.sidebar a{ position:relative; }
+.gf-menu-aviso{ position:absolute; right:12px; top:50%; margin-top:-10px; display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; padding:0 6px; border-radius:999px;
+  background:#e63946; color:#fff; font-size:.7rem; font-weight:800; line-height:1; box-shadow:0 0 0 2px rgba(0,0,0,.15); animation:gf-aviso-pulso 1.6s ease-in-out 3; }
+@keyframes gf-aviso-pulso{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.18); } }
+html.menu-iconos:not(.menu-asomado) .gf-menu-aviso{ right:4px; top:6px; margin-top:0; min-width:10px; height:10px; padding:0; font-size:0; }
 /* Sonido y avisos de Windows: se activan o apagan desde la campana */
 .gf-notif-ajustes{ display:flex; flex-wrap:wrap; gap:.4rem; padding:.55rem 1rem; border-bottom:1px solid #f0f0f3; background:#fcfcfd; }
 .gf-notif-ajuste{ display:inline-flex; align-items:center; gap:.4rem; border:1px solid #e9e9ef; background:#fff; border-radius:999px; padding:.25rem .7rem; font-size:.76rem; font-weight:600; color:#555; }
