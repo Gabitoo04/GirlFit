@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
 import { Campo, CampoNumero } from '../componentes/Campos.jsx';
-import { EditorWeb, Interruptor, ListaWeb, VistaPrevia, reordenar, useEdicionWeb } from '../componentes/SeccionWeb.jsx';
+import { EditorWeb, Interruptor, ListaWeb, VistaPrevia, accionesLista, useEdicionWeb } from '../componentes/SeccionWeb.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
 import { errorDe } from '../nucleo/validar';
@@ -65,31 +65,7 @@ export default function Sedes({ sesion, ir }) {
     } catch (e) { error('Error', e.message); }
   }
 
-  async function mover(id, paso) {
-    const r = reordenar(sedes, id, paso);
-    if (!r) return;
-    setOcupado(true);
-    setSedes(r.nueva);
-    try {
-      for (const { x, orden } of r.cambian) await api(`/api/sedes/${x.id}`, { metodo: 'PUT', cuerpo: cuerpoDe(x, { orden }) });
-      if (editando && editando.id) { const yo = r.nueva.find(x => x.id === editando.id); if (yo) ed.setEditando(f => ({ ...f, orden: String(yo.orden) })); }
-    } catch (e) { advertencia('No se pudo cambiar el orden', e.message); }
-    setOcupado(false);
-    cargar();
-  }
-
-  async function cambiarVisible(id, visible) {
-    const x = sedes.find(s => s.id === id);
-    const estado = visible ? 'Activo' : 'Inactivo';
-    setOcupado(true);
-    try {
-      await api(`/api/sedes/${id}`, { metodo: 'PUT', cuerpo: cuerpoDe(x, { estado }) });
-      if (editando && editando.id === id) ed.setEditando(f => ({ ...f, estado }));
-      toast(visible ? 'Se verá en la web' : 'Oculta: ya no se ve en la web');
-    } catch (e) { advertencia('No se pudo cambiar', e.message); }
-    setOcupado(false);
-    cargar();
-  }
+  const { mover, cambiarVisible } = accionesLista({ url: '/api/sedes', lista: sedes, setLista: setSedes, cuerpoDe, editando, ed, cargar, setOcupado, oculto: 'Oculta' });
 
   const items = (sedes || []).map(s => ({
     id: s.id, titulo: s.nombre, icono: 'fas fa-map-marker-alt', visible: s.estado === 'Activo',

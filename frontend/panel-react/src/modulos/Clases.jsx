@@ -48,6 +48,25 @@ const DIAS = [
 const VACIA = { id: null, nombre: '', descripcion: '', tipo: 'semanal', dia: '1', fecha: '', hora: '19:00', duracion: '60', cupos: '20', entrenadora: '', sede: '', estado: 'Activa' };
 const TIPOS = [{ valor: 'semanal', texto: 'Se repite cada semana' }, { valor: 'unica', texto: 'Un solo día (fecha exacta)' }];
 
+// Fila de una clase (la usan "Clases de un solo día" y "Horario semanal"). cuando: la fecha o el día de la semana.
+function FilaClase({ c, cuando, conDuracion = false, alEditar, alEliminar }) {
+  return (
+    <tr>
+      <td>{cuando}</td><td className="text-nowrap">{c.hora} a {c.hora_fin}</td>
+      <td><strong>{c.nombre}</strong>{c.descripcion ? <div className="small text-muted">{c.descripcion}</div> : null}</td>
+      <td className="d-none d-md-table-cell">{c.entrenadora || '-'}</td><td className="d-none d-lg-table-cell">{c.sede || '-'}</td>
+      {conDuracion ? <td className="d-none d-md-table-cell">{c.duracion_min} min</td> : null}
+      <td>{c.cupos}</td>
+      <td><Estado tipo={c.estado === 'Activa' ? 'ok' : 'neutro'}>{c.estado}</Estado></td>
+      <td className="text-end">
+        <AccionesFila
+          acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: alEditar }]}
+          menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: alEliminar }]} />
+      </td>
+    </tr>
+  );
+}
+
 export default function Clases({ sesion, ir }) {
   const [sesiones, setSesiones] = useState(null); // null = cargando
   const [fallaSesiones, setFallaSesiones] = useState('');
@@ -207,18 +226,8 @@ export default function Clases({ sesion, ir }) {
                 <thead className="table-active"><tr><th>Fecha</th><th>Horario</th><th>Clase</th><th className="d-none d-md-table-cell">Quién la dicta</th><th className="d-none d-lg-table-cell">Sede</th><th>Cupos</th><th>Estado</th><th></th></tr></thead>
                 <tbody>
                   {deUnDia.map(c => (
-                    <tr key={c.id}>
-                      <td>{(t => t.charAt(0).toUpperCase() + t.slice(1))(fechaLarga(c.fecha))}</td><td className="text-nowrap">{c.hora} a {c.hora_fin}</td>
-                      <td><strong>{c.nombre}</strong>{c.descripcion ? <div className="small text-muted">{c.descripcion}</div> : null}</td>
-                      <td className="d-none d-md-table-cell">{c.entrenadora || '-'}</td><td className="d-none d-lg-table-cell">{c.sede || '-'}</td>
-                      <td>{c.cupos}</td>
-                      <td><Estado tipo={c.estado === 'Activa' ? 'ok' : 'neutro'}>{c.estado}</Estado></td>
-                      <td className="text-end">
-                        <AccionesFila
-                          acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrir(c) }]}
-                          menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminar(c) }]} />
-                      </td>
-                    </tr>
+                    <FilaClase key={c.id} c={c} cuando={(t => t.charAt(0).toUpperCase() + t.slice(1))(fechaLarga(c.fecha))}
+                      alEditar={() => abrir(c)} alEliminar={() => eliminar(c)} />
                   ))}
                 </tbody>
               </table>
@@ -244,18 +253,7 @@ export default function Clases({ sesion, ir }) {
                       </div>
                     </td></tr>
                     : pagClases.filas.map(c => (
-                      <tr key={c.id}>
-                        <td>{c.dia}</td><td className="text-nowrap">{c.hora} a {c.hora_fin}</td>
-                        <td><strong>{c.nombre}</strong>{c.descripcion ? <div className="small text-muted">{c.descripcion}</div> : null}</td>
-                        <td className="d-none d-md-table-cell">{c.entrenadora || '-'}</td><td className="d-none d-lg-table-cell">{c.sede || '-'}</td>
-                        <td className="d-none d-md-table-cell">{c.duracion_min} min</td><td>{c.cupos}</td>
-                        <td><Estado tipo={c.estado === 'Activa' ? 'ok' : 'neutro'}>{c.estado}</Estado></td>
-                        <td className="text-end">
-                          <AccionesFila
-                            acciones={[{ texto: 'Editar', icono: 'fa-edit', onClick: () => abrir(c) }]}
-                            menu={[{ texto: 'Eliminar', icono: 'fa-trash', peligro: true, onClick: () => eliminar(c) }]} />
-                        </td>
-                      </tr>
+                      <FilaClase key={c.id} c={c} cuando={c.dia} conDuracion alEditar={() => abrir(c)} alEliminar={() => eliminar(c)} />
                     ))}
             </tbody>
           </table>

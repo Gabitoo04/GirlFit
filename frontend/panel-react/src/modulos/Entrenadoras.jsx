@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Pagina from '../componentes/Pagina.jsx';
 import Recortador from '../componentes/Recortador.jsx';
 import { Campo, Selector } from '../componentes/Campos.jsx';
-import { EditorWeb, Interruptor, ListaWeb, VistaPrevia, reordenar, useEdicionWeb } from '../componentes/SeccionWeb.jsx';
+import { EditorWeb, Interruptor, ListaWeb, VistaPrevia, accionesLista, useEdicionWeb } from '../componentes/SeccionWeb.jsx';
 import { api } from '../nucleo/api';
 import { advertencia, confirmar, error, escaparHTML, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
@@ -91,31 +91,7 @@ export default function Entrenadoras({ sesion, ir }) {
     } catch (err) { error('Error', err.message); }
   }
 
-  async function mover(id, paso) {
-    const r = reordenar(lista, id, paso);
-    if (!r) return;
-    setOcupado(true);
-    setLista(r.nueva);
-    try {
-      for (const { x, orden } of r.cambian) await api(`/api/entrenadoras/${x.id}`, { metodo: 'PUT', cuerpo: cuerpoDe(x, { orden }) });
-      if (editando && editando.id) { const yo = r.nueva.find(x => x.id === editando.id); if (yo) ed.setEditando(f => ({ ...f, orden: String(yo.orden) })); }
-    } catch (e) { advertencia('No se pudo cambiar el orden', e.message); }
-    setOcupado(false);
-    cargar();
-  }
-
-  async function cambiarVisible(id, visible) {
-    const x = lista.find(e => e.id === id);
-    const estado = visible ? 'Activo' : 'Inactivo';
-    setOcupado(true);
-    try {
-      await api(`/api/entrenadoras/${id}`, { metodo: 'PUT', cuerpo: cuerpoDe(x, { estado }) });
-      if (editando && editando.id === id) ed.setEditando(f => ({ ...f, estado }));
-      toast(visible ? 'Se verá en la web' : 'Oculta: ya no se ve en la web');
-    } catch (e) { advertencia('No se pudo cambiar', e.message); }
-    setOcupado(false);
-    cargar();
-  }
+  const { mover, cambiarVisible } = accionesLista({ url: '/api/entrenadoras', lista: lista, setLista: setLista, cuerpoDe, editando, ed, cargar, setOcupado, oculto: 'Oculta' });
 
   const fotoVista = editando ? (foto === undefined ? editando.foto : foto) : null;
   const nombreSede = (id) => { const s = sedes.find(x => String(x.id) === String(id)); return s ? s.nombre : ''; };

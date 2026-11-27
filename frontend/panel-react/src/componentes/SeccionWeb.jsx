@@ -6,7 +6,8 @@
 // Visible en la web = estado Activo; oculto = Inactivo (lo mismo que antes, con otro control).
 import { useEffect, useRef, useState } from 'react';
 import { BotonesGuardar } from './Ui.jsx';
-import { confirmar } from '../nucleo/avisos';
+import { advertencia, confirmar, toast } from '../nucleo/avisos';
+import { api } from '../nucleo/api';
 import './SeccionWeb.css';
 
 export function Interruptor({ activo, alCambiar, etiqueta = 'Visible en la web', deshabilitado = false }) {
@@ -98,6 +99,37 @@ export function reordenar(lista, id, paso) {
   nueva.splice(j, 0, nueva.splice(i, 1)[0]);
   const cambian = nueva.map((x, k) => ({ x, orden: k + 1 })).filter(({ x, orden }) => Number(x.orden) !== orden);
   return { nueva: nueva.map((x, k) => ({ ...x, orden: k + 1 })), cambian };
+}
+
+// Subir/bajar y "Visible en la web" de las listas de la sección (Sedes, Espacios, Entrenadoras, Carrusel): iguales en
+// los cuatro módulos, solo cambia la dirección del servidor. oculto: "Oculta" u "Oculto" para el aviso.
+//   const { mover, cambiarVisible } = accionesLista({ url: '/api/sedes', lista, setLista, cuerpoDe, editando, ed, cargar, setOcupado });
+export function accionesLista({ url, lista, setLista, cuerpoDe, editando, ed, cargar, setOcupado, oculto = 'Oculta' }) {
+  async function mover(id, paso) {
+    const r = reordenar(lista, id, paso);
+    if (!r) return;
+    setOcupado(true);
+    setLista(r.nueva);
+    try {
+      for (const { x, orden } of r.cambian) await api(`${url}/${x.id}`, { metodo: 'PUT', cuerpo: cuerpoDe(x, { orden }) });
+      if (editando && editando.id) { const yo = r.nueva.find(x => x.id === editando.id); if (yo) ed.setEditando(f => ({ ...f, orden: String(yo.orden) })); }
+    } catch (e) { advertencia('No se pudo cambiar el orden', e.message); }
+    setOcupado(false);
+    cargar();
+  }
+  async function cambiarVisible(id, visible) {
+    const x = lista.find(e => e.id === id);
+    const estado = visible ? 'Activo' : 'Inactivo';
+    setOcupado(true);
+    try {
+      await api(`${url}/${id}`, { metodo: 'PUT', cuerpo: cuerpoDe(x, { estado }) });
+      if (editando && editando.id === id) ed.setEditando(f => ({ ...f, estado }));
+      toast(visible ? 'Se verá en la web' : `${oculto}: ya no se ve en la web`);
+    } catch (e) { advertencia('No se pudo cambiar', e.message); }
+    setOcupado(false);
+    cargar();
+  }
+  return { mover, cambiarVisible };
 }
 
 // Elemento abierto en el editor. Al cargar se abre el primero; elegir otro con cambios sin guardar pregunta antes.
