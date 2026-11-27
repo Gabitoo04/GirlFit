@@ -105,7 +105,10 @@ describe('Tienda de la app', () => {
     assert.equal(r.status, 200);
     const html = await r.text();
     assert.match(html, /pagoOnline\.js/);
-    assert.match(html, /mi-cuenta\/tienda\/pedido/);
+    assert.match(html, /\/app\/pago\.js/);
     assert.match(r.headers.get('content-security-policy') || '', /mercadopago/, 'con la CSP de la web (permite Mercado Pago)');
+    const js = await fetch(ctx.base + '/app/pago.js');
+    assert.equal(js.status, 200);
+    assert.match(await js.text(), /mi-cuenta\/tienda\/pedido/, 'el código del pago va en un archivo aparte, no en línea');
   });
 });

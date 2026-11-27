@@ -48,15 +48,18 @@ const cspSistema = helmet.contentSecurityPolicy({
   }
 });
 // Página web pública: lo mismo, más Mercado Pago (SDK, campos seguros en iframes y su API) y los mapas de Locales.
-// El SDK de Mercado Pago inserta un <script> en línea distinto en cada carga (no sirve un hash): se permiten
-// <script> en línea, pero NO los atributos de evento (script-src-attr 'none'), que es por donde entra un HTML
-// inyectado con innerHTML (un <script> insertado así nunca se ejecuta).
+// Sin código en línea: cada página lleva un número al azar distinto en cada visita (nonce) en sus <script>, y
+// 'strict-dynamic' deja correr lo que esos scripts cargan (el SDK de Mercado Pago inserta un script suyo distinto en
+// cada carga, la huella antifraude). Un <script> inyectado por un atacante no conoce el nonce y no se ejecuta.
+// 'self', los CDN y Mercado Pago quedan para navegadores antiguos que no entienden 'strict-dynamic'.
+const crypto = require('crypto');
+const nonceDe = (res) => res.locals.cspNonce || (res.locals.cspNonce = crypto.randomBytes(16).toString('base64'));
 const MP = ['https://*.mercadopago.com', 'https://*.mercadolibre.com', 'https://*.mercadolivre.com', 'https://*.mlstatic.com']; // mercadolivre: huella antifraude
 const cspWeb = helmet.contentSecurityPolicy({
   useDefaults: false,
   directives: {
     defaultSrc: ["'self'"],
-    scriptSrc: ["'self'", "'unsafe-inline'", ...CDN, ...MP],
+    scriptSrc: ["'self'", (req, res) => `'nonce-${nonceDe(res)}'`, "'strict-dynamic'", ...CDN, ...MP],
     scriptSrcAttr: ["'none'"],
     styleSrc: ["'self'", "'unsafe-inline'", ...CDN, 'https://fonts.googleapis.com'],
     fontSrc: ["'self'", 'data:', ...CDN, 'https://fonts.gstatic.com', ...MP],
@@ -129,6 +132,19 @@ app.set('sessionMiddleware', sessionMiddleware); // El WebSocket de asistencia f
 // URL_FIJA=false desactiva el marco de la web (pruebas).
 const fs = require('fs');
 const MARCO = path.join(__dirname, '../../frontend/compartido/marco.html');
+// Páginas HTML de la web: cada archivo se lee una vez y se vuelve a leer solo si cambió (por su fecha). Al entregarlas
+// se completa __URL_PUBLICA__ (tarjeta para compartir) y cada <script> recibe el nonce de la CSP de esta respuesta.
+const htmlGuardados = new Map();
+function leerHtml(archivo) {
+  const fecha = fs.statSync(archivo).mtimeMs;
+  let g = htmlGuardados.get(archivo);
+  if (!g || g.fecha !== fecha) { g = { fecha, html: fs.readFileSync(archivo, 'utf8') }; htmlGuardados.set(archivo, g); }
+  return g.html;
+}
+function enviarHtmlWeb(req, res, html) {
+  const nonce = nonceDe(res);
+  res.type('html').send(html.replaceAll('__URL_PUBLICA__', basePublica(req)).replace(/<script\b/gi, `<script nonce="${nonce}"`));
+}
 const PANEL_REACT = path.join(__dirname, '../../frontend/panel-react/dist');
 const pantallas = new Set(require('./config/pantallasPanel'));
 // Sin compilar, el panel no se puede mostrar: se explica cómo hacerlo en vez de una página en blanco
@@ -158,7 +174,7 @@ app.use(async (req, res, next) => {
     res.vary('Sec-Fetch-Dest'); // misma dirección, distinto contenido: que la caché del navegador no los mezcle
     if (process.env.URL_FIJA === 'false' || req.get('sec-fetch-dest') !== 'document') return next();
     res.set('Cache-Control', 'no-store');
-    res.sendFile(MARCO);
+    enviarHtmlWeb(req, res, leerHtml(MARCO));
   } catch (e) { next(e); }
 });
 app.get('/web', (req, res) => res.redirect('/paginaweb/pages/index.html')); // sin marco (navegadores antiguos)
@@ -177,21 +193,22 @@ const MI_CUENTA = path.join(__dirname, '../../frontend/web/pages/mi-cuenta.html'
 app.get('/app', (req, res) => {
   // /app y /app/ son la misma ruta en Express: sin la barra final, se redirige (alcance del service worker: /app/)
   if (!req.originalUrl.split('?')[0].endsWith('/')) return res.redirect('/app/');
-  res.set('Cache-Control', 'no-cache').type('html').send(paginaApp().replaceAll('__URL_PUBLICA__', basePublica(req)));
+  res.set('Cache-Control', 'no-cache');
+  enviarHtmlWeb(req, res, paginaApp());
 });
-// La página de /app se arma una vez y se guarda; solo se vuelve a leer si mi-cuenta.html cambió (por su fecha)
-let appGuardada = { fecha: 0, html: '' };
+// La página de /app se arma una vez y se guarda; solo se rehace si mi-cuenta.html cambió (leerHtml mira su fecha)
+let appGuardada = { origen: '', html: '' };
 function paginaApp() {
-  const fecha = fs.statSync(MI_CUENTA).mtimeMs;
-  if (fecha !== appGuardada.fecha) {
-    const html = fs.readFileSync(MI_CUENTA, 'utf8')
+  const origen = leerHtml(MI_CUENTA);
+  if (origen !== appGuardada.origen) {
+    const html = origen
       .replace('<html lang="es">', '<html lang="es" class="modo-app">')
       .replace('<head>', `<head>
 <base href="/paginaweb/pages/">
 <link rel="manifest" href="/app/manifest.webmanifest">
 <meta name="theme-color" content="#AD5577">
 <link rel="apple-touch-icon" href="/img/app/girlfit-192.png">`);
-    appGuardada = { fecha, html };
+    appGuardada = { origen, html };
   }
   return appGuardada.html;
 }
@@ -199,7 +216,8 @@ function paginaApp() {
 // Access-Control-Allow-Origin: *, que era para la app vieja de PWABuilder (la app ahora es nativa).
 app.use('/img/app', (req, res, next) => { res.set('Cross-Origin-Resource-Policy', 'cross-origin'); next(); });
 // Pago con tarjeta o Yape de la tienda de la app del celular (se abre en un WebView; CSP de la web por estar en /app)
-app.get('/app/pago', (req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(APP_CLIENTAS, 'pago.html')); });
+app.get('/app/pago', (req, res) => { res.set('Cache-Control', 'no-cache'); enviarHtmlWeb(req, res, leerHtml(path.join(APP_CLIENTAS, 'pago.html'))); });
+app.get('/app/pago.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('application/javascript').sendFile(path.join(APP_CLIENTAS, 'pago.js')); });
 app.get('/app/manifest.webmanifest', (req, res) => res.type('application/manifest+json').sendFile(path.join(APP_CLIENTAS, 'manifest.webmanifest')));
 app.get('/app/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('application/javascript').sendFile(path.join(APP_CLIENTAS, 'sw.js')); });
 // Descarga del APK (Android). El archivo vive fuera del proyecto (APK_ARCHIVO en el .env): así no se sube a GitHub
@@ -272,18 +290,14 @@ app.use('/vendor/sweetalert2', express.static(path.join(VENDOR, 'sweetalert2/dis
 app.use('/vendor/leaflet', express.static(path.join(VENDOR, 'leaflet/dist'), opcionesVendor));
 
 // Páginas de la web con su tarjeta para compartir (Open Graph): WhatsApp y Facebook exigen la dirección completa de la
-// imagen y de la página, que depende de dónde corre el servidor. Se completa __URL_PUBLICA__ al entregarlas; cada
-// archivo se lee una vez y se vuelve a leer solo si cambió (por su fecha).
+// imagen y de la página, que depende de dónde corre el servidor (enviarHtmlWeb completa __URL_PUBLICA__). Todas pasan
+// por aquí, no por express.static, para llevar el nonce de la CSP en sus <script>.
 const PAGINAS_WEB = path.join(__dirname, '../../frontend/web/pages');
-const paginasWeb = new Map();
 app.get(/^\/paginaweb\/pages\/[\w-]+\.html$/, (req, res, next) => {
-  const archivo = path.join(PAGINAS_WEB, path.basename(req.path));
-  let fecha;
-  try { fecha = fs.statSync(archivo).mtimeMs; } catch (e) { return next(); }
-  let guardada = paginasWeb.get(archivo);
-  if (!guardada || guardada.fecha !== fecha) { guardada = { fecha, html: fs.readFileSync(archivo, 'utf8') }; paginasWeb.set(archivo, guardada); }
-  if (!guardada.html.includes('__URL_PUBLICA__')) return next();
-  res.set('Cache-Control', 'no-cache').type('html').send(guardada.html.replaceAll('__URL_PUBLICA__', basePublica(req)));
+  let html;
+  try { html = leerHtml(path.join(PAGINAS_WEB, path.basename(req.path))); } catch (e) { return next(); }
+  res.set('Cache-Control', 'no-cache');
+  enviarHtmlWeb(req, res, html);
 });
 app.use('/paginaweb', express.static(path.join(__dirname, '../../frontend/web'))); // la dirección sigue siendo /paginaweb
 
@@ -390,7 +404,8 @@ app.use('/api', api404);
 const PAGINA_404 = path.join(__dirname, '../../frontend/web/pages/404.html');
 app.use((req, res, next) => {
   if ((req.method !== 'GET' && req.method !== 'HEAD') || !req.accepts('html') || /\.(js|css|png|jpe?g|webp|gif|svg|ico|json|map|woff2?)$/i.test(req.path)) return next();
-  res.status(404).sendFile(PAGINA_404);
+  res.status(404);
+  enviarHtmlWeb(req, res, leerHtml(PAGINA_404));
 });
 app.use(manejadorErrores);
 

@@ -35,7 +35,8 @@ describe('Compresión de las respuestas', () => {
     assert.equal(gz.codificacion, 'gzip');
     const nada = await pedir('/paginaweb/pages/tienda.html', null);
     assert.equal(nada.codificacion, undefined);
-    assert.equal(br.texto, nada.texto, 'el contenido es el mismo');
+    const sinNonce = (t) => t.replace(/ nonce="[^"]*"/g, ''); // el nonce de la CSP cambia en cada visita
+    assert.equal(sinNonce(br.texto), sinNonce(nada.texto), 'el contenido es el mismo');
     assert.ok(br.crudo.length * 2 < nada.crudo.length, `comprimido ${br.crudo.length} B vs ${nada.crudo.length} B`);
   });
 
