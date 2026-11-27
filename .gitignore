@@ -6,6 +6,8 @@ backend/models-ia/
 logs/
 CONTEXTO.md
 frontend/web/assets/videos/
+# Logo activo que elige cada equipo en el panel (galería de logos); si falta, se usa frontend/web/assets/logo.png
+frontend/compartido/img/logo.png
 frontend/compartido/img/logo-web.png
 
 # Python
