@@ -5,4 +5,11 @@ __DOMINIO__ {
 	request_body {
 		max_size 25MB
 	}
+	# Cabeceras de seguridad también en lo que no pasa por el sistema (tiempo real socket.io, errores de Caddy).
+	# "?" = solo si la respuesta no la trae ya (el sistema las pone con helmet). Hallazgo del escaneo ZAP del 26/11.
+	header {
+		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		?X-Content-Type-Options "nosniff"
+		-Server
+	}
 }

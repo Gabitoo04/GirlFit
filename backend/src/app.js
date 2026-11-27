@@ -102,6 +102,17 @@ const sessionMiddleware = session({
   }
 });
 app.use(sessionMiddleware);
+
+// Defensa extra contra CSRF (además de la cookie SameSite=Lax): un cambio en la API (POST, PUT, DELETE) que llega con
+// la cabecera Origin de OTRO sitio web se rechaza. Sin Origin (la app del celular, el aviso de Mercado Pago de servidor
+// a servidor, las pruebas) se deja pasar; desde la propia web el Origin es el mismo dominio.
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  const origen = req.get('origin');
+  if (!origen) return next(); // "null" (iframe aislado de otro sitio) también se rechaza
+  try { if (new URL(origen).host === req.get('host')) return next(); } catch (e) { /* Origin mal formado */ }
+  return res.status(403).json({ error: 'Origen no permitido.' });
+});
 // Sesión del personal desactivado o con la contraseña cambiada: se cierra en su siguiente petición
 app.use(require('./middlewares/sesionVigente').middleware);
 // Tamaño máximo de los datos que llegan (JSON y formularios). Va después de la sesión para saber quién los envía.
@@ -184,11 +195,9 @@ function paginaApp() {
   }
   return appGuardada.html;
 }
-// Íconos y manifiesto de la app: públicos, se pueden mostrar desde otros sitios (PWABuilder, tiendas de apps)
-app.use(['/img/app', '/app/manifest.webmanifest'], (req, res, next) => {
-  res.set({ 'Cross-Origin-Resource-Policy': 'cross-origin', 'Access-Control-Allow-Origin': '*' });
-  next();
-});
+// Íconos de la app: se pueden mostrar desde otros sitios (tiendas de apps). Ya no se abre a cualquier origen con
+// Access-Control-Allow-Origin: *, que era para la app vieja de PWABuilder (la app ahora es nativa).
+app.use('/img/app', (req, res, next) => { res.set('Cross-Origin-Resource-Policy', 'cross-origin'); next(); });
 // Pago con tarjeta o Yape de la tienda de la app del celular (se abre en un WebView; CSP de la web por estar en /app)
 app.get('/app/pago', (req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(APP_CLIENTAS, 'pago.html')); });
 app.get('/app/manifest.webmanifest', (req, res) => res.type('application/manifest+json').sendFile(path.join(APP_CLIENTAS, 'manifest.webmanifest')));
