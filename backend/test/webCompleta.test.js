@@ -126,6 +126,10 @@ describe('Librerías servidas por el propio servidor (sin CDN externos)', () => 
       assert.match(r.headers.get('content-type') || '', tipo, ruta);
     }
     assert.equal((await pedir('/vendor/bootstrap/../package.json')).status, 404, 'solo la carpeta de distribución');
+    // Un archivo inventado (como los que pide un escáner) es 404, no un error del servidor
+    for (const ruta of ['/vendor/bootstrap/3432860840133922517', '/vendor/leaflet/x/y.js', '/img/no-existe.png']) {
+      assert.equal((await pedir(ruta)).status, 404, ruta);
+    }
     assert.equal((await pedir('/vendor/fontawesome/package.json')).status, 404, 'de Font Awesome solo sus estilos y fuentes');
   });
 });

@@ -39,6 +39,12 @@ function manejadorErrores(err, req, res, next) {
     return res.status(err.status).json({ error: err.message, ...(err.extra || {}) });
   }
 
+  // Archivo estático que no existe (/vendor, /img...): es un 404, no una falla del servidor. Los escáneres (ZAP) piden
+  // miles de rutas inventadas: antes respondían 500 y llenaban el registro de errores.
+  if (err.code === 'ENOENT' || err.code === 'ENOTDIR' || err.code === 'EISDIR' || err.statusCode === 404) {
+    return res.status(404).json({ error: 'No encontrado.' });
+  }
+
   const codigo = err.parent?.code || err.code;
   if (err.name === 'SequelizeUniqueConstraintError' || codigo === 'ER_DUP_ENTRY') {
     return res.status(409).json({ error: 'Ya existe un registro con esos datos.' });
