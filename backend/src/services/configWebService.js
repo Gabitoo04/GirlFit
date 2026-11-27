@@ -35,18 +35,20 @@ function archivoLogo(nombre) {
 const rutaLogo = (nombre) => path.join(LOGOS_DIR, path.basename(String(nombre || '')));
 
 // Galería de logos, cuál está en uso y su versión (para que la vista previa no muestre el anterior guardado).
-// El activo se reconoce comparando el archivo con logo.png (activarLogo lo copia tal cual): así funciona también con
-// el logo que ya estaba puesto antes de esta función, sin guardar nada aparte. activo = null si no es de la galería.
+// El activo se guarda en config_web.json (logo_activo); un logo puesto antes de eso se reconoce comparando el archivo
+// con logo.png (antes se copiaba tal cual). activo = null si no es de la galería.
+function logoActivoAntiguo(logos) {
+  if (!fs.existsSync(LOGO_ACTIVO)) return null;
+  const actual = fs.readFileSync(LOGO_ACTIVO);
+  return logos.find(f => {
+    const ruta = path.join(LOGOS_DIR, f);
+    return fs.statSync(ruta).size === actual.length && fs.readFileSync(ruta).equals(actual);
+  }) || null;
+}
 function listarLogos() {
   const logos = fs.readdirSync(LOGOS_DIR).filter(f => /\.(png|jpe?g)$/i.test(f));
-  let activo = null;
-  if (fs.existsSync(LOGO_ACTIVO)) {
-    const actual = fs.readFileSync(LOGO_ACTIVO);
-    activo = logos.find(f => {
-      const ruta = path.join(LOGOS_DIR, f);
-      return fs.statSync(ruta).size === actual.length && fs.readFileSync(ruta).equals(actual);
-    }) || null;
-  }
+  const guardado = leer().logo_activo;
+  const activo = guardado && logos.includes(guardado) ? guardado : logoActivoAntiguo(logos);
   const version = leer().logo_version || (fs.existsSync(LOGO_ACTIVO) ? Math.round(fs.statSync(LOGO_ACTIVO).mtimeMs) : 0);
   return { logos, activo, version };
 }
@@ -61,17 +63,43 @@ function subirLogo(base64) {
   return nombre;
 }
 
+// Versiones livianas del logo activo (el original queda en la galería). Con paleta de colores un logo pesa 20–50 KB en
+// vez de 300–700 KB, que tardaban más que una foto en bajar en cada página.
+//   panel (logo.png): hasta 512 px por lado (se muestra a ~150 px)
+//   web y correos (logo-web.png): sin los bordes vacíos y 240 px de alto (se muestra a 80 px como máximo)
+const PNG_LIVIANO = { compressionLevel: 9, palette: true, quality: 90 };
+async function versionesLivianas(origen) {
+  const sharp = require('sharp');
+  const panel = await sharp(origen).resize({ width: 512, height: 512, fit: 'inside', withoutEnlargement: true }).png(PNG_LIVIANO).toBuffer();
+  const web = await sharp(origen).trim({ threshold: 20 }).resize({ height: 240, withoutEnlargement: true }).png(PNG_LIVIANO).toBuffer();
+  return { panel, web };
+}
+
 // Activa un logo de la galería en el panel, la página web y los correos (por ejemplo, uno navideño)
 async function activarLogo(nombre) {
   const origen = rutaLogo(nombre);
   if (!fs.existsSync(origen)) throw new AppError('Archivo no encontrado', 404);
-  const web = await require('sharp')(origen).trim({ threshold: 20 }).resize({ width: 600, withoutEnlargement: true }).png({ compressionLevel: 9 }).toBuffer()
-    .catch(() => { throw new AppError('No se pudo procesar la imagen del logo.'); });
-  fs.copyFileSync(origen, LOGO_ACTIVO);
+  const { panel, web } = await versionesLivianas(origen).catch(() => { throw new AppError('No se pudo procesar la imagen del logo.'); });
+  fs.writeFileSync(LOGO_ACTIVO, panel);
+  fs.writeFileSync(LOGO_WEB, web);
+  escribir({ ...leer(), logo_activo: path.basename(origen), logo_version: Date.now() });
+  require('./emailService').reiniciarLogo();
+}
+
+// Un logo activo de antes (copiado tal cual, pesado) se aliviana solo al arrancar el servidor. Se recuerda cuál era
+// de la galería antes de cambiar el archivo, para que siga marcado "En uso".
+const LOGO_PESADO = 150 * 1024;
+async function alivianarLogoActivo() {
+  if (!fs.existsSync(LOGO_ACTIVO) || fs.statSync(LOGO_ACTIVO).size <= LOGO_PESADO) return;
+  const nombre = leer().logo_activo || logoActivoAntiguo(fs.readdirSync(LOGOS_DIR).filter(f => /\.(png|jpe?g)$/i.test(f)));
+  if (nombre && fs.existsSync(rutaLogo(nombre))) return activarLogo(nombre);
+  const { panel, web } = await versionesLivianas(fs.readFileSync(LOGO_ACTIVO)); // no es de la galería: desde sí mismo
+  fs.writeFileSync(LOGO_ACTIVO, panel);
   fs.writeFileSync(LOGO_WEB, web);
   escribir({ ...leer(), logo_version: Date.now() });
   require('./emailService').reiniciarLogo();
 }
+setImmediate(() => alivianarLogoActivo().catch(e => console.error('[logo] No se pudo alivianar el logo activo:', e.message)));
 
 function eliminarLogo(nombre) {
   const origen = rutaLogo(nombre);
@@ -181,4 +209,4 @@ function eliminarVideo(nombre) {
   if (Array.isArray(config.videos_inicio)) escribir({ ...config, videos_inicio: config.videos_inicio.filter(a => a !== archivo) });
 }
 
-module.exports = { guardarAjustes, archivoLogo, listarLogos, subirLogo, activarLogo, eliminarLogo, leer, guardar, guardarAjuste, listarVideos, subirVideo, elegirVideos, eliminarVideo, leerEmpresa, guardarEmpresa };
+module.exports = { guardarAjustes, archivoLogo, listarLogos, subirLogo, activarLogo, alivianarLogoActivo, eliminarLogo, leer, guardar, guardarAjuste, listarVideos, subirVideo, elegirVideos, eliminarVideo, leerEmpresa, guardarEmpresa };

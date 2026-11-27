@@ -39,6 +39,22 @@ describe('CSP de la web sin código en línea', () => {
     assert.notEqual(/'nonce-([^']+)'/.exec(a.src)[1], /'nonce-([^']+)'/.exec(b.src)[1]);
   });
 
+  it('estilos y código de la web con la versión de su archivo: el navegador los guarda un año', async () => {
+    const p = await pagina('/paginaweb/pages/tienda.html');
+    const propios = [...p.html.matchAll(/(?:src|href)="((?:\.\.\/(?:js|style)|\/js)\/[^"]+)"/g)].map(m => m[1]);
+    assert.ok(propios.length >= 3, 'la tienda tiene sus estilos y scripts propios');
+    for (const url of propios) {
+      assert.match(url, /\?v=[0-9a-z]+$/, `con versión: ${url}`);
+      const r = await fetch(new URL(url, ctx.base + '/paginaweb/pages/tienda.html'));
+      assert.equal(r.status, 200, url);
+      assert.match(r.headers.get('cache-control') || '', /max-age=31536000, immutable/, `guardado un año: ${url}`);
+    }
+    // Un ?v= que no es el del archivo actual (escrito a mano, viejo) se sigue revisando en cada visita
+    const viejo = await fetch(ctx.base + '/paginaweb/js/compras.js?v=20200101');
+    assert.equal(viejo.status, 200);
+    assert.doesNotMatch(viejo.headers.get('cache-control') || '', /immutable/);
+  });
+
   it('la tarjeta para compartir sigue con la dirección completa', async () => {
     const p = await pagina('/paginaweb/pages/index.html');
     assert.doesNotMatch(p.html, /__URL_PUBLICA__/);

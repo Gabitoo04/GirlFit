@@ -143,8 +143,33 @@ function leerHtml(archivo) {
 }
 function enviarHtmlWeb(req, res, html) {
   const nonce = nonceDe(res);
-  res.type('html').send(html.replaceAll('__URL_PUBLICA__', basePublica(req)).replace(/<script\b/gi, `<script nonce="${nonce}"`));
+  res.type('html').send(versionarRecursos(html.replaceAll('__URL_PUBLICA__', basePublica(req))).replace(/<script\b/gi, `<script nonce="${nonce}"`));
 }
+// Estilos y código propios de la web: cada <script src> y <link href> recibe ?v= según la fecha de su archivo, y con
+// esa versión el navegador lo guarda un año sin volver a preguntar (antes revisaba los ~12 archivos en cada página,
+// un viaje al servidor por archivo). Si un archivo cambia, su dirección cambia sola: no depende de subir el ?v= a mano.
+const WEB_DIR = path.join(__dirname, '../../frontend/web');
+const COMPARTIDO_JS = path.join(__dirname, '../../frontend/compartido/js');
+const versionDe = (stat) => Math.round(stat.mtimeMs).toString(36);
+function archivoDeRecurso(url) {
+  if (/^\.\.\/(js|style)\//.test(url)) return path.join(WEB_DIR, url.slice(3)); // relativo a /paginaweb/pages/
+  if (/^\/paginaweb\/(js|style)\//.test(url)) return path.join(WEB_DIR, url.slice('/paginaweb/'.length));
+  if (url.startsWith('/js/')) return path.join(COMPARTIDO_JS, url.slice(4));
+  return null;
+}
+function versionarRecursos(html) {
+  return html.replace(/\b(src|href)="([^"?#]+\.(?:js|css))(?:\?[^"]*)?"/g, (todo, attr, url) => {
+    const archivo = archivoDeRecurso(url);
+    try { return archivo ? `${attr}="${url}?v=${versionDe(fs.statSync(archivo))}"` : todo; } catch (e) { return todo; }
+  });
+}
+// Solo si el ?v= es el del archivo actual (lo puso versionarRecursos): un ?v= viejo escrito a mano, como el de un
+// @import dentro de un CSS, sigue revisándose en cada visita y nunca deja una versión vieja guardada.
+const opcionesRecursosWeb = {
+  setHeaders: (res, archivo, stat) => {
+    if (/\.(js|css)$/.test(archivo) && res.req.query.v === versionDe(stat)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  }
+};
 const PANEL_REACT = path.join(__dirname, '../../frontend/panel-react/dist');
 const pantallas = new Set(require('./config/pantallasPanel'));
 // Sin compilar, el panel no se puede mostrar: se explica cómo hacerlo en vez de una página en blanco
@@ -274,7 +299,7 @@ app.get('/img/logo-icono.png', async (req, res, next) => {
 app.get(['/login', '/login.html', '/recuperar', '/recuperar.html'], (req, res) => enviarPanel(res, 'acceso.html'));
 // Portal del repartidor (se abre con el QR del módulo Delivery en cualquier celular, sin ser equipo autorizado)
 app.get(['/repartidor', '/repartidor/'], (req, res) => enviarPanel(res, 'repartidor.html'));
-app.use('/js', express.static(path.join(__dirname, '../../frontend/compartido/js'))); // scripts de la página web
+app.use('/js', express.static(COMPARTIDO_JS, opcionesRecursosWeb)); // scripts de la página web
 app.use('/img', express.static(path.join(__dirname, '../../frontend/compartido/img')));
 app.get('/paginaweb/pages/planes.html', (req, res) => res.redirect(301, '/paginaweb/pages/membresias.html')); // enlace antiguo
 // Librerías de terceros servidas por el propio servidor (antes desde CDN externos): si la red o el CDN van lentos,
@@ -299,7 +324,7 @@ app.get(/^\/paginaweb\/pages\/[\w-]+\.html$/, (req, res, next) => {
   res.set('Cache-Control', 'no-cache');
   enviarHtmlWeb(req, res, html);
 });
-app.use('/paginaweb', express.static(path.join(__dirname, '../../frontend/web'))); // la dirección sigue siendo /paginaweb
+app.use('/paginaweb', express.static(WEB_DIR, opcionesRecursosWeb)); // la dirección sigue siendo /paginaweb
 
 // Redireccionar al login si entra a la raíz directamente (como en túneles del celular)
 // "Actividad" se reemplazó por "Auditoría" (misma bitácora, con filtros y verificación de pagos)
