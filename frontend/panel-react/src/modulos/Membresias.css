@@ -47,4 +47,6 @@
 .prod-switch input:checked + .prod-switch-pista { background: #AD5577; }
 .prod-switch input:checked + .prod-switch-pista::after { left: 21px; }
 .prod-switch input:focus-visible + .prod-switch-pista { outline: 2px solid #FF9EC4; outline-offset: 2px; }
-.mb-switch { margin-top: auto; padding-top: 4px; }
+/* Pie de la tarjeta (socias activas, interruptores y Editar): pegado abajo y alineado en todas las tarjetas */
+.mb-plan-socias { margin-top: auto; }
+.mb-plan-tarjeta .prod-switch.mb-switch { flex: none; margin-top: 0; padding-top: 2px; }
