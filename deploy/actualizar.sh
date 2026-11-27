@@ -10,6 +10,9 @@
 set -euo pipefail
 if [[ $EUID -ne 0 ]]; then echo "Córrelo con sudo:  sudo bash /opt/girlfit/deploy/actualizar.sh"; exit 1; fi
 cd /opt/girlfit
+# Una actualización a la vez (GitHub Actions, el temporizador girlfit-revisar y a mano pueden coincidir)
+exec 9>/run/girlfit-actualizar.lock
+flock -w 900 9 || { echo "Hay otra actualización en curso."; exit 1; }
 # La llave de GitHub solo puede correr este script: con "apk" publica el APK que llega por la entrada (workflow apk.yml)
 if [[ "${1:-}" == apk || "${1:-}" == apk\ * ]]; then exec bash /opt/girlfit/deploy/recibir-apk.sh ${1#apk}; fi
 como() { sudo -u girlfit -H "$@"; }

@@ -1,0 +1,9 @@
+[Unit]
+Description=GIRL FIT - revisar si hay cambios en GitHub y actualizar
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/girlfit/deploy/revisar-cambios.sh
+TimeoutStartSec=20min

@@ -132,6 +132,10 @@ cp $DIR/deploy/girlfit.service /etc/systemd/system/girlfit.service
 systemctl daemon-reload
 systemctl enable --now girlfit
 systemctl restart girlfit
+# Actualización automática: cada 5 min mira si main tiene algo nuevo (no depende de los minutos de GitHub Actions)
+cp $DIR/deploy/girlfit-revisar.service $DIR/deploy/girlfit-revisar.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now girlfit-revisar.timer
 
 paso "Caddy → https://$DOMINIO"
 sed "s/__DOMINIO__/$DOMINIO/" $DIR/deploy/Caddyfile > /etc/caddy/Caddyfile
