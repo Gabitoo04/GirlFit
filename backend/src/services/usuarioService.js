@@ -54,7 +54,8 @@ class UsuarioService {
   async crearUsuario(data, usuarioSesionId) {
     Object.assign(data, datosUsuario(data));
     const existe = await usuarioRepository.findByEmail(data.correo);
-    if (existe) {
+    // Un trabajador eliminado que vuelve (mismo correo): se reutiliza su registro con los datos nuevos (borrado lógico)
+    if (existe && existe.estado !== 'Eliminado') {
       throw new AppError('El correo ya está registrado.');
     }
     await validarPerfil(data.perfil || 'Recepcionista');
@@ -64,7 +65,7 @@ class UsuarioService {
     const salt = await bcrypt.genSalt(10);
     const password_hash = await bcrypt.hash(data.password, salt);
 
-    const nuevoUsuario = await usuarioRepository.create({
+    const campos = {
       nombre: data.nombre,
       correo: data.correo,
       password_hash: password_hash,
@@ -74,9 +75,14 @@ class UsuarioService {
       contrato_planta: data.contrato_planta === true,
       genero: generoDe(data.genero),
       estado: data.estado || 'Activo'
-    });
-
-    return nuevoUsuario;
+    };
+    if (existe) {
+      await usuarioRepository.update(existe.id, { ...campos, intentos_fallidos: 0, bloqueado_hasta: null });
+      const vuelto = await usuarioRepository.findById(existe.id);
+      vuelto.recuperado = true;
+      return vuelto;
+    }
+    return await usuarioRepository.create(campos);
   }
 
   async actualizarUsuario(id, data, usuarioSesionId) {

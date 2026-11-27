@@ -48,7 +48,16 @@ async function listar() {
 async function crear(data) {
   const datos = soloCampos(data, CAMPOS);
   validar(datos, true);
-  const plan = await Membresia.create(datos);
+  // Mismo nombre que una eliminada: se reutiliza (borrado lógico, sin duplicar); con una viva, se avisa
+  const reutilizar = require('../utils/reutilizar');
+  await reutilizar.exigirNombreLibre('membresias', datos.nombre, { que: 'una membresía llamada' });
+  const eliminada = await reutilizar.eliminadoConNombre('membresias', datos.nombre);
+  let plan;
+  if (eliminada) {
+    plan = await Membresia.findByPk(eliminada);
+    await plan.update({ en_web: true, recomendada: false, precio_oferta: null, oferta_hasta: null, ...datos, estado: datos.estado || 'Activo' });
+    plan.recuperada = true;
+  } else plan = await Membresia.create(datos);
   if (datos.recomendada) await unicaRecomendada(plan.id);
   require('./finOfertasService').reprogramar(); // por si trae oferta con hora de fin
   return plan;
@@ -59,6 +68,7 @@ async function actualizar(id, data) {
   const plan = await buscar(id);
   const antes = plan.toJSON();
   const datos = soloCampos(data, CAMPOS);
+  if (datos.nombre !== undefined) await require('../utils/reutilizar').exigirNombreLibre('membresias', String(datos.nombre), { excepto: plan.id, que: 'una membresía llamada' });
   if (datos.en_web === false && datos.recomendada === undefined) datos.recomendada = false; // deja de verse en la web: tampoco se recomienda
   validar(datos, false, plan.precio, plan.oferta_hasta);
   await plan.update(datos);

@@ -334,7 +334,7 @@ export default function Rutinas({ sesion, ir }) {
       const id = sel.id || (r && (r.id || (r.data && r.data.id)));
       const guardada = lista && lista.find(x => x.id === id);
       if (guardada) abrir(aBorrador(guardada)); else setOriginal(JSON.stringify(sel));
-      toast(sel.id ? 'Rutina actualizada' : 'Rutina creada');
+      toast(sel.id ? 'Rutina actualizada' : r && r.recuperada ? 'Se recuperó la rutina eliminada con ese nombre (con los datos nuevos)' : 'Rutina creada');
     } catch (e) { toast(e.estado ? (e.message || 'Error al guardar') : 'Error de red', 'error'); }
     setGuardando(false);
   }

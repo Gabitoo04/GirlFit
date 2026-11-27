@@ -118,4 +118,11 @@ const carrusel = {
   }
 };
 
-module.exports = { sedes, entrenadoras, espacios, carrusel };
+// Reutiliza un registro eliminado con el mismo nombre (sedes, entrenadoras, espacios): vuelve activo con los datos nuevos
+const TABLAS_REUTILIZABLES = new Set(['sedes', 'entrenadoras', 'espacios']);
+async function reactivar(tabla, id, datos) {
+  if (!TABLAS_REUTILIZABLES.has(tabla)) throw new Error('Tabla no permitida: ' + tabla);
+  await pool.query("UPDATE ?? SET ? WHERE id = ? AND estado = 'Eliminado'", [tabla, { ...datos, estado: datos.estado || 'Activo' }, id]);
+}
+
+module.exports = { sedes, entrenadoras, espacios, carrusel, reactivar };

@@ -29,14 +29,25 @@ class RutinaService {
   async getById(id) {
     return await RutinaRepository.findById(id);
   }
+  // Si ya hay una rutina ELIMINADA con ese nombre, se reactiva con lo nuevo (no se duplica: misma rutina, mismo
+  // historial de asignaciones). Si hay una activa o desactivada con ese nombre, se avisa para no tener dos iguales.
   async create(data) {
     const datos = soloCampos(data, CAMPOS);
     validar(datos, true);
+    const reutilizar = require('../utils/reutilizar');
+    await reutilizar.exigirNombreLibre('rutinas', datos.nombre, { eliminado: 'Eliminada', que: 'una rutina llamada' });
+    const eliminada = await reutilizar.eliminadoConNombre('rutinas', datos.nombre, { eliminado: 'Eliminada' });
+    if (eliminada) {
+      const r = await RutinaRepository.update(eliminada, { ...datos, estado: datos.estado || 'Activa' });
+      r.recuperada = true;
+      return r;
+    }
     return await RutinaRepository.create(datos);
   }
   async update(id, data) {
     const datos = soloCampos(data, CAMPOS);
     validar(datos, false);
+    if (datos.nombre !== undefined) await require('../utils/reutilizar').exigirNombreLibre('rutinas', datos.nombre, { eliminado: 'Eliminada', excepto: id, que: 'una rutina llamada' });
     return await RutinaRepository.update(id, datos);
   }
   async delete(id) {

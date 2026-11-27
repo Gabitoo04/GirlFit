@@ -42,8 +42,16 @@ async function listarSedes({ publicas = false } = {}) {
 async function guardarSede(id, datos) {
   const d = datosSede(datos);
   if (id) {
+    await require('../utils/reutilizar').exigirNombreLibre('sedes', d.nombre, { excepto: id, que: 'una sede llamada' });
     if (!await repo.sedes.actualizar(id, d)) throw new AppError('Sede no encontrada.', 404);
     return { id: Number(id), ...d };
+  }
+  // Mismo nombre que uno eliminado: se reutiliza (borrado lógico, sin duplicar)
+  await require('../utils/reutilizar').exigirNombreLibre('sedes', d.nombre, { que: 'una sede llamada' });
+  const eliminado = await require('../utils/reutilizar').eliminadoConNombre('sedes', d.nombre);
+  if (eliminado) {
+    await repo.reactivar('sedes', eliminado, d);
+    return { id: eliminado, ...d };
   }
   return { id: await repo.sedes.crear(d), ...d };
 }
@@ -92,6 +100,12 @@ async function guardarEntrenadora(id, datos) {
   if (id) {
     if (!await repo.entrenadoras.actualizar(id, d)) throw new AppError('Entrenadora no encontrada.', 404);
     return { id: Number(id), ...d };
+  }
+  // Mismo nombre que uno eliminado: se reutiliza (borrado lógico, sin duplicar)
+  const eliminado = await require('../utils/reutilizar').eliminadoConNombre('entrenadoras', d.nombre);
+  if (eliminado) {
+    await repo.reactivar('entrenadoras', eliminado, d);
+    return { id: eliminado, ...d };
   }
   return { id: await repo.entrenadoras.crear(d), ...d };
 }
@@ -143,8 +157,16 @@ async function guardarEspacio(id, datos) {
   const d = datosEspacio(datos);
   if (d.sede_id && !await repo.sedes.buscar(d.sede_id)) throw new AppError('La sede elegida no existe.');
   if (id) {
+    await require('../utils/reutilizar').exigirNombreLibre('espacios', d.nombre, { excepto: id, que: 'un espacio llamado' });
     if (!await repo.espacios.actualizar(id, d)) throw new AppError('Espacio no encontrado.', 404);
     return { id: Number(id), nombre: d.nombre };
+  }
+  // Mismo nombre que uno eliminado: se reutiliza (borrado lógico, sin duplicar)
+  await require('../utils/reutilizar').exigirNombreLibre('espacios', d.nombre, { que: 'un espacio llamado' });
+  const eliminado = await require('../utils/reutilizar').eliminadoConNombre('espacios', d.nombre);
+  if (eliminado) {
+    await repo.reactivar('espacios', eliminado, d);
+    return { id: eliminado, nombre: d.nombre };
   }
   return { id: await repo.espacios.crear(d), nombre: d.nombre };
 }

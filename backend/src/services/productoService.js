@@ -81,7 +81,13 @@ class ProductoService {
     const datos = soloCampos(data, CAMPOS);
     await igualarCategoria(datos);
     validar(datos, true);
-    const producto = await ProductoRepository.create(datos);
+    // Mismo nombre que uno eliminado: se reutiliza (borrado lógico, sin duplicar); con uno vivo, se avisa
+    const reutilizar = require('../utils/reutilizar');
+    await reutilizar.exigirNombreLibre('productos', datos.nombre, { que: 'un producto llamado' });
+    const eliminado = await reutilizar.eliminadoConNombre('productos', datos.nombre);
+    const producto = eliminado
+      ? await ProductoRepository.update(eliminado, { precio_oferta: null, oferta_hasta: null, ...datos, estado: datos.estado || 'Activo' })
+      : await ProductoRepository.create(datos);
     require('./stockService').revisar(); // nace con poco stock: avisa
     require('./finOfertasService').reprogramar(); // por si trae oferta con hora de fin
     return producto;
@@ -89,6 +95,7 @@ class ProductoService {
   async update(id, data) {
     const datos = soloCampos(data, CAMPOS);
     const actual = await ProductoRepository.findById(id);
+    if (datos.nombre !== undefined) await require('../utils/reutilizar').exigirNombreLibre('productos', String(datos.nombre), { excepto: id, que: 'un producto llamado' });
     await igualarCategoria(datos);
     // Las fotos que ya tenía llegan como su dirección: se cambian por la foto guardada
     if (actual) {

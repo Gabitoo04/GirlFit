@@ -82,11 +82,16 @@ async function revisarProductos(productos, descuento) {
 async function guardar(datos, usuarioId, id = null) {
   const c = limpiar(datos);
   await revisarProductos(c.productos, c.descuento);
+  // Mismo nombre que uno eliminado: se reutiliza ese combo (borrado lógico, sin duplicar); con uno vivo, se avisa
+  const reutilizar = require('../utils/reutilizar');
+  await reutilizar.exigirNombreLibre('combos', c.nombre, { excepto: id, que: 'un combo llamado' });
+  const eliminado = id ? null : await reutilizar.eliminadoConNombre('combos', c.nombre);
   const con = await pool.getConnection();
   try {
     await con.beginTransaction();
-    if (id) {
-      const [r] = await con.query("UPDATE combos SET nombre = ?, descuento = ?, vigente_hasta = ?, estado = ? WHERE id = ? AND estado <> 'Eliminado'", [c.nombre, c.descuento, c.vigente_hasta, c.estado, id]);
+    if (id || eliminado) {
+      const [r] = await con.query(`UPDATE combos SET nombre = ?, descuento = ?, vigente_hasta = ?, estado = ? WHERE id = ?${eliminado ? '' : " AND estado <> 'Eliminado'"}`, [c.nombre, c.descuento, c.vigente_hasta, c.estado, id || eliminado]);
+      if (eliminado) id = eliminado;
       if (!r.affectedRows) throw new AppError('No encontramos ese combo.', 404);
       await con.query('DELETE FROM combos_productos WHERE combo_id = ?', [id]); // la composición se vuelve a escribir (no es un dato que se elimine)
     } else {

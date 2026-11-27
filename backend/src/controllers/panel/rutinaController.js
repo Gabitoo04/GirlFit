@@ -25,8 +25,8 @@ class RutinaController {
   async create(req, res, next) {
     try {
       const record = await RutinaService.create(req.body);
-      await bitacoraService.desdeReq(req, 'CREACION', `Creó la rutina "${record.nombre}"`, auditoria(record.id));
-      res.status(201).json(record);
+      await bitacoraService.desdeReq(req, 'CREACION', record.recuperada ? `Recuperó la rutina eliminada "${record.nombre}" (se creó con el mismo nombre)` : `Creó la rutina "${record.nombre}"`, auditoria(record.id));
+      res.status(201).json({ ...record.toJSON(), recuperada: !!record.recuperada });
     } catch (error) {
       next(error);
     }
