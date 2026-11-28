@@ -347,9 +347,12 @@ export default function Auditoria({ sesion, ir }) {
             </div>
             <div className="d-flex flex-wrap align-items-center gap-2">
               <FiltrosRapidos opciones={PERIODOS} valor={periodoActual(filAct)} alCambiar={periodoAct} />
-              <input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm w-auto" id="act_desde" aria-label="Desde" value={filAct.desde} onChange={poneAct('desde')} />
-              <span className="small text-muted">a</span>
-              <input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm w-auto" id="act_hasta" aria-label="Hasta" value={filAct.hasta} onChange={poneAct('hasta')} />
+              {/* Desde "a" hasta juntos: en el celular no se separan en dos líneas */}
+              <span className="d-inline-flex align-items-center gap-2 text-nowrap">
+                <input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm w-auto" id="act_desde" aria-label="Desde" value={filAct.desde} onChange={poneAct('desde')} />
+                <span className="small text-muted">a</span>
+                <input type="date" {...rangoFecha('filtro')} className="form-control form-control-sm w-auto" id="act_hasta" aria-label="Hasta" value={filAct.hasta} onChange={poneAct('hasta')} />
+              </span>
               <select className="form-select form-select-sm w-auto" id="act_usuario" aria-label="Usuario" value={filAct.usuario_id} onChange={poneAct('usuario_id')}>
                 <option value="">Todo el personal</option>
                 {opciones.usuarios.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}

@@ -134,8 +134,8 @@ export default function Entrenadoras({ sesion, ir }) {
                 </div>
               </div>
               <div className="row g-2">
-                <div className="col-8"><Campo etiqueta="Nombre" valor={editando.nombre} alCambiar={poner('nombre')} validar="nombre" obligatorio clase="" /></div>
-                <div className="col-4"><Selector etiqueta="Género" valor={editando.genero} alCambiar={poner('genero')} opciones={['Femenino', 'Masculino']} clase="" /></div>
+                <div className="col-7 col-sm-8"><Campo etiqueta="Nombre" valor={editando.nombre} alCambiar={poner('nombre')} validar="nombre" obligatorio clase="" /></div>
+                <div className="col-5 col-sm-4"><Selector etiqueta="Género" valor={editando.genero} alCambiar={poner('genero')} opciones={['Femenino', 'Masculino']} clase="" /></div>
               </div>
               <Campo etiqueta={<>Especialidad<span className="gf-web-cuenta">{editando.especialidad.length}/120</span></>} valor={editando.especialidad} alCambiar={poner('especialidad')} obligatorio maxLength={120} placeholder="Fuerza, funcional, baile..." clase="" />
               <div>
