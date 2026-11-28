@@ -645,8 +645,8 @@ export default function Delivery({ sesion, ir }) {
               <Selector etiqueta="Vehículo" valor={editando.vehiculo} alCambiar={poner('vehiculo')} opciones={VEHICULOS} clase="mb-3" />
               {['Moto', 'Auto'].includes(editando.vehiculo) ? (
                 <div className="row">
-                  <div className="col-6 mb-3"><Campo etiqueta="Placa" valor={editando.placa} alCambiar={poner('placa')} clase="" /></div>
-                  <div className="col-6 mb-3"><Campo etiqueta="Licencia" valor={editando.licencia} alCambiar={poner('licencia')} clase="" /></div>
+                  <div className="col-6 mb-3"><Campo etiqueta="Placa" valor={editando.placa} alCambiar={v => poner('placa')(v.toUpperCase())} validar={editando.vehiculo === 'Moto' ? 'placaMoto' : 'placaAuto'} obligatorio placeholder={editando.vehiculo === 'Moto' ? '1234-AB' : 'ABC-123'} clase="" /></div>
+                  <div className="col-6 mb-3"><Campo etiqueta="Licencia" valor={editando.licencia} alCambiar={v => poner('licencia')(v.toUpperCase())} validar="licencia" obligatorio placeholder="Q + su DNI" clase="" /></div>
                   <div className="col-12 mb-3 form-check ms-2"><input className="form-check-input" type="checkbox" id="dl-soat" checked={editando.soat_vigente} onChange={e => poner('soat_vigente')(e.target.checked)} /><label className="form-check-label" htmlFor="dl-soat">SOAT vigente</label></div>
                 </div>
               ) : null}

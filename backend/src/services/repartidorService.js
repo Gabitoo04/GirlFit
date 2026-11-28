@@ -59,17 +59,13 @@ function datos(d = {}, { conNombre = true } = {}) {
   r.celular = validar.celular(d.celular, { obligatorio: true });
   if (!VEHICULOS.includes(d.vehiculo)) throw new AppError('Elige en qué reparte: moto, bicicleta, auto o a pie.');
   r.vehiculo = d.vehiculo;
-  const placa = String(d.placa || '').toUpperCase().replace(/\s/g, '');
-  const licencia = String(d.licencia || '').toUpperCase().replace(/\s/g, '');
   r.soat_vigente = [true, 'true', 1, '1'].includes(d.soat_vigente) ? 1 : 0;
   if (CON_MOTOR.includes(r.vehiculo)) {
-    // Placas del Perú: moto 1234-AB, auto ABC-123 (con o sin guion)
-    if (!/^[A-Z0-9]{2,4}-?[A-Z0-9]{2,4}$/.test(placa) || placa.replace('-', '').length < 5 || placa.replace('-', '').length > 7) {
-      throw new AppError('Escribe la placa del vehículo (por ejemplo, 1234-AB o ABC-123).');
-    }
-    if (!/^[A-Z][0-9]{8}$|^[A-Z0-9]{6,12}$/.test(licencia)) throw new AppError('Escribe el número de tu licencia de conducir.');
+    if (!String(d.placa || '').trim()) throw new AppError('Escribe la placa del vehículo.');
+    r.placa = validar.placa(d.placa, r.vehiculo);
+    if (!String(d.licencia || '').trim()) throw new AppError('Escribe el número de tu licencia de conducir.');
+    r.licencia = validar.licencia(d.licencia, r.dni || d.dni);
     if (!r.soat_vigente) throw new AppError('Para repartir en moto o auto necesitas el SOAT vigente.');
-    r.placa = placa; r.licencia = licencia;
   } else { r.placa = null; r.licencia = null; }
   const lista = (Array.isArray(d.distritos) ? d.distritos : String(d.distritos || '').split(','))
     .map(x => String(x).trim()).filter(Boolean);

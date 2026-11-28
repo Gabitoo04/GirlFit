@@ -20,10 +20,13 @@ async function verificar(correo) {
   await web.post('/api/publico/correo/codigo', { correo });
   return (await web.post('/api/publico/correo/verificar', { correo, codigo: '123456' })).datos.verificacion;
 }
-const postulante = (extra = {}) => ({
-  nombres: 'Carlos Alberto', apellidos: 'Ramos Quispe', dni: dniNuevo(), celular: celularNuevo(),
-  vehiculo: 'Moto', placa: '1234-AB', licencia: 'Q12345678', soat_vigente: true, distritos: ['Chiclayo', 'la victoria'], foto, acepta_condiciones: true, ...extra
-});
+const postulante = (extra = {}) => {
+  const dni = extra.dni || dniNuevo();
+  return {
+    nombres: 'Carlos Alberto', apellidos: 'Ramos Quispe', dni, celular: celularNuevo(),
+    vehiculo: 'Moto', placa: '1234-AB', licencia: 'Q' + dni, soat_vigente: true, distritos: ['Chiclayo', 'la victoria'], foto, acepta_condiciones: true, ...extra
+  };
+};
 
 // Postula, recepción acepta y devuelve { id, celular } y su sesión del portal (ya con el PIN cambiado)
 async function nuevoRepartidor() {
@@ -86,6 +89,8 @@ describe('Postulaciones de repartidores', () => {
   it('valida los datos: con moto pide placa, licencia y SOAT; siempre pide foto y distritos', async () => {
     const casos = [
       [{ placa: '' }, /placa/], [{ licencia: '' }, /licencia/], [{ soat_vigente: false }, /SOAT/],
+      [{ placa: 'AAAAA' }, /placa de una moto/], [{ placa: '123456' }, /placa de una moto/], [{ vehiculo: 'Auto', placa: '1234-AB' }, /placa de un auto/],
+      [{ licencia: 'ABCDEF' }, /letra seguida de tu DNI/], [{ licencia: 'Q00000001' }, /llevar tu DNI/],
       [{ foto: null }, /foto/], [{ distritos: [] }, /distrito/], [{ distritos: ['Chiclayo', 'Miraflores'] }, /Quita: Miraflores/], [{ vehiculo: 'Avión' }, /moto, bicicleta/], [{ foto: 'data:text/html;base64,PGI+' }, /imagen/], [{ acepta_condiciones: false }, /condiciones/]
     ];
     for (const [extra, error] of casos) {
@@ -95,6 +100,12 @@ describe('Postulaciones de repartidores', () => {
     }
     const bici = await web.post('/api/publico/repartidores/postular', postulante({ vehiculo: 'Bicicleta', placa: '', licencia: '', soat_vigente: false }));
     assert.equal(bici.status, 200, 'en bicicleta no hace falta placa, licencia ni SOAT');
+    // La placa y la licencia se guardan en mayúsculas y la placa con guion, aunque se escriban de otra forma
+    const d = postulante({ vehiculo: 'Auto', placa: 'a1b 234' });
+    const auto = await web.post('/api/publico/repartidores/postular', { ...d, licencia: d.licencia.toLowerCase() });
+    assert.equal(auto.status, 200, JSON.stringify(auto.datos));
+    const [[g]] = await ctx.pool.query('SELECT placa, licencia FROM postulaciones_repartidor WHERE id = ?', [auto.datos.id]);
+    assert.deepEqual([g.placa, g.licencia], ['A1B-234', 'Q' + d.dni]);
   });
 
   it('no se duplica: la misma persona no postula dos veces mientras esté pendiente', async () => {

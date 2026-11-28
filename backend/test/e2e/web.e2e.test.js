@@ -570,7 +570,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
       await page.type('#p_dni', dni); await page.type('#p_celular', '9' + dni);
       await page.select('#p_vehiculo', 'Moto');
       await page.waitForSelector('#p_placa', { visible: true });
-      await page.type('#p_placa', '4321-ZX'); await page.type('#p_licencia', 'Q87654321'); await page.click('#p_soat');
+      await page.type('#p_placa', '4321-ZX'); await page.type('#p_licencia', 'q' + dni); await page.click('#p_soat');
       // Los distritos salen de la configuración del delivery (Chiclayo y alrededores)
       await page.waitForSelector('#p_distritos input[value="Pimentel"]');
       assert.equal(await page.$('#p_distritos input[value="Miraflores"]'), null, 'ya no muestra distritos de Lima');

@@ -171,6 +171,27 @@ function datosClienta(data, { documentoObligatorio = true } = {}) {
   };
 }
 
+// Placa de un vehículo del Perú, guardada con guion. Moto: 4 números y 2 letras o números (1234-AB, 4567-8C).
+// Auto: letra + 2 letras o números + 3 números (ABC-123, A1B-234). Antiguas de los dos: 2 letras y 4 números (AB-1234).
+function placa(v, vehiculo) {
+  const p = String(v || '').toUpperCase().replace(/[\s-]/g, '');
+  if (/^[A-Z]{2}\d{4}$/.test(p)) return `${p.slice(0, 2)}-${p.slice(2)}`;
+  if (vehiculo === 'Moto') {
+    if (/^\d{4}[A-Z0-9]{2}$/.test(p) && /[A-Z]/.test(p.slice(4))) return `${p.slice(0, 4)}-${p.slice(4)}`;
+    throw new AppError('La placa de una moto tiene 4 números y 2 letras o números (por ejemplo, 1234-AB).');
+  }
+  if (/^[A-Z][A-Z0-9]{2}\d{3}$/.test(p)) return `${p.slice(0, 3)}-${p.slice(3)}`;
+  throw new AppError('La placa de un auto tiene 3 letras o números y 3 números (por ejemplo, ABC-123).');
+}
+
+// N.º de licencia de conducir del Perú: una letra seguida del DNI de su dueño (Q12345678)
+function licencia(v, dniDueno) {
+  const l = String(v || '').toUpperCase().replace(/[\s-]/g, '');
+  if (!/^[A-Z]\d{8}$/.test(l)) throw new AppError('El número de licencia es una letra seguida de tu DNI (por ejemplo, Q12345678).');
+  if (dniDueno && l.slice(1) !== String(dniDueno)) throw new AppError('El número de licencia debe llevar tu DNI después de la letra.');
+  return l;
+}
+
 // Contraseña (personal y Mi cuenta): al menos 8 caracteres, con letras y números
 function contrasena(v) {
   const p = String(v || '');
@@ -180,4 +201,4 @@ function contrasena(v) {
   return p;
 }
 
-module.exports = { contrasena, texto, nombrePersona, nombreCosa, nombresApellidos, dividirNombre, dni, celular, correo, textoLibre, monto, entero, fecha, datosClienta };
+module.exports = { contrasena, texto, nombrePersona, nombreCosa, nombresApellidos, dividirNombre, dni, celular, correo, textoLibre, monto, entero, fecha, datosClienta, placa, licencia };

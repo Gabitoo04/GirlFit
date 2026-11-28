@@ -21,7 +21,20 @@
   $('p_vehiculo').addEventListener('change', () => {
     const conMotor = MOTOR.includes($('p_vehiculo').value);
     document.querySelectorAll('.p-motor').forEach(el => el.classList.toggle('d-none', !conMotor));
+    $('p_placa').placeholder = $('p_vehiculo').value === 'Auto' ? 'Ej.: ABC-123' : 'Ej.: 1234-AB';
   });
+
+  // Placa y licencia en mayúsculas mientras se escriben, solo con letras, números (y el guion de la placa)
+  $('p_placa').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''); });
+  $('p_licencia').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+
+  // Las mismas reglas que el servidor (backend/src/utils/validar.js: placa y licencia)
+  function placaValida(placa, vehiculo) {
+    const p = placa.toUpperCase().replace(/[\s-]/g, '');
+    if (/^[A-Z]{2}\d{4}$/.test(p)) return true; // antigua: AB-1234
+    if (vehiculo === 'Moto') return /^\d{4}[A-Z0-9]{2}$/.test(p) && /[A-Z]/.test(p.slice(4));
+    return /^[A-Z][A-Z0-9]{2}\d{3}$/.test(p);
+  }
 
   // La foto se achica en el celular antes de enviarla (menos datos móviles)
   $('p_foto').addEventListener('change', () => {
@@ -50,7 +63,13 @@
     if (!d.vehiculo) return 'Elige en qué repartes.';
     if (MOTOR.includes(d.vehiculo)) {
       if (!d.placa) return 'Escribe la placa del vehículo.';
+      if (!placaValida(d.placa, d.vehiculo)) {
+        return d.vehiculo === 'Moto' ? 'La placa de una moto tiene 4 números y 2 letras o números (por ejemplo, 1234-AB).'
+          : 'La placa de un auto tiene 3 letras o números y 3 números (por ejemplo, ABC-123).';
+      }
       if (!d.licencia) return 'Escribe el número de tu licencia de conducir.';
+      if (!/^[A-Z]\d{8}$/.test(d.licencia.toUpperCase())) return 'El número de licencia es una letra seguida de tu DNI (por ejemplo, Q12345678).';
+      if (d.licencia.slice(1) !== d.dni) return 'El número de licencia debe llevar tu DNI después de la letra.';
       if (!d.soat_vigente) return 'Para repartir en moto o auto necesitas el SOAT vigente.';
     }
     if (!d.distritos.length) return 'Marca al menos un distrito donde puedes repartir.';
