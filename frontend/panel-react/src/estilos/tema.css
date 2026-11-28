@@ -118,9 +118,50 @@ html .swal2-styled.swal2-cancel, html .swal2-styled.swal2-deny { border-radius: 
 
 /* ---------- Celular y tablet ---------- */
 @media (max-width: 991.98px) {
-html .gf-cabecera { padding: 12px 16px; flex-wrap: wrap; }
+/* !important: dashboard.css (panel antiguo) parte en dos líneas ".content > .d-flex.justify-content-between:first-child" */
+html .gf-cabecera, html .gf-cabecera > .d-flex { padding: 12px 16px; flex-wrap: nowrap !important; }
+html .gf-cabecera > .d-flex { padding: 0; }
+html .gf-cabecera > :first-child { flex: 1 1 auto; min-width: 0; }
 html .gf-cabecera h2 { font-size: 20px; }
 html .gf-cuerpo { padding: 16px 16px 40px; }
+}
+
+@media (max-width: 575.98px) {
+/* Cabecera en una sola línea: el título largo se corta con "…" y la campana y el usuario quedan a la derecha */
+html .gf-cabecera { gap: 8px; padding: 10px 12px; }
+html .gf-cabecera > :first-child { gap: 8px !important; }
+html .gf-cabecera > :last-child { gap: 6px !important; }
+html .gf-cabecera h2 { font-size: 18px; }
+html .gf-cuerpo { padding: 14px 12px 40px; }
+html .table-container { padding: 14px 12px; }
+
+/* Tablas como tarjetas: una por fila, cada dato con el título de su columna (nucleo/tablasMovil.js) */
+html .table-container:has(> .gf-tabla-movil), html .table-container:has(> * > .gf-tabla-movil),
+html .table-responsive:has(> .gf-tabla-movil) { overflow-x: visible; }
+html table.gf-tabla-movil, html .gf-tabla-movil > tbody, html .gf-tabla-movil > tfoot,
+html .gf-tabla-movil > tbody > tr, html .gf-tabla-movil > tfoot > tr { display: block; width: 100%; }
+html .gf-tabla-movil > thead { display: none; }
+html .gf-tabla-movil > tbody > tr, html .gf-tabla-movil > tfoot > tr { border: 1px solid var(--gf-borde); border-radius: 14px; padding: 6px 12px; margin-bottom: 10px; background: var(--gf-tarjeta); }
+html .gf-tabla-movil > tbody > tr > td, html .gf-tabla-movil > tfoot > tr > td, html .gf-tabla-movil > tfoot > tr > th {
+  display: block; position: relative; width: 100% !important; padding: 7px 0 7px 40% !important; border: 0 !important;
+  text-align: right !important; white-space: normal !important; overflow-wrap: anywhere; min-height: 32px; background: transparent !important; }
+html .gf-tabla-movil > tbody > tr > td + td { border-top: 1px dashed var(--gf-borde) !important; }
+html .gf-tabla-movil td::before { content: attr(data-label); position: absolute; left: 0; top: 7px; width: 37%; text-align: left;
+  font-size: 12px; font-weight: 700; color: #8A7F86; white-space: normal; }
+html .gf-tabla-movil td[data-label=""] { padding-left: 0 !important; }
+html .gf-tabla-movil td[data-label=""]::before { display: none; }
+html .gf-tabla-movil td .d-flex { justify-content: flex-end; flex-wrap: wrap; }
+html .gf-tabla-movil td * { min-width: 0; max-width: 100%; }
+html .gf-tabla-movil td .text-nowrap, html .gf-tabla-movil td .text-truncate { white-space: normal !important; }
+
+/* Resúmenes de a dos por fila (no uno por tarjeta a lo ancho) */
+html .mb-resumen, html .pagos-kpis, html .rep-kpis, html .to-resumen { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+html .pagos-kpi { flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; }
+html .pagos-kpi-icono { width: 34px; height: 34px; border-radius: 11px; font-size: 15px; }
+html .pagos-kpi-valor, html .rep-kpi-valor { font-size: 21px; white-space: nowrap; }
+html .rep-kpi { padding: 14px; }
+/* Foto del producto más baja: se ven dos productos por pantalla y no uno */
+html .prod-foto { aspect-ratio: 16 / 9; }
 }
 
 /* ---------- Ajustes sobre panel.css y Bootstrap ---------- */

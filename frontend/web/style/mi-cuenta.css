@@ -278,6 +278,11 @@
 .mc-panel .mc-pedido{ border:0; background:#fff; border-radius:26px; padding:22px; box-shadow:0 12px 40px rgba(101,12,53,.06); margin-bottom:14px; }
 @media (max-width:575.98px){
   .mc-tabs{ top:70px; }
+  /* Las 5 pestañas a la vista (antes Mi perfil quedaba escondida a la derecha): ícono arriba, texto abajo */
+  .mc-tabs{ display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:2px; overflow:visible; }
+  .mc-tabs button{ position:relative; flex-direction:column; justify-content:center; gap:3px; padding:8px 2px; font-size:11px; line-height:1.15; white-space:normal; text-align:center; }
+  .mc-tabs button i{ font-size:17px; }
+  .mc-tabs .mc-tab-n{ position:absolute; top:3px; right:3px; min-width:17px; height:17px; font-size:10px; }
   .mc-memb{ padding:22px; }
   .mc-memb-plan{ font-size:22px; }
   .mc-memb-dias b{ font-size:36px; }

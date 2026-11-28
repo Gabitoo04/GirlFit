@@ -9,6 +9,8 @@ body{
   margin:0;
   scroll-behavior:smooth;
 }
+/* Un nombre largo sin espacios (sede, producto, clase) pasa a la línea siguiente en vez de salirse en el celular */
+h1, h2, h3, h4, h5, h6, p, a, span, li, td { overflow-wrap:break-word; }
 
 a{ text-decoration:none; }
 
