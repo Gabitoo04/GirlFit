@@ -75,6 +75,9 @@ async function cadaHora() {
   await require('./perfilClientaService').borrarVencidas().catch(e => console.error('[tareas] Error al borrar cuentas eliminadas:', e.message));
   const avisos = await require('./avisosService').procesarAvisosAutomaticos().catch(() => null);
   if (avisos && (avisos.enviados || avisos.errores)) await anotar(`Correos de aviso de vencimiento de membresía: ${avisos.enviados} enviados${avisos.errores ? `, ${avisos.errores} con error` : ''}`, 'membresias');
+  const pushVence = await require('./avisosService').procesarPushVencimiento().catch(() => 0);
+  if (pushVence) await anotar(`Notificaciones en la app de membresía por vencer: ${pushVence}`, 'membresias');
+  await require('./notificacionesService').sociasSinVenir(require('../utils/constantes').fechaLocal()); // campana: dejaron de venir
   await recordarPedidosSinRecoger();
   // Pase de invitada: al día siguiente de su visita, el correo con el descuento para inscribirse
   const ofertas = await require('./pasesService').enviarOfertas().catch(e => { console.error('[tareas] Error en ofertas de invitadas:', e.message); return 0; });

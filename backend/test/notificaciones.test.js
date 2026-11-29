@@ -86,7 +86,7 @@ describe('Centro de notificaciones', () => {
     const id = await notif.porVencer(marca);
     const v = (await lista(admin)).notificaciones.find(x => x.id === id);
     assert.match(v.titulo, /Membresías por vencer: \d+ vencen? hoy/);
-    assert.equal(v.enlace, '/reportes');
+    assert.equal(v.enlace, '/reportes?lista=vencer');
 
     const rid = await notif.reclamoNuevo({ id: `x-${marca}`, codigo: 'LR-2026-000099', tipo: 'Queja', nombre: 'Ana Ríos', fecha_limite: '2026-11-07' });
     const rec = (await lista(admin)).notificaciones.find(x => x.id === rid);

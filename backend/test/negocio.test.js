@@ -125,6 +125,64 @@ describe('Avisos de vencimiento', () => {
   });
 });
 
+describe('Notificación de vencimiento en la app', () => {
+  const push = require('../src/services/pushService');
+  const avisos = require('../src/services/avisosService');
+  const conApp = async (c) => ctx.pool.query('INSERT INTO push_dispositivos (cliente_id, token) VALUES (?, ?)', [c.id, `ExponentPushToken[vence${c.dni}]`]);
+  const suyos = (c) => push.enviados.filter(m => m.to === `ExponentPushToken[vence${c.dni}]`);
+
+  it('avisa una vez días antes y otra el día que vence, y abre Renovar', async () => {
+    const c = await ctx.crearClienta({ conMembresia: true, dias: 3 });
+    await conApp(c);
+    await avisos.procesarPushVencimiento({ forzar: true });
+    await avisos.procesarPushVencimiento({ forzar: true });
+    assert.equal(suyos(c).length, 1, 'no se repite');
+    assert.equal(suyos(c)[0].title, 'Tu membresía vence en 3 días');
+    assert.deepEqual(suyos(c)[0].data, { pestana: 'inicio', abrir: 'renovar' });
+    await ctx.pool.query('UPDATE clientes_membresias SET fecha_vencimiento = CURDATE() WHERE cliente_id = ?', [c.id]);
+    await avisos.procesarPushVencimiento({ forzar: true });
+    await avisos.procesarPushVencimiento({ forzar: true });
+    assert.deepEqual(suyos(c).map(m => m.title), ['Tu membresía vence en 3 días', 'Tu membresía vence hoy']);
+  });
+
+  it('no avisa a quien ya renovó, ni de noche', async () => {
+    const c = await ctx.crearClienta({ conMembresia: true, dias: 1 });
+    await conApp(c);
+    await avisos.procesarPushVencimiento({ ahora: new Date(2026, 0, 5, 22, 0) });
+    assert.equal(suyos(c).length, 0, 'de noche no sale');
+    await admin.post('/api/membresias/renovar', { cliente_id: c.id, plan_id: plan.id, metodo_pago: 'Efectivo' });
+    await avisos.procesarPushVencimiento({ forzar: true });
+    assert.equal(suyos(c).length, 0);
+  });
+});
+
+describe('Socias que dejaron de venir', () => {
+  const notif = require('../src/services/notificacionesService');
+  const aviso = async (clave) => (await ctx.pool.query('SELECT titulo, detalle, enlace FROM notificaciones WHERE clave = ?', [clave]))[0][0];
+
+  it('avisa en la campana el día que cumplen 14 días sin venir (una vez al día) y el reporte las muestra', async () => {
+    const vino = await ctx.crearClienta({ conMembresia: true });
+    const nunca = await ctx.crearClienta({ conMembresia: true });
+    const nueva = await ctx.crearClienta({ conMembresia: true });
+    await ctx.pool.query('UPDATE clientes_membresias SET fecha_inicio = CURDATE() - INTERVAL 20 DAY WHERE cliente_id = ?', [vino.id]);
+    await ctx.pool.query('UPDATE clientes_membresias SET fecha_inicio = CURDATE() - INTERVAL 14 DAY WHERE cliente_id = ?', [nunca.id]);
+    await ctx.pool.query("INSERT INTO asistencias (cliente_id, fecha_hora, estado) VALUES (?, NOW() - INTERVAL 14 DAY, 'Ingreso Exitoso')", [vino.id]);
+    const dia = `p${vino.dni}`; // la clave del aviso lleva la fecha; aquí una propia de la prueba
+    await notif.sociasSinVenir(dia);
+    const n = await aviso(`inactivas:${dia}`);
+    assert.ok(n, 'se creó el aviso');
+    assert.match(n.titulo, /socias? dej(ó|aron) de venir/);
+    assert.equal(n.enlace, '/reportes?lista=inactivas');
+    await notif.sociasSinVenir(dia);
+    const [[{ veces }]] = await ctx.pool.query('SELECT COUNT(*) veces FROM notificaciones WHERE clave = ?', [`inactivas:${dia}`]);
+    assert.equal(Number(veces), 1);
+    const r = await admin.get('/api/reportes/inactivas?dias=14');
+    const ids = r.datos.filas.map(f => f.cliente_id);
+    assert.ok(ids.includes(vino.id) && ids.includes(nunca.id), 'las dos que cumplen 14 días');
+    assert.ok(!ids.includes(nueva.id), 'la recién inscrita no cuenta');
+  });
+});
+
 describe('Reportes', () => {
   it('ingresos solo cuenta pagos cobrados, por día, método y tipo', async () => {
     const r = await admin.get('/api/reportes/ingresos');

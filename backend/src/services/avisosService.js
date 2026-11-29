@@ -4,6 +4,8 @@
 // Automático: X días antes de vencer (AVISO_VENCIMIENTO_DIAS, por defecto 3), una sola vez por membresía,
 // solo si la clienta no renovó y tiene correo. Se envía en horario diurno (8:00 a 20:00).
 // Manual: botón "Recordar" en Reportes (permite reenviar).
+// Notificación en la app (procesarPushVencimiento): 3 días antes y el día que vence, una vez cada una; al tocarla
+// la app abre Renovar. Mismo horario diurno; no depende del correo.
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
 
@@ -78,4 +80,34 @@ async function enviarRecordatorioManual(membresiaId, usuarioId, { enviar } = {})
   return m;
 }
 
-module.exports = { procesarAvisosAutomaticos, enviarRecordatorioManual, SQL_PENDIENTES };
+// ---------- Notificación en la app ----------
+const fechaCorta = (f) => { const [, m, d] = f.split('-'); return `${d}/${m}`; };
+function textoPush(m) {
+  if (m.dias_restantes === 0) return { titulo: 'Tu membresía vence hoy', cuerpo: `Tu membresía ${m.tipo} vence hoy. Renuévala desde la app para seguir entrenando sin pausas.` };
+  const cuando = m.dias_restantes === 1 ? 'mañana' : `en ${m.dias_restantes} días`;
+  return { titulo: `Tu membresía vence ${cuando}`, cuerpo: `Tu membresía ${m.tipo} vence el ${fechaCorta(m.vence)}. Renuévala desde la app y no pierdas tus días.` };
+}
+
+async function procesarPushVencimiento({ ahora = new Date(), forzar = false } = {}) {
+  const apagados = String(process.env.AVISOS_AUTOMATICOS || '').toLowerCase() === 'false';
+  if (!forzar && (apagados || ahora.getHours() < HORA_INICIO || ahora.getHours() >= HORA_FIN)) return 0;
+  let enviados = 0;
+  try {
+    // Solo socias con la app (algún celular registrado); "antes" = la primera vez que entra a los últimos días
+    const [pendientes] = await pool.query(
+      `${SQL_PENDIENTES} AND EXISTS (SELECT 1 FROM push_dispositivos d WHERE d.cliente_id = c.id)`, [DIAS_ANTES]);
+    const push = require('./pushService');
+    for (const m of pendientes) {
+      const clave = `vence:${m.membresia_id}:${m.dias_restantes === 0 ? 'hoy' : 'antes'}`;
+      const [r] = await pool.query('INSERT IGNORE INTO push_avisos (clave, cliente_id) VALUES (?, ?)', [clave, m.cliente_id]);
+      if (!r.affectedRows) continue; // ya se le avisó
+      if (await push.aClientes([m.cliente_id], { ...textoPush(m), datos: { pestana: 'inicio', abrir: 'renovar' } })) enviados++;
+    }
+    if (enviados) console.log(`[avisos] Notificaciones de vencimiento en la app: ${enviados}`);
+  } catch (e) {
+    console.error('[avisos] Error en las notificaciones de vencimiento:', e.message);
+  }
+  return enviados;
+}
+
+module.exports = { procesarAvisosAutomaticos, enviarRecordatorioManual, procesarPushVencimiento, SQL_PENDIENTES };

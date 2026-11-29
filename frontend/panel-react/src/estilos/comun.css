@@ -185,6 +185,7 @@ html.menu-iconos:not(.menu-asomado) .gf-menu-aviso{ right:4px; top:6px; margin-t
 .gf-notif-icono.tipo-vencimiento{ background:#e8763a; }
 .gf-notif-icono.tipo-reclamo{ background:#c0392b; }
 .gf-notif-icono.tipo-permanencia{ background:#6f42c1; }
+.gf-notif-icono.tipo-inactivas{ background:#2f80c1; }
 .gf-notif-texto{ display:flex; flex-direction:column; min-width:0; font-size:.85rem; line-height:1.3; }
 .gf-notif-texto strong{ font-weight:600; }
 .gf-notif-texto small{ color:#6c757d; font-size:.78rem; margin-top:.1rem; }

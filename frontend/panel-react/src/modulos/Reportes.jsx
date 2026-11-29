@@ -234,7 +234,7 @@ function Contacto({ f, detalle, mensaje, children }) {
   );
 }
 
-export default function Reportes({ sesion, ir }) {
+export default function Reportes({ sesion, ir, ruta }) {
   const [desglose, setDesglose] = useState('tipo'); // tipo (concepto) | metodo
   const [lista, setLista] = useState('vencer'); // vencer | norenovaron | inactivas
   const [periodo, setPeriodo] = useState('30');
@@ -291,6 +291,16 @@ export default function Reportes({ sesion, ir }) {
   useEffect(() => { cargarIngresos(rango.desde, rango.hasta, agrupar); }, [rango, agrupar, cargarIngresos]);
   useEffect(() => { cargarVencer(diasVencer); }, [diasVencer, cargarVencer]);
   useEffect(() => { cargarInactivas(diasInactivas); }, [diasInactivas, cargarInactivas]);
+  // Desde un aviso de la campana ("/reportes?lista=inactivas"): abre esa lista y la muestra
+  useEffect(() => {
+    const pedida = new URLSearchParams(String(ruta || '').split('?')[1] || '').get('lista');
+    if (!['vencer', 'norenovaron', 'inactivas'].includes(pedida)) return;
+    setLista(pedida);
+    if (pedida === 'inactivas') setDiasInactivas('14');
+    // Espera a que carguen los gráficos de arriba (cambian el alto) antes de bajar hasta la lista
+    const t = setTimeout(() => { const el = document.getElementById('rep_contactar'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 900);
+    return () => clearTimeout(t);
+  }, [ruta]);
   useEffect(() => { cargarRetencion(mesesRetencion); }, [mesesRetencion, cargarRetencion]);
   useEffect(() => { cargarNoRenovaron(diasNoRenovaron); }, [diasNoRenovaron, cargarNoRenovaron]);
 

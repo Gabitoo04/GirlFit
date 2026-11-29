@@ -122,10 +122,12 @@ function ProximaClase({ clienteId, recargarAviso, irA }) {
   );
 }
 
-export default function Inicio({ datos, recargarAviso, irA }) {
+export default function Inicio({ datos, recargarAviso, irA, abrirRenovar }) {
   const m = datos.membresia;
   const [verBeneficios, setVerBeneficios] = useState(false);
   const [renovando, setRenovando] = useState(false);
+  // Tocar el aviso "Tu membresía vence…" abre Renovar directamente
+  useEffect(() => { if (abrirRenovar) setRenovando(true); }, [abrirRenovar]);
 
   // Historial de pagos por periodo, de a pocos (como las asistencias)
   const [periodoPagos, setPeriodoPagos] = useState('todo');

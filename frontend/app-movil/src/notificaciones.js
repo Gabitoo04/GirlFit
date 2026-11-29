@@ -144,7 +144,8 @@ export async function cambiarAvisos(si) {
 
 // Tocar un aviso abre la pestaña que dice (clases, rutina, tienda...). También si la app estaba cerrada.
 export function alTocarAviso(abrir) {
-  const ir = (r) => { const p = r && r.notification && r.notification.request.content.data && r.notification.request.content.data.pestana; if (p) abrir(p); };
+  // datos.abrir: algo dentro de la pestaña (por ejemplo "renovar" en Inicio, desde el aviso de vencimiento)
+  const ir = (r) => { const d = (r && r.notification && r.notification.request.content.data) || {}; if (d.pestana) abrir(d.pestana, d.abrir); };
   Notifications.getLastNotificationResponseAsync().then(ir).catch(() => {});
   const sub = Notifications.addNotificationResponseReceivedListener(ir);
   return () => sub.remove();

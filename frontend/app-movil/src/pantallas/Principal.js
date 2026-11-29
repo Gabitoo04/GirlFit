@@ -43,7 +43,12 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
   const [perfilAbierto, setPerfilAbierto] = useState(recordado.perfil);
   useEffect(() => { recordado.pestana = pestana; recordado.perfil = perfilAbierto; }, [pestana, perfilAbierto]);
   // Tocar un aviso del gimnasio abre su pestaña (clase nueva -> Clases, rutina nueva -> Rutina, pedido -> Tienda)
-  useEffect(() => alTocarAviso((p) => { if (PESTANAS.some(x => x.id === p)) { setPerfilAbierto(false); setPestana(p); } }), []);
+  // y el de vencimiento abre además Renovar dentro del Inicio
+  useEffect(() => alTocarAviso((p, abrir) => {
+    if (!PESTANAS.some(x => x.id === p)) return;
+    setPerfilAbierto(false); setPestana(p);
+    if (p === 'inicio' && abrir === 'renovar') setAbrirRenovar(n => n + 1);
+  }), []);
   const [token, setToken] = useState(null); // para pedir la foto de perfil al servidor
   useEffect(() => { leerToken().then(setToken).catch(() => {}); }, []);
   const [refrescando, setRefrescando] = useState(false);
@@ -51,6 +56,7 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
   const [sinRed, setSinRed] = useState(false);
   const [bolsa, setBolsa] = useState(0);          // productos en el carrito de la Tienda (contador de la cabecera)
   const [abrirBolsa, setAbrirBolsa] = useState(0); // al cambiar, la Tienda abre el carrito
+  const [abrirRenovar, setAbrirRenovar] = useState(0); // al cambiar, el Inicio abre Renovar
   const bordes = useSafeAreaInsets();             // espacio de la barra de estado y de los botones del celular
   const subidas = useSubidas();
 
@@ -156,7 +162,7 @@ export default function Principal({ datos, cambiando, actualizar, cambiarCuenta,
                 contentContainerStyle={[estilos.contenido, { paddingBottom: ALTO_BARRA + separacion + 24 }]}
                 refreshControl={<RefreshControl refreshing={activa && refrescando} onRefresh={refrescar} colors={[colores.rosa]} tintColor={colores.rosa} />}
               >
-                {p.id === 'inicio' ? <Inicio datos={datos} recargarAviso={aviso} irA={setPestana} /> : null}
+                {p.id === 'inicio' ? <Inicio datos={datos} recargarAviso={aviso} irA={setPestana} abrirRenovar={abrirRenovar} /> : null}
                 {p.id === 'rutina' ? <Rutina datos={datos} recargarAviso={aviso} /> : null}
                 {p.id === 'clases' ? <Clases clienteId={datos.id} datos={datos} recargarAviso={aviso} /> : null}
                 {p.id === 'progreso' ? <Progreso clienteId={datos.id} recargarAviso={aviso} /> : null}

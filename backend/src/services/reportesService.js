@@ -132,7 +132,9 @@ async function inactivas(q) {
        FROM clientes c
        JOIN clientes_membresias cm ON cm.cliente_id = c.id AND cm.estado = 'Activa' AND cm.fecha_inicio <= CURDATE() AND cm.fecha_vencimiento >= CURDATE()
        LEFT JOIN (SELECT cliente_id, MAX(fecha_hora) ultima FROM asistencias WHERE estado = 'Ingreso Exitoso' GROUP BY cliente_id) ult ON ult.cliente_id = c.id
-      WHERE c.estado = 'Activo' AND (ult.ultima IS NULL OR ult.ultima < CURDATE() - INTERVAL ? DAY)
+       JOIN (SELECT cliente_id, MIN(fecha_inicio) AS inicio FROM clientes_membresias WHERE estado <> 'Cancelada' GROUP BY cliente_id) ins ON ins.cliente_id = c.id
+      -- Quien nunca vino cuenta desde que se inscribió (una recién inscrita aún no "dejó de venir")
+      WHERE c.estado = 'Activo' AND DATE(COALESCE(ult.ultima, ins.inicio)) <= CURDATE() - INTERVAL ? DAY
       GROUP BY c.id, c.nombre, c.documento, c.telefono, c.correo, ult.ultima
       ORDER BY ult.ultima IS NULL DESC, ult.ultima`, [dias]);
   return { dias, filas };

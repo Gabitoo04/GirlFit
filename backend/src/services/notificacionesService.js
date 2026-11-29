@@ -2,7 +2,7 @@
 // GIRL FIT - Centro de notificaciones del panel (campana junto a la foto)
 // =============================================
 // Avisos: ventas y pagos web (inscripción, renovación, pedido por recoger) y alertas del negocio (stock bajo,
-// membresías por vencer, reclamo nuevo). Cada aviso pide un módulo (opcion): lo ven quienes tienen ese permiso
+// membresías por vencer, socias que dejaron de venir, reclamo nuevo). Cada aviso pide un módulo (opcion): lo ven quienes tienen ese permiso
 // (el Admin ve todo). "clave" evita repetirlo. Leído es por persona. En tiempo real (área "notificaciones").
 // Crear un aviso nunca debe hacer fallar la venta, el reclamo o la tarea que lo origina.
 const { pool } = require('../config/db');
@@ -72,7 +72,7 @@ async function porVencer(fecha) {
   const partes = [hoy && `${hoy} vence${hoy === 1 ? '' : 'n'} hoy`, manana && `${manana} vence${manana === 1 ? '' : 'n'} mañana`].filter(Boolean);
   return crear({
     tipo: 'vencimiento', titulo: `Membresías por vencer: ${partes.join(' y ')}`, detalle: 'Recuérdales renovar (Reportes → Por vencer)',
-    opcion: 'reportes', enlace: '/reportes', clave: `vence:${fecha}`
+    opcion: 'reportes', enlace: '/reportes?lista=vencer', clave: `vence:${fecha}`
   });
 }
 
@@ -86,6 +86,30 @@ async function rutinasPorRenovar(fecha) {
   return crear({
     tipo: 'rutina', titulo: `Rutinas por renovar: ${n} clienta${n === 1 ? '' : 's'}`, detalle: 'Su rutina llegó a la fecha límite. Asígnales una nueva en Rutinas.',
     opcion: 'rutinas', enlace: '/rutinas', clave: `rutinas:${fecha}`
+  });
+}
+
+// Socias con membresía vigente que dejaron de venir: avisa el día en que cumplen DIAS_SIN_VENIR sin un ingreso
+// (o sin venir nunca desde que se inscribieron), para que recepción les escriba antes de que no renueven.
+// Una sola vez al día y solo si hay alguna nueva; la lista completa está en Reportes → Clientas para contactar.
+const DIAS_SIN_VENIR = 14;
+async function sociasSinVenir(fecha) {
+  const [[c]] = await pool.query(
+    `SELECT COUNT(*) AS total, COALESCE(SUM(x.desde = CURDATE() - INTERVAL ? DAY), 0) AS nuevas
+       FROM (SELECT c.id, DATE(COALESCE(MAX(a.fecha_hora), ins.inicio)) AS desde
+               FROM clientes c
+               JOIN clientes_membresias cm ON cm.cliente_id = c.id AND cm.estado = 'Activa' AND cm.fecha_inicio <= CURDATE() AND cm.fecha_vencimiento >= CURDATE()
+               JOIN (SELECT cliente_id, MIN(fecha_inicio) AS inicio FROM clientes_membresias WHERE estado <> 'Cancelada' GROUP BY cliente_id) ins ON ins.cliente_id = c.id
+               LEFT JOIN asistencias a ON a.cliente_id = c.id AND a.estado = 'Ingreso Exitoso'
+              WHERE c.estado = 'Activo'
+              GROUP BY c.id, ins.inicio) x
+      WHERE x.desde <= CURDATE() - INTERVAL ? DAY`, [DIAS_SIN_VENIR, DIAS_SIN_VENIR]);
+  const nuevas = Number(c.nuevas || 0), total = Number(c.total || 0);
+  if (!nuevas) return null;
+  return crear({
+    tipo: 'inactivas', titulo: `${nuevas === 1 ? '1 socia dejó' : `${nuevas} socias dejaron`} de venir`,
+    detalle: `${nuevas === 1 ? 'Cumple' : 'Cumplen'} ${DIAS_SIN_VENIR} días sin entrenar${total > nuevas ? ` (en total ${total})` : ''}. Escríbeles antes de que venza su membresía.`,
+    opcion: 'reportes', enlace: '/reportes?lista=inactivas', clave: `inactivas:${fecha}`
   });
 }
 
@@ -158,4 +182,4 @@ async function marcarTodas(usuarioId, perfil) {
      SELECT n.id, ? FROM notificaciones n WHERE n.eliminado_en IS NULL AND n.creado_en >= NOW() - INTERVAL ? DAY${f.sql}`, [usuarioId, DIAS_VISIBLES, ...f.params]);
 }
 
-module.exports = { crear, ventaWeb, stockBajo, porVencer, rutinasPorRenovar, reclamoNuevo, permanencia, listar, marcarLeida, marcarTodas, marcarModulo };
+module.exports = { crear, ventaWeb, stockBajo, porVencer, rutinasPorRenovar, sociasSinVenir, DIAS_SIN_VENIR, reclamoNuevo, permanencia, listar, marcarLeida, marcarTodas, marcarModulo };
