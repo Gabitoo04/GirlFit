@@ -3,7 +3,7 @@
 // =============================================
 // No guarda copias de las pantallas (los datos siempre vienen frescos del servidor). Solo cuando el
 // servidor no responde, en vez del error del navegador muestra un aviso:
-//   - Panel (personal): cómo encenderlo (abrir el ícono GIRL FIT del escritorio).
+//   - Panel (personal): que no hay conexión con el servidor y que se reintenta solo.
 //   - Página web (clientes): un aviso amable, sin nada técnico, que se reintenta solo.
 const AVISO = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GIRL FIT</title><style>
@@ -11,10 +11,11 @@ body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:c
 .caja{max-width:420px;padding:2.5rem 2rem;text-align:center;background:#fff;border-radius:20px;box-shadow:0 2px 10px rgba(101,12,53,.08)}
 h1{color:#8A2F57;font-size:1.4rem;margin:.8rem 0 .5rem}p{color:#5B5B5B;line-height:1.5;margin:.4rem 0}
 button{margin-top:1.2rem;background:#AD5577;color:#fff;border:0;border-radius:30px;padding:.7rem 1.6rem;font-weight:700;font-size:.95rem;cursor:pointer}
-</style></head><body><div class="caja"><div style="font-size:2.6rem">💪</div><h1>GIRL FIT no está encendido</h1>
-<p>Abre el ícono <b>GIRL FIT</b> del escritorio: enciende la base de datos y el servidor.</p>
-<p>Si ya lo abriste, espera unos segundos.</p><button id="reintentar">Reintentar</button></div>
-<script>document.getElementById('reintentar').onclick=function(){location.reload()};setTimeout(function(){location.reload()},5000)</script>
+</style></head><body><div class="caja"><div style="font-size:2.6rem" id="i">💪</div><h1 id="t">No hay conexión con GIRL FIT</h1>
+<p id="m">El sistema no responde en este momento.</p>
+<p>Revisa tu internet o vuelve a intentar en unos minutos. La página se recargará sola.</p><button id="reintentar">Reintentar</button></div>
+<script>if(!navigator.onLine){document.getElementById('i').textContent='📶';document.getElementById('t').textContent='Sin conexión';document.getElementById('m').textContent='Este equipo no tiene internet.'}
+document.getElementById('reintentar').onclick=function(){location.reload()};setTimeout(function(){location.reload()},5000)</script>
 </body></html>`;
 
 const AVISO_WEB = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
