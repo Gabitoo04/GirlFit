@@ -261,6 +261,9 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   function abrir(a, nueva) {
     if (nueva || a.dataset.irNueva) window.open(a.dataset.ir, '_blank', 'noopener');
+    // Fuera de la web (Acceso personal, Trabaja con nosotros, portal del repartidor): en la pestaña completa, con su
+    // propia dirección; dentro del marco quedaba arriba /web aunque la página fuera otra
+    else if (!/^\/paginaweb\//.test(new URL(a.dataset.ir, location.href).pathname)) window.top.location.assign(a.dataset.ir);
     else if (!(GF.navegar && GF.navegar(a.dataset.ir))) { // sin recargar (ver abajo)
       // Otra página: dentro del marco se carga detrás de la actual, sin parpadeo (compartido/js/marco.js)
       let hecho = false;
@@ -445,6 +448,7 @@ document.addEventListener('DOMContentLoaded', function () {
   GF.navegar = function (ruta) {
     const url = new URL(ruta, location.href);
     if (url.origin !== location.origin || !PAGINA.test(url.pathname)) return false;
+    if (location.pathname === '/trabaja-con-nosotros') return false; // desde /trabaja-con-nosotros se vuelve a la web completa (/web)
     if (url.pathname === location.pathname && url.search === location.search) {
       const ancla = url.hash && document.getElementById(url.hash.slice(1));
       if (ancla) ancla.scrollIntoView({ behavior: 'smooth' }); else window.scrollTo({ top: 0, behavior: 'smooth' });

@@ -561,6 +561,34 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
     await page.cerrar();
   });
 
+  it('los enlaces del pie salen del marco de /web: Trabaja con nosotros y Acceso personal muestran su dirección', async () => {
+    const antes = process.env.URL_FIJA;
+    process.env.URL_FIJA = 'true';
+    const page = await nav.pagina(e);
+    try {
+      await page.goto(e.base + '/web', { waitUntil: 'networkidle2' });
+      const marco = async () => { await page.waitForSelector('#marco'); return (await page.$('#marco')).contentFrame(); };
+      let f = await marco();
+      await f.waitForSelector('.footer-staff a');
+      await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), f.click('.footer-staff a:first-child')]);
+      assert.equal(new URL(page.url()).pathname, '/trabaja-con-nosotros');
+      await page.waitForSelector('#p_nombres'); // el formulario carga con sus estilos y su código
+      await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.click('.footer-staff a:last-child')]);
+      assert.equal(new URL(page.url()).pathname, '/login');
+      // Las secciones de la web siguen con la dirección fija /web
+      await page.goto(e.base + '/web', { waitUntil: 'networkidle2' });
+      f = await marco();
+      await f.waitForSelector('.navbar .nav-link');
+      await f.click('.navbar .nav-link:not(.active)');
+      await nav.esperar(800);
+      assert.equal(new URL(page.url()).pathname, '/web');
+      assert.deepEqual(page.erroresJS, []);
+    } finally {
+      if (antes === undefined) delete process.env.URL_FIJA; else process.env.URL_FIJA = antes;
+      await page.cerrar();
+    }
+  });
+
   it('trabaja con nosotros: postular como repartidor desde la web, con foto', async () => {
     const page = await nav.pagina(e);
     try {

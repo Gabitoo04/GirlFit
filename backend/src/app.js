@@ -72,7 +72,7 @@ const cspWeb = helmet.contentSecurityPolicy({
     frameAncestors: ["'self'"]
   }
 });
-app.use((req, res, next) => (req.path.startsWith('/paginaweb') || req.path.startsWith('/app') ? cspWeb : cspSistema)(req, res, next));
+app.use((req, res, next) => (req.path.startsWith('/paginaweb') || req.path.startsWith('/app') || req.path === '/trabaja-con-nosotros' ? cspWeb : cspSistema)(req, res, next));
 
 // Variables obligatorias (incluida SESSION_SECRET: sin clave por defecto, nadie puede falsificar sesiones)
 const avisosEnv = require('./config/verificarEnv').verificarEnv();
@@ -301,6 +301,13 @@ app.get(['/login', '/login.html', '/recuperar', '/recuperar.html'], (req, res) =
 app.get(['/repartidor', '/repartidor/'], (req, res) => enviarPanel(res, 'repartidor.html'));
 app.use('/js', express.static(COMPARTIDO_JS, opcionesRecursosWeb)); // scripts de la página web
 app.use('/img', express.static(path.join(__dirname, '../../frontend/compartido/img')));
+// Postulación de repartidores con su propia dirección (enlace del pie de la web), fuera del marco de /web
+app.get('/trabaja-con-nosotros', (req, res, next) => {
+  let html;
+  try { html = leerHtml(path.join(PAGINAS_WEB, 'repartidores.html')); } catch (e) { return next(); }
+  res.set('Cache-Control', 'no-cache');
+  enviarHtmlWeb(req, res, html.replace('<head>', '<head>\n<base href="/paginaweb/pages/">'));
+});
 app.get('/paginaweb/pages/planes.html', (req, res) => res.redirect(301, '/paginaweb/pages/membresias.html')); // enlace antiguo
 // Librerías de terceros servidas por el propio servidor (antes desde CDN externos): si la red o el CDN van lentos,
 // la web y el panel ya no esperan por ellos. Son paquetes de npm (Dependabot avisa si alguno tiene un fallo) y solo
