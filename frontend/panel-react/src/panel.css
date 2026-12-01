@@ -127,3 +127,9 @@ html.menu-iconos:not(.menu-asomado) .gf-buscar-menu span, html.menu-iconos:not(.
 .gf-paleta-item small { color: #6B6762; margin-left: auto; font-size: 12px; }
 .gf-paleta-vacio { padding: 22px; text-align: center; color: #6B6762; }
 .gf-paleta-pie { display: flex; gap: 14px; padding: 8px 16px; border-top: 1px solid #EEE7DF; font-size: 12px; color: #6B6762; }
+
+/* Celular: el menú lateral mide lo que de verdad se ve (dvh, sin la barra de direcciones del navegador); con 100vh
+   lo último del menú (Configuración) quedaba escondido debajo y no se podía llegar */
+@media (max-width: 767.98px) {
+  html body .sidebar { height: 100vh; height: 100dvh; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+}
