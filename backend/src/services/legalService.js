@@ -90,7 +90,8 @@ const privacidad = (EMPRESA = empresa()) => [
   ] },
   { titulo: '5. Cuánto tiempo los guardamos', texto: [
     'Mientras seas socia y luego el tiempo que exigen las normas contables y tributarias. Los datos biométricos se eliminan apenas revocas tu autorización o dejas de ser socia.',
-    'Si eliminas tu cuenta desde la app o "Mi cuenta", queda desactivada 30 días (puedes recuperarla ingresando de nuevo). Luego borramos tus datos personales, tus fotos y tus datos biométricos. Solo conservamos, sin tu nombre, los pagos y comprobantes que la ley obliga a guardar.'
+    'Si eliminas tu cuenta desde la app o "Mi cuenta", queda desactivada 30 días (puedes recuperarla ingresando de nuevo). Luego borramos tus datos personales, tus fotos y tus datos biométricos. Solo conservamos, sin tu nombre, los pagos y comprobantes que la ley obliga a guardar.',
+    'Si consultamos tu DNI en RENIEC para inscribirte y no llegas a ser socia, los nombres que nos dio RENIEC se borran a los 30 días (también si es el DNI de una menor de edad).'
   ] },
   { titulo: '6. Tus derechos (ARCO)', texto: [
     `Puedes pedir acceso, rectificación, cancelación u oposición sobre tus datos en recepción o escribiendo a ${EMPRESA.correo}. Respondemos en los plazos de ley. Si no estás conforme, puedes acudir a la Autoridad Nacional de Protección de Datos Personales.`

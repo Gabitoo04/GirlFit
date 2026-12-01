@@ -169,4 +169,20 @@ async function datosOficiales(documento) {
   return f ? resultado(f, true) : null;
 }
 
-module.exports = { consultar, datosOficiales, PROVEEDORES };
+// Ley 29733 (guardar solo lo necesario) y protección de menores: RENIEC también da los nombres de menores de edad.
+// Un DNI consultado que a los 30 días no es clienta, apoderado de una clienta, repartidor ni postulación pendiente
+// se borra de verdad: es una copia temporal de datos de RENIEC, no un registro del gimnasio (como la biometría).
+// Si más adelante esa persona se inscribe, se vuelve a consultar.
+const DIAS_CONSULTA = 30;
+async function borrarConsultasSinUso() {
+  const [r] = await pool.query(
+    `DELETE FROM dni_verificados
+     WHERE consultado_en < NOW() - INTERVAL ? DAY
+       AND documento NOT IN (SELECT documento FROM clientes WHERE documento IS NOT NULL)
+       AND documento NOT IN (SELECT apoderado_documento FROM clientes WHERE apoderado_documento IS NOT NULL)
+       AND documento NOT IN (SELECT dni FROM repartidores WHERE dni IS NOT NULL AND estado <> 'Eliminado')
+       AND documento NOT IN (SELECT dni FROM postulaciones_repartidor WHERE dni IS NOT NULL AND estado = 'Pendiente')`, [DIAS_CONSULTA]);
+  return r.affectedRows;
+}
+
+module.exports = { consultar, datosOficiales, borrarConsultasSinUso, DIAS_CONSULTA, PROVEEDORES };

@@ -72,6 +72,9 @@ async function cadaHora() {
   await limpiarVerificacionesCorreo();
   await limpiarDispositivosMiCuenta();
   // Cuentas que pidieron eliminarse hace 30 días o más: se borran sus datos personales (perfilClientaService)
+  // DNI consultados hace 30 días que no quedaron como clienta, apoderado ni repartidor (pueden ser de menores)
+  const dniSinUso = await require('./consultaDniService').borrarConsultasSinUso().catch(e => { console.error('[tareas] Error al borrar DNI consultados sin uso:', e.message); return 0; });
+  if (dniSinUso) await anotar(`Nombres de DNI consultados hace más de 30 días sin inscribirse borrados: ${dniSinUso}`, 'clientes');
   await require('./perfilClientaService').borrarVencidas().catch(e => console.error('[tareas] Error al borrar cuentas eliminadas:', e.message));
   const avisos = await require('./avisosService').procesarAvisosAutomaticos().catch(() => null);
   if (avisos && (avisos.enviados || avisos.errores)) await anotar(`Correos de aviso de vencimiento de membresía: ${avisos.enviados} enviados${avisos.errores ? `, ${avisos.errores} con error` : ''}`, 'membresias');

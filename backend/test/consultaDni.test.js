@@ -196,3 +196,21 @@ describe('Nombre validado con RENIEC', () => {
     await ctx.pool.query("UPDATE clientes SET estado = 'Eliminado' WHERE id = ?", [c.id]);
   });
 });
+
+describe('DNI consultados que no se usan (Ley 29733, menores de edad)', () => {
+  it('a los 30 días se borran los que no quedaron como clienta, apoderado ni repartidor', async () => {
+    const svc = require('../src/services/consultaDniService');
+    const guardar = (dni, dias) => ctx.pool.query(
+      `INSERT INTO dni_verificados (documento, nombres, apellido_paterno, apellido_materno, nombre_completo, proveedor, consultado_en)
+       VALUES (?, 'MENOR', 'DE', 'PRUEBA', 'MENOR DE PRUEBA', 'factiliza', NOW() - INTERVAL ? DAY)`, [dni, dias]);
+    const [viejo, reciente, deClienta, deApoderado] = [dniNuevo(), dniNuevo(), dniNuevo(), dniNuevo()];
+    await guardar(viejo, 31); await guardar(reciente, 5); await guardar(deClienta, 40); await guardar(deApoderado, 40);
+    const c = await ctx.crearClienta();
+    await ctx.pool.query('UPDATE clientes SET documento = ?, apoderado_documento = ? WHERE id = ?', [deClienta, deApoderado, c.id]);
+
+    assert.ok(await svc.borrarConsultasSinUso() >= 1);
+    const [quedan] = await ctx.pool.query('SELECT documento FROM dni_verificados WHERE documento IN (?, ?, ?, ?)', [viejo, reciente, deClienta, deApoderado]);
+    assert.deepEqual(quedan.map(f => f.documento).sort(), [reciente, deClienta, deApoderado].sort());
+    await ctx.pool.query("UPDATE clientes SET estado = 'Eliminado' WHERE id = ?", [c.id]);
+  });
+});
