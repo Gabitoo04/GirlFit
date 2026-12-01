@@ -22,7 +22,7 @@ describe('Borrar los datos de una clienta a su pedido (recepción)', () => {
   it('borra sus datos personales, biometría y accesos; la fila y sus pagos quedan (borrado lógico)', async () => {
     const c = await ctx.crearClienta({ conMembresia: true });
     await ctx.pool.query("UPDATE clientes SET correo = ?, telefono = '987654321' WHERE id = ?", [`borrar.${c.dni}@prueba.com`, c.id]);
-    await ctx.pool.query("INSERT INTO pagos (cliente_id, monto, metodo_pago, estado, fecha_pago) VALUES (?, 100, 'Efectivo', 'Pagado', '2020-01-15 10:00:00')", [c.id]); // antiguo: la facturación de las pruebas no lo toma
+    await ctx.pool.query("INSERT INTO pagos (cliente_id, concepto, monto, metodo_pago, estado, fecha_pago) VALUES (?, 'Membresía', 100, 'Efectivo', 'Pagado', '2020-01-15 10:00:00')", [c.id]); // antiguo: la facturación de las pruebas no lo toma
     await ctx.pool.query("INSERT INTO push_dispositivos (cliente_id, token) VALUES (?, ?)", [c.id, `ExponentPushToken[borrar${c.dni}]`]);
     const web = ctx.cliente();
     assert.equal((await ctx.entrarMiCuenta(web, c.dni)).status, 200);
