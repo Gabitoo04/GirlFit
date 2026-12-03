@@ -50,7 +50,7 @@ function avisar(msg) {
 
 // Copia el respaldo a BACKUP_COPIA_DIR. Si falla (USB desconectada, Drive sin sesión), el respaldo
 // local sigue siendo válido: solo se anota el error y se avisa.
-function copiarFuera(final) {
+function copiarFuera(final, fin = '.sql') {
   try {
     fs.mkdirSync(COPIA, { recursive: true });
     const destino = path.join(COPIA, path.basename(final));
@@ -61,7 +61,7 @@ function copiarFuera(final) {
     }
     fs.renameSync(destino + '.parcial', destino);
     log(`OK copia externa en ${COPIA}`);
-    const copias = fs.readdirSync(COPIA).filter(f => f.startsWith(PREFIJO) && f.endsWith('.sql')).sort();
+    const copias = fs.readdirSync(COPIA).filter(f => f.startsWith(PREFIJO) && f.endsWith(fin)).sort();
     for (const vieja of copias.slice(0, Math.max(0, copias.length - CONSERVAR))) {
       fs.unlinkSync(path.join(COPIA, vieja));
     }
@@ -117,13 +117,62 @@ async function respaldar() {
   log(`OK ${path.basename(final)} (${(tam / 1024).toFixed(0)} KB)`);
 
   // Rotación: solo los automáticos; los respaldos manuales no se tocan
-  const automaticos = fs.readdirSync(DESTINO).filter(f => f.startsWith(PREFIJO) && f.endsWith('.sql')).sort();
-  for (const viejo of automaticos.slice(0, Math.max(0, automaticos.length - CONSERVAR))) {
+  rotar('.sql');
+  if (COPIA) copiarFuera(final);
+  // Cada noche, también los archivos del sistema (las actualizaciones solo necesitan la base)
+  if (!ACTUALIZACION) {
+    try {
+      const comprimido = await respaldarArchivos(final.replace(/\.sql$/, '_archivos.tar.gz'));
+      rotar('_archivos.tar.gz');
+      if (COPIA && comprimido) copiarFuera(comprimido, '_archivos.tar.gz');
+    } catch (e) {
+      log(`ERROR archivos del sistema: ${e.message}`);
+      avisar(`El respaldo de la base salió bien, pero NO el de los archivos (configuración, logos, fotos, comprobantes).\n\nMotivo: ${e.message}`);
+    }
+  }
+  return final;
+}
+
+// ---------- Archivos del sistema que no están en la base ----------
+// Configuración del gimnasio (config_web.json: razón social, RUC, contacto, logo en uso...), logos, videos del inicio,
+// fotos de progreso y comprobantes de Yape (la prueba de esos pagos). Sin esto, perder el servidor perdía todo eso.
+// Para recuperarlos: tar -xzf <archivo> en una carpeta y copiar cada una a su lugar.
+const RAIZ = path.join(__dirname, '../..');
+function archivosDelSistema() {
+  const e = process.env;
+  return [
+    e.CONFIG_WEB_FILE || path.join(RAIZ, 'backend/src/config/config_web.json'),
+    e.LOGOS_IMG_DIR || path.join(RAIZ, 'frontend/compartido/img'),
+    e.VIDEOS_INICIO_DIR || path.join(RAIZ, 'frontend/web/assets/videos'),
+    e.FOTOS_PROGRESO_DIR || path.join(RAIZ, 'backend/datos-privados/fotos-progreso'),
+    e.COMPROBANTES_YAPE_DIR || path.join(RAIZ, 'backend/datos-privados/comprobantes-yape')
+  ].map(r => path.resolve(r)).filter(r => fs.existsSync(r));
+}
+
+// tar viene con Windows 10+ y Linux. En Windows se usa el del sistema (el de Git no entiende "C:\...").
+const TAR = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:/Windows', 'System32/tar.exe') : 'tar';
+const correr = (programa, args) => new Promise((resolve, reject) => execFile(programa, args, { windowsHide: true, maxBuffer: 64 * 1024 * 1024 },
+  (err, stdout, stderr) => (err ? reject(new Error(stderr || err.message)) : resolve(stdout))));
+
+async function respaldarArchivos(destino) {
+  const rutas = archivosDelSistema();
+  if (!rutas.length) return null;
+  const args = ['-czf', destino + '.parcial'];
+  for (const r of rutas) args.push('-C', path.dirname(r), path.basename(r));
+  await correr(TAR, args);
+  const lista = await correr(TAR, ['-tzf', destino + '.parcial']); // se puede leer entero
+  if (!lista.trim()) { fs.unlinkSync(destino + '.parcial'); throw new Error('el comprimido quedó vacío'); }
+  fs.renameSync(destino + '.parcial', destino);
+  log(`OK ${path.basename(destino)} (${(fs.statSync(destino).size / 1024).toFixed(0)} KB, ${lista.trim().split('\n').length} archivos)`);
+  return destino;
+}
+
+function rotar(fin) {
+  const todos = fs.readdirSync(DESTINO).filter(f => f.startsWith(PREFIJO) && f.endsWith(fin)).sort();
+  for (const viejo of todos.slice(0, Math.max(0, todos.length - CONSERVAR))) {
     fs.unlinkSync(path.join(DESTINO, viejo));
     log(`Eliminado respaldo antiguo ${viejo}`);
   }
-  if (COPIA) copiarFuera(final);
-  return final;
 }
 
 if (require.main === module) {

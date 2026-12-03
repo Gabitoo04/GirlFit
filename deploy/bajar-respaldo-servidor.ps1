@@ -47,9 +47,27 @@ try {
     Escribir-Log ("OK {0} ({1:N0} KB)" -f $nombre, ((Get-Item $local).Length / 1KB))
   }
 
-  # Conservar solo los últimos N
-  Get-ChildItem $Destino -Filter 'girlfit_db_auto_*.sql' | Sort-Object Name -Descending | Select-Object -Skip $Conservar |
-    ForEach-Object { Remove-Item $_.FullName -Force; Escribir-Log "Borrado por antigüedad: $($_.Name)" }
+  # Los archivos del sistema de esa misma noche (configuración, logos, fotos de progreso, comprobantes de Yape)
+  $remotoArch = $remoto -replace '\.sql$', '_archivos.tar.gz'
+  $nombreArch = Split-Path $remotoArch -Leaf
+  $localArch = Join-Path $Destino $nombreArch
+  if (-not (Test-Path $localArch)) {
+    & ssh @opciones $Servidor "test -f $remotoArch"
+    if ($LASTEXITCODE -eq 0) {
+      & scp @opciones "${Servidor}:$remotoArch" "$localArch.parcial"
+      if ($LASTEXITCODE -ne 0) { throw "Falló la copia de $nombreArch" }
+      & "$env:SystemRoot\System32	ar.exe" -tzf "$localArch.parcial" | Out-Null
+      if ($LASTEXITCODE -ne 0) { Remove-Item "$localArch.parcial" -Force; throw "El respaldo $nombreArch llegó dañado" }
+      Move-Item "$localArch.parcial" $localArch -Force
+      Escribir-Log ("OK {0} ({1:N0} KB)" -f $nombreArch, ((Get-Item $localArch).Length / 1KB))
+    }
+  }
+
+  # Conservar solo los últimos N de cada tipo
+  foreach ($filtro in 'girlfit_db_auto_*.sql', 'girlfit_db_auto_*_archivos.tar.gz') {
+    Get-ChildItem $Destino -Filter $filtro | Sort-Object Name -Descending | Select-Object -Skip $Conservar |
+      ForEach-Object { Remove-Item $_.FullName -Force; Escribir-Log "Borrado por antigüedad: $($_.Name)" }
+  }
 } catch {
   Escribir-Log "ERROR $($_.Exception.Message)"
   Mostrar-Aviso "No se pudo bajar el respaldo del servidor:`n$($_.Exception.Message)`n`nSe volverá a intentar en la próxima ejecución."
