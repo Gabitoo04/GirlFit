@@ -34,7 +34,7 @@ describe('Comprobantes configurables', () => {
     await mal({ modo: 'siempre' }, 'modo inventado');
     await mal({ modo: 'pruebas', desde: '' }, 'sin fecha desde');
     await mal({ modo: 'pruebas', desde: hoy(), serie_boleta: 'F001' }, 'serie de boleta que no empieza con B');
-    await mal({ modo: 'pruebas', desde: hoy(), serie_nota: 'B001' }, 'boleta y nota de crédito con la misma serie');
+    await mal({ modo: 'pruebas', desde: hoy(), serie_nota: 'F001' }, 'nota de crédito de boleta en serie F');
     await mal({ igv: 10 }, 'IGV que no es 18 ni 0');
     await mal({ primer_numero: 0 }, 'primer número 0');
   });

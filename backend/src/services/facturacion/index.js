@@ -47,7 +47,6 @@ function config() {
     if (!PROVEEDORES[proveedor]) p.push(`FACTURACION_PROVEEDOR "${proveedor}" no existe (usa nubefact).`);
     if (!FECHA.test(c.desde)) p.push('Falta la fecha desde la que se emiten boletas.');
     if (!SERIE.test(c.serie_boleta) || !SERIE.test(c.serie_nota)) p.push('Las series deben tener 4 caracteres y empezar con B (por ejemplo B001 y BC01).');
-    if (c.serie_boleta === c.serie_nota) p.push('La serie de boletas y la de notas de crédito deben ser distintas.');
     if (![0, 18].includes(c.igv)) p.push('El IGV debe ser 18 % (gravado) o 0 % (exonerado).');
     if (proveedor === 'nubefact' && (!env.NUBEFACT_RUTA || !env.NUBEFACT_TOKEN)) p.push('Falta conectar el proveedor de boletas: NUBEFACT_RUTA y NUBEFACT_TOKEN en el .env del servidor (los pone quien instala el sistema).');
   }

@@ -202,10 +202,9 @@ function guardarComprobantes(d = {}) {
   if (modo !== 'desactivado') {
     if (!require('../utils/constantes').FECHA.test(boleta.desde)) throw new AppError('Indica desde qué fecha se emiten las boletas.');
     if (!SERIE_BOLETA.test(boleta.serie_boleta) || !SERIE_BOLETA.test(boleta.serie_nota)) throw new AppError('Las series deben tener 4 caracteres y empezar con B (por ejemplo B001 y BC01).');
-    if (boleta.serie_boleta === boleta.serie_nota) throw new AppError('La serie de boletas y la de notas de crédito deben ser distintas.');
+    // La nota de crédito puede usar la misma serie que su boleta o factura: SUNAT numera cada tipo por separado
     if (boleta.facturas) {
       if (!SERIE_FACTURA.test(boleta.serie_factura) || !SERIE_FACTURA.test(boleta.serie_nota_factura)) throw new AppError('Las series de facturas deben tener 4 caracteres y empezar con F (por ejemplo F001 y FC01).');
-      if (boleta.serie_factura === boleta.serie_nota_factura) throw new AppError('La serie de facturas y la de sus notas de crédito deben ser distintas.');
     }
   }
   if (!Number.isInteger(boleta.dias_canje) || boleta.dias_canje < 1 || boleta.dias_canje > 31) throw new AppError('Los días para canjear una nota de venta deben ser de 1 a 31.');
