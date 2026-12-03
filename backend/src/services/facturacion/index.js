@@ -221,53 +221,83 @@ async function puedeCanjear(pago, c = config()) {
   return null;
 }
 
-async function canjear(pagoId, d = {}, usuarioId = null) {
-  const c = config();
+// Valida el pedido de canje y arma los datos del comprobante (lo usan la vista previa y el canje)
+async function datosCanje(consulta, pagoId, d, c, bloquear) {
   const tipo = d.tipo === 'Factura' ? 'Factura' : d.tipo === 'Boleta' ? 'Boleta' : null;
   if (!tipo) throw new AppError('Elige si es boleta o factura.');
   if (tipo === 'Factura' && c.activo && !c.facturas) throw new AppError('Las facturas no están habilitadas (Configuración → Comprobantes).');
+  const [p] = await consulta(
+    `SELECT p.id, p.monto, p.concepto, p.estado, p.comprobante, DATE_FORMAT(p.fecha_pago, '%Y-%m-%d') AS fecha, c.documento, c.nombre,
+            EXISTS(SELECT 1 FROM ventas v WHERE v.pago_id = p.id) AS es_venta,
+            (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' x ', pr.nombre) SEPARATOR ', ') FROM ventas v
+               JOIN ventas_detalle d ON d.venta_id = v.id JOIN productos pr ON pr.id = d.producto_id WHERE v.pago_id = p.id) AS productos
+     FROM pagos p JOIN clientes c ON c.id = p.cliente_id WHERE p.id = ?${bloquear ? ' FOR UPDATE' : ''}`, [pagoId]);
+  if (!p) throw new AppError('No se encontró el pago.', 404);
+  const motivo = await puedeCanjear(p, c);
+  if (motivo) throw new AppError(motivo);
+  const [ya] = await consulta(
+    "SELECT tipo, serie, numero FROM comprobantes_electronicos WHERE pago_id = ? AND modo = ? AND tipo IN ('Boleta', 'Factura') AND estado <> 'Rechazado' LIMIT 1",
+    [p.id, c.modo]);
+  if (ya) throw new AppError(`Esta nota de venta ya se canjeó por la ${ya.tipo.toLowerCase()} ${ya.serie}-${ya.numero}.`, 409);
+
+  let documento, nombre, direccion = null;
+  if (tipo === 'Factura') {
+    documento = limpiar(d.documento, 11);
+    if (!RUC.test(documento)) throw new AppError('El RUC debe tener 11 números y empezar con 10, 15, 17 o 20.');
+    nombre = limpiar(d.nombre, 150).toUpperCase();
+    direccion = limpiar(d.direccion, 255);
+    if (nombre.length < 3) throw new AppError('Escribe la razón social de la empresa.');
+    if (direccion.length < 5) throw new AppError('Escribe la dirección fiscal de la empresa.');
+  } else {
+    // Por defecto, a nombre de la clienta; puede ir a nombre de otra persona (por ejemplo, quien paga)
+    documento = limpiar(d.documento, 12).toUpperCase() || p.documento;
+    nombre = limpiar(d.nombre, 150) || (documento === p.documento ? p.nombre : '');
+    if (!DOC_BOLETA.test(documento)) throw new AppError('El documento debe ser un DNI de 8 números o un carné de extranjería.');
+    if (nombre.length < 3) throw new AppError('Escribe el nombre de la persona.');
+  }
+  const serie = tipo === 'Factura' ? c.serie_factura : c.serie_boleta;
+  const descripcion = (p.productos ? `${p.concepto}: ${p.productos}` : p.concepto).slice(0, 250);
+  return { p, tipo, documento, nombre, direccion, serie, descripcion };
+}
+
+// Montos como los calcula el proveedor: el precio ya incluye el IGV
+function montos(total, igvPorcentaje) {
+  const base = igvPorcentaje > 0 ? Math.round((total / (1 + igvPorcentaje / 100)) * 100) / 100 : total;
+  return { base, igv: Math.round((total - base) * 100) / 100, total };
+}
+
+// Vista previa: el comprobante tal como se enviará (el número es el que le tocaría ahora; se confirma al emitir)
+async function vistaPrevia(pagoId, d = {}) {
+  const c = config();
+  const consulta = async (sql, v) => (await pool.query(sql, v))[0];
+  const x = await datosCanje(consulta, pagoId, d, c, false);
+  const numero = await siguienteNumero(consulta, c.modo, x.tipo, x.serie, x.tipo === 'Factura' ? 1 : c.primer_numero);
+  const empresa = require('../configWebService').leerEmpresa();
+  return {
+    tipo: x.tipo, serie: x.serie, numero, comprobante: `${x.serie}-${numero}`, fecha: fechaLocal(), modo: c.modo,
+    nota_venta: x.p.comprobante,
+    emisor: { razon_social: empresa.razon_social, ruc: empresa.ruc, direccion: empresa.direccion, telefono: empresa.telefono, correo: empresa.correo, ejemplo: empresa.ejemplo },
+    cliente: { tipo_documento: x.tipo === 'Factura' ? 'RUC' : /^\d{8}$/.test(x.documento) ? 'DNI' : 'C.E.', documento: x.documento, nombre: x.nombre, direccion: x.direccion },
+    items: [{ cantidad: 1, unidad: x.p.es_venta ? 'Unidad' : 'Servicio', descripcion: x.descripcion, total: Number(x.p.monto) }],
+    igv_porcentaje: c.igv, ...montos(Number(x.p.monto), c.igv)
+  };
+}
+
+async function canjear(pagoId, d = {}, usuarioId = null) {
+  const c = config();
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [[p]] = await conn.query(
-      `SELECT p.id, p.monto, p.concepto, p.estado, p.comprobante, DATE_FORMAT(p.fecha_pago, '%Y-%m-%d') AS fecha, c.documento, c.nombre,
-              (SELECT GROUP_CONCAT(CONCAT(d.cantidad, ' x ', pr.nombre) SEPARATOR ', ') FROM ventas v
-                 JOIN ventas_detalle d ON d.venta_id = v.id JOIN productos pr ON pr.id = d.producto_id WHERE v.pago_id = p.id) AS productos
-       FROM pagos p JOIN clientes c ON c.id = p.cliente_id WHERE p.id = ? FOR UPDATE`, [pagoId]);
-    if (!p) throw new AppError('No se encontró el pago.', 404);
-    const motivo = await puedeCanjear(p, c);
-    if (motivo) throw new AppError(motivo);
-    const [[ya]] = await conn.query(
-      "SELECT tipo, serie, numero FROM comprobantes_electronicos WHERE pago_id = ? AND modo = ? AND tipo IN ('Boleta', 'Factura') AND estado <> 'Rechazado' LIMIT 1",
-      [p.id, c.modo]);
-    if (ya) throw new AppError(`Esta nota de venta ya se canjeó por la ${ya.tipo.toLowerCase()} ${ya.serie}-${ya.numero}.`, 409);
-
-    let documento, nombre, direccion = null;
-    if (tipo === 'Factura') {
-      documento = limpiar(d.documento, 11);
-      if (!RUC.test(documento)) throw new AppError('El RUC debe tener 11 números y empezar con 10, 15, 17 o 20.');
-      nombre = limpiar(d.nombre, 150).toUpperCase();
-      direccion = limpiar(d.direccion, 255);
-      if (nombre.length < 3) throw new AppError('Escribe la razón social de la empresa.');
-      if (direccion.length < 5) throw new AppError('Escribe la dirección fiscal de la empresa.');
-    } else {
-      // Por defecto, a nombre de la clienta; puede ir a nombre de otra persona (por ejemplo, quien paga)
-      documento = limpiar(d.documento, 12).toUpperCase() || p.documento;
-      nombre = limpiar(d.nombre, 150) || (documento === p.documento ? p.nombre : '');
-      if (!DOC_BOLETA.test(documento)) throw new AppError('El documento debe ser un DNI de 8 números o un carné de extranjería.');
-      if (nombre.length < 3) throw new AppError('Escribe el nombre de la persona.');
-    }
-    const serie = tipo === 'Factura' ? c.serie_factura : c.serie_boleta;
     const consulta = async (sql, v) => (await conn.query(sql, v))[0];
-    const numero = await siguienteNumero(consulta, c.modo, tipo, serie, tipo === 'Factura' ? 1 : c.primer_numero);
-    const descripcion = (p.productos ? `${p.concepto}: ${p.productos}` : p.concepto).slice(0, 250);
+    const x = await datosCanje(consulta, pagoId, d, c, true);
+    const numero = await siguienteNumero(consulta, c.modo, x.tipo, x.serie, x.tipo === 'Factura' ? 1 : c.primer_numero);
     await conn.query(
       `INSERT INTO comprobantes_electronicos (pago_id, tipo, modo, proveedor, serie, numero, cliente_documento, cliente_nombre, cliente_direccion, descripcion, total, canjeado_por)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [p.id, tipo, c.modo, c.proveedor, serie, numero, documento, nombre, direccion, descripcion, p.monto, usuarioId]);
+      [x.p.id, x.tipo, c.modo, c.proveedor, x.serie, numero, x.documento, x.nombre, x.direccion, x.descripcion, x.p.monto, usuarioId]);
     await conn.commit();
     procesar(); // se envía al proveedor al instante (si no responde, se reintenta cada 10 minutos)
-    return { tipo, serie, numero, comprobante: `${serie}-${numero}`, nota_venta: p.comprobante, cliente: nombre, documento, total: Number(p.monto) };
+    return { tipo: x.tipo, serie: x.serie, numero, comprobante: `${x.serie}-${numero}`, nota_venta: x.p.comprobante, cliente: x.nombre, documento: x.documento, total: Number(x.p.monto) };
   } catch (e) {
     await conn.rollback();
     if (e.code === 'ER_DUP_ENTRY') throw new AppError('Este pago ya tuvo ese tipo de comprobante y fue rechazado por SUNAT: anula el pago y vuelve a cobrarlo.', 409);
@@ -316,4 +346,4 @@ async function delPago(pagoId) {
   return filas;
 }
 
-module.exports = { config, procesar, alAnular, estado, delPago, canjear, puedeCanjear, marcarPagos };
+module.exports = { config, procesar, alAnular, estado, delPago, canjear, puedeCanjear, marcarPagos, vistaPrevia };

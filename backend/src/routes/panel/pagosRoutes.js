@@ -33,6 +33,7 @@ router.post("/comprobantes-yape/:id/rechazar", soloPagos, conManejo(async (req, 
 // Canjear la nota de venta por boleta o factura (a pedido de la clienta) y consultar el RUC para la factura
 const facturacion = require("../../services/facturacion");
 router.get("/ruc/:ruc", soloPagos, conManejo(async (req, res) => res.json(await require("../../services/consultaRucService").consultar(req.params.ruc))));
+router.post("/:id/canjear/vista", soloPagos, conManejo(async (req, res) => res.json(await facturacion.vistaPrevia(req.params.id, req.body || {}))));
 router.post("/:id/canjear", soloPagos, conManejo(async (req, res) => {
   const r = await facturacion.canjear(req.params.id, req.body || {}, req.session.userId);
   await bitacora.desdeReq(req, "CREACION", `Canjeó la nota de venta ${r.nota_venta} por la ${r.tipo.toLowerCase()} ${r.comprobante} a nombre de ${r.cliente} (${r.documento}), S/ ${r.total.toFixed(2)}`,

@@ -73,6 +73,19 @@ describe('Canje de la nota de venta', () => {
     assert.match(bit.descripcion, /por la boleta B001-/);
   });
 
+  it('vista previa: muestra el comprobante como se enviará sin reservar el número ni emitir nada', async () => {
+    const p = await pagoCobrado({ monto: 118 });
+    const v = await admin.post(`/api/pagos/${p.id}/canjear/vista`, { tipo: 'Factura', documento: '20512345678', nombre: 'Empresa Prueba SAC', direccion: 'Calle Uno 123, Lima' });
+    assert.equal(v.status, 200, JSON.stringify(v.datos));
+    assert.deepEqual([v.datos.tipo, v.datos.serie, v.datos.cliente.tipo_documento, v.datos.cliente.nombre], ['Factura', 'F001', 'RUC', 'EMPRESA PRUEBA SAC']);
+    assert.deepEqual([v.datos.base, v.datos.igv, v.datos.total, v.datos.igv_porcentaje], [100, 18, 118, 18]);
+    assert.ok(v.datos.emisor.ruc && v.datos.nota_venta.startsWith('NV-'));
+    assert.deepEqual(await comprobantes(p.id), [], 'la vista previa no reserva nada');
+    assert.equal((await admin.post(`/api/pagos/${p.id}/canjear/vista`, { tipo: 'Factura', documento: '123' })).status, 400, 'valida igual que el canje');
+    const r = await canjear(p.id, { tipo: 'Factura', documento: '20512345678', nombre: 'Empresa Prueba SAC', direccion: 'Calle Uno 123, Lima' });
+    assert.equal(r.datos.comprobante, v.datos.comprobante, 'el número mostrado es el que se emite');
+  });
+
   it('boleta a nombre de otra persona: pide su nombre y valida el documento', async () => {
     const p = await pagoCobrado();
     assert.equal((await canjear(p.id, { tipo: 'Boleta', documento: '12345678' })).status, 400, 'otro DNI sin nombre');

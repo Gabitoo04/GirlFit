@@ -41,3 +41,6 @@
 .yape-datos dt { font-weight: 600; color: #6B6762; }
 .yape-datos dd { margin: 0; font-weight: 800; text-align: right; overflow-wrap: anywhere; }
 .yape-aviso { background: #FFF6D6; color: #7A5A00; border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+
+/* Vista previa de la boleta o factura antes de emitirla */
+.canje-vista-numero { border: 2px solid var(--gf-pink, #b0567a); border-radius: 8px; padding: 6px 14px; min-width: 210px; }

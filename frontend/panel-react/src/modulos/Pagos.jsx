@@ -66,6 +66,61 @@ const ESTILO_NOTA = `
     body { margin: 1cm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }`;
 
+// Boleta o factura para imprimir: la vista previa (sin validez) o la ya emitida. El PDF oficial con el código QR de
+// SUNAT es el de Nubefact (enlace en el pago).
+function imprimirElectronico(v, emitida) {
+  const ventana = window.open('', '_blank', 'width=800,height=700');
+  if (!ventana) return;
+  const doc = ventana.document;
+  const el = (etiqueta, clase, texto) => {
+    const e = doc.createElement(etiqueta);
+    if (clase) e.className = clase;
+    if (texto !== undefined) e.textContent = texto;
+    return e;
+  };
+  const fila = (etiqueta, valor) => { const f = el('div', 'row'); f.append(el('span', 'label', etiqueta), el('span', 'value', valor)); return f; };
+  doc.title = `${v.tipo} ${v.comprobante}`;
+  const estilo = doc.createElement('style');
+  estilo.textContent = ESTILO_NOTA + `
+  .marca { text-align: center; color: #b00020; font-weight: bold; border: 2px dashed #b00020; padding: 6px; margin-bottom: 14px; }
+  .emisor { text-align: center; font-size: 13px; color: #444; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 12px 0; }
+  th, td { border-bottom: 1px solid #ddd; padding: 6px 4px; text-align: left; } td.n, th.n { text-align: right; }`;
+  doc.head.append(estilo);
+  const logo = el('img', 'logo');
+  logo.src = `${window.location.origin}/img/logo.png`;
+  logo.alt = 'Logo';
+  const titulo = v.tipo === 'Factura' ? 'Factura electrónica' : 'Boleta de venta electrónica';
+  const cabecera = el('div', 'header');
+  const emisor = el('div', 'emisor');
+  emisor.append(el('div', '', `${v.emisor.razon_social} · RUC ${v.emisor.ruc}`), el('div', '', v.emisor.direccion));
+  cabecera.append(logo, emisor, el('p', 'title', titulo), el('p', 'subtitle', `N° ${v.comprobante}`));
+  const recibo = el('div', 'receipt');
+  if (!emitida) recibo.append(el('div', 'marca', 'VISTA PREVIA · SIN VALIDEZ · el número se confirma al emitir'));
+  else if (v.modo === 'pruebas') recibo.append(el('div', 'marca', 'COMPROBANTE DE PRUEBA · NO TIENE VALIDEZ ANTE SUNAT'));
+  const tabla = el('table');
+  const cab = el('tr'); ['Cant.', 'Descripción', 'Importe'].forEach((t, i) => cab.append(el('th', i === 2 ? 'n' : '', t)));
+  tabla.append(cab);
+  v.items.forEach(it => { const f = el('tr'); f.append(el('td', '', String(it.cantidad)), el('td', '', it.descripcion), el('td', 'n', `S/ ${it.total.toFixed(2)}`)); tabla.append(f); });
+  const total = el('div', 'total-row');
+  total.append(el('span', '', 'TOTAL'), el('span', '', `S/ ${v.total.toFixed(2)}`));
+  const pie = el('div', 'footer');
+  pie.append(el('p', '', emitida ? 'Representación impresa. El PDF oficial con código QR está en el pago (enlace de SUNAT/Nubefact).' : 'Revisa los datos antes de emitir.'));
+  recibo.append(cabecera,
+    fila('Fecha de emisión:', v.fecha.split('-').reverse().join('/')),
+    fila(`${v.cliente.tipo_documento}:`, v.cliente.documento),
+    fila(v.tipo === 'Factura' ? 'Razón social:' : 'Cliente:', v.cliente.nombre),
+    ...(v.cliente.direccion ? [fila('Dirección fiscal:', v.cliente.direccion)] : []),
+    fila('Nota de venta:', v.nota_venta || ''),
+    tabla,
+    fila(v.igv_porcentaje > 0 ? 'Op. gravada:' : 'Op. exonerada:', `S/ ${v.base.toFixed(2)}`),
+    fila(`IGV (${v.igv_porcentaje} %):`, `S/ ${v.igv.toFixed(2)}`),
+    total, pie);
+  doc.body.append(recibo);
+  logo.addEventListener('error', () => { logo.style.display = 'none'; });
+  setTimeout(() => { ventana.print(); ventana.close(); }, 500);
+}
+
 function imprimirComprobante(p) {
   const ventana = window.open('', '_blank', 'width=800,height=600');
   if (!ventana) return;
@@ -120,6 +175,45 @@ function imprimirComprobante(p) {
   setTimeout(() => { ventana.print(); ventana.close(); }, 500);
 }
 
+// El comprobante tal como se enviará a SUNAT (antes de emitirlo)
+function VistaElectronico({ v }) {
+  const f = (iso) => iso.split('-').reverse().join('/');
+  return (
+    <div className="canje-vista" id="canje_vista">
+      {v.emisor.ejemplo ? <div className="alert alert-warning small py-2"><i className="fas fa-exclamation-triangle me-1"></i>Los datos del gimnasio son de ejemplo: complétalos en Configuración → Datos del gimnasio.</div> : null}
+      {v.modo === 'pruebas' ? <div className="alert alert-info small py-2 mb-3"><i className="fas fa-flask me-1"></i>Modo pruebas: se envía a la cuenta de pruebas de Nubefact y no llega a SUNAT.</div> : null}
+      <div className="d-flex justify-content-between flex-wrap gap-3 mb-3">
+        <div className="small">
+          <div className="fw-bold">{v.emisor.razon_social}</div>
+          <div>RUC {v.emisor.ruc}</div>
+          <div className="text-muted">{v.emisor.direccion}</div>
+        </div>
+        <div className="canje-vista-numero text-center">
+          <div className="small fw-bold">{v.tipo === 'Factura' ? 'FACTURA ELECTRÓNICA' : 'BOLETA DE VENTA ELECTRÓNICA'}</div>
+          <div className="fs-5 fw-bold">{v.comprobante}</div>
+          <div className="small text-muted">Número que le tocará al emitir</div>
+        </div>
+      </div>
+      <div className="row small g-1 mb-2">
+        <div className="col-sm-6"><span className="text-muted">Fecha de emisión:</span> {f(v.fecha)}</div>
+        <div className="col-sm-6"><span className="text-muted">{v.cliente.tipo_documento}:</span> <b>{v.cliente.documento}</b></div>
+        <div className="col-12"><span className="text-muted">{v.tipo === 'Factura' ? 'Razón social' : 'Cliente'}:</span> <b>{v.cliente.nombre}</b></div>
+        {v.cliente.direccion ? <div className="col-12"><span className="text-muted">Dirección fiscal:</span> {v.cliente.direccion}</div> : null}
+        <div className="col-12"><span className="text-muted">Nota de venta:</span> {v.nota_venta}</div>
+      </div>
+      <table className="table table-sm small mb-2">
+        <thead><tr><th>Cant.</th><th>Unidad</th><th>Descripción</th><th className="text-end">Importe</th></tr></thead>
+        <tbody>{v.items.map((it, i) => <tr key={i}><td>{it.cantidad}</td><td>{it.unidad}</td><td>{it.descripcion}</td><td className="text-end">{soles(it.total)}</td></tr>)}</tbody>
+      </table>
+      <div className="ms-auto small" style={{ maxWidth: 260 }}>
+        <div className="d-flex justify-content-between"><span>{v.igv_porcentaje > 0 ? 'Op. gravada' : 'Op. exonerada'}</span><span>{soles(v.base)}</span></div>
+        <div className="d-flex justify-content-between"><span>IGV ({v.igv_porcentaje} %)</span><span>{soles(v.igv)}</span></div>
+        <div className="d-flex justify-content-between fw-bold fs-6 border-top pt-1"><span>Total</span><span>{soles(v.total)}</span></div>
+      </div>
+    </div>
+  );
+}
+
 export default function Pagos({ sesion, ir, ruta }) {
   const perfil = String(sesion.perfil || '').toLowerCase();
   const esCliente = perfil === 'usuario' || perfil === 'cliente';
@@ -140,12 +234,12 @@ export default function Pagos({ sesion, ir, ruta }) {
   const yaAbierto = useCallback(() => setRevisarYape(null), []);
 
   // ---------- Canje de la nota de venta por boleta o factura ----------
-  const [canje, setCanje] = useState(null); // { pago, tipo, documento, nombre, direccion } (null = cerrado)
+  const [canje, setCanje] = useState(null); // { pago, tipo, documento, nombre, direccion, vista } (null = cerrado)
   const [canjeando, setCanjeando] = useState(false);
   const [buscandoRuc, setBuscandoRuc] = useState(false);
   const conFacturas = !!(lista.datos && lista.datos.canje && lista.datos.canje.facturas);
   const abrirCanje = (p) => setCanje({ pago: p, tipo: 'Boleta', documento: p.cliente_dni || '', nombre: nombreDe(p) || '', direccion: '' });
-  const ponerCanje = (campo) => (v) => setCanje(c => ({ ...c, [campo]: v }));
+  const ponerCanje = (campo) => (v) => setCanje(c => ({ ...c, [campo]: v, vista: null }));
   function cambiarTipoCanje(tipo) {
     setCanje(c => (tipo === 'Factura' ? { ...c, tipo, documento: '', nombre: '', direccion: '' }
       : { ...c, tipo, documento: c.pago.cliente_dni || '', nombre: nombreDe(c.pago) || '', direccion: '' }));
@@ -159,16 +253,29 @@ export default function Pagos({ sesion, ir, ruta }) {
     } catch (e) { toast(e.message || 'No se pudo consultar el RUC', 'warning'); }
     setBuscandoRuc(false);
   }
-  async function confirmarCanje(ev) {
+  // Paso 1: ver el comprobante tal como se enviará. Paso 2: emitirlo.
+  async function verCanje(ev) {
     ev.preventDefault();
     setCanjeando(true);
     try {
       const { pago: p, tipo, documento, nombre, direccion } = canje;
+      const vista = await api(`/api/pagos/${p.id}/canjear/vista`, { metodo: 'POST', cuerpo: { tipo, documento, nombre, direccion } });
+      setCanje(c => ({ ...c, vista }));
+    } catch (e) { Swal.fire('Revisa los datos', e.message || 'Intenta de nuevo', 'warning'); }
+    setCanjeando(false);
+  }
+  async function confirmarCanje() {
+    setCanjeando(true);
+    try {
+      const { pago: p, tipo, documento, nombre, direccion, vista } = canje;
       const r = await api(`/api/pagos/${p.id}/canjear`, { metodo: 'POST', cuerpo: { tipo, documento, nombre, direccion } });
       setCanje(null);
-      Swal.fire({ icon: 'success', title: `${r.tipo} ${r.comprobante}`, html: `La nota de venta <b>${escaparHTML(r.nota_venta || '')}</b> se canjeó a nombre de <b>${escaparHTML(r.cliente)}</b>.<br>Se está enviando a SUNAT; en unos segundos aparece su PDF en el pago.` });
       lista.recargar();
-    } catch (e) { Swal.fire('No se pudo canjear', e.message || 'Intenta de nuevo', 'warning'); }
+      const emitida = { ...vista, serie: r.serie, numero: r.numero, comprobante: r.comprobante };
+      const q = await Swal.fire({ icon: 'success', title: `${r.tipo} ${r.comprobante}`, showCancelButton: true, confirmButtonText: 'Imprimir', cancelButtonText: 'Cerrar',
+        html: `La nota de venta <b>${escaparHTML(r.nota_venta || '')}</b> se canjeó a nombre de <b>${escaparHTML(r.cliente)}</b>.<br>Se está enviando a SUNAT; en unos segundos aparece su PDF oficial en el pago.` });
+      if (q.isConfirmed) imprimirElectronico(emitida, true);
+    } catch (e) { Swal.fire('No se pudo emitir', e.message || 'Intenta de nuevo', 'warning'); }
     setCanjeando(false);
   }
 
@@ -450,14 +557,15 @@ export default function Pagos({ sesion, ir, ruta }) {
       </div>
 
       {/* Canjear la nota de venta por boleta (DNI) o factura (RUC) */}
-      <Modal show={!!canje} onHide={() => setCanje(null)} centered id="modalCanje">
+      <Modal show={!!canje} onHide={() => setCanje(null)} centered size={canje && canje.vista ? 'lg' : undefined} id="modalCanje">
         {canje ? (
-          <form onSubmit={confirmarCanje}>
+          <form onSubmit={verCanje}>
             <Modal.Header closeButton>
               <Modal.Title className="fw-bold fs-5"><i className="fas fa-file-invoice me-2" style={{ color: 'var(--gf-pink)' }}></i>Canjear nota de venta</Modal.Title>
             </Modal.Header>
             <Modal.Body>
               <p className="small text-muted mb-3"><b>{canje.pago.comprobante}</b> · {canje.pago.concepto} · <b>{soles(canje.pago.monto)}</b></p>
+              {canje.vista ? <VistaElectronico v={canje.vista} /> : (<>
               <div className="btn-group w-100 mb-3" role="group" aria-label="Tipo de comprobante">
                 <button type="button" id="canje_boleta" className={`btn ${canje.tipo === 'Boleta' ? 'btn-gym' : 'btn-outline-secondary'}`} onClick={() => cambiarTipoCanje('Boleta')}>Boleta (DNI)</button>
                 {conFacturas ? <button type="button" id="canje_factura" className={`btn ${canje.tipo === 'Factura' ? 'btn-gym' : 'btn-outline-secondary'}`} onClick={() => cambiarTipoCanje('Factura')}>Factura (RUC)</button> : null}
@@ -483,10 +591,21 @@ export default function Pagos({ sesion, ir, ruta }) {
                 </>
               )}
               <p className="small text-muted mb-0 mt-2"><i className="fas fa-circle-info me-1"></i>Una nota de venta se canjea una sola vez. Si luego hay que cambiarla, se anula el pago y sale su nota de crédito.</p>
+              </>)}
             </Modal.Body>
             <Modal.Footer>
-              <button type="button" className="btn btn-outline-secondary" onClick={() => setCanje(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-gym fw-bold" id="canje_confirmar" disabled={canjeando}><i className="fas fa-check me-2"></i>Emitir {canje.tipo.toLowerCase()}</button>
+              {canje.vista ? (
+                <>
+                  <button type="button" className="btn btn-outline-secondary me-auto" id="canje_volver" onClick={() => setCanje(c => ({ ...c, vista: null }))}><i className="fas fa-arrow-left me-1"></i>Corregir</button>
+                  <button type="button" className="btn btn-outline-dark" id="canje_imprimir_vista" onClick={() => imprimirElectronico(canje.vista, false)}><i className="fas fa-print me-1"></i>Imprimir vista previa</button>
+                  <button type="button" className="btn btn-gym fw-bold" id="canje_confirmar" disabled={canjeando} onClick={confirmarCanje}><i className="fas fa-paper-plane me-2"></i>Emitir {canje.tipo.toLowerCase()}</button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className="btn btn-outline-secondary" onClick={() => setCanje(null)}>Cancelar</button>
+                  <button type="submit" className="btn btn-gym fw-bold" id="canje_ver" disabled={canjeando}><i className="fas fa-eye me-2"></i>Ver {canje.tipo.toLowerCase()}</button>
+                </>
+              )}
             </Modal.Footer>
           </form>
         ) : null}
