@@ -12,8 +12,12 @@ require('dotenv').config({ quiet: true, path: path.join(__dirname, '../.env') })
 const DB = process.env.DB_NAME || 'girlfit_db';
 const MYSQLDUMP = process.env.MYSQLDUMP_PATH || 'C:/xampp/mysql/bin/mysqldump.exe';
 const DESTINO = path.resolve(process.env.BACKUP_DIR || path.join(__dirname, '../../backups'));
-const CONSERVAR = parseInt(process.env.BACKUP_CONSERVAR, 10) || 14;
-const PREFIJO = `${DB}_auto_`;
+// "--actualizacion" (lo usa deploy/actualizar.sh): respaldo antes de cada actualización, con su propio nombre y su
+// propio límite. Si compartieran nombre, un día con muchas actualizaciones desplazaba a los respaldos de cada noche
+// (el 30/11 hubo 8 en una tarde y solo quedaban 4 días de historia).
+const ACTUALIZACION = process.argv.includes('--actualizacion');
+const CONSERVAR = ACTUALIZACION ? 10 : (parseInt(process.env.BACKUP_CONSERVAR, 10) || 14);
+const PREFIJO = ACTUALIZACION ? `${DB}_actualizacion_` : `${DB}_auto_`;
 // Copia fuera de la laptop (opcional): carpeta de Google Drive para escritorio o una USB.
 // Ej.: BACKUP_COPIA_DIR=G:\Mi unidad\GIRLFIT_respaldos   (vacío = no se copia, todo sigue igual)
 const COPIA = process.env.BACKUP_COPIA_DIR ? path.resolve(process.env.BACKUP_COPIA_DIR) : '';

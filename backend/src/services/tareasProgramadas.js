@@ -63,8 +63,13 @@ async function recordarPedidosSinRecoger() {
   }
 }
 
+// Una tarea que falla queda en el registro y no impide que corran las siguientes de esa hora
+async function seguro(nombre, tarea) {
+  try { return await tarea(); } catch (e) { console.error(`[tareas] Error en "${nombre}":`, e.message); return null; }
+}
+
 async function cadaHora() {
-  const borrados = require('../utils/registroErrores').limpiarRegistrosAntiguos();
+  const borrados = await seguro('borrar registros antiguos', () => require('../utils/registroErrores').limpiarRegistrosAntiguos());
   if (borrados) { console.log(`[tareas] registros de errores antiguos eliminados: ${borrados}`); await anotar(`Archivos de registro de errores antiguos borrados: ${borrados}`, 'configuracion'); }
   await marcarMembresiasVencidas();
   await cerrarCongelamientosTerminados();
@@ -80,14 +85,14 @@ async function cadaHora() {
   if (avisos && (avisos.enviados || avisos.errores)) await anotar(`Correos de aviso de vencimiento de membresía: ${avisos.enviados} enviados${avisos.errores ? `, ${avisos.errores} con error` : ''}`, 'membresias');
   const pushVence = await require('./avisosService').procesarPushVencimiento().catch(() => 0);
   if (pushVence) await anotar(`Notificaciones en la app de membresía por vencer: ${pushVence}`, 'membresias');
-  await require('./notificacionesService').sociasSinVenir(require('../utils/constantes').fechaLocal()); // campana: dejaron de venir
+  await seguro('socias que dejaron de venir', () => require('./notificacionesService').sociasSinVenir(require('../utils/constantes').fechaLocal())); // campana
   await recordarPedidosSinRecoger();
   // Pase de invitada: al día siguiente de su visita, el correo con el descuento para inscribirse
   const ofertas = await require('./pasesService').enviarOfertas().catch(e => { console.error('[tareas] Error en ofertas de invitadas:', e.message); return 0; });
   if (ofertas) await anotar(`Correos de oferta a invitadas que vinieron ayer: ${ofertas}`, 'comunidad');
-  await require('./stockService').revisar(); // stock bajo (por si cambió fuera de una venta)
-  await require('./notificacionesService').porVencer(require('../utils/constantes').fechaLocal()); // campana: vencen hoy o mañana
-  await require('./notificacionesService').rutinasPorRenovar(require('../utils/constantes').fechaLocal()); // rutinas en su fecha límite
+  await seguro('stock bajo', () => require('./stockService').revisar()); // por si cambió fuera de una venta
+  await seguro('membresías por vencer', () => require('./notificacionesService').porVencer(require('../utils/constantes').fechaLocal())); // campana: hoy o mañana
+  await seguro('rutinas por renovar', () => require('./notificacionesService').rutinasPorRenovar(require('../utils/constantes').fechaLocal()));
 }
 
 // Pagos en línea en revisión: respaldo del aviso de Mercado Pago (que necesita una URL pública con HTTPS)
