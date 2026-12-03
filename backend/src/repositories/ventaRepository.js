@@ -112,8 +112,8 @@ class VentaRepository {
 
       // Misma numeración de Nota de Venta que inscripciones y renovaciones
       await sequelize.query(
-        "UPDATE pagos SET comprobante = CONCAT('NV-', LPAD(id, 6, '0')) WHERE id = ? AND comprobante IS NULL",
-        { replacements: [pagoId], type: QueryTypes.UPDATE, transaction: t }
+        'UPDATE pagos SET comprobante = ? WHERE id = ? AND comprobante IS NULL',
+        { replacements: [require('../services/configWebService').numeroNotaVenta(pagoId), pagoId], type: QueryTypes.UPDATE, transaction: t }
       );
 
       await pagoPartes.guardarPartes((sql, params) => sequelize.query(sql, { replacements: params, type: QueryTypes.INSERT, transaction: t }), pagoId, cobro.partes);

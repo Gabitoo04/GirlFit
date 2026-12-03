@@ -2,14 +2,15 @@
 // GIRL FIT - Módulo Configuración del Sistema
 // =============================================
 // Migrado de frontend/panel/js/configuracion.js y frontend/panel/js/equipos.js (misma API y mismos mensajes).
-//   - Apariencia (modo claro u oscuro), datos del gimnasio, facturación electrónica (solo lectura)
+//   - Apariencia (modo claro u oscuro), datos del gimnasio, comprobantes (serie de la nota de venta y boletas
+//     electrónicas) y el estado de la facturación electrónica
 //   - Equipos autorizados para el panel (solo el Administrador; el servidor responde 403 a otros perfiles)
 //   - Diseño del prototipo: secciones a la izquierda y la elegida a la derecha. La facturación electrónica solo aparece
 //     si está activada (el gimnasio emite solo notas de venta).
 import { useCallback, useEffect, useState } from 'react';
 import './Configuracion.css';
 import Pagina from '../componentes/Pagina.jsx';
-import { Campo } from '../componentes/Campos.jsx';
+import { Campo, CampoNumero, Selector } from '../componentes/Campos.jsx';
 import { AccionesFila, Estado, FilaVacia, NombrePersona, FilasCargando } from '../componentes/Ui.jsx';
 import { api, soles } from '../nucleo/api';
 import { confirmar, error, escaparHTML, Swal, toast } from '../nucleo/avisos';
@@ -17,7 +18,7 @@ import { useTiempoReal } from '../nucleo/tiempoReal';
 
 // ---------- Facturación ----------
 const FACT_MODOS = {
-  desactivado: ['Desactivada', 'bg-secondary', 'No se emiten boletas electrónicas: cada pago lleva solo su nota de venta. Para activarla, contacta al soporte técnico.'],
+  desactivado: ['Desactivada', 'bg-secondary', 'No se emiten boletas electrónicas: cada pago lleva solo su nota de venta. Se activan en Configuración → Comprobantes.'],
   pruebas: ['Modo pruebas', 'bg-warning text-dark', 'Las boletas son de prueba: no llegan a SUNAT ni tienen validez. Sirve para revisar que todo funcione antes de usarlas de verdad.'],
   produccion: ['Producción', 'bg-success', 'Cada pago cobrado genera su boleta electrónica real en SUNAT.']
 };
@@ -69,6 +70,30 @@ export default function Configuracion({ sesion, ir }) {
       toast('Datos del gimnasio guardados');
     } catch (e) { Swal.fire('Revisa los datos', e.message || 'No se pudo guardar', 'warning'); }
     setGuardandoEmp(false);
+  }
+
+  // ---------- Comprobantes (nota de venta y boletas electrónicas) ----------
+  const [comp, setComp] = useState(null); // null = cargando o sin acceso
+  const [guardandoComp, setGuardandoComp] = useState(false);
+  useEffect(() => { api('/api/comprobantes').then(setComp).catch(() => setComp(null)); }, []);
+  const ponerNota = (v) => setComp(c => ({ ...c, nota_serie: v.toUpperCase().replace(/[^A-Z0-9]/g, '') }));
+  const ponerBol = (campo) => (v) => setComp(c => ({ ...c, boleta: { ...c.boleta, [campo]: campo.startsWith('serie') ? v.toUpperCase().replace(/[^A-Z0-9]/g, '') : v } }));
+
+  async function guardarComprobantes(ev) {
+    ev.preventDefault();
+    const b = comp.boleta;
+    if (b.modo === 'produccion') {
+      const si = await confirmar({ titulo: '¿Emitir boletas reales en SUNAT?', html: `Desde el <b>${escaparHTML(b.desde.split('-').reverse().join('/'))}</b>, cada pago cobrado generará una boleta electrónica real con el RUC del gimnasio.`, boton: 'Sí, activar' });
+      if (!si) return;
+    }
+    setGuardandoComp(true);
+    try {
+      const r = await api('/api/comprobantes', { metodo: 'PUT', cuerpo: { nota_serie: comp.nota_serie, boleta: { ...b, primer_numero: Number(b.primer_numero), igv: Number(b.igv), dias_canje: Number(b.dias_canje) } } });
+      setComp(c => ({ ...c, nota_serie: r.nota_serie }));
+      toast('Comprobantes guardados');
+      cargarFacturacion();
+    } catch (e) { Swal.fire('Revisa los datos', e.message || 'No se pudo guardar', 'warning'); }
+    setGuardandoComp(false);
   }
 
   // ---------- Facturación electrónica ----------
@@ -163,7 +188,7 @@ export default function Configuracion({ sesion, ir }) {
   }
 
   // Secciones (prototipo): la facturación electrónica solo si está activada; los equipos solo para el Administrador
-  const SECCIONES = [['empresa', 'fa-building', 'Datos del gimnasio'], ...(sinEquipos ? [] : [['equipos', 'fa-laptop-house', 'Equipos autorizados']]), ...(pinHoy ? [['pin', 'fa-lock', 'PIN de anulación']] : []),
+  const SECCIONES = [['empresa', 'fa-building', 'Datos del gimnasio'], ...(comp ? [['comprobantes', 'fa-receipt', 'Comprobantes']] : []), ...(sinEquipos ? [] : [['equipos', 'fa-laptop-house', 'Equipos autorizados']]), ...(pinHoy ? [['pin', 'fa-lock', 'PIN de anulación']] : []),
     ...(fact && fact.activo ? [['facturacion', 'fa-file-invoice', 'Comprobantes electrónicos']] : []), ['apariencia', 'fa-paint-roller', 'Apariencia']];
   return (
     <Pagina titulo="Configuración" icono="fa-cog" sesion={sesion} ir={ir}>
@@ -210,6 +235,71 @@ export default function Configuracion({ sesion, ir }) {
             </div>
           </div>
         </div>
+
+        {/* Comprobantes: serie de la nota de venta y boletas electrónicas */}
+        {comp ? (
+          <div className="col-12 mb-4" hidden={seccion !== 'comprobantes'}>
+            <div className="cfg-tarjeta">
+              <div className="card-body p-4">
+                <h5 className="fw-bold mb-3"><i className="fas fa-receipt" style={{ color: 'var(--gf-pink)' }}></i> Comprobantes</h5>
+                <form id="formComprobantes" onSubmit={guardarComprobantes}>
+                  <h6 className="fw-bold">Nota de venta</h6>
+                  <p className="text-muted small mb-2">Cada pago lleva su nota de venta. Las que ya se dieron no cambian.</p>
+                  <div className="row g-2 align-items-end mb-3">
+                    <div className="col-6 col-md-3">
+                      {etiqueta('comp_nota', 'Serie *')}
+                      <Campo id="comp_nota" valor={comp.nota_serie} alCambiar={ponerNota} obligatorio maxLength={4} placeholder="NV" clase="" />
+                    </div>
+                    <div className="col-6 col-md-9 small text-muted pb-2" id="comp_nota_ejemplo">Se verá así: <b>{(comp.nota_serie || 'NV')}-000123</b></div>
+                  </div>
+
+                  <h6 className="fw-bold">Boletas y facturas electrónicas (SUNAT)</h6>
+                  <p className="text-muted small mb-2">Cada pago siempre lleva su nota de venta. Encendidas, la nota se canjea por boleta o factura cuando la clienta la pide (en Pagos, menú ⋮) o se emite sola, según elijas. Antes, quien instala el sistema debe conectar el proveedor de boletas (Nubefact).</p>
+                  <div className="row g-2">
+                    <div className="col-md-6">
+                      <Selector etiqueta="Estado" id="comp_modo" valor={comp.boleta.modo} alCambiar={ponerBol('modo')}
+                        opciones={[{ valor: 'desactivado', texto: 'Apagadas' }, { valor: 'pruebas', texto: 'En pruebas (no llegan a SUNAT)' }, { valor: 'produccion', texto: 'En producción (boletas reales)' }]} />
+                    </div>
+                    {comp.boleta.modo === 'desactivado' ? null : (
+                      <>
+                        <div className="col-md-6"><Campo etiqueta="Emitir desde el *" id="comp_desde" tipo="date" valor={comp.boleta.desde} alCambiar={ponerBol('desde')} obligatorio /></div>
+                        <div className="col-6 col-md-3"><Campo etiqueta="Serie de boletas *" id="comp_serie_b" valor={comp.boleta.serie_boleta} alCambiar={ponerBol('serie_boleta')} obligatorio maxLength={4} placeholder="B001" /></div>
+                        <div className="col-6 col-md-3"><Campo etiqueta="Serie de notas de crédito *" id="comp_serie_n" valor={comp.boleta.serie_nota} alCambiar={ponerBol('serie_nota')} obligatorio maxLength={4} placeholder="BC01" /></div>
+                        <div className="col-6 col-md-3"><CampoNumero etiqueta="Primer número" id="comp_primero" valor={comp.boleta.primer_numero} alCambiar={ponerBol('primer_numero')} min={1} max={99999999} obligatorio ayuda="Solo si ya emitían boletas en otro sistema" /></div>
+                        <div className="col-6 col-md-3">
+                          <Selector etiqueta="IGV" id="comp_igv" valor={String(comp.boleta.igv)} alCambiar={ponerBol('igv')} opciones={[{ valor: '18', texto: '18 % (gravado)' }, { valor: '0', texto: '0 % (exonerado)' }]} />
+                        </div>
+                        <div className="col-md-6">
+                          <Selector etiqueta="¿Cuándo se emiten?" id="comp_emision" valor={comp.boleta.emision} alCambiar={ponerBol('emision')}
+                            opciones={[{ valor: 'a_pedido', texto: 'Al canjear la nota de venta (a pedido)' }, { valor: 'automatica', texto: 'Automática: una boleta por cada pago' }]} />
+                        </div>
+                        <div className="col-md-6">
+                          <CampoNumero etiqueta="Días para canjear una nota" id="comp_dias" valor={comp.boleta.dias_canje} alCambiar={ponerBol('dias_canje')} min={1} max={31} obligatorio
+                            ayuda="Siempre dentro del mismo mes del pago" />
+                        </div>
+                        <div className="col-12">
+                          <div className="form-check form-switch my-2">
+                            <input className="form-check-input" type="checkbox" role="switch" id="comp_facturas" checked={!!comp.boleta.facturas}
+                              onChange={(e) => { const v = e.target.checked; setComp(c => ({ ...c, boleta: { ...c.boleta, facturas: v } })); }} />
+                            <label className="form-check-label" htmlFor="comp_facturas">También facturas (clientes con RUC). <span className="text-muted small">En el Nuevo RUS no se pueden emitir.</span></label>
+                          </div>
+                        </div>
+                        {comp.boleta.facturas ? (
+                          <>
+                            <div className="col-6 col-md-3"><Campo etiqueta="Serie de facturas *" id="comp_serie_f" valor={comp.boleta.serie_factura} alCambiar={ponerBol('serie_factura')} obligatorio maxLength={4} placeholder="F001" /></div>
+                            <div className="col-6 col-md-3"><Campo etiqueta="Serie de sus notas de crédito *" id="comp_serie_fn" valor={comp.boleta.serie_nota_factura} alCambiar={ponerBol('serie_nota_factura')} obligatorio maxLength={4} placeholder="FC01" /></div>
+                          </>
+                        ) : null}
+                      </>
+                    )}
+                  </div>
+                  {fact && fact.problemas.length > 0 && comp.boleta.modo !== 'desactivado' ? <ul className="small text-danger mb-2" id="comp_problemas">{fact.problemas.map((p, i) => <li key={i}>{p}</li>)}</ul> : null}
+                  <button type="submit" className="btn btn-gym fw-bold mt-2" id="comp_guardar" disabled={guardandoComp}><i className="fas fa-save me-2"></i> Guardar comprobantes</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         {/* Equipos autorizados para el panel (solo el Administrador) */}
         {sinEquipos ? null : (

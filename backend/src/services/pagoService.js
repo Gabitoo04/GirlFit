@@ -36,7 +36,11 @@ class PagoService {
     const fecha = (f) => (/^\d{4}-\d{2}-\d{2}$/.test(String(f || '')) ? String(f) : null); // Desde / Hasta del Historial
     const filtros = { rango: query.rango ? String(query.rango) : null, tipo: query.tipo ? String(query.tipo) : null, desde: fecha(query.desde), hasta: fecha(query.hasta) };
     const { filas, total } = await PagoRepository.buscarPagina({ ...p, ...filtros });
+    const facturacion = require('./facturacion');
+    await facturacion.marcarPagos(filas); // boleta/factura de cada pago y si se puede canjear
     const r = respuesta(filas, total, p);
+    const fc = facturacion.config();
+    r.canje = { facturas: fc.activo && fc.facturas }; // la ventana de canje ofrece factura solo si está habilitada
     if (query.resumen === '1') r.resumen = await PagoRepository.resumenLista({ ...p, ...filtros });
     if (query.meses === '1') r.meses = await PagoRepository.resumenMeses({ ...p, ...filtros });
     return r;
@@ -68,7 +72,7 @@ class PagoService {
     const partes = cobro.partes;
     return await sequelize.transaction(async (t) => {
       const pago = await Pago.create(datos, { transaction: t });
-      if (!pago.comprobante) await pago.update({ comprobante: 'NV-' + String(pago.id).padStart(6, '0') }, { transaction: t });
+      if (!pago.comprobante) await pago.update({ comprobante: require('./configWebService').numeroNotaVenta(pago.id) }, { transaction: t });
       await pagoPartes.guardarPartes((sql, params) => sequelize.query(sql, { replacements: params, transaction: t }), pago.id, partes);
       return pago;
     });

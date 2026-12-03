@@ -73,7 +73,7 @@ class RenovacionService {
         operacion: cobro.operacion,
         registrado_por: usuarioId
       }, { transaction: t });
-      await pago.update({ comprobante: 'NV-' + String(pago.id).padStart(6, '0') }, { transaction: t });
+      await pago.update({ comprobante: require('./configWebService').numeroNotaVenta(pago.id) }, { transaction: t });
       await pagoPartes.guardarPartes((sql, params) => sequelize.query(sql, { replacements: params, transaction: t }), pago.id, cobro.partes);
 
       return { cliente, plan, membresia, pago, inicio, vencimiento, usuarioId, precio };
@@ -126,7 +126,7 @@ class RenovacionService {
         concepto: `Cambio de membresía - ${anterior.tipo} → ${plan.nombre}`.slice(0, 200),
         monto: precio, metodo_pago, canal: 'Presencial', estado: 'Pagado', operacion: cobro.operacion, registrado_por: usuarioId
       }, { transaction: t });
-      await pago.update({ comprobante: 'NV-' + String(pago.id).padStart(6, '0') }, { transaction: t });
+      await pago.update({ comprobante: require('./configWebService').numeroNotaVenta(pago.id) }, { transaction: t });
       await pagoPartes.guardarPartes((sql, params) => sequelize.query(sql, { replacements: params, transaction: t }), pago.id, cobro.partes);
 
       await sequelize.query(

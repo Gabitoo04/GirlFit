@@ -10,7 +10,7 @@ const clave = (doc) => `${doc.tipo}|${doc.serie}-${doc.numero}`;
 
 async function emitir(doc) {
   if (forzar.fallos > 0) { forzar.fallos--; throw new Error('Simulado: sin conexión con el proveedor.'); }
-  if (doc.tipo === 'Nota de crédito' && !emitidos.has(`Boleta|${doc.modifica.serie}-${doc.modifica.numero}`)) {
+  if (doc.tipo === 'Nota de crédito' && !emitidos.has(`${doc.modifica.tipo || 'Boleta'}|${doc.modifica.serie}-${doc.modifica.numero}`)) {
     throw new Error('Simulado: la boleta que se quiere anular no existe.');
   }
   const estado = forzar.rechazo ? 'Rechazado' : forzar.enviadoSinRespuesta ? 'Enviado' : 'Aceptado';

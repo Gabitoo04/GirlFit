@@ -52,7 +52,7 @@ describe('Facturación: modo seguro', () => {
     process.env.FACTURACION_MODO = 'pruebas';
     const c = facturacion.config();
     assert.equal(c.activo, false);
-    assert.ok(c.problemas.some(p => /FACTURACION_DESDE/.test(p)));
+    assert.ok(c.problemas.some(p => /fecha desde la que se emiten/.test(p)));
     assert.ok(c.problemas.some(p => /NUBEFACT_TOKEN/.test(p)));
   });
 

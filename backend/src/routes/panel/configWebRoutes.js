@@ -32,7 +32,23 @@ router.put('/aforo', puedeEditar, json(async (req, body) => {
 
 // Facturación electrónica SUNAT: estado y envío manual de pendientes (el modo solo se cambia en el .env)
 const facturacion = require('../../services/facturacion');
+const configWebService = require('../../services/configWebService');
 router.get('/facturacion', requireOpcion('configuracion'), json(() => facturacion.estado()));
+// Comprobantes: serie de la nota de venta y datos de las boletas electrónicas (los del .env si aún no se guardaron)
+router.get('/comprobantes', requireOpcion('configuracion'), json(() => {
+  const c = facturacion.config();
+  return { nota_serie: configWebService.leerComprobantes().nota_serie,
+    boleta: { modo: c.modo, desde: c.desde, serie_boleta: c.serie_boleta, serie_nota: c.serie_nota, primer_numero: c.primer_numero, igv: c.igv,
+      emision: c.emision, facturas: c.facturas, serie_factura: c.serie_factura, serie_nota_factura: c.serie_nota_factura, dias_canje: c.dias_canje } };
+}));
+router.put('/comprobantes', requireOpcion('configuracion'), json(async (req) => {
+  const r = configWebService.guardarComprobantes(req.body);
+  const MODO = { desactivado: 'apagadas', pruebas: 'en pruebas', produccion: 'en producción' };
+  await require('../../services/bitacoraService').desdeReq(req, 'MODIFICACION',
+    `Actualizó los comprobantes: nota de venta ${r.nota_serie}-, boletas electrónicas ${MODO[r.boleta.modo]}${r.boleta.modo === 'desactivado' ? '' : ` (series ${r.boleta.serie_boleta} y ${r.boleta.serie_nota}, desde el ${r.boleta.desde})`}`,
+    { modulo: 'configuracion', entidad: 'config_web' });
+  return r;
+}));
 router.post('/facturacion/procesar', requireOpcion('configuracion'), json(() => facturacion.procesar()));
 
 // Videos del inicio de la web (el archivo llega tal cual, sin base64; máximo 40 MB)

@@ -1,12 +1,12 @@
 // =============================================
 // GIRL FIT - Proveedor de facturación electrónica: Nubefact (API JSON)
 // =============================================
-// Nubefact recibe la boleta o nota de crédito, la firma y la envía a SUNAT. Cada cuenta tiene su RUTA y TOKEN
+// Nubefact recibe la factura, boleta o nota de crédito, la firma y la envía a SUNAT. Cada cuenta tiene su RUTA y TOKEN
 // (panel de Nubefact → API - Integración). La cuenta DEMO no llega a SUNAT: es la que se usa en modo "pruebas".
 // Variables: NUBEFACT_RUTA, NUBEFACT_TOKEN.
 const TIEMPO_MS = 30000;
 
-const TIPO = { 'Boleta': 2, 'Nota de crédito': 3 };
+const TIPO = { 'Factura': 1, 'Boleta': 2, 'Nota de crédito': 3 };
 
 async function llamar(cuerpo) {
   const ruta = (process.env.NUBEFACT_RUTA || '').trim();
@@ -56,7 +56,7 @@ function cuerpoComprobante(doc) {
     cliente_tipo_de_documento: doc.cliente.tipo_documento,
     cliente_numero_de_documento: doc.cliente.documento,
     cliente_denominacion: doc.cliente.nombre,
-    cliente_direccion: '',
+    cliente_direccion: doc.cliente.direccion || '', // obligatoria en la factura (dirección fiscal)
     cliente_email: doc.cliente.correo || '',
     fecha_de_emision: fecha(doc.fecha),
     moneda: 1, // soles
@@ -83,7 +83,7 @@ function cuerpoComprobante(doc) {
   };
   if (doc.tipo === 'Nota de crédito') {
     Object.assign(cuerpo, {
-      documento_que_se_modifica_tipo: TIPO['Boleta'],
+      documento_que_se_modifica_tipo: TIPO[doc.modifica.tipo || 'Boleta'],
       documento_que_se_modifica_serie: doc.modifica.serie,
       documento_que_se_modifica_numero: doc.modifica.numero,
       tipo_de_nota_de_credito: 1, // 1 = anulación de la operación

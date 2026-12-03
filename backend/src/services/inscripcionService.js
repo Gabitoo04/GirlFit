@@ -173,7 +173,7 @@ class InscripcionService {
         registrado_por: usuarioId
       }, { transaction: t });
       
-      await nuevoPago.update({ comprobante: 'NV-' + String(nuevoPago.id).padStart(6, '0') }, { transaction: t });
+      await nuevoPago.update({ comprobante: require('./configWebService').numeroNotaVenta(nuevoPago.id) }, { transaction: t });
       await pagoPartes.guardarPartes((sql, params) => sequelize.query(sql, { replacements: params, transaction: t }), nuevoPago.id, cobro.partes);
 
       

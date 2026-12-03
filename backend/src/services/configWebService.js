@@ -161,6 +161,60 @@ function guardarEmpresa(d = {}) {
   return { ...empresa, ejemplo: false };
 }
 
+// ---------- Comprobantes (Configuración → Comprobantes) ----------
+// nota_serie: letras de la nota de venta interna ("NV" -> NV-000123; el número es el del pago).
+// boleta: boletas electrónicas SUNAT (modo, desde, series, primer número, IGV). Mientras no se guarden aquí se usan
+// las del .env (FACTURACION_*). El proveedor y su token siguen solo en el .env (son claves secretas).
+const NOTA_SERIE = /^[A-Z][A-Z0-9]{0,3}$/;
+const SERIE_BOLETA = /^B[A-Z0-9]{3}$/;
+const SERIE_FACTURA = /^F[A-Z0-9]{3}$/;
+const MODOS_BOLETA = ['desactivado', 'pruebas', 'produccion'];
+
+function leerComprobantes() {
+  const c = leer().comprobantes || {};
+  return { nota_serie: c.nota_serie || 'NV', boleta: c.boleta || null };
+}
+
+// Número de la nota de venta de un pago (inscripción, renovación, venta, pago web...)
+const numeroNotaVenta = (pagoId) => `${leerComprobantes().nota_serie}-${String(pagoId).padStart(6, '0')}`;
+
+function guardarComprobantes(d = {}) {
+  const nota_serie = String(d.nota_serie || '').trim().toUpperCase();
+  if (!NOTA_SERIE.test(nota_serie)) throw new AppError('La serie de la nota de venta debe tener de 1 a 4 letras o números y empezar con una letra (por ejemplo NV).');
+  const b = d.boleta || {};
+  const modo = String(b.modo || 'desactivado');
+  if (!MODOS_BOLETA.includes(modo)) throw new AppError('Elige si las boletas electrónicas están apagadas, en pruebas o en producción.');
+  const boleta = {
+    modo,
+    desde: String(b.desde || '').trim(),
+    serie_boleta: String(b.serie_boleta || 'B001').trim().toUpperCase(),
+    serie_nota: String(b.serie_nota || 'BC01').trim().toUpperCase(),
+    primer_numero: Number(b.primer_numero ?? 1),
+    igv: Number(b.igv ?? 18),
+    // automatica: cada pago cobrado lleva su boleta. a_pedido: queda la nota de venta y recepción la canjea por
+    // boleta o factura cuando la clienta la pide (hasta dias_canje días después, dentro del mismo mes).
+    emision: b.emision === 'automatica' ? 'automatica' : 'a_pedido',
+    facturas: b.facturas === true, // en el Nuevo RUS no se pueden emitir facturas
+    serie_factura: String(b.serie_factura || 'F001').trim().toUpperCase(),
+    serie_nota_factura: String(b.serie_nota_factura || 'FC01').trim().toUpperCase(),
+    dias_canje: Number(b.dias_canje ?? 7)
+  };
+  if (modo !== 'desactivado') {
+    if (!require('../utils/constantes').FECHA.test(boleta.desde)) throw new AppError('Indica desde qué fecha se emiten las boletas.');
+    if (!SERIE_BOLETA.test(boleta.serie_boleta) || !SERIE_BOLETA.test(boleta.serie_nota)) throw new AppError('Las series deben tener 4 caracteres y empezar con B (por ejemplo B001 y BC01).');
+    if (boleta.serie_boleta === boleta.serie_nota) throw new AppError('La serie de boletas y la de notas de crédito deben ser distintas.');
+    if (boleta.facturas) {
+      if (!SERIE_FACTURA.test(boleta.serie_factura) || !SERIE_FACTURA.test(boleta.serie_nota_factura)) throw new AppError('Las series de facturas deben tener 4 caracteres y empezar con F (por ejemplo F001 y FC01).');
+      if (boleta.serie_factura === boleta.serie_nota_factura) throw new AppError('La serie de facturas y la de sus notas de crédito deben ser distintas.');
+    }
+  }
+  if (!Number.isInteger(boleta.dias_canje) || boleta.dias_canje < 1 || boleta.dias_canje > 31) throw new AppError('Los días para canjear una nota de venta deben ser de 1 a 31.');
+  if (!Number.isInteger(boleta.primer_numero) || boleta.primer_numero < 1 || boleta.primer_numero > 99999999) throw new AppError('El primer número de boleta debe ser un número entero desde 1.');
+  if (![0, 18].includes(boleta.igv)) throw new AppError('El IGV debe ser 18 % (gravado) o 0 % (exonerado).');
+  escribir({ ...leer(), comprobantes: { nota_serie, boleta } });
+  return leerComprobantes();
+}
+
 // ---------- Videos del inicio de la web ----------
 // Archivos en frontend/web/assets/videos (no van en Git). config_web.json -> videos_inicio: los que se
 // muestran, en orden (si son varios se reproducen uno tras otro).
@@ -209,4 +263,4 @@ function eliminarVideo(nombre) {
   if (Array.isArray(config.videos_inicio)) escribir({ ...config, videos_inicio: config.videos_inicio.filter(a => a !== archivo) });
 }
 
-module.exports = { guardarAjustes, archivoLogo, listarLogos, subirLogo, activarLogo, alivianarLogoActivo, eliminarLogo, leer, guardar, guardarAjuste, listarVideos, subirVideo, elegirVideos, eliminarVideo, leerEmpresa, guardarEmpresa };
+module.exports = { guardarAjustes, archivoLogo, listarLogos, subirLogo, activarLogo, alivianarLogoActivo, eliminarLogo, leer, guardar, guardarAjuste, listarVideos, subirVideo, elegirVideos, eliminarVideo, leerEmpresa, guardarEmpresa, leerComprobantes, guardarComprobantes, numeroNotaVenta };

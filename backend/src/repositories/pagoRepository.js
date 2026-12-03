@@ -114,7 +114,7 @@ class PagoRepository {
   async create(data) {
     const pago = await Pago.create(data);
     if (!pago.comprobante) {
-      const nv = 'NV-' + String(pago.id).padStart(6, '0');
+      const nv = require('../services/configWebService').numeroNotaVenta(pago.id);
       await pago.update({ comprobante: nv });
     }
     return pago;

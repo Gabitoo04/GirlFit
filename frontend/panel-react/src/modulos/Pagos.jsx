@@ -39,6 +39,7 @@ function cuando(f) {
   const hora = d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
   return d.toDateString() === new Date().toDateString() ? hora : `${d.toLocaleDateString('es-PE', { day: '2-digit', month: 'short' })} · ${hora}`;
 }
+const ESTADO_SUNAT = { Pendiente: 'por enviar', Enviado: 'enviada, esperando a SUNAT', Rechazado: 'rechazada por SUNAT', Error: 'no se pudo enviar, se reintenta sola' };
 const PAGO_VACIO = { id: '', cliente_id: '', concepto: '', monto: '', metodo: 'Efectivo', estado: 'Pagado', comprobante: '', bloqueado: false };
 const fmt = (s) => s.split('-').reverse().join('/');
 const nombreDe = (p) => (p.Cliente ? p.Cliente.nombre : (p.cliente_nombre || 'Desconocido'));
@@ -137,6 +138,39 @@ export default function Pagos({ sesion, ir, ruta }) {
   useEffect(() => { if (lista.error) toast(lista.error, 'error'); }, [lista.error]);
   useTiempoReal(['cuentas', 'comprobantes'], () => { lista.recargar(); });
   const yaAbierto = useCallback(() => setRevisarYape(null), []);
+
+  // ---------- Canje de la nota de venta por boleta o factura ----------
+  const [canje, setCanje] = useState(null); // { pago, tipo, documento, nombre, direccion } (null = cerrado)
+  const [canjeando, setCanjeando] = useState(false);
+  const [buscandoRuc, setBuscandoRuc] = useState(false);
+  const conFacturas = !!(lista.datos && lista.datos.canje && lista.datos.canje.facturas);
+  const abrirCanje = (p) => setCanje({ pago: p, tipo: 'Boleta', documento: p.cliente_dni || '', nombre: nombreDe(p) || '', direccion: '' });
+  const ponerCanje = (campo) => (v) => setCanje(c => ({ ...c, [campo]: v }));
+  function cambiarTipoCanje(tipo) {
+    setCanje(c => (tipo === 'Factura' ? { ...c, tipo, documento: '', nombre: '', direccion: '' }
+      : { ...c, tipo, documento: c.pago.cliente_dni || '', nombre: nombreDe(c.pago) || '', direccion: '' }));
+  }
+  async function buscarRuc() {
+    setBuscandoRuc(true);
+    try {
+      const r = await api(`/api/pagos/ruc/${canje.documento}`);
+      setCanje(c => ({ ...c, nombre: r.razon_social, direccion: r.direccion || c.direccion }));
+      if (r.estado && r.estado !== 'ACTIVO') toast(`Ojo: SUNAT muestra este RUC como ${r.estado}${r.condicion ? ' / ' + r.condicion : ''}`, 'warning');
+    } catch (e) { toast(e.message || 'No se pudo consultar el RUC', 'warning'); }
+    setBuscandoRuc(false);
+  }
+  async function confirmarCanje(ev) {
+    ev.preventDefault();
+    setCanjeando(true);
+    try {
+      const { pago: p, tipo, documento, nombre, direccion } = canje;
+      const r = await api(`/api/pagos/${p.id}/canjear`, { metodo: 'POST', cuerpo: { tipo, documento, nombre, direccion } });
+      setCanje(null);
+      Swal.fire({ icon: 'success', title: `${r.tipo} ${r.comprobante}`, html: `La nota de venta <b>${escaparHTML(r.nota_venta || '')}</b> se canjeó a nombre de <b>${escaparHTML(r.cliente)}</b>.<br>Se está enviando a SUNAT; en unos segundos aparece su PDF en el pago.` });
+      lista.recargar();
+    } catch (e) { Swal.fire('No se pudo canjear', e.message || 'Intenta de nuevo', 'warning'); }
+    setCanjeando(false);
+  }
 
   // ---------- Registrar / editar pago ----------
   const abrirCrear = () => setPago({ ...PAGO_VACIO });
@@ -373,7 +407,14 @@ export default function Pagos({ sesion, ir, ruta }) {
                             <span className={`pagos-tipo ${p.tipo || 'otro'}`} title={p.tipo}><i className={`fas ${ICONO_TIPO[p.tipo] || 'fa-receipt'}`}></i></span>
                             <div className="min-w-0">
                               <div className="fw-bold pagos-concepto-texto">{p.concepto}</div>
-                              <div className="small text-muted"><NombrePersona nombre={nombreDe(p)} />{p.comprobante ? ` · ${p.comprobante}` : ''}</div>
+                              <div className="small text-muted"><NombrePersona nombre={nombreDe(p)} />{p.comprobante ? ` · ${p.comprobante}` : ''}
+                                {p.electronico ? (
+                                  <span className="pagos-electronico" title={`Estado en SUNAT: ${p.electronico.estado}`}>
+                                    {' · '}{p.electronico.enlace_pdf ? <a href={p.electronico.enlace_pdf} target="_blank" rel="noopener noreferrer">{p.electronico.tipo} {p.electronico.comprobante}</a> : `${p.electronico.tipo} ${p.electronico.comprobante}`}
+                                    {p.electronico.estado === 'Aceptado' ? null : <span className={p.electronico.estado === 'Rechazado' || p.electronico.estado === 'Error' ? 'text-danger' : ''}> ({ESTADO_SUNAT[p.electronico.estado] || p.electronico.estado})</span>}
+                                  </span>
+                                ) : null}
+                              </div>
                               {anulado ? <div className="small text-danger">Anulado{p.anulado_en ? ' el ' + new Date(p.anulado_en).toLocaleDateString('es-PE') : ''}: {p.anulado_motivo || ''}</div> : null}
                               <div className="small text-muted d-md-none">{p.metodo_detalle || p.metodo_pago}</div>
                             </div>
@@ -393,6 +434,8 @@ export default function Pagos({ sesion, ir, ruta }) {
                               ]}
                               menu={[
                                 { texto: 'Imprimir nota de venta', icono: 'fa-print', oculto: !p.yape_id, onClick: () => imprimirComprobante(p) },
+                                { texto: 'Canjear por boleta o factura', icono: 'fa-file-invoice', oculto: !p.canjeable, onClick: () => abrirCanje(p) },
+                                { texto: `Ver ${p.electronico ? p.electronico.tipo.toLowerCase() : ''} (PDF)`, icono: 'fa-file-pdf', oculto: !(p.electronico && p.electronico.enlace_pdf), onClick: () => window.open(p.electronico.enlace_pdf, '_blank', 'noopener') },
                                 { texto: 'Editar', icono: 'fa-edit', onClick: () => abrirEditar(p), oculto: anulado },
                                 { texto: 'Anular', icono: 'fa-ban', peligro: true, onClick: () => anularPago(p), oculto: anulado }
                               ]} />
@@ -405,6 +448,49 @@ export default function Pagos({ sesion, ir, ruta }) {
         </table>
         <div id="paginacion-pagos" className="px-3 pb-2"><ControlesPagina lista={lista} /></div>
       </div>
+
+      {/* Canjear la nota de venta por boleta (DNI) o factura (RUC) */}
+      <Modal show={!!canje} onHide={() => setCanje(null)} centered id="modalCanje">
+        {canje ? (
+          <form onSubmit={confirmarCanje}>
+            <Modal.Header closeButton>
+              <Modal.Title className="fw-bold fs-5"><i className="fas fa-file-invoice me-2" style={{ color: 'var(--gf-pink)' }}></i>Canjear nota de venta</Modal.Title>
+            </Modal.Header>
+            <Modal.Body>
+              <p className="small text-muted mb-3"><b>{canje.pago.comprobante}</b> · {canje.pago.concepto} · <b>{soles(canje.pago.monto)}</b></p>
+              <div className="btn-group w-100 mb-3" role="group" aria-label="Tipo de comprobante">
+                <button type="button" id="canje_boleta" className={`btn ${canje.tipo === 'Boleta' ? 'btn-gym' : 'btn-outline-secondary'}`} onClick={() => cambiarTipoCanje('Boleta')}>Boleta (DNI)</button>
+                {conFacturas ? <button type="button" id="canje_factura" className={`btn ${canje.tipo === 'Factura' ? 'btn-gym' : 'btn-outline-secondary'}`} onClick={() => cambiarTipoCanje('Factura')}>Factura (RUC)</button> : null}
+              </div>
+              {canje.tipo === 'Factura' ? (
+                <>
+                  <label className="form-label small fw-bold mb-1" htmlFor="canje_ruc">RUC *</label>
+                  <div className="input-group mb-2">
+                    <input id="canje_ruc" className="form-control" inputMode="numeric" maxLength={11} required placeholder="20123456789" value={canje.documento}
+                      onChange={(e) => ponerCanje('documento')(e.target.value.replace(/\D/g, ''))} />
+                    <button type="button" className="btn btn-outline-secondary" id="canje_buscar_ruc" disabled={canje.documento.length !== 11 || buscandoRuc} onClick={buscarRuc}>
+                      <i className={`fas ${buscandoRuc ? 'fa-spinner fa-spin' : 'fa-search'} me-1`}></i>Buscar
+                    </button>
+                  </div>
+                  <Campo etiqueta="Razón social *" id="canje_razon" valor={canje.nombre} alCambiar={ponerCanje('nombre')} obligatorio maxLength={150} />
+                  <Campo etiqueta="Dirección fiscal *" id="canje_direccion" valor={canje.direccion} alCambiar={ponerCanje('direccion')} obligatorio maxLength={255} />
+                </>
+              ) : (
+                <>
+                  <Campo etiqueta="DNI o carné de extranjería *" id="canje_doc" valor={canje.documento} alCambiar={(v) => ponerCanje('documento')(v.toUpperCase().replace(/[^A-Z0-9]/g, ''))} obligatorio maxLength={12}
+                    ayuda="Por defecto, el de la clienta. Puede ir a nombre de otra persona (por ejemplo, quien paga)." />
+                  <Campo etiqueta="Nombre completo *" id="canje_nombre" valor={canje.nombre} alCambiar={ponerCanje('nombre')} obligatorio maxLength={150} />
+                </>
+              )}
+              <p className="small text-muted mb-0 mt-2"><i className="fas fa-circle-info me-1"></i>Una nota de venta se canjea una sola vez. Si luego hay que cambiarla, se anula el pago y sale su nota de crédito.</p>
+            </Modal.Body>
+            <Modal.Footer>
+              <button type="button" className="btn btn-outline-secondary" onClick={() => setCanje(null)}>Cancelar</button>
+              <button type="submit" className="btn btn-gym fw-bold" id="canje_confirmar" disabled={canjeando}><i className="fas fa-check me-2"></i>Emitir {canje.tipo.toLowerCase()}</button>
+            </Modal.Footer>
+          </form>
+        ) : null}
+      </Modal>
 
       {/* Renovar membresía (pago + membresía en una sola operación) */}
       <Modal show={!!renovar} onHide={() => setRenovar(null)} centered id="modalRenovar">
