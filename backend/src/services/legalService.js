@@ -8,7 +8,7 @@
 // Personales (Ley 29733) y su reglamento (D.S. 016-2024-JUS), Código Civil (art. 1328) y Libro de
 // Reclamaciones (D.S. 011-2011-PCM). Orientativo: revisar con un abogado antes de operar.
 
-const { marca } = require('../utils/marca');
+const { marca, soloMujeres } = require('../utils/marca');
 const VERSION = 'v4-2026-11'; // v4: foto de perfil y eliminar la cuenta desde la app (30 días para arrepentirse)
 const ACTUALIZADO = '20/11/2026';
 
@@ -25,8 +25,11 @@ const terminos = (EMPRESA = empresa()) => [
   { titulo: '1. Quiénes somos', texto: [
     `El servicio lo presta ${EMPRESA.razon_social}, RUC ${EMPRESA.ruc}, con domicilio en ${EMPRESA.direccion} (en adelante, "${marca()}"). Contacto: ${EMPRESA.correo} / ${EMPRESA.telefono}.`
   ] },
-  { titulo: '2. Espacio exclusivo para mujeres', texto: [
+  // Gimnasio mixto (Datos del gimnasio → Público): la cláusula 2 cambia sin mover la numeración
+  soloMujeres() ? { titulo: '2. Espacio exclusivo para mujeres', texto: [
     marca() + ' es un gimnasio exclusivo para mujeres por razones objetivas de privacidad, seguridad y comodidad de sus usuarias. Por ello no se permite el ingreso de acompañantes a la zona de entrenamiento.'
+  ] } : { titulo: '2. Acceso a la zona de entrenamiento', texto: [
+    'Por la privacidad, seguridad y comodidad de quienes entrenan, solo ingresan a la zona de entrenamiento las personas con membresía vigente o pase del día. No se permite el ingreso de acompañantes.'
   ] },
   { titulo: '3. Membresías, precios y pagos', texto: [
     'Los precios se muestran en soles (S/) e incluyen el IGV. Se paga en recepción (efectivo, tarjeta o Yape) o en la página web con tarjeta, Yape o Mercado Pago.',

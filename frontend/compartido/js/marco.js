@@ -20,7 +20,9 @@ function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]');
   const pedida = location.pathname === FIJA ? null : location.pathname + location.search + location.hash;
   let destino = pedida || leer();
   if (!valida(destino)) destino = INICIO;
-  document.title = web ? marcaWeb() + ' | Gimnasio solo para mujeres' : marcaWeb();
+  const meta = document.querySelector('meta[name="gf-marca"]');
+  const mixto = meta && meta.getAttribute('data-publico') === 'mixto';
+  document.title = web ? marcaWeb() + (mixto ? ' | Gimnasio' : ' | Gimnasio solo para mujeres') : marcaWeb();
 
   // La web cambia de sección sin recargar (frontend/web/js/script.js) y avisa cuál es, para que F5 vuelva a ella
   window.GF_marcoGuardar = (r) => { if (valida(r)) guardar(r); };

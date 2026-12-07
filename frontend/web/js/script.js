@@ -158,6 +158,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const antes = meta && meta.content;
     fetch('/api/publico/legal').then(function (r) { return r.json(); }).then(function (d) {
       const nuevo = d && d.empresa && d.empresa.nombre_comercial;
+      // Cambió el público (solo mujeres / mixto): cambian bloques enteros de la página, se vuelve a cargar
+      if (meta && d && d.empresa && d.empresa.publico && meta.getAttribute('data-publico') !== d.empresa.publico) { location.reload(); return; }
       if (!antes || !nuevo || nuevo === antes) return;
       meta.content = nuevo;
       const cambiar = function (t) { return t.split(antes).join(nuevo); };

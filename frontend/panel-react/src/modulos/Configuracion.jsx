@@ -33,7 +33,7 @@ const navegador = (ua) => {
   return [nav, sistema].filter(Boolean).join(' · ');
 };
 
-const VACIA_EMPRESA = { nombre_comercial: '', ciudad: '', razon_social: '', ruc: '', telefono: '', direccion: '', correo: '', ejemplo: false };
+const VACIA_EMPRESA = { nombre_comercial: '', ciudad: '', publico: 'mujeres', razon_social: '', ruc: '', telefono: '', direccion: '', correo: '', ejemplo: false };
 const etiqueta = (id, texto) => <label className="form-label small fw-bold mb-1" htmlFor={id}>{texto}</label>;
 
 export default function Configuracion({ sesion, ir }) {
@@ -55,7 +55,7 @@ export default function Configuracion({ sesion, ir }) {
     (async () => {
       try {
         const e = await api('/api/empresa');
-        setEmpresa({ nombre_comercial: e.nombre_comercial || '', ciudad: e.ciudad || '', razon_social: e.razon_social || '', ruc: e.ruc || '', telefono: e.telefono || '', direccion: e.direccion || '', correo: e.correo || '', ejemplo: !!e.ejemplo });
+        setEmpresa({ nombre_comercial: e.nombre_comercial || '', ciudad: e.ciudad || '', publico: e.publico || 'mujeres', razon_social: e.razon_social || '', ruc: e.ruc || '', telefono: e.telefono || '', direccion: e.direccion || '', correo: e.correo || '', ejemplo: !!e.ejemplo });
       } catch (err) { /* sin permiso o sin conexión: el formulario queda vacío */ }
     })();
   }, []);
@@ -65,7 +65,7 @@ export default function Configuracion({ sesion, ir }) {
     ev.preventDefault();
     setGuardandoEmp(true);
     try {
-      await api('/api/empresa', { metodo: 'PUT', cuerpo: { nombre_comercial: empresa.nombre_comercial, ciudad: empresa.ciudad, razon_social: empresa.razon_social, ruc: empresa.ruc, telefono: empresa.telefono, direccion: empresa.direccion, correo: empresa.correo } });
+      await api('/api/empresa', { metodo: 'PUT', cuerpo: { nombre_comercial: empresa.nombre_comercial, ciudad: empresa.ciudad, publico: empresa.publico, razon_social: empresa.razon_social, ruc: empresa.ruc, telefono: empresa.telefono, direccion: empresa.direccion, correo: empresa.correo } });
       setEmpresa(e => ({ ...e, ejemplo: false }));
       toast('Datos del gimnasio guardados');
     } catch (e) { Swal.fire('Revisa los datos', e.message || 'No se pudo guardar', 'warning'); }
@@ -224,6 +224,9 @@ export default function Configuracion({ sesion, ir }) {
                     <Campo id="emp_ciudad" valor={empresa.ciudad} alCambiar={ponerEmp('ciudad')} obligatorio maxLength={60} placeholder="Ej.: Chiclayo" />
                   </div>
                 </div>
+                <Selector etiqueta={<span className="small fw-bold">Público *</span>} id="emp_publico" valor={empresa.publico} alCambiar={ponerEmp('publico')}
+                  opciones={[{ valor: 'mujeres', texto: 'Solo mujeres' }, { valor: 'mixto', texto: 'Mixto (mujeres y hombres)' }]} />
+                <p className="small text-muted mt-n1 mb-2">Cambia lo que dice la web («solo para mujeres»), la cláusula 2 de los términos y los PDF.</p>
                 {etiqueta('emp_razon', 'Razón social (como figura en SUNAT) *')}
                 <Campo id="emp_razon" valor={empresa.razon_social} alCambiar={ponerEmp('razon_social')} obligatorio maxLength={150} placeholder="Ej.: GIRL FIT S.A.C." />
                 <div className="row g-2">

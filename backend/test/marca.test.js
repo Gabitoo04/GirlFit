@@ -39,7 +39,7 @@ describe('Nombre del gimnasio configurable', () => {
     const sinComentarios = (h) => h.replace(/<!--[\s\S]*?-->/g, '');
     const inicio = sinComentarios(await fetch(`${ctx.base}/paginaweb/pages/index.html`).then(x => x.text()));
     assert.match(inicio, /<title>Fuerza Ñandú \|/);
-    assert.match(inicio, /<meta name="gf-marca" content="Fuerza Ñandú">/);
+    assert.match(inicio, /<meta name="gf-marca" content="Fuerza Ñandú" data-publico="mujeres">/);
     assert.match(inicio, /en Piura/);
     assert.match(inicio, new RegExp(`© ${new Date().getFullYear()} Fuerza Ñandú`));
     assert.doesNotMatch(inicio, /__MARCA__|__CIUDAD__|__ANIO__|__CORREO__|GIRL FIT|Girl Fit|Chiclayo|hola@girlfit/);
@@ -55,6 +55,30 @@ describe('Nombre del gimnasio configurable', () => {
     assert.match(require('../src/services/consentimientoService').TEXTO[0], /^Autorizo a Fuerza Ñandú/);
 
     assert.match(require('../src/services/legalService').RESPONSABILIDAD.join(' '), /informado a Fuerza Ñandú/);
+  });
+
+  it('gimnasio mixto: la web, los términos y el PDF ya no dicen que es solo para mujeres', async () => {
+    const r = await admin.put('/api/empresa', { ...DATOS, nombre_comercial: 'Fuerza Ñandú', ciudad: 'Piura', publico: 'mixto' });
+    assert.equal(r.status, 200);
+    assert.equal(r.datos.publico, 'mixto');
+    const quitar = (h) => h.replace(/<!--[\s\S]*?-->/g, '');
+    const inicio = await fetch(`${ctx.base}/paginaweb/pages/index.html`).then(x => x.text());
+    assert.doesNotMatch(inicio, /solo-mujeres|<!--mixto-->/, 'los bloques se resuelven en el servidor');
+    assert.doesNotMatch(quitar(inicio), /mujeres/i);
+    assert.match(inicio, /<title>Fuerza Ñandú \| Gimnasio<\/title>/);
+    assert.match(inicio, /Un espacio para todos/);
+    assert.match(inicio, /data-publico="mixto"/);
+    for (const p of ['tienda', 'espacios', 'membresias', 'terminos']) {
+      assert.doesNotMatch(quitar(await fetch(`${ctx.base}/paginaweb/pages/${p}.html`).then(x => x.text())), /para mujeres/i, p);
+    }
+    const legal = (await web.get('/api/publico/legal')).datos;
+    assert.equal(legal.terminos[1].titulo, '2. Acceso a la zona de entrenamiento');
+    assert.doesNotMatch(JSON.stringify(legal.terminos), /exclusivo para mujeres/);
+
+    await admin.put('/api/empresa', { ...DATOS, nombre_comercial: 'Fuerza Ñandú', ciudad: 'Piura', publico: 'mujeres' });
+    const otra = await fetch(`${ctx.base}/paginaweb/pages/index.html`).then(x => x.text());
+    assert.match(otra, /Un espacio solo para mujeres/);
+    assert.equal((await web.get('/api/publico/legal')).datos.terminos[1].titulo, '2. Espacio exclusivo para mujeres');
   });
 
   it('los marcadores no quedan sin completar en ninguna página de la web', async () => {

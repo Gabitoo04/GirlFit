@@ -148,13 +148,19 @@ function enviarHtmlWeb(req, res, html) {
 // Nombre del gimnasio y ciudad (Configuración → Datos del gimnasio): las páginas traen __MARCA__, __CIUDAD__ y __ANIO__,
 // y una etiqueta <meta name="gf-marca"> de donde el código de la página toma el nombre para sus propios textos.
 function completarMarca(html) {
-  const { marca, ciudad } = require('./utils/marca');
+  const { marca, ciudad, soloMujeres } = require('./utils/marca');
+  const mujeres = soloMujeres();
   const esc = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const m = esc(marca());
   const correo = esc(require('./services/configWebService').leerEmpresa().correo);
   return html.replaceAll('__MARCA__', m).replaceAll('__CIUDAD__', esc(ciudad())).replaceAll('__ANIO__', String(new Date().getFullYear()))
     .replaceAll('__CORREO__', correo)
-    .replace(/<head>/i, `<head>\n<meta name="gf-marca" content="${m}">`);
+    // Público del gimnasio (Datos del gimnasio): frases cortas y bloques <!--solo-mujeres-->…<!--mixto-->…
+    .replaceAll('__LEMA__', mujeres ? 'Gimnasio solo para mujeres' : 'Gimnasio')
+    .replaceAll('__LEMA_MIN__', mujeres ? 'gimnasio solo para mujeres' : 'gimnasio')
+    .replace(/<!--solo-mujeres-->([\s\S]*?)<!--\/solo-mujeres-->/g, (t, dentro) => (mujeres ? dentro : ''))
+    .replace(/<!--mixto-->([\s\S]*?)<!--\/mixto-->/g, (t, dentro) => (mujeres ? '' : dentro))
+    .replace(/<head>/i, `<head>\n<meta name="gf-marca" content="${m}" data-publico="${mujeres ? 'mujeres' : 'mixto'}">`);
 }
 // Estilos y código propios de la web: cada <script src> y <link href> recibe ?v= según la fecha de su archivo, y con
 // esa versión el navegador lo guarda un año sin volver a preguntar (antes revisaba los ~12 archivos en cada página,

@@ -21,7 +21,7 @@ function crearPdf(opciones, dibujar) {
 // Encabezado común de los documentos de la clienta
 function encabezado(doc, titulo) {
   doc.fontSize(22).font('Helvetica-Bold').text(marca(), { align: 'center' });
-  doc.fontSize(10).font('Helvetica').text('Exclusivo para mujeres', { align: 'center' });
+  if (require('../utils/marca').soloMujeres()) doc.fontSize(10).font('Helvetica').text('Exclusivo para mujeres', { align: 'center' }); // gimnasio mixto: sin subtítulo
   doc.moveDown(2);
   doc.fontSize(14).font('Helvetica-Bold').text(titulo, { align: 'center' });
 }

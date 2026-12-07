@@ -7,9 +7,11 @@ const empresa = () => require('../services/configWebService').leerEmpresa();
 
 const marca = () => empresa().nombre_comercial;
 const ciudad = () => empresa().ciudad;
+// Gimnasio solo para mujeres (GIRL FIT) o mixto: cambia los textos que lo afirman (web, términos, PDF)
+const soloMujeres = () => empresa().publico !== 'mixto';
 // Para nombres de archivo: "GIRL FIT" -> "GIRLFIT", "Gym Ñandú" -> "GymNandu"
 const marcaArchivo = () => marca().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]/g, '') || 'Gimnasio';
 // Lo que sale en el estado de cuenta de la tarjeta (Mercado Pago: hasta 22 letras o números, en mayúsculas)
 const marcaTarjeta = () => marcaArchivo().toUpperCase().slice(0, 22);
 
-module.exports = { marca, ciudad, marcaArchivo, marcaTarjeta };
+module.exports = { marca, ciudad, soloMujeres, marcaArchivo, marcaTarjeta };

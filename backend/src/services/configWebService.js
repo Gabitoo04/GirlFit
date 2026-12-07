@@ -139,7 +139,8 @@ function guardarAjustes(valores) {
 // Mientras no se configuren se usan datos de ejemplo (la web lo indica).
 // nombre_comercial: el nombre que ve la gente (web, app, correos, PDF); ciudad: donde está el gimnasio (web y buscadores).
 // Si se guardaron los datos antes de que existieran, quedan los de este gimnasio.
-const MARCA_POR_DEFECTO = { nombre_comercial: 'GIRL FIT', ciudad: 'Chiclayo' };
+// publico: 'mujeres' (solo mujeres) o 'mixto'. Cambia los textos que dicen "solo para mujeres" (web, términos, PDF).
+const MARCA_POR_DEFECTO = { nombre_comercial: 'GIRL FIT', ciudad: 'Chiclayo', publico: 'mujeres' };
 const EMPRESA_EJEMPLO = { ...MARCA_POR_DEFECTO, razon_social: 'GIRL FIT S.A.C.', ruc: '20600000001', direccion: 'Av. Ejemplo 123, Miraflores, Lima', telefono: '+51 900 000 000', correo: 'hola@girlfit.com' };
 
 function leerEmpresa() {
@@ -154,6 +155,7 @@ function guardarEmpresa(d = {}) {
   const actual = leerEmpresa(); // si no llegan el nombre o la ciudad, se conservan los que había
   const empresa = {
     nombre_comercial: validar.textoLibre(d.nombre_comercial ?? actual.nombre_comercial, { campo: 'El nombre del gimnasio', obligatorio: true, max: 40, real: true, min: 2 }),
+    publico: (d.publico ?? actual.publico) === 'mixto' ? 'mixto' : 'mujeres',
     ciudad: validar.textoLibre(d.ciudad ?? actual.ciudad, { campo: 'La ciudad', obligatorio: true, max: 60, real: true, min: 3 }),
     razon_social: validar.textoLibre(d.razon_social, { campo: 'La razón social', obligatorio: true, max: 150, real: true, min: 3 }),
     ruc,
