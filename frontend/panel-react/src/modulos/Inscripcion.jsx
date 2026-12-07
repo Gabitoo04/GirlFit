@@ -26,6 +26,7 @@ import { rangoFecha } from '../nucleo/fechas';
 import './Inscripcion.css';
 import { PartesPago, partesIniciales, errorPartes, partesParaEnviar, CampoOperacion, errorOperacion, necesitaOperacion } from '../componentes/PagoEnPartes.jsx';
 
+import { marca } from '../nucleo/marca';
 const MAYORIA_EDAD = 18;
 const correoValido = (c) => /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(c);
 
@@ -703,7 +704,7 @@ export default function Inscripcion({ sesion, ir }) {
                     maxLength={15} inputMode="tel" id="apoderado_telefono" clase="col-md-4 mb-0" />
                   <div className="col-12"><div className="form-check small">
                     <input className="form-check-input" type="checkbox" id="aviso_ingreso_apoderado" checked={f.aviso_ingreso_apoderado} onChange={(e) => poner('aviso_ingreso_apoderado')(e.target.checked)} />
-                    <label className="form-check-label" htmlFor="aviso_ingreso_apoderado">El apoderado <b>autoriza</b> recibir un correo cada vez que el menor ingrese, con la hora y una foto de la cámara de ingreso (recortada a su rostro; GIRL FIT no la guarda).</label>
+                    <label className="form-check-label" htmlFor="aviso_ingreso_apoderado">El apoderado <b>autoriza</b> recibir un correo cada vez que el menor ingrese, con la hora y una foto de la cámara de ingreso (recortada a su rostro; {marca()} no la guarda).</label>
                   </div></div>
                 </div>
               </div>

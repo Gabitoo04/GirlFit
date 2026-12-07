@@ -4,6 +4,9 @@
 // La barra del navegador muestra siempre /dashboard (sistema) o /web (página web): el módulo se carga dentro
 // del marco. Se recuerda el último módulo de la pestaña, así F5 vuelve a él; Atrás/Adelante funcionan porque
 // el marco guarda su propio historial. Si se escribe una dirección directa (/clientes), se abre ese módulo.
+// Nombre del gimnasio (Configuración → Datos del gimnasio): el servidor lo deja en <meta name="gf-marca">
+function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]'); return (m && m.content) || 'GIRL FIT'; }
+
 (function () {
   const web = location.pathname === '/web' || location.pathname.startsWith('/paginaweb');
   const FIJA = web ? '/web' : '/dashboard';
@@ -17,7 +20,7 @@
   const pedida = location.pathname === FIJA ? null : location.pathname + location.search + location.hash;
   let destino = pedida || leer();
   if (!valida(destino)) destino = INICIO;
-  document.title = web ? 'Girl Fit | Gimnasio solo para mujeres' : 'GIRL FIT';
+  document.title = web ? marcaWeb() + ' | Gimnasio solo para mujeres' : marcaWeb();
 
   // La web cambia de sección sin recargar (frontend/web/js/script.js) y avisa cuál es, para que F5 vuelva a ella
   window.GF_marcoGuardar = (r) => { if (valida(r)) guardar(r); };

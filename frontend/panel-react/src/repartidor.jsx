@@ -17,6 +17,7 @@ import { io } from 'socket.io-client';
 import Mapa, { enlaceGoogle, enlaceWaze } from './componentes/Mapa.jsx';
 import './estilos/repartidor.css';
 
+import { marca } from './nucleo/marca';
 const soles = (n) => 'S/ ' + Number(n || 0).toFixed(2);
 
 async function pedir(url, cuerpo) {
@@ -56,7 +57,7 @@ async function subirFoto(url, archivo) {
 }
 
 function Logo() {
-  return <div className="rp-logo"><img src="/img/logo.png" alt="GIRL FIT" /><span>Repartidores</span></div>;
+  return <div className="rp-logo"><img src="/img/logo.png" alt={marca()} /><span>Repartidores</span></div>;
 }
 
 // Campo de PIN: hasta 6 números, teclado numérico del celular

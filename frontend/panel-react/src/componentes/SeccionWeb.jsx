@@ -10,6 +10,7 @@ import { advertencia, confirmar, toast } from '../nucleo/avisos';
 import { api } from '../nucleo/api';
 import './SeccionWeb.css';
 
+import { marca } from '../nucleo/marca';
 export function Interruptor({ activo, alCambiar, etiqueta = 'Visible en la web', deshabilitado = false }) {
   return (
     <label className="gf-interruptor" title={etiqueta}>
@@ -79,7 +80,7 @@ export function VistaPrevia({ children, versionLogo }) {
       </div>
       <div className={`gf-web-marco${movil ? ' movil' : ''}`}>
         <div className="gf-web-barra">
-          <img src={`/img/logo.png${versionLogo ? `?v=${versionLogo}` : ''}`} alt="GIRL FIT" />
+          <img src={`/img/logo.png${versionLogo ? `?v=${versionLogo}` : ''}`} alt={marca()} />
           <span className="flex-grow-1"></span>
           {!movil ? <span className="gf-web-barra-enlaces"><span>Espacios</span><span>Membresías</span><span>Locales</span><span>Tienda</span></span> : null}
           <span className="gf-web-barra-boton">Inscríbete</span>

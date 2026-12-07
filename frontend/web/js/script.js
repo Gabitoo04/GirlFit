@@ -1,3 +1,6 @@
+// Nombre del gimnasio (Configuración → Datos del gimnasio): el servidor lo deja en <meta name="gf-marca">
+function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]'); return (m && m.content) || 'GIRL FIT'; }
+
 /* script.js -> va en TODAS las páginas (antes que el JS de cada página) */
 window.GF = window.GF || {};
 GF.esc = function (t) {
@@ -74,11 +77,11 @@ document.addEventListener('DOMContentLoaded', function () {
       const iphone = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       if (!a.android && !iphone) return;
       const appUrl = location.origin + a.web;
-      const android = a.android ? '<a class="btn-inscribete app-descarga-btn" href="/app/girlfit.apk" download><i class="bi bi-android2"></i><span>Descargar GIRL FIT</span></a>' +
+      const android = a.android ? '<a class="btn-inscribete app-descarga-btn" href="/app/girlfit.apk" download><i class="bi bi-android2"></i><span>Descargar ' + marcaWeb() + '</span></a>' +
         '<p class="app-descarga-nota">Archivo APK · ' + String(a.tamano_mb).replace('.', ',') + ' MB. Al abrirlo, permite instalar apps de esta fuente.</p>' : '';
       const ios = '<p class="app-descarga-nota"><i class="bi bi-apple"></i> <strong>¿Tienes iPhone?</strong> Abre <a href="' + GF.esc(a.web) + '">' + GF.esc(appUrl.replace(/^https?:\/\//, '')) + '</a> en Safari, toca <i class="bi bi-box-arrow-up"></i> Compartir y luego <strong>Agregar a inicio</strong>.</p>';
       const html = '<div class="app-descarga-icono"><img src="/img/app/girlfit-maskable-512.png" alt=""></div>' +
-        '<div class="app-descarga-texto"><h2>Lleva GIRL FIT en tu celular</h2>' +
+        '<div class="app-descarga-texto"><h2>Lleva ' + marcaWeb() + ' en tu celular</h2>' +
         '<p>Tu membresía, tu rutina con la guía de cada ejercicio, tus clases y tu progreso, a un toque. Entras una vez y la app te recuerda.</p>' +
         (iphone ? ios : android + ios) + '</div>';
       cajas.forEach(function (c) { c.querySelector('.app-descarga').innerHTML = html; c.classList.remove('d-none'); });
@@ -148,7 +151,26 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('img[src^="/img/logo-web.png"]').forEach(function (img) { img.src = '/img/logo-web.png' + v; });
     document.querySelectorAll('link[rel="icon"]').forEach(function (l) { l.href = '/img/logo.png' + v; });
   }
+  // Cambió el nombre del gimnasio (Datos del gimnasio): se reemplaza el nombre anterior en los textos, el título y
+  // los textos alternativos de la página abierta, sin recargarla
+  function cambiarMarca() {
+    const meta = document.querySelector('meta[name="gf-marca"]');
+    const antes = meta && meta.content;
+    fetch('/api/publico/legal').then(function (r) { return r.json(); }).then(function (d) {
+      const nuevo = d && d.empresa && d.empresa.nombre_comercial;
+      if (!antes || !nuevo || nuevo === antes) return;
+      meta.content = nuevo;
+      const cambiar = function (t) { return t.split(antes).join(nuevo); };
+      document.title = cambiar(document.title);
+      const recorrido = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (recorrido.nextNode()) { const n = recorrido.currentNode; if (n.nodeValue.indexOf(antes) >= 0) n.nodeValue = cambiar(n.nodeValue); }
+      document.querySelectorAll('[alt], [title], [aria-label]').forEach(function (el) {
+        ['alt', 'title', 'aria-label'].forEach(function (a) { const v = el.getAttribute(a); if (v && v.indexOf(antes) >= 0) el.setAttribute(a, cambiar(v)); });
+      });
+    }).catch(function () { /* sin conexión: se verá al recargar */ });
+  }
   function actualizar(areas) {
+    if (areas.indexOf('marca') >= 0) cambiarMarca();
     if (areas.indexOf('contacto') >= 0) cargarContacto();
     if (areas.indexOf('logo') >= 0) cambiarLogo();
     if (areas.indexOf('aforo') >= 0) cargarAforo();

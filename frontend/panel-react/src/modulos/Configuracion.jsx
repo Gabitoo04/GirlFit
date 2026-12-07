@@ -33,7 +33,7 @@ const navegador = (ua) => {
   return [nav, sistema].filter(Boolean).join(' · ');
 };
 
-const VACIA_EMPRESA = { razon_social: '', ruc: '', telefono: '', direccion: '', correo: '', ejemplo: false };
+const VACIA_EMPRESA = { nombre_comercial: '', ciudad: '', razon_social: '', ruc: '', telefono: '', direccion: '', correo: '', ejemplo: false };
 const etiqueta = (id, texto) => <label className="form-label small fw-bold mb-1" htmlFor={id}>{texto}</label>;
 
 export default function Configuracion({ sesion, ir }) {
@@ -55,7 +55,7 @@ export default function Configuracion({ sesion, ir }) {
     (async () => {
       try {
         const e = await api('/api/empresa');
-        setEmpresa({ razon_social: e.razon_social || '', ruc: e.ruc || '', telefono: e.telefono || '', direccion: e.direccion || '', correo: e.correo || '', ejemplo: !!e.ejemplo });
+        setEmpresa({ nombre_comercial: e.nombre_comercial || '', ciudad: e.ciudad || '', razon_social: e.razon_social || '', ruc: e.ruc || '', telefono: e.telefono || '', direccion: e.direccion || '', correo: e.correo || '', ejemplo: !!e.ejemplo });
       } catch (err) { /* sin permiso o sin conexión: el formulario queda vacío */ }
     })();
   }, []);
@@ -65,7 +65,7 @@ export default function Configuracion({ sesion, ir }) {
     ev.preventDefault();
     setGuardandoEmp(true);
     try {
-      await api('/api/empresa', { metodo: 'PUT', cuerpo: { razon_social: empresa.razon_social, ruc: empresa.ruc, telefono: empresa.telefono, direccion: empresa.direccion, correo: empresa.correo } });
+      await api('/api/empresa', { metodo: 'PUT', cuerpo: { nombre_comercial: empresa.nombre_comercial, ciudad: empresa.ciudad, razon_social: empresa.razon_social, ruc: empresa.ruc, telefono: empresa.telefono, direccion: empresa.direccion, correo: empresa.correo } });
       setEmpresa(e => ({ ...e, ejemplo: false }));
       toast('Datos del gimnasio guardados');
     } catch (e) { Swal.fire('Revisa los datos', e.message || 'No se pudo guardar', 'warning'); }
@@ -212,9 +212,19 @@ export default function Configuracion({ sesion, ir }) {
           <div className="cfg-tarjeta">
             <div className="card-body p-4">
               <h5 className="fw-bold mb-3"><i className="fas fa-building" style={{ color: 'var(--gf-pink)' }}></i> Datos del Gimnasio {empresa.ejemplo ? <span className="badge bg-warning text-dark ms-2" id="empresa-ejemplo">Datos de ejemplo</span> : null}</h5>
-                            <p className="text-muted small mb-3">Salen en los comprobantes, los PDF de inscripción y el Libro de Reclamaciones. Todos los campos son obligatorios.</p>
+                            <p className="text-muted small mb-3">Salen en la web, la app, los correos, los comprobantes, los PDF de inscripción y el Libro de Reclamaciones. Todos los campos son obligatorios.</p>
               <form id="formEmpresa" onSubmit={guardarEmpresa}>
-                {etiqueta('emp_razon', 'Nombre del negocio (razón social) *')}
+                <div className="row g-2">
+                  <div className="col-md-7">
+                    {etiqueta('emp_nombre', 'Nombre del gimnasio (el que ve la gente) *')}
+                    <Campo id="emp_nombre" valor={empresa.nombre_comercial} alCambiar={ponerEmp('nombre_comercial')} obligatorio maxLength={40} placeholder="Ej.: GIRL FIT" />
+                  </div>
+                  <div className="col-md-5">
+                    {etiqueta('emp_ciudad', 'Ciudad *')}
+                    <Campo id="emp_ciudad" valor={empresa.ciudad} alCambiar={ponerEmp('ciudad')} obligatorio maxLength={60} placeholder="Ej.: Chiclayo" />
+                  </div>
+                </div>
+                {etiqueta('emp_razon', 'Razón social (como figura en SUNAT) *')}
                 <Campo id="emp_razon" valor={empresa.razon_social} alCambiar={ponerEmp('razon_social')} obligatorio maxLength={150} placeholder="Ej.: GIRL FIT S.A.C." />
                 <div className="row g-2">
                   <div className="col-md-5">

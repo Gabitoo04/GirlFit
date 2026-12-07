@@ -17,7 +17,7 @@ const AREAS = [
   [/^\/api\/espacios/, ['espacios', 'portada']],                       // la portada usa sus fotos si no hay carrusel
   [/^\/api\/carrusel/, ['portada']],
   [/^\/api\/(config_web|logos|videos_inicio)/, ['contacto', 'portada', 'logo']],
-  [/^\/api\/empresa/, ['legal']],
+  [/^\/api\/empresa/, ['legal', 'marca']],                            // marca: nombre del gimnasio en textos y títulos
   [/^\/api\/aforo/, ['aforo']],
   [/^\/api\/(publico\/)?reclamaciones/, ['reclamaciones']],             // hoja nueva desde la web o respondida: el Libro se actualiza solo
   [/^\/api\/caja/, ['caja']],                                          // salidas de efectivo y cierres (Caja y Auditoría)

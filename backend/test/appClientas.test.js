@@ -166,7 +166,7 @@ describe('App de las clientas (/app)', () => {
       const r = await fetch(ctx.base + '/app/girlfit.apk');
       assert.equal(r.status, 200);
       assert.equal(r.headers.get('content-type'), 'application/vnd.android.package-archive');
-      assert.match(r.headers.get('content-disposition'), /attachment; filename="GIRL FIT.apk"/);
+      assert.match(r.headers.get('content-disposition'), /attachment; filename="GIRLFIT.apk"/); // nombre del gimnasio sin espacios ni tildes
       assert.equal((await r.arrayBuffer()).byteLength, 2 * 1048576);
     } finally {
       if (antes === undefined) delete process.env.APK_ARCHIVO; else process.env.APK_ARCHIVO = antes;

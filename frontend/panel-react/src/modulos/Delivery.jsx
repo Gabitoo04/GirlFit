@@ -27,6 +27,7 @@ import DeliveryRendiciones, { FotoEntrega } from './DeliveryRendiciones.jsx';
 import DeliveryHistorial from './DeliveryHistorial.jsx';
 import './Delivery.css';
 
+import { marca } from '../nucleo/marca';
 // Duración en minutos para leer de un vistazo: "45 min", "1 h 05 min"
 const duracion = (m) => (m === null || m === undefined ? '—' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`);
 const promedioDe = (lista, tramo) => { const v = lista.map(p => p.demora && p.demora[tramo]).filter(x => x !== null && x !== undefined); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
@@ -140,7 +141,7 @@ export default function Delivery({ sesion, ir }) {
 
   async function enviarConOtro(p) {
     const r = await Swal.fire({
-      title: `Enviar el pedido #${p.id}`, text: 'Con alguien que no es repartidor de GIRL FIT (mototaxi, aplicativo...). ¿Quién lo lleva?',
+      title: `Enviar el pedido #${p.id}`, text: 'Con alguien que no es repartidor de ' + marca() + ' (mototaxi, aplicativo...). ¿Quién lo lleva?',
       input: 'text', inputPlaceholder: 'Ej.: Mototaxi de Carlos', showCancelButton: true, confirmButtonText: 'Enviar', cancelButtonText: 'Cancelar',
       inputValidator: (v) => (String(v || '').trim().length < 2 ? 'Escribe quién lo lleva' : undefined)
     });

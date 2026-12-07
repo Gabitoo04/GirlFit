@@ -14,6 +14,7 @@ import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import '@fontsource/nunito/900.css';
 
+import { marca } from './nucleo/marca';
 const ESTILO_BOTON = { backgroundColor: '#2E2E2E', color: '#fff', border: 'none', padding: 14, borderRadius: 24 };
 
 async function enviar(url, cuerpo) {
@@ -36,9 +37,9 @@ function Boton({ cargando, children, ...props }) {
 function Tarjeta({ children }) {
   return (
     <div className="acc-pagina">
-      <img src="/img/logo.png" alt="Logo GIRL FIT" className="acc-logo" />
+      <img src="/img/logo.png" alt={`Logo ${marca()}`} className="acc-logo" />
       <div className="login-card acc-tarjeta">{children}</div>
-      <span className="acc-pie">Panel del personal · GIRL FIT</span>
+      <span className="acc-pie">Panel del personal · {marca()}</span>
     </div>
   );
 }
@@ -174,7 +175,7 @@ function Recuperar() {
   return (
     <Tarjeta relleno="p-4">
       <div className="text-center mb-4">
-        <img src="/img/logo.png" alt="Logo GIRL FIT" className="logo-login" style={{ maxWidth: 150 }} />
+        <img src="/img/logo.png" alt={`Logo ${marca()}`} className="logo-login" style={{ maxWidth: 150 }} />
       </div>
       {paso === 'correo' ? (
         <form noValidate id="step-email" onSubmit={e => { e.preventDefault(); paso1(); }}>
@@ -216,5 +217,5 @@ function Recuperar() {
 }
 
 const enRecuperar = /^\/recuperar(\.html)?\/?$/i.test(window.location.pathname);
-document.title = enRecuperar ? 'GIRLFIT - Recuperar Contraseña' : 'GIRLFIT - Login';
+document.title = `${marca()} - ${enRecuperar ? 'Recuperar contraseña' : 'Ingreso'}`;
 createRoot(document.getElementById('raiz')).render(<StrictMode>{enRecuperar ? <Recuperar /> : <Login />}</StrictMode>);

@@ -7,6 +7,7 @@
 //   próximos 30 días, si su membresía está vigente (y no congelada) ese día.
 // - Llena -> queda "En espera". Al cancelar una reserva, sube la primera de la lista de espera (y se le avisa).
 // - Las reservas nunca se borran: se cancelan. Se puede cancelar hasta que empieza la clase.
+const { marca } = require('../utils/marca');
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
 const validar = require('../utils/validar');
@@ -323,7 +324,7 @@ function correo(cl, asunto, texto) {
   if (cl.cliente_id) require('./pushService').aClientes([cl.cliente_id], { titulo: asunto, cuerpo: texto.replace(/<[^>]+>/g, ''), datos: { pestana: 'clases' } });
   const destino = cl.correo || cl.apoderado_correo;
   if (!destino) return;
-  emailService.enviar({ to: destino, subject: `${asunto} · GIRL FIT`, html: emailService.plantilla(asunto, `<p>Hola, ${esc(String(cl.nombre).split(' ')[0])}:</p><p>${texto}</p>`) })
+  emailService.enviar({ to: destino, subject: `${asunto} · ${marca()}`, html: emailService.plantilla(asunto, `<p>Hola, ${esc(String(cl.nombre).split(' ')[0])}:</p><p>${texto}</p>`) })
     .catch(e => console.error('[clases] correo:', e.message));
 }
 

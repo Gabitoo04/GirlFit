@@ -5,6 +5,7 @@
 // en recepción, una compra en la web o una edición), se avisa por correo a los administradores UNA sola vez
 // (productos.alerta_stock_en). Al reponer el stock por encima del mínimo, la marca se borra y volverá a avisar.
 // Se revisa después de cada venta y de editar un producto, y cada hora (tareas programadas).
+const { marca } = require('../utils/marca');
 const { pool } = require('../config/db');
 const emailService = require('./emailService');
 const { escaparHtml } = require('../utils/html');
@@ -29,7 +30,7 @@ function revisar() {
       const filas = bajos.map(p => [`${p.nombre}${p.presentacion ? ' · ' + p.presentacion : ''}`, p.stock <= 0 ? 'AGOTADO' : `quedan ${p.stock} (mínimo ${p.stock_minimo})`]);
       const enviado = await emailService.enviar({
         to: destinos.join(', '),
-        subject: `Stock bajo en la tienda: ${bajos.length} producto${bajos.length === 1 ? '' : 's'} · GIRL FIT`,
+        subject: `Stock bajo en la tienda: ${bajos.length} producto${bajos.length === 1 ? '' : 's'} · ${marca()}`,
         html: emailService.plantilla('Stock bajo en la tienda',
           '<p>Estos productos llegaron a su stock mínimo. Repón el stock en <strong>Productos</strong> para seguir vendiéndolos en recepción y en la web.</p>' +
           emailService.detalle(filas) +

@@ -6,6 +6,7 @@
 // - Si lo autoriza (aviso_ingreso_apoderado), cada ingreso del menor le llega por correo con la hora y,
 //   si entró por reconocimiento facial, una foto RECORTADA a su rostro (sin otras personas). La foto no se
 //   guarda en el sistema: solo viaja en ese correo. asistencias.aviso_apoderado_en queda como constancia.
+const { marca } = require('../utils/marca');
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
 const consentimiento = require('./consentimientoService');
@@ -61,13 +62,13 @@ async function avisarIngreso(asistenciaId, clienteId, { metodo = 'Manual', foto 
     const hora = horaLima(momento);
     const enviado = await emailService.enviar({
       to: c.apoderado_correo,
-      subject: `${c.nombre.split(' ')[0]} ingresó a GIRL FIT`,
+      subject: `${c.nombre.split(' ')[0]} ingresó a ${marca()}`,
       html: emailService.plantilla('Aviso de ingreso',
         `<p>Hola${c.apoderado_nombre ? ' ' + escaparHtml(c.apoderado_nombre.split(' ')[0]) : ''},</p>` +
         `<p><strong>${escaparHtml(c.nombre)}</strong> registró su ingreso al gimnasio.</p>` +
         emailService.detalle([['Fecha y hora', hora], ['Registro', metodo === 'Facial' ? 'Reconocimiento facial' : metodo === 'Biométrico' ? 'Huella' : 'En recepción']]) +
         (imagen ? '<p style="text-align:center;"><img src="cid:foto-ingreso" alt="Foto del ingreso" width="240" style="width:240px; max-width:80%; border-radius:12px;"></p>' +
-          '<p style="font-size:12px; color:#777; text-align:center;">Foto tomada por la cámara de ingreso. GIRL FIT no la guarda: solo se envía en este correo.</p>' : '') +
+          '<p style="font-size:12px; color:#777; text-align:center;">Foto tomada por la cámara de ingreso. ' + marca() + ' no la guarda: solo se envía en este correo.</p>' : '') +
         '<p style="font-size:12px; color:#777;">Recibes este aviso porque lo autorizaste en la inscripción. Para dejar de recibirlo, avísanos en recepción.</p>'),
       attachments: imagen ? [{ filename: 'ingreso.jpg', content: imagen, cid: 'foto-ingreso', contentType: 'image/jpeg' }] : []
     });

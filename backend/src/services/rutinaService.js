@@ -1,3 +1,4 @@
+const { marca } = require('../utils/marca');
 const RutinaRepository = require("../repositories/rutinaRepository");
 const asignaciones = require("../repositories/asignacionRutinaRepository");
 const { AppError, soloCampos } = require("../utils/errores");
@@ -126,7 +127,7 @@ class RutinaService {
       (web ? ` <a href="${esc(web)}/paginaweb/pages/mi-cuenta.html" style="color:#d6578f;">Abrir Mi cuenta</a>` : '') + '</p>';
     const alApoderado = !clienta.correo;
     await emailService.enviar({
-      to: clienta.correo || clienta.apoderado_correo, subject: `${alApoderado ? 'Nueva rutina de ' + clienta.nombre.split(' ')[0] : 'Tu nueva rutina: ' + rutina.nombre} · GIRL FIT`,
+      to: clienta.correo || clienta.apoderado_correo, subject: `${alApoderado ? 'Nueva rutina de ' + clienta.nombre.split(' ')[0] : 'Tu nueva rutina: ' + rutina.nombre} · ${marca()}`,
       html: emailService.plantilla(alApoderado ? 'Nueva rutina' : 'Tu nueva rutina',
         (alApoderado
           ? `<h2 style="color:#333335;">Hola${clienta.apoderado_nombre ? ', ' + esc(clienta.apoderado_nombre.split(' ')[0]) : ''}</h2><p>La entrenadora le asignó a <strong>${esc(clienta.nombre)}</strong> la rutina <strong>${esc(rutina.nombre)}</strong>.</p>`

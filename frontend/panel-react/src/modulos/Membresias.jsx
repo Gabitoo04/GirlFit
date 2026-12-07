@@ -22,6 +22,7 @@ import { rangoFecha } from '../nucleo/fechas';
 import FinOferta, { errorFinOferta, finOfertaACampo, textoFinOferta } from '../componentes/FinOferta.jsx';
 import './Membresias.css';
 
+import { marca } from '../nucleo/marca';
 const DURACIONES = [
   { valor: '15', texto: '15 Días (Quincena)' }, { valor: '30', texto: '1 Mes' }, { valor: '60', texto: '2 Meses' },
   { valor: '90', texto: '3 Meses' }, { valor: '180', texto: '6 Meses' }, { valor: '365', texto: '1 Año' }
@@ -343,7 +344,7 @@ export default function Membresias({ sesion, ir, ruta }) {
     }[sit];
     const puedeCongelar = m.estado === 'Activa' && dias >= 0 && !g && (!m.congelar || m.congelar.quedan > 0); // según su membresía
     const correo = (m.Cliente ? m.Cliente.correo : m.cliente_correo) || '';
-    const mensaje = `Hola ${primerNombre(nombreDe(m))}, te saludamos de GIRL FIT. Tu membresía ${sit === 'vencida' ? 'venció' : 'vence'} el ${vence}. ¿Te ayudamos a renovarla para que sigas entrenando?`;
+    const mensaje = `Hola ${primerNombre(nombreDe(m))}, te saludamos de ${marca()}. Tu membresía ${sit === 'vencida' ? 'venció' : 'vence'} el ${vence}. ¿Te ayudamos a renovarla para que sigas entrenando?`;
     const wa = (sit === 'porvencer' || sit === 'vencida') ? enlaceWhatsApp(telefonoDe(m), mensaje) : null;
     const tel = telefonoDe(m);
     return (

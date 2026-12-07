@@ -7,6 +7,7 @@
 // Para activarla falta: el formulario de Culqi Checkout en la web (compras.js), probarla con las llaves de
 // prueba de la cuenta del gimnasio y quitarla de PREPARADAS en index.js.
 // Variables: CULQI_PUBLIC_KEY, CULQI_SECRET_KEY.
+const { marca } = require('../../utils/marca');
 const crypto = require('crypto');
 const { AppError } = require('../../utils/errores');
 
@@ -63,7 +64,7 @@ async function crearCargo({ token, monto, descripcion, idempotencia, email, pago
     currency_code: 'PEN',
     email,
     source_id: token,
-    description: String(descripcion || 'GIRL FIT').slice(0, 80),
+    description: String(descripcion || marca()).slice(0, 80),
     metadata: { clave: idempotencia } // para ubicar el cargo desde el panel de Culqi
   });
   const metodo = pago.metodo === 'Yape' || /^ype_/.test(String(token)) ? 'Yape' : 'Tarjeta';

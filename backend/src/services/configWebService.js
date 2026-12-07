@@ -137,7 +137,10 @@ function guardarAjustes(valores) {
 // ---------- Datos del negocio (razón social, RUC...) ----------
 // Salen en los términos, la política de privacidad, los PDF y el Libro de Reclamaciones.
 // Mientras no se configuren se usan datos de ejemplo (la web lo indica).
-const EMPRESA_EJEMPLO = { razon_social: 'GIRL FIT S.A.C.', ruc: '20600000001', direccion: 'Av. Ejemplo 123, Miraflores, Lima', telefono: '+51 900 000 000', correo: 'hola@girlfit.com' };
+// nombre_comercial: el nombre que ve la gente (web, app, correos, PDF); ciudad: donde está el gimnasio (web y buscadores).
+// Si se guardaron los datos antes de que existieran, quedan los de este gimnasio.
+const MARCA_POR_DEFECTO = { nombre_comercial: 'GIRL FIT', ciudad: 'Chiclayo' };
+const EMPRESA_EJEMPLO = { ...MARCA_POR_DEFECTO, razon_social: 'GIRL FIT S.A.C.', ruc: '20600000001', direccion: 'Av. Ejemplo 123, Miraflores, Lima', telefono: '+51 900 000 000', correo: 'hola@girlfit.com' };
 
 function leerEmpresa() {
   const e = leer().empresa;
@@ -148,7 +151,10 @@ function guardarEmpresa(d = {}) {
   const validar = require('../utils/validar');
   const ruc = String(d.ruc || '').trim();
   if (!/^(10|15|17|20)\d{9}$/.test(ruc)) throw new AppError('El RUC debe tener 11 dígitos y empezar con 10, 15, 17 o 20.');
+  const actual = leerEmpresa(); // si no llegan el nombre o la ciudad, se conservan los que había
   const empresa = {
+    nombre_comercial: validar.textoLibre(d.nombre_comercial ?? actual.nombre_comercial, { campo: 'El nombre del gimnasio', obligatorio: true, max: 40, real: true, min: 2 }),
+    ciudad: validar.textoLibre(d.ciudad ?? actual.ciudad, { campo: 'La ciudad', obligatorio: true, max: 60, real: true, min: 3 }),
     razon_social: validar.textoLibre(d.razon_social, { campo: 'La razón social', obligatorio: true, max: 150, real: true, min: 3 }),
     ruc,
     direccion: validar.textoLibre(d.direccion, { campo: 'La dirección', obligatorio: true, max: 255, real: true, min: 5 }),

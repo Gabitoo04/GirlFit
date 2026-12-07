@@ -49,7 +49,7 @@ class InscripcionController {
     try {
       const modo = req.query.modo === 'previo' ? 'previo' : 'firma';
       const pdf = await require('../../services/pdfService').generarTerminosYCondiciones(String(req.query.nombre || '').slice(0, 150), { modo });
-      res.type('application/pdf').set('Content-Disposition', 'inline; filename="Terminos_GIRLFIT.pdf"').send(pdf);
+      res.type('application/pdf').set('Content-Disposition', `inline; filename="Terminos_${require('../../utils/marca').marcaArchivo()}.pdf"`).send(pdf);
     } catch (e) { next(e); }
   }
 
@@ -58,7 +58,7 @@ class InscripcionController {
     try {
       const { url } = aceptacion.enlaceTerminos(req);
       const pdf = await require('../../services/pdfService').generarCartelTerminos(url);
-      res.type('application/pdf').set('Content-Disposition', 'inline; filename="Cartel_Terminos_GIRLFIT.pdf"').send(pdf);
+      res.type('application/pdf').set('Content-Disposition', `inline; filename="Cartel_Terminos_${require('../../utils/marca').marcaArchivo()}.pdf"`).send(pdf);
     } catch (e) { next(e); }
   }
 

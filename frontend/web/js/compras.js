@@ -3,6 +3,9 @@
 // =============================================
 // Datos reales del sistema (/api/publico). El pago usa el mismo formulario seguro del sistema
 // (/js/pagoOnline.js: Mercado Pago o simulador según el servidor).
+// Nombre del gimnasio (Configuración → Datos del gimnasio): el servidor lo deja en <meta name="gf-marca">
+function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]'); return (m && m.content) || 'GIRL FIT'; }
+
 (function () {
   const escaparHTML = window.escaparHTML = window.escaparHTML || function (t) {
     return String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -238,7 +241,7 @@
       const caja = document.createElement('div');
       caja.id = 'gf-invitacion';
       caja.className = 'gf-invitacion';
-      caja.innerHTML = `<i class="bi bi-heart-fill"></i><div><b>${escaparHTML(d.nombre)} te invitó a GIRL FIT</b><br><span>Inscríbete con su código <b>${escaparHTML(d.codigo)}</b> y empieza con <b>+${Number(d.dias_amiga)} días gratis</b>.</span></div>`;
+      caja.innerHTML = `<i class="bi bi-heart-fill"></i><div><b>${escaparHTML(d.nombre)} te invitó a ${marcaWeb()}</b><br><span>Inscríbete con su código <b>${escaparHTML(d.codigo)}</b> y empieza con <b>+${Number(d.dias_amiga)} días gratis</b>.</span></div>`;
       zona.parentNode.insertBefore(caja, zona);
     } catch (e) { /* sin aviso */ }
   }
@@ -364,7 +367,7 @@
     if (!r) return;
     if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', r.datos.error || 'Intenta nuevamente.', 'error'); return; }
     Swal.fire({
-      icon: 'success', title: '¡Bienvenida a GIRL FIT!',
+      icon: 'success', title: '¡Bienvenida a ' + marcaWeb() + '!',
       html: `Tu membresía <b>${escaparHTML(plan.nombre)}</b> está activa del <b>${fecha(r.datos.inicio)}</b> al <b>${fecha(r.datos.vence)}</b>.<br>
              Comprobante: <b>${escaparHTML(r.datos.comprobante || '')}</b><br><br>
              <small>Acércate a recepción con tu DNI. Te enviamos la confirmación a tu correo.</small>`
@@ -868,7 +871,7 @@
     }
     const ok = await Swal.fire({ icon: 'info', title: 'Resumen', html: `${detalle}<br>Total: <b>${soles(q.total)}</b>`, showCancelButton: true, confirmButtonText: 'Continuar al pago', cancelButtonText: 'Corregir' });
     if (!ok.isConfirmed) return pagarCarrito();
-    const r = await PagoOnline.pagar({ url: '/api/publico/mi-cuenta/tienda/pedido', cuerpo: { ...cuerpo, clave: clavePedido }, monto: q.total, concepto: 'Pedido tienda GIRL FIT', email: '' });
+    const r = await PagoOnline.pagar({ url: '/api/publico/mi-cuenta/tienda/pedido', cuerpo: { ...cuerpo, clave: clavePedido }, monto: q.total, concepto: 'Pedido tienda ' + marcaWeb(), email: '' });
     if (!r) return undefined;
     if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', (r.datos && r.datos.error) || 'Intenta nuevamente.', 'error'); cargarTienda(); return undefined; }
     carrito = []; guardarCarrito(); borrador = null; clavePedido = null;
@@ -1020,7 +1023,7 @@
     }
     const r = await PagoOnline.pagar({
       url: '/api/publico/pedido', cuerpo,
-      monto: q.total, concepto: 'Pedido tienda GIRL FIT', email: f.value.correo
+      monto: q.total, concepto: 'Pedido tienda ' + marcaWeb(), email: f.value.correo
     });
     if (!r) return;
     if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', r.datos.error || 'Intenta nuevamente.', 'error'); cargarTienda(); return; }

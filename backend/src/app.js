@@ -143,7 +143,18 @@ function leerHtml(archivo) {
 }
 function enviarHtmlWeb(req, res, html) {
   const nonce = nonceDe(res);
-  res.type('html').send(versionarRecursos(html.replaceAll('__URL_PUBLICA__', basePublica(req))).replace(/<script\b/gi, `<script nonce="${nonce}"`));
+  res.type('html').send(versionarRecursos(completarMarca(html.replaceAll('__URL_PUBLICA__', basePublica(req)))).replace(/<script\b/gi, `<script nonce="${nonce}"`));
+}
+// Nombre del gimnasio y ciudad (Configuración → Datos del gimnasio): las páginas traen __MARCA__, __CIUDAD__ y __ANIO__,
+// y una etiqueta <meta name="gf-marca"> de donde el código de la página toma el nombre para sus propios textos.
+function completarMarca(html) {
+  const { marca, ciudad } = require('./utils/marca');
+  const esc = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const m = esc(marca());
+  const correo = esc(require('./services/configWebService').leerEmpresa().correo);
+  return html.replaceAll('__MARCA__', m).replaceAll('__CIUDAD__', esc(ciudad())).replaceAll('__ANIO__', String(new Date().getFullYear()))
+    .replaceAll('__CORREO__', correo)
+    .replace(/<head>/i, `<head>\n<meta name="gf-marca" content="${m}">`);
 }
 // Estilos y código propios de la web: cada <script src> y <link href> recibe ?v= según la fecha de su archivo, y con
 // esa versión el navegador lo guarda un año sin volver a preguntar (antes revisaba los ~12 archivos en cada página,
@@ -177,7 +188,7 @@ function enviarPanel(res, archivo) {
   const ruta = path.join(PANEL_REACT, archivo);
   if (!fs.existsSync(ruta)) return res.status(503).type('text').send('El panel no está compilado. En la carpeta del proyecto ejecuta: npm run build:panel');
   res.set('Cache-Control', 'no-store');
-  return res.sendFile(ruta);
+  return res.type('html').send(completarMarca(fs.readFileSync(ruta, 'utf8'))); // con el nombre del gimnasio
 }
 const { destinoPantalla } = require('./middlewares/authMiddleware');
 app.use(async (req, res, next) => {
@@ -261,7 +272,7 @@ app.get('/api/publico/app', (req, res) => {
 });
 app.get('/app/girlfit.apk', (req, res) => {
   if (!apkDisponible()) return res.status(404).type('text').send('La app todavía no está disponible para descargar.');
-  res.set({ 'Content-Type': 'application/vnd.android.package-archive', 'Content-Disposition': 'attachment; filename="GIRL FIT.apk"', 'Cache-Control': 'no-cache' });
+  res.set({ 'Content-Type': 'application/vnd.android.package-archive', 'Content-Disposition': 'attachment; filename="' + require('./utils/marca').marcaArchivo() + '.apk"', 'Cache-Control': 'no-cache' });
   res.sendFile(process.env.APK_ARCHIVO);
 });
 // APK (Trusted Web Activity): Android comprueba que la app y la web son del mismo dueño. APK_PAQUETE y

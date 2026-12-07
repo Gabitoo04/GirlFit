@@ -17,6 +17,7 @@ import { advertencia, Swal, toast } from '../nucleo/avisos';
 import { useTiempoReal } from '../nucleo/tiempoReal';
 import './GestionTienda.css';
 
+import { marca } from '../nucleo/marca';
 const CONFIG_VACIA = { whatsapp: '', instagram: '', tiktok: '', facebook: '', telefono: '', correo: '', yape_numero: '', yape_titular: '' };
 // Mensaje del servidor, o "Error de conexión" si no hubo respuesta
 const mensajeDe = (e) => (e.estado ? e.message : 'Error de conexión');
@@ -345,7 +346,7 @@ export default function GestionTienda({ sesion, ir }) {
             <>
               <div className="gt-previa-inicio">
                 {activos.length ? <video src={activos[0].url} muted autoPlay loop playsInline></video> : null}
-                <img src={`/img/logo.png?v=${version}`} alt="GIRL FIT" className="gt-previa-logo" />
+                <img src={`/img/logo.png?v=${version}`} alt={marca()} className="gt-previa-logo" />
                 {aforo.activo ? <span className="gt-previa-aforo"><span></span>{aforoAhora.startsWith('Ahora:') ? aforoAhora.replace('Ahora: ', '').replace(/ \(.*$/, '') : 'Aforo en vivo'}</span> : null}
               </div>
               <div className="gt-previa-pie">

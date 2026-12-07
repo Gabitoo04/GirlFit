@@ -5,6 +5,7 @@
 // membresías por vencer, socias que dejaron de venir, reclamo nuevo). Cada aviso pide un módulo (opcion): lo ven quienes tienen ese permiso
 // (el Admin ve todo). "clave" evita repetirlo. Leído es por persona. En tiempo real (área "notificaciones").
 // Crear un aviso nunca debe hacer fallar la venta, el reclamo o la tarea que lo origina.
+const { marca } = require('../utils/marca');
 const { pool } = require('../config/db');
 const { obtenerRutasPerfil } = require('../middlewares/authMiddleware');
 
@@ -42,7 +43,7 @@ async function datosPago(pagoId) {
   return p ? { monto: p.monto, nombre: nombreCorto(p) } : { monto: 0, nombre: 'Una clienta' };
 }
 const VENTAS_WEB = {
-  inscripcion: { icono: 'inscripcion', titulo: (p) => `🎉 ${p.nombre} se unió a GIRL FIT`, tipo: 'Inscripción web', opcion: 'pagos', enlace: '/pagos' },
+  inscripcion: { icono: 'inscripcion', titulo: (p) => `🎉 ${p.nombre} se unió a ${marca()}`, tipo: 'Inscripción web', opcion: 'pagos', enlace: '/pagos' },
   renovacion: { icono: 'renovacion', titulo: (p) => `${p.nombre} renovó su membresía`, tipo: 'Renovación web', opcion: 'pagos', enlace: '/pagos' },
   pedido: { icono: 'pedido', titulo: (p) => `${p.nombre} hizo un pedido web`, tipo: 'Por recoger', opcion: 'tienda_online', enlace: '/tienda_online' }
 };

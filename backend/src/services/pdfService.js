@@ -1,3 +1,4 @@
+const { marca } = require('../utils/marca');
 const PDFDocument = require('pdfkit');
 const legal = require('./legalService');
 
@@ -19,7 +20,7 @@ function crearPdf(opciones, dibujar) {
 
 // Encabezado común de los documentos de la clienta
 function encabezado(doc, titulo) {
-  doc.fontSize(22).font('Helvetica-Bold').text('GIRL FIT', { align: 'center' });
+  doc.fontSize(22).font('Helvetica-Bold').text(marca(), { align: 'center' });
   doc.fontSize(10).font('Helvetica').text('Exclusivo para mujeres', { align: 'center' });
   doc.moveDown(2);
   doc.fontSize(14).font('Helvetica-Bold').text(titulo, { align: 'center' });
@@ -90,12 +91,12 @@ class PdfService {
     const soles = (n) => 'S/ ' + Number(n || 0).toFixed(2);
     const logo = await logoChico();
 
-    return crearPdf({ size: 'A5', margin: 36, info: { Title: `Váucher ${p.comprobante} - GIRL FIT` } }, (doc) => {
+    return crearPdf({ size: 'A5', margin: 36, info: { Title: `Váucher ${p.comprobante} - ${marca()}` } }, (doc) => {
       const ancho = doc.page.width - 72;
       if (logo) {
         try { doc.image(logo, (doc.page.width - 70) / 2, doc.y, { fit: [70, 70] }); doc.y += 76; } catch (e) { /* formato de logo no admitido */ }
       }
-      doc.fillColor(TEXTO).fontSize(16).font('Helvetica-Bold').text('GIRL FIT', { align: 'center' });
+      doc.fillColor(TEXTO).fontSize(16).font('Helvetica-Bold').text(marca(), { align: 'center' });
       doc.fontSize(8).font('Helvetica').fillColor(GRIS)
         .text(`${empresa.razon_social} · RUC ${empresa.ruc}`, { align: 'center' })
         .text(empresa.direccion, { align: 'center' });
@@ -153,7 +154,7 @@ class PdfService {
   async generarCartelTerminos(url) {
     const qr = await require('qrcode').toBuffer(url, { width: 600, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#333335' } });
     return crearPdf({ size: 'A5', margin: 40 }, (doc) => {
-      doc.fontSize(26).font('Helvetica-Bold').fillColor('#333335').text('GIRL FIT', { align: 'center' });
+      doc.fontSize(26).font('Helvetica-Bold').fillColor('#333335').text(marca(), { align: 'center' });
       doc.moveDown(0.5);
       doc.fontSize(16).text('Antes de inscribirte, lee nuestros', { align: 'center' });
       doc.fillColor('#d6578f').text('Términos y condiciones', { align: 'center' });

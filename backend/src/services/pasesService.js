@@ -7,6 +7,7 @@
 //   2. Ese día, recepción la busca por DNI (Comunidad → Pases de invitada) y marca su ingreso (una sola vez).
 //   3. Al día siguiente le llega un correo: "Inscríbete en las próximas 48 horas y ahorra S/ X" (monto del panel).
 //      El descuento sale solo al inscribirse con ese DNI, en la web o en recepción.
+const { marca } = require('../utils/marca');
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
 const { fechaLocal, sumarDias } = require('../utils/constantes');
@@ -61,7 +62,7 @@ async function pedir(data = {}) {
   require('./notificacionesService').crear({ tipo: 'inscripcion', titulo: `${primer} pidió un pase de invitada`, detalle: `Para el ${fechaLarga(fecha)} · DNI ${datos.documento}`, opcion: 'comunidad', enlace: '/comunidad', clave: `pase:${datos.documento}` }).catch(() => {});
   require('./emailService').enviarComprobante({
     correo: datos.correo, nombre: datos.nombre, titulo: 'Tu pase de invitada',
-    intro: `¡Te esperamos! Tu día gratis en GIRL FIT es el ${fechaLarga(fecha)}.`,
+    intro: `¡Te esperamos! Tu día gratis en ${marca()} es el ${fechaLarga(fecha)}.`,
     filas: [['Día', fechaLarga(fecha)], ['DNI', datos.documento]],
     nota: 'Acércate a recepción con tu DNI ese día. Trae ropa cómoda, una toalla y agua. El pase vale una sola vez.'
   }).catch(() => {});
@@ -117,7 +118,7 @@ async function enviarOfertas() {
     const hasta = new Date(Date.now() + HORAS_OFERTA * 3600 * 1000);
     const textoHasta = `${String(hasta.getDate()).padStart(2, '0')}/${String(hasta.getMonth() + 1).padStart(2, '0')} a las ${String(hasta.getHours()).padStart(2, '0')}:${String(hasta.getMinutes()).padStart(2, '0')}`;
     const ok = await require('./emailService').enviarComprobante({
-      correo: p.correo, nombre: p.nombre, titulo: '¿Te gustó tu día en GIRL FIT?',
+      correo: p.correo, nombre: p.nombre, titulo: '¿Te gustó tu día en ' + marca() + '?',
       intro: descuento > 0 ? `Inscríbete hasta el ${textoHasta} y ahorra S/ ${descuento.toFixed(2)} en tu primera membresía.` : 'Te esperamos para seguir entrenando juntas.',
       filas: descuento > 0 ? [['Tu descuento', `S/ ${descuento.toFixed(2)}`], ['Válido hasta', textoHasta]] : [],
       nota: 'Inscríbete en la página web (Membresías) o en recepción con tu DNI: el descuento sale solo.'

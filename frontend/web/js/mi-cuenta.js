@@ -4,6 +4,9 @@
 // Ingreso: DNI o correo + contraseña (la primera vez la crea con un código al correo). La sesión dura 2 horas, o 30 días
 // si marca "Mantener mi sesión en este dispositivo" (marcado por defecto en la app de las clientas, /app).
 // Un apoderado entra con SU documento y ve a los menores a su cargo (y su propia cuenta, si también es socia).
+// Nombre del gimnasio (Configuración → Datos del gimnasio): el servidor lo deja en <meta name="gf-marca">
+function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]'); return (m && m.content) || 'GIRL FIT'; }
+
 (function () {
   // App de las clientas (/app): en el celular conviene quedar dentro; el service worker muestra "Sin conexión"
   const MODO_APP = document.documentElement.classList.contains('modo-app');
@@ -450,7 +453,7 @@
           <h4><i class="bi bi-heart"></i>Trae a tu amiga</h4>
           <p class="mb-2">Si una amiga se inscribe con tu código, <b>tú ganas ${a.dias_invita} días</b> y <b>ella empieza con ${a.dias_amiga} días extra</b>.</p>
           <div class="mc-codigo-amiga"><code>${esc(a.codigo)}</code>
-            <a class="btn btn-sm mc-btn-wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`¡Entrena conmigo en GIRL FIT! Inscríbete con mi código ${a.codigo} y empiezas con ${a.dias_amiga} días gratis: ${a.enlace}`)}"><i class="bi bi-whatsapp"></i> Compartir</a>
+            <a class="btn btn-sm mc-btn-wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`¡Entrena conmigo en ${marcaWeb()}! Inscríbete con mi código ${a.codigo} y empiezas con ${a.dias_amiga} días gratis: ${a.enlace}`)}"><i class="bi bi-whatsapp"></i> Compartir</a>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-copiar="${esc(a.enlace)}"><i class="bi bi-link-45deg"></i> Copiar enlace</button></div>
           <p class="mc-sub mt-2 mb-0">${a.amigas.length ? `Invitaste a ${a.amigas.length}: ${a.amigas.map(x => esc(x.nombre)).join(', ')} · ganaste ${a.dias_ganados} días` : 'Todavía no invitas a nadie.'}${a.dias_a_favor ? ` · tienes <b>${a.dias_a_favor} días a favor</b> para tu próxima membresía` : ''}</p>
         </div></div>` : ''}

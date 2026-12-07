@@ -66,7 +66,7 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
       activo: document.querySelector('.navbar-gf .nav-link.active').innerText.trim(), titulo: document.title,
       estilos: [...document.querySelectorAll('link[rel=stylesheet]')].some(l => l.href.includes('tienda.css'))
     }));
-    assert.deepEqual(estado, { sinRecargar: true, barras: 1, activo: 'Membresías', titulo: 'Girl Fit | Membresías', estilos: false });
+    assert.deepEqual(estado, { sinRecargar: true, barras: 1, activo: 'Membresías', titulo: 'GIRL FIT | Membresías', estilos: false });
     const veces = await page.evaluate(() => { let n = 0; window.GirlfitWeb.inscribir = () => { n++; }; document.querySelector('[data-web="inscribir"]').click(); return n; });
     assert.equal(veces, 1, 'el botón de la sección visitada dos veces actúa una sola vez');
     await page.evaluate(() => history.back());

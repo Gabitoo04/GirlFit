@@ -5,6 +5,7 @@
 // recepción lo maneja en Historial de Ventas. Estados: Por enviar -> En camino (se anota quién lo lleva) -> Entregado.
 // Envío: costo fijo, gratis desde un monto, solo a los distritos de la lista (Delivery -> Configuración). Pago en línea o contraentrega (efectivo, Yape, Plin o tarjeta al
 // recibir): el pago queda Pendiente y, al entregarlo, se cobra y entra a la caja de ese día.
+const { marca } = require('../utils/marca');
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
 const validar = require('../utils/validar');
@@ -154,7 +155,7 @@ function avisarClienta(ventaId, entrega) {
     if (!x || !x.cliente_id) return;
     const aviso = entrega === 'En camino'
       ? { titulo: '🛵 Tu pedido está en camino', cuerpo: 'Ya salió del gimnasio. Síguelo en vivo en la app (Tienda → Mis pedidos).' }
-      : { titulo: '✅ Tu pedido llegó', cuerpo: '¡Gracias por tu compra en GIRL FIT! Disfrútalo.' };
+      : { titulo: '✅ Tu pedido llegó', cuerpo: '¡Gracias por tu compra en ' + marca() + '! Disfrútalo.' };
     return require('./pushService').aClientes([x.cliente_id], { ...aviso, datos: { pestana: 'tienda' } });
   }).catch(e => console.error('[delivery] aviso a la clienta:', e.message));
 }

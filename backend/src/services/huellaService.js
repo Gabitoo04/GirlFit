@@ -5,6 +5,7 @@
 // WebAuthn). El navegador nunca ve la huella: el lector la compara y firma; aquí se guarda solo la llave pública.
 // Con el lector de una laptop sirve como prueba (ese lector solo reconoce los dedos registrados en Windows);
 // para todas las clientas se usará un lector USB.
+const { marca } = require('../utils/marca');
 const { pool } = require('../config/db');
 const { generateAuthenticationOptions, verifyAuthenticationResponse, generateRegistrationOptions, verifyRegistrationResponse } = require('@simplewebauthn/server');
 const { AppError } = require('../utils/errores');
@@ -80,7 +81,7 @@ async function verificarLogin(datos) {
 // La huella queda en el lector (credencial "residente"): al marcar asistencia no hace falta decir quién es
 function opcionesRegistro(rpID, { nombre, documento }) {
   return generateRegistrationOptions({
-    rpName: 'GIRL FIT', rpID,
+    rpName: marca(), rpID,
     userName: String(documento || 'persona'), userDisplayName: String(nombre || 'Persona'),
     attestationType: 'none',
     authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', userVerification: 'required' }

@@ -7,6 +7,7 @@
 //      recepción y recién entonces se guarda la inscripción. Prueba que los recibió y aceptó ella misma.
 //   2) Hoja impresa firmada: para quien no tiene correo. Recepción imprime los términos y guarda la hoja.
 // Además, un cartel con QR a la página de términos para el mostrador.
+const { marca } = require('../utils/marca');
 const { AppError } = require('../utils/errores');
 const verificacion = require('./verificacionCorreoService');
 const emailService = require('./emailService');
@@ -26,13 +27,13 @@ async function enviarCodigo({ correo, nombre }, ip) {
   const r = await verificacion.solicitar(correo, ip, {
     enviar: async (destino, codigo) => emailService.enviar({
       to: destino,
-      subject: `Términos y condiciones de GIRL FIT: tu código ${codigo}`,
+      subject: `Términos y condiciones de ${marca()}: tu código ${codigo}`,
       html: emailService.plantilla('Términos y condiciones',
         `<p>Hola${nombreLimpio ? ' ' + escaparHtml(nombreLimpio.split(' ')[0]) : ''},</p>` +
         '<p>Antes de completar la inscripción, lee los <strong>términos y condiciones</strong> adjuntos (también están en nuestra página web). Si estás de acuerdo, dicta este código en recepción:</p>' +
         '<p style="font-size: 32px; letter-spacing: 8px; font-weight: bold; text-align: center; color: #333335;">' + escaparHtml(codigo) + '</p>' +
         '<p style="font-size: 12px; color: #777;">El código vence en 15 minutos. Si la inscripción es de un menor de edad, al dictarlo aceptas como su madre, padre o tutor. Si no pediste esto, ignora el correo.</p>'),
-      attachments: [{ filename: 'Terminos_y_Condiciones_GIRLFIT.pdf', content: await pdfService.generarTerminosYCondiciones(nombreLimpio, { modo: 'previo' }), contentType: 'application/pdf' }]
+      attachments: [{ filename: `Terminos_y_Condiciones_${require('../utils/marca').marcaArchivo()}.pdf`, content: await pdfService.generarTerminosYCondiciones(nombreLimpio, { modo: 'previo' }), contentType: 'application/pdf' }]
     })
   });
   return { correo: r.correo, vence_minutos: r.vence_minutos };

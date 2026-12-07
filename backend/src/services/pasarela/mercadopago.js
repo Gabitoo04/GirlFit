@@ -4,6 +4,7 @@
 // La tarjeta se tokeniza en el navegador con MercadoPago.js (Card Payment Brick) y Yape con mp.yape():
 // el número de tarjeta nunca pasa por nuestro servidor. Aquí solo se usa el token con el Access Token.
 // Variables: MP_PUBLIC_KEY, MP_ACCESS_TOKEN (de PRUEBA mientras se desarrolla).
+const { marca } = require('../../utils/marca');
 const crypto = require('crypto');
 const { AppError } = require('../../utils/errores');
 
@@ -81,12 +82,12 @@ async function crearCargo({ token: tokenPago, monto, descripcion, idempotencia, 
   const cuerpo = {
     transaction_amount: Number(monto),
     token: tokenPago,
-    description: String(descripcion || 'GIRL FIT').slice(0, 200),
+    description: String(descripcion || marca()).slice(0, 200),
     installments: esYape ? 1 : Math.max(1, parseInt(pago.installments, 10) || 1),
     payment_method_id: pago.payment_method_id,
     payer,
     external_reference: idempotencia,
-    statement_descriptor: 'GIRLFIT'
+    statement_descriptor: require('../../utils/marca').marcaTarjeta() // lo que ve la clienta en su estado de cuenta
   };
   if (!esYape && pago.issuer_id) cuerpo.issuer_id = String(pago.issuer_id);
 

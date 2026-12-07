@@ -7,6 +7,7 @@ import { puede } from '../nucleo/sesion';
 import { cambiarModoMenu, modoMenu } from '../nucleo/menuLateral';
 import { useAvisosModulos } from '../nucleo/avisosModulos';
 
+import { marca } from '../nucleo/marca';
 // Circulito con los avisos sin leer de ese módulo (pedido web, renovación, reclamo...): se va al entrar al módulo
 const Circulito = ({ n }) => (n > 0 ? <span className="gf-menu-aviso" aria-label={`${n} aviso${n === 1 ? '' : 's'} nuevo${n === 1 ? '' : 's'}`}>{n > 9 ? '9+' : n}</span> : null);
 
@@ -45,7 +46,7 @@ export default function Menu({ sesion, actual, ir, abrirBuscador }) {
   return (
     <nav className="sidebar" ref={caja} aria-label="Menú principal">
       <Enlace ruta="dashboard" ir={ir} className="logo-link">
-        <img src="/img/logo.png" alt="Logo GIRL FIT" className="logo-sidebar" />
+        <img src="/img/logo.png" alt={`Logo ${marca()}`} className="logo-sidebar" />
       </Enlace>
       <a href="/paginaweb/pages/index.html" target="_blank" rel="noopener" className="ver-web fw-bold mb-2">
         <i className="fas fa-arrow-up-right-from-square me-2"></i> Ver Web

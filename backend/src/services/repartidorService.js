@@ -11,6 +11,7 @@
 //    repartidor ve "En espera" (asignado, aún no listo) y "Listo"; marca "Lo recogí" (En camino) y "Entregado"
 //    (con una foto de la entrega; si es contraentrega, anota cómo le pagaron: el efectivo lo rinde en recepción).
 // Eliminar = borrado lógico. La foto y la ubicación se borran con el repartidor (datos personales).
+const { marca } = require('../utils/marca');
 const bcrypt = require('bcryptjs');
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
@@ -90,7 +91,7 @@ async function postular(d = {}) {
   const condiciones = require('./deliveryService').config().condiciones_repartidor;
   await require('./webService').coincideConDni({ documento: r.dni, nombres: r.nombres, apellidos: r.apellidos });
   const [[ya]] = await pool.query("SELECT estado FROM repartidores WHERE (dni = ? OR celular = ?) AND estado <> 'Eliminado' LIMIT 1", [r.dni, r.celular]);
-  if (ya) throw new AppError('Ya eres repartidor de GIRL FIT: entra a tu portal con tu celular y tu PIN.', 409);
+  if (ya) throw new AppError('Ya eres repartidor de ' + marca() + ': entra a tu portal con tu celular y tu PIN.', 409);
   const [[pendiente]] = await pool.query("SELECT id FROM postulaciones_repartidor WHERE dni = ? AND estado = 'Pendiente' LIMIT 1", [r.dni]);
   if (pendiente) throw new AppError('Ya recibimos tu postulación: te llamaremos a tu celular.', 409);
   const [ins] = await pool.query(

@@ -19,6 +19,7 @@ import { nombrePropio } from '../componentes/Ui.jsx';
 import { ControlesPagina, usePaginaLocal } from '../componentes/Paginado.jsx';
 import { rangoFecha } from '../nucleo/fechas';
 
+import { marca } from '../nucleo/marca';
 const ROSA = '#AD5577', ROSA_SUAVE = 'rgba(173, 85, 119, 0.15)', GRIS = '#B9B0A6', BORDE = '#E6DDD3';
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic'];
 const nombreMes = (m) => { const [a, n] = m.split('-').map(Number); return `${MESES[n - 1]} ${String(a).slice(2)}`; };
@@ -531,7 +532,7 @@ export default function Reportes({ sesion, ir, ruta }) {
               <ListaContactos lista={vencer && vencer.datos} falla={vencer && vencer.falla} vacio="Ninguna membresía por vencer sin renovar">
                 {(f) => (
                   <Contacto key={f.membresia_id} f={f} detalle={<>{f.tipo} · <b className={f.dias_restantes <= 1 ? 'text-danger' : ''}>{cuandoVence(f)}</b> ({fecha(f.vence)}){f.ultimo_aviso ? ` · último aviso ${fechaAviso(f.ultimo_aviso)}` : ''}</>}
-                    mensaje={`Hola ${primerNombre(f.nombre)}, te saludamos de GIRL FIT. Tu membresía vence el ${fecha(f.vence)}. ¿Te ayudamos a renovarla para que sigas entrenando?`}>
+                    mensaje={`Hola ${primerNombre(f.nombre)}, te saludamos de ${marca()}. Tu membresía vence el ${fecha(f.vence)}. ¿Te ayudamos a renovarla para que sigas entrenando?`}>
                     {f.correo ? <button type="button" className="rep-boton" title="Enviar recordatorio por correo" disabled={enviando.includes(f.membresia_id)} onClick={() => recordar(f.membresia_id)}><i className="fas fa-envelope"></i>Recordar</button> : null}
                     <a className="rep-boton rosa" href={`/pagos?renovar=${f.cliente_id}`} onClick={(e) => { e.preventDefault(); ir(`/pagos?renovar=${f.cliente_id}`); }}><i className="fas fa-sync-alt"></i>Renovar</a>
                   </Contacto>
@@ -542,7 +543,7 @@ export default function Reportes({ sesion, ir, ruta }) {
               <ListaContactos lista={noRenovaron && noRenovaron.datos} falla={noRenovaron && noRenovaron.falla} vacio="Nadie dejó vencer su membresía en ese período">
                 {(f, i) => (
                   <Contacto key={i} f={f} detalle={<>{f.tipo || 'Membresía'} · venció el {fecha(f.vencio)} (hace {f.dias} días) · {f.asistencias} asistencia(s)</>}
-                    mensaje={`Hola ${primerNombre(f.nombre)}, te extrañamos en GIRL FIT. ¿Te gustaría volver a entrenar con nosotras? Tenemos membresías para ti.`} />
+                    mensaje={`Hola ${primerNombre(f.nombre)}, te extrañamos en ${marca()}. ¿Te gustaría volver a entrenar con nosotras? Tenemos membresías para ti.`} />
                 )}
               </ListaContactos>
             </div>
@@ -550,7 +551,7 @@ export default function Reportes({ sesion, ir, ruta }) {
               <ListaContactos lista={inactivas && inactivas.datos} falla={inactivas && inactivas.falla} vacio="Todas las clientas con membresía vienen con regularidad">
                 {(f, i) => (
                   <Contacto key={i} f={f} detalle={<>{f.ultima_asistencia ? `Última asistencia: hace ${f.dias_sin_venir} días (${fecha(f.ultima_asistencia)})` : <b className="text-danger">Nunca vino</b>} · vence el {fecha(f.vence)}</>}
-                    mensaje={`Hola ${primerNombre(f.nombre)}, te saludamos de GIRL FIT. Hace unos días que no te vemos, ¿todo bien? Te esperamos para seguir con tu rutina.`} />
+                    mensaje={`Hola ${primerNombre(f.nombre)}, te saludamos de ${marca()}. Hace unos días que no te vemos, ¿todo bien? Te esperamos para seguir con tu rutina.`} />
                 )}
               </ListaContactos>
             </div>

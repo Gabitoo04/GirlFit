@@ -5,6 +5,7 @@
 // Menores de 18: consiente su padre, madre o tutor (la ley lo exige bajo 14; aquí se pide a todo menor).
 // Sin consentimiento vigente no se pueden registrar patrones y el escáner no reconoce a la clienta.
 // Revocar borra al instante sus patrones faciales y huellas.
+const { marca } = require('../utils/marca');
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errores');
 const { fechaLocal } = require('../utils/constantes');
@@ -13,8 +14,9 @@ const VERSION = 'v1-2026-10';
 const MAYORIA_EDAD = 18;
 const PARENTESCOS = ['Madre', 'Padre', 'Tutor legal'];
 
-const TEXTO = [
-  'Autorizo a GIRL FIT a recopilar y almacenar patrones de mi rostro y/o huella dactilar (datos biométricos) con la única finalidad de registrar mi asistencia al gimnasio.',
+// Función: lleva el nombre del gimnasio configurado (Datos del gimnasio) en el momento de usarlo
+const textoConsentimiento = () => [
+  'Autorizo a ' + marca() + ' a recopilar y almacenar patrones de mi rostro y/o huella dactilar (datos biométricos) con la única finalidad de registrar mi asistencia al gimnasio.',
   'Los patrones se guardan como vectores numéricos (no fotografías), no se comparten con terceros y se conservan solo mientras sea socia o hasta que revoque esta autorización.',
   'Puedo revocar este consentimiento en cualquier momento en recepción; mis patrones se eliminarán de inmediato y podré seguir asistiendo con registro manual.',
   'Ley N.° 29733, Ley de Protección de Datos Personales, y su reglamento.'
@@ -155,6 +157,7 @@ async function historial(clienteId) {
 }
 
 module.exports = {
-  VERSION, MAYORIA_EDAD, PARENTESCOS, TEXTO, TEXTO_MENOR, validarEdadYApoderado, validarNacimiento,
+  get TEXTO() { return textoConsentimiento(); },
+  VERSION, MAYORIA_EDAD, PARENTESCOS, TEXTO_MENOR, validarEdadYApoderado, validarNacimiento,
   validarDatos, registrarOtorgado, otorgar, revocar, exigirVigente, historial
 };

@@ -6,6 +6,7 @@
 // ese momento ("descansa un rato, vuelve mañana") y recepción ve un aviso en la campana. Si es menor y su apoderado
 // autorizó los avisos de ingreso, a él también le llega la foto ("sigue fuera de horario"), como en un colegio. asistencias.alerta_permanencia_en
 // evita repetirlo en la misma visita. La foto no se guarda: solo viaja en ese correo (igual que el aviso al apoderado).
+const { marca } = require('../utils/marca');
 const { pool } = require('../config/db');
 const emailService = require('./emailService');
 const { escaparHtml } = require('../utils/html');
@@ -52,7 +53,7 @@ async function revisar(asistenciaId, clienteId, { foto = null } = {}) {
           `<p><strong>Tienes más de ${textoLimite()} entrenando.</strong> Tu cuerpo también necesita recuperarse: descansa un rato y vuelve mañana.</p>` +
           emailService.detalle([['Ingreso de hoy', c.hora]]) +
           (imagen ? '<p style="text-align:center;"><img src="cid:foto-permanencia" alt="Foto de la cámara" width="240" style="width:240px; max-width:80%; border-radius:12px;"></p>' +
-            '<p style="font-size:12px; color:#777; text-align:center;">Foto tomada por la cámara del gimnasio. GIRL FIT no la guarda: solo se envía en este correo.</p>' : '')),
+            '<p style="font-size:12px; color:#777; text-align:center;">Foto tomada por la cámara del gimnasio. ' + marca() + ' no la guarda: solo se envía en este correo.</p>' : '')),
         attachments: imagen ? [{ filename: 'gimnasio.jpg', content: imagen, cid: 'foto-permanencia', contentType: 'image/jpeg' }] : []
       });
     }
@@ -60,13 +61,13 @@ async function revisar(asistenciaId, clienteId, { foto = null } = {}) {
     if (c.aviso_ingreso_apoderado && c.apoderado_correo && c.apoderado_correo !== destino) {
       await emailService.enviar({
         to: c.apoderado_correo,
-        subject: `${(c.nombres || c.nombre || '').trim().split(/\s+/)[0]} sigue en GIRL FIT fuera de horario`,
+        subject: `${(c.nombres || c.nombre || '').trim().split(/\s+/)[0]} sigue en ${marca()} fuera de horario`,
         html: emailService.plantilla('Aviso fuera de horario',
           `<p>Hola${c.apoderado_nombre ? ' ' + escaparHtml(c.apoderado_nombre.split(' ')[0]) : ''},</p>` +
           `<p><strong>${escaparHtml(c.nombre)}</strong> sigue en el gimnasio fuera de horario: lleva más de ${textoLimite()} entrenando. Le pedimos que descanse y vuelva mañana.</p>` +
           emailService.detalle([['Ingreso de hoy', c.hora], ['Vista por la cámara', c.ahora]]) +
           (imagen ? '<p style="text-align:center;"><img src="cid:foto-permanencia" alt="Foto de la cámara" width="240" style="width:240px; max-width:80%; border-radius:12px;"></p>' +
-            '<p style="font-size:12px; color:#777; text-align:center;">Foto tomada por la cámara del gimnasio. GIRL FIT no la guarda: solo se envía en este correo.</p>' : '') +
+            '<p style="font-size:12px; color:#777; text-align:center;">Foto tomada por la cámara del gimnasio. ' + marca() + ' no la guarda: solo se envía en este correo.</p>' : '') +
           '<p style="font-size:12px; color:#777;">Recibes este aviso porque autorizaste los avisos de ingreso en la inscripción. Para dejar de recibirlo, avísanos en recepción.</p>'),
         attachments: imagen ? [{ filename: 'gimnasio.jpg', content: imagen, cid: 'foto-permanencia', contentType: 'image/jpeg' }] : []
       });

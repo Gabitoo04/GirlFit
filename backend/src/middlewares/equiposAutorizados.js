@@ -4,6 +4,7 @@
 // Libre para todos: página web, app de las clientas, Mi cuenta (/api/publico), portal del repartidor, archivos estáticos y /equipo
 // (donde se canjea el código). Todo lo demás (login, pantallas del panel y API interna) exige el equipo.
 // Desde fuera, la dirección principal lleva a la página web. EQUIPOS_AUTORIZADOS=false lo desactiva.
+const { marca } = require('../utils/marca');
 const equipos = require('../services/equiposService');
 const { limitarSolicitudes } = require('./limitarIntentos');
 
@@ -17,7 +18,7 @@ const esLibre = (req) => LIBRE.some(re => re.test(req.path)) || (req.method === 
 const esc = (t) => String(t || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function pagina({ error = '', ok = '' } = {}) {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GIRL FIT · Equipo no autorizado</title><link rel="icon" href="/img/logo.png"><style>
+<title>${marca()} · Equipo no autorizado</title><link rel="icon" href="/img/logo.png"><style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#FDF0F5;font-family:'Segoe UI',system-ui,sans-serif;color:#2E2E2E;padding:1rem;box-sizing:border-box}
 .caja{max-width:420px;width:100%;padding:2.2rem 1.8rem;text-align:center;background:#fff;border-radius:20px;box-shadow:0 2px 12px rgba(101,12,53,.08)}
 img{height:70px}h1{color:#8A2F57;font-size:1.3rem;margin:1rem 0 .5rem}p{color:#5B5B5B;line-height:1.5;margin:.4rem 0;font-size:.95rem}
@@ -26,7 +27,7 @@ input{width:100%;box-sizing:border-box;margin:.35rem 0 .9rem;padding:.75rem;bord
 button{width:100%;background:#AD5577;color:#fff;border:0;border-radius:30px;padding:.8rem;font-weight:700;font-size:1rem;cursor:pointer}
 .error{background:#fdecec;color:#a12a2a;border-radius:10px;padding:.6rem;font-size:.9rem;margin-top:1rem}.ok{background:#e9f7ef;color:#1e7a46;border-radius:10px;padding:.6rem;font-size:.9rem;margin-top:1rem}
 a{color:#AD5577;font-weight:600}</style></head><body><div class="caja">
-<img src="/img/logo-web.png" alt="GIRL FIT"><h1>Este equipo no está autorizado</h1>
+<img src="/img/logo-web.png" alt="${marca()}"><h1>Este equipo no está autorizado</h1>
 <p>El panel del personal solo se abre en los equipos del gimnasio.</p>
 <p>¿Eres del personal? Pide al administrador un <b>código de autorización</b> y escríbelo aquí (sirve una sola vez).</p>
 ${error ? `<div class="error">${esc(error)}</div>` : ''}${ok ? `<div class="ok">${esc(ok)}</div>` : ''}
