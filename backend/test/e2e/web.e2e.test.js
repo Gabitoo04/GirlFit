@@ -363,17 +363,20 @@ describe('Página web en el navegador', { skip: !nav.rutaNavegador() && 'No se e
       [s.dni, 'Jr. Las Flores 456, dpto 201', 'José Leonardo Ortiz', 'Casa verde', true]);
     await page.click('.swal2-confirm');
     await nav.esperarTitulo(page, /Confirmar pedido/); // el correo ya verificado no pide otro código
-    // ¿Con cuánto pagas? Elige un billete más grande: ve su vuelto
-    await page.waitForSelector('#w_paga_con_1');
-    await page.click('#w_paga_con_1');
-    await page.waitForFunction(() => /Vuelto: S\/ /.test(document.getElementById('w_vuelto').textContent));
-    // "Otro monto" menor que el total: no deja seguir
-    const ultima = await page.$$eval('[name="w_paga_con"]', xs => xs.length - 1);
-    await page.click(`#w_paga_con_${ultima}`);
-    await page.type('#w_paga_con_otro', '1');
+    // ¿Cómo pagas al recibir? Con Yape, Plin o tarjeta no se pide vuelto (antes se podía pedir igual)
+    await page.waitForSelector('#w_medio_digital');
+    await page.click('label[for="w_medio_digital"]');
+    assert.equal(await page.$eval('#w_caja_efectivo', x => x.classList.contains('d-none')), true, 'con Yape no aparece el campo del vuelto');
+    // En efectivo: un solo campo "¿Con cuánto pagas?"; menos que el total no deja seguir
+    await page.click('label[for="w_medio_efectivo"]');
+    assert.equal(await page.$$eval('#w_caja_efectivo input', xs => xs.length), 1, 'un solo campo, sin casillas de montos');
+    await page.type('#w_paga_con', '1');
     await page.click('.swal2-confirm');
-    assert.match(await nav.textoAlerta(page), /el total es/);
-    await page.click('#w_paga_con_1');
+    assert.match(await nav.textoAlerta(page), /al menos el total/);
+    await page.$eval('#w_paga_con', x => { x.value = ''; });
+    const total = Number((await nav.textoAlerta(page)).match(/al recibir: S\/ ([\d.]+)/)[1]);
+    await page.type('#w_paga_con', String(Math.ceil(total / 10) * 10 + 10)); // un billete más grande que el total
+    await page.waitForFunction(() => /Vuelto: S\/ /.test(document.getElementById('w_vuelto').textContent));
     await page.click('.swal2-confirm');
     await nav.esperarTitulo(page, /Pedido recibido|No se pudo/, 40000); // en GitHub la máquina es lenta: a veces pasaba de 15 s
     assert.match(await nav.textoAlerta(page), /al recibirlo con S\/ [\d.]+ \(vuelto S\/ /);

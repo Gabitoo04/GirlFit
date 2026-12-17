@@ -85,13 +85,6 @@ function Distritos({ valor, distritos, alCambiar, textoCosto = () => '' }) {
   );
 }
 
-// Vuelto del delivery: montos con los que podría pagar en efectivo (el billete que cubre el total), máx. S/ 200 de vuelto
-function billetesPara(total) {
-  const t = Math.round(Number(total) * 100);
-  const montos = [10, 20, 50, 100, 200].map(b => Math.ceil(t / (b * 100)) * b * 100).filter(m => m > t && m - t <= 20000);
-  return [...new Set(montos)].sort((a, b) => a - b).slice(0, 4).map(m => m / 100);
-}
-
 // Compara distritos sin tildes ni mayúsculas ("Monsefu" = "Monsefú")
 const claveDistrito = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -178,8 +171,9 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
   const [delivery, setDelivery] = useState(null);
   const [entrega, setEntrega] = useState('Recojo');
   const [pagoAlRecibir, setPagoAlRecibir] = useState(false);
-  const [pagaCon, setPagaCon] = useState(''); // '' = exacto o con Yape/Plin/tarjeta; un monto; 'otro' = lo escribe
-  const [pagaConOtro, setPagaConOtro] = useState('');
+  // Pago al recibir: en efectivo (con un solo campo "¿Con cuánto pagas?", vacío = exacto) o con Yape, Plin o tarjeta (sin vuelto)
+  const [medioRecibir, setMedioRecibir] = useState('efectivo');
+  const [pagaCon, setPagaCon] = useState('');
   const [envio, setEnvio] = useState({ direccion: '', distrito: '', referencia: '', celular: datos.celular || '' });
   const [punto, setPunto] = useState(null);
   const [ayudaMapa, setAyudaMapa] = useState('Si quieres, toca el mapa en tu casa para que el repartidor llegue más rápido. Con la dirección escrita basta.');
@@ -347,9 +341,11 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
     clave.current = clave.current || nuevaClave();
     const cuerpo = { ...cuerpoBase(), clave: clave.current };
     if (entrega === 'Delivery' && pagoAlRecibir) {
-      const con = pagaCon === 'otro' ? Number(String(pagaConOtro).replace(',', '.')) : Number(pagaCon) || null;
-      if (pagaCon === 'otro' && !(con >= cotizacion.total)) { setError(`Escribe con cuánto pagarás: el total es ${soles(cotizacion.total)}.`); return; }
-      if (con) cuerpo.paga_con = con;
+      const texto = medioRecibir === 'efectivo' ? String(pagaCon).trim() : '';
+      const con = texto ? Number(texto.replace(',', '.')) : null;
+      if (texto && !(con >= cotizacion.total)) { setError(`Con cuánto pagas debe ser al menos el total: ${soles(cotizacion.total)}.`); return; }
+      if (con && con - cotizacion.total > 200) { setError('El repartidor lleva como máximo S/ 200 de vuelto. Escribe un monto más cercano al total.'); return; }
+      if (con > cotizacion.total) cuerpo.paga_con = con;
       setEnviando(true);
       try {
         const r = await miCuenta.pedirTienda(clienteId, cuerpo);
@@ -384,10 +380,8 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
   }
   const alRecibir = entrega === 'Delivery' && pagoAlRecibir;
   const totalPedido = cotizacion ? cotizacion.total : 0;
-  // Si cambia el total, el monto elegido ya no sirve: vuelve a "exacto"
-  useEffect(() => { setPagaCon(''); setPagaConOtro(''); }, [totalPedido]);
-  const conOtro = Number(String(pagaConOtro).replace(',', '.'));
-  const vueltoOtro = pagaCon === 'otro' && conOtro > totalPedido ? Math.round((conOtro - totalPedido) * 100) / 100 : 0;
+  const conEfectivo = Number(String(pagaCon).replace(',', '.'));
+  const vuelto = medioRecibir === 'efectivo' && conEfectivo > totalPedido ? Math.round((conEfectivo - totalPedido) * 100) / 100 : 0;
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={cerrar}>
@@ -475,22 +469,24 @@ function Carrito({ visible, cerrar, clienteId, datos, productos, carrito, cambia
               ) : null}
               {cotizacion && alRecibir ? (
                 <View style={{ marginTop: 12 }}>
-                  <Text style={estilos.etiqueta}>¿Con cuánto pagas?</Text>
-                  <Text style={estilos.gris}>Si pagas en efectivo con un billete más grande, el repartidor lleva tu vuelto.</Text>
+                  <Text style={estilos.etiqueta}>¿Cómo pagas al recibir?</Text>
                   <View style={estilos.fichas}>
-                    {[{ id: '', texto: 'Exacto o con Yape/Plin/tarjeta' }, ...billetesPara(cotizacion.total).map(m => ({ id: String(m), texto: soles(m) })), { id: 'otro', texto: 'Otro monto' }].map(o => {
-                      const activa = pagaCon === o.id;
+                    {[{ id: 'efectivo', texto: 'Efectivo' }, { id: 'digital', texto: 'Yape, Plin o tarjeta' }].map(o => {
+                      const activa = medioRecibir === o.id;
                       return (
-                        <Pressable key={o.id || 'exacto'} onPress={() => setPagaCon(o.id)} style={[estilos.ficha, activa && estilos.fichaActiva]} accessibilityRole="radio" accessibilityState={{ checked: activa }}>
+                        <Pressable key={o.id} onPress={() => setMedioRecibir(o.id)} style={[estilos.ficha, activa && estilos.fichaActiva]} accessibilityRole="radio" accessibilityState={{ checked: activa }}>
                           <Text style={[estilos.fichaTexto, activa && { color: '#fff' }]}>{o.texto}</Text>
                         </Pressable>
                       );
                     })}
                   </View>
-                  {pagaCon === 'otro' ? <Campo etiqueta="Pagaré con (S/)" value={pagaConOtro} maxLength={7} keyboardType="decimal-pad" placeholder="Ej.: 200"
-                    onChangeText={t => setPagaConOtro(t.replace(/[^\d.,]/g, ''))} /> : null}
-                  {pagaCon && pagaCon !== 'otro' ? <Text style={[estilos.texto, { marginTop: 6 }]}>Vuelto: <Text style={{ fontWeight: '700' }}>{soles(Math.round((Number(pagaCon) - cotizacion.total) * 100) / 100)}</Text></Text> : null}
-                  {vueltoOtro ? <Text style={[estilos.texto, { marginTop: 6 }]}>Vuelto: <Text style={{ fontWeight: '700' }}>{soles(vueltoOtro)}</Text></Text> : null}
+                  {medioRecibir === 'efectivo' ? (
+                    <>
+                      <Campo etiqueta="¿Con cuánto pagas? (S/)" value={pagaCon} maxLength={7} keyboardType="decimal-pad" placeholder="Vacío si pagas el monto exacto"
+                        onChangeText={t => setPagaCon(t.replace(/[^\d.,]/g, ''))} />
+                      {vuelto ? <Text style={[estilos.texto, { marginTop: 6 }]}>Vuelto: <Text style={{ fontWeight: '700' }}>{soles(vuelto)}</Text></Text> : null}
+                    </>
+                  ) : <Text style={estilos.gris}>Pagas al repartidor con Yape, Plin o tarjeta: no hace falta vuelto.</Text>}
                 </View>
               ) : null}
               <MensajeError texto={error} />

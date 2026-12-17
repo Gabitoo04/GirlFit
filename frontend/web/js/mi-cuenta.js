@@ -6,6 +6,8 @@
 // Un apoderado entra con SU documento y ve a los menores a su cargo (y su propia cuenta, si también es socia).
 // Nombre del gimnasio (Configuración → Datos del gimnasio): el servidor lo deja en <meta name="gf-marca">
 function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]'); return (m && m.content) || 'GIRL FIT'; }
+// Trato según el público del gimnasio (Datos del gimnasio): solo mujeres -> femenino; mixto -> la otra forma
+function generoWeb(femenino, mixto) { const m = document.querySelector('meta[name="gf-marca"]'); return m && m.getAttribute('data-publico') === 'mixto' ? mixto : femenino; }
 
 (function () {
   // App de las clientas (/app): en el celular conviene quedar dentro; el service worker muestra "Sin conexión"
@@ -172,7 +174,7 @@ function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]');
       aviso.id = 'mcRecuperada';
       aviso.className = 'alert alert-success alert-dismissible fade show';
       aviso.setAttribute('role', 'status');
-      aviso.innerHTML = '<b>¡Bienvenida de vuelta!</b> Recuperaste tu cuenta: ya no se eliminará. Todo sigue como lo dejaste.<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>';
+      aviso.innerHTML = '<b>' + generoWeb('¡Bienvenida de vuelta!', '¡Qué bueno verte de vuelta!') + '</b> Recuperaste tu cuenta: ya no se eliminará. Todo sigue como lo dejaste.<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>';
       $('mcPanel').prepend(aviso);
     }
     cargarClases();
@@ -450,8 +452,8 @@ function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]');
             <div class="mc-sub">Premio: ${esc(x.premio)}${x.cumplido ? ' · <b class="text-success">¡Logrado!</b>' : ''}</div></div>`).join('')}
         </div></div>` : ''}
         ${a.activo ? `<div class="col-12"><div class="mc-tarjeta mc-amigas">
-          <h4><i class="bi bi-heart"></i>Trae a tu amiga</h4>
-          <p class="mb-2">Si una amiga se inscribe con tu código, <b>tú ganas ${a.dias_invita} días</b> y <b>ella empieza con ${a.dias_amiga} días extra</b>.</p>
+          <h4><i class="bi bi-heart"></i>${generoWeb('Trae a tu amiga', 'Invita a alguien')}</h4>
+          <p class="mb-2">Si ${generoWeb('una amiga', 'alguien')} se inscribe con tu código, <b>tú ganas ${a.dias_invita} días</b> y <b>${generoWeb('ella', 'esa persona')} empieza con ${a.dias_amiga} días extra</b>.</p>
           <div class="mc-codigo-amiga"><code>${esc(a.codigo)}</code>
             <a class="btn btn-sm mc-btn-wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`¡Entrena conmigo en ${marcaWeb()}! Inscríbete con mi código ${a.codigo} y empiezas con ${a.dias_amiga} días gratis: ${a.enlace}`)}"><i class="bi bi-whatsapp"></i> Compartir</a>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-copiar="${esc(a.enlace)}"><i class="bi bi-link-45deg"></i> Copiar enlace</button></div>

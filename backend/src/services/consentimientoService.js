@@ -157,7 +157,7 @@ async function historial(clienteId) {
 }
 
 module.exports = {
-  get TEXTO() { return textoConsentimiento(); },
+  get TEXTO() { return require('../utils/marca').adaptarTodo(textoConsentimiento()); },
   VERSION, MAYORIA_EDAD, PARENTESCOS, TEXTO_MENOR, validarEdadYApoderado, validarNacimiento,
   validarDatos, registrarOtorgado, otorgar, revocar, exigirVigente, historial
 };

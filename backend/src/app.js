@@ -160,6 +160,8 @@ function completarMarca(html) {
     .replaceAll('__LEMA_MIN__', mujeres ? 'gimnasio solo para mujeres' : 'gimnasio')
     .replace(/<!--solo-mujeres-->([\s\S]*?)<!--\/solo-mujeres-->/g, (t, dentro) => (mujeres ? dentro : ''))
     .replace(/<!--mixto-->([\s\S]*?)<!--\/mixto-->/g, (t, dentro) => (mujeres ? '' : dentro))
+    // Trato: {{g:femenino|mixto}} (socia/socio, Bienvenida/Te damos la bienvenida...)
+    .replace(/\{\{g:([^|}]*)\|([^}]*)\}\}/g, (t, femenino, mixto) => (mujeres ? femenino : mixto))
     .replace(/<head>/i, `<head>\n<meta name="gf-marca" content="${m}" data-publico="${mujeres ? 'mujeres' : 'mixto'}">`);
 }
 // Estilos y código propios de la web: cada <script src> y <link href> recibe ?v= según la fecha de su archivo, y con

@@ -48,7 +48,8 @@ async function aClientes(clienteIds, { titulo, cuerpo, datos = {} }) {
   try {
     const tokens = await tokensDe(clienteIds);
     if (!tokens.length) return 0;
-    const mensajes = tokens.map(to => ({ to, title: String(titulo).slice(0, 100), body: String(cuerpo || '').slice(0, 300), data: datos, sound: 'default', channelId: 'avisos', priority: 'high' }));
+    const { adaptar } = require('../utils/marca'); // gimnasio mixto: sin trato en femenino
+    const mensajes = tokens.map(to => ({ to, title: adaptar(String(titulo)).slice(0, 100), body: adaptar(String(cuerpo || '')).slice(0, 300), data: datos, sound: 'default', channelId: 'avisos', priority: 'high' }));
     if (process.env.PUSH_SIMULADO === '1') { enviados.push(...mensajes); return mensajes.length; }
     for (let i = 0; i < mensajes.length; i += LOTE) await enviarLote(mensajes.slice(i, i + LOTE));
     return mensajes.length;

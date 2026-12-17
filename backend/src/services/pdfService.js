@@ -7,6 +7,9 @@ function crearPdf(opciones, dibujar) {
   return new Promise((resolve, reject) => {
     try {
       const doc = new PDFDocument(opciones);
+      // Gimnasio mixto: todo texto del PDF pasa sin trato en femenino (utils/marca.js)
+      const escribir = doc.text.bind(doc);
+      doc.text = (texto, ...resto) => escribir(typeof texto === 'string' ? require('../utils/marca').adaptar(texto) : texto, ...resto);
       const buffers = [];
       doc.on('data', buffers.push.bind(buffers));
       doc.on('end', () => resolve(Buffer.concat(buffers)));

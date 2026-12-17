@@ -5,6 +5,8 @@
 // (/js/pagoOnline.js: Mercado Pago o simulador según el servidor).
 // Nombre del gimnasio (Configuración → Datos del gimnasio): el servidor lo deja en <meta name="gf-marca">
 function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]'); return (m && m.content) || 'GIRL FIT'; }
+// Trato según el público del gimnasio (Datos del gimnasio): solo mujeres -> femenino; mixto -> la otra forma
+function generoWeb(femenino, mixto) { const m = document.querySelector('meta[name="gf-marca"]'); return m && m.getAttribute('data-publico') === 'mixto' ? mixto : femenino; }
 
 (function () {
   const escaparHTML = window.escaparHTML = window.escaparHTML || function (t) {
@@ -147,7 +149,7 @@ function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]');
                 ${(beneficios.length ? beneficios : ['Zona de pesas y cardio', 'Acceso con reconocimiento facial']).map(b => `<li><i class="bi bi-check-circle-fill"></i>${escaparHTML(b)}</li>`).join('')}
               </ul>
               <button class="btn-plan ${esRecomendada ? 'btn-plan-claro' : 'btn-plan-outline'} w-100" data-web="inscribir" data-id="${Number(p.id)}">${esRecomendada ? 'Quiero esta membresía' : 'Inscribirme'}</button>
-              <button class="btn btn-link w-100 mt-2 text-decoration-none plan-renovar" data-web="renovar" data-id="${Number(p.id)}">Ya soy socia, renovar</button>
+              <button class="btn btn-link w-100 mt-2 text-decoration-none plan-renovar" data-web="renovar" data-id="${Number(p.id)}">${generoWeb('Ya soy socia, renovar', 'Ya soy socio, renovar')}</button>
             </div>
           </div>`;
       }).join('');
@@ -225,7 +227,7 @@ function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]');
       try {
         const r = await fetch(`/api/publico/amiga/${encodeURIComponent(c)}`).then(x => x.json().then(d => ({ ok: x.ok, d })));
         aviso.className = `small fw-bold ${r.ok ? 'text-success' : 'text-danger'}`;
-        aviso.textContent = r.ok ? `Te invitó ${r.d.nombre}: al pagar empiezas con +${r.d.dias_amiga} días gratis (y ella también gana días).` : (r.d.error || 'Ese código no existe.');
+        aviso.textContent = r.ok ? `Te invitó ${r.d.nombre}: al pagar empiezas con +${r.d.dias_amiga} días gratis (y ${generoWeb('ella', 'esa persona')} también gana días).` : (r.d.error || 'Ese código no existe.');
       } catch (e) { aviso.textContent = ''; }
     }, 350);
   }
@@ -309,7 +311,7 @@ function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]');
           ${campo('w_cel', 'Celular', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}
           ${campo('w_correo', 'Correo (te enviamos la confirmación)', 'type="email" maxlength="150"')}
           ${campo('w_nac', 'Fecha de nacimiento', `type="date" min="${haceAnios(110)}" max="${haceAnios(18)}"`)}
-          ${campo('w_amiga', '¿Te invitó una amiga? Su código (opcional)', `maxlength="12" autocomplete="off" style="text-transform:uppercase" value="${escaparHTML(codigoAmiga())}"`)}
+          ${campo('w_amiga', generoWeb('¿Te invitó una amiga? Su código (opcional)', '¿Te invitó alguien? Su código (opcional)'), `maxlength="12" autocomplete="off" style="text-transform:uppercase" value="${escaparHTML(codigoAmiga())}"`)}
           <div class="small fw-bold" id="w_amiga_aviso"></div>
           <div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="w_terminos">
             <label class="form-check-label small" for="w_terminos">Leí y acepto los <a href="#" data-ver-terminos>términos y condiciones</a> y la <a href="#" data-ver-terminos>política de privacidad</a>, y declaro estar apta para hacer ejercicio (te enviamos una copia por correo).</label></div>
@@ -357,7 +359,7 @@ function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]');
     try { revision = await api('/api/publico/inscripcion/revisar', cuerpo); } catch (e) { Swal.fire('Revisa tus datos', escaparHTML(e.message), 'warning'); return; }
     // Vino con su pase de invitada: el descuento ya está en el precio
     if (revision.descuento_invitada > 0) {
-      const ok = await Swal.fire({ icon: 'success', title: '¡Tienes tu descuento de invitada!', html: `Ahorras <b>${soles(revision.descuento_invitada)}</b>: pagas <b>${soles(revision.precio)}</b> en vez de ${soles(plan.precio)}.`, showCancelButton: true, confirmButtonText: 'Continuar al pago', cancelButtonText: 'Cancelar' });
+      const ok = await Swal.fire({ icon: 'success', title: generoWeb('¡Tienes tu descuento de invitada!', '¡Tienes tu descuento de invitado!'), html: `Ahorras <b>${soles(revision.descuento_invitada)}</b>: pagas <b>${soles(revision.precio)}</b> en vez de ${soles(plan.precio)}.`, showCancelButton: true, confirmButtonText: 'Continuar al pago', cancelButtonText: 'Cancelar' });
       if (!ok.isConfirmed) return;
     }
     const r = await PagoOnline.pagar({
@@ -367,7 +369,7 @@ function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]');
     if (!r) return;
     if (!r.ok) { if (!r.mostrado) Swal.fire('No se pudo completar', r.datos.error || 'Intenta nuevamente.', 'error'); return; }
     Swal.fire({
-      icon: 'success', title: '¡Bienvenida a ' + marcaWeb() + '!',
+      icon: 'success', title: generoWeb('¡Bienvenida a ', '¡Te damos la bienvenida a ') + marcaWeb() + '!',
       html: `Tu membresía <b>${escaparHTML(plan.nombre)}</b> está activa del <b>${fecha(r.datos.inicio)}</b> al <b>${fecha(r.datos.vence)}</b>.<br>
              Comprobante: <b>${escaparHTML(r.datos.comprobante || '')}</b><br><br>
              <small>Acércate a recepción con tu DNI. Te enviamos la confirmación a tu correo.</small>`
@@ -447,7 +449,7 @@ function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]');
             <div class="producto-img position-relative">${p.precio_normal ? '<span class="producto-oferta">OFERTA</span>' : ''}${p.imagen ? `<img src="${escaparHTML(p.imagen)}" alt="${escaparHTML(p.nombre)}" loading="lazy">` : '<i class="bi bi-bag"></i>'}</div>
             <div class="p-3 d-flex flex-column flex-grow-1">
               <span class="producto-cat">${escaparHTML(p.categoria || '')}${p.presentacion ? ' · ' + escaparHTML(p.presentacion) : ''}</span>
-              ${p.descuento_socias > 0 ? `<span class="producto-socias" title="Con tu membresía vigente, al pagar con tu DNI"><i class="bi bi-stars"></i> Socias -${Number(p.descuento_socias)}%</span>` : ''}
+              ${p.descuento_socias > 0 ? `<span class="producto-socias" title="Con tu membresía vigente, al pagar con tu DNI"><i class="bi bi-stars"></i> ${generoWeb('Socias', 'Socios')} -${Number(p.descuento_socias)}%</span>` : ''}
               <h6 class="mt-1 mb-2">${escaparHTML(p.nombre)}</h6>
               <div class="mt-auto d-flex justify-content-between align-items-center">
                 <span>${p.precio_normal ? `<s class="producto-normal">${soles(p.precio_normal)}</s> ` : ''}<span class="producto-precio">${soles(p.precio)}</span></span>
@@ -752,42 +754,45 @@ function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]');
     }
   }
 
-  // Confirmación del pedido que paga al recibir, con "¿Con cuánto pagas?" (vuelto del delivery). Devuelve null si
-  // eligió corregir, o { paga_con } (null = exacto o con Yape, Plin o tarjeta). Máximo S/ 200 de vuelto.
-  function billetesPara(total) {
-    const t = Math.round(Number(total) * 100);
-    const montos = [10, 20, 50, 100, 200].map(b => Math.ceil(t / (b * 100)) * b * 100).filter(m => m > t && m - t <= 20000);
-    return [...new Set(montos)].sort((a, b) => a - b).slice(0, 4).map(m => m / 100);
-  }
+  // Confirmación del pedido que paga al recibir. Primero cómo paga (efectivo, o Yape/Plin/tarjeta); solo en efectivo
+  // aparece UN campo "¿Con cuánto pagas?" (vacío = exacto) y se muestra el vuelto. Devuelve null si eligió corregir,
+  // o { paga_con } (null = exacto o con Yape, Plin o tarjeta). Máximo S/ 200 de vuelto.
   async function confirmarAlRecibir(detalle, total, textoCorregir) {
-    const opciones = [['', 'Exacto, o con Yape, Plin o tarjeta'], ...billetesPara(total).map(m => [String(m), `Efectivo con ${soles(m)}`]), ['otro', 'Efectivo con otro monto']];
     const r = await Swal.fire({
       icon: 'question', title: 'Confirmar pedido',
       html: `${detalle}<br>Total a pagar al recibir: <b>${soles(total)}</b>
-        <div class="text-start mt-3"><div class="fw-bold small mb-1">¿Con cuánto pagas?</div>
-        <div class="small text-muted mb-2">Si pagas en efectivo con un billete más grande, el repartidor lleva tu vuelto.</div>
-        ${opciones.map(([v, t], i) => `<div class="form-check"><input class="form-check-input" type="radio" name="w_paga_con" id="w_paga_con_${i}" value="${v}"${i === 0 ? ' checked' : ''}>
-          <label class="form-check-label small" for="w_paga_con_${i}">${t}</label></div>`).join('')}
-        <input id="w_paga_con_otro" class="form-control mt-2 d-none" inputmode="decimal" maxlength="7" placeholder="Pagaré con S/ ...">
-        <div id="w_vuelto" class="small fw-bold mt-2"></div></div>`,
+        <div class="text-start mt-3"><div class="fw-bold small mb-1">¿Cómo pagas al recibir?</div>
+        <div class="btn-group w-100" role="group" aria-label="Cómo pagas al recibir">
+          <input type="radio" class="btn-check" name="w_medio" id="w_medio_efectivo" value="efectivo" checked>
+          <label class="btn btn-outline-secondary btn-sm" for="w_medio_efectivo">Efectivo</label>
+          <input type="radio" class="btn-check" name="w_medio" id="w_medio_digital" value="digital">
+          <label class="btn btn-outline-secondary btn-sm" for="w_medio_digital">Yape, Plin o tarjeta</label>
+        </div>
+        <div id="w_caja_efectivo" class="mt-2">
+          <label class="small fw-bold mb-1" for="w_paga_con">¿Con cuánto pagas? (S/)</label>
+          <input id="w_paga_con" class="form-control" inputmode="decimal" maxlength="7" placeholder="Déjalo vacío si pagas el monto exacto">
+          <div id="w_vuelto" class="small fw-bold mt-1"></div>
+        </div></div>`,
       showCancelButton: true, confirmButtonText: 'Hacer el pedido', cancelButtonText: textoCorregir, focusConfirm: false,
       didOpen: (popup) => {
-        const otro = popup.querySelector('#w_paga_con_otro');
+        const campo = popup.querySelector('#w_paga_con');
         const mostrar = () => {
-          const v = (popup.querySelector('[name="w_paga_con"]:checked') || {}).value || '';
-          otro.classList.toggle('d-none', v !== 'otro');
-          const con = v === 'otro' ? Number(otro.value.replace(',', '.')) : Number(v);
-          popup.querySelector('#w_vuelto').textContent = con > total ? `Vuelto: ${soles(Math.round((con - total) * 100) / 100)}` : '';
+          const efectivo = popup.querySelector('#w_medio_efectivo').checked;
+          popup.querySelector('#w_caja_efectivo').classList.toggle('d-none', !efectivo);
+          const con = Number(campo.value.replace(',', '.'));
+          popup.querySelector('#w_vuelto').textContent = efectivo && con > total ? `Vuelto: ${soles(Math.round((con - total) * 100) / 100)}` : '';
         };
-        popup.querySelectorAll('[name="w_paga_con"]').forEach(x => x.addEventListener('change', () => { mostrar(); if (x.value === 'otro' && x.checked) otro.focus(); }));
-        otro.addEventListener('input', () => { otro.value = otro.value.replace(/[^\d.,]/g, ''); mostrar(); });
+        popup.querySelectorAll('[name="w_medio"]').forEach(x => x.addEventListener('change', mostrar));
+        campo.addEventListener('input', () => { campo.value = campo.value.replace(/[^\d.,]/g, ''); mostrar(); });
       },
       preConfirm: () => {
-        const v = (document.querySelector('[name="w_paga_con"]:checked') || {}).value || '';
-        if (v !== 'otro') return { paga_con: v ? Number(v) : null };
-        const con = Number(document.getElementById('w_paga_con_otro').value.replace(',', '.'));
-        if (!(con >= total)) return Swal.showValidationMessage(`Escribe con cuánto pagarás: el total es ${soles(total)}.`);
-        if (con - total > 200) return Swal.showValidationMessage('El repartidor lleva como máximo S/ 200 de vuelto. Elige un monto más cercano al total.');
+        // Yape, Plin o tarjeta: no hay vuelto
+        if (!document.getElementById('w_medio_efectivo').checked) return { paga_con: null };
+        const texto = document.getElementById('w_paga_con').value.trim();
+        if (!texto) return { paga_con: null }; // efectivo exacto
+        const con = Number(texto.replace(',', '.'));
+        if (!(con >= total)) return Swal.showValidationMessage(`Con cuánto pagas debe ser al menos el total: ${soles(total)}.`);
+        if (con - total > 200) return Swal.showValidationMessage('El repartidor lleva como máximo S/ 200 de vuelto. Escribe un monto más cercano al total.');
         return { paga_con: con > total ? con : null };
       }
     });
@@ -804,13 +809,13 @@ function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]');
   }
   async function pase() {
     const c = await configPase();
-    if (!c.activo) return Swal.fire('Pase de invitada', 'Por ahora no estamos dando pases. Escríbenos y te ayudamos.', 'info');
+    if (!c.activo) return Swal.fire(generoWeb('Pase de invitada', 'Pase de un día'), 'Por ahora no estamos dando pases. Escríbenos y te ayudamos.', 'info');
     const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     const opciones = Array.from({ length: c.dias + 1 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); const v = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return [v, i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : `${DIAS[d.getDay()]} ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`]; });
     const f = await Swal.fire({
       title: 'Prueba un día gratis',
       html: `<div class="text-start">
-          <p class="small text-muted">Ven a conocernos sin pagar. Es un pase por persona, para quien todavía no es socia.${c.descuento > 0 ? ` Si te gusta, al día siguiente te enviamos un <b>descuento de ${soles(c.descuento)}</b> para inscribirte.` : ''}</p>
+          <p class="small text-muted">Ven a conocernos sin pagar. Es un pase por persona, para quien todavía no es ${generoWeb('socia', 'socio')}.${c.descuento > 0 ? ` Si te gusta, al día siguiente te enviamos un <b>descuento de ${soles(c.descuento)}</b> para inscribirte.` : ''}</p>
           ${campo('w_dni', 'DNI', 'inputmode="numeric" maxlength="8"')}
           ${camposNombre()}
           ${campo('w_cel', 'Celular', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}
@@ -852,7 +857,7 @@ function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]');
     let q;
     try { q = await api('/api/publico/mi-cuenta/tienda/cotizar', cuerpo); } catch (e) { await Swal.fire('No se pudo continuar', escaparHTML(e.message), 'error'); return pagarCarrito(); }
     const detalle = [
-      q.socia ? `Precio de socia: ahorras <b>${soles(q.descuento)}</b>` : '',
+      q.socia ? `${generoWeb('Precio de socia', 'Precio de socio')}: ahorras <b>${soles(q.descuento)}</b>` : '',
       ...(q.combos || []).map(c => `${escaparHTML(c.nombre)}${c.veces > 1 ? ` ×${c.veces}` : ''}: ahorras <b>${soles(c.descuento)}</b>`),
       datos.entrega === 'Delivery' ? `Envío: <b>${q.envio > 0 ? soles(q.envio) : 'gratis'}</b>` : 'Recojo en el gimnasio: <b>gratis</b>'
     ].filter(Boolean).join('<br>');
@@ -896,8 +901,8 @@ function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]');
     const f = await Swal.fire({
       title: sesion ? 'Tu pedido' : 'Tus datos',
       html: `<div class="text-start">
-          ${sesion ? `<div class="gf-comprando"><i class="bi bi-person-check"></i><span>Comprando como <b>${escaparHTML(String(sesion.nombre || '').trim())}</b><small>Con tu membresía vigente te sale el precio de socia.</small></span></div>` : `
-          <div class="small text-muted mb-1">Si ya eres socia, usa el correo que diste en el gimnasio: con tu membresía vigente te sale el precio de socia.</div>
+          ${sesion ? `<div class="gf-comprando"><i class="bi bi-person-check"></i><span>Comprando como <b>${escaparHTML(String(sesion.nombre || '').trim())}</b><small>Con tu membresía vigente te sale el precio de ${generoWeb('socia', 'socio')}.</small></span></div>` : `
+          <div class="small text-muted mb-1">Si ya eres ${generoWeb('socia', 'socio')}, usa el correo que diste en el gimnasio: con tu membresía vigente te sale el precio de ${generoWeb('socia', 'socio')}.</div>
           ${campo('w_dni', 'DNI', 'inputmode="numeric" maxlength="8"')}
           ${camposNombre()}
           ${campo('w_cel', 'Celular (te avisamos cuando esté listo)', 'inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX"')}
@@ -1000,7 +1005,7 @@ function marcaWeb() { const m = document.querySelector('meta[name="gf-marca"]');
     let q;
     try { q = await api('/api/publico/pedido/cotizar', cuerpo); } catch (e) { await Swal.fire('No se pudo continuar', escaparHTML(e.message), 'error'); return pagarCarrito(); }
     const detalle = [
-      q.socia ? `Precio de socia: ahorras <b>${soles(q.descuento)}</b>` : '',
+      q.socia ? `${generoWeb('Precio de socia', 'Precio de socio')}: ahorras <b>${soles(q.descuento)}</b>` : '',
       ...(q.combos || []).map(c => `${escaparHTML(c.nombre)}${c.veces > 1 ? ` ×${c.veces}` : ''}: ahorras <b>${soles(c.descuento)}</b>`),
       f.value.entrega === 'Delivery' ? `Envío: <b>${q.envio > 0 ? soles(q.envio) : 'gratis'}</b>` : 'Recojo en el gimnasio: <b>gratis</b>'
     ].filter(Boolean).join('<br>');

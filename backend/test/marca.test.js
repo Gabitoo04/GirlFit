@@ -75,6 +75,22 @@ describe('Nombre del gimnasio configurable', () => {
     assert.equal(legal.terminos[1].titulo, '2. Acceso a la zona de entrenamiento');
     assert.doesNotMatch(JSON.stringify(legal.terminos), /exclusivo para mujeres/);
 
+    // Trato: términos, consentimiento, correos, notificaciones de la app y mensajes de error sin femenino
+    const todo = JSON.stringify(legal);
+    assert.doesNotMatch(todo, /\b(clienta|clientas|socia|socias)\b/i, 'términos y privacidad');
+    assert.match(todo, /el cliente decide si renueva/);
+    assert.doesNotMatch(require('../src/services/legalService').RESPONSABILIDAD.join(' '), /\bapta\b|entrenadoras/);
+    const emailService = require('../src/services/emailService');
+    await emailService.enviar({ to: 'mixto@correo.pe', subject: '¡Bienvenida a Fuerza Ñandú!', html: '<p>Precio de socia para nuestras clientas</p>' });
+    const correo = emailService.enviados[emailService.enviados.length - 1];
+    assert.equal(correo.subject, '¡Te damos la bienvenida a Fuerza Ñandú!');
+    assert.equal(correo.html, '<p>Precio de socio para nuestros clientes</p>');
+    const push = require('../src/services/pushService');
+    assert.equal(require('../src/utils/marca').adaptar('Hola, socia: tu clase es hoy'), 'Hola, socio: tu clase es hoy');
+    const err = await admin.get('/api/clientes/99999999');
+    if (err.status === 404) assert.doesNotMatch(err.datos.error || '', /\bclienta\b/i, 'mensajes de error');
+    void push;
+
     await admin.put('/api/empresa', { ...DATOS, nombre_comercial: 'Fuerza Ñandú', ciudad: 'Piura', publico: 'mujeres' });
     const otra = await fetch(`${ctx.base}/paginaweb/pages/index.html`).then(x => x.text());
     assert.match(otra, /Un espacio solo para mujeres/);

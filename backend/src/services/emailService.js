@@ -115,6 +115,9 @@ class EmailService {
 
   async enviar({ to, subject, html, attachments }) {
     if (!to) return false;
+    // Gimnasio mixto (Datos del gimnasio → Público): el texto escrito en femenino pasa a su forma general
+    const { adaptar } = require('../utils/marca');
+    subject = adaptar(subject); html = adaptar(html);
     if (process.env.CORREO_SIMULADO === '1') {
       this.enviados = this.enviados || [];
       this.enviados.push({ to, subject, html, attachments });

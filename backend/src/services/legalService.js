@@ -116,7 +116,11 @@ const responsabilidad = () => [
 
 function publico() {
   const e = empresa();
-  return { version: VERSION, actualizado: ACTUALIZADO, empresa: e, terminos: terminos(e), privacidad: privacidad(e) };
+  return { version: VERSION, actualizado: ACTUALIZADO, empresa: e, terminos: terminosAdaptados(e), privacidad: privacidadAdaptada(e) };
 }
+// Gimnasio mixto (Datos del gimnasio → Público): los textos escritos en femenino pasan a su forma general
+const { adaptarTodo } = require('../utils/marca');
+const terminosAdaptados = (e) => adaptarTodo(terminos(e));
+const privacidadAdaptada = (e) => adaptarTodo(privacidad(e));
 
-module.exports = { VERSION, ACTUALIZADO, REGLAS, get RESPONSABILIDAD() { return responsabilidad(); }, empresa, terminos, privacidad, publico };
+module.exports = { VERSION, ACTUALIZADO, REGLAS, get RESPONSABILIDAD() { return adaptarTodo(responsabilidad()); }, empresa, terminos: terminosAdaptados, privacidad: privacidadAdaptada, publico };
